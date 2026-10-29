@@ -1183,6 +1183,58 @@ proptest! {
     }
 }
 
+use crate::Verdict;
+use crate::handlers::interpreter::check_interpreter;
+use crate::parse::Token;
+
+/// Interpreter-registered command names (those that declare `handler = "interpreter"` in TOML).
+const INTERPRETER_NAMES: &[&str] = &["python3", "python", "node", "ruby", "perl", "awk", "sed", "mlr", "gnuplot"];
+
+proptest! {
+    /// `check_interpreter` is deterministic: given the same interpreter command string, it always
+    /// returns the same verdict (no order-dependence, no index-out-of-bounds panics).
+    #[test]
+    fn interpreter_handler_is_deterministic(
+        cmd in proptest::sample::select(INTERPRETER_NAMES.to_vec()),
+        args in proptest::collection::vec(arb_arg_token(), 0..6),
+    ) {
+        let tokens: Vec<Token> = std::iter::once(Token::from_raw(cmd.to_string()))
+            .chain(args.iter().map(|s| Token::from_raw(s.clone())))
+            .collect();
+        let a = check_interpreter(&tokens);
+        let b = check_interpreter(&tokens);
+        prop_assert_eq!(a, b, "nondeterministic verdict for `{}`", tokens.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(" "));
+    }
+}
+
+proptest! {
+    /// Appending extra arguments after a script token does not change the verdict.
+    /// Interpreter commands use `passes_argv = true`, so trailing args are opaque and
+    /// should not alter the classification of the script argument.
+    #[test]
+    fn interpreter_handler_extra_args_do_not_change_verdict(
+        cmd in proptest::sample::select(INTERPRETER_NAMES.to_vec()),
+        script in "[a-z][a-z0-9_]{2,8}\\.(py|js|rb|pl)",
+        extra in proptest::collection::vec(arb_arg_token(), 0..4),
+    ) {
+        let base_tokens: Vec<Token> = std::iter::once(Token::from_raw(cmd.to_string()))
+            .chain(std::iter::once(Token::from_raw(script.clone())))
+            .collect();
+        let extra_tokens: Vec<Token> = extra.iter().map(|s| Token::from_raw(s.clone())).collect();
+
+        let verdict_base = check_interpreter(&base_tokens);
+        let mut extended = base_tokens.clone();
+        extended.extend(extra_tokens);
+        let verdict_extended = check_interpreter(&extended);
+
+        prop_assert_eq!(
+            verdict_base, verdict_extended,
+            "verdict changed when appending args to `{}` {}: base={:?} extended={:?}",
+            cmd, script, verdict_base, verdict_extended
+        );
+    }
+}
+
 /// Flags whose VALUE is a program the command runs, as `(with `{p}` for the path, …)`. A wrapper
 /// flag is consumed without inspecting its value, so each of these auto-approved any path.
 const EXECUTOR_FLAGS: &[(&str, &str)] = &[
