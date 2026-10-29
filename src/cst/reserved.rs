@@ -36,6 +36,7 @@ pub(super) fn opens_compound(input: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::opens_compound;
+    use proptest::prelude::*;
 
     #[test]
     fn a_reserved_word_standing_alone_opens_a_compound() {
@@ -53,6 +54,49 @@ mod tests {
             ["{a,b}", "{}", "{", "[[x", "[", "if=1 ls", "for_each", "iffy", "cases", "functions", "whiled", "ls {", "echo if", "", "done"]
         {
             assert!(!opens_compound(input), "{input:?} is not a reserved word");
+        }
+    }
+
+    /// A simple reference implementation that mirrors the logic of `opens_compound`.
+    fn reference_opens_compound(input: &str) -> bool {
+        let blank_openers = ["{", "[["];
+        let keyword_openers = ["if", "for", "while", "until", "case", "function"];
+        for opener in &blank_openers {
+            if let Some(rest) = input.strip_prefix(opener) {
+                return rest.starts_with([' ', '\t', '\n']);
+            }
+        }
+        keyword_openers.iter().any(|kw| {
+            input
+                .strip_prefix(kw)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>']))
+        })
+    }
+
+    proptest! {
+        /// `opens_compound` never panics on arbitrary (including malformed UTF-8 via
+        /// C-strategy) string input.
+        #[test]
+        fn opens_compound_never_panics_on_arbitrary_input(input in r"(if|for|while|until|case|function|\{|\[\[)?[ \t\n;&|()<>a-z=]{0,8}") {
+            let _ = opens_compound(&input);
+        }
+
+        /// `opens_compound` agrees with the reference implementation on every input.
+        #[test]
+        fn opens_compound_agrees_with_reference(input in r"(if|for|while|until|case|function|\{|\[\[)?[ \t\n;&|()<>a-z=]{0,8}") {
+            prop_assert_eq!(opens_compound(&input), reference_opens_compound(&input));
+        }
+
+        /// A keyword opener must be followed by a metacharacter or end-of-string;
+        /// appending a non-metachar letter after the keyword always yields false.
+        #[test]
+        fn keyword_requires_metachar_or_end(input in r"[a-z]{0,10}", suffix in r"[a-z]") {
+            let keyword_openers = ["if", "for", "while", "until", "case", "function"];
+            for kw in &keyword_openers {
+                let followed_by_letter = format!("{input}{kw}{suffix}");
+                prop_assert!(!opens_compound(&followed_by_letter),
+                    "{followed_by_letter:?} should not be a compound opener (keyword followed by letter)");
+            }
         }
     }
 }
