@@ -168,3 +168,21 @@ mod tests {
         assert!(spent());
     }
 }
+
+#[cfg(test)]
+mod proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn charge_is_sticky_once_exhausted(input_len in any::<u32>()) {
+            reset(input_len as usize);
+            let limit = STEP_BASE + STEPS_PER_BYTE * u64::from(input_len);
+            let _ = charge(0, STEP_BYTES * (limit as usize + 1));
+            prop_assert!(spent());
+            prop_assert!(!charge(1, 0));
+            prop_assert!(spent());
+        }
+    }
+}

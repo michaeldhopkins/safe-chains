@@ -14,7 +14,6 @@
 # invariant over generated inputs.
 
 owed = [
-  "src/cst/budget.rs",
   "src/cst/reserved.rs",
   "src/engine/archetype.rs",
   "src/engine/resolve/flags.rs",
@@ -195,7 +194,9 @@ owed = [
 ]
 "src/handlers/perl_load.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
 "src/cst/brace.rs" = ["src/cst/brace_bash_tests.rs::a_brace_word_is_exact_or_unresolved", "src/cst/brace_bash_tests.rs::a_sequence_brace_is_exact_or_unresolved"]
-"src/cst/budget.rs" = []
+"src/cst/budget.rs" = [
+  "charge_is_sticky_once_exhausted",
+]
 "src/cst/classify_budget.rs" = [
   "src/cst/classify_budget_tests.rs::delegation_never_parses_more_than_the_allowance",
   "src/cst/classify_budget_tests.rs::backtick_substitutions_never_parse_more_than_the_allowance",
