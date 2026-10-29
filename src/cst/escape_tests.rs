@@ -164,3 +164,28 @@ proptest! {
         prop_assert!(!crate::is_safe_command(&split) || crate::is_safe_command(seed), "{:?}", split);
     }
 }
+
+proptest! {
+    /// The text returned by heredoc_line is never longer than the input: every line-continuation
+    /// removed shortens the output by one byte, and no other operation adds bytes.
+    #[test]
+    fn heredoc_line_output_length_is_at_most_input_length(
+        s in "[a-z\\\\\n]{0,24}",
+        start in any::<prop::sample::Index>(),
+        joins in any::<bool>(),
+    ) {
+        let start = start.index(s.len() + 1);
+        let (_, text) = heredoc_line(&s, start, joins);
+        prop_assert!(text.len() <= s.len() - start, "output {} > input {}", text.len(), s.len() - start);
+    }
+
+    /// plain_at is only asked about a line continuation that is in the input, wherever it sits.
+    #[test]
+    fn plain_at_never_panics_on_valid_input(
+        before in prop::collection::vec(prop::sample::select(b"a$= (\\\n".to_vec()), 0..8),
+        after in prop::collection::vec(prop::sample::select(b"a$= (\\\n".to_vec()), 0..8),
+    ) {
+        let bytes = [before.as_slice(), b"\\\n", after.as_slice()].concat();
+        let _ = plain_at(&bytes, before.len());
+    }
+}
