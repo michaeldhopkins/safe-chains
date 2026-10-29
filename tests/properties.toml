@@ -197,7 +197,12 @@ owed = [
   "a_p_flag_lists_and_assignments_alone_do_not",
   "a_name_beside_remove_is_printed_and_a_removal_alone_is_not",
 ]
-"src/handlers/perl_load.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
+"src/handlers/perl_load.rs" = [
+  "src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word",
+  "load_flag_never_panics_on_arbitrary_input",
+  "load_flag_is_deterministic",
+  "is_module_name_rejects_non_module_characters",
+]
 "src/cst/brace.rs" = ["src/cst/brace_bash_tests.rs::a_brace_word_is_exact_or_unresolved", "src/cst/brace_bash_tests.rs::a_sequence_brace_is_exact_or_unresolved"]
 "src/cst/budget.rs" = [
   "charge_is_sticky_once_exhausted",

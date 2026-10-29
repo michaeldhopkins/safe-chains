@@ -53,6 +53,7 @@ fn is_module_name(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     fn run(line: &str) -> (Option<Option<usize>>, Vec<String>) {
         let tokens: Vec<Token> = line.split(' ').map(|w| Token::from_test(&w.replace('~', " "))).collect();
@@ -96,6 +97,51 @@ mod tests {
                     assert_eq!(allowed(&perl), script, "{level}: `{perl}` vs `ruby {dir}/x.rb`");
                 }
             }
+        }
+    }
+
+    proptest! {
+        /// `load_flag` uses only safe indexing (`slice.get`) and never panics,
+        /// regardless of token content, the index, or pre-existing load paths.
+        #[test]
+        fn load_flag_never_panics_on_arbitrary_input(
+            tokens in proptest::collection::vec("(-[MmI])?\\PC{0,16}", 0..20),
+            i in 0..24usize,
+            load_paths in proptest::collection::vec("\\PC{0,64}", 0..20),
+        ) {
+            let tokens: Vec<Token> = tokens.into_iter().map(Token::from_raw).collect();
+            let mut load_paths: Vec<String> = load_paths.into_iter().map(|s| s.to_string()).collect();
+            let _ = load_flag(&tokens, i, &mut load_paths);
+        }
+
+        /// Given identical inputs, `load_flag` returns the same result and mutates
+        /// `load_paths` identically — the function is pure in its return value.
+        #[test]
+        fn load_flag_is_deterministic(
+            tokens in proptest::collection::vec("(-[MmI])?\\PC{0,16}", 0..20),
+            i in 0..24usize,
+            load_paths in proptest::collection::vec("\\PC{0,64}", 0..20),
+        ) {
+            let tokens: Vec<Token> = tokens.clone().into_iter().map(Token::from_raw).collect();
+            let mut load_paths1: Vec<String> = load_paths.clone().into_iter().map(|s| s.to_string()).collect();
+            let mut load_paths2: Vec<String> = load_paths.clone().into_iter().map(|s| s.to_string()).collect();
+            let result1 = load_flag(&tokens, i, &mut load_paths1);
+            let result2 = load_flag(&tokens, i, &mut load_paths2);
+            prop_assert_eq!(result1, result2);
+            prop_assert_eq!(load_paths1, load_paths2);
+        }
+
+        /// `is_module_name` rejects any name containing a character that is not
+        /// ASCII alphanumeric, underscore, or colon — because Perl module names
+        /// are built from segments of `[A-Za-z_][A-Za-z0-9_]*` separated by `::`.
+        #[test]
+        fn is_module_name_rejects_non_module_characters(
+            name in "[A-Za-z0-9_:. /;-]{1,12}",
+        ) {
+            let has_non_module_chars = name.chars().any(|c| {
+                !c.is_ascii_alphanumeric() && c != '_' && c != ':'
+            });
+            prop_assert!(!is_module_name(&name) || !has_non_module_chars);
         }
     }
 }
