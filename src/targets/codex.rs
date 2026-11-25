@@ -180,6 +180,11 @@ struct CodexPermissionRequestFormat;
 #[derive(Deserialize)]
 struct PermissionRequestToolInput {
     command: String,
+    /// The folder the command runs in, sent from CLI 0.172.0: `PermissionRequestPayload::bash`
+    /// takes the exec's sandbox-policy cwd, the model's `workdir` when it set one. Absent on
+    /// 0.164–0.171, where the `workdir` gap left the folder unknown.
+    #[serde(default)]
+    cwd: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -201,27 +206,27 @@ impl HookFormat for CodexPermissionRequestFormat {
         if envelope.tool_name != "Bash" {
             return Err(ParseError { message: format!("not a shell tool: {}", envelope.tool_name) });
         }
-        // The cwd is the workspace root here (see `cwd_is_the_commands`), so a root that is the
-        // whole filesystem, or one that is not a path at all, would put every write inside it.
+        // The reported `cwd` is the session's own folder (0.172.0: the turn's) and the workspace
+        // root, taken as Claude Code's hook takes its root from the process and never from the
+        // command's folder. A root that is the whole filesystem, or one that is not a path at
+        // all, would put every write inside it.
         if !bounds_a_workspace(&envelope.cwd) {
             return Err(ParseError { message: format!("no usable workspace in cwd: {}", envelope.cwd) });
         }
+        // 0.172.0 reports the folder the command runs in as `tool_input.cwd`. That folder is where
+        // the command runs, never the root: `declared_cwd` marks it model-declared, so a folder
+        // outside the session drops the root to the unknown folder instead of adopting it. An
+        // envelope without the field (0.164–0.171) keeps the old treatment: the `workdir` gap
+        // leaves the folder unknown and writes are judged at the folder level.
+        let (cwd, cwd_declared) = super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), envelope.tool_input.cwd.as_deref());
         Ok(HookInput {
             command: envelope.tool_input.command,
-            cwd: Some(envelope.cwd),
-            cwd_declared: false,
-            root: None,
+            cwd,
+            cwd_declared,
+            root: Some(envelope.cwd),
             session_id: None,
             permission_mode: None,
         })
-    }
-
-    /// Codex reports the turn's cwd, but `exec_command` runs in its own `workdir`, which this
-    /// payload leaves out. An approval here runs outside the sandbox, so a relative path must not be
-    /// trusted to land where the reported cwd says: the model could set `workdir` to `~` and have
-    /// `echo x >> .zshrc` approved as a worktree write.
-    fn cwd_is_the_commands(&self) -> bool {
-        false
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -322,6 +327,16 @@ mod tests {
     }
 
     fn permission_request(tool: &str, command: &str) -> String {
+        permission_request_in(tool, command, None)
+    }
+
+    /// A `PermissionRequest` envelope, optionally in the 0.172.0 shape that carries the folder the
+    /// command runs in as `tool_input.cwd`.
+    fn permission_request_in(tool: &str, command: &str, folder: Option<&str>) -> String {
+        let mut tool_input = json!({ "command": command, "description": "needs to write outside the sandbox" });
+        if let Some(folder) = folder {
+            tool_input["cwd"] = json!(folder);
+        }
         json!({
             "session_id": "s",
             "turn_id": "t",
@@ -331,7 +346,7 @@ mod tests {
             "model": "m",
             "permission_mode": "default",
             "tool_name": tool,
-            "tool_input": { "command": command, "description": "needs to write outside the sandbox" },
+            "tool_input": tool_input,
         })
         .to_string()
     }
@@ -512,7 +527,21 @@ mod tests {
     fn permission_request_parses_a_bash_envelope() {
         let parsed = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", "git status")).unwrap();
         assert_eq!(parsed.command, "git status");
-        assert_eq!(parsed.cwd.as_deref(), Some("/w"));
+        assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "a 0.164 envelope carries no folder: the workdir gap");
+        assert_eq!(parsed.root.as_deref(), Some("/w"), "the session cwd is the root");
+    }
+
+    #[test]
+    fn permission_request_0_172_parses_the_folder_it_sends() {
+        let parsed = CodexPermissionRequestFormat
+            .parse_input(&permission_request_in("Bash", "git status", Some("/w/sub")))
+            .unwrap();
+        assert_eq!(parsed.command, "git status");
+        assert_eq!(parsed.cwd.as_deref(), Some("/w/sub"));
+        assert!(parsed.cwd_declared, "the model chose the folder; it is never the root");
+        assert_eq!(parsed.root.as_deref(), Some("/w"), "the session cwd stays the root");
+        let relative = CodexPermissionRequestFormat.parse_input(&permission_request_in("Bash", "ls", Some("sub"))).unwrap();
+        assert_eq!(relative.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "a folder that is not absolute cannot be placed");
     }
 
     #[test]
@@ -529,6 +558,8 @@ mod tests {
         assert!(CodexPermissionRequestFormat.parse_input(pre_tool_use).is_err());
         let argv = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":["ls"]},"cwd":"/w"}"#;
         assert!(CodexPermissionRequestFormat.parse_input(argv).is_err(), "only a command string is classified");
+        let folder_type = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls","cwd":7},"cwd":"/w"}"#;
+        assert!(CodexPermissionRequestFormat.parse_input(folder_type).is_err(), "only a folder string is placed");
     }
 
     #[test]
@@ -617,18 +648,45 @@ mod tests {
     }
 
     #[test]
-    fn only_the_permission_request_cwd_is_not_the_commands() {
+    fn the_folder_is_unknown_only_on_an_envelope_that_omits_it() {
         assert!(CodexHookFormat.cwd_is_the_commands());
-        assert!(!CodexPermissionRequestFormat.cwd_is_the_commands());
-        let input = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", "ls")).unwrap();
-        let (cwd, root) = super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input);
+        assert!(CodexPermissionRequestFormat.cwd_is_the_commands(), "0.172 sends the folder; the format trusts a folder it is given");
+        let old = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", "ls")).unwrap();
+        let (cwd, root) = super::super::evaluation_dirs(&CodexPermissionRequestFormat, &old);
         assert_eq!(cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
         assert_eq!(root.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
         let (cwd, root) = crate::engine::resolve::regions::with_grants(&[("/w", true, true)], || {
-            super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input)
+            super::super::evaluation_dirs(&CodexPermissionRequestFormat, &old)
         });
         assert_eq!(cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        assert_eq!(root.as_deref(), Some("/w"), "a granted cwd stays the workspace");
+        assert_eq!(root.as_deref(), Some("/w"), "a granted session cwd stays the workspace root");
+    }
+
+    /// The root is the session's own folder, never the one the payload reports for the command:
+    /// a folder inside the session keeps it, one outside drops it to the unknown folder, and the
+    /// reported folder itself is never adopted.
+    #[test]
+    fn a_folder_the_payload_points_at_elsewhere_never_becomes_the_root() {
+        let evaluated = |folder: &str| {
+            let input = CodexPermissionRequestFormat
+                .parse_input(&permission_request_in("Bash", "ls", Some(folder)))
+                .unwrap();
+            crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true), ("/other", true, true)], || {
+                super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input)
+            })
+        };
+        let (cwd, root) = evaluated("/w/sub");
+        assert_eq!((cwd.as_deref(), root.as_deref()), (Some("/w/sub"), Some("/w")), "a folder inside the session keeps the root");
+        let (cwd, root) = evaluated("/other");
+        assert_eq!(
+            (cwd.as_deref(), root.as_deref()),
+            (Some("/other"), Some(super::super::UNKNOWN_WORKDIR)),
+            "a folder outside the session drops the root"
+        );
+        for folder in ["/w/sub", "/other", "/w/../other"] {
+            let (_, root) = evaluated(folder);
+            assert_ne!(root.as_deref(), Some(folder), "the reported folder itself must never be the root");
+        }
     }
 
     #[test]
@@ -676,12 +734,23 @@ mod tests {
     }
 
     #[test]
-    fn only_a_read_is_granted_where_the_workdir_is_unknown() {
+    fn only_a_read_is_granted_where_the_folder_is_unknown() {
         use super::super::respond;
-        let grants = |format: &dyn HookFormat, level| respond(format, "x", Verdict::Allowed(level)).is_some_and(|r| !r.stdout.is_empty());
-        assert!(grants(&CodexPermissionRequestFormat, SafetyLevel::Inert));
-        assert!(grants(&CodexPermissionRequestFormat, SafetyLevel::SafeRead));
-        assert!(!grants(&CodexPermissionRequestFormat, SafetyLevel::SafeWrite), "a write could land anywhere");
+        // `respond`'s ceiling reads the folder from the evaluation's directory context, as the
+        // hook installs it — not from the format alone, which now trusts a folder it is given.
+        let grants = |cwd: &str, level| {
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
+                cwd: Some(cwd.to_string()),
+                root: Some("/w".to_string()),
+                session_id: None,
+            });
+            respond(&CodexPermissionRequestFormat, "x", Verdict::Allowed(level)).is_some_and(|r| !r.stdout.is_empty())
+        };
+        let unknown = super::super::UNKNOWN_WORKDIR;
+        assert!(grants(unknown, SafetyLevel::Inert));
+        assert!(grants(unknown, SafetyLevel::SafeRead));
+        assert!(!grants(unknown, SafetyLevel::SafeWrite), "a write could land anywhere");
+        assert!(grants("/w", SafetyLevel::SafeWrite), "the folder the payload reports holds the full band");
         assert!(
             respond(&CodexHookFormat, "x", Verdict::Allowed(SafetyLevel::SafeWrite)).is_some(),
             "where the cwd is the command's, the ceiling does not apply"
@@ -716,15 +785,49 @@ mod tests {
             proptest::prop_assert!(!bounds_a_workspace(&relative), "a relative path is never a workspace: {}", relative);
         }
 
-        /// Whatever the command says and whatever the model wrote as its justification, a Bash
-        /// request with a usable cwd reaches the classifier unchanged: the event adds no rule of its
-        /// own about the command's text, only the read ceiling on the verdict.
+        /// Whatever the command says, whatever the model wrote as its justification, and whatever
+        /// folder the payload reports for it, a Bash request with a usable session cwd reaches the
+        /// classifier unchanged: the event adds no rule of its own about either text, only the
+        /// read ceiling on the verdict when the folder is unknown.
         #[test]
-        fn every_bash_request_reaches_the_classifier_verbatim(command in "\\PC*", description in proptest::option::of("\\PC*")) {
+        fn every_bash_request_reaches_the_classifier_verbatim(
+            command in "\\PC*",
+            description in proptest::option::of("\\PC*"),
+            folder in proptest::option::of("\\PC*"),
+        ) {
             let mut payload: Value = serde_json::from_str(&permission_request("Bash", &command)).unwrap();
             payload["tool_input"]["description"] = description.map_or(Value::Null, Value::String);
+            payload["tool_input"]["cwd"] = folder.clone().map_or(Value::Null, Value::String);
             let parsed = CodexPermissionRequestFormat.parse_input(&payload.to_string());
-            proptest::prop_assert_eq!(parsed.map(|p| p.command).ok(), Some(command));
+            proptest::prop_assert_eq!(parsed.as_ref().map(|p| p.command.clone()).ok(), Some(command));
+            if let Some(dir) = folder {
+                let input = parsed.expect("any folder string parses");
+                let expected = if dir.starts_with('/') { dir } else { super::super::UNKNOWN_WORKDIR.to_string() };
+                proptest::prop_assert_eq!(input.cwd, Some(expected));
+                proptest::prop_assert_eq!(input.root.as_deref(), Some("/w"), "the session cwd stays the root whatever the folder says");
+            }
+        }
+
+        /// The root is the session's own folder, never the one the payload reports for the
+        /// command: a folder inside the session keeps it, one outside drops it to the unknown
+        /// folder, and neither is adopted as the root. Both folders are granted, so the property
+        /// holds even when the reported folder is a perfectly good workspace of its own.
+        #[test]
+        fn whatever_folder_the_payload_reports_it_never_becomes_the_root(
+            name in "[a-zA-Z0-9_-]{1,8}",
+            inside in proptest::bool::ANY,
+        ) {
+            let folder = if inside { format!("/w/{name}") } else { format!("/other/{name}") };
+            let payload = permission_request_in("Bash", "ls", Some(&folder));
+            let input = CodexPermissionRequestFormat.parse_input(&payload).unwrap();
+            let granted = folder.clone();
+            let (cwd, root) = crate::engine::resolve::regions::with_grants(
+                &[("/w", true, true), (granted.as_str(), true, true)],
+                || super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input),
+            );
+            proptest::prop_assert_eq!(cwd.as_deref(), Some(folder.as_str()));
+            let expected = if inside { "/w" } else { super::super::UNKNOWN_WORKDIR };
+            proptest::prop_assert_eq!(root.as_deref(), Some(expected));
         }
 
         #[test]

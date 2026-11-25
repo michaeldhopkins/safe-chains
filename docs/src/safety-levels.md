@@ -57,8 +57,9 @@ you have ever clicked through.
 
 ## When the hook cannot see the folder
 
-Some tools don't tell the hook which folder a command runs in (Codex's `PermissionRequest`). There, a
-second setting decides how far writes are approved:
+Some tools don't tell the hook which folder a command runs in (Codex's `PermissionRequest`
+before CLI 0.172.0; safe-chains still answers those envelopes). There, a second setting decides
+how far writes are approved:
 
 | Level | Approves | Examples |
 |-------|----------|----------|

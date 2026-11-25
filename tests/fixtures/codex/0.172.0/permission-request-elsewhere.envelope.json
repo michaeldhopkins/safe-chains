@@ -1,0 +1,15 @@
+{
+  "session_id": "s",
+  "turn_id": "t",
+  "transcript_path": null,
+  "cwd": "/Users/me/projects/proj",
+  "hook_event_name": "PermissionRequest",
+  "model": "m",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "echo hi > out.txt",
+    "cwd": "/Users/me/projects/other",
+    "description": "needs to run outside the sandbox"
+  }
+}

@@ -1,6 +1,7 @@
 //! A harness whose reported folder is not where its command runs must never let that folder decide
-//! an approval. Codex reports its session cwd while `exec_command` runs in a `workdir` it leaves out;
-//! Antigravity reports `workspacePaths` while `run_command` runs in `toolCall.args.Cwd`.
+//! an approval. Codex before CLI 0.172.0 reports its session cwd while `exec_command` runs in a
+//! `workdir` it leaves out; 0.172.0 reports that folder as `tool_input.cwd`, and Antigravity
+//! reports `workspacePaths` while `run_command` runs in `toolCall.args.Cwd`.
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
@@ -126,10 +127,10 @@ fn gemini_and_qwen_judge_a_command_where_its_directory_argument_runs_it() {
     }
 }
 
-/// A directory the model names (`Cwd`, `dir_path`, `directory`) is where the command runs. It is
-/// not the project. When the harness workspace is outside the known workspace folders, or is home
-/// itself, `rm -rf src` in `~/projects/other` prompts. The same delete inside a valid workspace
-/// is still approved.
+/// A directory the model names (`Cwd`, `dir_path`, `directory`, and Codex 0.172.0's
+/// `tool_input.cwd`) is where the command runs. It is not the project. When the harness workspace
+/// is outside the known workspace folders, or is home itself, `rm -rf src` in `~/projects/other`
+/// prompts. The same delete inside a valid workspace is still approved.
 #[test]
 fn a_declared_directory_never_becomes_the_project_root() {
     let Some((base, home, proj)) = fixture() else {
@@ -150,6 +151,20 @@ fn a_declared_directory_never_becomes_the_project_root() {
     };
     assert!(agy("rm -rf sub", &proj, &proj), "control: a delete inside the valid workspace is approved");
     assert!(!agy("rm -rf src", &other, &elsewhere), "antigravity: a declared Cwd became the project root");
+
+    let codex = |command: &str, folder: &Path| {
+        let payload = serde_json::json!({
+            "hook_event_name": "PermissionRequest",
+            "tool_name": "Bash",
+            "tool_input": { "command": command, "cwd": folder },
+            "cwd": proj,
+        });
+        decide("codex", &home, &proj, &payload)
+    };
+    assert!(codex("rm -rf sub", &proj), "control: a delete in the session folder is approved");
+    for folder in [&other, &home] {
+        assert!(!codex("rm -rf src", folder), "codex: the folder the payload reported became the project root ({})", folder.display());
+    }
 
     for (harness, field, var) in [("gemini", "dir_path", "GEMINI_PROJECT_DIR"), ("qwen", "directory", "QWEN_PROJECT_DIR")] {
         let run = |command: &str, dir: &Path, project: &Path| {
