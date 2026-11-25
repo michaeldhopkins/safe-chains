@@ -13,6 +13,14 @@ pub fn binary() -> &'static str {
     env!("CARGO_BIN_EXE_safe-chains")
 }
 
+/// A temporary folder spelled the way the kernel does (`/private/var/...`, not `/var/...`): the hook
+/// takes the workspace root from its own working directory, so a home spelled another way would not
+/// contain it.
+pub fn canonical_tempdir() -> tempfile::TempDir {
+    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temp dir");
+    tempfile::Builder::new().tempdir_in(base).expect("tempdir")
+}
+
 /// A bare `$HOME` shared by every `run_hook` test: no `~/.claude/settings.json`, no
 /// `~/.config/safe-chains.toml`.
 ///
@@ -23,12 +31,22 @@ pub fn binary() -> &'static str {
 pub fn bare_home() -> &'static std::path::Path {
     use std::sync::OnceLock;
     static HOME: OnceLock<tempfile::TempDir> = OnceLock::new();
-    HOME.get_or_init(|| tempfile::tempdir().expect("tempdir")).path()
+    HOME.get_or_init(canonical_tempdir).path()
 }
 
 /// Run the binary with `args`, piping `stdin_payload` in. Returns (stdout, stderr, exit code).
 pub fn run_hook(args: &[&str], stdin_payload: &str) -> (String, String, i32) {
-    let mut child = Command::new(binary())
+    run_hook_in(args, stdin_payload, None)
+}
+
+/// [`run_hook`] with the process's working directory set to `dir`: Codex runs its hooks in the
+/// turn folder, and the hook takes the workspace root from it.
+pub fn run_hook_in(args: &[&str], stdin_payload: &str, dir: Option<&std::path::Path>) -> (String, String, i32) {
+    let mut command = Command::new(binary());
+    if let Some(dir) = dir {
+        command.current_dir(dir);
+    }
+    let mut child = command
         .args(args)
         .env("HOME", bare_home())
         .env_remove("XDG_CONFIG_HOME")

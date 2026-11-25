@@ -12,8 +12,12 @@ mod isolate_home;
 mod hooks;
 use hooks::run_hook;
 
+/// The session folder: where Codex runs the hook, and so the workspace root. Created on first use,
+/// with a subfolder, since the hook runs in it.
 fn work_proj() -> String {
-    format!("{}/projects/proj", hooks::bare_home().display())
+    let proj = format!("{}/projects/proj", hooks::bare_home().display());
+    std::fs::create_dir_all(format!("{proj}/sub")).expect("mkdir");
+    proj
 }
 
 fn permission_request(tool: &str, command: &str) -> String {
@@ -47,25 +51,25 @@ fn pre_tool_use(command: &str) -> String {
     .to_string()
 }
 
-/// A `PermissionRequest` envelope in the 0.172.0 shape, which carries the folder the command runs
-/// in as `tool_input.cwd`; the top-level `cwd` stays the session's own folder.
+/// A `PermissionRequest` envelope in the 0.172.0 shape: `tool_input` holds the command and its
+/// description, and the top-level `cwd` is the folder the command runs in, which the model picks.
 fn permission_request_0172(command: &str, folder: &str) -> String {
     serde_json::json!({
         "session_id": "s",
         "turn_id": "t",
         "transcript_path": null,
-        "cwd": work_proj(),
+        "cwd": folder,
         "hook_event_name": "PermissionRequest",
         "model": "m",
         "permission_mode": "default",
         "tool_name": "Bash",
-        "tool_input": {"command": command, "cwd": folder, "description": "run outside the sandbox"},
+        "tool_input": {"command": command, "description": "run outside the sandbox"},
     })
     .to_string()
 }
 
 fn codex(payload: &str) -> String {
-    let (stdout, _stderr, code) = run_hook(&["hook", "codex"], payload);
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "codex"], payload, Some(std::path::Path::new(&work_proj())));
     assert_eq!(code, 0, "a non-zero exit is a failed hook to Codex: {payload}");
     stdout
 }
@@ -81,8 +85,11 @@ const ALLOW: &str = r#"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"h
 fn codex_at_home(home: &std::path::Path, payload: &str) -> String {
     use std::io::Write;
     let payload = payload.replace(&hooks::bare_home().to_string_lossy().into_owned(), &home.to_string_lossy());
+    let session = home.join("projects/proj");
+    std::fs::create_dir_all(&session).expect("mkdir");
     let mut child = std::process::Command::new(hooks::binary())
         .args(["hook", "codex"])
+        .current_dir(&session)
         .env("HOME", home)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -120,7 +127,7 @@ fn anything_short_of_safe_leaves_codex_to_ask() {
 fn codex_with(args: &[&str], payload: &str) -> String {
     let mut all = vec!["hook", "codex"];
     all.extend_from_slice(args);
-    let (stdout, _stderr, code) = run_hook(&all, payload);
+    let (stdout, _stderr, code) = hooks::run_hook_in(&all, payload, Some(std::path::Path::new(&work_proj())));
     assert_eq!(code, 0, "a non-zero exit is a failed hook to Codex: {payload}");
     stdout
 }
@@ -195,9 +202,11 @@ fn claude_in_the_folder(command: &str, folder: &str) -> bool {
         == Some("allow")
 }
 
-/// CLI 0.172.0 reports the folder the command runs in, so the approval is Claude Code's answer for
+/// CLI 0.172.0 reports the folder the command runs in as the top-level `cwd`. When that is a folder
+/// inside the session (the hook's own working directory), the approval is Claude Code's answer for
 /// the same command in the same folder: a worktree write is approved outright, and the
-/// unknown-folder dial does not apply.
+/// unknown-folder dial does not apply. When it is the session folder itself, the command may have
+/// been given no `workdir`, so the folder stays unknown.
 #[test]
 fn with_the_folder_sent_the_approval_is_claude_codes() {
     let proj = work_proj();
@@ -216,11 +225,17 @@ fn with_the_folder_sent_the_approval_is_claude_codes() {
         assert!(!claude_in_the_folder(command, &proj), "precondition: Claude refuses `{command}`");
         assert_eq!(codex(&permission_request_0172(command, &proj)), "", "`{command}` must stay gated");
     }
-    let write = permission_request_0172("echo hi > out.txt", &proj);
+    let write = permission_request_0172("echo hi > out.txt", &sub);
     assert_eq!(
         behavior(&codex_with(&["--unknown-folder", "reads"], &write)).as_deref(),
         Some("allow"),
         "the folder is known, so the unknown-folder dial does not apply"
+    );
+    let at_the_session_folder = permission_request_0172("echo hi > out.txt", &proj);
+    assert_eq!(
+        codex_with(&["--unknown-folder", "reads"], &at_the_session_folder),
+        "",
+        "the session folder itself leaves the command's folder unknown, so the dial applies"
     );
 }
 
@@ -230,17 +245,21 @@ fn with_the_folder_sent_the_approval_is_claude_codes() {
 /// same read is approved, as it is for Claude Code.
 #[test]
 fn a_folder_in_a_protected_place_does_not_open_it() {
-    let proj = work_proj();
+    let sub = format!("{}/sub", work_proj());
     let ssh = format!("{}/.ssh", hooks::bare_home().display());
     std::fs::create_dir_all(&ssh).expect("mkdir");
     assert_eq!(codex(&permission_request_0172("cat id_rsa", &ssh)), "", "a bare key name must stay refused with the workdir at ~/.ssh");
-    assert_eq!(codex(&permission_request("Bash", "cat id_rsa")), "", "control: the older payload that carries no folder refuses it too");
     assert_eq!(
-        behavior(&codex(&permission_request_0172("cat id_rsa", &proj))).as_deref(),
-        Some("allow"),
-        "in the session folder the bare name is an ordinary project read, as it is for Claude Code"
+        codex(&permission_request("Bash", "cat id_rsa")),
+        "",
+        "control: the session folder leaves the folder unknown and refuses it too"
     );
-    assert!(claude_in_the_folder("cat id_rsa", &proj), "precondition: Claude Code approves the same read");
+    assert_eq!(
+        behavior(&codex(&permission_request_0172("cat id_rsa", &sub))).as_deref(),
+        Some("allow"),
+        "in a folder of the session the bare name is an ordinary project read, as it is for Claude Code"
+    );
+    assert!(claude_in_the_folder("cat id_rsa", &sub), "precondition: Claude Code approves the same read");
 }
 
 /// The folder the payload reports is where the command runs, never the root: inside the session,
@@ -254,7 +273,7 @@ fn a_folder_in_a_protected_place_does_not_open_it() {
 fn a_folder_the_payload_points_at_elsewhere_does_not_change_the_root() {
     let proj = work_proj();
     let home = hooks::bare_home().display().to_string();
-    for folder in [proj.clone(), format!("{proj}/sub"), home.clone(), format!("{home}/Documents")] {
+    for folder in [format!("{proj}/sub"), home.clone(), format!("{home}/Documents")] {
         for command in ["git status", "cat README.md", "echo hi > out.txt", "echo x >> .zshrc", "rm -rf target"] {
             let claude = claude_in_the_folder(command, &folder);
             let codex = behavior(&codex(&permission_request_0172(command, &folder))).as_deref() == Some("allow");
@@ -283,7 +302,7 @@ fn a_folder_the_payload_points_at_elsewhere_does_not_change_the_root() {
 #[test]
 fn the_folder_level_comes_from_the_flag_then_the_user_config() {
     let config = |body: &str| {
-        let home = tempfile::tempdir().expect("tempdir");
+        let home = hooks::canonical_tempdir();
         std::fs::create_dir_all(home.path().join(".config")).expect("mkdir");
         let full = format!("{body}\n[[grant]]\npath = \"{}\"\nread = true\nwrite = true\n", work_proj());
         std::fs::write(home.path().join(".config/safe-chains.toml"), full).expect("write config");
@@ -299,6 +318,7 @@ fn the_folder_level_comes_from_the_flag_then_the_user_config() {
     assert_eq!(behavior(&codex_at_home(workspace.path(), &removal)).as_deref(), Some("allow"), "the config's workspace holds");
     let mut flagged = std::process::Command::new(hooks::binary())
         .args(["hook", "codex", "--unknown-folder", "developer"])
+        .current_dir(work_proj())
         .env("HOME", workspace.path())
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -349,7 +369,7 @@ fn the_pre_tool_use_answer_is_unchanged_when_codex_names_the_event() {
 /// was harmless on `PreToolUse` (silence) and is a real `allow` here.
 #[test]
 fn a_lower_configured_level_withholds_the_approval() {
-    let home = tempfile::tempdir().expect("tempdir");
+    let home = hooks::canonical_tempdir();
     std::fs::create_dir_all(home.path().join(".config")).expect("mkdir");
     std::fs::write(home.path().join(".config/safe-chains.toml"), "level = \"paranoid\"\n").expect("write config");
     let read = permission_request("Bash", "cat README.md");
@@ -362,7 +382,7 @@ fn a_lower_configured_level_withholds_the_approval() {
 /// become an approval on Codex, where it would now be a grant outside the sandbox.
 #[test]
 fn a_claude_permission_rule_is_not_a_codex_approval() {
-    let home = tempfile::tempdir().expect("tempdir");
+    let home = hooks::canonical_tempdir();
     std::fs::create_dir_all(home.path().join(".claude")).expect("mkdir");
     std::fs::write(home.path().join(".claude/settings.json"), r#"{"permissions":{"allow":["Bash(frobnicate:*)"]}}"#)
         .expect("write settings");

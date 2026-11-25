@@ -107,8 +107,27 @@ struct CodexHookEnvelope {
     cwd: Option<String>,
 }
 
-impl HookFormat for CodexHookFormat {
-    fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+/// The workspace root of a Codex hook: the folder the hook process runs in. Codex starts every
+/// hook in the turn folder (codex-rs `hooks/src/events/permission_request.rs`, tag rust-v0.172.0),
+/// which the model cannot change, while the envelope's top-level `cwd` is the folder the command
+/// runs in, which the model picks with `workdir`. A folder that is no usable workspace (the
+/// filesystem root, or one that cannot be read) is no root.
+fn hook_process_root() -> Option<String> {
+    let dir = std::env::current_dir().ok()?;
+    let dir = dir.to_str()?;
+    bounds_a_workspace(dir).then(|| dir.to_string())
+}
+
+/// Whether the envelope's folder is the folder the hook runs in, so the folder the command runs in
+/// is the turn's own. The process's folder is the kernel's spelling of it (`/private/var/...`
+/// where Codex may report `/var/...`), so two spellings of one directory are the same folder.
+fn is_the_root(root: &str, folder: &str) -> bool {
+    let plain = |dir: &str| dir.trim_end_matches('/').to_string();
+    plain(root) == plain(folder) || plain(&crate::pathctx::physical_directory(root)) == plain(&crate::pathctx::physical_directory(folder))
+}
+
+impl CodexHookFormat {
+    fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
         let envelope: CodexHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
         if let Some(event) = &envelope.hook_event_name
             && event != "PreToolUse"
@@ -125,15 +144,28 @@ impl HookFormat for CodexHookFormat {
         {
             return Err(ParseError { message: format!("not a shell tool: {name}") });
         }
+        // The envelope's `cwd` is where the command runs (since 0.166), chosen by the model. It
+        // is never the root: a folder other than the hook's own is marked declared, so a folder
+        // outside the root drops the root to the unknown folder instead of adopting it.
+        let cwd_declared = envelope
+            .cwd
+            .as_deref()
+            .is_some_and(|folder| folder.starts_with('/') && !root.as_deref().is_some_and(|r| is_the_root(r, folder)));
         Ok(HookInput {
             command: tool_input.command,
             cwd: envelope.cwd,
-            cwd_declared: false,
-            root: None, // codex sends cwd but no distinct project root (HARNESS-BEHAVIORS.md)
+            cwd_declared,
+            root,
             // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
             session_id: None,
             permission_mode: None,
         })
+    }
+}
+
+impl HookFormat for CodexHookFormat {
+    fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+        self.parse_in(stdin, hook_process_root())
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -180,13 +212,11 @@ struct CodexPermissionRequestFormat;
 #[derive(Deserialize)]
 struct PermissionRequestToolInput {
     command: String,
-    /// The folder the command runs in, sent from CLI 0.172.0: `PermissionRequestPayload::bash`
-    /// takes the exec's sandbox-policy cwd, the model's `workdir` when it set one. Absent on
-    /// 0.164–0.171, where the `workdir` gap left the folder unknown.
-    #[serde(default)]
-    cwd: Option<String>,
 }
 
+/// `tool_input` holds only the command and its description. The folder the command runs in is the
+/// top-level `cwd` (from 0.166, the exec's own folder, which the model picks with `workdir`;
+/// before, the turn's folder).
 #[derive(Deserialize)]
 struct PermissionRequestEnvelope {
     hook_event_name: String,
@@ -195,8 +225,8 @@ struct PermissionRequestEnvelope {
     cwd: String,
 }
 
-impl HookFormat for CodexPermissionRequestFormat {
-    fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+impl CodexPermissionRequestFormat {
+    fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
         let envelope: PermissionRequestEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
         if envelope.hook_event_name != "PermissionRequest" {
             return Err(ParseError { message: format!("not a PermissionRequest: {}", envelope.hook_event_name) });
@@ -206,27 +236,32 @@ impl HookFormat for CodexPermissionRequestFormat {
         if envelope.tool_name != "Bash" {
             return Err(ParseError { message: format!("not a shell tool: {}", envelope.tool_name) });
         }
-        // The reported `cwd` is the session's own folder (0.172.0: the turn's) and the workspace
-        // root, taken as Claude Code's hook takes its root from the process and never from the
-        // command's folder. A root that is the whole filesystem, or one that is not a path at
-        // all, would put every write inside it.
+        // The workspace root is the folder the hook process runs in, as Claude Code's hook takes
+        // its root from the process and never from the command's folder. A root that is the whole
+        // filesystem, or one that is not a path at all, would put every write inside it.
+        let Some(root) = root else {
+            return Err(ParseError { message: "no usable workspace in the hook's working directory".to_string() });
+        };
         if !bounds_a_workspace(&envelope.cwd) {
             return Err(ParseError { message: format!("no usable workspace in cwd: {}", envelope.cwd) });
         }
-        // 0.172.0 reports the folder the command runs in as `tool_input.cwd`. That folder is where
-        // the command runs, never the root: `declared_cwd` marks it model-declared, so a folder
-        // outside the session drops the root to the unknown folder instead of adopting it. An
-        // envelope without the field (0.164–0.171) keeps the old treatment: the `workdir` gap
-        // leaves the folder unknown and writes are judged at the folder level.
-        let (cwd, cwd_declared) = super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), envelope.tool_input.cwd.as_deref());
-        Ok(HookInput {
-            command: envelope.tool_input.command,
-            cwd,
-            cwd_declared,
-            root: Some(envelope.cwd),
-            session_id: None,
-            permission_mode: None,
-        })
+        // The envelope's `cwd` is where the command runs, chosen by the model, never the root.
+        // When it is the hook's own folder the model named no other, and (as before 0.166) the
+        // command's folder stays unknown, so writes are judged at the folder level. Any other
+        // folder is model-declared: `declared_cwd` marks it so, and one outside the root drops the
+        // root to the unknown folder instead of adopting it.
+        let (cwd, cwd_declared) = if is_the_root(&root, &envelope.cwd) {
+            (Some(super::UNKNOWN_WORKDIR.to_string()), false)
+        } else {
+            super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), Some(&envelope.cwd))
+        };
+        Ok(HookInput { command: envelope.tool_input.command, cwd, cwd_declared, root: Some(root), session_id: None, permission_mode: None })
+    }
+}
+
+impl HookFormat for CodexPermissionRequestFormat {
+    fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+        self.parse_in(stdin, hook_process_root())
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -326,29 +361,33 @@ mod tests {
         serde_json::from_str(&contents).unwrap()
     }
 
+    /// The folder the hook process runs in, standing in for `std::env::current_dir()`.
+    const HOOK_DIR: &str = "/w";
+
     fn permission_request(tool: &str, command: &str) -> String {
-        permission_request_in(tool, command, None)
+        permission_request_in(tool, command, HOOK_DIR)
     }
 
-    /// A `PermissionRequest` envelope, optionally in the 0.172.0 shape that carries the folder the
-    /// command runs in as `tool_input.cwd`.
-    fn permission_request_in(tool: &str, command: &str, folder: Option<&str>) -> String {
-        let mut tool_input = json!({ "command": command, "description": "needs to write outside the sandbox" });
-        if let Some(folder) = folder {
-            tool_input["cwd"] = json!(folder);
-        }
+    /// A `PermissionRequest` envelope as Codex sends it (0.172.0): `tool_input` holds the command
+    /// and its description, and the top-level `cwd` is the folder the command runs in.
+    fn permission_request_in(tool: &str, command: &str, folder: &str) -> String {
         json!({
             "session_id": "s",
             "turn_id": "t",
             "transcript_path": null,
-            "cwd": "/w",
+            "cwd": folder,
             "hook_event_name": "PermissionRequest",
             "model": "m",
             "permission_mode": "default",
             "tool_name": tool,
-            "tool_input": tool_input,
+            "tool_input": { "command": command, "description": "needs to write outside the sandbox" },
         })
         .to_string()
+    }
+
+    /// `parse_input` with the hook process running in `HOOK_DIR`.
+    fn parse_permission(stdin: &str) -> Result<HookInput, ParseError> {
+        CodexPermissionRequestFormat.parse_in(stdin, Some(HOOK_DIR.to_string()))
     }
 
     #[test]
@@ -448,6 +487,21 @@ mod tests {
     }
 
     #[test]
+    fn pre_tool_use_takes_the_root_from_the_hook_folder_and_the_reported_folder_as_declared() {
+        let pre = |folder: &str, root: Option<&str>| {
+            let stdin =
+                json!({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string();
+            CodexHookFormat.parse_in(&stdin, root.map(str::to_string)).unwrap()
+        };
+        let own = pre("/w", Some("/w"));
+        assert_eq!((own.cwd.as_deref(), own.root.as_deref(), own.cwd_declared), (Some("/w"), Some("/w"), false));
+        let elsewhere = pre("/other", Some("/w"));
+        assert_eq!((elsewhere.cwd.as_deref(), elsewhere.root.as_deref(), elsewhere.cwd_declared), (Some("/other"), Some("/w"), true));
+        let no_root = pre("/other", None);
+        assert!(no_root.cwd_declared && no_root.root.is_none(), "no usable hook folder: the reported one is still no root");
+    }
+
+    #[test]
     fn parse_input_rejects_garbage() {
         assert!(CodexHookFormat.parse_input("not json").is_err());
         assert!(CodexHookFormat.parse_input("{}").is_err());
@@ -512,54 +566,55 @@ mod tests {
             "echo $(cat x)", "echo `cat x`", "diff <(ls) b", "curl https://x/$HOME", "read l < f", "cat f | xargs curl",
             "git status && ls", "ls; ls", "ls\nls", "cat *", "cat ~/x", "ls {a,b}", "git status", "bash -c 'ls -la'",
         ] {
-            let parsed = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", command)).unwrap();
+            let parsed = parse_permission(&permission_request("Bash", command)).unwrap();
             assert_eq!(parsed.command, command);
         }
         let mut network: Value = serde_json::from_str(&permission_request("Bash", "curl https://example.com")).unwrap();
         for description in [json!("network-access example.com"), json!(null), json!(7)] {
             network["tool_input"]["description"] = description.clone();
-            let parsed = CodexPermissionRequestFormat.parse_input(&network.to_string());
+            let parsed = parse_permission(&network.to_string());
             assert_eq!(parsed.map(|p| p.command).ok().as_deref(), Some("curl https://example.com"), "{description}");
         }
     }
 
     #[test]
     fn permission_request_parses_a_bash_envelope() {
-        let parsed = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", "git status")).unwrap();
+        let parsed = parse_permission(&permission_request("Bash", "git status")).unwrap();
         assert_eq!(parsed.command, "git status");
-        assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "a 0.164 envelope carries no folder: the workdir gap");
-        assert_eq!(parsed.root.as_deref(), Some("/w"), "the session cwd is the root");
+        assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "the folder is the hook's own: the command's stays unknown");
+        assert!(!parsed.cwd_declared);
+        assert_eq!(parsed.root.as_deref(), Some("/w"), "the hook's working directory is the root");
     }
 
     #[test]
-    fn permission_request_0_172_parses_the_folder_it_sends() {
-        let parsed = CodexPermissionRequestFormat
-            .parse_input(&permission_request_in("Bash", "git status", Some("/w/sub")))
-            .unwrap();
+    fn permission_request_takes_the_folder_it_reports_as_declared() {
+        let parsed = parse_permission(&permission_request_in("Bash", "git status", "/w/sub")).unwrap();
         assert_eq!(parsed.command, "git status");
         assert_eq!(parsed.cwd.as_deref(), Some("/w/sub"));
         assert!(parsed.cwd_declared, "the model chose the folder; it is never the root");
-        assert_eq!(parsed.root.as_deref(), Some("/w"), "the session cwd stays the root");
-        let relative = CodexPermissionRequestFormat.parse_input(&permission_request_in("Bash", "ls", Some("sub"))).unwrap();
-        assert_eq!(relative.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "a folder that is not absolute cannot be placed");
+        assert_eq!(parsed.root.as_deref(), Some("/w"), "the hook's working directory stays the root");
+        let trailing = parse_permission(&permission_request_in("Bash", "ls", "/w/")).unwrap();
+        assert!(!trailing.cwd_declared, "a trailing slash is still the hook's folder");
+        assert_eq!(trailing.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+    }
+
+    #[test]
+    fn permission_request_needs_a_hook_folder_that_bounds_a_workspace() {
+        let payload = permission_request("Bash", "ls");
+        assert!(CodexPermissionRequestFormat.parse_in(&payload, None).is_err(), "no usable working directory: no root");
     }
 
     #[test]
     fn permission_request_abstains_on_every_other_tool() {
         for tool in ["apply_patch", "write_stdin", "request_permissions", "mcp__server__tool", "Edit", "bash"] {
-            assert!(
-                CodexPermissionRequestFormat.parse_input(&permission_request(tool, "ls")).is_err(),
-                "{tool} must not be classified as a shell command"
-            );
+            assert!(parse_permission(&permission_request(tool, "ls")).is_err(), "{tool} must not be classified as a shell command");
         }
         let no_tool = r#"{"hook_event_name":"PermissionRequest","tool_input":{"command":"ls"},"cwd":"/w"}"#;
-        assert!(CodexPermissionRequestFormat.parse_input(no_tool).is_err(), "tool_name is required on this event");
+        assert!(parse_permission(no_tool).is_err(), "tool_name is required on this event");
         let pre_tool_use = r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/w"}"#;
-        assert!(CodexPermissionRequestFormat.parse_input(pre_tool_use).is_err());
+        assert!(parse_permission(pre_tool_use).is_err());
         let argv = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":["ls"]},"cwd":"/w"}"#;
-        assert!(CodexPermissionRequestFormat.parse_input(argv).is_err(), "only a command string is classified");
-        let folder_type = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls","cwd":7},"cwd":"/w"}"#;
-        assert!(CodexPermissionRequestFormat.parse_input(folder_type).is_err(), "only a folder string is placed");
+        assert!(parse_permission(argv).is_err(), "only a command string is classified");
     }
 
     #[test]
@@ -640,18 +695,18 @@ mod tests {
             json!({"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":cwd}).to_string()
         };
         for unusable in [json!("/"), json!("//"), json!(""), json!("relative/dir"), json!(null), json!(7)] {
-            assert!(CodexPermissionRequestFormat.parse_input(&with_cwd(unusable.clone())).is_err(), "cwd {unusable} must abstain");
+            assert!(parse_permission(&with_cwd(unusable.clone())).is_err(), "cwd {unusable} must abstain");
         }
         let missing = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}"#;
-        assert!(CodexPermissionRequestFormat.parse_input(missing).is_err());
-        assert!(CodexPermissionRequestFormat.parse_input(&with_cwd(json!("/w"))).is_ok());
+        assert!(parse_permission(missing).is_err());
+        assert!(parse_permission(&with_cwd(json!("/w"))).is_ok());
     }
 
     #[test]
-    fn the_folder_is_unknown_only_on_an_envelope_that_omits_it() {
+    fn the_folder_is_unknown_when_the_envelope_names_the_hooks_own() {
         assert!(CodexHookFormat.cwd_is_the_commands());
-        assert!(CodexPermissionRequestFormat.cwd_is_the_commands(), "0.172 sends the folder; the format trusts a folder it is given");
-        let old = CodexPermissionRequestFormat.parse_input(&permission_request("Bash", "ls")).unwrap();
+        assert!(CodexPermissionRequestFormat.cwd_is_the_commands(), "the format trusts a folder it is given");
+        let old = parse_permission(&permission_request("Bash", "ls")).unwrap();
         let (cwd, root) = super::super::evaluation_dirs(&CodexPermissionRequestFormat, &old);
         assert_eq!(cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
         assert_eq!(root.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
@@ -668,9 +723,7 @@ mod tests {
     #[test]
     fn a_folder_the_payload_points_at_elsewhere_never_becomes_the_root() {
         let evaluated = |folder: &str| {
-            let input = CodexPermissionRequestFormat
-                .parse_input(&permission_request_in("Bash", "ls", Some(folder)))
-                .unwrap();
+            let input = parse_permission(&permission_request_in("Bash", "ls", folder)).unwrap();
             crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true), ("/other", true, true)], || {
                 super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input)
             })
@@ -793,19 +846,35 @@ mod tests {
         fn every_bash_request_reaches_the_classifier_verbatim(
             command in "\\PC*",
             description in proptest::option::of("\\PC*"),
-            folder in proptest::option::of("\\PC*"),
         ) {
             let mut payload: Value = serde_json::from_str(&permission_request("Bash", &command)).unwrap();
             payload["tool_input"]["description"] = description.map_or(Value::Null, Value::String);
-            payload["tool_input"]["cwd"] = folder.clone().map_or(Value::Null, Value::String);
-            let parsed = CodexPermissionRequestFormat.parse_input(&payload.to_string());
+            let parsed = parse_permission(&payload.to_string());
             proptest::prop_assert_eq!(parsed.as_ref().map(|p| p.command.clone()).ok(), Some(command));
-            if let Some(dir) = folder {
-                let input = parsed.expect("any folder string parses");
-                let expected = if dir.starts_with('/') { dir } else { super::super::UNKNOWN_WORKDIR.to_string() };
-                proptest::prop_assert_eq!(input.cwd, Some(expected));
-                proptest::prop_assert_eq!(input.root.as_deref(), Some("/w"), "the session cwd stays the root whatever the folder says");
+        }
+
+        /// Whatever folder the envelope reports, the workspace root is the folder the hook process
+        /// runs in, on both events: the model picks the reported folder and cannot change the
+        /// process's.
+        #[test]
+        fn whatever_the_envelope_reports_the_root_is_the_hook_process_folder(
+            folder in "\\PC*",
+            root in "/[a-zA-Z0-9_-]{1,8}(/[a-zA-Z0-9_-]{1,8}){0,2}",
+        ) {
+            let permission = json!({
+                "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": { "command": "ls" }, "cwd": folder,
+            })
+            .to_string();
+            if let Ok(input) = CodexPermissionRequestFormat.parse_in(&permission, Some(root.clone())) {
+                proptest::prop_assert_eq!(input.root.as_deref(), Some(root.as_str()));
             }
+            let pre_tool_use = json!({
+                "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": { "command": "ls" }, "cwd": folder,
+            })
+            .to_string();
+            let input = CodexHookFormat.parse_in(&pre_tool_use, Some(root.clone())).expect("a PreToolUse envelope parses");
+            proptest::prop_assert_eq!(input.root.as_deref(), Some(root.as_str()));
+            proptest::prop_assert_eq!(input.cwd_declared, folder.starts_with('/') && folder.trim_end_matches('/') != root);
         }
 
         /// The root is the session's own folder, never the one the payload reports for the
@@ -818,8 +887,8 @@ mod tests {
             inside in proptest::bool::ANY,
         ) {
             let folder = if inside { format!("/w/{name}") } else { format!("/other/{name}") };
-            let payload = permission_request_in("Bash", "ls", Some(&folder));
-            let input = CodexPermissionRequestFormat.parse_input(&payload).unwrap();
+            let payload = permission_request_in("Bash", "ls", &folder);
+            let input = parse_permission(&payload).unwrap();
             let granted = folder.clone();
             let (cwd, root) = crate::engine::resolve::regions::with_grants(
                 &[("/w", true, true), (granted.as_str(), true, true)],

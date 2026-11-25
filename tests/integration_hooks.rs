@@ -183,8 +183,10 @@ fn codex_hook_denies_gated_command() {
 
 #[test]
 fn codex_hook_handles_optional_cwd() {
-    let payload = format!(r#"{{"tool_input": {{"command": "git status"}}, "cwd": "{}/projects/project"}}"#, hooks::bare_home().display());
-    let (stdout, _stderr, code) = run_hook(&["hook", "codex"], &payload);
+    let session = hooks::bare_home().join("projects/project");
+    std::fs::create_dir_all(&session).expect("mkdir");
+    let payload = format!(r#"{{"tool_input": {{"command": "git status"}}, "cwd": "{}"}}"#, session.display());
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "codex"], &payload, Some(&session));
     assert_eq!(code, 0);
     assert_eq!(stdout, "");
 }
@@ -586,7 +588,7 @@ fn no_target_install_panics_or_clobbers_an_unreadable_config() {
     let mut exercised = 0;
     let mut failures = Vec::new();
     for target in safe_chains::targets::registry() {
-        let home = tempfile::tempdir().expect("tempdir");
+        let home = hooks::canonical_tempdir();
         for dir in target.detect_paths(home.path()) {
             let _ = std::fs::create_dir_all(&dir);
         }

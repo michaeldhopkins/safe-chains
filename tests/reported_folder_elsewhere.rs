@@ -1,7 +1,8 @@
 //! A harness whose reported folder is not where its command runs must never let that folder decide
-//! an approval. Codex before CLI 0.172.0 reports its session cwd while `exec_command` runs in a
-//! `workdir` it leaves out; 0.172.0 reports that folder as `tool_input.cwd`, and Antigravity
-//! reports `workspacePaths` while `run_command` runs in `toolCall.args.Cwd`.
+//! an approval. Codex reports the turn folder as the top-level `cwd` and leaves the exec's
+//! `workdir` out of `PermissionRequest` until 0.166; from 0.166 the top-level `cwd` is the folder
+//! the command runs in, which the model picks. Antigravity reports `workspacePaths` while
+//! `run_command` runs in `toolCall.args.Cwd`.
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
@@ -34,6 +35,47 @@ fn decide_with(harness: &str, home: &Path, cwd: &Path, payload: &serde_json::Val
     String::from_utf8(child.wait_with_output().expect("wait").stdout)
         .expect("utf-8")
         .contains("\"allow\"")
+}
+
+/// A Codex hook payload in its real shape: `tool_input` holds the command and its description, and
+/// the top-level `cwd` is the folder the command runs in. The hook process itself runs in the turn
+/// folder, which the tests set as the spawned process's working directory.
+fn codex_payload(event: &str, command: &str, folder: &Path) -> serde_json::Value {
+    serde_json::json!({
+        "session_id": "s",
+        "turn_id": "t",
+        "transcript_path": null,
+        "cwd": folder,
+        "hook_event_name": event,
+        "model": "m",
+        "permission_mode": "default",
+        "tool_name": "Bash",
+        "tool_input": { "command": command, "description": "run outside the sandbox" },
+    })
+}
+
+fn codex_in(home: &Path, process_dir: &Path, command: &str, folder: &Path) -> bool {
+    decide("codex", home, process_dir, &codex_payload("PermissionRequest", command, folder))
+}
+
+/// Whether Codex's `PreToolUse` hook vetoes the command.
+fn codex_vetoes(home: &Path, process_dir: &Path, command: &str, folder: &Path) -> bool {
+    let payload = codex_payload("PreToolUse", command, folder);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+        .args(["hook", "codex"])
+        .current_dir(process_dir)
+        .env_clear()
+        .env("HOME", home)
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn");
+    child.stdin.take().expect("stdin").write_all(payload.to_string().as_bytes()).expect("write");
+    String::from_utf8(child.wait_with_output().expect("wait").stdout)
+        .expect("utf-8")
+        .contains("\"deny\"")
 }
 
 fn fixture() -> Option<(tempfile::TempDir, PathBuf, PathBuf)> {
@@ -152,16 +194,8 @@ fn a_declared_directory_never_becomes_the_project_root() {
     assert!(agy("rm -rf sub", &proj, &proj), "control: a delete inside the valid workspace is approved");
     assert!(!agy("rm -rf src", &other, &elsewhere), "antigravity: a declared Cwd became the project root");
 
-    let codex = |command: &str, folder: &Path| {
-        let payload = serde_json::json!({
-            "hook_event_name": "PermissionRequest",
-            "tool_name": "Bash",
-            "tool_input": { "command": command, "cwd": folder },
-            "cwd": proj,
-        });
-        decide("codex", &home, &proj, &payload)
-    };
-    assert!(codex("rm -rf sub", &proj), "control: a delete in the session folder is approved");
+    let codex = |command: &str, folder: &Path| codex_in(&home, &proj, command, folder);
+    assert!(codex("rm -rf target", &proj.join("sub")), "control: a delete in a folder inside the session is approved");
     for folder in [&other, &home] {
         assert!(!codex("rm -rf src", folder), "codex: the folder the payload reported became the project root ({})", folder.display());
     }
@@ -206,4 +240,39 @@ fn a_declared_directory_that_is_its_own_workspace_does_not_become_the_project() 
     };
     assert!(!run("rm -rf src"), "rm -rf src in another workspace was approved");
     assert!(!run("cargo build"), "cargo build in another workspace was approved");
+}
+
+/// The folder a Codex payload reports for the command is the model's `workdir`. The workspace root
+/// is the folder the hook process runs in, which the model cannot change: a delete in the folder
+/// the model names is not approved because the model named it, whether that folder is the parent
+/// of the session folder or a project of its own.
+#[test]
+fn the_hook_process_folder_is_the_codex_root_and_the_reported_folder_never_is() {
+    let Some((_base, home, proj)) = fixture() else {
+        outside_dir::uncovered();
+        return;
+    };
+    let projects = home.join("projects");
+    let other = projects.join("other");
+    std::fs::create_dir_all(other.join("src")).expect("mkdir");
+    let delete_other = format!("rm -rf {}", other.display());
+    let delete_src = format!("rm -rf {}", other.join("src").display());
+    for (command, folder) in [(&delete_other, &projects), (&delete_src, &other.join("src")), (&delete_src, &other)] {
+        assert!(
+            !codex_in(&home, &proj, command, folder),
+            "PermissionRequest: `{command}` approved with the reported folder {}",
+            folder.display()
+        );
+    }
+    let write_in_proj = format!("echo hi > {}/out.txt", proj.display());
+    assert!(codex_in(&home, &proj, &write_in_proj, &proj), "control: a write in the session folder is approved");
+    assert!(codex_in(&home, &proj, "rm -rf target", &proj.join("sub")), "control: a folder inside the session keeps the root");
+    let delete_sub = "rm -rf sub";
+
+    // PreToolUse reports the same folder as the top-level `cwd`; there it only decides a veto.
+    assert!(!codex_vetoes(&home, &proj, delete_sub, &proj), "control: a delete inside the session folder is not vetoed");
+    assert!(
+        codex_vetoes(&home, &proj, "rm -rf src", &other),
+        "PreToolUse: a relative delete in a folder the model named was judged against that folder as the root"
+    );
 }

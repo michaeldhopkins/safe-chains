@@ -9,7 +9,6 @@
   "tool_name": "Bash",
   "tool_input": {
     "command": "git status",
-    "cwd": "/Users/me/projects/proj",
     "description": "needs to run outside the sandbox"
   }
 }
