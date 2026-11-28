@@ -14,6 +14,9 @@ mod hooks;
 mod plain_hook;
 use plain_hook::run_hook;
 
+#[path = "support/outside_dir.rs"]
+mod outside_dir;
+
 /// The binary, pointed at an empty home. A spawn that inherits the process home reads
 /// `~/.config/safe-chains.toml` and classifies with the machine's own rules. A caller that passes
 /// its own `HOME` afterwards overrides this one.
@@ -297,7 +300,18 @@ fn levels_admit_strictly_more_as_they_loosen() {
 fn the_cli_and_the_hook_agree_in_the_same_directory() {
     // Somewhere real to stand that is NOT a temp dir (temp has its own admit rules, which would
     // mask the boundary this is about).
-    let workspace = env!("CARGO_MANIFEST_DIR");
+    let checkout = env!("CARGO_MANIFEST_DIR");
+    let outside;
+    let workspace: &str = if safe_chains::pathctx::under_temp(checkout) {
+        let Some(dir) = outside_dir::writable_outside() else {
+            outside_dir::uncovered();
+            return;
+        };
+        outside = dir;
+        outside.path().to_str().expect("utf8 outside dir")
+    } else {
+        checkout
+    };
     // A HOME of our own, for the same reason `claude_config_scope.rs` builds one: both entry points
     // read `~/.claude/settings.json` and `~/.config/safe-chains.toml`, so on the developer's own
     // machine this would be measuring their personal rules. The settings file is not empty on

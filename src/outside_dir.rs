@@ -205,7 +205,18 @@ mod tests {
 
     #[test]
     fn qualification_checks_both_spellings_and_canonical_home() {
-        let target_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        let checkout_target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        let configured;
+        let target_root = if inside_temp(checkout_target.to_str().expect("utf8")) {
+            let Some(dir) = writable_outside() else {
+                uncovered();
+                return;
+            };
+            configured = dir;
+            configured.path().to_path_buf()
+        } else {
+            checkout_target
+        };
         std::fs::create_dir_all(&target_root).expect("target dir");
         let holder = tempfile::tempdir_in(&target_root).expect("holder");
         let base = holder.path().canonicalize().expect("canonical");
