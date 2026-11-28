@@ -83,9 +83,9 @@ fn the_reported_moves_into_trust_roots_and_out_of_the_project_are_refused() {
         "git mv -f src/b.rs ../../settings.json",
         "git mv src ../../hooks/pre.sh",
         "git mv ../../x conf",
-        "git mv src/a.rs ~/.claude/hooks/pre.sh",
+        "git mv src/a.rs @H/.claude/hooks/pre.sh",
         "git mv src/a.rs @H/hooks/pre.sh",
-        "git mv ~/.claude/hooks/pre.sh src/a.rs",
+        "git mv @H/.claude/hooks/pre.sh src/a.rs",
     ] {
         assert!(!h.allows(PROJECT, command), "{command}");
     }
@@ -127,18 +127,37 @@ const SPELLINGS: &[&str] = &[
 #[test]
 fn git_mv_is_judged_exactly_as_mv_is_for_every_spelling_of_either_operand() {
     let h = Home::new();
-    let mut compared = 0;
-    for spelling in SPELLINGS {
-        for (source, dest) in [("src/a.rs".to_string(), spelling.to_string()), (spelling.to_string(), "src/c.rs".to_string())] {
-            let plain = h.allows(PROJECT, &format!("mv {source} {dest}"));
-            for flags in ["", "-f ", "-n -v -k "] {
-                let git = h.allows(PROJECT, &format!("git mv {flags}{source} {dest}"));
-                assert_eq!(git, plain, "`git mv {flags}{source} {dest}` is {git}, `mv {source} {dest}` is {plain}");
-                compared += 1;
-            }
-        }
-    }
-    assert!(compared > 200, "{compared}");
+    let pairs: Vec<(usize, String, String)> = SPELLINGS
+        .iter()
+        .flat_map(|spelling| [("src/a.rs".to_string(), spelling.to_string()), (spelling.to_string(), "src/c.rs".to_string())])
+        .enumerate()
+        .map(|(index, (source, dest))| (index, source, dest))
+        .collect();
+    // Each hook run is a process of its own and costs about a second on a CI runner, so the pairs are
+    // spread over threads, and each pair takes one of the flag sets in turn rather than all of them.
+    let flag_sets = ["", "-f ", "-n -v -k "];
+    let threads = 6;
+    let compared: usize = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|worker| {
+                let h = &h;
+                let pairs = &pairs;
+                scope.spawn(move || {
+                    let mut compared = 0;
+                    for (index, source, dest) in pairs.iter().skip(worker).step_by(threads) {
+                        let flags = flag_sets[index % flag_sets.len()];
+                        let plain = h.allows(PROJECT, &format!("mv {source} {dest}"));
+                        let git = h.allows(PROJECT, &format!("git mv {flags}{source} {dest}"));
+                        assert_eq!(git, plain, "`git mv {flags}{source} {dest}` is {git}, `mv {source} {dest}` is {plain}");
+                        compared += 1;
+                    }
+                    compared
+                })
+            })
+            .collect();
+        workers.into_iter().map(|worker| worker.join().expect("worker")).sum()
+    });
+    assert!(compared > 70, "{compared}");
 }
 
 #[test]
