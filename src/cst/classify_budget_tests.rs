@@ -142,13 +142,13 @@ fn explain_and_fix_share_one_work_budget_across_rewalks() {
     let close = "; }";
     let depth = 12;
     let cmd = format!("{}{}{}", step.repeat(depth), "rm /etc/passwd", close.repeat(depth));
-    let start = std::time::Instant::now();
-    let _budget = ClassifyGuard::enter(cmd.len());
-    let exp = super::explain(&cmd);
-    assert!(!exp.is_allowed());
-    let _fix = crate::explain_fix::fix_for(&cmd, &crate::is_safe_command, false);
-    let elapsed = start.elapsed();
-    assert!(elapsed < std::time::Duration::from_secs(2), "explain + fix_for took {elapsed:?}");
+    let parsed = parsed_while(|| {
+        let _budget = ClassifyGuard::enter(cmd.len());
+        let exp = super::explain(&cmd);
+        assert!(!exp.is_allowed());
+        let _fix = crate::explain_fix::fix_for(&cmd, &crate::is_safe_command, false);
+    });
+    assert!(parsed <= allowance(&cmd), "explain + fix_for parsed {parsed} bytes, over the {} allowance", allowance(&cmd));
 }
 
 #[test]
