@@ -18,7 +18,10 @@ use std::process::{Command, Stdio};
 // and it is about what the hooks DECIDE rather than how the process gets started.
 #[path = "support/hooks.rs"]
 mod hooks;
-use hooks::{binary, run_hook};
+#[path = "support/plain_hook.rs"]
+mod plain_hook;
+use hooks::binary;
+use plain_hook::run_hook;
 #[path = "support/formats.rs"]
 mod formats;
 use formats::every_hook_format;

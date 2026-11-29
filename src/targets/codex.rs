@@ -122,7 +122,19 @@ fn hook_process_root() -> Option<String> {
 /// is the turn's own. The process's folder is the kernel's spelling of it (`/private/var/...`
 /// where Codex may report `/var/...`), so two spellings of one directory are the same folder.
 fn is_the_root(root: &str, folder: &str) -> bool {
-    let plain = |dir: &str| dir.trim_end_matches('/').to_string();
+    // Empty and `.` segments are folded on the spelling, so `/w/.` and `/w//` are `/w`. `..` is
+    // not: through a link it climbs from the link's target, so only the physical comparison may
+    // equate `/w/sub/..` with `/w`.
+    let plain = |dir: &str| {
+        let mut parts: Vec<&str> = Vec::new();
+        for part in dir.split('/') {
+            match part {
+                "" | "." => {}
+                _ => parts.push(part),
+            }
+        }
+        parts.join("/")
+    };
     plain(root) == plain(folder) || plain(&crate::pathctx::physical_directory(root)) == plain(&crate::pathctx::physical_directory(folder))
 }
 
@@ -484,6 +496,15 @@ mod tests {
         let stdin = r#"{"tool_input": {"command": "pwd"}, "cwd": "/Users/me"}"#;
         let parsed = CodexHookFormat.parse_input(stdin).unwrap();
         assert_eq!(parsed.cwd.as_deref(), Some("/Users/me"));
+    }
+
+    #[test]
+    fn a_dot_segment_spelling_of_the_hook_folder_is_the_hook_folder() {
+        for spelling in ["/w/.", "/w/./", "/w//", "/w/"] {
+            assert!(is_the_root("/w", spelling), "{spelling}");
+        }
+        assert!(!is_the_root("/w", "/w/sub") && !is_the_root("/w", "/wx"));
+        assert!(!is_the_root("/w", "/w/sub/.."), "a `..` spelling is left to the physical comparison");
     }
 
     #[test]

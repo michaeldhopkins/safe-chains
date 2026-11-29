@@ -48,6 +48,9 @@ fn only_the_split_targets_work_out_the_kind() {
 #[path = "support/hooks.rs"]
 mod hooks;
 
+#[path = "support/plain_hook.rs"]
+mod plain_hook;
+
 fn grok_envelope(command: &str, mode: Option<&str>) -> String {
     let mut envelope = serde_json::json!({
         "hookEventName": "pre_tool_use",
@@ -63,14 +66,14 @@ fn grok_envelope(command: &str, mode: Option<&str>) -> String {
 }
 
 fn grok_hook(command: &str, mode: Option<&str>) -> (serde_json::Value, i32) {
-    let (stdout, _stderr, code) = hooks::run_hook(&["hook", "grok"], &grok_envelope(command, mode));
+    let (stdout, _stderr, code) = plain_hook::run_hook(&["hook", "grok"], &grok_envelope(command, mode));
     (serde_json::from_str(&stdout).unwrap_or_default(), code)
 }
 
 fn agy_reason(command: &str) -> String {
     let envelope =
         serde_json::json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command } }, "workspacePaths": ["/w"] });
-    let (stdout, _stderr, _code) = hooks::run_hook(&["hook", "antigravity"], &envelope.to_string());
+    let (stdout, _stderr, _code) = plain_hook::run_hook(&["hook", "antigravity"], &envelope.to_string());
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
     v.pointer("/reason").and_then(serde_json::Value::as_str).unwrap_or_default().to_string()
 }

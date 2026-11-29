@@ -21,7 +21,7 @@ independently exercised.
 | Harness  | Runtime hook | Status | Evidence / note |
 |----------|:------------:|--------|-----------------|
 | **Claude** | ✅ | ✅ **Docs-checked** v2.1.302 (2026-10-21); live drive 2026-07 | `claude --version` is 2.1.302. `allow` skips the prompt. Omitting the decision is the normal flow. Explicit `defer` ends the turn. See §Claude. |
-| **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-25); hooks not re-driven | The 0.172.0 source pass: `PermissionRequest`'s Bash `tool_input` now carries the folder the command runs in (`cwd`), and the hook input's `cwd` is the turn's own folder (`tool_hook_cwd` is gone). `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
+| **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-28); hooks not re-driven | The 0.172.0 source pass found the hook input schemas unchanged: the top-level `cwd` of both events is the folder the command runs in (the model-chosen `workdir`, since 0.166), and the hook process runs in the turn's folder. `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
 | **Antigravity (`agy`)** | ✅ | 📄 **Docs-checked** v1.4.3 (2026-10-21); last live drive v1.1.2 | CLI `agy --version` is 1.4.3. Not re-driven. `allow` delegates to the next hook or default policy. `auto_approve` is the documented grant. `deny`, `ask`, `force_ask`, and `deny_unless_prior_grant` are documented. See §Gemini. |
 | **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
 | **Qwen** | ✅ | 📄 **Docs-checked** v0.25.3 (2026-10-21); binary not installed | English hooks doc: shell tool id is `run_shell_command`. `allow` does not skip the approval prompt. `ask` and `additionalContext` are documented. Not driven live. See §Qwen. |
@@ -168,18 +168,13 @@ Notes:
 
 Verified: grok 1.0.62 2026-10-21
 
-### Codex — docs-checked CLI 0.172.0, 2026-11-25
+### Codex — docs-checked CLI 0.172.0, 2026-11-28
 
 Sources:
 [Hooks](https://learn.chatgpt.com/docs/hooks),
 [Sandbox](https://learn.chatgpt.com/docs/sandboxing),
 [Agent approvals & security](https://learn.chatgpt.com/docs/agent-approvals-security).
-The 2026-11-25 pass read the 0.172.0 source: `PermissionRequestPayload::bash` now takes the
-folder the command runs in, so the Bash `tool_input` carries a `cwd` (the exec's
-sandbox-policy cwd — its `workdir` when the model set one), and the hook input's top-level
-`cwd` is the turn's own folder (`core/src/hook_runtime.rs` no longer computes a
-`tool_hook_cwd`; three `turn_context.cwd.clone()` sites remain, and
-`exec_request.sandbox_policy_cwd()` replaced `windows_sandbox_policy_cwd`). The 2026-07
+The 2026-11-28 pass read the 0.172.0 source and diffed the hook input schemas against the pinned ones: identical. The input's top-level `cwd` is `command_input_cwd(cwd, tool_cwd)`, the exec's own folder (its `workdir`, chosen by the model) since 0.166, while the hook process itself starts in the turn's folder (`permission_request.rs`: "The hook process still runs in `cwd`"). 0.172.0 only renamed `windows_sandbox_policy_cwd` to `sandbox_policy_cwd()` and dropped a test-only `tool_hook_cwd` call. The 2026-07
 probe and the 2026-10-05 source pass (CLI 0.164.0, tag `rust-v0.164.0`) were not repeated as
 an agent session, and the 0.164 payload shape is still parsed for users on older CLIs. No hook
 was installed and no credentials were used.
@@ -209,12 +204,9 @@ was installed and no credentials were used.
   `bypassPermissions`), and `transcript_path` (nullable). `PreToolUse` also
   sends `tool_name`, `tool_use_id`, and `tool_input`. `PermissionRequest` does
   not require `tool_use_id`. A subagent may add `agent_id` and `agent_type`.
-  `cwd` is the turn's own folder (0.172.0: `turn_context.cwd`; the same
-  session folder 0.164 named). `exec_command`'s `workdir` is absent from
-  `PreToolUse`'s `tool_input`; its payload is `{"command":"<cmd>"}`. From
-  0.172.0 a `Bash` `PermissionRequest` also carries that folder as
-  `tool_input.cwd` (the exec's sandbox-policy cwd — the model's `workdir` when
-  it set one, else the session folder). A `Bash` `PermissionRequest` carries
+  `cwd` is the folder the command runs in from 0.166 (the exec's resolved
+  `workdir`, which the model picks; before, the turn's folder), on both events. `tool_input`
+  has no folder: `PreToolUse` carries `{"command":"<cmd>"}`. A `Bash` `PermissionRequest` carries
   `command` and, when Codex has one, `description`. A network approval uses
   `network-access <host>`. The same events also carry `apply_patch` (its
   `tool_input.command` is the patch), MCP tools, `write_stdin`, and
@@ -291,8 +283,7 @@ was installed and no credentials were used.
   a bare `allow` fails open and Codex runs the command. safe-chains denies on
   `PreToolUse` because `workspace-write` runs an in-sandbox read with no prompt and `PreToolUse`
   has no `ask`. On `PermissionRequest`, `decision.behavior: "allow"` for a
-  safe command (from 0.172.0, judged in the folder the payload carries; on an
-  older envelope, held to the read ceiling when the folder level is `reads`)
+  safe command (judged in the folder the payload carries when that is below the hook's own folder or elsewhere declared; held to the read ceiling where the folder is the hook's own and the level is `reads`)
   and silence otherwise (`Defer`). It never emits `deny` on this
   event: a gated command was already denied at `PreToolUse`, and leaving the
   prompt is what this event is for. Both events go to `safe-chains hook codex`.
@@ -302,20 +293,17 @@ was installed and no credentials were used.
 - **The folder, and the root.** The rule is parity with Claude Code: at the approval point
   safe-chains judges the command in the folder the payload names and takes its workspace root
   from the hook process's own folder (the turn's `cwd`), never from the folder the command
-  reports. From 0.172.0 a `Bash` `PermissionRequest` carries that folder as `tool_input.cwd`:
-  the command is judged there, a write inside the session folder is a worktree write and the
+  reports. From 0.166 the envelope's top-level `cwd` is that folder: the command is judged there, a write inside the session folder is a worktree write and the
   unknown-folder dial does not apply, and a folder outside the session drops the root to the
   unknown folder rather than adopting the model's choice (the same rule as Antigravity's `Cwd`,
   Gemini's `dir_path` and Qwen's `directory`). A folder that is not absolute cannot be placed
-  and the command is judged in the unknown folder. An envelope without the field (0.164–0.171)
-  keeps the old treatment: the `workdir` gap leaves the folder unknown, classification runs at
-  `UNKNOWN_WORKDIR` with the turn's `cwd` as the workspace root, writes are judged at the folder
+  and the command is judged in the unknown folder. An envelope whose `cwd` is the hook's own
+  folder names no other: the command's folder stays unknown, classification runs at
+  `UNKNOWN_WORKDIR` with the hook's folder as the workspace root, writes are judged at the folder
   level (`[unknown_folder] writes`, or `hook codex --unknown-folder=LEVEL`; default
   `developer`), and at `reads` only `SafeRead` and below are granted. A `cwd` that folds to `/`
   (`/`, `/.`, `/Users/..`) or is not absolute abstains (`bounds_a_workspace`).
-  `PreToolUse` still carries no folder: there the sandbox confines writes, and safe-chains keeps
-  the reported turn cwd as the command's with its full band. The `workdir` gap on `PreToolUse`
-  remains (TODO.md, "Codex runs a command in a `workdir`").
+  `PreToolUse` takes the same root and treats a different reported folder as declared; the sandbox confines its writes (TODO.md, "Codex runs a command in a `workdir`").
 - **Network and shell syntax.** Same classifier as Claude Code (2026-10-08).
   An approval grants network the sandbox withheld. The classifier refuses a
   command that could carry a file or the environment out
@@ -340,7 +328,7 @@ was installed and no credentials were used.
   reads on 0.163.0 above. The last agent drive is the 2026-07 probe on v0.144.3: a safe
   `cat README.md` ran, and a gated `cat /etc/hosts` was blocked by the hook.
 
-Verified: codex 0.172.0 2026-11-25
+Verified: codex 0.172.0 2026-11-28
 
 ### Gemini → Antigravity — docs-checked 2026-10-21
 
@@ -673,7 +661,7 @@ e2e note):
 | Grok     | ✅ | ✅ | `workspaceRoot` in the payload (also `GROK_WORKSPACE_ROOT`) |
 | Droid    | ✅ | ✅ | `FACTORY_PROJECT_DIR` env var |
 | Qwen     | ✅ (`tool_input.directory` is read as the cwd when present) | ✅ | `QWEN_PROJECT_DIR` env var |
-| Codex    | ✅ (the turn's own folder; the exec's folder arrives in `tool_input.cwd` on `PermissionRequest` from 0.172.0) | ❌ | turn `cwd` only — no distinct project root; `PreToolUse` still omits the exec's `workdir` |
+| Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's) | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root |
 | Copilot  | ✅ | ❌ | cwd only — no documented root field/var |
 | opencode | ❌ in safe-chains | ❌ in safe-chains | v2 `permission.evaluate` receives the shell command as a resource; safe-chains installs no plugin |
 

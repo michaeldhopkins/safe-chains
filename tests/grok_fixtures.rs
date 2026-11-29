@@ -31,7 +31,7 @@ fn replay(version: &str) -> usize {
             serde_json::from_str(&std::fs::read_to_string(format!("{stem}.reply.json")).expect("reply")).expect("reply json");
         let want_exit: i32 = std::fs::read_to_string(format!("{stem}.exit")).expect("exit").trim().parse().expect("exit code");
         let compact: serde_json::Value = serde_json::from_str(&envelope).expect("envelope json");
-        let (stdout, _stderr, code) = hooks::run_hook(&["hook", "grok"], &compact.to_string());
+        let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "grok"], &compact.to_string(), None);
         let got: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
         assert_eq!(got, want, "{stem}: reply differs");
         assert_eq!(code, want_exit, "{stem}: exit code differs");

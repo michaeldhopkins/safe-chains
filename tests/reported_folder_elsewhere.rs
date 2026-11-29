@@ -169,9 +169,9 @@ fn gemini_and_qwen_judge_a_command_where_its_directory_argument_runs_it() {
     }
 }
 
-/// A directory the model names (`Cwd`, `dir_path`, `directory`, and Codex 0.172.0's
-/// `tool_input.cwd`) is where the command runs. It is not the project. When the harness workspace
-/// is outside the known workspace folders, or is home itself, `rm -rf src` in `~/projects/other`
+/// A directory the model names (`Cwd`, `dir_path`, `directory`, and
+/// Codex's top-level `cwd` since 0.166) is where the command runs. It is not the project. When the
+/// harness workspace is outside the known workspace folders, or is home itself, `rm -rf src` in `~/projects/other`
 /// prompts. The same delete inside a valid workspace is still approved.
 #[test]
 fn a_declared_directory_never_becomes_the_project_root() {

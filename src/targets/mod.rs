@@ -141,8 +141,8 @@ pub trait HookFormat: Send + Sync {
 
     /// Whether the envelope's `cwd` is the directory the command runs in. A harness that can run
     /// the command somewhere else without saying where encodes that itself, by leaving
-    /// `HookInput.cwd` at the unknown folder (Codex's `PermissionRequest` before CLI 0.172.0,
-    /// whose payload left the exec's `workdir` out), so `evaluation_dirs` never resolves a
+    /// `HookInput.cwd` at the unknown folder (Codex's `PermissionRequest` whose `cwd` is the hook's
+    /// own folder: from 0.166 a different `cwd` is the exec's `workdir`, and the model names no other here), so `evaluation_dirs` never resolves a
     /// relative path against a folder the harness did not name.
     fn cwd_is_the_commands(&self) -> bool {
         true

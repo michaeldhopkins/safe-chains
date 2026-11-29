@@ -52,7 +52,7 @@ fn codex_0_164_0() {
 
 #[test]
 fn codex_0_172_0() {
-    assert_eq!(replay("0.172.0"), 2, "expected the folder-carrying safe case and the elsewhere refusal");
+    assert_eq!(replay("0.172.0"), 2, "expected the safe case and the elsewhere refusal");
 }
 
 #[test]

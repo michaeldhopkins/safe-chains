@@ -35,12 +35,9 @@ pub fn bare_home() -> &'static std::path::Path {
 }
 
 /// Run the binary with `args`, piping `stdin_payload` in. Returns (stdout, stderr, exit code).
-pub fn run_hook(args: &[&str], stdin_payload: &str) -> (String, String, i32) {
-    run_hook_in(args, stdin_payload, None)
-}
-
-/// [`run_hook`] with the process's working directory set to `dir`: Codex runs its hooks in the
-/// turn folder, and the hook takes the workspace root from it.
+///
+/// The process's working directory is `dir` when given: Codex runs its hooks in the turn folder,
+/// and the hook takes the workspace root from it.
 pub fn run_hook_in(args: &[&str], stdin_payload: &str, dir: Option<&std::path::Path>) -> (String, String, i32) {
     let mut command = Command::new(binary());
     if let Some(dir) = dir {

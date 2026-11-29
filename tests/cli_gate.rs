@@ -10,7 +10,9 @@ use std::process::{Command, Stdio};
 
 #[path = "support/hooks.rs"]
 mod hooks;
-use hooks::run_hook;
+#[path = "support/plain_hook.rs"]
+mod plain_hook;
+use plain_hook::run_hook;
 
 /// The binary, pointed at an empty home. A spawn that inherits the process home reads
 /// `~/.config/safe-chains.toml` and classifies with the machine's own rules. A caller that passes

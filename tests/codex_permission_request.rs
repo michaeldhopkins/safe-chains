@@ -10,7 +10,9 @@ mod isolate_home;
 
 #[path = "support/hooks.rs"]
 mod hooks;
-use hooks::run_hook;
+#[path = "support/plain_hook.rs"]
+mod plain_hook;
+use plain_hook::run_hook;
 
 /// The session folder: where Codex runs the hook, and so the workspace root. Created on first use,
 /// with a subfolder, since the hook runs in it.
@@ -202,7 +204,7 @@ fn claude_in_the_folder(command: &str, folder: &str) -> bool {
         == Some("allow")
 }
 
-/// CLI 0.172.0 reports the folder the command runs in as the top-level `cwd`. When that is a folder
+/// Since CLI 0.166 the top-level `cwd` is the folder the command runs in. When that is a folder
 /// inside the session (the hook's own working directory), the approval is Claude Code's answer for
 /// the same command in the same folder: a worktree write is approved outright, and the
 /// unknown-folder dial does not apply. When it is the session folder itself, the command may have

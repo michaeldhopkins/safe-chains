@@ -3672,22 +3672,19 @@ Five rotating slices in a row (2026-10-06) each found one to three survivors in 
 `cargo mutants -f src/decisionlog.rs` locally (128 mutants; needs disk above the 10 GB floor) and
 give every MISSED one a test, rather than meeting them one slice at a time.
 
-## Codex's `PreToolUse` still runs a command in a `workdir` the hook is not told
+## Codex runs a command in a `workdir` the hook is not told
 
-Codex's `exec_command` takes a `workdir`. From CLI 0.172.0 the `PermissionRequest` payload
-carries it (`tool_input.cwd`, the exec's sandbox-policy cwd), and safe-chains judges the
-command there with the session folder as the root; `PreToolUse`'s payload still omits it. On
-`PermissionRequest` an envelope from an older CLI keeps the old treatment: the hook places the
-command at `UNKNOWN_WORKDIR` and judges writes at the folder level
-(docs/design/unknown-folder-writes.md; default `developer`). A weekly check of each Codex
-release now flags the day `PreToolUse` starts sending the folder. Gaps remain:
+Codex's `exec_command` takes a `workdir`. From CLI 0.166 the top-level `cwd` of both payloads
+is it (the model's choice), and safe-chains judges the
+command there with the hook's own folder as the root. A `PermissionRequest` whose `cwd` is the
+hook's own folder names no other: the hook places the command at `UNKNOWN_WORKDIR` and judges
+writes at the folder level (docs/design/unknown-folder-writes.md; default `developer`). A weekly
+check of each Codex release flags a change in where the folder comes from. Gaps remain:
 
-- **The credential shield matches file names — `PreToolUse` only.** With `workdir` set to
-  `~/.ssh`, `cat id_rsa` names no credential path and is approved on `PreToolUse`
-  (`cat .ssh/id_rsa` is not). The sandbox permits that read anyway, so escalation adds only
-  network. On `PermissionRequest` from 0.172.0 the gap is closed: a `workdir` in a protected
-  place is not a usable root, so the command falls back to the unknown folder and the bare key
-  name is refused. Closing it on `PreToolUse` needs the folder in that payload too.
+- **The credential shield matches file names.** With `workdir` set to `~/.ssh`, `cat id_rsa`
+  names no credential path. On `PermissionRequest` a `workdir` in a protected place is not a usable root,
+  so the command falls back to the unknown folder and the bare key name is refused (tested on
+  `PermissionRequest`); a `workdir` that is not protected is judged as written.
 - **The decision log does not record the event.** Under the `untrusted` policy a safe command
   fires both events and is logged as allowed twice, and a gated `execve` child on
   `PermissionRequest` is logged as denied although Codex prompts. An `event` field, or a harness

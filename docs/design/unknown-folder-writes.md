@@ -260,10 +260,9 @@ classifies like any other and only harnesses that send no folder at all would ne
 request should go upstream regardless; this design is for until it lands, and for the harnesses
 that never send one.
 
-It landed: CLI 0.172.0 (2026-11-25) sends the exec's folder on `PermissionRequest` as
-`tool_input.cwd`, and safe-chains judges the command there with the session folder as the root.
-The dial still covers `PreToolUse` (whose payload still omits the workdir) and the 0.164–0.171
-`PermissionRequest` envelopes safe-chains keeps parsing.
+It landed: since CLI 0.166 the top-level `cwd` of both events is the exec's folder, and safe-chains judges the command there with the session folder as the root.
+The dial still covers a `PermissionRequest` whose `cwd` is the hook's own folder: the model named
+no other, so the command's folder stays unknown.
 
 ## 11. Order of work
 
