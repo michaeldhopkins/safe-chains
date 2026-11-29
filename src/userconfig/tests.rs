@@ -378,3 +378,11 @@ fn grants_written_inline_are_left_to_a_person_not_called_broken() {
     edit::check_loads(inline).unwrap();
     assert_eq!(edit::grant(inline, "~/b", Access::Read).unwrap_err(), EditError::CannotEditCleanly);
 }
+
+#[test]
+fn unknown_level_message_is_the_approved_copy() {
+    assert_eq!(
+        EditError::UnknownLevel("yolo".into()).to_string(),
+        "yolo is not a level for an entry. Use inert, safe-read or safe-write, which are paranoid, reader and editor in --level. Nothing was changed."
+    );
+}

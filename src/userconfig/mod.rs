@@ -88,7 +88,11 @@ impl std::fmt::Display for EditError {
                 step(Step::RemoveCommand(name))
             ),
             EditError::UnknownLevel(level) => {
-                write!(f, "`{level}` is not a level an entry can have. Use inert, safe-read or safe-write. {unchanged}")
+                write!(
+                    f,
+                    "{level} is not a level for an entry. Use inert, safe-read or safe-write, which are paranoid, \
+                     reader and editor in --level. {unchanged}"
+                )
             }
             EditError::NoAccess => write!(f, "Say what to grant: --read, --write, or both. {unchanged}"),
             EditError::NotAbsolute(path) => {
