@@ -294,6 +294,23 @@ fn finishes_within(input: &str, budget: std::time::Duration) -> bool {
     rx.recv_timeout(budget).is_ok()
 }
 
+fn parsed_bytes_when_finished(input: &str, hang_backstop: std::time::Duration) -> Option<u64> {
+    let owned = input.to_string();
+    let (tx, rx) = std::sync::mpsc::sync_channel::<u64>(1);
+    std::thread::spawn(move || {
+        let counted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let before = crate::cst::budget::parsed_bytes();
+            let _ = command_verdict(&owned);
+            let _ = crate::cst::explain(&owned).render();
+            crate::cst::budget::parsed_bytes() - before
+        }));
+        if let Ok(parsed) = counted {
+            let _ = tx.send(parsed);
+        }
+    });
+    rx.recv_timeout(hang_backstop).ok()
+}
+
 /// TERMINATION / anti-DoS guard. The classifier must complete PROMPTLY on adversarial input — no
 /// infinite loop (a byte-walk index that fails to advance) and no super-linear blow-up (a nested
 /// re-scan). A hook that hangs is a denial of service and, depending on the harness timeout policy,
@@ -303,34 +320,6 @@ fn finishes_within(input: &str, budget: std::time::Duration) -> bool {
 #[test]
 fn classifier_terminates_on_adversarial_input() {
     let n = 100_000;
-    // CALIBRATED budget, not a wall-clock constant. The failure modes this guard exists for are
-    // super-linear blow-ups — `a$(a<(a` × 14 ran over THIRTY SECONDS, the perl re-scan was O(n²).
-    // A fixed 1.5s encoded one laptop's speed instead: every 100k-byte entry costs ~0.4s here, and
-    // on a CI runner 3-4x slower that lands on the threshold, so the suite failed on whichever
-    // entry happened to be scheduled worst — backticks, which are not even the most expensive.
-    //
-    // Calibrating against a plain linear input of the SAME size states the real rule: an entry may
-    // cost a constant multiple of linear, not a power of it. The floor keeps the bound meaningful
-    // when the baseline is tiny.
-    let baseline = {
-        let plain = "a".repeat(n);
-        let start = std::time::Instant::now();
-        let _ = command_verdict(&plain);
-        let _ = crate::cst::explain(&plain).render();
-        start.elapsed()
-    };
-    // FLOOR of 10s, not 1.5s. Two things make a tight wall-clock bound unreliable here, and both
-    // were observed rather than guessed: the calibration reads ~432ms when this test runs alone
-    // (it pays the one-time registry load) but ~27ms inside the full suite (already warm), so the
-    // floor decides in practice; and `cargo test` runs this in PARALLEL with the rest of the
-    // suite, so any entry can lose the CPU for a while through no fault of its own.
-    //
-    // 10s still does the job. What this guard catches is hangs and super-linear blow-ups — the
-    // `a$(a<(a` case ran over THIRTY seconds and an infinite loop never returns at all. The
-    // tighter 1.2-5.8s regressions are caught by the fuzz-corpus guard below, which is what that
-    // one is for. A bound that fails on slow or busy hardware catches nothing: it gets diagnosed
-    // as flaky and ignored, which is exactly what happened to this test earlier today.
-    let budget = std::cmp::max(std::time::Duration::from_secs(10), baseline * 8);
     let corpus: Vec<String> = vec![
         "(".repeat(n),
         ")".repeat(n),
@@ -388,66 +377,47 @@ fn classifier_terminates_on_adversarial_input() {
         "a(){ b; }; b(){ a; }; ".to_string() + &"a; ".repeat(1000),
         (0..3000).map(|i| format!("V{i}=$V{}; ", i + 1)).collect::<String>() + "cat $V0",
     ];
+    let hang_backstop = std::time::Duration::from_secs(60);
     let mut slow = Vec::new();
     for input in &corpus {
-        if !finishes_within(input, budget) {
+        let allowance = 2
+            * (crate::cst::classify_budget::CLASSIFY_BYTE_BASE
+                + crate::cst::classify_budget::CLASSIFY_BYTES_PER_INPUT_BYTE * input.len() as u64);
+        let outcome = parsed_bytes_when_finished(input, hang_backstop);
+        if !outcome.is_some_and(|parsed| parsed <= allowance) {
             let head = input.chars().take(24).collect::<String>();
-            slow.push(format!("len {} starting `{}`", input.len(), head.escape_debug()));
+            slow.push(format!("len {} starting `{}`: parsed {outcome:?} bytes, allowance {allowance}", input.len(), head.escape_debug()));
         }
     }
-    assert!(
-        slow.is_empty(),
-        "classifier hung/panicked (>{budget:?}, calibrated from a {baseline:?} linear baseline) on:\n  {}",
-        slow.join("\n  ")
-    );
+    assert!(slow.is_empty(), "classifier hung, panicked or parsed past its allowance on:\n  {}", slow.join("\n  "));
 }
 
 #[test]
 fn backtick_classification_scales_linearly_with_input_size() {
     let _ = command_verdict("ls");
-    let measure = |input: &str| -> std::time::Duration {
-        (0..5)
-            .map(|_| {
-                let start = std::time::Instant::now();
-                assert!(!command_verdict(input).is_allowed());
-                let explained = crate::cst::explain(input);
-                assert!(!explained.is_allowed());
-                let _ = explained.render();
-                start.elapsed()
-            })
-            .min()
-            .unwrap_or_default()
+    let parsed = |input: &str| -> u64 {
+        let before = crate::cst::budget::parsed_bytes();
+        assert!(!command_verdict(input).is_allowed());
+        let explained = crate::cst::explain(input);
+        assert!(!explained.is_allowed());
+        let _ = explained.render();
+        crate::cst::budget::parsed_bytes() - before
     };
     let sizes = [10_000usize, 25_000, 50_000, 100_000];
-    let mut bare_times = Vec::with_capacity(sizes.len());
-    let mut arg_times = Vec::with_capacity(sizes.len());
+    let mut bare_parsed = Vec::with_capacity(sizes.len());
+    let mut arg_parsed = Vec::with_capacity(sizes.len());
     for &n in &sizes {
-        let plain = measure(&"a".repeat(n));
-        let bare = measure(&"`".repeat(n));
-        let with_args = measure(&format!("{}{}", "`echo`".repeat(n / 500), " a".repeat(n / 25)));
-        let cap = std::cmp::max(std::time::Duration::from_millis(100), plain * 20);
-        assert!(bare <= cap, "n={n}: bare backticks took {bare:?}, over {cap:?} (20x plain {plain:?})");
-        assert!(with_args <= cap, "n={n}: backtick command with args took {with_args:?}, over {cap:?} (20x plain {plain:?})");
-        bare_times.push(bare);
-        arg_times.push(with_args);
+        let bare_input = "`".repeat(n);
+        let arg_input = format!("{}{}", "`echo`".repeat(n / 500), " a".repeat(n / 25));
+        let (bare, with_args) = (parsed(&bare_input), parsed(&arg_input));
+        assert!(bare <= 4 * bare_input.len() as u64, "n={n}: bare backticks parsed {bare} bytes");
+        assert!(with_args <= 4 * arg_input.len() as u64, "n={n}: backtick command with args parsed {with_args} bytes");
+        bare_parsed.push(bare);
+        arg_parsed.push(with_args);
     }
-    let floor = std::time::Duration::from_millis(10);
-    let bare_base = std::cmp::max(bare_times[1], floor);
-    let arg_base = std::cmp::max(arg_times[1], floor);
-    assert!(
-        bare_times[3] <= bare_base * 8,
-        "bare backticks grew super-linearly from 25k ({:?}) to 100k ({:?}): {:?}",
-        bare_times[1],
-        bare_times[3],
-        bare_times
-    );
-    assert!(
-        arg_times[3] <= arg_base * 8,
-        "backtick command with args grew super-linearly from 25k ({:?}) to 100k ({:?}): {:?}",
-        arg_times[1],
-        arg_times[3],
-        arg_times
-    );
+    assert!(bare_parsed[1] > 0 && arg_parsed[1] > 0, "the parse meter read nothing: {bare_parsed:?} {arg_parsed:?}");
+    assert!(bare_parsed[3] <= bare_parsed[1] * 8, "bare backticks: {bare_parsed:?}");
+    assert!(arg_parsed[3] <= arg_parsed[1] * 8, "backtick command with args: {arg_parsed:?}");
 }
 
 /// The same termination contract, enforced over the COMMITTED fuzz corpus (`fuzz/corpus/parse/seed-*`)

@@ -150,3 +150,10 @@ fn explain_and_fix_share_one_work_budget_across_rewalks() {
     let elapsed = start.elapsed();
     assert!(elapsed < std::time::Duration::from_secs(2), "explain + fix_for took {elapsed:?}");
 }
+
+#[test]
+fn a_short_input_keeps_the_byte_base_so_a_few_fanned_out_delegations_still_classify() {
+    assert_eq!(CLASSIFY_BYTE_BASE, 64 * 1024);
+    assert_eq!(allowance(""), CLASSIFY_BYTE_BASE);
+    assert!(allowance("ls") > allowance(""));
+}

@@ -26,7 +26,7 @@ thread_local! {
 /// Bytes handed to `parse()` on this thread so far, for tests that bound a whole classification's
 /// parsing rather than one parse.
 #[cfg(test)]
-pub(super) fn parsed_bytes() -> u64 {
+pub(crate) fn parsed_bytes() -> u64 {
     PARSED.with(Cell::get)
 }
 

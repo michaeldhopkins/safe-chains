@@ -23,8 +23,8 @@ thread_local! {
 /// The parser bytes one classification may spend: a fixed allowance plus a multiple of the
 /// command's own length. Real delegation re-parses a tail of the input once per wrapper, so it
 /// spends a few times the input; this is far above that and far below the quadratic re-parse.
-pub(super) const CLASSIFY_BYTE_BASE: u64 = 64 * 1024;
-pub(super) const CLASSIFY_BYTES_PER_INPUT_BYTE: u64 = 64;
+pub(crate) const CLASSIFY_BYTE_BASE: u64 = 64 * 1024;
+pub(crate) const CLASSIFY_BYTES_PER_INPUT_BYTE: u64 = 64;
 
 /// Far above any real command's handful of delegations (a `&&` chain of 50 `fd -x`s spends ~100),
 /// far below the exponential explosion. Found by the parse fuzzer (`fd -x fd -x …`). Kept modest so

@@ -3,7 +3,7 @@ pub(crate) mod arith;
 mod brace;
 #[cfg(test)]
 mod brace_bash_tests;
-mod budget;
+pub(crate) mod budget;
 mod cd;
 pub(crate) mod check;
 pub(crate) mod classify_budget;
