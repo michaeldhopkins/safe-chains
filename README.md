@@ -1,8 +1,8 @@
 # `safe-chains`
 
-A command safety checker that auto-allows safe bash commands without prompting. Works as a Claude Code pre-hook, a CLI tool, or an OpenCode plugin.
+safe-chains approves safe shell commands so an agent doesn't ask you each time. It runs as a hook for Claude Code, Codex, Cursor, Copilot, Grok, Antigravity, Qwen Code and Factory Droid, as an MCP server, or from the command line.
 
-safe-chains knows 450+ commands. For each one it validates specific subcommands and flags: allowing `git log` but not `git push`, allowing `sed 's/foo/bar/'` but not `sed -i`. Commands in piped chains, `&&`, and `;` sequences are each validated independently. Compound commands (`for`, `while`, `if`) are parsed recursively.
+It knows more than 1,600 commands and checks each subcommand, flag and file path: `git log` is approved and `git push` is not. Commands joined by `&&`, `|` or `;` are checked one by one, and so are the bodies of `for`, `while` and `if`. Add your own commands in `~/.config/safe-chains.toml`.
 
 [Documentation and supported command reference](https://www.michaeldhopkins.com/docs/safe-chains/)
 
@@ -20,7 +20,7 @@ Or `cargo install safe-chains`, or download a binary from [GitHub Releases](http
 safe-chains --setup
 ```
 
-This adds the Claude Code pre-hook to `~/.claude/settings.json`. Restart Claude Code to activate. See the [documentation](https://www.michaeldhopkins.com/docs/safe-chains/configuration.html) for manual setup and OpenCode configuration.
+This adds the Claude Code pre-hook to `~/.claude/settings.json`. Restart Claude Code to activate. See the [documentation](https://www.michaeldhopkins.com/docs/safe-chains/configuration.html) for manual setup.
 
 ## Usage
 
