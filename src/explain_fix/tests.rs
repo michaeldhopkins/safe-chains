@@ -195,3 +195,15 @@ fn another_users_home_is_said_to_be_another_users_home() {
     let fix = Fix::Nothing(Because::ProtectedPath { path: "/Users/someone/notes".into(), reason: ReachReason::OtherUsersHome });
     assert!(fix.render().contains("`/Users/someone/notes` is in another user's home folder"), "{}", fix.render());
 }
+
+#[test]
+fn a_built_in_command_fix_uses_the_approved_wording() {
+    assert_eq!(
+        Fix::Nothing(Because::BuiltInRule { names: vec!["git".into()] }).render(),
+        "Fix: none from safe-chains config. `git` is built in, and its rules don't approve this option or subcommand so it goes to the user for approval.\n"
+    );
+    assert_eq!(
+        Fix::Nothing(Because::BuiltInRule { names: vec![] }).render(),
+        "Fix: none from safe-chains config. Built-in rules didn't approve all of the commands or subcommands used here.\n"
+    );
+}

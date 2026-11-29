@@ -35,6 +35,8 @@ pub enum Cause {
         /// The assignment that swallowed the command name, when that is what happened.
         swallowed_by: Option<String>,
     },
+    /// A command safe-chains has rules for, where this use of it was not approved.
+    KnownCommand { command: String },
     /// A researched command reaching somewhere it may not, already phrased by `ReachReason`.
     Reach(String),
 }
@@ -48,6 +50,16 @@ impl Cause {
     /// `warnings`, and the message never said so, which made the refusal look arbitrary. The bug
     /// was otherwise silent — `bash: warnings: command not found` matches neither `^error` nor
     /// `^warning`, so the user's own grep swallowed it too.
+    pub fn for_command(command: &str) -> Self {
+        let cause = Self::no_entry(command);
+        let Cause::NoEntry { command: resolved, .. } = &cause else { return cause };
+        let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(command) else {
+            return cause;
+        };
+        let command = if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
+        Cause::KnownCommand { command }
+    }
+
     pub fn no_entry(command: &str) -> Self {
         let words = shell_words::split(command).unwrap_or_default();
         let mut last_assignment = None;
@@ -135,6 +147,7 @@ impl Refusal {
                 command: crate::sanitize_display(command),
                 swallowed_by: swallowed_by.as_deref().map(crate::sanitize_display),
             },
+            Cause::KnownCommand { command } => Cause::KnownCommand { command: crate::sanitize_display(command) },
             Cause::Reach(why) => Cause::Reach(why.clone()),
         };
         let this = Refusal { outcome: self.outcome, cause };
@@ -144,6 +157,25 @@ impl Refusal {
     fn render_neutralized(&self) -> String {
         let mut out = String::new();
         match &self.cause {
+            Cause::KnownCommand { command } => {
+                let lead = match self.outcome {
+                    Outcome::DidNotRun => format!(
+                        "safe-chains did not approve this, and the command did not run. safe-chains does not approve \
+                         this use of `{command}`."
+                    ),
+                    Outcome::GoesToHuman => {
+                        format!("safe-chains did not auto-approve this use of `{command}`, so you will be asked as usual.")
+                    }
+                    Outcome::Unknown => format!(
+                        "safe-chains did not approve this use of `{command}`. The tool that ran safe-chains decides \
+                         what happens next."
+                    ),
+                };
+                return format!(
+                    "{lead} Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` \
+                     on the command to see which part was refused."
+                );
+            }
             Cause::NoEntry { command, .. } => {
                 out.push_str(&match self.outcome {
                     Outcome::DidNotRun => format!(
@@ -267,6 +299,37 @@ mod tests {
             let text = no_entry(outcome).render();
             assert!(text.contains("`warnings`"), "{outcome:?} did not name the command: {text}");
         }
+    }
+
+    const TAIL: &str = "Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` on the command to see which part was refused.";
+
+    #[test]
+    fn a_known_command_refused_for_this_use_is_not_called_unknown() {
+        let known = |outcome| Refusal { outcome, cause: Cause::KnownCommand { command: "git".into() } }.render();
+        assert_eq!(
+            known(Outcome::DidNotRun),
+            format!(
+                "safe-chains did not approve this, and the command did not run. safe-chains does not approve this use of `git`. {TAIL}"
+            )
+        );
+        assert_eq!(
+            known(Outcome::GoesToHuman),
+            format!("safe-chains did not auto-approve this use of `git`, so you will be asked as usual. {TAIL}")
+        );
+        assert_eq!(
+            known(Outcome::Unknown),
+            format!("safe-chains did not approve this use of `git`. The tool that ran safe-chains decides what happens next. {TAIL}")
+        );
+    }
+
+    #[test]
+    fn the_cause_tells_a_known_command_from_one_with_no_entry() {
+        assert!(matches!(Cause::for_command("git push origin main"), Cause::KnownCommand { command } if command == "git"));
+        assert!(matches!(Cause::for_command("FOO=1 git push origin main"), Cause::KnownCommand { command } if command == "git"));
+        assert!(matches!(Cause::for_command("frobnicate --wibble"), Cause::NoEntry { command, .. } if command == "frobnicate"));
+        assert!(matches!(Cause::for_command("git status && frobnicate"), Cause::NoEntry { .. }));
+        let unknown = Refusal { outcome: Outcome::DidNotRun, cause: Cause::for_command("frobnicate --wibble") }.render();
+        assert!(unknown.contains("has no entry for the command `frobnicate`"), "{unknown}");
     }
 
     #[test]

@@ -187,6 +187,9 @@ impl Fix {
                                 level in force is stricter. The `level` setting in ~/.config/safe-chains.toml, or \
                                 the --level you passed, decides that.\n"
                 .to_string(),
+            Fix::Nothing(because @ Because::BuiltInRule { .. }) => {
+                format!("Fix: none from safe-chains config. {}\n", because.render())
+            }
             Fix::Nothing(because) => {
                 let by_hand = matches!(
                     because,
@@ -211,13 +214,16 @@ impl Because {
     fn render(&self) -> String {
         match self {
             Because::BuiltInRule { names } if names.is_empty() => {
-                "A built-in rule refused an option or a subcommand used here, and no entry or grant can change that.".to_string()
+                "Built-in rules didn't approve all of the commands or subcommands used here.".to_string()
             }
-            Because::BuiltInRule { names } => format!(
-                "{} built in, and a built-in rule refused an option or a subcommand used here. No entry or grant \
-                 can change that.",
-                code_list(names) + if names.len() == 1 { " is" } else { " are" }
-            ),
+            Because::BuiltInRule { names } => {
+                let (verb, rules) = if names.len() == 1 { ("is", "its") } else { ("are", "their") };
+                format!(
+                    "{} {verb} built in, and {rules} rules don't approve this option or subcommand so it goes to the user \
+                     for approval.",
+                    code_list(names)
+                )
+            }
             Because::ProtectedPath { path, reason } => {
                 let shown = sanitize_display(path);
                 match reason {

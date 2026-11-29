@@ -74,3 +74,10 @@ fn a_named_place_drops_the_words_for_a_place_with_no_rule() {
     assert!(named.contains("does                         reads or looks\n"), "{named}");
     assert!(!named.contains("no rule for"), "{named}");
 }
+
+#[test]
+fn the_level_line_names_the_highest_level_safe_chains_approves() {
+    let out = facet_breakdown("git push", false);
+    assert!(out.contains("refused at `developer`, the highest level safe-chains approves:"), "{out}");
+    assert!(!out.contains("most permissive"), "{out}");
+}

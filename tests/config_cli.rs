@@ -107,7 +107,10 @@ fn explain_ends_with_the_fix() {
     for (command, fix) in [
         ("zzcfgtool sync", "Fix: add an entry for `zzcfgtool`:\n  safe-chains config add 'zzcfgtool sync'"),
         ("tee /opt/zzfix/out.txt", "Fix: grant write access to `/opt/zzfix`:\n  safe-chains config grant /opt/zzfix --write"),
-        ("git push --force", "Fix: none in safe-chains' config. `git` is built in"),
+        (
+            "git push --force",
+            "Fix: none from safe-chains config. `git` is built in, and its rules don't approve this option or subcommand so it goes to the user for approval.",
+        ),
     ] {
         let run = safe_chains(home, cwd, &["--explain", command], None);
         assert!(!run.ok, "{command} must be refused");

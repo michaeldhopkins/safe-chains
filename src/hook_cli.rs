@@ -177,7 +177,7 @@ fn run_hook_on(
                 outcome: safe_chains::refusal::Outcome::DidNotRun,
                 cause: match &overreach_why {
                     Some(why) => safe_chains::refusal::Cause::Reach(why.clone()),
-                    None => safe_chains::refusal::Cause::no_entry(&input.command),
+                    None => safe_chains::refusal::Cause::for_command(&input.command),
                 },
             }
             .render();
@@ -195,7 +195,7 @@ fn run_hook_on(
                 outcome: safe_chains::refusal::Outcome::GoesToHuman,
                 cause: match &overreach_why {
                     Some(why) => safe_chains::refusal::Cause::Reach(why.clone()),
-                    None => safe_chains::refusal::Cause::no_entry(&input.command),
+                    None => safe_chains::refusal::Cause::for_command(&input.command),
                 },
             }
             .render();

@@ -19,9 +19,8 @@ Fix: grant write access to `~/notes`:
 
 $ safe-chains --explain "git push --force"
 ...
-Fix: none in safe-chains' config. `git` is built in, and a built-in rule refused an
-option or a subcommand used here. No entry or grant can change that. A person
-approves the command each time it runs.
+Fix: none from safe-chains config. `git` is built in, and its rules don't approve this
+option or subcommand so it goes to the user for approval.
 ```
 
 1. **Add an entry**, when safe-chains has no entry for the command.

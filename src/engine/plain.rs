@@ -328,7 +328,7 @@ pub fn render(ex: &super::bridge::ProfileExplanation, named_place: bool) -> Stri
     }
     match &ex.blocked_by {
         Some((level, miss)) => {
-            out.push_str(&format!("\n  refused by `{level}` (the most permissive auto-approving level):\n    {}\n", mismatch(miss)));
+            out.push_str(&format!("\n  refused at `{level}`, the highest level safe-chains approves:\n    {}\n", mismatch(miss)));
         }
         None => out.push_str("\n  admitted by the auto-approve band.\n"),
     }
