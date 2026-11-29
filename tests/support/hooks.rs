@@ -17,7 +17,7 @@ pub fn binary() -> &'static str {
 /// takes the workspace root from its own working directory, so a home spelled another way would not
 /// contain it.
 pub fn canonical_tempdir() -> tempfile::TempDir {
-    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temp dir");
+    let base = std::fs::canonicalize(std::env::var_os("TMPDIR").unwrap_or_else(|| "/tmp".into())).expect("temp dir");
     tempfile::Builder::new().tempdir_in(base).expect("tempdir")
 }
 
