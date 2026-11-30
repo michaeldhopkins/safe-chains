@@ -132,6 +132,10 @@ pub enum Subcommand {
         /// ~/.config/safe-chains.toml. Default: developer.
         #[arg(long, value_name = "LEVEL", value_parser = ["reads", "developer", "workspace"])]
         unknown_folder: Option<String>,
+
+        /// The caller runs this tool's commands inside its own sandbox. Only the ticket runner passes it.
+        #[arg(long, hide = true)]
+        sandboxed: bool,
     },
     /// List or change the rules in ~/.config/safe-chains.toml. safe-chains never approves `add`,
     /// `remove` or `grant` by itself, so a person approves each change.

@@ -136,13 +136,17 @@ pub fn dispatch(tokens: &[Token]) -> Verdict {
     if verdict.is_allowed() && crate::pathgate::should_deny(crate::registry::canonical_name(cmd), tokens) {
         return Verdict::Denied;
     }
-    if verdict.is_allowed() && refuses_its_arguments(tokens) {
+    if verdict.is_allowed() && refuses_its_arguments(tokens, verdict) {
         return Verdict::Denied;
     }
     verdict
 }
 
-pub(crate) fn refuses_its_arguments(tokens: &[Token]) -> bool {
+pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool {
+    let reads_only = || {
+        crate::pathctx::consumer::consumer_is_sandboxed()
+            && matches!(verdict, Verdict::Allowed(level) if level <= crate::verdict::SafetyLevel::SafeRead)
+    };
     let Some(first) = tokens.first() else {
         return false;
     };
@@ -155,9 +159,9 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token]) -> bool {
                 || coreutils::rsync_remote::refuses_its_remote_options(tokens)
                 || coreutils::rsync_shell::names_a_program_to_run(tokens)
         }
-        "git" => vcs::git::runs_in_a_repository_outside_the_project(tokens),
+        "git" => vcs::git::runs_in_a_repository_outside_the_project(tokens, reads_only()),
         name @ ("branchdiff" | "tig" | "hg" | "git-lfs" | "gitleaks" | "jj" | "jjpr") => {
-            vcs::git::opens_a_repository_outside_the_project(name, tokens)
+            vcs::git::opens_a_repository_outside_the_project(name, tokens, name == "jj" && reads_only())
         }
         "bundle" => ruby::gemfile::loads_a_gemfile_out_of_sight(tokens),
         "make" => {

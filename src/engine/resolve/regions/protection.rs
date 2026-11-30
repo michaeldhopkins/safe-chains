@@ -350,6 +350,17 @@ pub(crate) fn names_a_secret_text(path: &str) -> bool {
     secret_node(&super::super::locus::canonicalize(path)).is_some()
 }
 
+/// Whether the owner's `repository_roots` let a read-only repository tool open the placed folder
+/// `path`. A protected place or a secret never qualifies, whatever the list says.
+pub(crate) fn opens_for_reads(path: &str) -> bool {
+    let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
+    path.starts_with('/')
+        && !path.contains("__SAFE_CHAINS_")
+        && workspace_roots::opens_for_reads(path, home.as_deref())
+        && !protection_or_ancestor_covers(path)
+        && !names_a_secret_text(path)
+}
+
 #[cfg(test)]
 mod names_tests {
     use super::*;
@@ -416,4 +427,9 @@ mod tests {
         assert!(with_os("macos", || protection_covers("/srv/app/.SSH/id_rsa")), "one file on a case-insensitive volume");
         assert!(!with_os("linux", || protection_covers("/srv/app/.SSH/id_rsa")), "a different directory on Linux");
     }
+}
+
+#[cfg(test)]
+pub(crate) fn with_repository_roots<T>(roots: &[&str], f: impl FnOnce() -> T) -> T {
+    workspace_roots::with_repository_roots(roots, f)
 }

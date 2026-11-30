@@ -16,6 +16,7 @@
 use std::cell::RefCell;
 
 pub mod anchor;
+pub mod consumer;
 pub mod folder;
 mod root;
 mod temp_root;

@@ -16,7 +16,12 @@ use safe_chains::verdict::Verdict;
 
 use crate::HOW_IT_WORKS_URL;
 
-pub fn run_hook_for(target_name: &str, log_mode: safe_chains::decisionlog::Mode, unknown_folder: Option<FolderLevel>) -> ! {
+pub fn run_hook_for(
+    target_name: &str,
+    log_mode: safe_chains::decisionlog::Mode,
+    unknown_folder: Option<FolderLevel>,
+    sandboxed: bool,
+) -> ! {
     let Some(target) = targets::find(target_name) else {
         eprintln!("Unknown tool: {target_name}. Run with --list-tools to see candidates.");
         process::exit(1);
@@ -29,7 +34,7 @@ pub fn run_hook_for(target_name: &str, log_mode: safe_chains::decisionlog::Mode,
     // A harness that sends several hook events to the one command (Codex: PreToolUse and
     // PermissionRequest) is answered in the shape of the event the envelope names.
     let format = target.hook_format_for(&buf).unwrap_or(default_format);
-    run_hook_on(format, target_name, &buf, log_mode, unknown_folder);
+    run_hook_on(format, target_name, &buf, log_mode, unknown_folder, sandboxed);
 }
 
 fn read_stdin_or_abstain() -> String {
@@ -46,7 +51,7 @@ fn read_stdin_or_abstain() -> String {
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
     let buf = read_stdin_or_abstain();
-    run_hook_on(format, target_name, &buf, log_mode, None);
+    run_hook_on(format, target_name, &buf, log_mode, None, false);
 }
 
 fn run_hook_on(
@@ -55,6 +60,7 @@ fn run_hook_on(
     buf: &str,
     log_mode: safe_chains::decisionlog::Mode,
     unknown_folder: Option<FolderLevel>,
+    sandboxed: bool,
 ) -> ! {
     // Claude's own permission files are trust ONLY when Claude is the harness being served.
     // Every other target gets safe-chains' own classification and nothing borrowed.
@@ -78,6 +84,8 @@ fn run_hook_on(
         (true, Some(root)) => safe_chains::pathctx::note_reported_cwd(Some(root.clone()), false),
         _ => safe_chains::pathctx::note_reported_cwd(input.cwd.clone(), format.cwd_is_the_commands()),
     }
+    // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.
+    let _sandboxed = sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
     let _folder = targets::unknown_folder_level(format, unknown_folder).map(safe_chains::pathctx::folder::enter);
     // The auto-approve ceiling comes from the write-protected user config (`~/.config/safe-chains.toml`,
     // `level = "…"`). Absent → the default developer band. An UPPER level (network-admin) RAISES it —

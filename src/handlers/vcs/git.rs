@@ -94,8 +94,16 @@ pub fn is_safe_git(tokens: &[Token]) -> Verdict {
 /// configuration no one reviewed: `core.fsmonitor` and `core.pager` name programs git runs. Only
 /// `--version`, which reads no repository, is left to run anywhere. A folder that cannot be placed
 /// counts as outside.
-pub(crate) fn runs_in_a_repository_outside_the_project(tokens: &[Token]) -> bool {
-    !only_asks_the_version(tokens) && lands_outside_the_project(crate::pathgate::chdir::landing("git", tokens))
+pub(crate) fn runs_in_a_repository_outside_the_project(tokens: &[Token], reads_only: bool) -> bool {
+    !only_asks_the_version(tokens)
+        && lands_outside_the_project(crate::pathgate::chdir::landing("git", tokens), reads_only && is_a_local_observer(tokens))
+}
+
+const LOCAL_OBSERVERS: &[&str] =
+    &["status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files", "ls-tree", "blame", "describe", "shortlog", "cat-file"];
+
+fn is_a_local_observer(tokens: &[Token]) -> bool {
+    tokens.get(1).is_some_and(|sub| LOCAL_OBSERVERS.contains(&sub.as_str()))
 }
 
 /// Whether a tool that opens a repository and obeys its configuration opens one outside the
@@ -106,7 +114,7 @@ pub(crate) fn runs_in_a_repository_outside_the_project(tokens: &[Token]) -> bool
 /// `gitleaks --source`, each `jj -R`. Only asking a tool other than hg or jj for its version or
 /// help is left to run anywhere, since hg loads the repository's extensions and jj its config
 /// before either reads its options.
-pub(crate) fn opens_a_repository_outside_the_project(cmd: &str, tokens: &[Token]) -> bool {
+pub(crate) fn opens_a_repository_outside_the_project(cmd: &str, tokens: &[Token], reads_only: bool) -> bool {
     if !matches!(cmd, "hg" | "jj")
         && tokens.len() == 2
         && matches!(tokens[1].as_str(), "--version" | "-V" | "-v" | "version" | "--help" | "-h")
@@ -116,23 +124,26 @@ pub(crate) fn opens_a_repository_outside_the_project(cmd: &str, tokens: &[Token]
     let words: Vec<&str> = tokens.iter().skip(1).map(Token::as_str).collect();
     let here = crate::pathctx::cwd();
     match cmd {
-        "branchdiff" => lands_outside_the_project(match words.iter().copied().find(|word| !word.starts_with('-')) {
-            Some(dir) => crate::pathgate::chdir::moved_into(here, dir),
-            None => here,
-        }),
-        "tig" => lands_outside_the_project(flag_values(&words, &["-C"]).into_iter().fold(here, crate::pathgate::chdir::moved_into)),
-        "gitleaks" => any_lands_outside(here, &flag_values(&words, &["-s", "--source"])),
-        "jj" => any_lands_outside(here, &flag_values(&words, &["-R", "--repository"])),
-        _ => lands_outside_the_project(here),
+        "branchdiff" => lands_outside_the_project(
+            match words.iter().copied().find(|word| !word.starts_with('-')) {
+                Some(dir) => crate::pathgate::chdir::moved_into(here, dir),
+                None => here,
+            },
+            false,
+        ),
+        "tig" => lands_outside_the_project(flag_values(&words, &["-C"]).into_iter().fold(here, crate::pathgate::chdir::moved_into), false),
+        "gitleaks" => any_lands_outside(here, &flag_values(&words, &["-s", "--source"]), false),
+        "jj" => any_lands_outside(here, &flag_values(&words, &["-R", "--repository"]), reads_only),
+        _ => lands_outside_the_project(here, false),
     }
 }
 
-fn any_lands_outside(here: Option<String>, dirs: &[&str]) -> bool {
+fn any_lands_outside(here: Option<String>, dirs: &[&str], reads_only: bool) -> bool {
     if dirs.is_empty() {
-        return lands_outside_the_project(here);
+        return lands_outside_the_project(here, reads_only);
     }
     dirs.iter()
-        .any(|dir| lands_outside_the_project(crate::pathgate::chdir::moved_into(here.clone(), dir)))
+        .any(|dir| lands_outside_the_project(crate::pathgate::chdir::moved_into(here.clone(), dir), reads_only))
 }
 
 fn flag_values<'a>(words: &[&'a str], names: &[&str]) -> Vec<&'a str> {
@@ -149,7 +160,9 @@ fn flag_values<'a>(words: &[&'a str], names: &[&str]) -> Vec<&'a str> {
         .collect()
 }
 
-fn lands_outside_the_project(dir: Option<String>) -> bool {
+fn lands_outside_the_project(dir: Option<String>, reads_only: bool) -> bool {
+    // `repository_roots` opens a folder only for a consumer whose commands run in the owner's sandbox.
+    let reads_only = reads_only && crate::pathctx::consumer::consumer_is_sandboxed();
     let Some(dir) = dir else {
         return false;
     };
@@ -162,7 +175,8 @@ fn lands_outside_the_project(dir: Option<String>) -> bool {
         return !(placed.starts_with('/')
             && !crate::pathctx::folder::is_unknown(&placed)
             && !placed.contains("__SAFE_CHAINS_")
-            && crate::engine::resolve::regions::granted_for_writing(&placed));
+            && (crate::engine::resolve::regions::granted_for_writing(&placed)
+                || (reads_only && crate::engine::resolve::regions::opens_for_reads(&placed))));
     };
     if root.is_empty() || crate::pathctx::folder::is_unknown(&dir) {
         return false;
@@ -172,7 +186,9 @@ fn lands_outside_the_project(dir: Option<String>) -> bool {
     let judged = placed.judged();
     if judged.starts_with('/')
         && !judged.contains("__SAFE_CHAINS_")
-        && (crate::pathctx::placed_in_root(&placed) || crate::engine::resolve::regions::granted_for_writing(judged))
+        && (crate::pathctx::placed_in_root(&placed)
+            || crate::engine::resolve::regions::granted_for_writing(judged)
+            || (reads_only && crate::engine::resolve::regions::opens_for_reads(judged)))
     {
         return false;
     }
@@ -500,5 +516,177 @@ mod properties {
         for (key, _) in SAFETY_SWITCHES {
             assert!(!is_allowed_git_c(&format!("{key}=x")), "`{key}` is allowed for any value");
         }
+    }
+}
+
+#[cfg(test)]
+mod repository_roots {
+    use crate::engine::resolve::regions::with_repository_roots;
+    use crate::pathctx::{PathCtx, enter};
+
+    struct Scratch {
+        base: String,
+        outside: String,
+    }
+
+    impl Scratch {
+        fn new(tag: &str) -> Self {
+            let home = crate::process_home::var().expect("HOME");
+            let base = format!("{home}/zz-sc-repo-roots-{tag}-{}", std::process::id());
+            let outside = format!("{base}-outside");
+            std::fs::create_dir_all(format!("{base}/run-1/ws/.git")).unwrap();
+            std::fs::create_dir_all(format!("{base}/run-1/ws/sub")).unwrap();
+            std::fs::create_dir_all(format!("{base}-evil/run-1/ws")).unwrap();
+            std::fs::create_dir_all(&outside).unwrap();
+            std::os::unix::fs::symlink(&outside, format!("{base}/run-1/link")).unwrap();
+            Scratch { base, outside }
+        }
+
+        fn root(&self) -> String {
+            self.base.replacen(&crate::process_home::var().unwrap(), "~", 1)
+        }
+
+        fn approved(&self, cwd: &str, command: &str) -> bool {
+            let _sandboxed = crate::pathctx::consumer::enter_sandboxed_consumer();
+            self.approved_unsandboxed(cwd, command)
+        }
+
+        fn approved_unsandboxed(&self, cwd: &str, command: &str) -> bool {
+            let _ctx =
+                enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(crate::targets::UNKNOWN_WORKDIR.to_string()), session_id: None });
+            crate::is_safe_command(command)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.base);
+            let _ = std::fs::remove_dir_all(format!("{}-evil", self.base));
+            let _ = std::fs::remove_dir_all(&self.outside);
+        }
+    }
+
+    const READS: &[&str] = &[
+        "git status", "git log -5 --oneline", "git diff --stat", "git show HEAD", "jj --ignore-working-copy log -r @-",
+        "jj --ignore-working-copy st",
+    ];
+
+    #[test]
+    fn a_listed_root_lets_git_and_jj_read_below_it_and_nowhere_else() {
+        let s = Scratch::new("reads");
+        let ws = format!("{}/run-1/ws", s.base);
+        for command in READS {
+            assert!(!s.approved(&ws, command), "unlisted: {command}");
+        }
+        with_repository_roots(&[s.root().as_str()], || {
+            for command in READS {
+                assert!(s.approved(&ws, command), "listed: {command}");
+                assert!(s.approved(&format!("{ws}/sub"), command), "listed, below: {command}");
+            }
+            assert!(s.approved(&ws, &format!("jj --ignore-working-copy -R {ws} log")));
+            for refused in [
+                s.base.clone(),
+                format!("{}-evil/run-1/ws", s.base),
+                format!("{}/run-1/ws/.git", s.base),
+                format!("{}/run-1/link", s.base),
+                format!("{}/run-1/ws/../../../{}-outside", s.base, s.base.rsplit('/').next().unwrap()),
+            ] {
+                for command in READS {
+                    assert!(!s.approved(&refused, command), "{refused}: {command}");
+                }
+            }
+            assert!(!s.approved(&ws, &format!("jj --ignore-working-copy -R {}/run-1/link log", s.base)));
+            assert!(!s.approved(&ws, &format!("jj --ignore-working-copy -R {} log", s.outside)));
+            assert!(!s.approved(&ws, "git -C ../../../ status"));
+            assert!(!s.approved(&ws, &format!("git -C {}/run-1/link status", s.base)));
+        });
+    }
+
+    #[test]
+    fn a_listed_root_makes_no_write_a_read() {
+        let s = Scratch::new("writes");
+        let ws = format!("{}/run-1/ws", s.base);
+        with_repository_roots(&[s.root().as_str()], || {
+            for command in [
+                "git commit -m x", "git commit -am x", "git add .", "git checkout .", "git reset --hard", "git fetch origin", "jj new",
+                "jj describe -m x", "jj abandon", "touch x", "git -c core.fsmonitor=/tmp/x status",
+            ] {
+                assert!(!s.approved(&ws, command), "{command}");
+            }
+        });
+    }
+
+    #[test]
+    fn an_unsandboxed_consumer_never_honours_the_key() {
+        let s = Scratch::new("unsandboxed");
+        let ws = format!("{}/run-1/ws", s.base);
+        with_repository_roots(&[s.root().as_str()], || {
+            for command in READS {
+                assert!(s.approved(&ws, command), "sandboxed: {command}");
+                assert!(!s.approved_unsandboxed(&ws, command), "unsandboxed: {command}");
+            }
+        });
+    }
+
+    #[test]
+    fn under_the_key_nothing_beyond_plain_local_observation_is_approved() {
+        let s = Scratch::new("forms");
+        let ws = format!("{}/run-1/ws", s.base);
+        let forms = [
+            "jj --ignore-working-copy --config ui.pager=x log",
+            "jj --ignore-working-copy --config=ui.pager=x log",
+            "jj --ignore-working-copy --config-file x.toml log",
+            "jj --ignore-working-copy --config-file=x.toml log",
+            "jj --ignore-working-copy diff --tool x",
+            "jj --ignore-working-copy diff --tool=x",
+            "jj util exec -- true",
+            "jj workspace update-stale",
+            "jj log",
+            "jj st",
+            "jj git fetch",
+            "git fetch",
+            "git fetch origin",
+            "git --no-pager log",
+            "git -C sub status",
+            "git -c core.pager=x log",
+            "git --git-dir=.git status",
+            "GIT_DIR=.git git status",
+            "GIT_EXTERNAL_DIFF=x git diff",
+            "GIT_CONFIG_GLOBAL=x git status",
+            "GIT_PAGER=x git log",
+            "GIT_WORK_TREE=. git status",
+            "git diff --ext-diff",
+            "git log --output=x",
+            "git log -g",
+            "git rev-list --all",
+            "git stash",
+            "git verify-commit HEAD",
+        ];
+        with_repository_roots(&[s.root().as_str()], || {
+            for form in forms {
+                assert!(!s.approved(&ws, form), "{form}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_missing_engine_profile_is_not_observe_only() {
+        let s = Scratch::new("noprofile");
+        let ws = format!("{}/run-1/ws", s.base);
+        with_repository_roots(&[s.root().as_str()], || {
+            for command in ["jj frobnicate", "jj --ignore-working-copy frobnicate"] {
+                assert!(!s.approved(&ws, command), "{command}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_secret_place_is_never_a_repository_root() {
+        let home = crate::process_home::var().expect("HOME");
+        with_repository_roots(&["~/.ssh", "~/.aws"], || {
+            for dir in [format!("{home}/.ssh/x"), format!("{home}/.aws/x")] {
+                assert!(!crate::engine::resolve::regions::opens_for_reads(&dir), "{dir}");
+            }
+        });
     }
 }

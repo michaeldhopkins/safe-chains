@@ -228,8 +228,8 @@ fn main() {
         Ok(cli) => {
             let log_mode = safe_chains::decisionlog::Mode::from_flags(cli.log, cli.log_everything);
             match cli.subcommand {
-                Some(Subcommand::Hook { tool, unknown_folder }) => {
-                    hook_cli::run_hook_for(&tool, log_mode, unknown_folder.as_deref().and_then(FolderLevel::parse))
+                Some(Subcommand::Hook { tool, unknown_folder, sandboxed }) => {
+                    hook_cli::run_hook_for(&tool, log_mode, unknown_folder.as_deref().and_then(FolderLevel::parse), sandboxed)
                 }
                 Some(Subcommand::Config { action }) => config_cli::run_config(action),
                 Some(Subcommand::Mcp) => mcp_cli::run_mcp(),

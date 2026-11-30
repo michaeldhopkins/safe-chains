@@ -12,11 +12,14 @@ use std::sync::LazyLock;
 struct File {
     #[serde(default)]
     workspace_roots: Vec<String>,
+    #[serde(default)]
+    repository_roots: Vec<String>,
 }
 
 #[cfg(test)]
 thread_local! {
     static TEST_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static TEST_REPOSITORY_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The longest listed root that covers `path`, and the remainder below it.
@@ -85,6 +88,39 @@ fn current() -> Vec<String> {
     }
 }
 
+/// Whether the owner lets a repository tool open `path` for reading: `path` lies strictly below a
+/// listed `repository_roots` entry, with no dot component in the part below it. The root itself and a
+/// hidden folder (`.git`, `.jj`) below it are not repositories to open. Reads only: nothing here
+/// makes `path` a workspace, so no write is judged any differently.
+pub(super) fn opens_for_reads(path: &str, home: Option<&str>) -> bool {
+    best_cover(path, home, &current_repository()).is_some_and(|(_, rest)| !rest.is_empty() && !has_dot(&rest))
+}
+
+fn current_repository() -> Vec<String> {
+    #[cfg(test)]
+    {
+        TEST_REPOSITORY_ROOTS.with(|roots| roots.borrow().clone())
+    }
+    #[cfg(not(test))]
+    {
+        USER_REPOSITORY_ROOTS.clone()
+    }
+}
+
+/// Run `f` with `roots` as the configured repository roots. Gone when `f` returns, including by panic.
+#[cfg(test)]
+pub(super) fn with_repository_roots<T>(roots: &[&str], f: impl FnOnce() -> T) -> T {
+    struct Clear;
+    impl Drop for Clear {
+        fn drop(&mut self) {
+            TEST_REPOSITORY_ROOTS.with(|roots| roots.borrow_mut().clear());
+        }
+    }
+    TEST_REPOSITORY_ROOTS.with(|slot| *slot.borrow_mut() = roots.iter().map(|s| (*s).to_string()).collect());
+    let _clear = Clear;
+    f()
+}
+
 /// Run `f` with `roots` as the configured workspace roots. Gone when `f` returns, including by panic.
 #[cfg(test)]
 pub(super) fn with_workspace_roots<T>(roots: &[&str], f: impl FnOnce() -> T) -> T {
@@ -134,25 +170,33 @@ fn fold_private(path: &str) -> String {
 }
 
 #[cfg(not(test))]
-fn load() -> Vec<String> {
+fn load() -> (Vec<String>, Vec<String>) {
     if std::env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let Some(home) = crate::process_home::var_os() else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let Ok(source) = std::fs::read_to_string(std::path::PathBuf::from(home).join(".config/safe-chains.toml")) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
-    parse(&source)
+    (parse(&source), parse_repository_roots(&source))
 }
 
 pub(super) fn parse(source: &str) -> Vec<String> {
     toml::from_str::<File>(source).map(|file| file.workspace_roots).unwrap_or_default()
 }
 
+pub(super) fn parse_repository_roots(source: &str) -> Vec<String> {
+    toml::from_str::<File>(source).map(|file| file.repository_roots).unwrap_or_default()
+}
+
 #[cfg(not(test))]
-static USER_ROOTS: LazyLock<Vec<String>> = LazyLock::new(load);
+static USER_FILE: LazyLock<(Vec<String>, Vec<String>)> = LazyLock::new(load);
+#[cfg(not(test))]
+static USER_ROOTS: LazyLock<Vec<String>> = LazyLock::new(|| USER_FILE.0.clone());
+#[cfg(not(test))]
+static USER_REPOSITORY_ROOTS: LazyLock<Vec<String>> = LazyLock::new(|| USER_FILE.1.clone());
 
 #[cfg(test)]
 mod tests {
@@ -178,6 +222,33 @@ mod tests {
         );
         assert!(parse("workspace_roots = \"~/scripts\"\n").is_empty());
         assert!(parse("not toml {{{").is_empty());
+    }
+
+    #[test]
+    fn repository_roots_are_their_own_list() {
+        assert!(parse_repository_roots("").is_empty());
+        assert!(parse_repository_roots("workspace_roots = [\"~/a\"]\n").is_empty());
+        assert!(parse("repository_roots = [\"~/a\"]\n").is_empty());
+        assert_eq!(parse_repository_roots("repository_roots = [\"~/a\"]\n"), vec!["~/a".to_string()]);
+        assert!(parse_repository_roots("repository_roots = \"~/a\"\n").is_empty());
+    }
+
+    #[test]
+    fn a_repository_root_opens_only_its_plain_descendants_for_reads() {
+        let home = "/srv/accounts/dev";
+        with_repository_roots(&["~/.local/state/runs", "~/runs-too/", "/"], || {
+            let at = |rest: &str| opens_for_reads(&format!("{home}/{rest}"), Some(home));
+            assert!(at(".local/state/runs/run-1/ws"));
+            assert!(at(".local/state/runs/run-1"));
+            assert!(at("runs-too/a"));
+            assert!(!at(".local/state/runs"), "the root itself");
+            assert!(!at(".local/state/runs/run-1/.git"));
+            assert!(!at(".local/state/runs/.hidden/ws"));
+            assert!(!at(".local/state/runs-evil/ws"));
+            assert!(!at(".local/state"));
+            assert!(!at("other/ws"));
+        });
+        assert!(!opens_for_reads(&format!("{home}/runs-too/a"), Some(home)), "nothing listed, nothing opened");
     }
 
     #[test]
