@@ -109,7 +109,7 @@ fn is_boundary_reason(reason: ReachReason) -> bool {
         | ReachReason::FrozenTrustRoot
         | ReachReason::FrozenSystemIntegrity
         | ReachReason::Unconfined => true,
-        ReachReason::RepositorySnapshot | ReachReason::OutsideWorkspace | ReachReason::ForeignTemp => false,
+        ReachReason::RepositorySnapshot | ReachReason::RepositoryFolder | ReachReason::OutsideWorkspace | ReachReason::ForeignTemp => false,
     }
 }
 

@@ -43,6 +43,9 @@ pub enum ReachReason {
     /// how to bless it rather than implying the agent did something wrong.
     ForeignTemp,
     RepositorySnapshot,
+    /// A git or jj command run in a folder safe-chains does not know as a project. The repository
+    /// there carries configuration nobody reviewed, and both tools run the programs it names.
+    RepositoryFolder,
 }
 
 impl ReachReason {
@@ -71,7 +74,7 @@ impl ReachReason {
             // A grant that NAMES the store clears the shield for reading it.
             ReachReason::Credential | ReachReason::OtherUsersHome | ReachReason::RawDevice => true,
             // "That IS my working directory" is the usual answer here.
-            ReachReason::ForeignTemp | ReachReason::OutsideWorkspace => true,
+            ReachReason::ForeignTemp | ReachReason::OutsideWorkspace | ReachReason::RepositoryFolder => true,
             // Frozen faces stay frozen however specifically they are named: an agent that can edit
             // the trust file decides what is approved next, and one that can write `/etc/sudoers`
             // owns the machine's authorization substrate.
@@ -139,6 +142,18 @@ impl ReachReason {
                  reads. Add --ignore-working-copy after `jj` to read without the snapshot. Edits \
                  since the last snapshot will not show. No grant changes this"
             ),
+            ReachReason::RepositoryFolder => {
+                let reads_clause = if crate::pathctx::consumer::consumer_is_sandboxed() {
+                    ", or list the folder that holds such copies under repository_roots there to allow only reads"
+                } else {
+                    ""
+                };
+                format!(
+                    "it opens the repository in `{path}`, a folder safe-chains does not know as a project. \
+                     A repository carries its own configuration and git and jj run the programs it names. \
+                     To allow it, grant that folder in ~/.config/safe-chains.toml{reads_clause}"
+                )
+            }
             ReachReason::OutsideWorkspace => match pathctx::display_cwd().map(|c| sanitize_display(&c)) {
                 Some(cwd) => format!(
                     "it reaches `{path}`, outside the working directory `{cwd}`. If the agent is \
@@ -243,12 +258,51 @@ pub(crate) fn repository_snapshot(command: &str) -> Option<(String, ReachReason)
     (!crate::is_safe_command(command) && crate::is_safe_command(&rewritten)).then_some((repository, ReachReason::RepositorySnapshot))
 }
 
+pub(crate) fn repository_folder(command: &str) -> Option<(String, ReachReason)> {
+    let words = shell_words::split(command).ok()?;
+    if !matches!(words.first().map(String::as_str), Some("git" | "jj")) || crate::is_safe_command(command) {
+        return None;
+    }
+    let named = crate::pathgate::handlers::jj::repository_value(&words).filter(|_| words[0] == "jj");
+    let moved = if words[0] == "git" {
+        git_chdir_values(&words).into_iter().fold(pathctx::cwd(), crate::pathgate::chdir::moved_into)
+    } else {
+        pathctx::cwd()
+    };
+    let _here = pathctx::enter_cwd(moved);
+    let folder = pathctx::place(named.as_deref().unwrap_or("."), None).judged().to_string();
+    if !folder.starts_with('/') {
+        return None;
+    }
+    let helped =
+        crate::engine::resolve::regions::hypothetical::with_hypothetical_grant(&folder, true, true, || crate::is_safe_command(command));
+    helped.then_some((folder, ReachReason::RepositoryFolder))
+}
+
+fn git_chdir_values(words: &[String]) -> Vec<&str> {
+    let mut dirs = Vec::new();
+    let mut at = 1;
+    while let Some(word) = words.get(at) {
+        match word.as_str() {
+            "-C" => {
+                dirs.extend(words.get(at + 1).map(String::as_str));
+                at += 2;
+            }
+            "-c" | "--git-dir" | "--work-tree" | "--namespace" => at += 2,
+            flag if flag.starts_with('-') => at += 1,
+            _ => break,
+        }
+    }
+    dirs
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::ReachReason;
     use proptest::prelude::*;
 
     pub(crate) const ALL: &[ReachReason] = &[
+        ReachReason::RepositoryFolder,
         ReachReason::Credential,
         ReachReason::OtherUsersHome,
         ReachReason::FrozenTrustFile,

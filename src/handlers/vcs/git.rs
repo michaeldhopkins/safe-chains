@@ -690,3 +690,38 @@ mod repository_roots {
         });
     }
 }
+
+#[cfg(test)]
+mod repository_folder_reason {
+    use crate::ReachReason;
+    use crate::pathctx::{PathCtx, enter};
+
+    #[test]
+    fn a_refused_repository_command_names_its_folder_and_nothing_else_does() {
+        let home = crate::process_home::var().expect("HOME");
+        let dir = format!("{home}/zz-sc-repo-folder-{}", std::process::id());
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ctx = enter(PathCtx { cwd: Some(dir.clone()), root: Some(crate::targets::UNKNOWN_WORKDIR.to_string()), session_id: None });
+        let placed = crate::pathctx::place(".", None).judged().to_string();
+        for command in ["git status", "git log -5 --oneline", "jj --ignore-working-copy log"] {
+            assert_eq!(crate::workspace_overreach(command), Some((placed.clone(), ReachReason::RepositoryFolder)), "{command}");
+        }
+        for command in ["cat notes.txt", "frobnicate status", "git --version", "echo git status"] {
+            assert!(!matches!(crate::workspace_overreach(command), Some((_, ReachReason::RepositoryFolder))), "{command}");
+        }
+        std::fs::create_dir_all(format!("{dir}/sub")).unwrap();
+        let sub = crate::pathctx::enter_cwd(Some(format!("{dir}/sub")));
+        let named = crate::pathctx::place(".", None).judged().to_string();
+        drop(sub);
+        assert_eq!(crate::workspace_overreach("git -C sub status"), Some((named, ReachReason::RepositoryFolder)));
+        let plain = ReachReason::RepositoryFolder.message(&placed);
+        assert!(plain.contains(&placed) && !plain.contains("repository_roots"), "{plain}");
+        let _sandboxed = crate::pathctx::consumer::enter_sandboxed_consumer();
+        let sandboxed = ReachReason::RepositoryFolder.message(&placed);
+        assert!(
+            sandboxed.contains(&placed) && sandboxed.starts_with(&plain[..plain.len() - 1]) && sandboxed.contains("repository_roots"),
+            "{sandboxed}"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

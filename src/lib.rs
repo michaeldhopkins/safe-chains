@@ -373,31 +373,35 @@ pub fn workspace_overreach(command: &str) -> Option<(String, ReachReason)> {
 pub(crate) fn workspace_reaches(command: &str) -> impl Iterator<Item = (String, ReachReason)> {
     let snapshot = reach::repository_snapshot(command);
     let operands = operands::operand_words(command).unwrap_or_default();
-    snapshot.into_iter().chain(operands.into_iter().filter_map(|operands::Operand { text, resolved }| {
-        if !policy::looks_like_path(&text) {
-            return None;
-        }
-        let t = if pathctx::place(&text, None).judged() == resolved { text } else { resolved.clone() };
-        // Only a path the region table admits as scratch is a foreign temp. The scratchpad is
-        // admitted on its own. Every other path keeps the reason the check below already gives.
-        let scratch = engine::resolve::locus::read_locus(&resolved) == engine::facet::LocalLocus::Temp
-            && engine::resolve::locus::write_locus(&resolved) == engine::facet::LocalLocus::Temp;
-        if scratch && !pathctx::in_session_scratchpad(&resolved) {
-            return Some((t, ReachReason::ForeignTemp));
-        }
-        // The REBIND face is consulted too, or a granted trust-root directory denies in silence:
-        // the grant opens read and write, so `rm -rf ~/.config` looked ordinary here while the
-        // engine refused it. Only the trust-root directories can make this term true, since every
-        // other role's rebind face equals its write face.
-        let outside = (resolved.starts_with('/') || resolved.starts_with('~'))
-            && (!engine::resolve::read_content_verdict(&resolved).is_allowed()
-                || !engine::resolve::write_target_verdict(&resolved).is_allowed()
-                || engine::resolve::rebind_is_stricter_than_write(&resolved));
-        if !outside {
-            return None;
-        }
-        Some((t, reach::classify(&resolved)))
-    }))
+    let folder = reach::repository_folder(command);
+    snapshot
+        .into_iter()
+        .chain(folder)
+        .chain(operands.into_iter().filter_map(|operands::Operand { text, resolved }| {
+            if !policy::looks_like_path(&text) {
+                return None;
+            }
+            let t = if pathctx::place(&text, None).judged() == resolved { text } else { resolved.clone() };
+            // Only a path the region table admits as scratch is a foreign temp. The scratchpad is
+            // admitted on its own. Every other path keeps the reason the check below already gives.
+            let scratch = engine::resolve::locus::read_locus(&resolved) == engine::facet::LocalLocus::Temp
+                && engine::resolve::locus::write_locus(&resolved) == engine::facet::LocalLocus::Temp;
+            if scratch && !pathctx::in_session_scratchpad(&resolved) {
+                return Some((t, ReachReason::ForeignTemp));
+            }
+            // The REBIND face is consulted too, or a granted trust-root directory denies in silence:
+            // the grant opens read and write, so `rm -rf ~/.config` looked ordinary here while the
+            // engine refused it. Only the trust-root directories can make this term true, since every
+            // other role's rebind face equals its write face.
+            let outside = (resolved.starts_with('/') || resolved.starts_with('~'))
+                && (!engine::resolve::read_content_verdict(&resolved).is_allowed()
+                    || !engine::resolve::write_target_verdict(&resolved).is_allowed()
+                    || engine::resolve::rebind_is_stricter_than_write(&resolved));
+            if !outside {
+                return None;
+            }
+            Some((t, reach::classify(&resolved)))
+        }))
 }
 
 #[cfg(test)]
