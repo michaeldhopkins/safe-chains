@@ -298,8 +298,17 @@ fn git_chdir_values(words: &[String]) -> Vec<&str> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::ReachReason;
+    use super::{ReachReason, git_chdir_values};
     use proptest::prelude::*;
+
+    #[test]
+    fn git_chdir_values_reads_only_the_options_before_the_subcommand() {
+        let words = |line: &str| line.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(git_chdir_values(&words("git -C one -c k=v -C two status")), ["one", "two"]);
+        assert_eq!(git_chdir_values(&words("git -C one status -C two")), ["one"]);
+        assert!(git_chdir_values(&words("git status -C two")).is_empty());
+        assert_eq!(git_chdir_values(&words("git --no-pager -C one status")), ["one"]);
+    }
 
     pub(crate) const ALL: &[ReachReason] = &[
         ReachReason::RepositoryFolder,

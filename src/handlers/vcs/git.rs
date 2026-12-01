@@ -713,7 +713,9 @@ mod repository_folder_reason {
         let sub = crate::pathctx::enter_cwd(Some(format!("{dir}/sub")));
         let named = crate::pathctx::place(".", None).judged().to_string();
         drop(sub);
-        assert_eq!(crate::workspace_overreach("git -C sub status"), Some((named, ReachReason::RepositoryFolder)));
+        assert_eq!(crate::workspace_overreach("git -C sub status"), Some((named.clone(), ReachReason::RepositoryFolder)));
+        assert_eq!(crate::workspace_overreach("git -c core.pager=cat -C sub status"), Some((named.clone(), ReachReason::RepositoryFolder)));
+        assert_eq!(crate::workspace_overreach("jj -R sub --ignore-working-copy log"), Some((named, ReachReason::RepositoryFolder)));
         let plain = ReachReason::RepositoryFolder.message(&placed);
         assert!(plain.contains(&placed) && !plain.contains("repository_roots"), "{plain}");
         let _sandboxed = crate::pathctx::consumer::enter_sandboxed_consumer();

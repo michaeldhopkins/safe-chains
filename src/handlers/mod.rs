@@ -143,10 +143,7 @@ pub fn dispatch(tokens: &[Token]) -> Verdict {
 }
 
 pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool {
-    let reads_only = || {
-        crate::pathctx::consumer::consumer_is_sandboxed()
-            && matches!(verdict, Verdict::Allowed(level) if level <= crate::verdict::SafetyLevel::SafeRead)
-    };
+    let reads_only = || matches!(verdict, Verdict::Allowed(level) if level <= crate::verdict::SafetyLevel::SafeRead);
     let Some(first) = tokens.first() else {
         return false;
     };
@@ -161,7 +158,7 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         }
         "git" => vcs::git::runs_in_a_repository_outside_the_project(tokens, reads_only()),
         name @ ("branchdiff" | "tig" | "hg" | "git-lfs" | "gitleaks" | "jj" | "jjpr") => {
-            vcs::git::opens_a_repository_outside_the_project(name, tokens, name == "jj" && reads_only())
+            vcs::git::opens_a_repository_outside_the_project(name, tokens, reads_only())
         }
         "bundle" => ruby::gemfile::loads_a_gemfile_out_of_sight(tokens),
         "make" => {
