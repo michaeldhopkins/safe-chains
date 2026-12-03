@@ -12,7 +12,7 @@ root `cargo build` / `test` / `clippy` / `deny` never see it. It builds only und
 ## One-time setup
 
 ```sh
-rustup toolchain install nightly --component rust-src
+rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
