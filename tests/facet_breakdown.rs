@@ -81,3 +81,24 @@ fn the_level_line_names_the_highest_level_safe_chains_approves() {
     assert!(out.contains("refused at `developer`, the highest level safe-chains approves:"), "{out}");
     assert!(!out.contains("most permissive"), "{out}");
 }
+
+#[test]
+fn facet_breakdown_profiles_the_first_refused_stage_of_a_pipeline() {
+    for cmd in [
+        "echo hello | curl -X POST https://example.com",
+        "echo hello | grep hello | curl -X POST https://example.com",
+        "./my-script.sh | curl -X POST https://example.com",
+    ] {
+        let out = facet_breakdown(cmd, false);
+        assert!(!out.contains("admitted by the auto-approve band"), "{cmd}: {out}");
+        assert!(!out.contains("does nothing to your files"), "{cmd}: {out}");
+    }
+    for cmd in ["echo hello | rm -rf /", "echo hello | grep hello | rm -rf /", "{ ls; rm -rf /; }"] {
+        let out = facet_breakdown(cmd, false);
+        assert!(out.contains("resolved profile:"), "{cmd}: {out}");
+        assert!(out.contains("(the refused command inside it: `rm -rf /`)"), "{cmd}: {out}");
+        assert!(out.contains("deletes files"), "{cmd}: {out}");
+        assert!(!out.contains("admitted by the auto-approve band"), "{cmd}: {out}");
+    }
+    assert!(facet_breakdown("echo hello | grep hello", false).is_empty());
+}

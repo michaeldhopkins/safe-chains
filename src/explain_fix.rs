@@ -88,25 +88,27 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
     let Some(_guard) = crate::cst::check::ClassifyGuard::enter(command.len()) else {
         return Fix::Nothing(Because::BuiltInRule { names: Vec::new() });
     };
-    if crate::cst::parse(command).is_none() {
+    let Some(script) = crate::cst::parse(command) else {
         return Fix::Nothing(Because::Unparseable);
-    }
+    };
     if approved_by_default {
         return Fix::RaiseLevel;
     }
-    match suggest::analyze(command) {
+    let stage = first_refused_stage(&script, approved);
+    let subject = stage.as_deref().unwrap_or(command);
+    match suggest::analyze(subject) {
         suggest::Outcome::Unparseable => return Fix::Nothing(Because::Unparseable),
         suggest::Outcome::Generated { entries, .. } => {
             let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
             if let Some(name) = names.iter().find(|n| crate::userconfig::runs_an_agent(n)) {
                 return Fix::Nothing(Because::RunsAnAgent { name: name.clone() });
             }
-            return Fix::AddEntry { names, command: command.trim().to_string() };
+            return Fix::AddEntry { names, command: subject.trim().to_string() };
         }
         suggest::Outcome::AlreadyAllowed | suggest::Outcome::RecognizedButDenied { .. } => {}
     }
-    let names = command_names(command);
-    let Some((path, reason)) = crate::workspace_overreach(command) else {
+    let names = command_names(subject);
+    let Some((path, reason)) = crate::workspace_overreach(subject) else {
         return Fix::Nothing(Because::BuiltInRule { names });
     };
     let reason = reason.settled(command, approved);
@@ -152,6 +154,29 @@ fn grant_that_works(command: &str, path: &str, approved: &dyn Fn(&str) -> bool) 
         let (read, write) = (matches!(access, Access::Read | Access::ReadWrite), matches!(access, Access::Write | Access::ReadWrite));
         crate::engine::resolve::regions::hypothetical::with_hypothetical_grant(path, read, write, || approved(command))
     })
+}
+
+fn first_refused_stage(script: &crate::cst::Script, approved: &dyn Fn(&str) -> bool) -> Option<String> {
+    if script.0.len() == 1 && script.0[0].pipeline.commands.len() == 1 {
+        return None;
+    }
+    crate::cst::check::walk_with_scope(
+        script,
+        |stmt| {
+            stmt.pipeline
+                .commands
+                .iter()
+                .find_map(|cmd| {
+                    let text = cmd.to_string();
+                    (!approved(&text)).then_some(text)
+                })
+                .or_else(|| crate::cst::first_denied_stage(&stmt.pipeline).map(ToString::to_string))
+        },
+        Option::or,
+    )
+    .into_iter()
+    .flatten()
+    .next()
 }
 
 fn command_names(command: &str) -> Vec<String> {

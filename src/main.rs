@@ -97,7 +97,9 @@ fn run_explain(
     let reach = if !explanation.is_allowed() && folder_level.is_none() { safe_chains::workspace_overreach(command) } else { None };
     let reach = reach.map(|(path, reason)| (path, reason.settled(command, &approved)));
     let named_place = reach.as_ref().is_some_and(|(_, reason)| names_the_place(reason));
+    let _level = engine_level.map(safe_chains::engine::bridge::enter_eval_level);
     print!("{}", safe_chains::facet_breakdown(command, named_place));
+    drop(_level);
     // …and the reach clause, which is the rest of "why" for anything refused over a PATH.
     //
     // The hook has always emitted this; `--explain` did not, so the two disagreed about the reason

@@ -207,3 +207,30 @@ fn a_built_in_command_fix_uses_the_approved_wording() {
         "Fix: none from safe-chains config. Built-in rules didn't approve all of the commands or subcommands used here.\n"
     );
 }
+
+#[test]
+fn a_pipeline_or_chain_fix_targets_the_first_refused_stage() {
+    for cmd in [
+        "echo hello | curl -X POST https://example.com",
+        "echo hello | grep hello | curl -X POST https://example.com",
+        "echo hello && curl -X POST https://example.com",
+        "echo hello; curl -X POST https://example.com",
+    ] {
+        assert_eq!(fix(cmd), Fix::Nothing(Because::BuiltInRule { names: vec!["curl".into()] }), "{cmd}");
+    }
+    assert_eq!(
+        fix("./my-script.sh | curl -X POST https://example.com"),
+        Fix::AddEntry { names: vec!["my-script.sh".into()], command: "./my-script.sh".into() }
+    );
+    let project = format!("{}/projects/fixprobe", home());
+    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let with_script_allowed = |c: &str| c == "./my-script.sh" || crate::is_safe_command(c);
+    assert_eq!(
+        fix_for("./my-script.sh | curl -X POST https://example.com", &with_script_allowed, false),
+        Fix::Nothing(Because::BuiltInRule { names: vec!["curl".into()] })
+    );
+    assert_eq!(
+        fix("echo hello | grep hello | zzfixtool --flag"),
+        Fix::AddEntry { names: vec!["zzfixtool".into()], command: "zzfixtool --flag".into() }
+    );
+}

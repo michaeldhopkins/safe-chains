@@ -223,10 +223,9 @@ fn triage_of(command: &str) -> (&'static str, Vec<String>) {
 /// `--explain` prints. `null` when no resolver claims the command (the legacy classifier decided, so
 /// there are no facets), or when the command is not a single segment.
 fn facets_of(command: &str) -> Value {
-    if crate::cst::explain(command).segments.len() != 1 {
+    let Ok((_, words)) = crate::profile_words(command) else {
         return Value::Null;
-    }
-    let Ok(words) = shell_words::split(command) else { return Value::Null };
+    };
     if words.is_empty() {
         return Value::Null;
     }

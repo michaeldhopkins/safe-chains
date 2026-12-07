@@ -51,9 +51,11 @@ impl Cause {
     /// was otherwise silent — `bash: warnings: command not found` matches neither `^error` nor
     /// `^warning`, so the user's own grep swallowed it too.
     pub fn for_command(command: &str) -> Self {
-        let cause = Self::no_entry(command);
+        let target = crate::cst::first_refused_command(command);
+        let subject = target.as_deref().unwrap_or(command);
+        let cause = Self::no_entry_single(subject);
         let Cause::NoEntry { command: resolved, .. } = &cause else { return cause };
-        let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(command) else {
+        let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject) else {
             return cause;
         };
         let command = if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
@@ -61,6 +63,11 @@ impl Cause {
     }
 
     pub fn no_entry(command: &str) -> Self {
+        let target = crate::cst::first_refused_command(command);
+        Self::no_entry_single(target.as_deref().unwrap_or(command))
+    }
+
+    fn no_entry_single(command: &str) -> Self {
         let words = shell_words::split(command).unwrap_or_default();
         let mut last_assignment = None;
         for word in &words {
@@ -73,7 +80,6 @@ impl Cause {
                 swallowed_by: last_assignment,
             };
         }
-        // Only assignments, or nothing parseable. There is no program name to name.
         Cause::NoEntry { command: command.trim().to_string(), swallowed_by: None }
     }
 }
@@ -330,6 +336,46 @@ mod tests {
         assert!(matches!(Cause::for_command("git status && frobnicate"), Cause::NoEntry { .. }));
         let unknown = Refusal { outcome: Outcome::DidNotRun, cause: Cause::for_command("frobnicate --wibble") }.render();
         assert!(unknown.contains("has no entry for the command `frobnicate`"), "{unknown}");
+    }
+
+    #[test]
+    fn cause_names_the_first_refused_segment_in_pipelines_and_chains() {
+        for cmd in [
+            "echo hello | curl -X POST https://example.com",
+            "echo hello | grep hello | curl -X POST https://example.com",
+            "echo hello && curl -X POST https://example.com",
+            "echo hello; curl -X POST https://example.com",
+        ] {
+            assert!(
+                matches!(Cause::for_command(cmd), Cause::KnownCommand { command } if command == "curl"),
+                "{cmd} -> {:?}",
+                Cause::for_command(cmd)
+            );
+        }
+        for cmd in [
+            "echo hello | frobnicate --flag", "echo hello | grep hello | frobnicate --flag", "git status && frobnicate",
+            "git status; frobnicate",
+        ] {
+            assert!(
+                matches!(Cause::for_command(cmd), Cause::NoEntry { command, swallowed_by: None } if command == "frobnicate"),
+                "{cmd} -> {:?}",
+                Cause::for_command(cmd)
+            );
+        }
+        assert!(matches!(
+            Cause::no_entry("echo hello | curl -X POST https://example.com"),
+            Cause::NoEntry { command, swallowed_by: None } if command == "curl"
+        ));
+        assert!(matches!(
+            Cause::for_command("./my-script.sh | curl -X POST https://example.com"),
+            Cause::NoEntry { command, swallowed_by: None } if command == "my-script.sh"
+        ));
+        let patterns = crate::allowlist::Matcher::from_allow_patterns(&["./my-script.sh"]);
+        let _rules = crate::allowlist::in_force(&patterns);
+        assert!(matches!(
+            Cause::for_command("./my-script.sh | curl -X POST https://example.com"),
+            Cause::KnownCommand { command } if command == "curl"
+        ));
     }
 
     #[test]
@@ -606,6 +652,94 @@ mod tests {
                 other => {
                     proptest::prop_assert!(false,
                         "expected NoEntry for {:?}, got {:?}", input, other);
+                }
+            }
+        }
+
+        #[test]
+        fn pipeline_culprit_is_always_the_first_refused_segment(
+            before in proptest::collection::vec(
+                proptest::sample::select(vec!["echo hello", "grep foo", "head -n 5", "wc -l", "sort"]),
+                0..=2,
+            ),
+            culprit in proptest::sample::select(vec![
+                ("curl -X POST https://example.com", "curl", true),
+                ("rm -rf /", "rm", true),
+                ("git push origin main", "git", true),
+                ("frobnicate --wibble", "frobnicate", false),
+                ("zzcustomtool run", "zzcustomtool", false),
+                ("./my-script.sh", "my-script.sh", false),
+            ]),
+            after in proptest::collection::vec(
+                proptest::sample::select(vec![
+                    "echo done",
+                    "wc -l",
+                    "curl -X DELETE https://example.com",
+                    "zzlater --flag",
+                ]),
+                0..=2,
+            ),
+            sep in proptest::sample::select(vec![" | ", " && ", "; "]),
+        ) {
+            let (stage, expected_name, is_known) = culprit;
+            let mut parts: Vec<&str> = before.clone();
+            parts.push(stage);
+            parts.extend(after.iter().copied());
+            let cmd = parts.join(sep);
+
+            let cause = Cause::for_command(&cmd);
+            if is_known {
+                proptest::prop_assert!(
+                    matches!(&cause, Cause::KnownCommand { command } if command == expected_name),
+                    "{cmd}: expected KnownCommand({expected_name}), got {cause:?}"
+                );
+            } else {
+                proptest::prop_assert!(
+                    matches!(&cause, Cause::NoEntry { command, .. } if command == expected_name),
+                    "{cmd}: expected NoEntry({expected_name}), got {cause:?}"
+                );
+            }
+
+            let fix = crate::explain_fix::fix_for(&cmd, &crate::is_safe_command, false);
+            if !is_known {
+                proptest::prop_assert_eq!(
+                    fix,
+                    crate::explain_fix::Fix::AddEntry {
+                        names: vec![expected_name.to_string()],
+                        command: stage.to_string(),
+                    },
+                    "{}",
+                    cmd
+                );
+            } else if matches!(expected_name, "curl" | "git") {
+                proptest::prop_assert_eq!(
+                    fix,
+                    crate::explain_fix::Fix::Nothing(crate::explain_fix::Because::BuiltInRule {
+                        names: vec![expected_name.to_string()],
+                    }),
+                    "{}",
+                    cmd
+                );
+            }
+
+            if sep == " | " && parts.len() >= 2 {
+                let explanation = crate::cst::explain(&cmd);
+                proptest::prop_assert_eq!(
+                    explanation.segments[0].culprit.as_deref(),
+                    Some(expected_name),
+                    "{}",
+                    cmd
+                );
+                let breakdown = crate::facet_breakdown(&cmd, false);
+                proptest::prop_assert!(
+                    !breakdown.contains("admitted by the auto-approve band"),
+                    "{cmd}: {breakdown}"
+                );
+                if matches!(expected_name, "rm" | "git") {
+                    proptest::prop_assert!(
+                        breakdown.contains(&format!("(the refused command inside it: `{stage}`)")),
+                        "{cmd}: {breakdown}"
+                    );
                 }
             }
         }

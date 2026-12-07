@@ -183,10 +183,7 @@ fn run_hook_on(
             // The reach cause carries its own remedy in `ReachReason::message`.
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::DidNotRun,
-                cause: match &overreach_why {
-                    Some(why) => safe_chains::refusal::Cause::Reach(why.clone()),
-                    None => safe_chains::refusal::Cause::for_command(&input.command),
-                },
+                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
             }
             .render();
             let response = format.render_deny(&reason);
@@ -201,10 +198,7 @@ fn run_hook_on(
             // The reach cause carries its own remedy in `ReachReason::message`.
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::GoesToHuman,
-                cause: match &overreach_why {
-                    Some(why) => safe_chains::refusal::Cause::Reach(why.clone()),
-                    None => safe_chains::refusal::Cause::for_command(&input.command),
-                },
+                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
             }
             .render();
             let response = format.render_ask(&reason);
@@ -254,4 +248,18 @@ fn gated_policy(
         |c: &str| matches!(safe_chains::explain_with_coverage_at_level(c, engine_level).overall, Verdict::Allowed(l) if l <= threshold);
     let by_default = |c: &str| engine_level.is_some() && safe_chains::explain_with_coverage_at_level(c, None).is_allowed();
     format.gated_policy_for(safe_chains::explain_fix::gate::gate_kind(command, explanation, &approved, &by_default), permission_mode)
+}
+
+fn refusal_cause(
+    overreach_why: Option<&str>,
+    command: &str,
+    engine_level: Option<&'static safe_chains::engine::level::Level>,
+) -> safe_chains::refusal::Cause {
+    match overreach_why {
+        Some(why) => safe_chains::refusal::Cause::Reach(why.to_string()),
+        None => {
+            let _level = engine_level.map(safe_chains::engine::bridge::enter_eval_level);
+            safe_chains::refusal::Cause::for_command(command)
+        }
+    }
 }

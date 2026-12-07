@@ -99,31 +99,32 @@ pub mod verdict;
 pub use reach::ReachReason;
 pub use verdict::{SafetyLevel, Verdict};
 
+pub(crate) fn profile_words(command: &str) -> Result<(Option<Vec<String>>, Vec<String>), bool> {
+    let Some(_guard) = cst::check::ClassifyGuard::enter(command.len()) else {
+        return Err(false);
+    };
+    let Some(script) = cst::parse(command) else {
+        return Err(false);
+    };
+    let [stmt] = &script.0[..] else {
+        return Err(true);
+    };
+    match &stmt.pipeline.commands[..] {
+        [cst::Cmd::Simple(_)] => shell_words::split(command).map(|w| (None, w)).map_err(|_| false),
+        _ => cst::denied_inner_words(command).map(|w| (Some(w.clone()), w)).ok_or(false),
+    }
+}
+
 /// The facet profile behind a verdict, rendered for `--explain`.
 ///
 /// Answers the question the boolean cannot: not "is this allowed" but "on which axis was it
 /// refused". Empty when no resolver claims the command — that is the answer too, since it means the
 /// legacy classifier decided and there are no facets to show.
 pub fn facet_breakdown(command: &str, named_place: bool) -> String {
-    // One simple command only. `shell_words` has no idea what `&&` means, so on a chain it hands
-    // back one flat token list and the resolver reads the SECOND command's arguments as flags of
-    // the first — `aws dynamodb scan --table-name t && rm -rf /` produced a single worst-case
-    // profile belonging to neither segment. A diagnostic that invents a capability set no resolver
-    // emitted is worse than silence, and `render()` above already breaks the chain down per segment.
-    if cst::explain(command).segments.len() != 1 {
-        return "\n  (facet breakdown covers one command at a time; run --explain on a single segment)\n".to_string();
-    }
-    // A COMPOUND is one segment, so it reaches here — but the flat split cannot see into it.
-    // `(cat ~/.ssh/id_rsa)` tokenises to `["(cat", "~/.ssh/id_rsa)"]`, no resolver recognises
-    // `(cat`, and the refusal rendered with no reason at all. The command the caller has to change
-    // is INSIDE the construct, so describe that one and say so.
-    let inner = cst::denied_inner_words(command);
-    let words = match inner {
-        Some(ref w) => w.clone(),
-        None => match shell_words::split(command) {
-            Ok(w) => w,
-            Err(_) => return String::new(),
-        },
+    let (inner, words) = match profile_words(command) {
+        Ok(pair) => pair,
+        Err(true) => return "\n  (facet breakdown covers one command at a time; run --explain on a single segment)\n".to_string(),
+        Err(false) => return String::new(),
     };
     if words.is_empty() {
         return String::new();
@@ -134,7 +135,7 @@ pub fn facet_breakdown(command: &str, named_place: bool) -> String {
     };
     let mut out = String::from("\n  resolved profile:\n");
     if let Some(w) = &inner {
-        out.push_str(&format!("    (the refused command inside it: `{}`)\n", w.join(" ")));
+        out.push_str(&format!("    (the refused command inside it: `{}`)\n", sanitize_display(&w.join(" "))));
     }
     out.push_str(&engine::plain::render(&ex, named_place));
     out

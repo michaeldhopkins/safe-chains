@@ -194,6 +194,10 @@ pub(crate) fn in_force(patterns: &Matcher) -> RulesScope {
     install(Some(Rc::new(patterns.clone())))
 }
 
+pub(crate) fn with_loaded_if_unset() -> Option<RulesScope> {
+    IN_FORCE.with(|rules| rules.borrow().is_none()).then(|| in_force(&Matcher::load()))
+}
+
 /// No rule applies to a command handed to another program as a string (`bash -c`, `find -exec`), or
 /// to the probes a handler builds to ask about a shape. The user's rule names a command they type,
 /// and Claude Code's own matcher never looks inside those either.
@@ -942,6 +946,12 @@ mod env_prefix_matching_tests {
             let text = format!("ls ~ ~/{rest}");
             proptest::prop_assert_eq!(canonicalize_home(&text, &given), format!("ls {home} {home}/{rest}"));
         }
+    }
+
+    #[test]
+    fn with_loaded_if_unset_preserves_an_active_scope() {
+        let _outer = in_force(&Matcher::from_allow_patterns(&["zz"]));
+        assert!(with_loaded_if_unset().is_none());
     }
 }
 

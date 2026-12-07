@@ -119,8 +119,26 @@ fn segment_report(stmt: &Stmt) -> SegmentReport {
     SegmentReport { text: stmt.pipeline.to_string(), verdict, culprit }
 }
 
+pub(crate) fn first_denied_stage(pipeline: &Pipeline) -> Option<&Cmd> {
+    let (mut stream, mut items): (Option<String>, _) = (None, crate::pathctx::item_shape::UNKNOWN);
+    let mut prev = None;
+    for (stage, cmd) in pipeline.commands.iter().enumerate() {
+        if let Some(prev_cmd) = prev {
+            stream = Some(super::check::stage_output_repr(prev_cmd, stream.as_deref()));
+        }
+        let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
+        let verdict = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
+        if !verdict.is_allowed() {
+            return Some(cmd);
+        }
+        items = super::opaque::stage_shape(cmd, items);
+        prev = Some(cmd);
+    }
+    None
+}
+
 fn first_denied_label(pipeline: &Pipeline) -> Option<String> {
-    pipeline.commands.iter().find(|c| !cmd_verdict(c).is_allowed()).and_then(command_label)
+    first_denied_stage(pipeline).and_then(command_label)
 }
 
 /// The name to report as the culprit for a denied command.
@@ -169,49 +187,51 @@ fn command_label(cmd: &Cmd) -> Option<String> {
 /// only consulted where that path has nothing to say.
 pub(crate) fn denied_inner_words(input: &str) -> Option<Vec<String>> {
     let _guard = super::check::ClassifyGuard::enter(input.len())?;
+    let _rules = crate::allowlist::with_loaded_if_unset();
     let script = parse(input)?;
     let [stmt] = &script.0[..] else { return None };
-    let [cmd] = &stmt.pipeline.commands[..] else { return None };
-    // A simple command is already handled by the flat path, and going through the CST for it would
-    // change what that path reports on inputs it handles correctly today.
-    if matches!(cmd, Cmd::Simple(_)) {
+    if matches!(&stmt.pipeline.commands[..], [Cmd::Simple(_)]) {
         return None;
     }
-    first_denied_simple(cmd)
+    first_denied_stage(&stmt.pipeline).and_then(first_denied_simple)
 }
 
-/// The first simple command at or below `cmd` that is denied on its own.
+pub(crate) fn first_refused_command(input: &str) -> Option<String> {
+    let _guard = super::check::ClassifyGuard::enter(input.len())?;
+    let _rules = crate::allowlist::with_loaded_if_unset();
+    let script = parse(input)?;
+    first_denied_in(&script, |cmd| first_denied_leaf(cmd, ToString::to_string).or_else(|| Some(cmd.to_string())))
+}
+
 fn first_denied_simple(cmd: &Cmd) -> Option<Vec<String>> {
+    first_denied_leaf(cmd, |s| s.words.iter().map(Word::eval).collect())
+}
+
+fn first_denied_leaf<T>(cmd: &Cmd, extract: fn(&SimpleCmd) -> T) -> Option<T> {
     match cmd {
-        Cmd::Simple(s) => Some(s.words.iter().map(Word::eval).collect()),
+        Cmd::Simple(s) => Some(extract(s)),
         Cmd::FunctionDef { .. } | Cmd::DoubleBracket { .. } => None,
-        Cmd::Subshell { body, .. } | Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => first_denied_simple_in(body),
+        Cmd::Subshell { body, .. } | Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => first_denied_leaf_in(body, extract),
         Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => {
-            first_denied_simple_in(cond).or_else(|| first_denied_simple_in(body))
+            first_denied_leaf_in(cond, extract).or_else(|| first_denied_leaf_in(body, extract))
         }
         Cmd::If { branches, else_body, .. } => branches
             .iter()
-            .find_map(|b| first_denied_simple_in(&b.cond).or_else(|| first_denied_simple_in(&b.body)))
-            .or_else(|| else_body.as_ref().and_then(first_denied_simple_in)),
-        Cmd::Case { arms, .. } => arms.iter().find_map(|arm| first_denied_simple_in(&arm.body)),
+            .find_map(|b| first_denied_leaf_in(&b.cond, extract).or_else(|| first_denied_leaf_in(&b.body, extract)))
+            .or_else(|| else_body.as_ref().and_then(|e| first_denied_leaf_in(e, extract))),
+        Cmd::Case { arms, .. } => arms.iter().find_map(|arm| first_denied_leaf_in(&arm.body, extract)),
     }
 }
 
-fn first_denied_simple_in(script: &Script) -> Option<Vec<String>> {
-    first_denied_in(script, first_denied_simple)
+fn first_denied_leaf_in<T>(script: &Script, extract: fn(&SimpleCmd) -> T) -> Option<T> {
+    first_denied_in(script, |cmd| first_denied_leaf(cmd, extract))
 }
 
-/// `describe` applied to the first command in `script` denied in the scope the statements before
-/// it leave, so a call to a function defined earlier in the body is judged as the function.
-fn first_denied_in<T>(script: &Script, describe: fn(&Cmd) -> Option<T>) -> Option<T> {
-    super::check::walk_with_scope(
-        script,
-        |stmt| stmt.pipeline.commands.iter().find(|c| !cmd_verdict(c).is_allowed()).and_then(describe),
-        Option::or,
-    )
-    .into_iter()
-    .flatten()
-    .next()
+fn first_denied_in<T>(script: &Script, mut describe: impl FnMut(&Cmd) -> Option<T>) -> Option<T> {
+    super::check::walk_with_scope(script, |stmt| first_denied_stage(&stmt.pipeline).and_then(&mut describe), Option::or)
+        .into_iter()
+        .flatten()
+        .next()
 }
 
 /// The first command inside `script` that is denied on its own, by name.

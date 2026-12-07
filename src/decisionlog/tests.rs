@@ -118,6 +118,17 @@ fn a_denied_segment_in_a_chain_carries_its_own_reason() {
     );
 }
 
+#[test]
+fn a_pipeline_segment_records_the_refused_stage_facets_not_the_leading_command() {
+    let curl_pipe = entry(Outcome::Denied, "echo hello | curl -X POST https://example.com");
+    assert_eq!(curl_pipe["segments"][0]["culprit"], "curl");
+    assert_eq!(curl_pipe["segments"][0]["facets"], Value::Null);
+
+    let rm_pipe = entry(Outcome::Denied, "echo hello | rm -rf /");
+    assert_eq!(rm_pipe["segments"][0]["culprit"], "rm");
+    assert!(rm_pipe["segments"][0]["facets"]["refused_by"].is_object());
+}
+
 /// The id's hash half groups repeats of one command without any dedup machinery, so it must depend
 /// on the command and nothing else.
 #[test]
