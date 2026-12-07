@@ -1,10 +1,5 @@
 # cargo-mutants configuration. Method: the `rust-mutation-testing` skill; this crate's numbers and
 # decisions: docs/agents/mutation-testing.md.
-# local-mutants: audited 2026-11-24 (D6176)
-# reviewed-safe: src/decisionlog.rs::rotate_at | rotates log.1..log.N beside caller-supplied log path in tests' temp dirs
-# reviewed-safe: src/mcp/tools.rs::<impl Runner for Spawn>::run | runs current_exe() with MCP tool args; body replacement skips spawn
-# reviewed-safe: src/process_home.rs::sweep_stale_homes | feature test-home only; sweeps sc-it-home-* dirs in temp_dir
-# reviewed-safe: src/userconfig/mod.rs::write_atomically | atomic .tmp rename/unlink over caller-supplied config path
 
 # Dependencies optimized, this crate not (see the profile's comment in Cargo.toml): the suite is
 # test-bound, and most of the test time was the debug binary parsing its registry on every spawn.
