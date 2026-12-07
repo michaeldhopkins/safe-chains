@@ -42,11 +42,12 @@
 //! refusal.
 
 use crate::parse::Token;
-use crate::pathgate::{Role, RoleSpec, Shape, walk_for};
+use crate::pathgate::{Role, gate};
 
 const DIRECTIVES: &[&str] = &["import", "include"];
 const MODULE_FNS: &[&str] = &["modulemeta"];
 const YQ_LOADERS: &[&str] = &["load", "eval"];
+const FILE_TWO_OPTIONS: &[&str] = &["--rawfile", "--slurpfile"];
 
 /// yq's subcommands are whole words; `eval` there is the subcommand, not the operator.
 const YQ_SUBCOMMANDS: &[&str] = &["e", "eval", "ea", "eval-all"];
@@ -87,31 +88,36 @@ pub(super) fn jq_program(tokens: &[Token]) -> bool {
     let name = tokens.first().map(|t| t.command_name().to_ascii_lowercase()).unwrap_or_default();
     let arities = if matches!(name.as_str(), "xq" | "tomlq") { &PY_YQ } else { &JQ };
     let args = words(tokens);
-    jq_reads_beyond_operands(&args, &filter_words(&args, arities, false)) || read_operands(tokens)
+    let parsed = parse_args(&args, arities, false);
+    jq_reads_beyond_operands(&args, &parsed.filters) || read_files(&parsed.files)
 }
 
 /// `[roles."yq"]`: yq's load operators, jq's reads (the Python `yq` is jq), then every operand.
 pub(super) fn yq_program(tokens: &[Token]) -> bool {
     let args = words(tokens);
-    let filters = filter_words(&args, &YQ, true);
-    yq_reads_beyond_operands(&args, &filters) || jq_reads_beyond_operands(&args, &filters) || read_operands(tokens)
+    let parsed = parse_args(&args, &YQ, true);
+    yq_reads_beyond_operands(&args, &parsed.filters) || jq_reads_beyond_operands(&args, &parsed.filters) || read_files(&parsed.files)
 }
 
 fn words(tokens: &[Token]) -> Vec<&str> {
     tokens.iter().skip(1).map(Token::as_str).collect()
 }
 
-fn read_operands(tokens: &[Token]) -> bool {
-    walk_for(&RoleSpec::simple(Role::Read, Shape::Plain), tokens, &|flag| crate::registry::policy::declares_standalone("jq", flag))
+fn read_files(files: &[&str]) -> bool {
+    files.iter().any(|path| gate(Role::Read, path))
 }
 
-/// The words a tool reads as its filter: the first operand once every option has taken its
-/// values, the value of an option that is a filter wherever it stands (options may follow
-/// operands, and yq then reads every operand as a file), and with `subcommands` (yq) the operand
-/// after `eval` as well.
-pub(super) fn filter_words<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Vec<&'a str> {
-    let mut out = Vec::new();
+struct ParsedArgs<'a> {
+    filters: Vec<&'a str>,
+    files: Vec<&'a str>,
+}
+
+fn parse_args<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> ParsedArgs<'a> {
+    let mut filters = Vec::new();
+    let mut files = Vec::new();
     let mut operands = Vec::new();
+    let mut has_program_flag = false;
+    let mut null_input = false;
     let mut i = 0;
     let mut options_end = false;
     while i < args.len() {
@@ -120,15 +126,71 @@ pub(super) fn filter_words<'a>(args: &[&'a str], arities: &Arities, subcommands:
         if !options_end && w == "--" {
             options_end = true;
         } else if !options_end && w.len() > 1 && w.starts_with('-') {
-            out.extend(program_value(w, args.get(i).copied(), arities));
+            filters.extend(program_value(w, args.get(i).copied(), arities));
+            if is_program_option(w, arities) || names_program_file(w) {
+                has_program_flag = true;
+            }
+            if is_null_input_flag(w, arities) {
+                null_input = true;
+            }
+            files.extend(option_file_value(w, args.get(i).copied(), args.get(i + 1).copied()));
             i += option_values(w, arities);
         } else {
             operands.push(w);
         }
     }
     let leading = usize::from(subcommands && operands.first().is_some_and(|w| YQ_SUBCOMMANDS.contains(w)));
-    out.extend(operands.into_iter().take(leading + 1));
-    out
+    filters.extend(operands.iter().copied().take(leading + 1));
+    let file_start = if has_program_flag || (subcommands && !null_input && operands.len() == leading + 1) { leading } else { leading + 1 };
+    files.extend(operands.into_iter().skip(file_start));
+    ParsedArgs { filters, files }
+}
+
+fn is_program_option(word: &str, arities: &Arities) -> bool {
+    let name = word.split_once('=').map_or(word, |(name, _)| name);
+    arities.program.contains(&name)
+}
+
+fn is_null_input_flag(word: &str, arities: &Arities) -> bool {
+    if word == "--null-input" {
+        return true;
+    }
+    let Some(rest) = word.strip_prefix('-').filter(|r| !r.starts_with('-')) else {
+        return false;
+    };
+    for c in rest.chars() {
+        if c == 'n' {
+            return true;
+        }
+        let mut buf = [b'-', 0, 0, 0, 0];
+        let len = 1 + c.encode_utf8(&mut buf[1..]).len();
+        let flag = std::str::from_utf8(&buf[..len]).unwrap_or("");
+        if arities.one.contains(&flag) {
+            return false;
+        }
+    }
+    false
+}
+
+fn option_file_value<'a>(word: &'a str, next: Option<&'a str>, next_after: Option<&'a str>) -> Option<&'a str> {
+    if let Some((name, value)) = word.split_once('=') {
+        return FILE_TWO_OPTIONS.contains(&name).then(|| next.unwrap_or(value));
+    }
+    FILE_TWO_OPTIONS.contains(&word).then(|| next_after.or(next)).flatten()
+}
+
+/// The words a tool reads as its filter: the first operand once every option has taken its
+/// values, the value of an option that is a filter wherever it stands (options may follow
+/// operands, and yq then reads every operand as a file), and with `subcommands` (yq) the operand
+/// after `eval` as well.
+#[cfg(test)]
+pub(super) fn filter_words<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Vec<&'a str> {
+    parse_args(args, arities, subcommands).filters
+}
+
+#[cfg(test)]
+pub(super) fn file_words<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Vec<&'a str> {
+    parse_args(args, arities, subcommands).files
 }
 
 /// The filter an option carries: the next word, or what follows `=`.

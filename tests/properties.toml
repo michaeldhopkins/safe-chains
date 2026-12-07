@@ -574,6 +574,7 @@ owed = [
   "src/pathgate/handlers/jq_tests.rs::every_yq_loader_spelling_is_seen_outside_a_field",
   "src/pathgate/handlers/jq_tests.rs::checking_never_panics",
   "src/pathgate/handlers/jq_tests.rs::the_filter_is_found_behind_any_options",
+  "src/pathgate/handlers/jq_tests.rs::bracket_filters_approve_while_sensitive_file_operands_deny",
 ]
 "src/pathgate/handlers/ncu.rs" = ["manifest_role_follows_upgrade_flag_in_every_position"]
 "src/pathgate/handlers/plist.rs" = ["plist_readers_are_never_laxer_than_cat", "a_non_option_dash_o_never_relaxes_a_rewrite"]

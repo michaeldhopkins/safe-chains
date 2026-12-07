@@ -1,4 +1,4 @@
-use super::{JQ, PY_YQ, YQ, filter_words, jq_reads_beyond_operands, yq_reads_beyond_operands};
+use super::{JQ, PY_YQ, YQ, file_words, filter_words, jq_reads_beyond_operands, yq_reads_beyond_operands};
 use crate::is_safe_command;
 use proptest::prelude::*;
 
@@ -26,6 +26,7 @@ fn the_filter_is_the_first_operand_after_the_options_take_their_values() {
         (&["-Ldir", "."], &["."]),
         (&["-nL", "dir", "."], &["."]),
         (&["--args", ".", "a", "b"], &["."]),
+        (&["-", "./f"], &["-"]),
     ];
     for (args, want) in cases {
         assert_eq!(filter_words(args, &JQ, false), *want, "{args:?}");
@@ -38,6 +39,10 @@ fn the_filter_is_the_first_operand_after_the_options_take_their_values() {
     assert_eq!(filter_words(&["--expression=load(1)", "./f"], &YQ, true), ["load(1)", "./f"]);
     assert_eq!(filter_words(&["e", "./f", "--expression", "load(1)"], &YQ, true), ["load(1)", "e", "./f"]);
     assert_eq!(filter_words(&[".", "--arg", "k", "include", "./f"], &JQ, false), ["."]);
+    assert!(file_words(&["-n", ".a"], &YQ, true).is_empty());
+    assert!(file_words(&["-rn", ".a"], &YQ, true).is_empty());
+    assert_eq!(file_words(&["-In", "~/.ssh/id_rsa"], &YQ, true), ["~/.ssh/id_rsa"]);
+    assert_eq!(file_words(&["-n", "--expression", ".a", "~/.ssh/id_rsa"], &YQ, true), ["~/.ssh/id_rsa"]);
 }
 
 /// The filter search and the grammars agree on every option: a valued one has an arity, and a
@@ -60,6 +65,9 @@ fn every_valued_option_in_the_grammars_has_a_known_arity() {
         for flag in standalone.iter().filter_map(toml::Value::as_str) {
             let takes = arities.two.contains(&flag) || arities.one.contains(&flag) || arities.program.contains(&flag);
             assert!(!takes, "{name}: {flag} is a switch in the grammar but takes a value in the filter search");
+        }
+        for flag in arities.two.iter().chain(arities.program.iter()) {
+            assert!(flag.starts_with("--"), "{name}: {flag} must be long-only or is_null_input_flag must check it");
         }
     }
 }
@@ -224,6 +232,89 @@ fn ordinary_filters_still_approve() {
     }
 }
 
+#[test]
+fn jq_filters_with_brackets_approve_in_a_populated_working_directory() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
+    let root = dir.path().to_string_lossy().into_owned();
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+
+    for line in [
+        "jq -r '.items[]'",
+        "jq -c '.items[] | select(.ok)' ./data.json",
+        "jq -r '.[0]'",
+        "jq -r '.[0]' ./data.json",
+        "jq -r '.[]?'",
+        "jq -r '.[]?' ./data.json",
+        "jq -r '.a[] | .b'",
+        "jq -r '.a[] | .b' ./data.json",
+        "jq --argjson empty '[]' '.items[] + $empty' ./data.json",
+        "jq -r -- '.items[]' ./data.json",
+        "gojq -r '.items[]'",
+        "jaq -r '.items[]'",
+        "xq -r '.items[]' ./data.json",
+        "tomlq -r '.items[]' ./data.json",
+        "yq '.items[]' ./data.json",
+        "yq eval '.items[]' ./data.json",
+        "yq --expression '.items[]' ./data.json",
+        "yq --null-input '.items[]'",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+
+    for line in [
+        "jq - ~/.ssh/id_rsa",
+        "jq -r '.items[]' ~/.ssh/id_rsa",
+        "jq -c '.items[] | select(.ok)' ~/.ssh/id_rsa",
+        "jq -r -- '.items[]' ~/.ssh/id_rsa",
+        "jq --rawfile k ~/.ssh/id_rsa -r '.items[]'",
+        "jq --rawfile=k ~/.ssh/id_rsa -r '.items[]'",
+        "jq --rawfile ~/.ssh/id_rsa",
+        "jq --rawfile=~/.ssh/id_rsa",
+        "jq --slurpfile k ~/.ssh/id_rsa -r '.items[]'",
+        "jq --slurpfile=k ~/.ssh/id_rsa -r '.items[]'",
+        "jq --slurpfile ~/.ssh/id_rsa",
+        "jq --slurpfile=~/.ssh/id_rsa",
+        "jq -f ./p.jq ./data.json",
+        "jq --from-file ./p.jq ./data.json",
+        "jq -f ~/.ssh/id_rsa ./data.json",
+        "jq -r '.items[]' ./data.json > ~/.zshrc",
+        "jq -r '.items[]' ./data.json > /etc/hosts",
+        "yq '.items[]' ~/.ssh/id_rsa",
+        "yq --expression '.items[]' ~/.ssh/id_rsa",
+        "yq ~/.ssh/id_rsa --expression '.items[]'",
+        "yq --expression '.items[]' ~/.ssh/id_rsa ./data.json",
+        "yq --null-input --expression '.items[]' ~/.ssh/id_rsa",
+        "yq ~/.ssh/id_rsa",
+        "yq -pjson ~/.ssh/id_rsa",
+        "yq -In ~/.ssh/id_rsa",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn jq_toml_examples_safe_approve_in_a_populated_working_directory() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
+    let root = dir.path().to_string_lossy().into_owned();
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands/data/jq.toml");
+    let doc: toml::Value = toml::from_str(&std::fs::read_to_string(&path).expect("read jq.toml")).expect("parse jq.toml");
+    let command = &doc["command"][0];
+    let safe_examples = command["examples_safe"].as_array().expect("examples_safe");
+    assert!(!safe_examples.is_empty());
+    for ex in safe_examples.iter().filter_map(toml::Value::as_str) {
+        assert!(is_safe_command(ex), "examples_safe entry rejected: {ex}");
+    }
+    let denied_examples = command["examples_denied"].as_array().expect("examples_denied");
+    assert!(!denied_examples.is_empty());
+    for ex in denied_examples.iter().filter_map(toml::Value::as_str) {
+        assert!(!is_safe_command(ex), "examples_denied entry approved: {ex}");
+    }
+}
+
 fn shell_safe_word() -> impl Strategy<Value = String> {
     "[a-z.\\[\\]|]{0,12}"
 }
@@ -301,6 +392,36 @@ proptest! {
         args.extend(trailing.concat());
         prop_assert_eq!(filter_words(&args, &JQ, false), vec![program]);
         prop_assert_eq!(jq(&args), program.contains("include") || program.contains("modulemeta"), "{:?}", args);
+    }
+
+    #[test]
+    fn bracket_filters_approve_while_sensitive_file_operands_deny(
+        options in prop::collection::vec(prop::sample::select(vec![
+            "-r", "-c", "-n", "-s", "--compact-output", "--raw-output", "--arg k v", "--argjson k '[]'",
+        ]), 0..4),
+        filter in prop::sample::select(vec![
+            ".items[]", ".[0]", ".[]?", ".a[] | .b", ".items[] | select(.ok)", "[.[] | .x]",
+        ]),
+        with_file in any::<bool>(),
+    ) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
+        let root = dir.path().to_string_lossy().into_owned();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+
+        let prefix = if options.is_empty() { String::new() } else { format!("{} ", options.join(" ")) };
+        let tail = if with_file { " ./data.json" } else { "" };
+        let safe_cmd = format!("jq {prefix}'{filter}'{tail}");
+        prop_assert!(is_safe_command(&safe_cmd), "must approve: {safe_cmd}");
+
+        let denied_file = format!("jq {prefix}'{filter}' ~/.ssh/id_rsa");
+        prop_assert!(!is_safe_command(&denied_file), "must deny: {denied_file}");
+
+        let denied_rawfile = format!("jq {prefix}--rawfile k ~/.ssh/id_rsa '{filter}'");
+        prop_assert!(!is_safe_command(&denied_rawfile), "must deny: {denied_rawfile}");
+
+        let denied_redir = format!("jq {prefix}'{filter}'{tail} > ~/.zshrc");
+        prop_assert!(!is_safe_command(&denied_redir), "must deny: {denied_redir}");
     }
 
     #[test]
