@@ -18,9 +18,11 @@
 //!
 //! Filesystem-driven because the property is about `install`, not about a parser. The homes and the
 //! config path per target are discovered ONCE and reused, so an iteration is a write plus a call
-//! rather than a directory tree.
+//! rather than a directory tree. The directory is `$TMPDIR/sc-fuzz-setup-<pid>`. libFuzzer exits
+//! without dropping it, so each run first removes sibling directories whose pid is not alive.
 
 use libfuzzer_sys::fuzz_target;
+use setup_sweep::{remove_dead_setup_dirs, setup_root};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -35,7 +37,11 @@ struct Bed {
 fn beds() -> &'static Vec<Bed> {
     static BEDS: OnceLock<Vec<Bed>> = OnceLock::new();
     BEDS.get_or_init(|| {
-        let root = std::env::temp_dir().join(format!("sc-fuzz-setup-{}", std::process::id()));
+        let tmp = std::env::temp_dir();
+        let own = std::process::id();
+        // Earlier runs leave this directory behind: libFuzzer does not run destructors.
+        remove_dead_setup_dirs(&tmp, own);
+        let root = setup_root(&tmp, own);
         let mut out = Vec::new();
         for target in safe_chains::targets::registry() {
             let home = root.join(target.name());

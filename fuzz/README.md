@@ -5,8 +5,9 @@ runtime extension of the `arbitrary_command_strings_never_panic` proptest: the i
 `is_safe_command` (and everything under it — shell split, CST, resolvers) **never panics or hangs**
 on any input.
 
-This directory is a **standalone workspace** (note the empty `[workspace]` in `Cargo.toml`), so the
-root `cargo build` / `test` / `clippy` / `deny` never see it. It builds only under `cargo fuzz`
+This directory is a **standalone workspace** (`[workspace]` in `Cargo.toml`; the `sweep` member
+removes stale setup directories), so the root `cargo build` / `test` / `clippy` / `deny` never see
+it. It builds only under `cargo fuzz`
 (cargo-fuzz needs nightly for `-Zsanitizer`); the main crate stays on stable.
 
 ## One-time setup

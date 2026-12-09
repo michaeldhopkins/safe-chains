@@ -311,6 +311,7 @@ dependencies = [
  "libfuzzer-sys",
  "safe-chains",
  "serde_json",
+ "setup-sweep",
  "toml 0.9.12+spec-1.1.0",
 ]
 
@@ -373,6 +374,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "setup-sweep"
+version = "0.0.0"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

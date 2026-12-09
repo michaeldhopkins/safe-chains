@@ -1,0 +1,10 @@
+[package]
+name = "setup-sweep"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[dependencies]
+# The fuzz crate does not depend on libc. This is the smallest crate that can ask
+# `kill(pid, 0)` whether a sibling directory's process is still alive (ESRCH vs EPERM).
+libc = "0.2"
