@@ -5,6 +5,6 @@ publish = false
 edition = "2021"
 
 [dependencies]
-# The fuzz crate does not depend on libc. This is the smallest crate that can ask
-# `kill(pid, 0)` whether a sibling directory's process is still alive (ESRCH vs EPERM).
+# The fuzz crate does not depend on libc. This crate takes the setup-directory lock and
+# unlinks a dead directory through the fd it checked (`openat`, `flock`, `unlinkat`).
 libc = "0.2"

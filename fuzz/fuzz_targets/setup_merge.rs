@@ -18,11 +18,12 @@
 //!
 //! Filesystem-driven because the property is about `install`, not about a parser. The homes and the
 //! config path per target are discovered ONCE and reused, so an iteration is a write plus a call
-//! rather than a directory tree. The directory is `$TMPDIR/sc-fuzz-setup-<pid>`. libFuzzer exits
-//! without dropping it, so each run first removes sibling directories whose pid is not alive.
+//! rather than a directory tree. The directory is `$TMPDIR/sc-fuzz-setup-<pid>-<suffix>`. libFuzzer
+//! exits without dropping it. The process holds a lock file inside it until exit, so each run first
+//! removes sibling directories whose lock is free.
 
 use libfuzzer_sys::fuzz_target;
-use setup_sweep::{remove_dead_setup_dirs, setup_root};
+use setup_sweep::{SetupRoot, remove_dead_setup_dirs, setup_root};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -32,29 +33,37 @@ struct Bed {
     config: PathBuf,
 }
 
+struct Prepared {
+    // Held for the process lifetime. libFuzzer does not run destructors; the open lock fd is what
+    // the kernel releases on exit, so a later run can tell this directory is still live.
+    _root: SetupRoot,
+    beds: Vec<Bed>,
+}
+
 /// One home per target, plus the config path that target actually writes — learned by letting it
 /// install once into a clean tree rather than hardcoding filenames that would drift.
 fn beds() -> &'static Vec<Bed> {
-    static BEDS: OnceLock<Vec<Bed>> = OnceLock::new();
-    BEDS.get_or_init(|| {
-        let tmp = std::env::temp_dir();
-        let own = std::process::id();
-        // Earlier runs leave this directory behind: libFuzzer does not run destructors.
-        remove_dead_setup_dirs(&tmp, own);
-        let root = setup_root(&tmp, own);
-        let mut out = Vec::new();
-        for target in safe_chains::targets::registry() {
-            let home = root.join(target.name());
-            let _ = std::fs::create_dir_all(&home);
-            for dir in target.detect_paths(&home) {
-                let _ = std::fs::create_dir_all(&dir);
-            }
-            if let Ok(safe_chains::targets::InstallOutcome::Installed { path }) = target.install(&home) {
-                out.push(Bed { name: target.name(), home, config: path });
-            }
+    static BEDS: OnceLock<Prepared> = OnceLock::new();
+    &BEDS.get_or_init(prepare).beds
+}
+
+fn prepare() -> Prepared {
+    let tmp = std::env::temp_dir();
+    // Earlier runs leave this directory behind: libFuzzer does not run destructors.
+    remove_dead_setup_dirs(&tmp);
+    let root = setup_root(&tmp).expect("setup directory");
+    let mut beds = Vec::new();
+    for target in safe_chains::targets::registry() {
+        let home = root.path().join(target.name());
+        let _ = std::fs::create_dir_all(&home);
+        for dir in target.detect_paths(&home) {
+            let _ = std::fs::create_dir_all(&dir);
         }
-        out
-    })
+        if let Ok(safe_chains::targets::InstallOutcome::Installed { path }) = target.install(&home) {
+            beds.push(Bed { name: target.name(), home, config: path });
+        }
+    }
+    Prepared { _root: root, beds }
 }
 
 fuzz_target!(|data: &[u8]| {

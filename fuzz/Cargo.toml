@@ -12,7 +12,7 @@ libfuzzer-sys = "0.4"
 # The suggest target judges its own output by parsing it back.
 toml = "0.9"
 serde_json = { version = "1", features = ["float_roundtrip"] }
-# Removes dead `sc-fuzz-setup-<pid>` directories before setup_merge creates its own.
+# Removes dead `sc-fuzz-setup-<pid>-<suffix>` directories before setup_merge creates its own.
 setup-sweep = { path = "sweep" }
 
 [dependencies.safe-chains]
