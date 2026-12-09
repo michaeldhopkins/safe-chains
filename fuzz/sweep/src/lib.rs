@@ -8,6 +8,7 @@
 //! shape, `symlink_metadata` says it is a real directory, `st_uid` is this process's euid, and a
 //! non-blocking exclusive lock of `sc-fuzz-lock` succeeds. The lock is opened through the
 //! directory fd (`O_NOFOLLOW | O_DIRECTORY`) and held until the directory entry is unlinked.
+//! That lock file is removed last, so a sweep that stops early leaves it for the next run.
 //! Anything else is left in place.
 
 use std::ffi::{CStr, CString};
@@ -80,12 +81,16 @@ pub fn setup_root(parent: &Path) -> io::Result<SetupRoot> {
 
 /// Remove dead setup directories under `parent`.
 ///
-/// Silent on a missing parent or an entry that cannot be removed. The next run tries again.
+/// Silent on a missing parent or an entry that cannot be removed. The lock file stays until the
+/// rest of that directory is gone, so the next run can try again.
 pub fn remove_dead_setup_dirs(parent: &Path) {
     let Some(parent_fd) = open_dir(parent) else {
         return;
     };
-    for name in list_names(parent_fd.raw()) {
+    let Some(names) = list_names(parent_fd.raw()) else {
+        return;
+    };
+    for name in names {
         consider(&parent_fd, parent, &name);
     }
 }
@@ -240,6 +245,15 @@ fn delete_if_stable(parent: &Fd, parent_path: &Path, name: &CStr, dir: &Fd, _loc
     if !remove_tree(dir.raw(), 0) {
         return;
     }
+    // A missing lock is kept. Unlink it only after the rest of the tree is gone and this inode
+    // is still the directory at `name`, so a partial failure is retried by the next sweep.
+    if !identity_holds(parent, parent_path, name, dir, id) {
+        return;
+    }
+    let unlink_rc = unsafe { libc::unlinkat(dir.raw(), lock_name().as_ptr(), 0) };
+    if unlink_rc != 0 && io::Error::last_os_error().kind() != io::ErrorKind::NotFound {
+        return;
+    }
     // The name can be replaced after the lock is taken. Unlink only while it still names this inode.
     if identity_holds(parent, parent_path, name, dir, id) {
         unsafe { libc::unlinkat(parent.raw(), name.as_ptr(), libc::AT_REMOVEDIR) };
@@ -262,12 +276,20 @@ fn fstat_uid(fd: RawFd) -> u32 {
 }
 
 /// `false` leaves the directory in place: a leftover file is safer than removing one we could not empty.
+///
+/// At depth 0 the setup lock is skipped. `delete_if_stable` unlinks it only after this returns `true`.
 fn remove_tree(dirfd: RawFd, depth: u32) -> bool {
     if depth > 32 {
         return false;
     }
+    let Some(names) = list_names(dirfd) else {
+        return false;
+    };
     let mut cleared = true;
-    for name in list_names(dirfd) {
+    for name in names {
+        if depth == 0 && name.to_bytes() == LOCK_FILE.as_bytes() {
+            continue;
+        }
         if !remove_one(dirfd, &name, depth) {
             cleared = false;
         }
@@ -323,20 +345,21 @@ fn canonical_suffix(text: &str) -> bool {
 }
 
 fn owner_is_admitted(uid: u32) -> bool {
-    #[cfg(test)]
-    if let Some(expected) = EXPECTED_OWNER.with(Cell::get) {
-        return uid == expected;
-    }
     uid == current_euid()
 }
 
 fn current_euid() -> u32 {
+    // Tests that cannot `lchown` report a different euid here. The comparison above still runs.
+    #[cfg(test)]
+    if let Some(expected) = EXPECTED_EUID.with(Cell::get) {
+        return expected;
+    }
     unsafe { libc::geteuid() }
 }
 
 #[cfg(test)]
 thread_local! {
-    static EXPECTED_OWNER: Cell<Option<u32>> = const { Cell::new(None) };
+    static EXPECTED_EUID: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
 fn random_suffix() -> io::Result<String> {
@@ -460,15 +483,16 @@ fn open_lock(dirfd: RawFd) -> Option<Fd> {
     if fd < 0 { None } else { Some(Fd(fd)) }
 }
 
-fn list_names(dirfd: RawFd) -> Vec<CString> {
+/// `None` when the directory cannot be listed. An empty vec is a directory with no entries.
+fn list_names(dirfd: RawFd) -> Option<Vec<CString>> {
     let duped = unsafe { libc::dup(dirfd) };
     if duped < 0 {
-        return Vec::new();
+        return None;
     }
     let dir = unsafe { libc::fdopendir(duped) };
     if dir.is_null() {
         unsafe { libc::close(duped) };
-        return Vec::new();
+        return None;
     }
     let mut names = Vec::new();
     loop {
@@ -484,7 +508,7 @@ fn list_names(dirfd: RawFd) -> Vec<CString> {
         names.push(name.to_owned());
     }
     unsafe { libc::closedir(dir) };
-    names
+    Some(names)
 }
 
 static HELD_LOCKS: Mutex<Vec<FileId>> = Mutex::new(Vec::new());
@@ -517,10 +541,10 @@ fn we_hold(id: FileId) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{EXPECTED_OWNER, LOCK_FILE, current_euid, exact_setup_name, remove_dead_setup_dirs, setup_root};
+    use super::{EXPECTED_EUID, LOCK_FILE, current_euid, exact_setup_name, remove_dead_setup_dirs, setup_root};
     use std::fs::File;
     use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
     use std::os::unix::io::AsRawFd;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -561,20 +585,19 @@ mod tests {
         path
     }
 
-    /// Admits `uid` from `st_uid` for the rest of this value's life, then restores the euid check.
-    struct AdmitUid(u32);
+    /// Makes `current_euid` return `uid` until dropped. `owner_is_admitted` still compares against it.
+    struct ReportEuid;
 
-    impl AdmitUid {
-        fn only(uid: u32) -> Self {
-            EXPECTED_OWNER.with(|cell| cell.set(Some(uid)));
-            AdmitUid(uid)
+    impl ReportEuid {
+        fn as_uid(uid: u32) -> Self {
+            EXPECTED_EUID.with(|cell| cell.set(Some(uid)));
+            ReportEuid
         }
     }
 
-    impl Drop for AdmitUid {
+    impl Drop for ReportEuid {
         fn drop(&mut self) {
-            EXPECTED_OWNER.with(|cell| cell.set(None));
-            let _ = self.0;
+            EXPECTED_EUID.with(|cell| cell.set(None));
         }
     }
 
@@ -680,15 +703,15 @@ mod tests {
         let scratch = scratch("rows");
         let root = scratch.path();
         let kept = [
-            "sc-fuzz-setup-00042", "sc-fuzz-setup-+42", "sc-fuzz-setup-not-a-pid", "sc-fuzz-setup-00042-0000000000000001",
-            "sc-fuzz-setup-+42-0000000000000002", "sc-fuzz-setup-4294967296-0000000000000003", "sc-fuzz-setup-42-000000000000000A",
+            "sc-fuzz-setup-00042", "sc-fuzz-setup-+42", "sc-fuzz-setup-not-a-pid", "sc-fuzz-setup-notapid-0123456789abcdef",
+            "sc-fuzz-setup-00042-0000000000000001", "sc-fuzz-setup-+42-0000000000000002", "sc-fuzz-setup-4294967296-0000000000000003",
+            "sc-fuzz-setup-42-000000000000000A",
         ];
         for name in kept {
             plant(root, name);
         }
-        let link_target = root.join("link-target");
-        std::fs::create_dir(&link_target).expect("link target");
-        std::fs::write(link_target.join("marker"), b"t").expect("link marker");
+        // A free lock on the target: following the symlink would delete it, the same as a real directory.
+        let link_target = plant(root, "link-target");
         let link = root.join("sc-fuzz-setup-77-0000000000000004");
         std::os::unix::fs::symlink(&link_target, &link).expect("symlink");
 
@@ -713,7 +736,9 @@ mod tests {
             assert!(root.join(name).join("marker").is_file(), "{name} stays");
         }
         assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "a symlink stays");
-        assert!(link_target.join("marker").is_file(), "the symlink target stays");
+        assert!(link_target.is_dir(), "the symlink target stays");
+        assert!(link_target.join("marker").is_file(), "the symlink target's marker stays");
+        assert!(link_target.join(LOCK_FILE).is_file(), "the symlink target's free lock stays");
         assert!(held.join("marker").is_file(), "a lock held by a live child stays");
         assert!(!free.exists(), "a free lock on an exact owned directory is removed");
         assert!(as_file.is_file(), "a file with a setup-shaped name stays");
@@ -728,8 +753,10 @@ mod tests {
         if try_give_to_other_user(&foreign) {
             remove_dead_setup_dirs(root);
         } else {
-            // `lchown` to another uid is not permitted. Admit a uid this directory does not have.
-            let _admit = AdmitUid::only(current_euid().wrapping_add(1));
+            // `lchown` is not permitted. Report an euid this directory does not have, and let
+            // `st_uid == euid` decide. Admitting every uid removes `foreign` and fails this test.
+            let owner = std::fs::symlink_metadata(&foreign).expect("foreign owner").uid();
+            let _report = ReportEuid::as_uid(owner.wrapping_add(1));
             remove_dead_setup_dirs(root);
         }
         assert!(foreign.join("marker").is_file(), "another uid stays");
@@ -738,5 +765,27 @@ mod tests {
         drop(own);
         remove_dead_setup_dirs(root);
         assert!(!own_path.exists(), "dropping the guard lets the next sweep remove the directory");
+    }
+
+    #[test]
+    fn partial_removal_leaves_the_lock_until_a_later_sweep() {
+        let scratch = scratch("partial");
+        let root = scratch.path();
+        let dir = plant(root, "sc-fuzz-setup-7-0123456789abcdef");
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).expect("dir mode");
+        let nested = dir.join("nested");
+        std::fs::create_dir(&nested).expect("nested");
+        std::fs::write(nested.join("keep"), b"keep").expect("keep");
+        std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o555)).expect("nested mode");
+
+        remove_dead_setup_dirs(root);
+
+        assert!(dir.is_dir(), "a partial removal leaves the directory");
+        assert!(dir.join(LOCK_FILE).is_file(), "the lock stays so the next sweep retries");
+        assert!(nested.join("keep").is_file(), "the unwritable nested file stays");
+
+        std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o755)).expect("chmod back");
+        remove_dead_setup_dirs(root);
+        assert!(!dir.exists(), "a later sweep removes the directory once the nested dir is writable");
     }
 }
