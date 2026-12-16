@@ -13634,8 +13634,8 @@ gtail -v	inert
 gtail -z	inert
 gtail x	safe-read
 gtar	denied
-gtar --help	denied
-gtar --version	denied
+gtar --help	inert
+gtar --version	inert
 gtar x	denied
 gtee	safe-write
 gtee --append	safe-write

@@ -339,6 +339,7 @@ owed = [
   "tar_list_with_benign_archive_is_allowed",
   "tar_list_verdict_is_invariant_under_verbose_flag",
   "tar_extract_with_benign_archive_is_denied",
+  "lone_tar_help_or_version_is_inert_and_never_launders",
 ]
 "src/handlers/df.rs" = [
   "every_documented_libxo_combination_is_allowed",

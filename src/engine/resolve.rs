@@ -38,8 +38,8 @@ mod scenarios;
 mod shell_operand_tests;
 
 use capability::{
-    breadth_scale, creates, destroys, executes, mutates, observes, observes_path, overwrites, reads_content, reads_path, reads_to_model,
-    worst, writes_export_file,
+    breadth_scale, creates, destroys, executes, mutates, observe_process, observes, observes_path, overwrites, reads_content, reads_path,
+    reads_to_model, worst, writes_export_file,
 };
 use flags::{walk_positionals, walk_value};
 pub(crate) use locus::{FrozenWrite, anchoring_of, frozen_write_kind, is_unpinnable, names_credential_store};
@@ -620,12 +620,7 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
     // with model disclosure and no fs/net/exec; its args touch nothing.
     if matches!(spec.positionals, PositionalRole::None) {
         return match spec.operation {
-            Operation::Observe => {
-                let mut c = Capability::new(Operation::Observe);
-                c.disclosure.audience = DisclosureAudience::LocalProcess;
-                c.because = "behavior: prints its arguments to stdout; no fs/net/exec/secret".to_string();
-                Profile::of(vec![c])
-            }
+            Operation::Observe => observe_process("behavior: prints its arguments to stdout; no fs/net/exec/secret"),
             _ => worst("behavior: none-operand role supports only observe (§0)"),
         };
     }
@@ -654,10 +649,7 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
                 // uses below: `-h`/`-V` are not reliably help/version (`sort -h` is human-numeric
                 // sort), so honoring the short spellings here would be guessing.
                 if tokens.iter().skip(1).any(|t| matches!(t.as_str(), "--help" | "--version")) {
-                    let mut c = Capability::new(Operation::Observe);
-                    c.disclosure.audience = DisclosureAudience::LocalProcess;
-                    c.because = "behavior: prints usage and exits; nothing is written".to_string();
-                    return Profile::of(vec![c]);
+                    return observe_process("behavior: prints usage and exits; nothing is written");
                 }
                 return worst("behavior: write operation with no operand — worst-cased (§0)");
             }
@@ -1109,6 +1101,9 @@ fn resolve_dd(tokens: &[Token]) -> Profile {
 ///     so worst-case (§0). Any value-taking option we don't model (`-C`, `-T`, …) or an
 ///     unknown letter also worst-cases.
 fn resolve_tar(tokens: &[Token]) -> Profile {
+    if tokens.len() == 2 && matches!(tokens[1].as_str(), "--help" | "--version") {
+        return observe_process("tar: prints help or version and exits; no archive touched");
+    }
     let mut p = TarParse::default();
     // `-C DIR` changes the directory for the members that FOLLOW it, so a member's real locus
     // is `DIR/member` — the same `find … {}`→path binding. tar applies `-C` CUMULATIVELY: each
@@ -1204,8 +1199,6 @@ impl<'a> TarParse<'a> {
             | "preserve-permissions"
             | "same-permissions"
             | "to-stdout"
-            | "help"
-            | "version"
             | "totals" => {}
             _ => self.reject = true,
         }
@@ -1537,12 +1530,7 @@ fn resolve_perl(tokens: &[Token]) -> Profile {
         return worst("perl: unmodeled flag cluster — worst-cased (§0)");
     };
     match scan.code {
-        PerlCode::None => {
-            let mut c = Capability::new(Operation::Observe);
-            c.disclosure.audience = DisclosureAudience::LocalProcess;
-            c.because = "perl: reports its own version/usage".to_string();
-            return Profile::of(vec![c]);
-        }
+        PerlCode::None => return observe_process("perl: reports its own version/usage"),
         // No `-e`/`-E` means the first operand is a SCRIPT FILE whose contents we cannot inspect
         // (like `sed -f`, `awk -f`, `bash x.sh`), and a failed identifier gate means the one-liner
         // reached outside the modeled vocabulary. Neither is separable from arbitrary execution.
@@ -2465,6 +2453,29 @@ mod tests {
         assert_eq!(project(&resolve(&toks(&["tar", "-C", "/etc", "xf", "a.tar"])).expect("tar")), Verdict::Denied, "-C unmodeled");
         assert_eq!(project(&resolve(&toks(&["tar", "c"])).expect("tar")), Verdict::Denied, "create to stdout, no members");
         assert_eq!(project(&resolve(&toks(&["tar", "zf", "backup.tar"])).expect("tar")), Verdict::Denied, "no mode letter");
+
+        assert_eq!(
+            project(&resolve(&toks(&["tar", "--list", "--gzip", "--verbose", "--file", "archive.tar"])).expect("tar")),
+            Verdict::Allowed(SafetyLevel::SafeRead),
+            "long modifiers"
+        );
+        for cmd in ["tar", "gtar"] {
+            for flag in ["--help", "--version"] {
+                assert_eq!(project(&resolve(&toks(&[cmd, flag])).expect("tar")), Verdict::Allowed(SafetyLevel::Inert), "{cmd} {flag}");
+            }
+        }
+        for denied in [
+            vec!["tar", "--version", "cf", "/etc/evil.tar", "./src"],
+            vec!["tar", "--help", "--version"],
+            vec!["tar", "--help", "-t"],
+            vec!["tar", "--version", "-t"],
+            vec!["tar", "--help", "--list"],
+            vec!["tar", "--version", "-f", "x"],
+            vec!["tar", "--version=foo"],
+            vec!["tar", "--help=foo", "-t"],
+        ] {
+            assert_eq!(project(&resolve(&toks(&denied)).expect("tar")), Verdict::Denied, "{denied:?}");
+        }
     }
 
     /// perl's two gates are independent and BOTH are required: the identifier allowlist decides

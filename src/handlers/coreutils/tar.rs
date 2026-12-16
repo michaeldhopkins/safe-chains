@@ -42,6 +42,8 @@ mod tests {
         tar_change_dir_long: "tar -cf out.tar --directory=./build a.o",
         tar_change_dir_glued: "tar -cf out.tar -C./src main.rs",
         tar_list_an_archive_with_a_colon_below_a_folder: "tar -tf ./backups/a:b.tar",
+        tar_version: "tar --version",
+        tar_help: "tar --help",
     }
 
     denied! {
@@ -67,6 +69,10 @@ mod tests {
         tar_create_to_a_remote_archive_glued: "tar -cfhost:a.tar src",
         tar_create_to_a_remote_archive_long: "tar -c --file=host:/tmp/a.tar src",
         tar_list_a_remote_archive: "tar tf host:a.tar",
+        tar_version_launders_create: "tar --version cf /etc/evil.tar ./src",
+        tar_help_and_version_together: "tar --help --version",
+        tar_version_with_file_flag: "tar --version -f x",
+        tar_version_with_value: "tar --version=foo",
     }
 
     // Property tests: invariants of `is_safe_command` / `command_verdict` as exercised on tar.
@@ -148,6 +154,35 @@ mod tests {
             proptest::prop_assert!(!crate::is_safe_command(&line), "{}", line);
             let local = form.replace("{}", &format!("./{remote}"));
             proptest::prop_assert!(crate::is_safe_command(&local), "{}", local);
+        }
+
+        /// Lone `--help` or `--version` on `tar` / `gtar` is `Inert`, and attaching a value or
+        /// extra operand/flag never inherits that exemption.
+        #[test]
+        fn lone_tar_help_or_version_is_inert_and_never_launders(
+            cmd in proptest::sample::select(vec!["tar", "gtar"]),
+            flag in proptest::sample::select(vec!["--help", "--version"]),
+            suffix in proptest::prop_oneof![
+                proptest::sample::select(vec![
+                    "-t".to_string(),
+                    "-c".to_string(),
+                    "-x".to_string(),
+                    "--list".to_string(),
+                    "--create".to_string(),
+                    "--version".to_string(),
+                    "--help".to_string(),
+                    "-f x".to_string(),
+                ]),
+                proptest::string::string_regex("[a-z0-9._/-]{1,12}").unwrap(),
+            ],
+        ) {
+            use crate::verdict::{SafetyLevel, Verdict};
+            let lone = format!("{cmd} {flag}");
+            proptest::prop_assert_eq!(crate::command_verdict(&lone), Verdict::Allowed(SafetyLevel::Inert), "{}", lone);
+            let with_val = format!("{cmd} {flag}={suffix}");
+            proptest::prop_assert_eq!(crate::command_verdict(&with_val), Verdict::Denied, "{}", with_val);
+            let with_extra = format!("{cmd} {flag} {suffix}");
+            proptest::prop_assert_eq!(crate::command_verdict(&with_extra), Verdict::Denied, "{}", with_extra);
         }
     }
 }

@@ -285,9 +285,13 @@ tap versions -h	inert
 tap versions x	inert
 tap x	denied
 tar	denied
-tar --help	denied
+tar --help	inert
+tar --help --version	denied
 tar --list --file archive.tar	safe-read
-tar --version	denied
+tar --version	inert
+tar --version -f x	denied
+tar --version cf /etc/evil.tar ./src	denied
+tar --version=foo	denied
 tar -c --file=host:/tmp/a.tar src	denied
 tar -c -f user@host:a.tar src	denied
 tar -cf archive.tar files/	safe-write

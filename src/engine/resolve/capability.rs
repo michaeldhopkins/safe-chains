@@ -233,6 +233,15 @@ pub(super) fn executes(locus: LocalLocus, trust: ExecutionTrust, because: &str) 
     c
 }
 
+/// An informational or stdout-only observation with process-scoped disclosure and no filesystem,
+/// network, or execution effect.
+pub(super) fn observe_process(because: &str) -> Profile {
+    let mut c = Capability::new(Operation::Observe);
+    c.disclosure.audience = DisclosureAudience::LocalProcess;
+    c.because = because.to_string();
+    Profile::of(vec![c])
+}
+
 /// The fail-closed profile (§0): a single worst-case capability citing `because` — the
 /// standard return when a resolver cannot certify an invocation (unknown flag, missing
 /// operand, spoofed path).
