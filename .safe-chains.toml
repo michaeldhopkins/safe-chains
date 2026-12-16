@@ -1,0 +1,17 @@
+[[command]]
+name = "scripts/mutants-base.sh"
+description = "Print the base revision for the pre-release --in-diff mutants check"
+url = "internal"
+level = "SafeRead"
+bare = true
+max_positional = 1
+
+[[command]]
+name = "scripts/mutants-run.sh"
+description = "Run cargo mutants under a wall-clock budget and check missed.txt"
+url = "internal"
+level = "SafeWrite"
+bare = true
+standalone = ["--no-shuffle", "-vV"]
+valued = ["--in-diff"]
+max_positional = 4
