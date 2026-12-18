@@ -1,6 +1,10 @@
+mod alarm;
+
 use super::perl_regex::{has_substitution_eval, strip_inert_text};
 use crate::parse::{Token, WordSet};
 use crate::verdict::{SafetyLevel, Verdict};
+
+pub(crate) use alarm::{alarm_exec_inner, alarm_exec_profile};
 
 static SAFE_PERL_WORDS: WordSet = WordSet::new(&[
     "ARGV", "BEGIN", "END", "STDERR", "STDIN", "STDOUT", "abs", "and", "atan2", "chomp", "chop", "chr", "close", "cmp", "cos", "defined",

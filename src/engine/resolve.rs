@@ -1520,11 +1520,11 @@ fn candidate_roots<'a>(args: &'a [String], valued: &[String]) -> Vec<&'a str> {
 }
 
 fn resolve_perl(tokens: &[Token]) -> Profile {
-    // perl's `-e` one-liner is arbitrary code, so the identifier gate in `handlers::perl` decides
-    // whether the CODE is inert. What that gate cannot do is judge the OPERANDS: it never looked at
-    // them, which is why `perl -pe s/a/b/ /etc/shadow` used to read a credential file and print it
-    // to the model. Both halves are needed — an inert one-liner over a system file is still an
-    // exfiltration, and a worktree file rewritten by unmodeled code is still RCE.
+    if let Some(inner) = crate::handlers::perl::alarm_exec_inner(tokens) {
+        return crate::handlers::perl::alarm_exec_profile(inner);
+    }
+    // `-e` code is gated by the identifier allowlist; operands are locus-gated, so an inert
+    // one-liner over a system file is still exfiltration and unmodeled code stays RCE.
     use crate::handlers::perl::PerlCode;
     let Some(scan) = crate::handlers::perl::scan_perl(tokens) else {
         return worst("perl: unmodeled flag cluster — worst-cased (§0)");

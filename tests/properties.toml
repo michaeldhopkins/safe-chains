@@ -416,6 +416,12 @@ owed = [
   "has_substitution_eval_matches_e_flag_for_isolated_substitution",
   "a_sub_call_or_special_variable_assignment_is_never_approved",
 ]
+"src/handlers/perl/alarm.rs" = [
+  "the_deadline_wrapper_verdict_is_the_inner_commands",
+  "anything_but_the_deadline_program_stays_refused",
+  "a_flag_before_the_one_liner_does_not_delegate",
+  "a_second_e_program_does_not_delegate",
+]
 "src/handlers/perl_regex.rs" = [
   "a_regex_that_evaluates_code_is_never_approved",
   "code_between_inert_pieces_is_always_read",
