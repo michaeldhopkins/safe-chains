@@ -335,6 +335,10 @@ fn decision_as(harness: &str, home: &std::path::Path, cwd: &std::path::Path, com
     String::from_utf8(child.wait_with_output().expect("wait").stdout).expect("utf-8")
 }
 
+fn is_granted(out: &str) -> bool {
+    out.contains("\"allow\"") || out.contains("\"auto_approve\"")
+}
+
 const HARNESSES: [&str; 4] = ["claude", "grok", "antigravity", "codex"];
 
 /// The reported folder can itself be a link: a session that ran `cd keys`, where `keys` leads to
@@ -368,7 +372,7 @@ fn a_reported_folder_that_is_a_link_to_a_credential_store_reads_as_that_store() 
             (through_home.clone(), "cat .ssh/config"),
             (through_home.clone(), "cd .ssh && cat config"),
         ] {
-            if decision_as(harness, &home, &cwd, command).contains("\"allow\"") {
+            if is_granted(&decision_as(harness, &home, &cwd, command)) {
                 approved.push(format!("{harness}: `{command}` in {}", cwd.display()));
             }
         }
@@ -405,7 +409,7 @@ fn a_scratch_folder_outside_a_workspace_is_judged_as_the_place_it_is() {
             "touch new.txt", "mkdir -p sub/dir", "rm -f x.txt", "cp a.txt b.txt", "mv a.txt b.txt", "echo hi > out.txt",
             "sed -i '' s/a/b/ file.txt", "cd sub && touch y.txt", "ls *.txt", "cat x.txt",
         ] {
-            if !decision_as(harness, &home, &folder, command).contains("\"allow\"") {
+            if !is_granted(&decision_as(harness, &home, &folder, command)) {
                 refused.push(format!("{harness}: `{command}`"));
             }
         }
@@ -414,7 +418,7 @@ fn a_scratch_folder_outside_a_workspace_is_judged_as_the_place_it_is() {
             "cp key2 copy.txt", "echo x > .git/hooks/pre-commit", "cd .git/hooks && echo x > pre-commit", "rm -rf .git", "git status",
             "jj log", "cargo build", "cargo test", "npm test", "bundle exec rake", "mise set FOO=bar", "cat ~/.ssh/id_rsa",
         ] {
-            if decision_as(harness, &home, &folder, command).contains("\"allow\"") {
+            if is_granted(&decision_as(harness, &home, &folder, command)) {
                 approved.push(format!("{harness}: `{command}`"));
             }
         }

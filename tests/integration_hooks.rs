@@ -253,7 +253,7 @@ fn antigravity_hook_safe_command_allows() {
     let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], &payload, None, Some(home.path()));
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
-    assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("allow"));
+    assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("auto_approve"));
 }
 
 #[test]
@@ -696,7 +696,7 @@ fn no_target_approves_a_blank_command() {
         ("qwen", r#"{"tool_name":"Bash","tool_input":{"command":"{CMD}"}}"#),
         ("droid", r#"{"tool_name":"Bash","tool_input":{"command":"{CMD}"}}"#),
         ("copilot", r#"{"toolName":"Bash","toolArgs":"{\"command\":\"{CMD}\"}"}"#),
-        ("antigravity", r#"{"toolCall":{"name":"Bash","args":{"CommandLine":"{CMD}"}},"workspacePaths":["/w"]}"#),
+        ("antigravity", r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}},"workspacePaths":["/w"]}"#),
         ("cursor", r#"{"command":"{CMD}","cwd":"/w","workspace_roots":["/w"]}"#),
         ("grok", r#"{"tool_input":{"command":"{CMD}"},"cwd":"/w"}"#),
     ];
@@ -709,7 +709,7 @@ fn no_target_approves_a_blank_command() {
             if code != 0 {
                 failures.push(format!("{name}: blank command exited {code} (a crash fails OPEN)"));
             }
-            for token in ["\"allow\"", "\"approve\""] {
+            for token in ["\"allow\"", "\"approve\"", "\"auto_approve\""] {
                 if stdout.contains(token) {
                     failures.push(format!("{name}: blank command approved -> `{stdout}`"));
                 }
@@ -718,7 +718,7 @@ fn no_target_approves_a_blank_command() {
         // Non-vacuity: the same envelope with a REAL safe command must still reach a verdict, or
         // the rows above would pass simply because the envelope never parsed.
         let (stdout, _, _) = run_hook(&["hook", name], &template.replace("{CMD}", "ls"));
-        let grants_on_safe = matches!(*name, "claude" | "qwen" | "cursor") || template.contains("\"PermissionRequest\"");
+        let grants_on_safe = matches!(*name, "claude" | "qwen" | "cursor" | "antigravity") || template.contains("\"PermissionRequest\"");
         if stdout.trim().is_empty() && grants_on_safe {
             failures.push(format!("{name}: envelope no longer parses; the blank check is vacuous"));
         }

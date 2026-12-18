@@ -287,16 +287,14 @@ mod tests {
     }
 
     #[test]
-    fn safe_emits_allow_gated_asks_never_silent() {
-        // Antigravity fails CLOSED on a missing decision, so both paths emit an explicit decision.
+    fn safe_emits_auto_approve_gated_asks_never_silent() {
         let safe = AntigravityHookFormat.render_response(Verdict::Allowed(SafetyLevel::Inert));
         let v: Value = serde_json::from_str(&safe.stdout).unwrap();
-        assert_eq!(v.get("decision").and_then(Value::as_str), Some("allow"));
+        assert_eq!(v.get("decision").and_then(Value::as_str), Some("auto_approve"));
 
         assert_eq!(AntigravityHookFormat.gated_policy(), GatedPolicy::Ask);
         let ask = AntigravityHookFormat.render_ask("please confirm");
         let v: Value = serde_json::from_str(&ask.stdout).unwrap();
-        // `force_ask` (not `ask`) so agy's Always-Allow cache can't auto-run a gated command.
         assert_eq!(v.get("decision").and_then(Value::as_str), Some("force_ask"));
         assert_eq!(v.get("reason").and_then(Value::as_str), Some("please confirm"));
     }

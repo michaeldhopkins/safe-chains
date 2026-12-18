@@ -23,7 +23,7 @@ use libfuzzer_sys::fuzz_target;
 
 /// Decision tokens that GRANT. Kept as strings because each harness spells its own: Claude nests
 /// `permissionDecision`, Copilot has it flat, Cursor says `permission`, Grok says `decision`.
-const GRANTS: &[&str] = &["\"allow\"", "\"approve\"", "\"accept\""];
+const GRANTS: &[&str] = &["\"allow\"", "\"approve\"", "\"accept\"", "\"auto_approve\""];
 
 fuzz_target!(|data: &[u8]| {
     let stdin = String::from_utf8_lossy(data);

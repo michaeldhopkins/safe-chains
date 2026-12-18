@@ -32,9 +32,8 @@ fn decide_with(harness: &str, home: &Path, cwd: &Path, payload: &serde_json::Val
     }
     let mut child = cmd.spawn().expect("spawn");
     child.stdin.take().expect("stdin").write_all(payload.to_string().as_bytes()).expect("write");
-    String::from_utf8(child.wait_with_output().expect("wait").stdout)
-        .expect("utf-8")
-        .contains("\"allow\"")
+    let out = String::from_utf8(child.wait_with_output().expect("wait").stdout).expect("utf-8");
+    out.contains("\"allow\"") || out.contains("\"auto_approve\"")
 }
 
 /// A Codex hook payload in its real shape: `tool_input` holds the command and its description, and
