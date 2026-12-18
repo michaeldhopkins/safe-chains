@@ -530,6 +530,7 @@ mod tests {
             "RUSTUP_TOOLCHAIN={v} cargo build",
             "env RUSTUP_TOOLCHAIN={v} cargo build",
             "cargo +{v} build",
+            "rustc +{v} --version",
             "rustup run {v} cargo build",
             "rustup doc --toolchain {v} --std",
             "rustup doc --toolchain={v} --std",
@@ -545,7 +546,17 @@ mod tests {
                 let cmd = spelling.replace("{v}", name);
                 assert!(crate::is_safe_command(&cmd), "{cmd}");
             }
-            for path in ["/tmp/evil", "./evil", "~/evil", "../evil", "\"/tmp/evil\"", "stable-x/../../tmp/evil", "-x"] {
+            for path in [
+                "/tmp/evil",
+                "./evil",
+                "~/evil",
+                "../evil",
+                "\"/tmp/evil\"",
+                "stable-x/../../tmp/evil",
+                "-x",
+                "\"a$(printf '../evil')\"",
+                "a$(printf '../evil')",
+            ] {
                 let cmd = spelling.replace("{v}", path);
                 assert!(!crate::is_safe_command(&cmd), "{cmd}");
             }
@@ -1914,6 +1925,24 @@ mod integration_tests {
     fn loading_from_temp_denies_even_though_reading_it_allows() {
         assert!(crate::is_safe_command("cat /tmp/evil.so"), "reading /tmp is ordinary");
         assert!(!crate::is_safe_command("LD_PRELOAD=/tmp/evil.so ls"), "loading it must not be");
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn a_toolchain_name_refuses_opaque_markers(
+            prefix in "[A-Za-z0-9][A-Za-z0-9._-]{0,6}",
+            payload in proptest::sample::select(vec!["$(printf '../evil')", "$(echo x)", "`echo x`"]),
+        ) {
+            let value = format!("{prefix}{payload}");
+            for line in [
+                format!("rustc \"+{value}\" --version"),
+                format!("cargo \"+{value}\" build"),
+                format!("RUSTUP_TOOLCHAIN=\"{value}\" cargo build"),
+                format!("rustup run \"{value}\" cargo build"),
+            ] {
+                proptest::prop_assert!(!crate::is_safe_command(&line), "{line}");
+            }
+        }
     }
 }
 

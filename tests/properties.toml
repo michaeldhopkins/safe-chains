@@ -18,7 +18,6 @@ owed = [
   "src/cst/reserved.rs",
   "src/engine/archetype.rs",
   "src/engine/resolve/flags.rs",
-  "src/envvars.rs",
   "src/envvars/option_string.rs",
   "src/handlers/coreutils/sed.rs",
   "src/handlers/forges/glab.rs",
@@ -233,7 +232,7 @@ owed = [
   "a_run_of_lookup_prefixes_strips_to_the_path_after_it",
   "a_path_without_a_lookup_prefix_is_left_alone",
 ]
-"src/envvars.rs" = []
+"src/envvars.rs" = ["a_toolchain_name_refuses_opaque_markers"]
 "src/envvars/option_string.rs" = []
 "src/ghc_rts.rs" = ["a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/registry/types/hooks.rs" = ["src/ghc_rts.rs::a_runtime_option_anywhere_among_the_arguments_denies"]
