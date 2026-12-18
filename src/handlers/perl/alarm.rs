@@ -203,5 +203,17 @@ mod tests {
             let cmd = format!("perl -e 'alarm 20; exec @ARGV' -e '{extra}' cargo test --lib x::");
             proptest::prop_assert!(!crate::is_safe_command(&cmd), "{}", cmd);
         }
+
+        #[test]
+        fn a_single_argument_with_shell_metacharacters_does_not_approve(
+            sep in proptest::sample::select(vec![";", "|", "&&", "||", "`", "\n", " "]),
+            cmd in proptest::sample::select(vec!["ps", "fd", "rg", "df", "uname", "whoami", "echo", "ls", "pwd", "cat", "true"]),
+        ) {
+            let payload = format!("'a{sep}rm -rf ~ #{sep}/{cmd}'");
+            let line = format!("perl -e 'alarm 20; exec @ARGV' {payload}");
+            proptest::prop_assert!(!crate::is_safe_command(&line), "{line}");
+            let dashed = format!("perl -e 'alarm 20; exec @ARGV' -- {payload}");
+            proptest::prop_assert!(!crate::is_safe_command(&dashed), "{dashed}");
+        }
     }
 }

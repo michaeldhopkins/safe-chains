@@ -421,6 +421,7 @@ owed = [
   "anything_but_the_deadline_program_stays_refused",
   "a_flag_before_the_one_liner_does_not_delegate",
   "a_second_e_program_does_not_delegate",
+  "a_single_argument_with_shell_metacharacters_does_not_approve",
 ]
 "src/handlers/perl_regex.rs" = [
   "a_regex_that_evaluates_code_is_never_approved",
