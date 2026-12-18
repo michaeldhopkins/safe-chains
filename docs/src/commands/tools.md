@@ -1558,6 +1558,13 @@ Aliases: `python`
 
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `rustc +nightly --version`
+- `rustc +stable -V`
+- `rustc +1.99.1 --help`
+- `rustc +nightly-2026-01-01 --version`
+
 ### `safe-chains`
 <p class="cmd-url"><a href="https://github.com/michaeldhopkins/safe-chains">https://github.com/michaeldhopkins/safe-chains</a></p>
 
