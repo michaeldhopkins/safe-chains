@@ -18,7 +18,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::io::{FromRawFd, RawFd};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, Once};
 
 #[cfg(test)]
 use std::cell::Cell;
@@ -30,28 +30,47 @@ const PARTIAL_PREFIX: &str = ".sc-fuzz-partial-";
 
 /// Directory this process owns under `parent`, plus the lock that keeps the sweep from removing it.
 ///
-/// Dropping the guard closes the lock fd and releases the lock. The fuzzer stores the guard for
-/// the process lifetime; libFuzzer does not drop it, and the kernel releases the lock on exit.
-#[must_use = "dropping the guard releases the setup-directory lock"]
+/// Dropping the guard removes the directory and releases its lock. When stored in a `static`
+/// (which Rust does not drop on exit), the `atexit` handler removes the directory on normal and
+/// error exits; fuzz targets whose panic hook aborts can also call [`cleanup_registered`].
+#[must_use = "dropping the guard removes the setup directory and releases its lock"]
 pub struct SetupRoot {
     path: PathBuf,
-    id: FileId,
+    owned: OwnedDir,
     lock: Option<File>,
+}
+
+#[derive(Clone)]
+struct OwnedDir {
+    parent: PathBuf,
+    name: CString,
+    dir_id: FileId,
+    lock_id: FileId,
 }
 
 impl SetupRoot {
     pub fn path(&self) -> &Path {
         &self.path
     }
+
+    #[cfg(test)]
+    fn abandon_without_removing(mut self) {
+        let _ = take_exit_entry(self.owned.lock_id);
+        drop(self.lock.take());
+        forget_lock(self.owned.lock_id);
+    }
 }
 
 impl Drop for SetupRoot {
     fn drop(&mut self) {
-        // Close the fd before forgetting the inode. On macOS a second open in this process does
-        // not conflict with a lock we already hold, and closing that extra fd would release it.
-        // While the inode is still recorded, the sweep does not open the file.
+        // Remove while the exclusive lock is still held, then close the fd before forgetting the
+        // inode. On macOS a second open in this process does not conflict with a lock we already
+        // hold, and closing that extra fd would release it.
+        if let Some(entry) = take_exit_entry(self.owned.lock_id) {
+            remove_owned(&entry);
+        }
         drop(self.lock.take());
-        forget_lock(self.id);
+        forget_lock(self.owned.lock_id);
     }
 }
 
@@ -62,6 +81,7 @@ impl Drop for SetupRoot {
 /// lock, and `create_dir_all` cannot adopt a directory left by a dead pid.
 pub fn setup_root(parent: &Path) -> io::Result<SetupRoot> {
     let parent_fd = open_dir(parent).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "setup parent is not a directory"))?;
+    let canonical_parent = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
     let pid = std::process::id();
     let mut last = io::Error::other("could not create a setup directory");
     for _ in 0..8 {
@@ -69,14 +89,31 @@ pub fn setup_root(parent: &Path) -> io::Result<SetupRoot> {
         let partial = format!("{PARTIAL_PREFIX}{suffix}");
         let final_name = format!("{SETUP_PREFIX}{pid}-{suffix}");
         match create_locked(&parent_fd, &partial, &final_name) {
-            Ok((lock, id)) => {
-                return Ok(SetupRoot { path: parent.join(final_name), id, lock: Some(lock) });
+            Ok((lock, lock_id, dir_id, name)) => {
+                let owned = OwnedDir { parent: canonical_parent, name, dir_id, lock_id };
+                register_exit_cleanup(owned.clone());
+                return Ok(SetupRoot { path: parent.join(final_name), owned, lock: Some(lock) });
             }
             Err(err) if err.kind() == io::ErrorKind::AlreadyExists => last = err,
             Err(err) => return Err(err),
         }
     }
     Err(last)
+}
+
+/// Remove every setup directory still owned by this process.
+///
+/// Invoked automatically via `atexit` on normal and error exits; callers whose panic hook aborts
+/// (bypassing `atexit`) can also call this before aborting.
+pub fn cleanup_registered() {
+    let Ok(mut list) = EXIT_CLEANUP.try_lock() else {
+        return;
+    };
+    let entries = std::mem::take(&mut *list);
+    drop(list);
+    for entry in entries {
+        remove_owned(&entry);
+    }
 }
 
 /// Remove dead setup directories under `parent`.
@@ -95,7 +132,7 @@ pub fn remove_dead_setup_dirs(parent: &Path) {
     }
 }
 
-fn create_locked(parent: &Fd, partial: &str, final_name: &str) -> io::Result<(File, FileId)> {
+fn create_locked(parent: &Fd, partial: &str, final_name: &str) -> io::Result<(File, FileId, FileId, CString)> {
     let partial_c = CString::new(partial).map_err(|_| io::Error::other("partial name"))?;
     let final_c = CString::new(final_name).map_err(|_| io::Error::other("final name"))?;
     if unsafe { libc::mkdirat(parent.raw(), partial_c.as_ptr(), 0o700) } != 0 {
@@ -104,6 +141,7 @@ fn create_locked(parent: &Fd, partial: &str, final_name: &str) -> io::Result<(Fi
     let mut partial_dir = PartialDir { parent: parent.raw(), name: partial_c, dir: None, lock: None, id: None, armed: true };
     let dir = open_dir_at(parent.raw(), partial_dir.name.as_c_str()).ok_or_else(io::Error::last_os_error)?;
     let dir_fd = dir.raw();
+    let dir_id = fstat_id(dir_fd).ok_or_else(io::Error::last_os_error)?;
     partial_dir.dir = Some(dir);
     let lock_fd = unsafe {
         libc::openat(dir_fd, lock_name().as_ptr(), libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC, 0o600)
@@ -138,7 +176,7 @@ fn create_locked(parent: &Fd, partial: &str, final_name: &str) -> io::Result<(Fi
         forget_lock(id);
         return Err(io::Error::other("setup lock disappeared"));
     };
-    Ok((lock.into_file(), id))
+    Ok((lock.into_file(), id, dir_id, final_c))
 }
 
 /// A half-created directory. Drop removes it unless `create_locked` disarmed it after the rename.
@@ -239,6 +277,10 @@ fn acquire_lock(dir: &Fd) -> Option<Fd> {
 }
 
 fn delete_if_stable(parent: &Fd, parent_path: &Path, name: &CStr, dir: &Fd, _lock: &Fd, id: FileId) {
+    remove_locked_tree(parent, parent_path, name, dir, id);
+}
+
+fn remove_locked_tree(parent: &Fd, parent_path: &Path, name: &CStr, dir: &Fd, id: FileId) {
     if !identity_holds(parent, parent_path, name, dir, id) {
         return;
     }
@@ -258,6 +300,25 @@ fn delete_if_stable(parent: &Fd, parent_path: &Path, name: &CStr, dir: &Fd, _loc
     if identity_holds(parent, parent_path, name, dir, id) {
         unsafe { libc::unlinkat(parent.raw(), name.as_ptr(), libc::AT_REMOVEDIR) };
     }
+}
+
+fn remove_owned(entry: &OwnedDir) {
+    let Some(parent_fd) = open_dir(&entry.parent) else {
+        return;
+    };
+    let Some(listed) = listed_directory(&entry.parent, &parent_fd, &entry.name) else {
+        return;
+    };
+    if file_id(&listed) != entry.dir_id || !owner_is_admitted(listed.st_uid) {
+        return;
+    }
+    let Some(dir) = open_dir_at(parent_fd.raw(), &entry.name) else {
+        return;
+    };
+    if !opened_is(dir.raw(), entry.dir_id) || !owner_is_admitted(fstat_uid(dir.raw())) {
+        return;
+    }
+    remove_locked_tree(&parent_fd, &entry.parent, &entry.name, &dir, entry.dir_id);
 }
 
 fn identity_holds(parent: &Fd, parent_path: &Path, name: &CStr, dir: &Fd, id: FileId) -> bool {
@@ -512,6 +573,30 @@ fn list_names(dirfd: RawFd) -> Option<Vec<CString>> {
 }
 
 static HELD_LOCKS: Mutex<Vec<FileId>> = Mutex::new(Vec::new());
+static EXIT_CLEANUP: Mutex<Vec<OwnedDir>> = Mutex::new(Vec::new());
+static ATEXIT_REGISTERED: Once = Once::new();
+
+fn register_exit_cleanup(entry: OwnedDir) {
+    if let Ok(mut list) = EXIT_CLEANUP.lock() {
+        list.push(entry);
+    }
+    ATEXIT_REGISTERED.call_once(|| {
+        unsafe { libc::atexit(cleanup_on_exit) };
+    });
+}
+
+fn take_exit_entry(lock_id: FileId) -> Option<OwnedDir> {
+    if let Ok(mut list) = EXIT_CLEANUP.lock() {
+        if let Some(pos) = list.iter().position(|entry| entry.lock_id == lock_id) {
+            return Some(list.swap_remove(pos));
+        }
+    }
+    None
+}
+
+extern "C" fn cleanup_on_exit() {
+    cleanup_registered();
+}
 
 fn remember_lock(id: FileId) -> bool {
     match HELD_LOCKS.lock() {
@@ -541,7 +626,7 @@ fn we_hold(id: FileId) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{EXPECTED_EUID, LOCK_FILE, current_euid, exact_setup_name, remove_dead_setup_dirs, setup_root};
+    use super::{EXPECTED_EUID, LOCK_FILE, cleanup_registered, current_euid, exact_setup_name, remove_dead_setup_dirs, setup_root};
     use std::fs::File;
     use std::io::Read;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
@@ -682,6 +767,23 @@ mod tests {
         let Ok(mode) = std::env::var("SETUP_SWEEP_MODE") else {
             return;
         };
+        if mode == "exit-ok" || mode == "exit-err" || mode == "exit-abort" {
+            let parent = PathBuf::from(std::env::var("SETUP_SWEEP_PARENT").expect("parent"));
+            let out = PathBuf::from(std::env::var("SETUP_SWEEP_OUT").expect("out"));
+            let root = setup_root(&parent).expect("setup_root");
+            std::fs::write(root.path().join("marker"), b"live").expect("marker");
+            std::fs::write(&out, root.path().as_os_str().as_encoded_bytes()).expect("record path");
+            // Keep the SetupRoot alive until process exit, mirroring `static BEDS: OnceLock<Prepared>` in setup_merge.
+            std::mem::forget(root);
+            if mode == "exit-abort" {
+                std::panic::set_hook(Box::new(|_| {
+                    cleanup_registered();
+                    std::process::abort();
+                }));
+                panic!("simulated fuzz assertion failure");
+            }
+            std::process::exit(if mode == "exit-ok" { 0 } else { 1 });
+        }
         let path = std::env::var("SETUP_SWEEP_LOCK").expect("lock path");
         let file = File::open(&path).expect("open lock");
         if mode == "probe" {
@@ -696,6 +798,53 @@ mod tests {
         while !Path::new(&release).exists() {
             std::thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    fn run_exit_child(mode: &str, parent: &Path) -> (std::process::ExitStatus, PathBuf) {
+        let out = parent.join(format!("recorded-{}-{}.path", mode, unique()));
+        let status = Command::new(std::env::current_exe().expect("test bin"))
+            .arg("--exact")
+            .arg("tests::lock_child_entry")
+            .env("SETUP_SWEEP_MODE", mode)
+            .env("SETUP_SWEEP_PARENT", parent)
+            .env("SETUP_SWEEP_OUT", &out)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .status()
+            .expect("spawn exit child");
+        let created = PathBuf::from(std::fs::read_to_string(&out).expect("recorded path"));
+        let _ = std::fs::remove_file(&out);
+        (status, created)
+    }
+
+    #[test]
+    fn setup_root_cleans_up_on_normal_and_error_exit() {
+        let scratch = scratch("exit-cleanup");
+        let root = scratch.path();
+
+        let (ok_status, ok_dir) = run_exit_child("exit-ok", root);
+        assert!(ok_status.success(), "normal exit child failed: {ok_status}");
+        assert!(!ok_dir.exists(), "sc-fuzz-setup dir remained after normal exit: {}", ok_dir.display());
+
+        let (err_status, err_dir) = run_exit_child("exit-err", root);
+        assert_eq!(err_status.code(), Some(1), "error exit child status: {err_status}");
+        assert!(!err_dir.exists(), "sc-fuzz-setup dir remained after error exit: {}", err_dir.display());
+
+        let (abort_status, abort_dir) = run_exit_child("exit-abort", root);
+        assert!(!abort_status.success(), "abort exit child unexpectedly succeeded");
+        assert!(!abort_dir.exists(), "sc-fuzz-setup dir remained after panic/abort exit: {}", abort_dir.display());
+    }
+
+    #[test]
+    fn setup_root_cleans_up_on_drop() {
+        let scratch = scratch("drop-cleanup");
+        let root = scratch.path();
+        let own = setup_root(root).expect("setup root");
+        let own_path = own.path().to_path_buf();
+        std::fs::write(own_path.join("marker"), b"drop").expect("marker");
+        drop(own);
+        assert!(!own_path.exists(), "dropping SetupRoot removes its directory immediately");
     }
 
     #[test]
@@ -762,9 +911,10 @@ mod tests {
         assert!(foreign.join("marker").is_file(), "another uid stays");
 
         let own_path = own.path().to_path_buf();
-        drop(own);
+        own.abandon_without_removing();
+        assert!(own_path.is_dir(), "an abandoned dir stays until the next sweep");
         remove_dead_setup_dirs(root);
-        assert!(!own_path.exists(), "dropping the guard lets the next sweep remove the directory");
+        assert!(!own_path.exists(), "releasing the lock lets the next sweep remove the directory");
     }
 
     #[test]

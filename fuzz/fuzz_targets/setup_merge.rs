@@ -18,12 +18,12 @@
 //!
 //! Filesystem-driven because the property is about `install`, not about a parser. The homes and the
 //! config path per target are discovered ONCE and reused, so an iteration is a write plus a call
-//! rather than a directory tree. The directory is `$TMPDIR/sc-fuzz-setup-<pid>-<suffix>`. libFuzzer
-//! exits without dropping it. The process holds a lock file inside it until exit, so each run first
-//! removes sibling directories whose lock is free.
+//! rather than a directory tree. The directory is `$TMPDIR/sc-fuzz-setup-<pid>-<suffix>`. `setup_root`
+//! registers `atexit` cleanup for normal and error exits and `prepare` wraps the panic hook so
+//! aborts clean up too; the lock file inside it lets a later run sweep any directory left by SIGKILL.
 
 use libfuzzer_sys::fuzz_target;
-use setup_sweep::{SetupRoot, remove_dead_setup_dirs, setup_root};
+use setup_sweep::{SetupRoot, cleanup_registered, remove_dead_setup_dirs, setup_root};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -34,8 +34,8 @@ struct Bed {
 }
 
 struct Prepared {
-    // Held for the process lifetime. libFuzzer does not run destructors; the open lock fd is what
-    // the kernel releases on exit, so a later run can tell this directory is still live.
+    // Held for the process lifetime. `atexit` and the panic-hook wrapper remove the directory on
+    // normal, error, and abort exits; the open lock fd lets a later run sweep SIGKILLed runs.
     _root: SetupRoot,
     beds: Vec<Bed>,
 }
@@ -49,8 +49,13 @@ fn beds() -> &'static Vec<Bed> {
 
 fn prepare() -> Prepared {
     let tmp = std::env::temp_dir();
-    // Earlier runs leave this directory behind: libFuzzer does not run destructors.
+    // Sweep any directory left by a prior SIGKILLed run.
     remove_dead_setup_dirs(&tmp);
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        cleanup_registered();
+        prev_hook(info);
+    }));
     let root = setup_root(&tmp).expect("setup directory");
     let mut beds = Vec::new();
     for target in safe_chains::targets::registry() {
