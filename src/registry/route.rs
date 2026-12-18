@@ -133,7 +133,7 @@ fn dispatch_branching(
     Verdict::Denied
 }
 
-fn dispatch_wrapper(
+fn route_wrapper(
     tokens: &[Token],
     standalone: &[String],
     valued: &[String],
@@ -244,7 +244,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             crate::command_verdict(&inner)
         }
         DispatchKind::Wrapper { standalone, valued, positional_skip, separator, bare_ok } => {
-            dispatch_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok)
+            route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok)
         }
         DispatchKind::VerbChain(spec) => dispatch_verb_chain(tokens, spec),
         DispatchKind::Executor { policy, level, kind, redirect_flag, shape, passes_argv } => {

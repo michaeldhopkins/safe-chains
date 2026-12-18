@@ -283,7 +283,7 @@ pub(super) fn build_sub_kind_unchecked(
         // A sub may carry BOTH explicit sub-subs AND a fallback `first_arg` glob (a service that
         // auto-approves its read verbs via `get-*`/`describe-*` but carves specific dangerous actions
         // out to profiled sub-subs). Dispatch checks the explicit subs FIRST, then the glob
-        // (dispatch.rs), so the carve-outs escalate while the benign reads still glob-match. Mirror
+        // (route.rs), so the carve-outs escalate while the benign reads still glob-match. Mirror
         // the command-level Branching, which already threads `first_arg` through; the sub level used
         // to hard-drop it (`Vec::new()`), which made "glob + carve-out" inexpressible.
         let first_arg_level = toml.level.unwrap_or(TomlLevel::Inert).into();

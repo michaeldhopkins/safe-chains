@@ -922,7 +922,7 @@
 #
 # `[command.verb_chain]` makes a command fully declarative (NO handler)
 # when its grammar is: a strict MAIN-flag region, then a `then`-chain of
-# allowlisted VERBS. Dispatched by `dispatch::dispatch_verb_chain`.
+# allowlisted VERBS. Routed by `route::dispatch_verb_chain`.
 #
 # The main region is a STRICT allowlist — an unlisted flag DENIES, so a
 # mutating flag (mlr's `-I`/`--in-place`), omitted, is caught by omission

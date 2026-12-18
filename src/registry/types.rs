@@ -1,4 +1,4 @@
-pub(crate) use super::dispatch::delegate::DelegateAfter;
+pub(crate) use super::route::delegate::DelegateAfter;
 use serde::Deserialize;
 
 use crate::verdict::SafetyLevel;
@@ -495,10 +495,10 @@ pub(super) enum DispatchKind {
         bare_ok: bool,
     },
     /// A `verb-chain` grammar (`mlr`): a strict main-flag region + a `then`-chain of
-    /// allowlisted verbs. See `dispatch::dispatch_verb_chain`.
+    /// allowlisted verbs. See `route::dispatch_verb_chain`.
     VerbChain(VerbChainSpec),
     /// A code-execution command whose verdict is the execution-origin gate (worktree code
-    /// allows, foreign denies), not a flat level. See `dispatch::dispatch_executor` and
+    /// allows, foreign denies), not a flat level. See `route::dispatch_executor` and
     /// docs/design/behavioral-taxonomy-execution-origin.md.
     Executor {
         policy: OwnedPolicy,
@@ -518,7 +518,7 @@ pub(super) enum DispatchKind {
         /// ./a.conf.js` does not, and a second path there is a second CONFIG it will load.
         ///
         /// Decides how much of the invocation the flag policy governs, so it defaults to FALSE —
-        /// the enforcing answer. See `dispatch::dispatch_executor`.
+        /// the enforcing answer. See `route::dispatch_executor`.
         passes_argv: bool,
     },
     Custom {
@@ -578,7 +578,7 @@ pub(super) struct FallbackSpec {
     pub positional_shape: Option<crate::policy::PositionalShape>,
     /// When set, the first positional is an EXECUTOR (a script/package the command runs),
     /// gated by the execution-origin engine instead of the flat `level`. `ExecutorKind::File`
-    /// is the only form used by fallbacks (interpreters). See `dispatch::dispatch_executor`.
+    /// is the only form used by fallbacks (interpreters). See `route::dispatch_executor`.
     pub executor: Option<ExecutorKind>,
     /// See `DispatchKind::Executor::redirect_flag` (unused for `File` fallbacks).
     pub executor_redirect_flag: Option<String>,

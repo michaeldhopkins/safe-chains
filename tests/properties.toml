@@ -170,9 +170,9 @@ owed = [
 "src/registry/build_archetype_flags.rs" = ["valued_joins_the_flag_and_command_lists"]
 "src/registry/build_lower.rs" = ["output_lowers_only_a_known_source"]
 "src/registry/glob_flags.rs" = ["an_undeclared_family_refuses_nothing", "only_an_undeclared_flag_refuses", "a_value_is_judged_alike_in_every_spelling", "ascii_letter_flag_admits_any_letter_word_in_every_spelling", "ascii_letter_flag_refuses_any_non_letter_in_every_spelling"]
-"src/registry/dispatch/credential_args.rs" = ["a_credential_name_is_found_in_any_position", "a_pattern_that_could_spell_a_credential_name_is_one"]
-"src/registry/dispatch/pre_flags.rs" = ["the_listed_flags_in_front_are_skipped_with_their_values"]
-"src/registry/dispatch/delegate.rs" = ["only_listed_flags_pass_before_the_separator"]
+"src/registry/route/credential_args.rs" = ["a_credential_name_is_found_in_any_position", "a_pattern_that_could_spell_a_credential_name_is_one"]
+"src/registry/route/pre_flags.rs" = ["the_listed_flags_in_front_are_skipped_with_their_values"]
+"src/registry/route/delegate.rs" = ["only_listed_flags_pass_before_the_separator"]
 "src/engine/resolve/regions/role_merge.rs" = ["src/engine/resolve/locus.rs::a_temp_directory_is_not_lifted_into_the_worktree_by_a_substitution_tag"]
 "src/engine/resolve/regions/home_spelling.rs" = ["a_prefix_strips_in_any_case_only_at_a_component_boundary"]
 "src/engine/resolve/regions/path_text.rs" = ["a_path_is_below_a_root_only_past_a_component_boundary", "the_folded_prefix_agrees_with_lowercasing", "a_hidden_component_is_found_wherever_it_is"]
@@ -601,7 +601,7 @@ owed = [
   "first_arg_matches_agrees_with_a_simple_reference",
   "first_arg_matches_is_monotone_in_adding_a_matching_pattern",
 ]
-"src/registry/dispatch.rs" = [
+"src/registry/route.rs" = [
   "src/handler_property_tests.rs::code_exec_denies_foreign_executor",
   "src/handler_property_tests.rs::code_exec_worktree_dominates_foreign",
   "src/handler_property_tests.rs::project_runner_redirect_flag_is_locus_gated",

@@ -1,4 +1,4 @@
-//! The flags in front of a branching command's first positional, out of `registry/dispatch.rs`.
+//! The flags in front of a branching command's first positional, out of `registry/route.rs`.
 
 use crate::parse::Token;
 use crate::policy::FlagSet;

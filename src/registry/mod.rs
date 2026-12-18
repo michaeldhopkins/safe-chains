@@ -6,9 +6,9 @@ pub use custom::fuzz_load_config;
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
 pub(crate) use cwd_writes::declared_writers;
-mod dispatch;
 mod docs;
 mod flag_sets;
+mod route;
 pub(crate) use flag_sets::{command_flag_sets, command_valued_flags, fallback_flag_sets, handler_policy_flag_sets, sub_valued_flags};
 mod glob_flags;
 mod operands;
@@ -26,7 +26,7 @@ use crate::verdict::Verdict;
 
 pub use build::{build_registry, load_toml};
 pub(crate) use custom::user_config_level;
-pub use dispatch::dispatch_spec;
+pub use route::dispatch_spec;
 pub use types::{CommandSpec, OwnedPolicy};
 
 use types::DispatchKind;
@@ -538,7 +538,7 @@ pub fn try_sub_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> {
     };
     let arg = tokens.get(1)?.as_str();
     let sub = subs.iter().find(|s| s.name == arg)?;
-    Some(dispatch::dispatch_sub(&tokens[1..], sub))
+    Some(route::dispatch_sub(&tokens[1..], sub))
 }
 
 /// Apply `cmd_name`'s TOML-declared `[command.fallback]` grammar.
@@ -549,7 +549,7 @@ pub fn try_fallback_grammar(cmd_name: &str, tokens: &[Token]) -> Option<Verdict>
         return None;
     };
     let f = fallback.as_ref()?;
-    Some(dispatch::dispatch_fallback(tokens, f))
+    Some(route::dispatch_fallback(tokens, f))
 }
 
 /// Dispatch `tokens` against `cmd_name`'s `[[command.matrix]]`
@@ -582,7 +582,7 @@ pub fn try_matrix_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> 
         let Some(policy) = handler_policies.get(&action_spec.policy_key) else {
             return Some(Verdict::Denied);
         };
-        return Some(dispatch::dispatch_matrix_action(&tokens[2..], policy, matrix.level));
+        return Some(route::dispatch_matrix_action(&tokens[2..], policy, matrix.level));
     }
     None
 }
@@ -603,7 +603,7 @@ pub fn check_handler_policy(cmd_name: &str, key: &str, tokens: &[Token]) -> bool
     let Some(policy) = handler_policies.get(key) else {
         return false;
     };
-    dispatch::check_handler_policy_owned(tokens, policy)
+    route::check_handler_policy_owned(tokens, policy)
 }
 
 fn handler_spec(cmd_name: &str) -> Option<&'static CommandSpec> {

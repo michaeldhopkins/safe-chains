@@ -14,7 +14,7 @@ fuzz_min_targets = 8
 "src/pathgate.rs" = 504
 "src/pathgate/handlers.rs" = 484
 "src/registry/build.rs" = 915
-"src/registry/dispatch.rs" = 463
+"src/registry/route.rs" = 463
 "src/registry/mod.rs" = 669
 "src/registry/types.rs" = 588
 

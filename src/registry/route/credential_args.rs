@@ -1,4 +1,4 @@
-//! The credential-name check of a `first_arg` glob, out of `registry/dispatch.rs`.
+//! The credential-name check of a `first_arg` glob, out of `registry/route.rs`.
 
 use crate::parse::Token;
 
