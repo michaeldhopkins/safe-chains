@@ -437,6 +437,79 @@ fn hook_level_and_no_local_override_user_config() {
     assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("deny"));
 }
 
+#[test]
+fn antigravity_hook_explicit_root_allows_upkeep_workspace_and_blocks_escapes() {
+    let tmp = hooks::canonical_tempdir();
+    let home = tmp.path();
+    let ws = home.join(".purview/upkeep/foo-deps/workspace");
+    let sub = ws.join("crates/core");
+    let dot_dir = ws.join(".jj");
+    let outside = home.join("outside");
+    let ssh_dir = home.join(".ssh");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::create_dir_all(&dot_dir).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::create_dir_all(&ssh_dir).unwrap();
+
+    let ws_str = ws.to_str().unwrap();
+    let sub_str = sub.to_str().unwrap();
+    let dot_str = dot_dir.to_str().unwrap();
+    let outside_str = outside.to_str().unwrap();
+    let ssh_str = ssh_dir.to_str().unwrap();
+
+    let run = |root_arg: &str, cwd_val: &str, cmd: &str| {
+        let payload = serde_json::json!({
+            "workspacePaths": [cwd_val],
+            "hookEventName": "PreToolUse",
+            "cwd": cwd_val,
+            "toolCall": { "id": "t1", "name": "run_command", "args": { "CommandLine": cmd } }
+        })
+        .to_string();
+        let mut child = Command::new(binary())
+            .args(["hook", "antigravity", "--deny-unapproved", "--level", "developer", "--root", root_arg])
+            .env("HOME", home)
+            .env("SAFE_CHAINS_NO_LOCAL", "1")
+            .env_remove("XDG_CONFIG_HOME")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.as_mut().unwrap().write_all(payload.as_bytes()).unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    for (cwd_val, cmd) in [(ws_str, "jj status"), (ws_str, "cargo update"), (sub_str, "jj commit -m update")] {
+        let out = run(ws_str, cwd_val, cmd);
+        assert_eq!(out.status.code(), Some(0), "stderr={}", String::from_utf8_lossy(&out.stderr));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            v.get("decision").and_then(|d| d.as_str()),
+            Some("allow"),
+            "expected allow for `{cmd}` in `{cwd_val}`: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+
+    for (root_arg, cwd_val, cmd) in [
+        (ws_str, ws_str, "jj git push --bookmark main"),
+        (ws_str, outside_str, "jj status"),
+        (ws_str, dot_str, "jj status"),
+        (ssh_str, ssh_str, "jj status"),
+        (home.to_str().unwrap(), ws_str, "jj status"),
+    ] {
+        let out = run(root_arg, cwd_val, cmd);
+        assert_eq!(out.status.code(), Some(0));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            v.get("decision").and_then(|d| d.as_str()),
+            Some("deny"),
+            "expected deny for root=`{root_arg}` cwd=`{cwd_val}` cmd=`{cmd}`: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
 // ---------------------------------------------------------------
 // Tooling errors
 // ---------------------------------------------------------------

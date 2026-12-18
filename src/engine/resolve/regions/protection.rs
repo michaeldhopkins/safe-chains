@@ -113,6 +113,14 @@ fn has_disallowed_dot_component(path: &str, home: Option<&str>) -> bool {
 }
 
 pub(crate) fn is_workspace_root(dir: &str) -> bool {
+    check_workspace_root_dir(dir, false)
+}
+
+pub(crate) fn is_explicit_workspace_root(dir: &str) -> bool {
+    check_workspace_root_dir(dir, true)
+}
+
+fn check_workspace_root_dir(dir: &str, explicit: bool) -> bool {
     if !dir.starts_with('/')
         || dir == crate::targets::UNKNOWN_WORKDIR
         || dir == crate::pathctx::UNRESOLVED_CWD
@@ -133,8 +141,7 @@ pub(crate) fn is_workspace_root(dir: &str) -> bool {
     let clean = |p: &str, h: Option<&str>| {
         !holds_a_home(&comparable(p), h)
             && !protection_or_ancestor_covers(p)
-            && !has_disallowed_dot_component(p, h)
-            && in_known_workspace(p, h)
+            && (explicit || (!has_disallowed_dot_component(p, h) && in_known_workspace(p, h)))
     };
     clean(&lex, home.as_deref()) && clean(&phys, phys_home.as_deref().or(home.as_deref()))
 }

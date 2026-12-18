@@ -163,47 +163,7 @@ pub fn is_workspace_root(dir: &str) -> bool {
     crate::engine::resolve::regions::is_workspace_root(dir)
 }
 
-/// A reported folder that is a real directory, named plainly, and neither it nor where it leads
-/// holds credentials. A command there is judged in that folder with no project root, so each
-/// relative path counts as the absolute path it names.
-fn is_a_plain_folder(dir: &str) -> bool {
-    let plain = |d: &str| {
-        d.starts_with('/')
-            && d != "/"
-            && !d.contains('$')
-            && !d.contains("__SAFE_CHAINS_")
-            && d.split('/').all(|part| part != "." && part != "..")
-            && !crate::engine::resolve::regions::names_a_secret_text(d)
-    };
-    plain(dir) && std::fs::canonicalize(dir).is_ok_and(|real| real.is_dir() && real.to_str().is_some_and(plain))
-}
-
-pub fn evaluation_dirs(format: &dyn HookFormat, input: &HookInput) -> (Option<String>, Option<String>) {
-    let valid_cwd = input.cwd.as_deref().filter(|c| is_workspace_root(c)).map(str::to_string);
-    let valid_root = input.root.as_deref().filter(|r| is_workspace_root(r)).map(str::to_string);
-    if !format.cwd_is_the_commands() {
-        let root = valid_root.or(valid_cwd).unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
-        return (Some(UNKNOWN_WORKDIR.to_string()), Some(root));
-    }
-    match (&input.cwd, valid_cwd) {
-        (Some(_), Some(cwd)) => {
-            let root = declared::project_root_beside(input.cwd_declared, &cwd, valid_root);
-            (Some(cwd), Some(root))
-        }
-        (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string())),
-        (Some(raw), None) => {
-            let root = (raw == UNKNOWN_WORKDIR)
-                .then_some(valid_root)
-                .flatten()
-                .unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
-            (Some(UNKNOWN_WORKDIR.to_string()), Some(root))
-        }
-        (None, _) => match valid_root {
-            Some(root) => (None, Some(root)),
-            None => (Some(UNKNOWN_WORKDIR.to_string()), Some(UNKNOWN_WORKDIR.to_string())),
-        },
-    }
-}
+pub use declared::{evaluation_dirs, evaluation_dirs_with_root};
 
 /// How a harness's hook handles a gated command — see `HookFormat::gated_policy`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

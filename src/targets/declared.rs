@@ -1,4 +1,73 @@
-use super::UNKNOWN_WORKDIR;
+use super::{HookFormat, HookInput, UNKNOWN_WORKDIR, is_workspace_root};
+
+fn is_a_plain_folder(dir: &str) -> bool {
+    let plain = |d: &str| {
+        d.starts_with('/')
+            && d != "/"
+            && !d.contains('$')
+            && !d.contains("__SAFE_CHAINS_")
+            && d.split('/').all(|part| part != "." && part != "..")
+            && !crate::engine::resolve::regions::names_a_secret_text(d)
+    };
+    plain(dir) && std::fs::canonicalize(dir).is_ok_and(|real| real.is_dir() && real.to_str().is_some_and(plain))
+}
+
+fn explicit_cwd_in_root(cwd: &str, root: &str) -> bool {
+    if project_root_beside(true, cwd, Some(root.to_string())) != root {
+        return false;
+    }
+    let Some(placed) = crate::pathctx::join_cwd_chdir(None, cwd) else {
+        return false;
+    };
+    let phys_root = crate::pathctx::physical_directory(root);
+    let phys_root = phys_root.trim_end_matches('/');
+    let tail = if placed == phys_root { "" } else { placed.strip_prefix(phys_root).and_then(|s| s.strip_prefix('/')).unwrap_or("") };
+    !tail.split('/').any(|part| part.starts_with('.')) && !crate::engine::resolve::regions::protection_covers(&placed)
+}
+
+pub fn evaluation_dirs(format: &dyn HookFormat, input: &HookInput) -> (Option<String>, Option<String>) {
+    evaluation_dirs_with_root(format, input, None)
+}
+
+pub fn evaluation_dirs_with_root(
+    format: &dyn HookFormat,
+    input: &HookInput,
+    explicit_root: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let valid_explicit = explicit_root
+        .filter(|r| crate::engine::resolve::regions::is_explicit_workspace_root(r))
+        .map(str::to_string);
+    let valid_root = valid_explicit
+        .clone()
+        .or_else(|| input.root.as_deref().filter(|r| is_workspace_root(r)).map(str::to_string));
+    let valid_cwd = input
+        .cwd
+        .as_deref()
+        .filter(|c| is_workspace_root(c) || valid_explicit.as_deref().is_some_and(|r| explicit_cwd_in_root(c, r)))
+        .map(str::to_string);
+    if !format.cwd_is_the_commands() {
+        let root = valid_root.or(valid_cwd).unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
+        return (Some(UNKNOWN_WORKDIR.to_string()), Some(root));
+    }
+    match (&input.cwd, valid_cwd) {
+        (Some(_), Some(cwd)) => {
+            let root = project_root_beside(input.cwd_declared, &cwd, valid_root);
+            (Some(cwd), Some(root))
+        }
+        (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string())),
+        (Some(raw), None) => {
+            let root = (raw == UNKNOWN_WORKDIR)
+                .then_some(valid_root)
+                .flatten()
+                .unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
+            (Some(UNKNOWN_WORKDIR.to_string()), Some(root))
+        }
+        (None, _) => match valid_root {
+            Some(root) => (None, Some(root)),
+            None => (Some(UNKNOWN_WORKDIR.to_string()), Some(UNKNOWN_WORKDIR.to_string())),
+        },
+    }
+}
 
 /// The directory a command runs in when the call can name one (`Cwd`, `dir_path`, `directory`)
 /// beside the cwd the harness reports, and whether that directory replaces the reported one.

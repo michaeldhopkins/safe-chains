@@ -22,6 +22,7 @@ pub struct HookOptions {
     pub unknown_folder: Option<FolderLevel>,
     pub sandboxed: bool,
     pub deny_unapproved: bool,
+    pub root: Option<String>,
 }
 
 pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
@@ -59,7 +60,7 @@ fn read_stdin_or_abstain() -> String {
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
     let buf = read_stdin_or_abstain();
-    let opts = HookOptions { log_mode, level: None, unknown_folder: None, sandboxed: false, deny_unapproved: false };
+    let opts = HookOptions { log_mode, level: None, unknown_folder: None, sandboxed: false, deny_unapproved: false, root: None };
     run_hook_on(format, target_name, &buf, &opts);
 }
 
@@ -77,7 +78,7 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     // HP-19: install the harness cwd/root so relative paths resolve against the real
     // directory for the whole evaluation (verdict and explainer). `evaluation_dirs` owns the
     // defaults, including a harness whose reported cwd is not where the command runs.
-    let (cwd, root) = targets::evaluation_dirs(format, &input);
+    let (cwd, root) = targets::evaluation_dirs_with_root(format, &input, opts.root.as_deref());
     let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx { cwd, root, session_id: input.session_id.clone() });
     // A call whose own directory could not be read (`targets::declared_cwd`) leaves the project
     // root as the only folder the harness named: it is kept as a hint, never as where the command runs.

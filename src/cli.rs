@@ -137,6 +137,10 @@ pub enum Subcommand {
         #[arg(long)]
         deny_unapproved: bool,
 
+        /// Explicit trusted project root for the hooked invocation.
+        #[arg(long, value_name = "DIR")]
+        root: Option<String>,
+
         /// How far to approve writes when this tool does not say which folder the command runs
         /// in: reads, developer or workspace. Overrides `[unknown_folder] writes` in
         /// ~/.config/safe-chains.toml. Default: developer.

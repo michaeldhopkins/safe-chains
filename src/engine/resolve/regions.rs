@@ -27,8 +27,8 @@ use protection::role_is_protective;
 #[cfg(test)]
 pub(crate) use protection::{anchored_protected_paths_here, with_repository_roots};
 pub(crate) use protection::{
-    granted_for_writing, home_nodes, is_workspace_root, keeps_absolute, lies_in_root, names_a_region, names_a_secret_text, opens_for_reads,
-    protection_covers,
+    granted_for_writing, home_nodes, is_explicit_workspace_root, is_workspace_root, keeps_absolute, lies_in_root, names_a_region,
+    names_a_secret_text, opens_for_reads, protection_covers,
 };
 
 /// Which faces a user grant may NOT widen. Two distinct needs, and collapsing them was a real
