@@ -292,6 +292,61 @@ fn antigravity_hook_credential_reach_names_credential_store() {
     assert!(reason.contains("credential store"), "reason: {reason}");
 }
 
+#[test]
+fn antigravity_hook_real_envelope_top_level_cwd_allows_workspace_commands() {
+    let home = hooks::bare_home();
+    let proj = home.join("projects/proj");
+    std::fs::create_dir_all(proj.join("sub")).unwrap();
+    let proj_str = proj.to_str().unwrap();
+
+    for cmd in ["jj status", "cargo update --manifest-path Cargo.toml", "touch out.txt", "rm -rf sub"] {
+        let payload = serde_json::json!({
+            "conversationId": "ec33ebf9-0cba-4100-8142-c61503f6c587",
+            "workspacePaths": [proj_str],
+            "transcriptPath": format!("{proj_str}/.gemini/antigravity-cli/transcript.jsonl"),
+            "artifactDirectoryPath": format!("{proj_str}/.gemini/antigravity-cli/artifacts"),
+            "modelName": "auto",
+            "lastUserInput": "Run checks",
+            "hookEventName": "PreToolUse",
+            "cwd": proj_str,
+            "toolCall": {
+                "id": "toolu_01",
+                "name": "run_command",
+                "args": { "CommandLine": cmd }
+            },
+            "stepIdx": 1
+        })
+        .to_string();
+        let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
+        assert_eq!(code, 0);
+        let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+        assert_eq!(
+            v.get("decision").and_then(|d| d.as_str()),
+            Some("allow"),
+            "real agy envelope with top-level cwd must allow `{cmd}`: {stdout}"
+        );
+    }
+
+    let home_str = home.to_str().unwrap();
+    for cmd in ["rm -rf Documents", "echo x > .zshrc"] {
+        let payload = serde_json::json!({
+            "workspacePaths": [proj_str],
+            "hookEventName": "PreToolUse",
+            "cwd": home_str,
+            "toolCall": {
+                "id": "toolu_02",
+                "name": "run_command",
+                "args": { "CommandLine": cmd }
+            }
+        })
+        .to_string();
+        let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
+        assert_eq!(code, 0);
+        let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+        assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("force_ask"), "top-level cwd in home must not allow `{cmd}`: {stdout}");
+    }
+}
+
 // ---------------------------------------------------------------
 // Tooling errors
 // ---------------------------------------------------------------

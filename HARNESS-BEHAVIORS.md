@@ -362,9 +362,10 @@ contract, CLI tab: [Hooks](https://antigravity.google/docs/hooks).
 - **Shell tool.** `run_command` arguments are `CommandLine`, `Cwd`, `WaitMsBeforeAsync`,
   and optional `RunPersistent` and `RequestedTerminalID`. `manage_task` can send input to
   a background task. The payload's `toolCall.name` is `run_command`.
-- **Input.** camelCase. Command at `toolCall.args.CommandLine`. `toolCall.args.Cwd` is the
-  command's directory. `workspacePaths` lists workspace roots. Also `conversationId`,
-  `stepIdx`, `modelName`, `transcriptPath`, `artifactDirectoryPath`.
+- **Input.** camelCase. Command at `toolCall.args.CommandLine`. Top-level `cwd` is the
+  agent's working directory where commands run by default; optional `toolCall.args.Cwd` overrides
+  it when present. `workspacePaths` lists workspace roots. Also `conversationId`,
+  `stepIdx`, `modelName`, `transcriptPath`, `artifactDirectoryPath`, `hookEventName`.
 - **Output.** `decision` is required. `allow` lets the call proceed and delegates to the
   next hook or the default policy. `auto_approve` approves when that policy would prompt,
   and still honors an explicit user rule. `deny` blocks. `ask` prompts and respects
@@ -373,8 +374,9 @@ contract, CLI tab: [Hooks](https://antigravity.google/docs/hooks).
   is the explanation. `overwrite` shallow-merges into `toolCall.args`. `permissionOverrides`
   is a list of resource strings.
 - **What safe-chains emits.** `decision: "allow"` for a safe command and `force_ask` for a
-  gated command. It does not emit `auto_approve`. It reads `workspacePaths[0]` as the root only
-  and judges the command in `toolCall.args.Cwd`; with no `Cwd` the folder is unknown.
+  gated command. It does not emit `auto_approve`. It reads `workspacePaths[0]` as the root
+  and judges the command in `toolCall.args.Cwd` when given, otherwise top-level `cwd`; with
+  neither, the folder is unknown.
 - **Live drive (v1.1.2, 2026-07-13).** `deny` blocked `cat /etc/hosts` and showed the reason.
   `force_ask` prompted. `ask` respected the Always Allow cache. `allow`, with and without
   `permissionOverrides`, still prompted. A missing decision prompted rather than ran.

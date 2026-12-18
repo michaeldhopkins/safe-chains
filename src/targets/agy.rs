@@ -107,6 +107,8 @@ struct AntigravityEnvelope {
     tool_call: Option<ToolCall>,
     #[serde(rename = "workspacePaths", default)]
     workspace_paths: Vec<String>,
+    #[serde(default)]
+    cwd: Option<String>,
 }
 
 impl HookFormat for AntigravityHookFormat {
@@ -125,8 +127,8 @@ impl HookFormat for AntigravityHookFormat {
             .ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
         let command = args.command_line.ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
         let root = env.workspace_paths.into_iter().next();
-        // `Cwd` is where the command runs. Without it nothing says where, so the folder is unknown.
-        let (cwd, cwd_declared) = super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), args.cwd.as_deref());
+        let reported_cwd = env.cwd.filter(|c| !c.is_empty()).or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
+        let (cwd, cwd_declared) = super::declared_cwd(reported_cwd, args.cwd.as_deref());
         Ok(HookInput { command, root, cwd, cwd_declared, session_id: None, permission_mode: None })
     }
 
@@ -287,6 +289,41 @@ mod tests {
     }
 
     #[test]
+    fn parses_top_level_cwd_from_real_agy_envelope() {
+        let input = r#"{
+            "conversationId": "ec33ebf9-0cba-4100-8142-c61503f6c587",
+            "workspacePaths": ["/w"],
+            "transcriptPath": "/w/.gemini/antigravity-cli/transcript.jsonl",
+            "artifactDirectoryPath": "/w/.gemini/antigravity-cli/artifacts",
+            "modelName": "auto",
+            "lastUserInput": "Check status",
+            "hookEventName": "PreToolUse",
+            "cwd": "/w",
+            "toolCall": {
+                "id": "toolu_01",
+                "name": "run_command",
+                "args": { "CommandLine": "jj status" }
+            },
+            "stepIdx": 1
+        }"#;
+        let parsed = AntigravityHookFormat.parse_input(input).unwrap();
+        assert_eq!(parsed.command, "jj status");
+        assert_eq!(parsed.root.as_deref(), Some("/w"));
+        assert_eq!(parsed.cwd.as_deref(), Some("/w"));
+        assert!(!parsed.cwd_declared);
+
+        let with_arg_cwd =
+            r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}}}"#;
+        let overridden = AntigravityHookFormat.parse_input(with_arg_cwd).unwrap();
+        assert_eq!(overridden.cwd.as_deref(), Some("/w/sub"));
+        assert!(overridden.cwd_declared);
+
+        let empty_cwd = r#"{"cwd":"","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        let fallback = AntigravityHookFormat.parse_input(empty_cwd).unwrap();
+        assert_eq!(fallback.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+    }
+
+    #[test]
     fn safe_emits_allow_gated_asks_never_silent() {
         // Antigravity fails CLOSED on a missing decision, so both paths emit an explicit decision.
         let safe = AntigravityHookFormat.render_response(Verdict::Allowed(SafetyLevel::Inert));
@@ -299,5 +336,29 @@ mod tests {
         // `force_ask` (not `ask`) so agy's Always-Allow cache can't auto-run a gated command.
         assert_eq!(v.get("decision").and_then(Value::as_str), Some("force_ask"));
         assert_eq!(v.get("reason").and_then(Value::as_str), Some("please confirm"));
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn top_level_cwd_feeds_declared_cwd_and_empty_falls_back(
+            top in proptest::option::of(".{0,20}"),
+            arg in proptest::option::of(".{0,20}"),
+        ) {
+            let mut env = json!({
+                "toolCall": { "name": "run_command", "args": { "CommandLine": "ls" } },
+                "workspacePaths": ["/w"],
+            });
+            if let Some(ref c) = top {
+                env["cwd"] = json!(c);
+            }
+            if let Some(ref a) = arg {
+                env["toolCall"]["args"]["Cwd"] = json!(a);
+            }
+            let parsed = AntigravityHookFormat.parse_input(&env.to_string()).unwrap();
+            let reported = top.filter(|c| !c.is_empty()).unwrap_or_else(|| super::super::UNKNOWN_WORKDIR.to_string());
+            let (expected_cwd, expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
+            proptest::prop_assert_eq!(parsed.cwd, expected_cwd);
+            proptest::prop_assert_eq!(parsed.cwd_declared, expected_declared);
+        }
     }
 }
