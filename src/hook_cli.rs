@@ -16,25 +16,33 @@ use safe_chains::verdict::Verdict;
 
 use crate::HOW_IT_WORKS_URL;
 
-pub fn run_hook_for(
-    target_name: &str,
-    log_mode: safe_chains::decisionlog::Mode,
-    unknown_folder: Option<FolderLevel>,
-    sandboxed: bool,
-) -> ! {
+pub struct HookOptions {
+    pub log_mode: safe_chains::decisionlog::Mode,
+    pub level: Option<(safe_chains::SafetyLevel, Option<&'static safe_chains::engine::level::Level>)>,
+    pub unknown_folder: Option<FolderLevel>,
+    pub sandboxed: bool,
+    pub deny_unapproved: bool,
+}
+
+pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     let Some(target) = targets::find(target_name) else {
         eprintln!("Unknown tool: {target_name}. Run with --list-tools to see candidates.");
         process::exit(1);
     };
-    let Some(default_format) = target.hook_format() else {
+    let Some(_default_format) = target.hook_format() else {
         eprintln!("{}: this target does not use a runtime hook (config-only integration).", target.display_name());
         process::exit(1);
     };
+    if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
+        eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
+        process::exit(1);
+    }
     let buf = read_stdin_or_abstain();
-    // A harness that sends several hook events to the one command (Codex: PreToolUse and
-    // PermissionRequest) is answered in the shape of the event the envelope names.
-    let format = target.hook_format_for(&buf).unwrap_or(default_format);
-    run_hook_on(format, target_name, &buf, log_mode, unknown_folder, sandboxed);
+    let Some(format) = target.hook_format_for_mode(&buf, opts.deny_unapproved) else {
+        eprintln!("{}: this hook event does not support --deny-unapproved.", target.display_name());
+        process::exit(1);
+    };
+    run_hook_on(format, target_name, &buf, &opts);
 }
 
 fn read_stdin_or_abstain() -> String {
@@ -51,17 +59,11 @@ fn read_stdin_or_abstain() -> String {
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
     let buf = read_stdin_or_abstain();
-    run_hook_on(format, target_name, &buf, log_mode, None, false);
+    let opts = HookOptions { log_mode, level: None, unknown_folder: None, sandboxed: false, deny_unapproved: false };
+    run_hook_on(format, target_name, &buf, &opts);
 }
 
-fn run_hook_on(
-    format: &dyn HookFormat,
-    target_name: &str,
-    buf: &str,
-    log_mode: safe_chains::decisionlog::Mode,
-    unknown_folder: Option<FolderLevel>,
-    sandboxed: bool,
-) -> ! {
+fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &HookOptions) -> ! {
     // Claude's own permission files are trust ONLY when Claude is the harness being served.
     // Every other target gets safe-chains' own classification and nothing borrowed.
     if target_name == "claude" {
@@ -85,14 +87,14 @@ fn run_hook_on(
         _ => safe_chains::pathctx::note_reported_cwd(input.cwd.clone(), format.cwd_is_the_commands()),
     }
     // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.
-    let _sandboxed = sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
-    let _folder = targets::unknown_folder_level(format, unknown_folder).map(safe_chains::pathctx::folder::enter);
+    let _sandboxed = opts.sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
+    let _folder = targets::unknown_folder_level(format, opts.unknown_folder).map(safe_chains::pathctx::folder::enter);
     // The auto-approve ceiling comes from the write-protected user config (`~/.config/safe-chains.toml`,
     // `level = "…"`). Absent → the default developer band. An UPPER level (network-admin) RAISES it —
     // git push / bulk-object-read become reachable; a LOWER level (reader/editor) TIGHTENS it — a read-
     // only or no-destroy plan, gating writes the default would allow. Both funnel through the same
     // `<= threshold` gate as the CLI's `--level`. The pathctx (cwd/root) is already installed above.
-    let (threshold, engine_level) = safe_chains::configured_hook_ceiling();
+    let (threshold, engine_level) = opts.level.unwrap_or_else(safe_chains::configured_hook_ceiling);
     let verdict = safe_chains::command_verdict_ceilinged(&input.command, threshold, engine_level);
 
     // The decision log (`--log` / `--log-everything`, off otherwise). Recorded at each point an
@@ -117,7 +119,7 @@ fn run_hook_on(
     // as inert, but inert-about-nothing is not something to approve. Routed through the shared seam
     // so the rule cannot be bypassed by reaching for `render_response` directly.
     if let Some(response) = targets::respond(format, &input.command, verdict) {
-        log_decision(log_mode, LogOutcome::Allowed, &log_ctx, None);
+        log_decision(opts.log_mode, LogOutcome::Allowed, &log_ctx, None);
         let _ = io::stdout().write_all(response.stdout.as_bytes());
         process::exit(response.exit_code);
     }
@@ -125,7 +127,7 @@ fn run_hook_on(
         // Allowed but not GRANTABLE (a blank command): safe-chains says nothing and the harness
         // decides. Recorded as an abstain rather than an approval, because that is what it is —
         // `may_grant` exists precisely because approving nothing is not an approval.
-        log_decision(log_mode, LogOutcome::Abstained, &log_ctx, None);
+        log_decision(opts.log_mode, LogOutcome::Abstained, &log_ctx, None);
         process::exit(0);
     }
 
@@ -144,7 +146,7 @@ fn run_hook_on(
         // Through `respond`, like the first grant: on a harness whose safe answer is a real grant
         // (Codex's PermissionRequest), this is one too.
         if let Some(response) = targets::respond(format, &input.command, Verdict::Allowed(level)) {
-            log_decision(log_mode, LogOutcome::Allowed, &log_ctx, Some(&explanation));
+            log_decision(opts.log_mode, LogOutcome::Allowed, &log_ctx, Some(&explanation));
             let _ = io::stdout().write_all(response.stdout.as_bytes());
             process::exit(response.exit_code);
         }
@@ -156,8 +158,19 @@ fn run_hook_on(
     // than at each of the five. A parse failure is kept distinct: it is a correct refusal, but a
     // RISE in them is how a parser regression shows up in the field, and nothing else surfaces it.
     let outcome = if explanation.parsed { LogOutcome::Denied } else { LogOutcome::Unparseable };
-    log_decision(log_mode, outcome, &log_ctx, Some(&explanation));
+    log_decision(opts.log_mode, outcome, &log_ctx, Some(&explanation));
 
+    emit_gated_response(format, &input, &explanation, threshold, engine_level, opts.deny_unapproved)
+}
+
+fn emit_gated_response(
+    format: &dyn HookFormat,
+    input: &targets::HookInput,
+    explanation: &safe_chains::cst::Explanation,
+    threshold: safe_chains::SafetyLevel,
+    engine_level: Option<&'static safe_chains::engine::level::Level>,
+    deny_unapproved: bool,
+) -> ! {
     // GATED command. What the hook emits depends on the harness's capabilities
     // (docs/design/harness-capability-model.md):
     //  - Deny (e.g. Codex): no interactive approval, so VETO it (silence would just run it — its
@@ -173,7 +186,7 @@ fn run_hook_on(
         (path, reason.settled(&input.command, &approved))
     });
     let overreach_why = overreach.as_ref().map(|(path, reason)| reason.message(path));
-    match gated_policy(format, &input.command, &explanation, input.permission_mode.as_deref(), threshold, engine_level) {
+    match gated_policy(format, &input.command, explanation, input.permission_mode.as_deref(), threshold, engine_level) {
         safe_chains::targets::GatedPolicy::Deny => {
             // The copy follows what we EMIT, not which harness this is: here we emit deny and the
             // harness honours it, so "the command did not run" is accurate. On the Ask arm below
@@ -191,6 +204,9 @@ fn run_hook_on(
             process::exit(response.exit_code);
         }
         safe_chains::targets::GatedPolicy::Ask => {
+            if deny_unapproved {
+                process::exit(1);
+            }
             // Same refusal, different EMISSION: the harness will run its own approval flow, so
             // this must not claim the command was stopped.
             // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
@@ -205,7 +221,11 @@ fn run_hook_on(
             let _ = io::stdout().write_all(response.stdout.as_bytes());
             process::exit(response.exit_code);
         }
-        safe_chains::targets::GatedPolicy::Defer => {}
+        safe_chains::targets::GatedPolicy::Defer => {
+            if deny_unapproved {
+                process::exit(1);
+            }
+        }
     }
 
     if explanation.should_surface() {

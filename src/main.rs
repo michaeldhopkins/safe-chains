@@ -223,6 +223,27 @@ fn run_list_tools() -> ! {
     }
     process::exit(0);
 }
+fn resolve_level(name: &str) -> (SafetyLevel, Option<&'static safe_chains::engine::level::Level>) {
+    if let Some((_, Some(current))) = SafetyLevel::resolve_threshold(name) {
+        eprintln!(
+            "note: '--level {name}' is a legacy level name, mapping to \
+             '{current}'. Current levels: paranoid, reader, editor, \
+             developer, local-admin, network-admin, yolo."
+        );
+    }
+    match safe_chains::level_ceiling(name) {
+        Some(pair) => pair,
+        None => {
+            eprintln!(
+                "Error: unknown --level '{name}'. Levels: paranoid, reader, editor, \
+                 developer, local-admin, network-admin, yolo (legacy: inert, \
+                 safe-read, safe-write)."
+            );
+            process::exit(2);
+        }
+    }
+}
+
 fn main() {
     let cli = Cli::try_parse();
 
@@ -230,9 +251,16 @@ fn main() {
         Ok(cli) => {
             let log_mode = safe_chains::decisionlog::Mode::from_flags(cli.log, cli.log_everything);
             match cli.subcommand {
-                Some(Subcommand::Hook { tool, unknown_folder, sandboxed }) => {
-                    hook_cli::run_hook_for(&tool, log_mode, unknown_folder.as_deref().and_then(FolderLevel::parse), sandboxed)
-                }
+                Some(Subcommand::Hook { tool, level, deny_unapproved, unknown_folder, sandboxed }) => hook_cli::run_hook_for(
+                    &tool,
+                    hook_cli::HookOptions {
+                        log_mode,
+                        level: level.as_deref().map(resolve_level),
+                        unknown_folder: unknown_folder.as_deref().and_then(FolderLevel::parse),
+                        sandboxed,
+                        deny_unapproved,
+                    },
+                ),
                 Some(Subcommand::Config { action }) => config_cli::run_config(action),
                 Some(Subcommand::Mcp) => mcp_cli::run_mcp(),
                 None => {}
@@ -295,29 +323,7 @@ fn main() {
                 // explained at the default band whatever `--level` said. The hook explains under
                 // its configured level; asking why something was refused under `reader` should
                 // answer about `reader`.
-                let (threshold, engine_level) = match cli.level.as_deref() {
-                    None => (SafetyLevel::SafeWrite, None), // default: developer
-                    Some(name) => {
-                        if let Some((_, Some(current))) = SafetyLevel::resolve_threshold(name) {
-                            eprintln!(
-                                "note: '--level {name}' is a legacy level name, mapping to \
-                                 '{current}'. Current levels: paranoid, reader, editor, \
-                                 developer, local-admin, network-admin, yolo."
-                            );
-                        }
-                        match safe_chains::level_ceiling(name) {
-                            Some(pair) => pair,
-                            None => {
-                                eprintln!(
-                                    "Error: unknown --level '{name}'. Levels: paranoid, reader, editor, \
-                                     developer, local-admin, network-admin, yolo (legacy: inert, \
-                                     safe-read, safe-write)."
-                                );
-                                process::exit(2);
-                            }
-                        }
-                    }
-                };
+                let (threshold, engine_level) = cli.level.as_deref().map_or((SafetyLevel::SafeWrite, None), resolve_level);
                 // `--explain` still wins over `--suggest` when both are passed, as it did before the
                 // level resolution moved above them. Swapping that precedence would have been a
                 // silent side effect of an unrelated change.

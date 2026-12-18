@@ -65,6 +65,11 @@ pub trait Target: Send + Sync {
     fn hook_formats(&self) -> Vec<&dyn HookFormat> {
         self.hook_format().into_iter().collect()
     }
+
+    fn hook_format_for_mode(&self, stdin: &str, deny_unapproved: bool) -> Option<&dyn HookFormat> {
+        self.hook_format_for(stdin)
+            .filter(|f| !deny_unapproved || (f.gated_policy() == GatedPolicy::Deny && !f.splits_by_kind()))
+    }
 }
 
 pub trait HookFormat: Send + Sync {
@@ -367,15 +372,9 @@ pub enum InstallOutcome {
 impl InstallOutcome {
     pub fn message(&self, target_display: &str) -> String {
         match self {
-            InstallOutcome::Installed { path } => {
-                format!("{target_display}: installed → {}", path.display())
-            }
-            InstallOutcome::AlreadyConfigured { path } => {
-                format!("{target_display}: already configured at {}", path.display())
-            }
-            InstallOutcome::Skipped { reason } => {
-                format!("{target_display}: skipped, {reason}")
-            }
+            InstallOutcome::Installed { path } => format!("{target_display}: installed → {}", path.display()),
+            InstallOutcome::AlreadyConfigured { path } => format!("{target_display}: already configured at {}", path.display()),
+            InstallOutcome::Skipped { reason } => format!("{target_display}: skipped, {reason}"),
         }
     }
 }

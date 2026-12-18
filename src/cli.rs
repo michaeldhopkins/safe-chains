@@ -127,6 +127,16 @@ pub enum Subcommand {
         #[arg(value_name = "TOOL")]
         tool: String,
 
+        /// Safety level threshold for this hook invocation (overrides `level` in
+        /// ~/.config/safe-chains.toml): paranoid, reader, editor, developer, local-admin,
+        /// network-admin, yolo.
+        #[arg(long, value_name = "LEVEL")]
+        level: Option<String>,
+
+        /// Emit a hard deny instead of asking or deferring when a command is not approved.
+        #[arg(long)]
+        deny_unapproved: bool,
+
         /// How far to approve writes when this tool does not say which folder the command runs
         /// in: reads, developer or workspace. Overrides `[unknown_folder] writes` in
         /// ~/.config/safe-chains.toml. Default: developer.

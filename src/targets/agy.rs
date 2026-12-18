@@ -73,11 +73,24 @@ impl Target for AntigravityTarget {
     }
 
     fn hook_format(&self) -> Option<&dyn HookFormat> {
-        Some(&AntigravityHookFormat)
+        Some(&AGY_ASK)
+    }
+
+    fn hook_formats(&self) -> Vec<&dyn HookFormat> {
+        vec![&AGY_ASK, &AGY_DENY]
+    }
+
+    fn hook_format_for_mode(&self, _stdin: &str, deny_unapproved: bool) -> Option<&dyn HookFormat> {
+        Some(if deny_unapproved { &AGY_DENY } else { &AGY_ASK })
     }
 }
 
-struct AntigravityHookFormat;
+static AGY_ASK: AntigravityHookFormat = AntigravityHookFormat { deny_unapproved: false };
+static AGY_DENY: AntigravityHookFormat = AntigravityHookFormat { deny_unapproved: true };
+
+struct AntigravityHookFormat {
+    deny_unapproved: bool,
+}
 
 // Antigravity payloads are protojson (camelCase). A PreToolUse `run_command` step carries the shell
 // command at `toolCall.args.CommandLine`, and the workspace at `workspacePaths`.
@@ -148,17 +161,16 @@ impl HookFormat for AntigravityHookFormat {
         }
     }
 
-    // agy has human review (default `request-review` prompts), so a gated command ESCALATES to a
-    // human prompt rather than hard-denying.
     fn gated_policy(&self) -> GatedPolicy {
-        GatedPolicy::Ask
+        if self.deny_unapproved { GatedPolicy::Deny } else { GatedPolicy::Ask }
+    }
+
+    fn render_deny(&self, reason: &str) -> HookResponse {
+        if self.deny_unapproved { decision("deny", reason) } else { HookResponse { stdout: String::new(), exit_code: 0 } }
     }
 
     fn render_ask(&self, reason: &str) -> HookResponse {
-        // `force_ask`, not `ask`: `ask` respects agy's Always-Allow cache, so a coarse prefix grant
-        // ("always allow commands starting with cat") would let a gated `cat /etc/hosts` auto-run.
-        // `force_ask` ignores the cache and always prompts.
-        decision("force_ask", reason)
+        if self.deny_unapproved { HookResponse { stdout: String::new(), exit_code: 0 } } else { decision("force_ask", reason) }
     }
 }
 
@@ -280,12 +292,12 @@ mod tests {
     #[test]
     fn parses_command_and_workspace() {
         let input = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"cat /etc/hosts"}},"workspacePaths":["/w"]}"#;
-        let parsed = AntigravityHookFormat.parse_input(input).unwrap();
+        let parsed = AGY_ASK.parse_input(input).unwrap();
         assert_eq!(parsed.command, "cat /etc/hosts");
         assert_eq!(parsed.root.as_deref(), Some("/w"));
         assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "no Cwd argument: the folder is unknown");
         let with_cwd = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}},"workspacePaths":["/w"]}"#;
-        assert_eq!(AntigravityHookFormat.parse_input(with_cwd).unwrap().cwd.as_deref(), Some("/w/sub"));
+        assert_eq!(AGY_ASK.parse_input(with_cwd).unwrap().cwd.as_deref(), Some("/w/sub"));
     }
 
     #[test]
@@ -306,7 +318,7 @@ mod tests {
             },
             "stepIdx": 1
         }"#;
-        let parsed = AntigravityHookFormat.parse_input(input).unwrap();
+        let parsed = AGY_ASK.parse_input(input).unwrap();
         assert_eq!(parsed.command, "jj status");
         assert_eq!(parsed.root.as_deref(), Some("/w"));
         assert_eq!(parsed.cwd.as_deref(), Some("/w"));
@@ -314,28 +326,34 @@ mod tests {
 
         let with_arg_cwd =
             r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}}}"#;
-        let overridden = AntigravityHookFormat.parse_input(with_arg_cwd).unwrap();
+        let overridden = AGY_ASK.parse_input(with_arg_cwd).unwrap();
         assert_eq!(overridden.cwd.as_deref(), Some("/w/sub"));
         assert!(overridden.cwd_declared);
 
         let empty_cwd = r#"{"cwd":"","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
-        let fallback = AntigravityHookFormat.parse_input(empty_cwd).unwrap();
+        let fallback = AGY_ASK.parse_input(empty_cwd).unwrap();
         assert_eq!(fallback.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
     }
 
     #[test]
     fn safe_emits_allow_gated_asks_never_silent() {
-        // Antigravity fails CLOSED on a missing decision, so both paths emit an explicit decision.
-        let safe = AntigravityHookFormat.render_response(Verdict::Allowed(SafetyLevel::Inert));
+        let safe = AGY_ASK.render_response(Verdict::Allowed(SafetyLevel::Inert));
         let v: Value = serde_json::from_str(&safe.stdout).unwrap();
         assert_eq!(v.get("decision").and_then(Value::as_str), Some("allow"));
 
-        assert_eq!(AntigravityHookFormat.gated_policy(), GatedPolicy::Ask);
-        let ask = AntigravityHookFormat.render_ask("please confirm");
+        assert_eq!(AGY_ASK.gated_policy(), GatedPolicy::Ask);
+        let ask = AGY_ASK.render_ask("please confirm");
         let v: Value = serde_json::from_str(&ask.stdout).unwrap();
-        // `force_ask` (not `ask`) so agy's Always-Allow cache can't auto-run a gated command.
         assert_eq!(v.get("decision").and_then(Value::as_str), Some("force_ask"));
         assert_eq!(v.get("reason").and_then(Value::as_str), Some("please confirm"));
+        assert!(AGY_ASK.render_deny("blocked").stdout.is_empty());
+
+        assert_eq!(AGY_DENY.gated_policy(), GatedPolicy::Deny);
+        let deny = AGY_DENY.render_deny("blocked");
+        let v: Value = serde_json::from_str(&deny.stdout).unwrap();
+        assert_eq!(v.get("decision").and_then(Value::as_str), Some("deny"));
+        assert_eq!(v.get("reason").and_then(Value::as_str), Some("blocked"));
+        assert!(AGY_DENY.render_ask("confirm").stdout.is_empty());
     }
 
     proptest::proptest! {
@@ -354,7 +372,7 @@ mod tests {
             if let Some(ref a) = arg {
                 env["toolCall"]["args"]["Cwd"] = json!(a);
             }
-            let parsed = AntigravityHookFormat.parse_input(&env.to_string()).unwrap();
+            let parsed = AGY_ASK.parse_input(&env.to_string()).unwrap();
             let reported = top.filter(|c| !c.is_empty()).unwrap_or_else(|| super::super::UNKNOWN_WORKDIR.to_string());
             let (expected_cwd, expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
             proptest::prop_assert_eq!(parsed.cwd, expected_cwd);
