@@ -150,6 +150,10 @@ pub enum Subcommand {
         /// The caller runs this tool's commands inside its own sandbox. Only the ticket runner passes it.
         #[arg(long, hide = true)]
         sandboxed: bool,
+
+        /// Print the accepted directory decision (`{"cwd": ...}`) as JSON and exit 0.
+        #[arg(long, hide = true)]
+        print_cwd: bool,
     },
     /// List or change the rules in ~/.config/safe-chains.toml. safe-chains never approves `add`,
     /// `remove` or `grant` by itself, so a person approves each change.

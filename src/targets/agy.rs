@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{GatedPolicy, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
 
 pub struct AntigravityTarget;
@@ -124,6 +124,13 @@ struct AntigravityEnvelope {
     cwd: Option<String>,
 }
 
+fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&str>) -> HookEnvelopeDirs {
+    let root = workspace_paths.into_iter().next();
+    let reported_cwd = cwd.filter(|c| !c.is_empty()).or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
+    let (cwd, cwd_declared) = super::declared_cwd(reported_cwd, arg_cwd);
+    HookEnvelopeDirs { cwd, cwd_declared, root }
+}
+
 impl HookFormat for AntigravityHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
@@ -139,10 +146,17 @@ impl HookFormat for AntigravityHookFormat {
             .and_then(|t| t.args)
             .ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
         let command = args.command_line.ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
-        let root = env.workspace_paths.into_iter().next();
-        let reported_cwd = env.cwd.filter(|c| !c.is_empty()).or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
-        let (cwd, cwd_declared) = super::declared_cwd(reported_cwd, args.cwd.as_deref());
-        Ok(HookInput { command, root, cwd, cwd_declared, session_id: None, permission_mode: None })
+        let dirs = env_dirs(env.cwd, env.workspace_paths, args.cwd.as_deref());
+        Ok(HookInput::new(command, dirs, None, None))
+    }
+
+    fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+        let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let is_run_command = env.tool_call.as_ref().and_then(|t| t.name.as_deref()).is_none_or(|n| n == "run_command");
+        let arg_cwd =
+            if is_run_command { env.tool_call.as_ref().and_then(|t| t.args.as_ref()).and_then(|a| a.cwd.as_deref()) } else { None };
+        let dirs = env_dirs(env.cwd, env.workspace_paths, arg_cwd);
+        Ok(HookInput::new(String::new(), dirs, None, None))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -294,10 +308,10 @@ mod tests {
         let input = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"cat /etc/hosts"}},"workspacePaths":["/w"]}"#;
         let parsed = AGY_ASK.parse_input(input).unwrap();
         assert_eq!(parsed.command, "cat /etc/hosts");
-        assert_eq!(parsed.root.as_deref(), Some("/w"));
-        assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "no Cwd argument: the folder is unknown");
+        assert_eq!(parsed.raw_root(), Some("/w"));
+        assert_eq!(parsed.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "no Cwd argument: the folder is unknown");
         let with_cwd = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}},"workspacePaths":["/w"]}"#;
-        assert_eq!(AGY_ASK.parse_input(with_cwd).unwrap().cwd.as_deref(), Some("/w/sub"));
+        assert_eq!(AGY_ASK.parse_input(with_cwd).unwrap().raw_cwd(), Some("/w/sub"));
     }
 
     #[test]
@@ -320,19 +334,19 @@ mod tests {
         }"#;
         let parsed = AGY_ASK.parse_input(input).unwrap();
         assert_eq!(parsed.command, "jj status");
-        assert_eq!(parsed.root.as_deref(), Some("/w"));
-        assert_eq!(parsed.cwd.as_deref(), Some("/w"));
-        assert!(!parsed.cwd_declared);
+        assert_eq!(parsed.raw_root(), Some("/w"));
+        assert_eq!(parsed.raw_cwd(), Some("/w"));
+        assert!(!parsed.raw_cwd_declared());
 
         let with_arg_cwd =
             r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}}}"#;
         let overridden = AGY_ASK.parse_input(with_arg_cwd).unwrap();
-        assert_eq!(overridden.cwd.as_deref(), Some("/w/sub"));
-        assert!(overridden.cwd_declared);
+        assert_eq!(overridden.raw_cwd(), Some("/w/sub"));
+        assert!(overridden.raw_cwd_declared());
 
         let empty_cwd = r#"{"cwd":"","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
         let fallback = AGY_ASK.parse_input(empty_cwd).unwrap();
-        assert_eq!(fallback.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        assert_eq!(fallback.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR));
     }
 
     #[test]
@@ -375,8 +389,8 @@ mod tests {
             let parsed = AGY_ASK.parse_input(&env.to_string()).unwrap();
             let reported = top.filter(|c| !c.is_empty()).unwrap_or_else(|| super::super::UNKNOWN_WORKDIR.to_string());
             let (expected_cwd, expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
-            proptest::prop_assert_eq!(parsed.cwd, expected_cwd);
-            proptest::prop_assert_eq!(parsed.cwd_declared, expected_declared);
+            proptest::prop_assert_eq!(parsed.raw_cwd(), expected_cwd.as_deref());
+            proptest::prop_assert_eq!(parsed.raw_cwd_declared(), expected_declared);
         }
     }
 }

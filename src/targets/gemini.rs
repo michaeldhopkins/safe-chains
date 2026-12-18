@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct GeminiTarget;
@@ -99,15 +99,12 @@ impl HookFormat for GeminiHookFormat {
             return Err(ParseError { message: format!("not a shell tool: {name}") });
         }
         let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, envelope.tool_input.dir_path.as_deref());
-        Ok(HookInput {
-            command: envelope.tool_input.command,
-            cwd,
-            cwd_declared,
-            root: super::env_root("GEMINI_PROJECT_DIR"),
-            // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
-            session_id: None,
-            permission_mode: None,
-        })
+        Ok(HookInput::new(
+            envelope.tool_input.command,
+            HookEnvelopeDirs { cwd, cwd_declared, root: super::env_root("GEMINI_PROJECT_DIR") },
+            None,
+            None,
+        ))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -227,7 +224,7 @@ mod tests {
     fn parse_input_extracts_command_from_tool_input() {
         let parsed = GeminiHookFormat.parse_input(GEMINI_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.cwd.as_deref(), Some("/Users/me/project"));
+        assert_eq!(parsed.raw_cwd(), Some("/Users/me/project"));
     }
 
     #[test]

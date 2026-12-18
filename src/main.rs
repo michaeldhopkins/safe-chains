@@ -251,17 +251,20 @@ fn main() {
         Ok(cli) => {
             let log_mode = safe_chains::decisionlog::Mode::from_flags(cli.log, cli.log_everything);
             match cli.subcommand {
-                Some(Subcommand::Hook { tool, level, deny_unapproved, root, unknown_folder, sandboxed }) => hook_cli::run_hook_for(
-                    &tool,
-                    hook_cli::HookOptions {
-                        log_mode,
-                        level: level.as_deref().map(resolve_level),
-                        unknown_folder: unknown_folder.as_deref().and_then(FolderLevel::parse),
-                        sandboxed,
-                        deny_unapproved,
-                        root,
-                    },
-                ),
+                Some(Subcommand::Hook { tool, level, deny_unapproved, root, unknown_folder, sandboxed, print_cwd }) => {
+                    hook_cli::run_hook_for(
+                        &tool,
+                        hook_cli::HookOptions {
+                            log_mode,
+                            level: level.as_deref().map(resolve_level),
+                            unknown_folder: unknown_folder.as_deref().and_then(FolderLevel::parse),
+                            sandboxed,
+                            deny_unapproved,
+                            root,
+                            mode: if print_cwd { hook_cli::HookMode::PrintCwd } else { hook_cli::HookMode::Classify },
+                        },
+                    )
+                }
                 Some(Subcommand::Config { action }) => config_cli::run_config(action),
                 Some(Subcommand::Mcp) => mcp_cli::run_mcp(),
                 None => {}

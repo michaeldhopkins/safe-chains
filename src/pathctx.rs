@@ -34,7 +34,7 @@ pub(crate) use lexical::home_dir;
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
 use lexical::{expand_home, lexical_join, names_no_known_directory};
 use place::physical;
-pub(crate) use place::{Here, Placed, here, on_the_link, place};
+pub(crate) use place::{Here, Placed, here, on_the_link, physical::system_spelling, place};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};
 
 /// The working directory and project root for the command under evaluation. Both optional:

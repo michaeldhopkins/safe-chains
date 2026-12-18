@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct CopilotTarget;
@@ -115,15 +115,12 @@ impl HookFormat for CopilotHookFormat {
         let raw_args = envelope.tool_args.unwrap_or_default();
         let inner: CopilotToolArgs =
             serde_json::from_str(&raw_args).map_err(|e| ParseError { message: format!("toolArgs not a parseable JSON string: {e}") })?;
-        Ok(HookInput {
-            command: inner.command.unwrap_or_default(),
-            cwd: envelope.cwd,
-            cwd_declared: false,
-            root: None, // copilot sends cwd but no documented project root
-            // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
-            session_id: None,
-            permission_mode: None,
-        })
+        Ok(HookInput::new(
+            inner.command.unwrap_or_default(),
+            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: None }, // copilot sends cwd but no documented project root
+            None,
+            None,
+        ))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -268,7 +265,7 @@ mod tests {
         // bash command. Tested with the verbatim docs payload.
         let parsed = CopilotHookFormat.parse_input(COPILOT_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.cwd.as_deref(), Some("/path/to/project"));
+        assert_eq!(parsed.raw_cwd(), Some("/path/to/project"));
     }
 
     #[test]

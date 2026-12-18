@@ -16,6 +16,12 @@ use safe_chains::verdict::Verdict;
 
 use crate::HOW_IT_WORKS_URL;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum HookMode {
+    Classify,
+    PrintCwd,
+}
+
 pub struct HookOptions {
     pub log_mode: safe_chains::decisionlog::Mode,
     pub level: Option<(safe_chains::SafetyLevel, Option<&'static safe_chains::engine::level::Level>)>,
@@ -23,6 +29,7 @@ pub struct HookOptions {
     pub sandboxed: bool,
     pub deny_unapproved: bool,
     pub root: Option<String>,
+    pub mode: HookMode,
 }
 
 pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
@@ -30,10 +37,22 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
         eprintln!("Unknown tool: {target_name}. Run with --list-tools to see candidates.");
         process::exit(1);
     };
-    let Some(_default_format) = target.hook_format() else {
+    let Some(default_format) = target.hook_format() else {
         eprintln!("{}: this target does not use a runtime hook (config-only integration).", target.display_name());
         process::exit(1);
     };
+    if opts.mode == HookMode::PrintCwd {
+        let buf = read_stdin_or_abstain();
+        let format = target.hook_format_for(&buf).unwrap_or(default_format);
+        let accepted = format.parse_dirs_input(&buf).ok().and_then(|input| {
+            targets::hook_dirs(format, &input, opts.root.as_deref())
+                .accepted_cwd()
+                .map(|c| c.as_str().to_string())
+        });
+        let out = serde_json::json!({ "cwd": accepted }).to_string();
+        let _ = io::stdout().write_all(format!("{out}\n").as_bytes());
+        process::exit(0);
+    }
     if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
         eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
         process::exit(1);
@@ -60,7 +79,15 @@ fn read_stdin_or_abstain() -> String {
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
     let buf = read_stdin_or_abstain();
-    let opts = HookOptions { log_mode, level: None, unknown_folder: None, sandboxed: false, deny_unapproved: false, root: None };
+    let opts = HookOptions {
+        log_mode,
+        level: None,
+        unknown_folder: None,
+        sandboxed: false,
+        deny_unapproved: false,
+        root: None,
+        mode: HookMode::Classify,
+    };
     run_hook_on(format, target_name, &buf, &opts);
 }
 
@@ -75,37 +102,13 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
         process::exit(0);
     };
 
-    // HP-19: install the harness cwd/root so relative paths resolve against the real
-    // directory for the whole evaluation (verdict and explainer). `evaluation_dirs` owns the
-    // defaults, including a harness whose reported cwd is not where the command runs.
-    let (cwd, root) = targets::evaluation_dirs_with_root(format, &input, opts.root.as_deref());
-    let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx {
-        cwd: cwd.clone(),
-        root: root.clone(),
-        session_id: input.session_id.clone(),
-    });
-    if opts.root.is_some() {
-        let cwd_rejected = cwd.as_deref() == Some(targets::UNKNOWN_WORKDIR);
-        if cwd_rejected {
-            let hint = input
-                .cwd
-                .as_deref()
-                .filter(|c| *c != targets::UNKNOWN_WORKDIR)
-                .or_else(|| root.as_deref().filter(|r| *r != targets::UNKNOWN_WORKDIR))
-                .map(str::to_string);
-            safe_chains::pathctx::note_reported_cwd(hint, false);
-        } else {
-            safe_chains::pathctx::note_reported_cwd(cwd, format.cwd_is_the_commands());
-        }
-    } else {
-        // A call whose own directory could not be read (`targets::declared_cwd`) leaves the project
-        // root as the only folder the harness named: it is kept as a hint, never as where the command runs.
-        let cwd_unplaced = input.cwd.as_deref() == Some(targets::UNKNOWN_WORKDIR);
-        match (cwd_unplaced, &input.root) {
-            (true, Some(root)) => safe_chains::pathctx::note_reported_cwd(Some(root.clone()), false),
-            _ => safe_chains::pathctx::note_reported_cwd(input.cwd.clone(), format.cwd_is_the_commands()),
-        }
-    }
+    // HP-19: decide the harness cwd/root once via `hook_dirs` so PathCtx, note_reported_cwd,
+    // and the decision log all read from the same authority.
+    let dirs = targets::hook_dirs(format, &input, opts.root.as_deref());
+    let confined_unknown = dirs.is_confined_unknown();
+    let _ctx = safe_chains::pathctx::enter(dirs.path_ctx(input.session_id.clone()));
+    let (reported, runs_there) = dirs.reported_cwd();
+    safe_chains::pathctx::note_reported_cwd(reported, runs_there);
     // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.
     let _sandboxed = opts.sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
     let _folder = targets::unknown_folder_level(format, opts.unknown_folder).map(safe_chains::pathctx::folder::enter);
@@ -115,7 +118,8 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     // only or no-destroy plan, gating writes the default would allow. Both funnel through the same
     // `<= threshold` gate as the CLI's `--level`. The pathctx (cwd/root) is already installed above.
     let (threshold, engine_level) = opts.level.unwrap_or_else(safe_chains::configured_hook_ceiling);
-    let verdict = safe_chains::command_verdict_ceilinged(&input.command, threshold, engine_level);
+    let verdict =
+        if confined_unknown { Verdict::Denied } else { safe_chains::command_verdict_ceilinged(&input.command, threshold, engine_level) };
 
     // The decision log (`--log` / `--log-everything`, off otherwise). Recorded at each point an
     // outcome becomes FINAL, never before: the coverage fallback below can still turn a denial into
@@ -125,10 +129,11 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     // The level in force, in the SAME vocabulary `--explain` uses. Taking `threshold.to_string()`
     // here recorded the legacy band name (`safe-write`) for a run `--explain` called `developer`.
     let log_level = engine_level.map_or_else(|| safe_chains::engine::bridge::default_band_top_name().to_string(), |l| l.name.clone());
+    let (log_cwd, log_root) = dirs.log_dirs();
     let log_ctx = safe_chains::decisionlog::Context {
         command: &input.command,
-        cwd: input.cwd.as_deref(),
-        root: input.root.as_deref(),
+        cwd: log_cwd,
+        root: log_root,
         session_id: input.session_id.as_deref(),
         harness: target_name,
         level: &log_level,
@@ -160,7 +165,8 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     let _budget = safe_chains::enter_classify_budget(&input.command);
     let explanation = safe_chains::explain_with_coverage_at_level(&input.command, engine_level);
 
-    if let Verdict::Allowed(level) = explanation.overall
+    if !confined_unknown
+        && let Verdict::Allowed(level) = explanation.overall
         && level <= threshold
     {
         // Through `respond`, like the first grant: on a harness whose safe answer is a real grant
@@ -180,7 +186,7 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     let outcome = if explanation.parsed { LogOutcome::Denied } else { LogOutcome::Unparseable };
     log_decision(opts.log_mode, outcome, &log_ctx, Some(&explanation));
 
-    emit_gated_response(format, &input, &explanation, threshold, engine_level, opts.deny_unapproved)
+    emit_gated_response(format, &input, &explanation, threshold, engine_level, opts.deny_unapproved, confined_unknown)
 }
 
 fn emit_gated_response(
@@ -190,8 +196,9 @@ fn emit_gated_response(
     threshold: safe_chains::SafetyLevel,
     engine_level: Option<&'static safe_chains::engine::level::Level>,
     deny_unapproved: bool,
+    confined_unknown: bool,
 ) -> ! {
-    let response = gated_response(format, input, explanation, threshold, engine_level, deny_unapproved);
+    let response = gated_response(format, input, explanation, threshold, engine_level, deny_unapproved, confined_unknown);
     let _ = io::stdout().write_all(response.stdout.as_bytes());
     process::exit(response.exit_code);
 }
@@ -203,6 +210,7 @@ fn gated_response(
     threshold: safe_chains::SafetyLevel,
     engine_level: Option<&'static safe_chains::engine::level::Level>,
     deny_unapproved: bool,
+    confined_unknown: bool,
 ) -> targets::HookResponse {
     // GATED command. What the hook emits depends on the harness's capabilities
     // (docs/design/harness-capability-model.md):
@@ -223,7 +231,7 @@ fn gated_response(
         safe_chains::targets::GatedPolicy::Deny => {
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::DidNotRun,
-                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
+                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level, confined_unknown),
             }
             .render();
             return format.render_deny(&reason);
@@ -234,7 +242,7 @@ fn gated_response(
             }
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::GoesToHuman,
-                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
+                cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level, confined_unknown),
             }
             .render();
             return format.render_ask(&reason);
@@ -288,9 +296,13 @@ fn refusal_cause(
     overreach_why: Option<&str>,
     command: &str,
     engine_level: Option<&'static safe_chains::engine::level::Level>,
+    confined_unknown: bool,
 ) -> safe_chains::refusal::Cause {
     match overreach_why {
         Some(why) => safe_chains::refusal::Cause::Reach(why.to_string()),
+        None if confined_unknown => {
+            safe_chains::refusal::Cause::Reach("its working directory is missing, unreadable, or outside the configured root".to_string())
+        }
         None => {
             let _level = engine_level.map(safe_chains::engine::bridge::enter_eval_level);
             safe_chains::refusal::Cause::for_command(command)
@@ -335,29 +347,26 @@ mod tests {
 
     #[test]
     fn ask_and_defer_fail_closed_with_exit_1_when_deny_unapproved_is_set() {
-        let input = HookInput {
-            command: "frobnicate --wizz".into(),
-            cwd: None,
-            cwd_declared: false,
-            root: None,
-            session_id: None,
-            permission_mode: None,
-        };
+        let input = HookInput::for_command("frobnicate --wizz".into());
         let explanation = safe_chains::explain_with_coverage_at_level(&input.command, None);
 
-        let ask_denied = gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        let ask_denied =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, true, false);
         assert_eq!(ask_denied.exit_code, 1);
         assert!(ask_denied.stdout.is_empty());
 
-        let ask_allowed = gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, false);
+        let ask_allowed =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, false, false);
         assert_eq!(ask_allowed.exit_code, 0);
         assert!(ask_allowed.stdout.starts_with("force_ask:"));
 
-        let defer_denied = gated_response(&FixedPolicyFormat(GatedPolicy::Defer), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        let defer_denied =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Defer), &input, &explanation, SafetyLevel::SafeWrite, None, true, false);
         assert_eq!(defer_denied.exit_code, 1);
         assert!(defer_denied.stdout.is_empty());
 
-        let deny_resp = gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        let deny_resp =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, true, false);
         assert_eq!(deny_resp.exit_code, 0);
         assert!(deny_resp.stdout.starts_with("deny:"));
     }

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct ClaudeTarget;
@@ -97,14 +97,12 @@ impl HookFormat for ClaudeHookFormat {
         {
             return Err(ParseError { message: format!("not a shell tool: {name}") });
         }
-        Ok(HookInput {
-            command: envelope.tool_input.command,
-            cwd: envelope.cwd,
-            cwd_declared: false,
-            root: super::env_root("CLAUDE_PROJECT_DIR"),
-            session_id: envelope.session_id,
-            permission_mode: None,
-        })
+        Ok(HookInput::new(
+            envelope.tool_input.command,
+            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("CLAUDE_PROJECT_DIR") },
+            envelope.session_id,
+            None,
+        ))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -232,7 +230,7 @@ mod tests {
         let stdin = r#"{"tool_input": {"command": "ls -la"}, "cwd": "/tmp"}"#;
         let parsed = ClaudeHookFormat.parse_input(stdin).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.cwd.as_deref(), Some("/tmp"));
+        assert_eq!(parsed.raw_cwd(), Some("/tmp"));
     }
 
     #[test]

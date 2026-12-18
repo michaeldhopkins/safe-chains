@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
 
 pub struct CodexTarget;
@@ -163,15 +163,13 @@ impl CodexHookFormat {
             .cwd
             .as_deref()
             .is_some_and(|folder| folder.starts_with('/') && !root.as_deref().is_some_and(|r| is_the_root(r, folder)));
-        Ok(HookInput {
-            command: tool_input.command,
-            cwd: envelope.cwd,
-            cwd_declared,
-            root,
+        Ok(HookInput::new(
+            tool_input.command,
+            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared, root },
             // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
-            session_id: None,
-            permission_mode: None,
-        })
+            None,
+            None,
+        ))
     }
 }
 
@@ -267,7 +265,7 @@ impl CodexPermissionRequestFormat {
         } else {
             super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), Some(&envelope.cwd))
         };
-        Ok(HookInput { command: envelope.tool_input.command, cwd, cwd_declared, root: Some(root), session_id: None, permission_mode: None })
+        Ok(HookInput::new(envelope.tool_input.command, HookEnvelopeDirs { cwd, cwd_declared, root: Some(root) }, None, None))
     }
 }
 
@@ -495,7 +493,7 @@ mod tests {
     fn parse_input_with_optional_cwd() {
         let stdin = r#"{"tool_input": {"command": "pwd"}, "cwd": "/Users/me"}"#;
         let parsed = CodexHookFormat.parse_input(stdin).unwrap();
-        assert_eq!(parsed.cwd.as_deref(), Some("/Users/me"));
+        assert_eq!(parsed.raw_cwd(), Some("/Users/me"));
     }
 
     #[test]
@@ -515,11 +513,11 @@ mod tests {
             CodexHookFormat.parse_in(&stdin, root.map(str::to_string)).unwrap()
         };
         let own = pre("/w", Some("/w"));
-        assert_eq!((own.cwd.as_deref(), own.root.as_deref(), own.cwd_declared), (Some("/w"), Some("/w"), false));
+        assert_eq!((own.raw_cwd(), own.raw_root(), own.raw_cwd_declared()), (Some("/w"), Some("/w"), false));
         let elsewhere = pre("/other", Some("/w"));
-        assert_eq!((elsewhere.cwd.as_deref(), elsewhere.root.as_deref(), elsewhere.cwd_declared), (Some("/other"), Some("/w"), true));
+        assert_eq!((elsewhere.raw_cwd(), elsewhere.raw_root(), elsewhere.raw_cwd_declared()), (Some("/other"), Some("/w"), true));
         let no_root = pre("/other", None);
-        assert!(no_root.cwd_declared && no_root.root.is_none(), "no usable hook folder: the reported one is still no root");
+        assert!(no_root.raw_cwd_declared() && no_root.raw_root().is_none(), "no usable hook folder: the reported one is still no root");
     }
 
     #[test]
@@ -602,21 +600,21 @@ mod tests {
     fn permission_request_parses_a_bash_envelope() {
         let parsed = parse_permission(&permission_request("Bash", "git status")).unwrap();
         assert_eq!(parsed.command, "git status");
-        assert_eq!(parsed.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR), "the folder is the hook's own: the command's stays unknown");
-        assert!(!parsed.cwd_declared);
-        assert_eq!(parsed.root.as_deref(), Some("/w"), "the hook's working directory is the root");
+        assert_eq!(parsed.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "the folder is the hook's own: the command's stays unknown");
+        assert!(!parsed.raw_cwd_declared());
+        assert_eq!(parsed.raw_root(), Some("/w"), "the hook's working directory is the root");
     }
 
     #[test]
     fn permission_request_takes_the_folder_it_reports_as_declared() {
         let parsed = parse_permission(&permission_request_in("Bash", "git status", "/w/sub")).unwrap();
         assert_eq!(parsed.command, "git status");
-        assert_eq!(parsed.cwd.as_deref(), Some("/w/sub"));
-        assert!(parsed.cwd_declared, "the model chose the folder; it is never the root");
-        assert_eq!(parsed.root.as_deref(), Some("/w"), "the hook's working directory stays the root");
+        assert_eq!(parsed.raw_cwd(), Some("/w/sub"));
+        assert!(parsed.raw_cwd_declared(), "the model chose the folder; it is never the root");
+        assert_eq!(parsed.raw_root(), Some("/w"), "the hook's working directory stays the root");
         let trailing = parse_permission(&permission_request_in("Bash", "ls", "/w/")).unwrap();
-        assert!(!trailing.cwd_declared, "a trailing slash is still the hook's folder");
-        assert_eq!(trailing.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        assert!(!trailing.raw_cwd_declared(), "a trailing slash is still the hook's folder");
+        assert_eq!(trailing.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR));
     }
 
     #[test]
@@ -728,14 +726,14 @@ mod tests {
         assert!(CodexHookFormat.cwd_is_the_commands());
         assert!(CodexPermissionRequestFormat.cwd_is_the_commands(), "the format trusts a folder it is given");
         let old = parse_permission(&permission_request("Bash", "ls")).unwrap();
-        let (cwd, root) = super::super::evaluation_dirs(&CodexPermissionRequestFormat, &old);
-        assert_eq!(cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        assert_eq!(root.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        let (cwd, root) = crate::engine::resolve::regions::with_grants(&[("/w", true, true)], || {
-            super::super::evaluation_dirs(&CodexPermissionRequestFormat, &old)
+        let old_ctx = super::super::hook_dirs(&CodexPermissionRequestFormat, &old, None).path_ctx(None);
+        assert_eq!(old_ctx.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        assert_eq!(old_ctx.root.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        let granted_ctx = crate::engine::resolve::regions::with_grants(&[("/w", true, true)], || {
+            super::super::hook_dirs(&CodexPermissionRequestFormat, &old, None).path_ctx(None)
         });
-        assert_eq!(cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        assert_eq!(root.as_deref(), Some("/w"), "a granted session cwd stays the workspace root");
+        assert_eq!(granted_ctx.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        assert_eq!(granted_ctx.root.as_deref(), Some("/w"), "a granted session cwd stays the workspace root");
     }
 
     /// The root is the session's own folder, never the one the payload reports for the command:
@@ -745,9 +743,11 @@ mod tests {
     fn a_folder_the_payload_points_at_elsewhere_never_becomes_the_root() {
         let evaluated = |folder: &str| {
             let input = parse_permission(&permission_request_in("Bash", "ls", folder)).unwrap();
-            crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true), ("/other", true, true)], || {
-                super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input)
-            })
+            let ctx =
+                crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true), ("/other", true, true)], || {
+                    super::super::hook_dirs(&CodexPermissionRequestFormat, &input, None).path_ctx(None)
+                });
+            (ctx.cwd, ctx.root)
         };
         let (cwd, root) = evaluated("/w/sub");
         assert_eq!((cwd.as_deref(), root.as_deref()), (Some("/w/sub"), Some("/w")), "a folder inside the session keeps the root");
@@ -887,15 +887,15 @@ mod tests {
             })
             .to_string();
             if let Ok(input) = CodexPermissionRequestFormat.parse_in(&permission, Some(root.clone())) {
-                proptest::prop_assert_eq!(input.root.as_deref(), Some(root.as_str()));
+                proptest::prop_assert_eq!(input.raw_root(), Some(root.as_str()));
             }
             let pre_tool_use = json!({
                 "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": { "command": "ls" }, "cwd": folder,
             })
             .to_string();
             let input = CodexHookFormat.parse_in(&pre_tool_use, Some(root.clone())).expect("a PreToolUse envelope parses");
-            proptest::prop_assert_eq!(input.root.as_deref(), Some(root.as_str()));
-            proptest::prop_assert_eq!(input.cwd_declared, folder.starts_with('/') && folder.trim_end_matches('/') != root);
+            proptest::prop_assert_eq!(input.raw_root(), Some(root.as_str()));
+            proptest::prop_assert_eq!(input.raw_cwd_declared(), folder.starts_with('/') && folder.trim_end_matches('/') != root);
         }
 
         /// The root is the session's own folder, never the one the payload reports for the
@@ -911,13 +911,13 @@ mod tests {
             let payload = permission_request_in("Bash", "ls", &folder);
             let input = parse_permission(&payload).unwrap();
             let granted = folder.clone();
-            let (cwd, root) = crate::engine::resolve::regions::with_grants(
+            let ctx = crate::engine::resolve::regions::with_grants(
                 &[("/w", true, true), (granted.as_str(), true, true)],
-                || super::super::evaluation_dirs(&CodexPermissionRequestFormat, &input),
+                || super::super::hook_dirs(&CodexPermissionRequestFormat, &input, None).path_ctx(None),
             );
-            proptest::prop_assert_eq!(cwd.as_deref(), Some(folder.as_str()));
+            proptest::prop_assert_eq!(ctx.cwd.as_deref(), Some(folder.as_str()));
             let expected = if inside { "/w" } else { super::super::UNKNOWN_WORKDIR };
-            proptest::prop_assert_eq!(root.as_deref(), Some(expected));
+            proptest::prop_assert_eq!(ctx.root.as_deref(), Some(expected));
         }
 
         #[test]

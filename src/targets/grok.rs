@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
 
 pub struct GrokTarget;
@@ -114,20 +114,16 @@ impl HookFormat for GrokHookFormat {
         {
             return Err(ParseError { message: format!("not a shell tool: {name}") });
         }
-        Ok(HookInput {
-            command: envelope.tool_input.command,
-            cwd: envelope.cwd,
-            cwd_declared: false,
-            // The project root arrives in the payload as `workspaceRoot`; grok also exports it as
-            // `GROK_WORKSPACE_ROOT` and (for Claude compat) `CLAUDE_PROJECT_DIR`.
-            root: envelope
-                .workspace_root
-                .or_else(|| super::env_root("GROK_WORKSPACE_ROOT"))
-                .or_else(|| super::env_root("CLAUDE_PROJECT_DIR")),
-            // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
-            session_id: None,
-            permission_mode: envelope.permission_mode.as_ref().and_then(Value::as_str).map(str::to_string),
-        })
+        let root = envelope
+            .workspace_root
+            .or_else(|| super::env_root("GROK_WORKSPACE_ROOT"))
+            .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"));
+        Ok(HookInput::new(
+            envelope.tool_input.command,
+            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root },
+            None,
+            envelope.permission_mode.as_ref().and_then(Value::as_str).map(str::to_string),
+        ))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -299,8 +295,8 @@ mod tests {
     fn parse_input_extracts_camelcase_command_and_root() {
         let parsed = GrokHookFormat.parse_input(GROK_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "npm test");
-        assert_eq!(parsed.cwd.as_deref(), Some("/Users/me/project/sub"));
-        assert_eq!(parsed.root.as_deref(), Some("/Users/me/project"));
+        assert_eq!(parsed.raw_cwd(), Some("/Users/me/project/sub"));
+        assert_eq!(parsed.raw_root(), Some("/Users/me/project"));
     }
 
     #[test]

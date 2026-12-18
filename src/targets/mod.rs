@@ -4,6 +4,7 @@ use crate::verdict::{SafetyLevel, Verdict};
 
 pub mod agy;
 mod declared;
+use declared::HookEnvelopeDirs;
 pub(crate) use declared::declared_cwd;
 pub mod claude;
 pub mod codex;
@@ -146,11 +147,17 @@ pub trait HookFormat: Send + Sync {
 
     /// Whether the envelope's `cwd` is the directory the command runs in. A harness that can run
     /// the command somewhere else without saying where encodes that itself, by leaving
-    /// `HookInput.cwd` at the unknown folder (Codex's `PermissionRequest` whose `cwd` is the hook's
-    /// own folder: from 0.166 a different `cwd` is the exec's `workdir`, and the model names no other here), so `evaluation_dirs` never resolves a
+    /// `HookInput`'s cwd at the unknown folder (Codex's `PermissionRequest` whose `cwd` is the hook's
+    /// own folder: from 0.166 a different `cwd` is the exec's `workdir`, and the model names no other here), so `hook_dirs` never resolves a
     /// relative path against a folder the harness did not name.
     fn cwd_is_the_commands(&self) -> bool {
         true
+    }
+
+    /// Parse only the directory context from a hook envelope (used by `--print-cwd` for wrapper
+    /// hooks resolving relative paths on non-shell tool calls).
+    fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
+        self.parse_input(stdin)
     }
 }
 
@@ -163,7 +170,7 @@ pub fn is_workspace_root(dir: &str) -> bool {
     crate::engine::resolve::regions::is_workspace_root(dir)
 }
 
-pub use declared::{evaluation_dirs, evaluation_dirs_with_root};
+pub use declared::{CanonPath, HookDirs, HookInput, hook_dirs};
 
 /// How a harness's hook handles a gated command — see `HookFormat::gated_policy`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -185,25 +192,6 @@ impl std::fmt::Display for ParseError {
 }
 
 impl std::error::Error for ParseError {}
-
-pub struct HookInput {
-    pub command: String,
-    pub cwd: Option<String>,
-    /// True when `cwd` is an absolute directory the model named in place of the folder the harness
-    /// reported. That directory is where the command runs and never becomes the project root.
-    pub cwd_declared: bool,
-    /// The project root, when the harness supplies one (HP-19) — a `*_PROJECT_DIR` env var
-    /// for most, `workspace_roots` in the payload for cursor. Absent for codex/copilot.
-    pub root: Option<String>,
-    /// The harness's session/conversation id, when it supplies one (`session_id` for
-    /// Claude/Gemini/Qwen/Droid, `sessionId` for grok, `conversation_id` for cursor). It comes from
-    /// the harness's own envelope, so the agent cannot forge it — which is what makes it usable as
-    /// the anchor for recognizing the session's scratchpad (see `pathctx::session_scratchpad`).
-    pub session_id: Option<String>,
-    /// The harness's permission mode as its envelope names it (Grok's `permissionMode`). Only a
-    /// target whose `gated_policy_for` depends on it reads it; the rest leave it `None`.
-    pub permission_mode: Option<String>,
-}
 
 /// May a GRANT be emitted for this command?
 ///

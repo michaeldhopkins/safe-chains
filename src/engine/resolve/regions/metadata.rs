@@ -20,22 +20,25 @@ const HOOKS_CONFIG_ROLE: Role = Role {
 
 const HOOKS_ROOTS: [(&str, bool); 4] = [(".agents", true), (".agent", true), ("_agents", false), ("_agent", false)];
 
+pub(crate) fn is_hooks_root_component(component: &str) -> bool {
+    let fold = current_os() == "macos";
+    HOOKS_ROOTS.iter().any(|(root, allow_glob)| {
+        if *allow_glob {
+            component_may_name(component, root, fold)
+        } else if fold {
+            component.eq_ignore_ascii_case(root)
+                || super::unicode_spelling::wildcard_component(component).is_some_and(|pat| glob_may_match(&pat, root))
+        } else {
+            component == *root
+        }
+    })
+}
+
 fn matches_hooks_config(path: &str, fold: bool) -> bool {
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
-    parts.windows(2).any(|pair| {
-        let (dir, file) = (pair[0], pair[1]);
-        HOOKS_ROOTS.iter().any(|(root, allow_glob)| {
-            let dir_hit = if *allow_glob {
-                component_may_name(dir, root, fold)
-            } else if fold {
-                dir.eq_ignore_ascii_case(root)
-                    || super::unicode_spelling::wildcard_component(dir).is_some_and(|pat| glob_may_match(&pat, root))
-            } else {
-                dir == *root
-            };
-            dir_hit && component_may_name(file, "hooks.json", fold)
-        })
-    })
+    parts
+        .windows(2)
+        .any(|pair| is_hooks_root_component(pair[0]) && component_may_name(pair[1], "hooks.json", fold))
 }
 
 pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {

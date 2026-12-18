@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct CursorTarget;
@@ -94,16 +94,16 @@ impl HookFormat for CursorHookFormat {
         {
             return Err(ParseError { message: format!("not a shell event: {event}") });
         }
-        Ok(HookInput {
-            command: envelope.command,
-            cwd: envelope.cwd,
-            cwd_declared: false,
-            // cursor sends the project root(s) in the payload; take the first.
-            root: (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0)),
-            // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
-            session_id: None,
-            permission_mode: None,
-        })
+        Ok(HookInput::new(
+            envelope.command,
+            HookEnvelopeDirs {
+                cwd: envelope.cwd,
+                cwd_declared: false,
+                root: (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0)),
+            },
+            None,
+            None,
+        ))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -293,7 +293,7 @@ mod tests {
     fn parse_input_extracts_top_level_command() {
         let parsed = CursorHookFormat.parse_input(CURSOR_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.cwd.as_deref(), Some("/Users/me/project"));
+        assert_eq!(parsed.raw_cwd(), Some("/Users/me/project"));
     }
 
     #[test]
@@ -306,11 +306,11 @@ mod tests {
     fn parse_input_takes_the_project_root_from_workspace_roots() {
         let stdin = r#"{"command": "ls", "cwd": "/w/p/sub", "workspace_roots": ["/w/p", "/w/other"]}"#;
         let parsed = CursorHookFormat.parse_input(stdin).unwrap();
-        assert_eq!(parsed.cwd.as_deref(), Some("/w/p/sub"));
-        assert_eq!(parsed.root.as_deref(), Some("/w/p"), "first workspace root");
+        assert_eq!(parsed.raw_cwd(), Some("/w/p/sub"));
+        assert_eq!(parsed.raw_root(), Some("/w/p"), "first workspace root");
         // absent workspace_roots → no root
         let bare = CursorHookFormat.parse_input(r#"{"command": "ls"}"#).unwrap();
-        assert_eq!(bare.root, None);
+        assert_eq!(bare.raw_root(), None);
     }
 
     #[test]

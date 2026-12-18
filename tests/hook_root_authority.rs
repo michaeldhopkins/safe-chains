@@ -262,6 +262,47 @@ fn explicit_root_refuses_missing_unreadable_dotdir_and_outside_cwds_even_for_rea
     assert!(failures.is_empty(), "explicit --root failed closed check:\n  {}", failures.join("\n  "));
 }
 
+#[test]
+fn print_cwd_uses_single_hook_dirs_decision_for_antigravity_envelopes() {
+    let base = tempfile::tempdir().expect("tempdir");
+    let home = base.path().canonicalize().expect("canon home");
+    let ws = home.join(".purview/upkeep/p7842-print/workspace");
+    let sub = ws.join("crates/core");
+    let dot_dir = ws.join(".jj");
+    let outside = home.join("outside-dir");
+    for dir in [&sub, &dot_dir, &outside] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    let ws_str = ws.to_str().expect("utf8");
+    let sub_str = sub.to_str().expect("utf8");
+    let outside_str = outside.to_str().expect("utf8");
+    let dot_str = dot_dir.to_str().expect("utf8");
+
+    let query = |payload: &serde_json::Value| -> serde_json::Value {
+        let (stdout, stderr, code) = run_hook_with(&home, &["hook", "antigravity", "--root", ws_str, "--print-cwd"], &payload.to_string());
+        assert_eq!(code, 0, "stderr={stderr}");
+        serde_json::from_str(stdout.trim()).expect("print-cwd JSON")
+    };
+
+    let ok_edit = query(&serde_json::json!({"cwd": sub_str, "toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs"}}}));
+    assert!(ok_edit["cwd"].as_str().is_some_and(|c| c.ends_with("/crates/core")), "expected accepted cwd: {ok_edit}");
+
+    // Non-run_command tool must not accept toolCall.args.Cwd when top-level cwd is hostile or missing.
+    let hostile_edit =
+        query(&serde_json::json!({"cwd": outside_str, "toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs", "Cwd": ws_str}}}));
+    assert!(hostile_edit["cwd"].is_null(), "edit_file must ignore args.Cwd: {hostile_edit}");
+
+    for bad_payload in [
+        serde_json::json!({"toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs"}}}),
+        serde_json::json!({"workspacePaths": [ws_str], "toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs"}}}),
+        serde_json::json!({"cwd": dot_str, "toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs"}}}),
+        serde_json::json!({"cwd": ws.join("missing").to_str().expect("utf8"), "toolCall": {"name": "edit_file", "args": {"Path": "src/lib.rs"}}}),
+    ] {
+        let got = query(&bad_payload);
+        assert!(got["cwd"].is_null(), "expected null cwd for {bad_payload}: {got}");
+    }
+}
+
 fn collect_rs_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("read_dir").flatten() {
         let path = entry.path();
