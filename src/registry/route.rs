@@ -182,13 +182,7 @@ fn route_wrapper(
 
 fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -> Verdict {
     match kind {
-        DispatchKind::Policy { policy, level, shape } => {
-            if misshapen(*shape, tokens, policy) {
-                Verdict::Denied
-            } else {
-                super::policy::check_with_passthrough(tokens, policy, *level)
-            }
-        }
+        DispatchKind::Policy { policy, level, shape } => pre_flags::dispatch_policy(tokens, policy, *level, *shape),
         DispatchKind::FirstArg { patterns, level, standalone, valued, loopback_valued } => {
             dispatch_first_arg(tokens, patterns, *level, standalone, valued, loopback_valued)
         }
@@ -513,6 +507,73 @@ mod toolchain_selector_tests {
                 is_safe_command(&selected),
                 "`{selected}` disagrees with `{bare}` — the selector changed the verdict",
             );
+        }
+    }
+
+    /// rustup's `+toolchain` is only the first word, and only in front of the inert flags rustc
+    /// already allows. A second selector, a selector after a flag, or a token that is not a
+    /// toolchain name is an ordinary argument and compiles nothing here.
+    #[test]
+    fn rustc_accepts_one_leading_toolchain_before_its_inert_flags() {
+        for line in ["rustc +nightly --version", "rustc +stable -V", "rustc +1.99.1 --help", "rustc +nightly-2026-01-01 --version"] {
+            assert_eq!(crate::command_verdict(line), crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert), "{line}");
+        }
+        for line in [
+            "rustc +nightly src/main.rs", "rustc +nightly --print sysroot", "rustc +", "rustc +nightly -o out.bin",
+            "rustc +nightly +stable --version", "rustc --version +nightly", "rustc +../x", "rustc +../x --version",
+        ] {
+            assert_eq!(crate::command_verdict(line), crate::verdict::Verdict::Denied, "{line}");
+        }
+    }
+
+    fn flat_toolchain_commands() -> Vec<String> {
+        super::super::TOML_REGISTRY
+            .iter()
+            .filter(|(name, spec)| *name == &spec.name)
+            .filter(|(_, spec)| matches!(&spec.kind, super::super::types::DispatchKind::Policy { policy, .. } if policy.toolchain_selector))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    proptest::proptest! {
+        /// A leading `+name` is transparent exactly when `name` is a toolchain name: the line classifies
+        /// as it would without the selector. Anything else (`+../x`, `+`, `+-nightly`) stays a positional.
+        #[test]
+        fn a_leading_plus_token_is_stripped_exactly_when_its_body_is_a_toolchain_name(
+            body in "[A-Za-z0-9._/+-]{0,16}",
+            flag in proptest::sample::select(vec!["--version", "-V", "--help", "-h"]),
+        ) {
+            let commands = flat_toolchain_commands();
+            proptest::prop_assert!(!commands.is_empty());
+            for cmd in commands {
+                let line = format!("{cmd} +{body} {flag}");
+                let bare = format!("{cmd} {flag}");
+                let expect = if crate::envvars::is_toolchain_name(&body) {
+                    crate::command_verdict(&bare)
+                } else {
+                    crate::verdict::Verdict::Denied
+                };
+                proptest::prop_assert_eq!(crate::command_verdict(&line), expect, "{}", line);
+            }
+        }
+
+        /// One selector, and only in front. The rest of the line keeps the verdict it has with no selector.
+        #[test]
+        fn a_leading_toolchain_selector_does_not_change_the_line_and_a_second_one_is_kept(
+            name in "[A-Za-z0-9][A-Za-z0-9._-]{0,12}",
+            rest in proptest::sample::select(vec!["--version", "--help", "-V", "-h", "--version --help", "src/main.rs", "--print sysroot", "-o out.bin", ""]),
+        ) {
+            let commands = flat_toolchain_commands();
+            proptest::prop_assert!(!commands.is_empty());
+            for cmd in &commands {
+                let bare = if rest.is_empty() { cmd.clone() } else { format!("{cmd} {rest}") };
+                let selected = if rest.is_empty() { format!("{cmd} +{name}") } else { format!("{cmd} +{name} {rest}") };
+                proptest::prop_assert_eq!(crate::command_verdict(&selected), crate::command_verdict(&bare), "{} vs {}", selected, bare);
+                let doubled = format!("{cmd} +{name} +stable --version");
+                proptest::prop_assert_eq!(crate::command_verdict(&doubled), crate::verdict::Verdict::Denied, "{}", doubled);
+                let trailing = format!("{cmd} --version +{name}");
+                proptest::prop_assert_eq!(crate::command_verdict(&trailing), crate::verdict::Verdict::Denied, "{}", trailing);
+            }
         }
     }
 }

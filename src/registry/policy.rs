@@ -13,6 +13,9 @@ pub struct OwnedPolicy {
     pub min_positional: Option<usize>,
     pub tolerance: FlagTolerance,
     pub passthrough: Option<Box<PassthroughSpec>>,
+    /// One leading rustup `+toolchain`, stripped before this flag policy. The name test is
+    /// `pre_flags::is_toolchain_selector`, the same one a branching command's wrapper uses.
+    pub toolchain_selector: bool,
 }
 
 impl OwnedPolicy {
@@ -25,6 +28,7 @@ impl OwnedPolicy {
             min_positional: None,
             tolerance: FlagTolerance { unknown: UnknownTolerance::Both, ..FlagTolerance::strict() },
             passthrough: None,
+            toolchain_selector: false,
         }
     }
 
@@ -37,6 +41,7 @@ impl OwnedPolicy {
             min_positional: None,
             tolerance: FlagTolerance::default(),
             passthrough: None,
+            toolchain_selector: false,
         }
     }
 }
@@ -322,6 +327,7 @@ mod tests {
             min_positional: None,
             tolerance: FlagTolerance::strict(),
             passthrough: None,
+            toolchain_selector: false,
         }
     }
 
@@ -550,6 +556,7 @@ mod flag_given_tests {
             min_positional,
             tolerance: FlagTolerance::strict(),
             passthrough: None,
+            toolchain_selector: false,
         }
     }
 
@@ -707,6 +714,7 @@ mod passthrough_tests {
             min_positional: None,
             tolerance: FlagTolerance::strict(),
             passthrough: None,
+            toolchain_selector: false,
         };
         let mut outer = inner(&["--all", "--check", "-q"], &["-p"]);
         outer.bare = true;

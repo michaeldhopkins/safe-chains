@@ -13650,6 +13650,13 @@ Aliases: `grmdir`
 
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `rustc +nightly --version`
+- `rustc +stable -V`
+- `rustc +1.99.1 --help`
+- `rustc +nightly-2026-01-01 --version`
+
 ### `rustup`
 <p class="cmd-url"><a href="https://rust-lang.github.io/rustup/">https://rust-lang.github.io/rustup/</a></p>
 

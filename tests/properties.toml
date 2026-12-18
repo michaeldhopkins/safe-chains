@@ -609,6 +609,8 @@ owed = [
   "src/registry/tests.rs::toml_strict_reject_random_flags",
   "src/registry/tests.rs::a_localizing_sub_refuses_every_hostile_host",
   "src/registry/tests.rs::an_unrecognized_local_spelling_denies",
+  "a_leading_plus_token_is_stripped_exactly_when_its_body_is_a_toolchain_name",
+  "a_leading_toolchain_selector_does_not_change_the_line_and_a_second_one_is_kept",
 ]
 "src/registry/docs.rs" = []
 "src/registry/policy.rs" = [

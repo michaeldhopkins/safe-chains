@@ -1,8 +1,29 @@
 [[command]]
 name = "rustc"
-description = "The Rust compiler. With no positional arguments, only --help and --version are exposed here, making it purely informational. Compiling source files (not exposed here) executes build scripts and proc macros, which can run arbitrary code. Rust follows a six-week release train with high predictability."
+description = "The Rust compiler. With no positional arguments, only --help and --version are exposed here, making it purely informational. Compiling source files (not exposed here) executes build scripts and proc macros, which can run arbitrary code. A leading +toolchain is rustup's proxy selector — a channel such as nightly, a version such as 1.99.1, or a dated channel such as nightly-2026-01-01 — and only chooses which installed compiler runs. Rust follows a six-week release train with high predictability."
 url = "https://doc.rust-lang.org/rustc/"
 level = "Inert"
 bare = false
 max_positional = 0
 standalone = ["--help", "--version", "-V", "-h"]
+examples_safe = [
+  "rustc +nightly --version",
+  "rustc +stable -V",
+  "rustc +1.99.1 --help",
+  "rustc +nightly-2026-01-01 --version",
+]
+examples_denied = [
+  "rustc +nightly src/main.rs",
+  "rustc +nightly --print sysroot",
+  "rustc +",
+  "rustc +nightly -o out.bin",
+  "rustc +nightly +stable --version",
+  "rustc --version +nightly",
+  "rustc +../x",
+  "rustc +../x --version",
+]
+# `rustc +nightly --version` picks WHICH rustup toolchain runs the inert flags. The selector is the
+# same one cargo strips (`toolchain_selector`): one leading `+name`, and only a toolchain name.
+# Compiling (`src/main.rs`, `-o`) stays off this entry.
+[command.wrapper]
+toolchain_selector = true

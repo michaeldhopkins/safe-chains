@@ -11,8 +11,36 @@ use crate::policy::FlagSet;
 /// be pointed at an arbitrary directory — so the shape is restricted to what a toolchain name can
 /// be. `/`, `~`, `$`, `.` and `..` are excluded by construction rather than by exclusion: only
 /// alphanumerics and `._-` are admitted, and a name must start alphanumeric so `+..` cannot form.
-fn is_toolchain_selector(s: &str) -> bool {
+pub(super) fn is_toolchain_selector(s: &str) -> bool {
     s.strip_prefix('+').is_some_and(crate::envvars::is_toolchain_name)
+}
+
+/// Drop one leading rustup selector, using the same front-of-line rule as sub routing. `None`
+/// when the first word is not a selector, so the caller keeps the original tokens.
+pub(super) fn without_leading_toolchain(tokens: &[Token]) -> Option<Vec<Token>> {
+    let start = skip_pre_flags(tokens, &[], &[], true, 1);
+    if start <= 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(1 + tokens.len() - start);
+    out.push(tokens[0].clone());
+    out.extend_from_slice(&tokens[start..]);
+    Some(out)
+}
+
+pub(super) fn dispatch_policy(
+    tokens: &[Token],
+    policy: &super::super::policy::OwnedPolicy,
+    level: crate::verdict::SafetyLevel,
+    shape: Option<crate::policy::PositionalShape>,
+) -> crate::verdict::Verdict {
+    let stripped = if policy.toolchain_selector { without_leading_toolchain(tokens) } else { None };
+    let tokens = stripped.as_deref().unwrap_or(tokens);
+    if super::super::types::misshapen(shape, tokens, policy) {
+        crate::verdict::Verdict::Denied
+    } else {
+        super::super::policy::check_with_passthrough(tokens, policy, level)
+    }
 }
 
 pub(super) fn skip_pre_flags(

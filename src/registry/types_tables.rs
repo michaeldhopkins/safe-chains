@@ -82,11 +82,40 @@ pub(in crate::registry) struct TomlWrapper {
     pub separator: Option<String>,
     #[serde(default)]
     pub bare_ok: Option<bool>,
-    /// Accept one leading rustup toolchain selector (`cargo +nightly build`). A `+name` token is
-    /// not a flag, so `standalone` cannot express it, and the name is variable, so it cannot be
-    /// enumerated. Only meaningful on a structured (sub-dispatching) command.
+    /// Accept one leading rustup toolchain selector (`cargo +nightly build`, `rustc +nightly
+    /// --version`). A `+name` token is not a flag, so `standalone` cannot express it, and the name
+    /// is variable, so it cannot be enumerated. On a branching command it is stripped before sub
+    /// routing. On a flat flag policy (no subs, and a grammar of its own) it is stripped before
+    /// that policy, so the selector never becomes a positional.
     #[serde(default)]
     pub toolchain_selector: Option<bool>,
+}
+
+impl TomlWrapper {
+    /// The wrapper exists only to name the rustup selector, with no flags or skipped words of its own.
+    pub(in crate::registry) fn only_selects_a_toolchain(&self) -> bool {
+        self.toolchain_selector.unwrap_or(false)
+            && self.standalone.is_empty()
+            && self.valued.is_empty()
+            && self.positional_skip.unwrap_or(0) == 0
+            && self.separator.is_none()
+            && !self.bare_ok.unwrap_or(false)
+    }
+}
+
+/// A flat command declares its own flag grammar, as opposed to a wrapper whose remaining words are
+/// an inner command. `bare = false` counts: that is a decision about the grammar, not a default.
+pub(in crate::registry) fn has_flat_flag_grammar(toml: &super::TomlCommand) -> bool {
+    !toml.standalone.is_empty()
+        || !toml.valued.is_empty()
+        || !toml.optional_valued.is_empty()
+        || toml.bare.is_some()
+        || toml.max_positional.is_some()
+        || toml.tolerate_unknown_short.is_some()
+        || toml.tolerate_unknown_long.is_some()
+        || toml.numeric_dash.is_some()
+        || toml.single_dash_words.is_some()
+        || !toml.reads_commands_from.is_empty()
 }
 
 #[derive(Debug, Deserialize)]

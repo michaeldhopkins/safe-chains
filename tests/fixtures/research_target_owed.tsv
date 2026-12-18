@@ -1167,7 +1167,7 @@ ruby-audit	description,examples
 rubycritic	description,examples
 ruff	description,examples,version
 rufo	description,examples,no-tolerance
-rustc	description,examples,version
+rustc	description,version
 rustup	description,version
 rvm	examples,profiled
 s2p	description,examples,no-tolerance

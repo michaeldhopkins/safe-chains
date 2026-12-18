@@ -90,6 +90,7 @@ pub(super) fn build_policy(
         min_positional: None,
         tolerance: FlagTolerance { unknown, numeric_dash: numeric_dash.unwrap_or(false), ..FlagTolerance::strict() },
         passthrough: None,
+        toolchain_selector: false,
     }
 }
 
@@ -494,6 +495,10 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
     assert_command_eval_safe_only_on_leaf(&toml)?;
     assert_eval_safe_tagged_command_has_researched_version(&toml)?;
     check_no_legacy_positional_style(&toml.name, toml.positional_style)?;
+    let flat_toolchain = toml.wrapper.as_ref().is_some_and(TomlWrapper::only_selects_a_toolchain)
+        && toml.sub.is_empty()
+        && toml.bare_flags.is_empty()
+        && has_flat_flag_grammar(&toml);
     let cat = category.to_string();
     let desc = toml.description.unwrap_or_default();
     let researched_version = toml.researched_version;
@@ -652,34 +657,36 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
                 },
             });
         }
-        return Ok(CommandSpec {
-            name: toml.name,
-            description: desc,
-            aliases: toml.aliases,
-            url: toml.url,
-            category: cat,
-            researched_version,
-            examples_safe,
-            examples_denied,
-            eval_safe,
-            eval_safe_flags: eval_safe_flags.clone(),
-            eval_safe_flag_values: eval_safe_flag_values.clone(),
-            eval_safe_required_flags: eval_safe_required_flags.clone(),
-            path_gate: toml.path_gate,
-            archetype_flags: archetype_flags.clone(),
-            behavior: behavior.clone(),
-            output,
-            writes_cwd,
-            line_checks: line_checks.clone(),
-            hooks,
-            kind: DispatchKind::Wrapper {
-                standalone: w.standalone,
-                valued: w.valued,
-                positional_skip: w.positional_skip.unwrap_or(0),
-                separator: w.separator,
-                bare_ok: w.bare_ok.unwrap_or(false),
-            },
-        });
+        if !flat_toolchain {
+            return Ok(CommandSpec {
+                name: toml.name,
+                description: desc,
+                aliases: toml.aliases,
+                url: toml.url,
+                category: cat,
+                researched_version,
+                examples_safe,
+                examples_denied,
+                eval_safe,
+                eval_safe_flags: eval_safe_flags.clone(),
+                eval_safe_flag_values: eval_safe_flag_values.clone(),
+                eval_safe_required_flags: eval_safe_required_flags.clone(),
+                path_gate: toml.path_gate,
+                archetype_flags: archetype_flags.clone(),
+                behavior: behavior.clone(),
+                output,
+                writes_cwd,
+                line_checks: line_checks.clone(),
+                hooks,
+                kind: DispatchKind::Wrapper {
+                    standalone: w.standalone,
+                    valued: w.valued,
+                    positional_skip: w.positional_skip.unwrap_or(0),
+                    separator: w.separator,
+                    bare_ok: w.bare_ok.unwrap_or(false),
+                },
+            });
+        }
     }
 
     if !toml.sub.is_empty() || !toml.bare_flags.is_empty() {
@@ -733,6 +740,13 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
         toml.tolerate_unknown_long, toml.numeric_dash,
     );
     policy.tolerance.single_dash_words = toml.single_dash_words.unwrap_or(false);
+    policy.toolchain_selector = flat_toolchain;
+    if flat_toolchain && (!toml.first_arg.is_empty() || !toml.write_flags.is_empty() || !toml.require_any.is_empty()) {
+        fail!(
+            "command '{}': toolchain_selector on a flat command applies to its flag policy and cannot combine with first_arg, write_flags or require_any",
+            toml.name
+        );
+    }
     super::policy::reads_commands_from(&mut policy.tolerance, &toml.name, &toml.reads_commands_from)?;
 
     let level = toml.level.unwrap_or(TomlLevel::Inert).into();

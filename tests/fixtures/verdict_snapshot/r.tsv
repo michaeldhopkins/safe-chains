@@ -5782,10 +5782,22 @@ run-s -h	inert
 run-s -v	inert
 run-s x	denied
 rustc	denied
+rustc +	denied
+rustc +../x	denied
+rustc +../x --version	denied
+rustc +1.99.1 --help	inert
+rustc +nightly +stable --version	denied
+rustc +nightly --print sysroot	denied
+rustc +nightly --version	inert
+rustc +nightly -o out.bin	denied
+rustc +nightly src/main.rs	denied
+rustc +nightly-2026-01-01 --version	inert
+rustc +stable -V	inert
 rustc --help	inert
 rustc --help --version	inert
 rustc --help x	denied
 rustc --version	inert
+rustc --version +nightly	denied
 rustc -V	inert
 rustc -h	inert
 rustc x	denied
