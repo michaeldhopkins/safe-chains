@@ -340,6 +340,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
 
 pub(crate) fn is_toolchain_name(name: &str) -> bool {
     !name.is_empty()
+        && !name.contains("__SAFE_CHAINS_")
         && name.starts_with(|c: char| c.is_ascii_alphanumeric())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
@@ -547,14 +548,7 @@ mod tests {
                 assert!(crate::is_safe_command(&cmd), "{cmd}");
             }
             for path in [
-                "/tmp/evil",
-                "./evil",
-                "~/evil",
-                "../evil",
-                "\"/tmp/evil\"",
-                "stable-x/../../tmp/evil",
-                "-x",
-                "\"a$(printf '../evil')\"",
+                "/tmp/evil", "./evil", "~/evil", "../evil", "\"/tmp/evil\"", "stable-x/../../tmp/evil", "-x", "\"a$(printf '../evil')\"",
                 "a$(printf '../evil')",
             ] {
                 let cmd = spelling.replace("{v}", path);
