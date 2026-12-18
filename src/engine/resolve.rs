@@ -9,7 +9,7 @@
 //! old `is_safe_write_target` boolean, v1.4 §2.2), and `capability` (the builders that
 //! stamp out each `Capability` with the facet pairing its operation warrants).
 
-use super::facet::*;
+use super::facet::{self, Capability, Cost, LocalLocus, Operation, Profile, Provenance, Scale};
 use crate::parse::{Token, has_flag};
 
 mod backup;
@@ -163,7 +163,7 @@ pub(crate) fn execute_file_verdict(path: &str) -> crate::verdict::Verdict {
         }
         return worst_seen.unwrap_or_else(|| crate::engine::bridge::project(&worst("empty executor value")));
     }
-    let cap = executes(classify_locus(path), ExecutionTrust::CallerFile, "runs code from a named file");
+    let cap = executes(classify_locus(path), facet::ExecutionTrust::CallerFile, "runs code from a named file");
     crate::engine::bridge::project(&Profile::of(vec![cap]))
 }
 
@@ -173,7 +173,7 @@ pub(crate) fn execute_file_verdict(path: &str) -> crate::verdict::Verdict {
 /// project (`cargo run --manifest-path ~/o/Cargo.toml`) resolves that path through
 /// [`execute_file_verdict`] instead. See docs/design/behavioral-taxonomy-execution-origin.md.
 pub(crate) fn execute_project_verdict() -> crate::verdict::Verdict {
-    let cap = executes(LocalLocus::Worktree, ExecutionTrust::SelfCode, "runs the current project's own code");
+    let cap = executes(LocalLocus::Worktree, facet::ExecutionTrust::SelfCode, "runs the current project's own code");
     crate::engine::bridge::project(&Profile::of(vec![cap]))
 }
 
@@ -278,9 +278,9 @@ fn resolve_command(tokens: &[Token]) -> Option<Profile> {
                 if c.operation == Operation::Destroy {
                     continue;
                 }
-                c.locus.remote = RemoteReach::None;
-                c.network.direction = NetDirection::Loopback;
-                c.network.payload = NetPayload::None;
+                c.locus.remote = facet::RemoteReach::None;
+                c.network.direction = facet::NetDirection::Loopback;
+                c.network.payload = facet::NetPayload::None;
                 c.cost = Cost::None;
                 // The archetype's prose describes the cloud call and is now half wrong; say so,
                 // or `--explain` prints "changes remote state" over a profile that reaches no
@@ -403,7 +403,7 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
     if inner.is_empty() {
         return None; // `sudo` / `sudo -v` / `sudo -l` — no command to elevate; legacy decides
     }
-    let elevated = if run_as_other { Authority::OtherUser } else { Authority::Root };
+    let elevated = if run_as_other { facet::Authority::OtherUser } else { facet::Authority::Root };
     let caps = resolve(inner)?
         .capabilities
         .into_iter()
@@ -1646,6 +1646,7 @@ fn sed_long<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::facet::{Authority, DisclosureAudience, PersistenceLevel, Reversibility, SecretLevel};
 
     fn toks(parts: &[&str]) -> Vec<Token> {
         parts.iter().map(|p| Token::from_test(p)).collect()

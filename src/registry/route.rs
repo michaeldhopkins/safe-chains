@@ -5,7 +5,7 @@ pub(super) mod delegate;
 mod pre_flags;
 mod wrapper;
 use super::policy::{check_owned, flag_given};
-use super::types::*;
+use super::types::{CommandSpec, DispatchKind, ExecutorKind, FallbackSpec, NameMatch, OwnedPolicy, SubSpec, VerbChainSpec};
 use super::{CMD_HANDLERS, SUB_HANDLERS};
 use pre_flags::skip_pre_flags;
 use wrapper::route_wrapper;

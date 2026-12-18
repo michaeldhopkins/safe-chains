@@ -6,7 +6,7 @@ use super::functions::{FuncScope, define_function};
 pub(super) use super::functions::{forget_poisoned_functions, lookup_function, poison_function};
 pub(super) use super::scope_budget::scope_budget_spent;
 use super::scope_budget::{ScopeWalk, UNCERTAIN_VALUE, rebind_uncertain};
-use super::*;
+use super::{Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, parse};
 use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 use crate::{handlers, pathctx::judging};

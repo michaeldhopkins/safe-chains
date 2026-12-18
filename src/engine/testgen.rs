@@ -4,7 +4,12 @@
 
 use proptest::prelude::*;
 
-use super::facet::*;
+use super::facet::{
+    Authority, Capability, Channel, Cost, Disclosure, DisclosureAudience, ExecSurface, Execution, ExecutionTrust, FacetTerm, Isolation,
+    LocalLocus, Locus, NetDestination, NetDirection, NetPayload, Network, Operation, Persistence, PersistenceLevel, Pinning, Principal,
+    Profile, Provenance, RemoteBinding, RemoteReach, RetrievalGranularity, Reversibility, Scale, Secret, SecretLevel, SupplyChain,
+    SupplySource, Trigger, TriggerEscape, TriggerKind,
+};
 use super::level::{Clause, Level, OrdBound};
 
 /// A uniform term of an ordinal or categorical facet.

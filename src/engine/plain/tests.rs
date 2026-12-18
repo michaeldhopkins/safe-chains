@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::facet::Capability;
 use crate::engine::level::{Clause, Level, OrdBound};
 
 /// The axis names `--explain` prints, read from `Capability::set_facets` itself, so an axis added

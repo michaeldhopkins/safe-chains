@@ -101,11 +101,24 @@ fn outside_the_mode_matches_reads_except_a_folder_code_write() {
 
 #[test]
 fn a_frame_is_popped_even_when_classification_unwinds() {
-    let _folder = enter(FolderLevel::Developer);
-    let tokens = vec![Token::from_raw("x".to_string())];
-    let caught = std::panic::catch_unwind(|| judge_leaf(&tokens, false, || panic!("boom")));
-    assert!(caught.is_err());
-    assert!(FRAMES.with(|f| f.borrow().is_empty()));
+    let empty = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = std::sync::Arc::clone(&empty);
+    let joined = std::thread::spawn(move || {
+        let _folder = enter(FolderLevel::Developer);
+        let tokens = vec![Token::from_raw("x".to_string())];
+        // Drops after `judge_leaf` unwinds, so the frame guard has already popped.
+        struct Probe(std::sync::Arc<std::sync::atomic::AtomicBool>);
+        impl Drop for Probe {
+            fn drop(&mut self) {
+                self.0.store(FRAMES.with(|f| f.borrow().is_empty()), std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        let _probe = Probe(flag);
+        judge_leaf(&tokens, false, || panic!("boom"));
+    })
+    .join();
+    assert!(joined.is_err(), "classification was expected to panic");
+    assert!(empty.load(std::sync::atomic::Ordering::Relaxed), "a frame survived the panic");
 }
 
 fn verdict_in(cwd: &str, command: &str) -> Verdict {

@@ -344,7 +344,10 @@ impl StringOrVec {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::facet::*;
+    use crate::engine::facet::{
+        Authority, Capability, DisclosureAudience, ExecutionTrust, FacetTerm, LocalLocus, NetDirection, NetPayload, Operation,
+        PersistenceLevel, Profile, RemoteBinding, RemoteReach, Reversibility, Scale, SecretLevel,
+    };
 
     fn level<'a>(levels: &'a [Level], name: &str) -> &'a Level {
         levels.iter().find(|l| l.name == name).expect("level exists")

@@ -1,7 +1,10 @@
 //! Lowering the declarative `[command.output]` and `[command.behavior]` blocks into their typed
 //! specs. A child of `build`, whose `fail!` it uses.
 
-use super::super::types::*;
+use super::super::types::{
+    BehaviorHook, BehaviorSpec, OutputLocus, OutputSpec, PathFlag, PathRole, PositionalRole, ScaleModel, TomlBehavior, TomlOutput,
+    TomlTransfer, TransferSource, TransferSpec,
+};
 
 /// Lower a `[command.behavior]` block into a typed `BehaviorSpec`. Every facet string is
 /// resolved to its enum here (via `FacetTerm::from_term`); an unknown term PANICS naming the

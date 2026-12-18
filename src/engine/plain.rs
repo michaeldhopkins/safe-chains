@@ -8,7 +8,11 @@
 //! The tests derive the vocabulary from the code (`FacetTerm::all()` per axis, and the axis names
 //! `Capability::set_facets` prints), so a new axis or term fails until it has a phrase.
 
-use super::facet::*;
+use super::facet::{
+    Authority, Channel, Cost, DisclosureAudience, ExecSurface, ExecutionTrust, FacetTerm, Isolation, LocalLocus, NetDestination,
+    NetDirection, NetPayload, Operation, PersistenceLevel, Pinning, Principal, Provenance, RemoteBinding, RemoteReach,
+    RetrievalGranularity, Reversibility, Scale, SecretLevel, SupplySource, TriggerEscape, TriggerKind,
+};
 
 /// What a command does in a place: `(operation, locus.local, phrase)`.
 pub const ACTIONS: &[(&str, &str, &str)] = &[

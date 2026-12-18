@@ -1,6 +1,6 @@
 #[path = "docs_behavior.rs"]
 mod behavior;
-use super::types::*;
+use super::types::{CommandSpec, DispatchKind, ExecutorKind, FallbackSpec, MatrixSpec, OwnedPolicy, SubSpec};
 use behavior::describe_behavior;
 
 fn matrix_policy_usage(matrices: &[MatrixSpec]) -> std::collections::HashMap<&str, usize> {

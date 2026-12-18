@@ -12,7 +12,7 @@ fn entry(outcome: Outcome, command: &str) -> Value {
 /// The mode gate is the whole of `--log`'s advantage: it must be decided before anything is built.
 #[test]
 fn a_mode_keeps_exactly_the_outcomes_it_advertises() {
-    use Outcome::*;
+    use Outcome::{Abstained, Allowed, Denied, Unparseable};
     for o in [Allowed, Denied, Abstained, Unparseable] {
         assert!(!Mode::Off.keeps(o), "Off kept {o}");
         assert!(Mode::Everything.keeps(o), "Everything dropped {o}");

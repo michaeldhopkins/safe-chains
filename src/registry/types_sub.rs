@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::*;
+use super::{DispatchKind, OutputSpec, TomlLevel, TomlOutput, TomlPassthrough};
 
 /// One `[[command.sub.flag]]`: a flag that escalates its sub's classification when present.
 #[derive(Debug, Deserialize)]

@@ -174,7 +174,10 @@ pub fn explain_profile(tokens: &[Token]) -> Option<ProfileExplanation> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::facet::*;
+    use crate::engine::facet::{
+        Authority, Capability, DisclosureAudience, LocalLocus, NetDirection, Operation, PersistenceLevel, Profile, RemoteReach,
+        Reversibility, Scale, SecretLevel,
+    };
 
     fn toks(parts: &[&str]) -> Vec<Token> {
         parts.iter().map(|p| Token::from_test(p)).collect()

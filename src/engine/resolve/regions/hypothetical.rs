@@ -68,10 +68,29 @@ mod tests {
     fn a_hypothetical_grant_is_cleared_after_a_panic() {
         let home = crate::process_home::var().unwrap_or_else(|_| "/home/tester".to_string());
         let path = format!("{home}/hypothetical-probe/notes.txt");
-        let unwound =
-            std::panic::catch_unwind(|| with_hypothetical_grant(&format!("{home}/hypothetical-probe"), true, true, || panic!("boom")));
-        assert!(unwound.is_err());
-        assert!(!write_target_verdict(&path).is_allowed(), "a panic left the grant in place");
+        assert!(!write_target_verdict(&path).is_allowed(), "the probe must start refused");
+        let path_in = path.clone();
+        let home_in = home.clone();
+        let cleared = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&cleared);
+        let joined = std::thread::spawn(move || {
+            // Drops after `with_hypothetical_grant` unwinds, so its guard has already cleared the grant.
+            struct Probe {
+                path: String,
+                flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+            }
+            impl Drop for Probe {
+                fn drop(&mut self) {
+                    let gone = !write_target_verdict(&self.path).is_allowed();
+                    self.flag.store(gone, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            let _probe = Probe { path: path_in, flag };
+            with_hypothetical_grant(&format!("{home_in}/hypothetical-probe"), true, true, || panic!("boom"));
+        })
+        .join();
+        assert!(joined.is_err());
+        assert!(cleared.load(std::sync::atomic::Ordering::Relaxed), "a panic left the grant in place");
     }
 
     #[test]

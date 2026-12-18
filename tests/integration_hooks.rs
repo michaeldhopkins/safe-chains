@@ -605,7 +605,7 @@ fn no_target_install_panics_or_clobbers_an_unreadable_config() {
         for corrupt in corruptions(&installed) {
             std::fs::write(&path, &corrupt).expect("write corrupt config");
             let before = std::fs::read(&path).expect("read back");
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| target.install(home.path())));
+            let result = std::thread::scope(|scope| scope.spawn(|| target.install(home.path())).join());
             let name = target.name();
             match result {
                 Err(_) => failures.push(format!("{name}: PANICKED on config `{corrupt}`")),

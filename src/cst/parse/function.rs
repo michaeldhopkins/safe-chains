@@ -1,6 +1,6 @@
 //! Function definitions: `name() { … }`, `name() ( … )` and `function name [()] { … }`.
 
-use super::super::*;
+use super::super::{Cmd, Pipeline, Script, Stmt};
 use super::{backtrack, blank, brace_group, eat_keyword, run, subshell, ws};
 use winnow::ModalResult;
 use winnow::combinator::opt;

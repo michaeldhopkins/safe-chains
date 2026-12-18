@@ -1,5 +1,5 @@
 use super::check::{cmd_verdict, pipeline_verdict};
-use super::*;
+use super::{Cmd, Pipeline, Script, SimpleCmd, Stmt, Word, parse};
 use crate::allowlist::Matcher;
 use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};

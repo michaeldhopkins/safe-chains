@@ -1,4 +1,4 @@
-use super::super::types::*;
+use super::super::types::{TomlCommand, TomlMatrixAction};
 
 pub(super) fn assert_flat_or_structured(toml: &TomlCommand) -> Result<(), String> {
     if toml.sub.is_empty() {

@@ -4,7 +4,7 @@ use super::budget::{self, DepthGuard};
 use super::escape::{self, dq_escape, escaped, fd_target, join_continuation, only_continuations, skip_continuation};
 use super::heredocs;
 use super::sub_close::find_sub_close;
-use super::*;
+use super::{Branch, CaseArm, Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, WriteMode};
 use function::function_def;
 use winnow::ModalResult;
 use winnow::combinator::{alt, delimited, not, opt, preceded, repeat, separated, terminated};

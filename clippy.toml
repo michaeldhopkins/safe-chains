@@ -4,3 +4,8 @@ cognitive-complexity-threshold = 30
 too-many-lines-threshold = 100
 too-many-arguments-threshold = 8
 allow-unwrap-in-tests = true
+
+disallowed-methods = [
+    { path = "std::panic::catch_unwind", reason = "a hidden panic" },
+    { path = "std::sync::PoisonError::into_inner", reason = "a poisoned lock read past" },
+]

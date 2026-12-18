@@ -10,7 +10,11 @@
 //! Nothing here parses TOML or ships a default level yet — this is the algebra and
 //! its contract. Level authoring (TOML → `Level`) and the default set arrive next.
 
-use super::facet::*;
+use super::facet::{
+    Authority, Capability, Channel, Cost, DisclosureAudience, ExecSurface, ExecutionTrust, FacetTerm, Isolation, LocalLocus,
+    NetDestination, NetDirection, NetPayload, Operation, PersistenceLevel, Pinning, Principal, Profile, Provenance, RemoteBinding,
+    RemoteReach, RetrievalGranularity, Reversibility, Scale, SecretLevel, SupplyChain, SupplySource, TriggerEscape, TriggerKind,
+};
 
 /// An ordinal bound: `min ≤ term ≤ max`, either side optional. `at_most` is a
 /// ceiling (the common risk-facet form); `at_least` a floor (trust facets like
@@ -363,6 +367,7 @@ impl Level {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::facet::Execution;
     use proptest::prelude::*;
 
     fn cap(op: Operation) -> Capability {

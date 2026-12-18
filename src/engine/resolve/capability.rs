@@ -4,7 +4,9 @@
 //! enum choices and `because` strings live here, in one place.
 
 use super::locus::{read_is_unshieldable, read_locus};
-use crate::engine::facet::*;
+use crate::engine::facet::{
+    Capability, DisclosureAudience, ExecutionTrust, LocalLocus, Operation, PersistenceLevel, Profile, Reversibility, Scale, SecretLevel,
+};
 
 /// A read capability for `path`: its read locus AND, when the path cannot be cleared by the
 /// credential shield, the `secret · reads` claim.
@@ -379,6 +381,7 @@ pub(super) fn with_operands(
 mod secret_read_tests {
     use super::*;
     use crate::engine::authoring::default_levels;
+    use crate::engine::facet::FacetTerm;
     use crate::engine::testgen::arb_capability;
     use proptest::prelude::*;
 

@@ -87,6 +87,8 @@ needless_range_loop = "deny"
 extend_with_drain = "deny"
 unwrap_used = "deny"
 dbg_macro = "deny"
+wildcard_imports = "deny"
+disallowed_methods = "deny"
 
 # For cargo-mutants only (`.cargo/mutants.toml` selects it). Every mutant reruns the whole suite, and
 # the integration tests spawn the debug binary a few hundred times; unoptimized, each spawn spends

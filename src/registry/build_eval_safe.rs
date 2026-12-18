@@ -1,6 +1,6 @@
 //! The build-time checks on `eval_safe` tags, out of `build.rs`. A child of `build`, whose `fail!` it uses.
 
-use super::super::types::*;
+use super::super::types::{TomlCommand, TomlSub};
 
 pub(super) fn assert_eval_safe_flag_values_consistent(
     parent: &str,

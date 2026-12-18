@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::policy::{FlagTolerance, UnknownTolerance};
 use crate::verdict::SafetyLevel;
 
-use super::types::*;
+use super::types::{self, CommandSpec, DispatchKind, OwnedPolicy, SubSpec, TomlCommand, TomlLevel, TomlMatrixAction, TomlSub};
 
 /// A command definition is invalid. Returns `Err` from the enclosing function instead of panicking.
 ///
@@ -42,10 +42,8 @@ mod sub;
 #[path = "build_validate.rs"]
 mod validate;
 pub(crate) use archetype_flags::ArchetypeFlags;
-use eval_safe::*;
 use lower::{lower_behavior, lower_output};
 use sub::build_subs;
-use validate::*;
 
 /// `optional_valued` compiles down to membership in BOTH other lists, and that is the whole
 /// mechanism — the walk needs no third state.
@@ -97,30 +95,30 @@ pub(super) fn build_policy(
     }
 }
 
-fn build_matrix(toml: TomlMatrix) -> MatrixSpec {
+fn build_matrix(toml: types::TomlMatrix) -> types::MatrixSpec {
     let actions = toml
         .actions
         .into_iter()
         .map(|(name, action)| {
             let built = match action {
-                TomlMatrixAction::Policy(policy_key) => MatrixAction { policy_key, guard: None, guard_short: None },
-                TomlMatrixAction::Detailed(d) => MatrixAction { policy_key: d.policy, guard: d.guard, guard_short: d.guard_short },
+                TomlMatrixAction::Policy(policy_key) => types::MatrixAction { policy_key, guard: None, guard_short: None },
+                TomlMatrixAction::Detailed(d) => types::MatrixAction { policy_key: d.policy, guard: d.guard, guard_short: d.guard_short },
             };
             (name, built)
         })
         .collect();
-    MatrixSpec { parents: toml.parents, level: toml.level.into(), actions }
+    types::MatrixSpec { parents: toml.parents, level: toml.level.into(), actions }
 }
 
-fn build_handler_policy(toml: TomlHandlerPolicy) -> OwnedPolicy {
+fn build_handler_policy(toml: types::TomlHandlerPolicy) -> OwnedPolicy {
     build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
     )
 }
 
-fn build_verb_chain(toml: TomlVerbChain) -> VerbChainSpec {
-    VerbChainSpec {
+fn build_verb_chain(toml: types::TomlVerbChain) -> types::VerbChainSpec {
+    types::VerbChainSpec {
         level: toml.level.unwrap_or(TomlLevel::Inert).into(),
         separator: toml.separator.unwrap_or_else(|| "then".to_string()),
         main_standalone: toml.main_standalone,
@@ -130,7 +128,7 @@ fn build_verb_chain(toml: TomlVerbChain) -> VerbChainSpec {
     }
 }
 
-fn build_fallback(parent: &str, toml: TomlFallback) -> Result<FallbackSpec, String> {
+fn build_fallback(parent: &str, toml: types::TomlFallback) -> Result<types::FallbackSpec, String> {
     let policy = build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
@@ -139,12 +137,12 @@ fn build_fallback(parent: &str, toml: TomlFallback) -> Result<FallbackSpec, Stri
     let positional_shape = crate::policy::PositionalShape::from_toml(toml.positional_shape.as_deref(), &format!("{parent} fallback"))?;
     let executor = match toml.executor.as_deref() {
         None => None,
-        Some(name) => match ExecutorKind::from_name(name) {
+        Some(name) => match types::ExecutorKind::from_name(name) {
             Some(kind) => Some(kind),
             None => fail!("{parent}: unknown fallback executor `{name}` (known: file, project)"),
         },
     };
-    Ok(FallbackSpec {
+    Ok(types::FallbackSpec {
         policy,
         level,
         positional_shape,
@@ -268,7 +266,7 @@ pub(super) fn build_sub_kind_unchecked(
         });
     }
     if let Some(sep) = toml.delegate_after {
-        return Ok(DispatchKind::DelegateAfterSeparator(DelegateAfter::new(sep, toml.standalone, toml.valued)));
+        return Ok(DispatchKind::DelegateAfterSeparator(types::DelegateAfter::new(sep, toml.standalone, toml.valued)));
     }
     if let Some(skip) = toml.delegate_skip {
         let shape = crate::policy::PositionalShape::from_toml(
@@ -320,7 +318,7 @@ fn build_policy_sub_kind(
     toml: TomlSub,
     handler_policies: &std::collections::HashMap<String, OwnedPolicy>,
 ) -> Result<DispatchKind, String> {
-    let shape = sub_shape(parent, &toml)?;
+    let shape = types::sub_shape(parent, &toml)?;
     let mut policy = if let Some(key) = &toml.policy {
         if !toml.standalone.is_empty() || !toml.valued.is_empty() {
             fail!(
@@ -351,7 +349,7 @@ fn build_policy_sub_kind(
     policy.passthrough = toml.passthrough.map(super::policy::build_passthrough);
     let level: SafetyLevel = toml.level.unwrap_or(TomlLevel::Inert).into();
     if let Some(name) = toml.executor.as_deref() {
-        let Some(kind) = ExecutorKind::from_name(name) else {
+        let Some(kind) = types::ExecutorKind::from_name(name) else {
             fail!("command '{parent}' sub `{}`: unknown executor `{name}` (known: file, project)", toml.name)
         };
         return Ok(DispatchKind::Executor {
@@ -390,18 +388,18 @@ fn build_policy_sub_kind(
 
 #[allow(clippy::too_many_lines)]
 pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<CommandSpec, String> {
-    assert_flat_or_structured(&toml)?;
-    assert_fallback_requires_handler(&toml)?;
-    assert_matrix_policy_keys_exist(&toml)?;
+    validate::assert_flat_or_structured(&toml)?;
+    validate::assert_fallback_requires_handler(&toml)?;
+    validate::assert_matrix_policy_keys_exist(&toml)?;
     assert_no_candidate_shadowed_by_glob(&toml.name, &toml.sub, &toml.first_arg)?;
-    assert_matrix_no_duplicate_parent_action(&toml)?;
-    assert_command_eval_safe_only_on_leaf(&toml)?;
-    assert_eval_safe_tagged_command_has_researched_version(&toml)?;
+    validate::assert_matrix_no_duplicate_parent_action(&toml)?;
+    eval_safe::assert_command_eval_safe_only_on_leaf(&toml)?;
+    eval_safe::assert_eval_safe_tagged_command_has_researched_version(&toml)?;
     check_no_legacy_positional_style(&toml.name, toml.positional_style)?;
-    let flat_toolchain = toml.wrapper.as_ref().is_some_and(TomlWrapper::only_selects_a_toolchain)
+    let flat_toolchain = toml.wrapper.as_ref().is_some_and(types::TomlWrapper::only_selects_a_toolchain)
         && toml.sub.is_empty()
         && toml.bare_flags.is_empty()
-        && has_flat_flag_grammar(&toml);
+        && types::has_flat_flag_grammar(&toml);
     let cat = category.to_string();
     let desc = toml.description.unwrap_or_default();
     let researched_version = toml.researched_version;
@@ -419,14 +417,14 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
             toml.name,
         );
     }
-    assert_eval_safe_flag_values_consistent(&toml.name, "<command>", &eval_safe_flags, &eval_safe_flag_values)?;
-    assert_eval_safe_valued_flags_declared(&toml.name, "<command>", &eval_safe_flags, &toml.valued, &eval_safe_flag_values)?;
-    assert_eval_safe_required_flags_consistent(&toml.name, "<command>", &eval_safe_flags, &eval_safe_required_flags)?;
+    eval_safe::assert_eval_safe_flag_values_consistent(&toml.name, "<command>", &eval_safe_flags, &eval_safe_flag_values)?;
+    eval_safe::assert_eval_safe_valued_flags_declared(&toml.name, "<command>", &eval_safe_flags, &toml.valued, &eval_safe_flag_values)?;
+    eval_safe::assert_eval_safe_required_flags_consistent(&toml.name, "<command>", &eval_safe_flags, &eval_safe_required_flags)?;
     let behavior = lower_behavior(&toml.name, toml.behavior.as_ref())?;
     let output = lower_output(&toml.name, toml.output.as_ref())?;
     let writes_cwd = super::cwd_writes::lower(&toml.name, "<command>", toml.writes_cwd.as_deref(), &toml.output_dirs, None)?;
-    let line_checks = LineChecks::lower(&toml.name, &toml.flag_value_shapes)?;
-    let hooks = SpecHooks::lower(toml.env_assignment_positionals, toml.ghc_rts);
+    let line_checks = types::LineChecks::lower(&toml.name, &toml.flag_value_shapes)?;
+    let hooks = types::SpecHooks::lower(toml.env_assignment_positionals, toml.ghc_rts);
     let archetype_flags = archetype_flags::lower(&toml.name, toml.flag, &toml.flag_valued, &toml.valued, toml.wrapper.as_ref())?;
     if toml.deny.unwrap_or(false) {
         return Ok(CommandSpec {
@@ -766,7 +764,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
 /// the top of this module. The built-in `commands/*.toml` are compiled in and unwrap the result at
 /// their call site, so a broken definition in this repository still stops the process loudly.
 pub fn load_toml(source: &str, category: &str) -> Result<Vec<CommandSpec>, String> {
-    let file: TomlFile = match toml::from_str(source) {
+    let file: types::TomlFile = match toml::from_str(source) {
         Ok(f) => f,
         Err(e) => {
             let preview: String = source.chars().take(80).collect();

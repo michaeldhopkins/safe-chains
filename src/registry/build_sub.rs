@@ -3,7 +3,12 @@
 
 use crate::policy::UnknownTolerance;
 
-use super::*;
+use super::super::types::{LoopbackEffect, NameMatch, OwnedPolicy, SubSpec, TomlSub};
+use super::eval_safe::{
+    assert_eval_safe_flag_values_consistent, assert_eval_safe_flags_require_tag, assert_eval_safe_required_flags_consistent,
+    assert_eval_safe_valued_flags_declared, assert_sub_eval_safe_only_on_leaf,
+};
+use super::{assert_no_candidate_shadowed_by_glob, check_no_legacy_positional_style, lower_output};
 
 /// Builds one SubSpec per alias (canonical name first, then each alias).
 /// All entries share the same kind via Clone — the dispatcher doesn't care
@@ -235,6 +240,8 @@ pub(super) fn build_sub(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
     use proptest::prelude::*;
 

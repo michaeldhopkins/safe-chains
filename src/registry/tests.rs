@@ -485,17 +485,15 @@ fn flat_tolerate_unknown_long() {
 
 #[test]
 fn legacy_positional_style_is_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
-                [[command]]
-                name = "demo-legacy"
-                bare = true
-                positional_style = true
-            "#,
-        );
-    });
-    assert!(result.is_err(), "loading positional_style = true should panic with migration guidance");
+    assert_rejected(
+        r#"
+            [[command]]
+            name = "demo-legacy"
+            bare = true
+            positional_style = true
+        "#,
+        "positional_style` was removed",
+    );
 }
 
 #[test]
@@ -4504,9 +4502,8 @@ level = "Inert"
 
 #[test]
 fn sub_policy_ref_unknown_key_is_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-bad-ref"
 handler = "demo_handler"
@@ -4518,16 +4515,14 @@ bare = true
 name = "browse"
 policy = "rael"
 "#,
-        );
-    });
-    assert!(result.is_err(), "[[command.sub]] policy referencing an unknown handler_policy must panic",);
+        "which is not declared",
+    );
 }
 
 #[test]
 fn sub_policy_ref_with_inline_lists_is_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-dup-ref"
 handler = "demo_handler"
@@ -4541,9 +4536,8 @@ name = "browse"
 policy = "shared"
 standalone = ["--extra"]
 "#,
-        );
-    });
-    assert!(result.is_err(), "mixing `policy` ref with inline standalone/valued must panic",);
+        "sets both `policy",
+    );
 }
 
 #[test]
@@ -4551,9 +4545,8 @@ fn matrix_referencing_unknown_policy_is_rejected() {
     // Silent-deny would otherwise hide typos: a matrix entry whose
     // policy_key doesn't match any [command.handler_policy.*] would
     // dispatch to "policy not found → Denied," masking the typo.
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-bad-matrix"
 handler = "demo_handler"
@@ -4568,9 +4561,8 @@ level = "Inert"
 [command.matrix.actions]
 list = "rael"
 "#,
-        );
-    });
-    assert!(result.is_err(), "matrix referencing an unknown handler_policy must panic at build time",);
+        "which is not declared",
+    );
 }
 
 #[test]
@@ -4578,9 +4570,8 @@ fn matrix_with_duplicate_parent_action_is_rejected() {
     // Latent ordering footgun: if two matrices both contain the
     // same (parent, action), only the first match wins. Panicking
     // at build forces the author to consolidate.
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-dup-matrix"
 handler = "demo_handler"
@@ -4602,16 +4593,14 @@ level = "SafeWrite"
 [command.matrix.actions]
 list = "b"
 "#,
-        );
-    });
-    assert!(result.is_err(), "duplicate (parent, action) across matrices must panic at build time",);
+        "duplicate (parent, action)",
+    );
 }
 
 #[test]
 fn fallback_without_handler_is_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-orphan-fallback"
 bare = true
@@ -4620,21 +4609,14 @@ bare = true
 level = "Inert"
 bare = true
 "#,
-        );
-    });
-    assert!(
-        result.is_err(),
-        "fallback declared without a handler should panic — \
-             try_fallback_grammar is only invoked from handlers, so the \
-             block is dead config",
+        "without a handler",
     );
 }
 
 #[test]
 fn unknown_positional_shape_is_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
+    assert_rejected(
+        r#"
 [[command]]
 name = "demo-bad-shape"
 handler = "demo"
@@ -4643,9 +4625,8 @@ handler = "demo"
 level = "Inert"
 positional_shape = "not-a-real-shape"
 "#,
-        );
-    });
-    assert!(result.is_err(), "loading an unknown positional_shape should panic with diagnostic",);
+        "unknown positional_shape",
+    );
 }
 
 #[test]
@@ -4655,8 +4636,7 @@ fn a_sub_positional_shape_that_its_dispatch_would_ignore_is_rejected() {
             "[[command]]\nname = \"demo-shape-{}\"\n\n[[command.sub]]\nname = \"build\"\nstandalone = [\"-w\", \"--check\", \"--dry-run\"]\npositional_shape = \"local-path\"\n{extra}\n",
             extra.len()
         );
-        let result = std::panic::catch_unwind(|| load_one(&toml));
-        assert!(result.is_err(), "positional_shape with `{extra}` loaded, though that dispatch never reads it");
+        assert_rejected(&toml, "positional_shape applies only");
     }
 }
 
@@ -6515,45 +6495,44 @@ fn walker_denies_combined_short_cluster() {
 /// arbitrary extra fields and dropped them.
 #[test]
 fn matrix_unknown_field_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
-                [[command]]
-                name = "demo"
-                handler = "php"
-                researched_version = "v1.0"
-                [[command.matrix]]
-                parents = ["a"]
-                level = "Inert"
-                eval_safe = true
-                actions.foo = "p1"
-                [command.handler_policy.p1]
-                standalone = ["--x"]
-            "#,
-        );
-    });
-    assert!(result.is_err(), "matrix block with eval_safe should panic at parse time");
+    assert_rejected(
+        r#"
+            [[command]]
+            name = "demo"
+            handler = "php"
+            researched_version = "v1.0"
+            [[command.matrix]]
+            parents = ["a"]
+            level = "Inert"
+            eval_safe = true
+            actions.foo = "p1"
+            [command.handler_policy.p1]
+            standalone = ["--x"]
+        "#,
+        "unknown field",
+    );
 }
 
+// `TomlMatrixAction` is `#[serde(untagged)]`. An unknown field on the detailed
+// table fails both variants, and serde surfaces that as "did not match any
+// variant" instead of the inner `deny_unknown_fields` "unknown field" error.
 #[test]
 fn matrix_action_detailed_unknown_field_rejected() {
-    let result = std::panic::catch_unwind(|| {
-        load_one(
-            r#"
-                [[command]]
-                name = "demo"
-                handler = "php"
-                researched_version = "v1.0"
-                [[command.matrix]]
-                parents = ["a"]
-                level = "Inert"
-                actions.foo = { policy = "p1", eval_safe = true }
-                [command.handler_policy.p1]
-                standalone = ["--x"]
-            "#,
-        );
-    });
-    assert!(result.is_err(), "matrix action with eval_safe should panic at parse time");
+    assert_rejected(
+        r#"
+            [[command]]
+            name = "demo"
+            handler = "php"
+            researched_version = "v1.0"
+            [[command.matrix]]
+            parents = ["a"]
+            level = "Inert"
+            actions.foo = { policy = "p1", eval_safe = true }
+            [command.handler_policy.p1]
+            standalone = ["--x"]
+        "#,
+        "did not match any variant of untagged enum TomlMatrixAction",
+    );
 }
 
 /// Conservation law for the legacy path-gate: a command exposing a flag whose NAME is

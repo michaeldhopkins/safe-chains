@@ -280,16 +280,12 @@ fn finishes_within(input: &str, budget: std::time::Duration) -> bool {
     let owned = input.to_string();
     let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
     std::thread::spawn(move || {
-        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _ = command_verdict(&owned);
-            // Same budget for the EXPLAIN path. It walks the CST a second time and renders it, so
-            // a super-linear blow-up there hangs the hook just as one in the classifier would —
-            // and nothing else in the suite times it.
-            let _ = crate::cst::explain(&owned).render();
-        }));
-        if done.is_ok() {
-            let _ = tx.send(());
-        }
+        let _ = command_verdict(&owned);
+        // Same budget for the EXPLAIN path. It walks the CST a second time and renders it, so
+        // a super-linear blow-up there hangs the hook just as one in the classifier would —
+        // and nothing else in the suite times it.
+        let _ = crate::cst::explain(&owned).render();
+        let _ = tx.send(());
     });
     rx.recv_timeout(budget).is_ok()
 }
@@ -298,15 +294,10 @@ fn parsed_bytes_when_finished(input: &str, hang_backstop: std::time::Duration) -
     let owned = input.to_string();
     let (tx, rx) = std::sync::mpsc::sync_channel::<u64>(1);
     std::thread::spawn(move || {
-        let counted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let before = crate::cst::budget::parsed_bytes();
-            let _ = command_verdict(&owned);
-            let _ = crate::cst::explain(&owned).render();
-            crate::cst::budget::parsed_bytes() - before
-        }));
-        if let Ok(parsed) = counted {
-            let _ = tx.send(parsed);
-        }
+        let before = crate::cst::budget::parsed_bytes();
+        let _ = command_verdict(&owned);
+        let _ = crate::cst::explain(&owned).render();
+        let _ = tx.send(crate::cst::budget::parsed_bytes() - before);
     });
     rx.recv_timeout(hang_backstop).ok()
 }
@@ -2218,7 +2209,10 @@ fn absolute_and_relative_in_root_paths_classify_identically() {
 /// without a remedy either.
 #[test]
 fn every_actionable_reach_reason_names_a_remedy() {
-    use crate::ReachReason::{self, *};
+    use crate::ReachReason::{
+        self, Credential, ForeignTemp, FrozenSystemIntegrity, FrozenTrustFile, FrozenTrustRoot, OtherUsersHome, OutsideWorkspace,
+        RawDevice, RepositoryFolder, RepositorySnapshot, Unconfined,
+    };
 
     /// The shape of remedy a reason owes the user.
     #[derive(PartialEq)]
@@ -2292,7 +2286,7 @@ fn every_actionable_reach_reason_names_a_remedy() {
 /// rather than grepping the source, so it covers the strings as they are actually RENDERED.
 #[test]
 fn shipped_copy_uses_sentences_not_dashes() {
-    use crate::ReachReason::*;
+    use crate::ReachReason::{Credential, ForeignTemp, FrozenSystemIntegrity, FrozenTrustFile, OutsideWorkspace, Unconfined};
     let mut rendered: Vec<String> = Vec::new();
     for reason in [Credential, FrozenTrustFile, FrozenSystemIntegrity, ForeignTemp, Unconfined, OutsideWorkspace] {
         rendered.push(reason.message("~/.ssh/id_rsa"));
