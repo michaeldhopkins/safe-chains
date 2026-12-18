@@ -1,19 +1,19 @@
 //! Antigravity CLI (`agy`) — Google's successor to the retired Gemini CLI. Hooks are configured
 //! via a `hooks.json` in the customization root (`~/.gemini/config/` globally, `.agents/` per
-//! project). The `run_command` PreToolUse hook decision set is `allow` / `deny` / `ask` /
-//! `force_ask`. Verified LIVE against v1.1.2 CLI on 2026-07-13 (see HARNESS-BEHAVIORS.md):
-//!   - `deny` → hard block, our reason shown to the model. WORKS.
-//!   - `force_ask` → forces a human prompt, *ignoring* agy's Always-Allow cache. WORKS.
-//!   - `allow` → does NOT suppress agy's own `request-review` confirmation in the CLI; the user is
-//!     still prompted. So there is no effective *grant* on agy 1.1.2. We still emit `allow` for a
-//!     safe command: it is semantically correct, harmless (agy prompts anyway by default), and
-//!     future-proof if a later build honors it.
+//! project). The `run_command` PreToolUse hook decision set is `allow` / `auto_approve` / `deny` /
+//! `ask` / `force_ask` / `deny_unless_prior_grant`. Verified LIVE against v1.6.0 CLI on 2026-12-18
+//! (see HARNESS-BEHAVIORS.md):
+//!   - `auto_approve` → grants the command when default policy would prompt (including
+//!     `BypassSandbox: true`), while honoring explicit user `deny`/`ask` rules, `strict`, admin
+//!     policies, and subsequent hooks. WORKS.
+//!   - `allow` → delegates to remaining hooks and default policy (still prompts under
+//!     `request-review` and `BypassSandbox: true`).
+//!   - `deny` → hard block, our reason shown to the model (even under `always-proceed`). WORKS.
+//!   - `force_ask` → forces a one-time human prompt, ignoring Always-Allow, `auto` mode, and the
+//!     sandbox (yields under `always-proceed`). WORKS.
 //!
-//! agy's default `toolPermission=request-review` prompts for `run_command` on silence, so it HAS
-//! human review — a gated command therefore *escalates* (force_ask) rather than hard-denies. We use
-//! `force_ask` over plain `ask` because `ask` respects the Always-Allow cache: a user who once
-//! picked "always allow commands starting with cat" would have a gated `cat /etc/hosts` auto-run.
-//! Antigravity FAILS CLOSED on a missing/malformed decision. See docs/design/harness-capability-model.md.
+//! User and workspace `PreToolUse` hooks fail open on execution errors since v1.5.25 and default
+//! an omitted `decision` to `allow` since v1.5.30. See docs/design/harness-capability-model.md.
 
 use std::path::{Path, PathBuf};
 
@@ -135,12 +135,8 @@ impl HookFormat for AntigravityHookFormat {
     }
 
     fn render_response(&self, verdict: Verdict) -> HookResponse {
-        // SAFE command → `allow`. agy 1.1.2 does not honor this to skip its own confirmation, but
-        // it's semantically correct + future-proof, and agy fails CLOSED on a missing decision, so
-        // we emit it explicitly rather than stay silent. (The flow only calls this for an allowed
-        // verdict; a non-allowed one defensively emits nothing — gated goes through `render_ask`.)
         if verdict.is_allowed() {
-            decision("allow", "safe-chains: all commands in the chain are allowlisted")
+            decision("auto_approve", "safe-chains: all commands in the chain are allowlisted")
         } else {
             HookResponse { stdout: String::new(), exit_code: 0 }
         }

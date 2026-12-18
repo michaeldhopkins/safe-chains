@@ -22,7 +22,7 @@ independently exercised.
 |----------|:------------:|--------|-----------------|
 | **Claude** | ✅ | ✅ **Docs-checked** v2.1.302 (2026-10-21); live drive 2026-07 | `claude --version` is 2.1.302. `allow` skips the prompt. Omitting the decision is the normal flow. Explicit `defer` ends the turn. See §Claude. |
 | **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-28); hooks not re-driven | The 0.172.0 source pass found the hook input schemas unchanged: the top-level `cwd` of both events is the folder the command runs in (the model-chosen `workdir`, since 0.166), and the hook process runs in the turn's folder. `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
-| **Antigravity (`agy`)** | ✅ | 📄 **Docs-checked** v1.4.3 (2026-10-21); last live drive v1.1.2 | CLI `agy --version` is 1.4.3. Not re-driven. `allow` delegates to the next hook or default policy. `auto_approve` is the documented grant. `deny`, `ask`, `force_ask`, and `deny_unless_prior_grant` are documented. See §Gemini. |
+| **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.0 (2026-12-18) | CLI `agy --version` is 1.6.0. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+) and no `toolCall.args.Cwd`. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. See §Antigravity CLI. |
 | **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
 | **Qwen** | ✅ | 📄 **Docs-checked** v0.25.3 (2026-10-21); binary not installed | English hooks doc: shell tool id is `run_shell_command`. `allow` does not skip the approval prompt. `ask` and `additionalContext` are documented. Not driven live. See §Qwen. |
 | **Droid** | ✅ | 📄 **Docs-checked** CLI v0.245.0 (2026-10-21); not installed, not driven live | `allow` can bypass the prompt; `deny` and `ask` are honored. Shell matcher is `Execute`. `additionalContext` is not listed on `PreToolUse`. See §Droid. |
@@ -34,7 +34,7 @@ independently exercised.
 **Remaining live-verification work:** Qwen is docs-checked at v0.25.3 and was not driven live (see §Qwen). Grok asks about not-yet commands and denies boundaries (v1.0.62, 2026-10-21 — see §Grok); Copilot's
 current contract is docs-checked at v1.0.101 (the v1.0.71 drive is the last live result — see §Copilot);
 Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor);
-Droid is docs-checked at CLI v0.245.0 and was not driven live (see §Droid); Gemini CLI v0.64.0 and `agy` 1.4.3 are docs-checked (the v1.1.2 drive is the last live result — see §Gemini); Claude is docs-checked at v2.1.302 (see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
+Droid is docs-checked at CLI v0.245.0 and was not driven live (see §Droid); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is docs-checked at v2.1.302 (see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
 
 ## The model we rely on
 
@@ -101,7 +101,7 @@ target looks like.
 | Qwen    | code matcher `^run_shell_command$` (regex); exact `Bash` is an alias; tool id `run_shell_command` | `{hookSpecificOutput: {...}}` | `permissionDecision` | `allow` (does not skip the prompt), **deny**, **ask** | seconds; a command value ≥ 1000 is still read as ms |
 | Droid   | `Execute` (regex or exact; optional `commandRegex` on the shell string) | `{hookSpecificOutput: {...}}` | `permissionDecision` | **allow** (can bypass the prompt), **deny**, **ask** | seconds (default 60) |
 | Gemini  | `^run_shell_command$` (`BeforeTool`) | `{decision: ...}` | `decision` | **allow** / **deny** (alias `block`). No `ask` | ms (examples use `5000`) |
-| agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve`, `deny`, `ask`, `force_ask`, `deny_unless_prior_grant` | seconds (default 30) |
+| agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve` (grant), `deny`, `ask`, `force_ask` (one-time prompt), `deny_unless_prior_grant` | seconds (default 30) |
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
 | Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; camelCase `toolArgs` is `unknown` | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`) | `timeoutSec`, seconds (default 30) |
 | Grok    | `Bash` (also matches `run_terminal_command`); config nests under `hooks` | camelCase `{toolInput: {command}, workspaceRoot, permissionMode}` | top-level `decision`, or `hookSpecificOutput.permissionDecision` when present | **ask** (not-yet, in `default`/`auto`/`plan`, exit 0); **deny** (boundary, or any other mode); `allow` declines to deny | seconds (default 5) |
@@ -348,38 +348,140 @@ Verified: codex 0.172.0 2026-11-28
 
 Verified: gemini 0.64.0 2026-10-21
 
-#### Antigravity CLI (`agy`) — docs-checked v1.4.3, 2026-10-21
+#### Antigravity CLI (`agy`) — verified live v1.6.0, 2026-12-18
 
-`agy --version` is 1.4.3. The live drive below is v1.1.2 and was not repeated. Current
-contract, CLI tab: [Hooks](https://antigravity.google/docs/hooks).
+`agy --version` is `1.6.0`. Driven live against installed `agy 1.6.0` on 2026-12-18.
+Sources: [Hooks](https://antigravity.google/docs/hooks.md),
+[Agent permissions](https://antigravity.google/docs/permissions.md),
+[Terminal sandbox](https://antigravity.google/docs/sandbox.md),
+[CLI reference](https://antigravity.google/docs/cli/reference.md),
+[Changelog](https://antigravity.google/docs/changelog.md),
+`agy changelog` (installed `1.6.0`; `api/releases.json` listed `1.5.30` on 2026-12-12 while the
+installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
 
-- **Config.** Hook names are top-level keys in `.agents/hooks.json` (project) and
-  `~/.gemini/config/hooks.json` (global). The CLI also reads hooks inside
-  `~/.gemini/antigravity-cli/settings.json` and plugin `hooks.json`. `/hooks` lists them.
-  `timeout` is seconds, default 30. Matcher `""` or `"*"` matches every tool; a name matches
-  that tool; otherwise the field is a regular expression. safe-chains uses the name
-  `safe-chains`, event `PreToolUse`, matcher `run_command`.
-- **Shell tool.** `run_command` arguments are `CommandLine`, `Cwd`, `WaitMsBeforeAsync`,
-  and optional `RunPersistent` and `RequestedTerminalID`. `manage_task` can send input to
-  a background task. The payload's `toolCall.name` is `run_command`.
-- **Input.** camelCase. Command at `toolCall.args.CommandLine`. `toolCall.args.Cwd` is the
-  command's directory. `workspacePaths` lists workspace roots. Also `conversationId`,
-  `stepIdx`, `modelName`, `transcriptPath`, `artifactDirectoryPath`.
-- **Output.** `decision` is required. `allow` lets the call proceed and delegates to the
-  next hook or the default policy. `auto_approve` approves when that policy would prompt,
-  and still honors an explicit user rule. `deny` blocks. `ask` prompts and respects
-  Always Allow. `force_ask` prompts and ignores cached permissions.
-  `deny_unless_prior_grant` denies unless an earlier grant covered the resource. `reason`
-  is the explanation. `overwrite` shallow-merges into `toolCall.args`. `permissionOverrides`
-  is a list of resource strings.
-- **What safe-chains emits.** `decision: "allow"` for a safe command and `force_ask` for a
-  gated command. It does not emit `auto_approve`. It reads `workspacePaths[0]` as the root only
-  and judges the command in `toolCall.args.Cwd`; with no `Cwd` the folder is unknown.
-- **Live drive (v1.1.2, 2026-07-13).** `deny` blocked `cat /etc/hosts` and showed the reason.
-  `force_ask` prompted. `ask` respected the Always Allow cache. `allow`, with and without
-  `permissionOverrides`, still prompted. A missing decision prompted rather than ran.
+- **Config.** Hook names are top-level keys in `.agents/hooks.json` (workspace, discovered walking
+  up from cwd to the VCS repository root), `~/.gemini/config/hooks.json` (global), and enabled
+  plugin `hooks.json`. Hooks in `~/.gemini/antigravity-cli/settings.json` are **not** loaded
+  (documented in `hooks.md` and live-verified: `--settings '{"hooks":...}'` exits 1 with
+  `Error: --settings: unknown setting "hooks"`). `/hooks` lists active hooks. Each command hook
+  runs with its working directory set to the directory containing `hooks.json` (live-verified:
+  `repo/.agents` when loaded from `repo/.agents/hooks.json`), not the agent's `cwd`. `timeout` is
+  seconds, default 30; since v1.5.14 timing out or canceling a hook kills its entire Unix process
+  group. Matcher `""` or `"*"` matches every tool; a tool name matches verbatim (retired legacy
+  names like `view_file` are not rewritten); otherwise the field is a regular expression.
+  safe-chains installs under `~/.gemini/config/hooks.json` with hook name `safe-chains`, event
+  `PreToolUse`, matcher `run_command`.
+- **Tools surface.**
+  - **Shell tool:** `run_command` (`toolCall.name == "run_command"`). Documented and captured
+    arguments are `CommandLine`, `WaitMsBeforeAsync`, `toolSummary`, plus optional `IsDaemon`,
+    `BypassSandbox`, and `NotificationTimeoutSeconds`. **`Cwd` is no longer an argument of
+    `run_command`** (absent from `hooks.md` and from every captured 1.6.0 envelope; `RunPersistent`
+    and `RequestedTerminalID` are also gone from `hooks.md`).
+  - **Second code-execution tool (`run_workflow`, added v1.5.9):** executes a Python workflow
+    script using the CLI's bundled Python runtime. Live-verified on v1.6.0: fires `PreToolUse` with
+    `toolCall.name == "run_workflow"` and `toolCall.args` (`Script` / `ScriptPath`, `Description`,
+    optional `Args`, `Cwd`, `WaitMsBeforeAsync`). safe-chains matches and parses `run_command`
+    only, so `run_workflow` is not covered by safe-chains.
+  - **Other tools firing `PreToolUse`** (`hooks.md`): `read_file`, `write_file`, `edit_file`,
+    `search_web`, `manage_task` (supports `Action: "send_input"` to a running background task),
+    `schedule`, `call_mcp_tool` / `mcp_<server>_<tool>`, `list_resources`, `read_resource`,
+    `invoke_subagent`, `define_subagent`, `send_message`, `manage_subagents`, `ask_question`,
+    `generate_image`.
+- **Input envelope (exact v1.6.0 shape).** camelCase protojson on stdin. Captured verbatim from
+  `agy 1.6.0` `PreToolUse` on `run_command`:
+  ```json
+  {
+    "artifactDirectoryPath": "<app_data_dir>/brain/<id>",
+    "conversationId": "<id>",
+    "cwd": "/path/to/repo/sub/deep",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "...",
+    "modelName": "gemini-4-hydrogen-low",
+    "rootConversationId": "<id>",
+    "stepIdx": 2,
+    "toolCall": {
+      "args": {
+        "BypassSandbox": true,
+        "CommandLine": "echo PROBE_BYPASS_SANDBOX",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "Echo probe bypass sandbox"
+      },
+      "id": "call_1445604148191428424",
+      "name": "run_command"
+    },
+    "transcriptPath": "<app_data_dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": [
+      "/path/to/repo/sub/deep",
+      "/path/to/extra"
+    ]
+  }
+  ```
+  Key envelope facts for `cwd` / root handling (P7842):
+  - Top-level `cwd` (added v1.5.4) is the agent's default working directory where `run_command`
+    runs, not the hook process's `pwd`. It is empty when a conversation has no workspace (since
+    v1.5.31 workspace-less conversations run commands and hooks in the conversation's `scratch/`
+    directory). Live-verified launching from `repo/sub/deep` with `.agents/hooks.json` at
+    `repo/.agents` and `--add-dir .../extra`: `cwd` was `.../repo/sub/deep`, `workspacePaths` was
+    `[".../repo/sub/deep", ".../extra"]`, and the hook process's `pwd` was `.../repo/.agents`.
+  - `toolCall.args` carries `CommandLine`, `WaitMsBeforeAsync`, `toolSummary`, and optional
+    `BypassSandbox`, `IsDaemon`, `NotificationTimeoutSeconds` — **never `Cwd`**.
+  - `hookEventName`, `cwd`, and `toolCall.id` were added in v1.5.4; `lastUserInput` in v1.4.7;
+    `rootConversationId` in v1.5.22. Captured `transcriptPath` ends in `transcript_full.jsonl`
+    (the docs example writes `transcript.jsonl`).
+  - No `permissionMode`, `toolPermission`, or `agentMode` field is sent in `PreToolUse` stdin.
+- **Output & failure semantics.**
+  - `decision` is optional since v1.5.30: exiting 0 with `{}` (or omitting `decision`, or empty
+    stdout) defaults to `"allow"` (delegates to remaining hooks and normal permission checks).
+  - **Fail-open on errors since v1.5.25:** user and workspace `PreToolUse` hooks in `hooks.json`
+    fail open on non-zero exit, missing binary, timeout, invalid JSON, or unrecognized `decision`
+    (the old v1.1.2 fail-closed behavior now applies only to organization-required hooks, sandbox
+    host-execution refusals, and MCP/SDK policy hooks).
+  - Decision values:
+    - `allow`: delegates to remaining hooks and the default policy; does not skip confirmation.
+    - `auto_approve`: **effective grant** — skips default policy prompts (including
+      `BypassSandbox: true` requests), while honoring explicit user `permissions.deny` and
+      `permissions.ask` rules, `toolPermission: "strict"`, organization admin-enforced review
+      (fixed v1.5.7), and subsequent `PreToolUse` hooks.
+    - `deny`: hard blocks immediately (even in `auto` mode, with `permissions.allow`, and under
+      `toolPermission: "always-proceed"`); `reason` is shown to the model.
+    - `ask`: prompts and respects Always Allow (`permissions.allow`).
+    - `force_ask`: forces a **one-time** prompt (since v1.5.23/v1.5.28, cannot save persistent
+      Always Allow rules), ignoring `permissions.allow`, `auto` mode, and the sandbox; yields under
+      `toolPermission: "always-proceed"` (full YOLO).
+    - `deny_unless_prior_grant`: denies unless a prior grant covers the resource (even under
+      `always-proceed`), allows when covered by `permissions.allow`.
+  - `reason` is the explanation; `overwrite` shallow-merges into `toolCall.args`;
+    `permissionOverrides` is a list of resource strings.
+  - **Modes:** since v1.5.7, `agentMode: "auto"` (sandboxed commands run automatically;
+    unsandboxed commands are LLM-reviewed) is the default wherever the OS terminal sandbox is
+    available, with `default` (`request-review`) elsewhere.
+- **What safe-chains emits.** `decision: "auto_approve"` for a safe command (verified grant on
+  v1.6.0) and `decision: "force_ask"` for a gated command. Currently `parse_input` still reads
+  `workspacePaths[0]` as the root and `toolCall.args.Cwd` as the command's directory (so with no
+  `Cwd` in v1.6.0 envelopes the folder stays unknown until P7842 adopts top-level `cwd`).
+- **Live drive (v1.6.0, 2026-12-18).** Driven via `agy --no-server -p --output-format json` with
+  isolated workspace `.agents/hooks.json` and `--settings`:
+  - `allow` in `request-review` (unsandboxed) and on `BypassSandbox: true` still prompted
+    (auto-denied in `-p`).
+  - `auto_approve` in `request-review` (unsandboxed) and on `BypassSandbox: true` ran without
+    prompting. Explicit `permissions.deny: ["command(echo)"]` blocked (`Matches user-configured
+    deny rule`), explicit `permissions.ask: ["command(echo)"]` prompted, `toolPermission: "strict"`
+    prompted, and a second `PreToolUse` hook returning `deny` or `force_ask` still ran and overrode
+    `auto_approve`.
+  - `deny` blocked even under `auto` mode, `permissions.allow`, and `toolPermission: "always-proceed"`,
+    returning the `reason` string to the model.
+  - `ask` with `permissions.allow: ["command(echo)"]` ran; `force_ask` with
+    `permissions.allow: ["command(echo)"]` prompted in both `request-review` and `auto` + sandbox,
+    and yielded (ran) under `toolPermission: "always-proceed"`.
+  - `deny_unless_prior_grant` denied without a grant (even under `always-proceed`) and ran with
+    `permissions.allow: ["command(echo)"]`.
+  - Empty JSON `{}`, empty stdout, invalid JSON, and exit code 1 all failed open (command ran in
+    `auto` + sandbox).
+  - End-to-end with `safe-chains hook antigravity`: safe `ls` auto-approved and ran under
+    unsandboxed `request-review`; gated `sh -c 'echo PROBE_GATED'` prompted (`force_ask`) even
+    with `permissions.allow: ["command(sh)"]` under `auto` + sandbox.
 
-Verified: agy 1.4.3 2026-10-21
+Verified: agy 1.6.0 2026-12-18
 
 ### Claude Code — docs-checked v2.1.302, 2026-10-21
 
