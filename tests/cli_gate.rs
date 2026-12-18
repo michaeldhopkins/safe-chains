@@ -20,11 +20,17 @@ mod outside_dir;
 /// The binary, pointed at an empty home. A spawn that inherits the process home reads
 /// `~/.config/safe-chains.toml` and classifies with the machine's own rules. A caller that passes
 /// its own `HOME` afterwards overrides this one.
-fn spawn() -> Command {
+fn spawn_in(home: &std::path::Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
-    cmd.env("HOME", hooks::bare_home());
+    cmd.env("HOME", home);
     cmd.env_remove("XDG_CONFIG_HOME");
     cmd
+}
+
+fn spawn() -> (tempfile::TempDir, Command) {
+    let home = hooks::canonical_tempdir();
+    let cmd = spawn_in(home.path());
+    (home, cmd)
 }
 
 /// Run the binary in claude-hook mode (bare, JSON on stdin) and return its stdout.
@@ -35,9 +41,8 @@ fn spawn() -> Command {
 /// `cwd` is likewise explicit, so a guard comparing the hook against the CLI can stand both in the
 /// same directory.
 fn hook_stdout(payload: &str, cwd: &str, home: &std::path::Path) -> String {
-    let mut child = spawn()
+    let mut child = spawn_in(home)
         .current_dir(cwd)
-        .env("HOME", home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -77,8 +82,8 @@ fn overreach_nudge_names_the_working_directory() {
 }
 
 fn exit_code(args: &[&str]) -> i32 {
-    spawn()
-        .args(args)
+    let (_home, mut cmd) = spawn();
+    cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -146,7 +151,8 @@ fn suggest_output_cannot_be_forged_by_a_directory_name() {
     let dir = tmp.path().join(hostile);
     std::fs::create_dir_all(&dir).expect("create hostile dir");
 
-    let out = spawn()
+    let (_home, mut cmd) = spawn();
+    let out = cmd
         .args(["--suggest", "frobnicate build"])
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -179,7 +185,8 @@ fn suggest_refuses_a_config_it_cannot_parse() {
     let cfg = broken.join(".safe-chains.toml");
     let original = "[[command]]\nname = \"existing\"\nthis is not valid toml <<<\n";
     std::fs::write(&cfg, original).expect("write");
-    let code = spawn()
+    let (_home, mut cmd) = spawn();
+    let code = cmd
         .args(["--suggest", "frobnicate build"])
         .current_dir(&broken)
         .stdin(Stdio::null())
@@ -201,7 +208,8 @@ fn suggest_refuses_a_config_it_cannot_parse() {
     let cfg = good.join(".safe-chains.toml");
     let original = "[[command]]\nname = \"existing\"\nmax_positional = 1\n";
     std::fs::write(&cfg, original).expect("write");
-    let out = spawn()
+    let (_home, mut cmd) = spawn();
+    let out = cmd
         .args(["--suggest", "frobnicate build"])
         .current_dir(&good)
         .stdin(Stdio::null())
@@ -229,7 +237,8 @@ fn suggest_creates_no_file_in_a_fresh_project() {
     let proj = tmp.path().join("proj");
     std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
 
-    let out = spawn()
+    let (_home, mut cmd) = spawn();
+    let out = cmd
         .args(["--suggest", "frobnicate build"])
         .current_dir(&proj)
         .stdin(Stdio::null())
@@ -262,9 +271,10 @@ fn levels_admit_strictly_more_as_they_loosen() {
 
     let cwd = std::env::current_dir().expect("cwd");
     let root = cwd.display().to_string();
+    let home = hooks::canonical_tempdir();
     for (level, expected) in STAIRCASE {
         for (command, want) in COMMANDS.iter().zip(expected) {
-            let code = spawn()
+            let code = spawn_in(home.path())
                 .args(["--cwd", &root, "--root", &root, "--level", level, command])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
@@ -342,10 +352,9 @@ fn the_cli_and_the_hook_agree_in_the_same_directory() {
 
     let (mut allowed_seen, mut refused_seen) = (false, false);
     for command in &cases {
-        let cli_allowed = spawn()
+        let cli_allowed = spawn_in(home.path())
             .arg(command)
             .current_dir(workspace)
-            .env("HOME", home.path())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

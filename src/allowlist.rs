@@ -627,15 +627,27 @@ mod tests {
 
     /// `Matcher::load` reads `~/.claude/settings.json` from this directory once Claude's config is
     /// trusted. It is the harness root, so deleting the test redirect makes the assertion compare
-    /// equal to `$HOME`.
+    /// equal to `$HOME`. The root lives in the build tree, which may itself sit inside that home.
     #[test]
     fn claude_settings_are_not_read_from_the_ambient_home() {
         let home = settings_home().expect("a settings home");
         let ambient = std::path::PathBuf::from(crate::process_home::var_os().expect("HOME"));
+        let build = crate::registry::custom::build_dir();
+        let home_canon = fs::canonicalize(&home).unwrap_or_else(|_| home.clone());
+        let ambient_canon = fs::canonicalize(&ambient).unwrap_or_else(|_| ambient.clone());
+        let build_canon = fs::canonicalize(&build).unwrap_or_else(|_| build.clone());
         assert_ne!(home, ambient, "Claude settings would be read from the ambient home");
-        if ambient.as_os_str() != "/" {
-            assert!(!home.starts_with(&ambient), "Claude settings would be read from inside the ambient home: {}", home.display());
-        }
+        assert_ne!(home_canon, ambient_canon, "Claude settings would resolve to the ambient home");
+        assert!(
+            home_canon.starts_with(&build_canon) && home_canon != build_canon,
+            "Claude settings home is outside a dedicated folder in the build tree: {}",
+            home.display()
+        );
+        assert!(
+            !home.join(".claude").join("settings.json").exists(),
+            "the default test home holds a Claude settings file: {}",
+            home.display()
+        );
     }
 
     #[test]

@@ -19,6 +19,8 @@ model a gap makes inexpressible, not by how many commands are waiting on it.
 
 `cd "$(pwd)" && echo x > out` is now refused while `echo hi > $(pwd)/out.txt` stays approved (`tests/pwd_substitution_links.rs`). Stricter, not a hole; reconcile the two spellings when that code is next touched.
 
+Two leftover static `OnceLock` `TempDir` holders in `tests/path_policy.rs` (`layout()`) and `src/path_placement_tests.rs` (`stand_in_home()`) still leak `.tmp*` directories in `$TMPDIR`.
+
 ## Three pipe-locus tests refuse when other tests' scratch projects share their TMPDIR
 
 On a 32-core Linux runner whose `TMPDIR` is a sibling of the checkout under `/work`, the full lib suite

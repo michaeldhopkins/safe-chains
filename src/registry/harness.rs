@@ -2,8 +2,10 @@
 //!
 //! Classification looks up `~/.config/safe-chains.toml` and a project `.safe-chains.toml`. Under
 //! `cfg(test)` those lookups come here, so a suite does not measure the config of whoever ran it.
-//! The default root is an empty temporary directory. A test that is about config passes its own
-//! files through [`with_user_config`] or [`with_project_config`].
+//! The default root is a directory in the build tree, created once and reused. A
+//! `tempfile::TempDir` kept in a static is never dropped, so every test process used to leave an
+//! empty `.tmp*` directory in `$TMPDIR`. A test that is about config passes its own files through
+//! [`with_user_config`] or [`with_project_config`].
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -14,10 +16,38 @@ thread_local! {
     static FORCE_EMPTY: Cell<usize> = const { Cell::new(0) };
 }
 
-static EMPTY: OnceLock<tempfile::TempDir> = OnceLock::new();
+static EMPTY: OnceLock<PathBuf> = OnceLock::new();
+
+/// The cargo target directory: `CARGO_TARGET_DIR` when the build set one, otherwise
+/// `<manifest>/target`.
+pub(crate) fn build_dir() -> PathBuf {
+    let dir = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target"),
+    };
+    if dir.is_absolute() { dir } else { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir) }
+}
 
 fn empty_root() -> PathBuf {
-    EMPTY.get_or_init(|| tempfile::tempdir().expect("empty config root")).path().to_path_buf()
+    EMPTY.get_or_init(prepare_empty_root).clone()
+}
+
+fn prepare_empty_root() -> PathBuf {
+    let path = build_dir().join("sc-harness-empty");
+    std::fs::create_dir_all(&path).expect("empty config root");
+    for stale in [path.join(".safe-chains.toml"), path.join(".config").join("safe-chains.toml"), path.join(".claude").join("settings.json")]
+    {
+        discard_stale(&stale);
+    }
+    path
+}
+
+fn discard_stale(path: &Path) {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => panic!("remove {}: {err}", path.display()),
+    }
 }
 
 /// The directory the loader treats as `$HOME` when it looks for a config file.

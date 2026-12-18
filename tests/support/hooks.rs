@@ -21,31 +21,33 @@ pub fn canonical_tempdir() -> tempfile::TempDir {
     tempfile::Builder::new().tempdir_in(base).expect("tempdir")
 }
 
-/// A bare `$HOME` shared by every `run_hook` test: no `~/.claude/settings.json`, no
-/// `~/.config/safe-chains.toml`.
-///
-/// Without it these tests inherited the ambient home and so measured the config of whoever ran the
-/// suite. A single `permissions.allow` entry covering `grep` turned three overreach guards into
-/// approvals — `grep -r x /etc` came back "allow" instead of the nudge — so they passed in CI,
-/// where HOME is bare, and failed on a developer machine.
-pub fn bare_home() -> &'static std::path::Path {
-    use std::sync::OnceLock;
-    static HOME: OnceLock<tempfile::TempDir> = OnceLock::new();
-    HOME.get_or_init(canonical_tempdir).path()
-}
-
 /// Run the binary with `args`, piping `stdin_payload` in. Returns (stdout, stderr, exit code).
 ///
 /// The process's working directory is `dir` when given: Codex runs its hooks in the turn folder,
-/// and the hook takes the workspace root from it.
-pub fn run_hook_in(args: &[&str], stdin_payload: &str, dir: Option<&std::path::Path>) -> (String, String, i32) {
+/// and the hook takes the workspace root from it. `HOME` is `home` when given, else a fresh bare
+/// temporary directory that drops when this call returns (never the ambient home, and never a
+/// static `TempDir` that leaks in `$TMPDIR`).
+pub fn run_hook_in(
+    args: &[&str],
+    stdin_payload: &str,
+    dir: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+) -> (String, String, i32) {
+    let owned;
+    let home = match home {
+        Some(home) => home,
+        None => {
+            owned = canonical_tempdir();
+            owned.path()
+        }
+    };
     let mut command = Command::new(binary());
     if let Some(dir) = dir {
         command.current_dir(dir);
     }
     let mut child = command
         .args(args)
-        .env("HOME", bare_home())
+        .env("HOME", home)
         .env_remove("XDG_CONFIG_HOME")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

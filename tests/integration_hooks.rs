@@ -135,8 +135,9 @@ fn claude_nudges_when_a_command_reaches_outside_the_workspace() {
 
 #[test]
 fn claude_explicit_subcommand_allows_safe_command() {
-    let payload = format!(r#"{{"tool_input": {{"command": "git status"}}, "cwd": "{}/projects/project"}}"#, hooks::bare_home().display());
-    let (stdout, _stderr, code) = run_hook(&["hook", "claude"], &payload);
+    let home = hooks::canonical_tempdir();
+    let payload = format!(r#"{{"tool_input": {{"command": "git status"}}, "cwd": "{}/projects/project"}}"#, home.path().display());
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "claude"], &payload, None, Some(home.path()));
     assert_eq!(code, 0);
     assert!(stdout.contains("\"permissionDecision\":\"allow\""));
 }
@@ -150,8 +151,9 @@ fn claude_invalid_json_exits_zero_silently() {
 
 #[test]
 fn claude_safewrite_carries_appropriate_reason() {
-    let payload = format!(r#"{{"tool_input": {{"command": "cargo build"}}, "cwd": "{}/projects/project"}}"#, hooks::bare_home().display());
-    let (stdout, _stderr, code) = run_hook(&[], &payload);
+    let home = hooks::canonical_tempdir();
+    let payload = format!(r#"{{"tool_input": {{"command": "cargo build"}}, "cwd": "{}/projects/project"}}"#, home.path().display());
+    let (stdout, _stderr, code) = hooks::run_hook_in(&[], &payload, None, Some(home.path()));
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).expect(&stdout);
     let reason = v.pointer("/hookSpecificOutput/permissionDecisionReason").and_then(|s| s.as_str()).unwrap_or("");
@@ -186,10 +188,11 @@ fn codex_hook_denies_gated_command() {
 
 #[test]
 fn codex_hook_handles_optional_cwd() {
-    let session = hooks::bare_home().join("projects/project");
+    let home = hooks::canonical_tempdir();
+    let session = home.path().join("projects/project");
     std::fs::create_dir_all(&session).expect("mkdir");
     let payload = format!(r#"{{"tool_input": {{"command": "git status"}}, "cwd": "{}"}}"#, session.display());
-    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "codex"], &payload, Some(&session));
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "codex"], &payload, Some(&session), Some(home.path()));
     assert_eq!(code, 0);
     assert_eq!(stdout, "");
 }
@@ -242,11 +245,12 @@ fn codex_hook_gated_non_overreach_uses_generic_reason() {
 
 #[test]
 fn antigravity_hook_safe_command_allows() {
+    let home = hooks::canonical_tempdir();
     let payload = format!(
         r#"{{"toolCall":{{"name":"run_command","args":{{"CommandLine":"git status"}}}},"workspacePaths":["{}/projects/proj"]}}"#,
-        hooks::bare_home().display()
+        home.path().display()
     );
-    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], &payload, None, Some(home.path()));
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
     assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("allow"));
@@ -305,9 +309,10 @@ fn unknown_tool_in_hook_subcommand_errors() {
 
 #[test]
 fn list_tools_includes_every_supported_target() {
+    let home = hooks::canonical_tempdir();
     let out = Command::new(binary())
         .arg("--list-tools")
-        .env("HOME", hooks::bare_home())
+        .env("HOME", home.path())
         .env_remove("XDG_CONFIG_HOME")
         .output()
         .expect("run");

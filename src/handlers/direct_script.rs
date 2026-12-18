@@ -115,27 +115,53 @@ mod tests {
         ]
     }
 
+    /// One project tree for every test in this process. It lives in the build directory: a
+    /// `TempDir` forgotten into a static is never dropped, and each process left two `.tmp*`
+    /// directories in `$TMPDIR`.
     fn project() -> PathCtx {
         static CTX: OnceLock<PathCtx> = OnceLock::new();
-        CTX.get_or_init(|| {
-            let root = tempfile::tempdir().expect("root");
-            let outside = tempfile::tempdir().expect("outside");
-            let r = root.path();
-            for dir in ["scripts", "deploy/tests", "bin", "links", "foo"] {
-                std::fs::create_dir_all(r.join(dir)).expect("dir");
-            }
-            std::fs::write(r.join("inside.sh"), "echo\n").expect("inside");
-            std::fs::write(outside.path().join("x.sh"), "echo\n").expect("outside");
-            std::os::unix::fs::symlink("../inside.sh", r.join("links/in")).expect("link in");
-            std::os::unix::fs::symlink(outside.path().join("x.sh"), r.join("links/out")).expect("link out");
-            std::os::unix::fs::symlink(outside.path().join("x.sh"), r.join("links/cat")).expect("link cat");
-            std::os::unix::fs::symlink(outside.path().join("x.sh"), r.join("links/pest")).expect("link pest");
-            let s = r.to_str().expect("utf8").to_string();
-            std::mem::forget(root);
-            std::mem::forget(outside);
-            PathCtx { cwd: Some(s.clone()), root: Some(s), ..Default::default() }
-        })
-        .clone()
+        CTX.get_or_init(load_project).clone()
+    }
+
+    fn load_project() -> PathCtx {
+        let base = crate::registry::custom::build_dir().join("sc-direct-script");
+        let root = base.join("root");
+        let outside = base.join("outside");
+        for dir in ["scripts", "deploy/tests", "bin", "links", "foo"] {
+            std::fs::create_dir_all(root.join(dir)).expect("dir");
+        }
+        std::fs::create_dir_all(&outside).expect("outside");
+        let inside = root.join("inside.sh");
+        if !inside.is_file() {
+            std::fs::write(&inside, "echo\n").expect("inside");
+        }
+        let script = outside.join("x.sh");
+        if !script.is_file() {
+            std::fs::write(&script, "echo\n").expect("outside");
+        }
+        let script = std::fs::canonicalize(&script).expect("outside script");
+        ensure_link(std::path::Path::new("../inside.sh"), &root.join("links/in"));
+        ensure_link(&script, &root.join("links/out"));
+        ensure_link(&script, &root.join("links/cat"));
+        ensure_link(&script, &root.join("links/pest"));
+        let spelled = root.to_str().expect("utf8").to_string();
+        PathCtx { cwd: Some(spelled.clone()), root: Some(spelled), ..Default::default() }
+    }
+
+    fn ensure_link(target: &std::path::Path, link: &std::path::Path) {
+        if std::fs::read_link(link).ok().as_deref() == Some(target) {
+            return;
+        }
+        match std::fs::remove_file(link) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => panic!("replace {}: {err}", link.display()),
+        }
+        match std::os::unix::fs::symlink(target, link) {
+            Ok(()) => {}
+            Err(_) if std::fs::read_link(link).ok().as_deref() == Some(target) => {}
+            Err(err) => panic!("link {}: {err}", link.display()),
+        }
     }
 
     fn unknown_folder(command: &str) -> (Verdict, Vec<crate::pathctx::folder::Note>) {
