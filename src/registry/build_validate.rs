@@ -1,0 +1,120 @@
+use super::super::types::*;
+
+pub(super) fn assert_flat_or_structured(toml: &TomlCommand) -> Result<(), String> {
+    if toml.sub.is_empty() {
+        return Ok(());
+    }
+    let set = [
+        ("standalone", !toml.standalone.is_empty()),
+        ("valued", !toml.valued.is_empty()),
+        ("max_positional", toml.max_positional.is_some()),
+        ("tolerate_unknown_short", toml.tolerate_unknown_short.is_some()),
+        ("tolerate_unknown_long", toml.tolerate_unknown_long.is_some()),
+        ("numeric_dash", toml.numeric_dash.is_some()),
+        ("single_dash_words", toml.single_dash_words.is_some()),
+        ("reads_commands_from", !toml.reads_commands_from.is_empty()),
+    ];
+    let conflicts: Vec<&str> = set.iter().filter(|(_, present)| *present).map(|(name, _)| *name).collect();
+    if !conflicts.is_empty() {
+        return Err(format!(
+            "command '{}' mixes flat-style top-level fields ({}) with [[command.sub]] blocks. \
+             When subs are present these fields are silently dropped. \
+             Either drop the subs (if the command is flat) or move global \
+             flags into a [command.wrapper] block.",
+            toml.name,
+            conflicts.join(", "),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn assert_matrix_policy_keys_exist(toml: &TomlCommand) -> Result<(), String> {
+    if toml.matrix.is_empty() {
+        return Ok(());
+    }
+    for matrix in &toml.matrix {
+        for (action_name, action) in &matrix.actions {
+            let policy_key = match action {
+                TomlMatrixAction::Policy(k) => k,
+                TomlMatrixAction::Detailed(d) => &d.policy,
+            };
+            if !toml.handler_policy.contains_key(policy_key) {
+                return Err(format!(
+                    "command '{}' matrix action `{}` references \
+                     handler_policy `{}` which is not declared. \
+                     Add a [command.handler_policy.{}] block or fix the typo.",
+                    toml.name, action_name, policy_key, policy_key,
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn assert_matrix_no_duplicate_parent_action(toml: &TomlCommand) -> Result<(), String> {
+    if toml.matrix.len() < 2 {
+        return Ok(());
+    }
+    let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+    for matrix in &toml.matrix {
+        for parent in &matrix.parents {
+            for action in matrix.actions.keys() {
+                let key = (parent.clone(), action.clone());
+                if !seen.insert(key) {
+                    return Err(format!(
+                        "command '{}' matrix has duplicate (parent, action) pair \
+                         (`{}`, `{}`). The first match would silently win — \
+                         consolidate into one matrix block or remove the duplicate.",
+                        toml.name, parent, action,
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn assert_fallback_requires_handler(toml: &TomlCommand) -> Result<(), String> {
+    if toml.fallback.is_some() && toml.handler.is_none() {
+        return Err(format!(
+            "command '{}' declares [command.fallback] without a handler. \
+             Fallback grammars are only consulted via \
+             registry::try_fallback_grammar() from a Rust handler — without \
+             handler = \"...\" the block is silently dropped. \
+             Either set handler or remove [command.fallback].",
+            toml.name,
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn mixing_flat_fields_with_subs_names_every_conflicting_field(
+            use_standalone in any::<bool>(),
+            use_valued in any::<bool>(),
+            use_max in any::<bool>(),
+        ) {
+            prop_assume!(use_standalone || use_valued || use_max);
+            let mut src = String::from("[[command]]\nname = \"tc\"\n");
+            if use_standalone {
+                src.push_str("standalone = [\"-v\"]\n");
+            }
+            if use_valued {
+                src.push_str("valued = [\"-o\"]\n");
+            }
+            if use_max {
+                src.push_str("max_positional = 1\n");
+            }
+            src.push_str("[[command.sub]]\nname = \"ls\"\n");
+            let err = crate::registry::load_toml(&src, "test").expect_err("must reject mixed flat and sub fields");
+            prop_assert_eq!(err.contains("standalone"), use_standalone);
+            prop_assert_eq!(err.contains("valued"), use_valued);
+            prop_assert_eq!(err.contains("max_positional"), use_max);
+        }
+    }
+}

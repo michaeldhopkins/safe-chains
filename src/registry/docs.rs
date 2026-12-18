@@ -1,4 +1,7 @@
+#[path = "docs_behavior.rs"]
+mod behavior;
 use super::types::*;
+use behavior::describe_behavior;
 
 fn matrix_policy_usage(matrices: &[MatrixSpec]) -> std::collections::HashMap<&str, usize> {
     let mut usage: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
@@ -68,66 +71,6 @@ fn describe_matrices(matrices: &[MatrixSpec], handler_policies: &std::collection
     Some(lines.join("\n"))
 }
 
-/// Render a `[command.behavior]` command's docs from its FACETS — a plain-language summary of
-/// what it does and its workspace scope, plus its behavior flag grammar (not the legacy fields).
-/// Allowlist-only: states the allowed scope positively ("within your workspace"), never a denial.
-fn describe_behavior(b: &crate::registry::types::BehaviorSpec) -> String {
-    use crate::engine::facet::Operation;
-    use crate::registry::types::{PositionalRole, TransferSource};
-
-    let scope = " within your workspace";
-    let summary = match (b.operation, b.positionals) {
-        (Operation::Observe, PositionalRole::None) => "Prints its arguments to stdout.".to_string(),
-        (Operation::Observe, PositionalRole::PatternThenRead) => {
-            format!("Searches its file operands for a pattern{scope}.")
-        }
-        (Operation::Observe, _) => format!("Reads its file operands to stdout{scope}."),
-        (Operation::Destroy, _) => format!("Deletes its file operands{scope}."),
-        (Operation::Create, PositionalRole::Transfer) => match b.transfer.as_ref().map(|t| t.source) {
-            Some(TransferSource::Relocate) => format!("Moves each source to the destination{scope}."),
-            _ => format!("Reads each source and writes the destination{scope}."),
-        },
-        (Operation::Create, _) => format!("Creates or updates its file operands{scope}."),
-        (Operation::Mutate, _) => format!("Edits its file operands in place{scope}."),
-        (_, _) => format!("Operates on its file operands{scope}."),
-    };
-    let mut lines = vec![summary];
-
-    if b.hook.is_some() {
-        lines.push("- Flag handling follows the command's own grammar (see examples).".to_string());
-    } else {
-        let mut standalone: Vec<String> = b.short.iter().map(|&c| format!("-{}", c as char)).collect();
-        standalone.extend(b.long.iter().cloned());
-        standalone.sort();
-        let mut valued: Vec<String> = b.valued_short.iter().map(|&c| format!("-{}", c as char)).collect();
-        valued.extend(b.valued_long.iter().cloned());
-        valued.sort();
-        if !standalone.is_empty() {
-            lines.push(format!("- Allowed standalone flags: {}", standalone.join(", ")));
-        }
-        if !valued.is_empty() {
-            lines.push(format!("- Allowed valued flags: {}", valued.join(", ")));
-        }
-    }
-
-    let mut recursive: Vec<String> = b.unbounded_flags.clone();
-    if let Some(t) = &b.transfer {
-        recursive.extend(t.recursive_flags.iter().cloned());
-    }
-    recursive.sort();
-    recursive.dedup();
-    if !recursive.is_empty() {
-        lines.push(format!("- Recurses into directory trees with: {}", recursive.join(", ")));
-    }
-    if matches!(b.positionals, PositionalRole::Read | PositionalRole::None) && b.hook.is_none() {
-        lines.push("- Bare invocation reads stdin".to_string());
-    }
-    lines.join("\n")
-}
-
-/// Render a handler command's (`DispatchKind::Custom`) docs: any doc body, its named subs (a
-/// sub whose policy is shared 2+ times renders as a reference), then bare-flag forms, the
-/// sub × action grid, and the shared flag-set definitions.
 fn describe_custom(
     doc_body: &Option<String>,
     subs: &[SubSpec],

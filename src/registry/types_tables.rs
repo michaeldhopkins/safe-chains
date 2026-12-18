@@ -6,6 +6,12 @@ use serde::Deserialize;
 use super::TomlLevel;
 use crate::verdict::Verdict;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::registry) enum ExecutorKind {
+    File,
+    Project,
+}
+
 #[derive(Debug, Deserialize)]
 pub(in crate::registry) struct TomlHandlerPolicy {
     #[serde(default)]

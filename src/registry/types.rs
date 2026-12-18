@@ -544,15 +544,6 @@ pub(super) enum DispatchKind {
     },
 }
 
-/// How a code-execution command locates its executor. `File`: the first positional is the
-/// executor path (`bash x.sh`, `python3 x.py`, `go run ./cmd`). `Project`: the current
-/// project is the executor and there is no path operand (`cargo run`, `dotnet run`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ExecutorKind {
-    File,
-    Project,
-}
-
 pub use super::policy::OwnedPolicy;
 
 #[derive(Debug, Clone)]

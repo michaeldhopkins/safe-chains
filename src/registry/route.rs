@@ -3,10 +3,12 @@ use crate::verdict::{SafetyLevel, Verdict};
 mod credential_args;
 pub(super) mod delegate;
 mod pre_flags;
+mod wrapper;
 use super::policy::{check_owned, flag_given};
 use super::types::*;
 use super::{CMD_HANDLERS, SUB_HANDLERS};
 use pre_flags::skip_pre_flags;
+use wrapper::route_wrapper;
 
 type HandlerMap = std::collections::HashMap<&'static str, super::HandlerFn>;
 
@@ -131,57 +133,6 @@ fn dispatch_branching(
         return Verdict::Allowed(glob.level);
     }
     Verdict::Denied
-}
-
-fn route_wrapper(
-    tokens: &[Token],
-    standalone: &[String],
-    valued: &[String],
-    positional_skip: usize,
-    separator: Option<&str>,
-    bare_ok: bool,
-    bare_flags: &[String],
-) -> Verdict {
-    if !bare_flags.is_empty() && tokens.len() > 1 && tokens[1..].iter().all(|t| bare_flags.iter().any(|f| t == f.as_str())) {
-        return Verdict::Allowed(SafetyLevel::Inert);
-    }
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = &tokens[i];
-        if let Some(sep) = separator
-            && t == sep
-        {
-            i += 1;
-            break;
-        }
-        if !t.starts_with('-') {
-            break;
-        }
-        if valued.iter().any(|f| t == f.as_str()) {
-            i += 2;
-            continue;
-        }
-        if valued.iter().any(|f| t.as_str().starts_with(&format!("{f}="))) {
-            i += 1;
-            continue;
-        }
-        if standalone.iter().any(|f| t == f.as_str()) {
-            i += 1;
-            continue;
-        }
-        return Verdict::Denied;
-    }
-    for _ in 0..positional_skip {
-        if i >= tokens.len() {
-            return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
-        }
-        i += 1;
-    }
-    if i >= tokens.len() {
-        return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
-    }
-    let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
-    crate::command_verdict(&inner)
 }
 
 fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -> Verdict {

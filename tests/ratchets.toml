@@ -13,10 +13,10 @@ fuzz_min_targets = 8
 "src/engine/resolve.rs" = 1634
 "src/pathgate.rs" = 504
 "src/pathgate/handlers.rs" = 484
-"src/registry/build.rs" = 929
-"src/registry/route.rs" = 457
+"src/registry/build.rs" = 833
+"src/registry/route.rs" = 412
 "src/registry/mod.rs" = 669
-"src/registry/types.rs" = 588
+"src/registry/types.rs" = 580
 
 [pinned_thresholds]
 "cognitive-complexity-threshold" = 30

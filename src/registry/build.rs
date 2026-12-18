@@ -39,10 +39,13 @@ mod eval_safe;
 mod lower;
 #[path = "build_sub.rs"]
 mod sub;
+#[path = "build_validate.rs"]
+mod validate;
 pub(crate) use archetype_flags::ArchetypeFlags;
 use eval_safe::*;
 use lower::{lower_behavior, lower_output};
 use sub::build_subs;
+use validate::*;
 
 /// `optional_valued` compiles down to membership in BOTH other lists, and that is the whole
 /// mechanism — the walk needs no third state.
@@ -383,106 +386,6 @@ fn build_policy_sub_kind(
         return Ok(DispatchKind::RequireAny { require_any: toml.require_any, policy, level, accept_bare_help: false });
     }
     Ok(DispatchKind::Policy { policy, level, shape })
-}
-
-/// Diagnostic for a configuration class that silently breaks flag dispatch:
-/// a structured command (with `[[command.sub]]` blocks) cannot also use the
-/// flat-style top-level fields. When subs are present, top-level standalone/
-/// valued/max_positional/positional_style/numeric_dash are dropped — the
-/// dispatch routes through the Branching path. The fix is to either remove
-/// the subs (if the command is meant to be flat) or move global flags into
-/// a `[command.wrapper]` block.
-fn assert_flat_or_structured(toml: &TomlCommand) -> Result<(), String> {
-    if toml.sub.is_empty() {
-        return Ok(());
-    }
-    let set = [
-        ("standalone", !toml.standalone.is_empty()),
-        ("valued", !toml.valued.is_empty()),
-        ("max_positional", toml.max_positional.is_some()),
-        ("tolerate_unknown_short", toml.tolerate_unknown_short.is_some()),
-        ("tolerate_unknown_long", toml.tolerate_unknown_long.is_some()),
-        ("numeric_dash", toml.numeric_dash.is_some()),
-        ("single_dash_words", toml.single_dash_words.is_some()),
-        ("reads_commands_from", !toml.reads_commands_from.is_empty()),
-    ];
-    let conflicts: Vec<&str> = set.iter().filter(|(_, present)| *present).map(|(name, _)| *name).collect();
-    if !conflicts.is_empty() {
-        fail!(
-            "command '{}' mixes flat-style top-level fields ({}) with [[command.sub]] blocks. \
-             When subs are present these fields are silently dropped. \
-             Either drop the subs (if the command is flat) or move global \
-             flags into a [command.wrapper] block.",
-            toml.name,
-            conflicts.join(", "),
-        );
-    }
-    Ok(())
-}
-
-fn assert_matrix_policy_keys_exist(toml: &TomlCommand) -> Result<(), String> {
-    if toml.matrix.is_empty() {
-        return Ok(());
-    }
-    for matrix in &toml.matrix {
-        for (action_name, action) in &matrix.actions {
-            let policy_key = match action {
-                TomlMatrixAction::Policy(k) => k,
-                TomlMatrixAction::Detailed(d) => &d.policy,
-            };
-            if !toml.handler_policy.contains_key(policy_key) {
-                fail!(
-                    "command '{}' matrix action `{}` references \
-                     handler_policy `{}` which is not declared. \
-                     Add a [command.handler_policy.{}] block or fix the typo.",
-                    toml.name,
-                    action_name,
-                    policy_key,
-                    policy_key,
-                );
-            }
-        }
-    }
-    Ok(())
-}
-
-fn assert_matrix_no_duplicate_parent_action(toml: &TomlCommand) -> Result<(), String> {
-    if toml.matrix.len() < 2 {
-        return Ok(());
-    }
-    let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
-    for matrix in &toml.matrix {
-        for parent in &matrix.parents {
-            for action in matrix.actions.keys() {
-                let key = (parent.clone(), action.clone());
-                if !seen.insert(key) {
-                    fail!(
-                        "command '{}' matrix has duplicate (parent, action) pair \
-                         (`{}`, `{}`). The first match would silently win — \
-                         consolidate into one matrix block or remove the duplicate.",
-                        toml.name,
-                        parent,
-                        action,
-                    );
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-fn assert_fallback_requires_handler(toml: &TomlCommand) -> Result<(), String> {
-    if toml.fallback.is_some() && toml.handler.is_none() {
-        fail!(
-            "command '{}' declares [command.fallback] without a handler. \
-             Fallback grammars are only consulted via \
-             registry::try_fallback_grammar() from a Rust handler — without \
-             handler = \"...\" the block is silently dropped. \
-             Either set handler or remove [command.fallback].",
-            toml.name,
-        );
-    }
-    Ok(())
 }
 
 #[allow(clippy::too_many_lines)]
