@@ -233,7 +233,27 @@ impl Refusal {
         }
         out
     }
+}
 
+/// Several refused segments, each already rendered by [`crate::explain_fix::fixes_for`].
+///
+/// A single refused segment does not come here. It stays on [`Refusal::render`], which is the text
+/// the one-segment hook snapshots pin.
+pub fn render_many(outcome: Outcome, fixes: &str) -> String {
+    let lead = match outcome {
+        Outcome::DidNotRun => "safe-chains did not approve this, and the command did not run.",
+        Outcome::GoesToHuman => "safe-chains did not auto-approve this, so you will be asked as usual.",
+        Outcome::Unknown => "safe-chains did not approve this. The tool that ran safe-chains decides what happens next.",
+    };
+    let mut out = format!("{lead}\n{fixes}");
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("Rewriting the command to get around the check is not the fix.");
+    out
+}
+
+impl Refusal {
     /// Said once, plainly. An agent that reads a refusal as a verdict goes looking for a spelling
     /// that passes, so the copy has to close that path rather than leave it open.
     fn not_a_rating(&self) -> &'static str {
@@ -383,6 +403,9 @@ mod tests {
         let mut texts =
             vec![no_entry(Outcome::DidNotRun).render(), no_entry(Outcome::GoesToHuman).render(), no_entry(Outcome::Unknown).render()];
         texts.push(Refusal { outcome: Outcome::GoesToHuman, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
+        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown] {
+            texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
+        }
         for text in &texts {
             for word in AVOID {
                 assert!(!text.to_lowercase().contains(word), "`{word}` appears in: {text}");
@@ -410,6 +433,7 @@ mod tests {
         for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown] {
             texts.push(no_entry(outcome).render());
             texts.push(Refusal { outcome, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
+            texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
         }
 
         // Producer 2: the `--explain` header, for one command and for a chain.

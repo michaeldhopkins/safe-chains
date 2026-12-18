@@ -293,6 +293,47 @@ impl Because {
     }
 }
 
+/// The fix lines for the refused segments of `command`, in chain order.
+///
+/// One refused segment is the fix alone, so `--explain` does not head it. Several are each headed
+/// `For \`segment\`:`, and a repeated segment is listed again: a later copy can see shell state the
+/// earlier one set.
+pub fn fixes_for(
+    command: &str,
+    explanation: &crate::cst::Explanation,
+    engine_level: Option<&'static crate::engine::level::Level>,
+) -> String {
+    let approved = |segment: &str| crate::explain_with_coverage_at_level(segment, engine_level).is_allowed();
+    let fix = |segment: &str| {
+        let by_default = engine_level.is_some() && crate::explain_with_coverage_at_level(segment, None).is_allowed();
+        fix_for(segment, &approved, by_default).render()
+    };
+    let refused = |index: usize| explanation.segments.get(index).is_some_and(|segment| !segment.verdict.is_allowed());
+    let in_scope = explanation
+        .parsed
+        .then(|| in_segment_scope(command, |index, text| refused(index).then(|| (text.to_string(), fix(text)))))
+        .flatten()
+        .filter(|found| found.len() == explanation.segments.len());
+    let fixes: Vec<(String, String)> = match in_scope {
+        Some(found) => found.into_iter().flatten().collect(),
+        None => explanation
+            .segments
+            .iter()
+            .filter(|segment| !segment.verdict.is_allowed())
+            .map(|segment| (segment.text.clone(), fix(&segment.text)))
+            .collect(),
+    };
+    let many = fixes.len() > 1;
+    let mut out = String::new();
+    for (segment, fix) in fixes {
+        if many {
+            out.push_str(&format!("For `{}`:\n", crate::sanitize_display(&segment)));
+        }
+        out.push_str(&fix);
+    }
+    out
+}
+
 fn code_list(names: &[String]) -> String {
     let shown: Vec<String> = names.iter().map(|n| format!("`{}`", sanitize_display(n))).collect();
     match shown.as_slice() {
