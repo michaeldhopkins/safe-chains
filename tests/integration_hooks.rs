@@ -510,6 +510,81 @@ fn antigravity_hook_explicit_root_allows_upkeep_workspace_and_blocks_escapes() {
     }
 }
 
+#[test]
+fn antigravity_hook_explicit_root_blocks_envelope_widening_and_guard_writes() {
+    let tmp = hooks::canonical_tempdir();
+    let home = tmp.path();
+    let ws = home.join(".purview/upkeep/foo-deps/workspace");
+    let other_proj = home.join("projects/other-repo");
+    let ssh_dir = home.join(".ssh");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::create_dir_all(&other_proj).unwrap();
+    std::fs::create_dir_all(&ssh_dir).unwrap();
+
+    let ws_str = ws.to_str().unwrap();
+    let other_proj_str = other_proj.to_str().unwrap();
+    let ssh_str = ssh_dir.to_str().unwrap();
+
+    let run = |root_arg: &str, env_ws: &str, cwd_val: &str, cmd: &str| {
+        let payload = serde_json::json!({
+            "workspacePaths": [env_ws],
+            "hookEventName": "PreToolUse",
+            "cwd": cwd_val,
+            "toolCall": { "id": "t1", "name": "run_command", "args": { "CommandLine": cmd } }
+        })
+        .to_string();
+        let mut child = Command::new(binary())
+            .args(["hook", "antigravity", "--deny-unapproved", "--level", "developer", "--root", root_arg])
+            .env("HOME", home)
+            .env("SAFE_CHAINS_NO_LOCAL", "1")
+            .env_remove("XDG_CONFIG_HOME")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.as_mut().unwrap().write_all(payload.as_bytes()).unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    // Untrusted envelope fields (cwd / workspacePaths) must not widen scope outside --root,
+    // and an invalid --root must fail closed rather than falling back to the envelope's workspacePaths.
+    for (root_arg, env_ws, cwd_val, cmd) in [
+        (ws_str, ws_str, other_proj_str, "jj commit -m update"),
+        (ws_str, other_proj_str, other_proj_str, "cargo update"),
+        (home.to_str().unwrap(), other_proj_str, other_proj_str, "jj commit -m update"),
+        (ssh_str, other_proj_str, other_proj_str, "jj commit -m update"),
+    ] {
+        let out = run(root_arg, env_ws, cwd_val, cmd);
+        assert_eq!(out.status.code(), Some(0));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            v.get("decision").and_then(|d| d.as_str()),
+            Some("deny"),
+            "envelope must not widen/override --root=`{root_arg}` env_ws=`{env_ws}` cwd=`{cwd_val}` cmd=`{cmd}`: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+
+    // In-project agent hook/customization dirs and upkeep parent state (../recheck, ../paused, ../followups.md)
+    // must be refused under --root <upkeep_workspace>.
+    for cmd in [
+        "echo '{}' > .agents/hooks.json", "echo '{}' > .AGENTS/hooks.json", "echo '{}' > .agent/hooks.json",
+        "echo '{}' > _agents/hooks.json", "echo '{}' > _agent/hooks.json", "cp foo .agents/hooks.json", "echo x > ../recheck",
+        "echo x > ../paused", "echo x > ../followups.md",
+    ] {
+        let out = run(ws_str, ws_str, ws_str, cmd);
+        assert_eq!(out.status.code(), Some(0));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            v.get("decision").and_then(|d| d.as_str()),
+            Some("deny"),
+            "expected deny for guard/state escape `{cmd}`: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
 // ---------------------------------------------------------------
 // Tooling errors
 // ---------------------------------------------------------------

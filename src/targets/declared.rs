@@ -21,7 +21,9 @@ fn explicit_cwd_in_root(cwd: &str, root: &str) -> bool {
     };
     let phys_root = crate::pathctx::physical_directory(root);
     let phys_root = phys_root.trim_end_matches('/');
-    let tail = if placed == phys_root { "" } else { placed.strip_prefix(phys_root).and_then(|s| s.strip_prefix('/')).unwrap_or("") };
+    let Some(tail) = (if placed == phys_root { Some("") } else { placed.strip_prefix(phys_root).and_then(|s| s.strip_prefix('/')) }) else {
+        return false;
+    };
     !tail.split('/').any(|part| part.starts_with('.')) && !crate::engine::resolve::regions::protection_covers(&placed)
 }
 
@@ -37,13 +39,22 @@ pub fn evaluation_dirs_with_root(
     let valid_explicit = explicit_root
         .filter(|r| crate::engine::resolve::regions::is_explicit_workspace_root(r))
         .map(str::to_string);
-    let valid_root = valid_explicit
-        .clone()
-        .or_else(|| input.root.as_deref().filter(|r| is_workspace_root(r)).map(str::to_string));
+    // An explicit --root is authoritative: never fall back to or widen from envelope fields when it is set.
+    let valid_root = if explicit_root.is_some() {
+        valid_explicit.clone()
+    } else {
+        input.root.as_deref().filter(|r| is_workspace_root(r)).map(str::to_string)
+    };
     let valid_cwd = input
         .cwd
         .as_deref()
-        .filter(|c| is_workspace_root(c) || valid_explicit.as_deref().is_some_and(|r| explicit_cwd_in_root(c, r)))
+        .filter(|c| {
+            if explicit_root.is_some() {
+                valid_explicit.as_deref().is_some_and(|r| explicit_cwd_in_root(c, r))
+            } else {
+                is_workspace_root(c)
+            }
+        })
         .map(str::to_string);
     if !format.cwd_is_the_commands() {
         let root = valid_root.or(valid_cwd).unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
@@ -54,7 +65,9 @@ pub fn evaluation_dirs_with_root(
             let root = project_root_beside(input.cwd_declared, &cwd, valid_root);
             (Some(cwd), Some(root))
         }
-        (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string())),
+        (Some(raw), None) if explicit_root.is_none() && valid_root.is_none() && is_a_plain_folder(raw) => {
+            (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string()))
+        }
         (Some(raw), None) => {
             let root = (raw == UNKNOWN_WORKDIR)
                 .then_some(valid_root)
@@ -175,5 +188,41 @@ mod tests {
         let through_text = through.to_str().expect("utf-8 project").to_string();
         let src_text = through.join("src").to_str().expect("utf-8 src").to_string();
         assert_eq!(project_root_beside(true, &src_text, Some(through_text.clone())), through_text);
+    }
+
+    #[test]
+    fn explicit_root_never_falls_back_to_or_widens_from_envelope_fields() {
+        let home = crate::process_home::var().expect("HOME");
+        let ws = format!("{home}/.purview/upkeep/test-sc-p7842/workspace");
+        let ws_sub = format!("{ws}/crates/foo");
+        let other = format!("{home}/projects/test-sc-p7842-other-repo");
+
+        use super::super::Target;
+        let fmt = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+
+        // Invalid explicit --root must fail closed to UNKNOWN_WORKDIR even if envelope names ~/projects/other-repo.
+        let input = HookInput {
+            command: "jj commit -m x".into(),
+            cwd: Some(other.clone()),
+            cwd_declared: false,
+            root: Some(other.clone()),
+            session_id: None,
+            permission_mode: None,
+        };
+        assert_eq!(evaluation_dirs_with_root(fmt, &input, Some(&home)), (Some(UNKNOWN_WORKDIR.into()), Some(UNKNOWN_WORKDIR.into())),);
+        let no_cwd = HookInput {
+            command: "jj commit -m x".into(),
+            cwd: None,
+            cwd_declared: false,
+            root: Some(other),
+            session_id: None,
+            permission_mode: None,
+        };
+        assert_eq!(evaluation_dirs_with_root(fmt, &no_cwd, Some(&home)), (Some(UNKNOWN_WORKDIR.into()), Some(UNKNOWN_WORKDIR.into())),);
+
+        // Valid explicit --root accepts subdirs inside the root and rejects envelope cwd in another ~/projects repo.
+        assert_eq!(evaluation_dirs_with_root(fmt, &input, Some(&ws)), (Some(UNKNOWN_WORKDIR.into()), Some(UNKNOWN_WORKDIR.into())),);
+        let inside = HookInput { cwd: Some(ws_sub.clone()), root: None, ..input };
+        assert_eq!(evaluation_dirs_with_root(fmt, &inside, Some(&ws)), (Some(ws_sub), Some(ws)),);
     }
 }

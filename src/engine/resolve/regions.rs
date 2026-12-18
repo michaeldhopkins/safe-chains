@@ -933,15 +933,12 @@ fn peer_kind(path: &str) -> PeerKind {
         return PeerKind::NotPeer;
     };
     let parent = &root[..root.len() - last.len() - 1]; // strip the trailing "/<last>"
-    // strictly under the parent …
-    let Some(under_parent) = path.strip_prefix(parent).filter(|r| r.starts_with('/')) else {
-        return PeerKind::NotPeer;
-    };
-    // … but NOT the workspace itself or inside it.
-    if path == root || path.strip_prefix(root).is_some_and(|r| r.starts_with('/')) {
+    // strictly under the parent, outside the workspace, and not under a hidden state dir.
+    let under_parent = path.strip_prefix(parent).is_some_and(|r| r.starts_with('/'));
+    let in_ws = path == root || path.strip_prefix(root).is_some_and(|r| r.starts_with('/'));
+    if !under_parent || in_ws || protection::dot_disqualified_rel(stripped, &home) {
         return PeerKind::NotPeer;
     }
-    let _ = under_parent;
     PeerKind::Ordinary
 }
 
@@ -1029,6 +1026,11 @@ mod tests {
 
         // No workspace context → no adjacency (fail-closed).
         assert_ne!(classify_text("~/projects/branchdiff/src/main.rs").read_locus, LocalLocus::Adjacent);
+
+        // A workspace under a hidden state dir (e.g. ~/.purview/upkeep/foo/workspace) has no adjacent peers,
+        // while ~/.worktrees/<name> keeps peer adjacency.
+        assert_ne!(ws("~/.purview/upkeep/foo-deps/workspace", "~/.purview/upkeep/foo-deps/recheck").write_locus, LocalLocus::Adjacent);
+        assert_eq!(ws("~/.worktrees/a", "~/.worktrees/b/src/lib.rs").write_locus, LocalLocus::Adjacent);
     }
 
     /// A peer project's HIDDEN files are ordinary peer content now, and the credential shield is

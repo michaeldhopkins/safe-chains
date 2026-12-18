@@ -10,6 +10,33 @@
 use super::{Matcher, REGIONS, Role, current_os};
 use crate::engine::facet::LocalLocus;
 
+const HOOKS_CONFIG_ROLE: Role = Role {
+    read_locus: LocalLocus::WorktreeTrusted,
+    write_locus: LocalLocus::WorktreeTrusted,
+    rebind_locus: LocalLocus::WorktreeTrusted,
+    reads_secret: false,
+    frozen: super::Frozen::Nothing,
+};
+
+const HOOKS_ROOTS: [(&str, bool); 4] = [(".agents", true), (".agent", true), ("_agents", false), ("_agent", false)];
+
+fn matches_hooks_config(path: &str, fold: bool) -> bool {
+    let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    parts.windows(2).any(|pair| {
+        let (dir, file) = (pair[0], pair[1]);
+        HOOKS_ROOTS.iter().any(|(root, allow_glob)| {
+            let dir_hit = if *allow_glob {
+                component_may_name(dir, root, fold)
+            } else if fold {
+                dir.eq_ignore_ascii_case(root)
+            } else {
+                dir == *root
+            };
+            dir_hit && component_may_name(file, "hooks.json", fold)
+        })
+    })
+}
+
 pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
     let fold = current_os() == "macos";
     let frozen = REGIONS
@@ -20,10 +47,15 @@ pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
             let Matcher::Segment(seg) = &n.matcher else { return false };
             path.split('/').any(|c| component_may_name(c, seg, n.fold && fold))
         });
-    match frozen {
-        Some(node) if node.role.write_locus > role.write_locus => node.role,
-        _ => role,
+    if let Some(node) = frozen
+        && node.role.write_locus > role.write_locus
+    {
+        return node.role;
     }
+    if matches_hooks_config(path, fold) && HOOKS_CONFIG_ROLE.write_locus > role.write_locus {
+        return HOOKS_CONFIG_ROLE;
+    }
+    role
 }
 
 /// The write-frozen names that apply on this system, as the region table spells them.
@@ -120,6 +152,19 @@ mod tests {
         }
         assert_eq!(classify_text("/tmp/r/.envrc").write_locus, LocalLocus::WorktreeTrusted);
         assert!(classify_text("/tmp/r/src/a.rs").write_locus < LocalLocus::Worktree);
+    }
+
+    #[test]
+    fn agy_hooks_configs_are_write_frozen_without_widening_workspace_agents_dirs() {
+        for path in [
+            ".agents/hooks.json", ".AGENTS/hooks.json", ".agent/hooks.json", "_agents/hooks.json", "_agent/hooks.json", ".a*/hooks.json",
+            ".agents/hook*.json", "/tmp/r/.agents/hooks.json",
+        ] {
+            assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "{path}");
+        }
+        for path in ["~/work/.agents/agent-1", "src/.agents/notes.txt", "target/*", "*/config"] {
+            assert_ne!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "{path}");
+        }
     }
 
     #[test]

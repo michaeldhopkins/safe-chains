@@ -94,6 +94,10 @@ fn protection_or_ancestor_covers(path: &str) -> bool {
     }
 }
 
+pub(super) fn dot_disqualified_rel(rel: &str, home: &str) -> bool {
+    has_disallowed_dot_component(&format!("{home}/{rel}"), Some(home))
+}
+
 fn has_disallowed_dot_component(path: &str, home: Option<&str>) -> bool {
     let Some(norm) = crate::pathctx::join_cwd(None, path).filter(|p| p.starts_with('/')) else {
         return true;
