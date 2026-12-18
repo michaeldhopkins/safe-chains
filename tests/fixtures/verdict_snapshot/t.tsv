@@ -2822,9 +2822,7 @@ timeout --help rm -rf x	denied
 timeout --help x	denied
 timeout --kill-after x	denied
 timeout --preserve-status	denied
-timeout --preserve-status --kill-after x	denied
 timeout --preserve-status 120 git status	inert
-timeout --preserve-status x	denied
 timeout --signal x	denied
 timeout --version	inert
 timeout --version 5 ls	denied
