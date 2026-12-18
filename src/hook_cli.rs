@@ -79,13 +79,32 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     // directory for the whole evaluation (verdict and explainer). `evaluation_dirs` owns the
     // defaults, including a harness whose reported cwd is not where the command runs.
     let (cwd, root) = targets::evaluation_dirs_with_root(format, &input, opts.root.as_deref());
-    let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx { cwd, root, session_id: input.session_id.clone() });
-    // A call whose own directory could not be read (`targets::declared_cwd`) leaves the project
-    // root as the only folder the harness named: it is kept as a hint, never as where the command runs.
-    let cwd_unplaced = input.cwd.as_deref() == Some(targets::UNKNOWN_WORKDIR);
-    match (cwd_unplaced, &input.root) {
-        (true, Some(root)) => safe_chains::pathctx::note_reported_cwd(Some(root.clone()), false),
-        _ => safe_chains::pathctx::note_reported_cwd(input.cwd.clone(), format.cwd_is_the_commands()),
+    let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx {
+        cwd: cwd.clone(),
+        root: root.clone(),
+        session_id: input.session_id.clone(),
+    });
+    if opts.root.is_some() {
+        let cwd_rejected = cwd.as_deref() == Some(targets::UNKNOWN_WORKDIR);
+        if cwd_rejected {
+            let hint = input
+                .cwd
+                .as_deref()
+                .filter(|c| *c != targets::UNKNOWN_WORKDIR)
+                .or_else(|| root.as_deref().filter(|r| *r != targets::UNKNOWN_WORKDIR))
+                .map(str::to_string);
+            safe_chains::pathctx::note_reported_cwd(hint, false);
+        } else {
+            safe_chains::pathctx::note_reported_cwd(cwd, format.cwd_is_the_commands());
+        }
+    } else {
+        // A call whose own directory could not be read (`targets::declared_cwd`) leaves the project
+        // root as the only folder the harness named: it is kept as a hint, never as where the command runs.
+        let cwd_unplaced = input.cwd.as_deref() == Some(targets::UNKNOWN_WORKDIR);
+        match (cwd_unplaced, &input.root) {
+            (true, Some(root)) => safe_chains::pathctx::note_reported_cwd(Some(root.clone()), false),
+            _ => safe_chains::pathctx::note_reported_cwd(input.cwd.clone(), format.cwd_is_the_commands()),
+        }
     }
     // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.
     let _sandboxed = opts.sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
@@ -172,6 +191,19 @@ fn emit_gated_response(
     engine_level: Option<&'static safe_chains::engine::level::Level>,
     deny_unapproved: bool,
 ) -> ! {
+    let response = gated_response(format, input, explanation, threshold, engine_level, deny_unapproved);
+    let _ = io::stdout().write_all(response.stdout.as_bytes());
+    process::exit(response.exit_code);
+}
+
+fn gated_response(
+    format: &dyn HookFormat,
+    input: &targets::HookInput,
+    explanation: &safe_chains::cst::Explanation,
+    threshold: safe_chains::SafetyLevel,
+    engine_level: Option<&'static safe_chains::engine::level::Level>,
+    deny_unapproved: bool,
+) -> targets::HookResponse {
     // GATED command. What the hook emits depends on the harness's capabilities
     // (docs/design/harness-capability-model.md):
     //  - Deny (e.g. Codex): no interactive approval, so VETO it (silence would just run it — its
@@ -189,50 +221,33 @@ fn emit_gated_response(
     let overreach_why = overreach.as_ref().map(|(path, reason)| reason.message(path));
     match gated_policy(format, &input.command, explanation, input.permission_mode.as_deref(), threshold, engine_level) {
         safe_chains::targets::GatedPolicy::Deny => {
-            // The copy follows what we EMIT, not which harness this is: here we emit deny and the
-            // harness honours it, so "the command did not run" is accurate. On the Ask arm below
-            // the same refusal must not say that. See docs/design/refusal-copy.md rule 1.
-            // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
-            // unknown command, and two trailing URLs read as boilerplate — the reader skips both.
-            // The reach cause carries its own remedy in `ReachReason::message`.
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::DidNotRun,
                 cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
             }
             .render();
-            let response = format.render_deny(&reason);
-            let _ = io::stdout().write_all(response.stdout.as_bytes());
-            process::exit(response.exit_code);
+            return format.render_deny(&reason);
         }
         safe_chains::targets::GatedPolicy::Ask => {
             if deny_unapproved {
-                process::exit(1);
+                return targets::HookResponse { stdout: String::new(), exit_code: 1 };
             }
-            // Same refusal, different EMISSION: the harness will run its own approval flow, so
-            // this must not claim the command was stopped.
-            // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
-            // unknown command, and two trailing URLs read as boilerplate — the reader skips both.
-            // The reach cause carries its own remedy in `ReachReason::message`.
             let reason = safe_chains::refusal::Refusal {
                 outcome: safe_chains::refusal::Outcome::GoesToHuman,
                 cause: refusal_cause(overreach_why.as_deref(), &input.command, engine_level),
             }
             .render();
-            let response = format.render_ask(&reason);
-            let _ = io::stdout().write_all(response.stdout.as_bytes());
-            process::exit(response.exit_code);
+            return format.render_ask(&reason);
         }
         safe_chains::targets::GatedPolicy::Defer => {
             if deny_unapproved {
-                process::exit(1);
+                return targets::HookResponse { stdout: String::new(), exit_code: 1 };
             }
         }
     }
 
     if explanation.should_surface() {
-        let response = format.render_context(&explanation.render_context());
-        let _ = io::stdout().write_all(response.stdout.as_bytes());
-        process::exit(response.exit_code);
+        return format.render_context(&explanation.render_context());
     }
 
     // The retreat's nudge: if the command wasn't auto-approved because it reaches outside the
@@ -244,12 +259,10 @@ fn emit_gated_response(
             reason.message(&path),
             safe_chains::refusal::EXPLAIN_HINT
         );
-        let response = format.render_context(&nudge);
-        let _ = io::stdout().write_all(response.stdout.as_bytes());
-        process::exit(response.exit_code);
+        return format.render_context(&nudge);
     }
 
-    process::exit(0);
+    targets::HookResponse { stdout: String::new(), exit_code: 0 }
 }
 
 /// What `format` does with this gated command. A Defer harness never splits by kind, so telling
@@ -282,5 +295,70 @@ fn refusal_cause(
             let _level = engine_level.map(safe_chains::engine::bridge::enter_eval_level);
             safe_chains::refusal::Cause::for_command(command)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use safe_chains::SafetyLevel;
+    use safe_chains::targets::{GatedPolicy, HookFormat, HookInput, HookResponse, ParseError};
+
+    use super::gated_response;
+
+    struct FixedPolicyFormat(GatedPolicy);
+
+    impl HookFormat for FixedPolicyFormat {
+        fn parse_input(&self, _stdin: &str) -> Result<HookInput, ParseError> {
+            Err(ParseError { message: "unused".into() })
+        }
+
+        fn render_response(&self, _verdict: safe_chains::Verdict) -> HookResponse {
+            HookResponse { stdout: String::new(), exit_code: 0 }
+        }
+
+        fn decision_pointer(&self) -> &'static str {
+            "/decision"
+        }
+
+        fn gated_policy(&self) -> GatedPolicy {
+            self.0
+        }
+
+        fn render_ask(&self, reason: &str) -> HookResponse {
+            HookResponse { stdout: format!("force_ask:{reason}"), exit_code: 0 }
+        }
+
+        fn render_deny(&self, reason: &str) -> HookResponse {
+            HookResponse { stdout: format!("deny:{reason}"), exit_code: 0 }
+        }
+    }
+
+    #[test]
+    fn ask_and_defer_fail_closed_with_exit_1_when_deny_unapproved_is_set() {
+        let input = HookInput {
+            command: "frobnicate --wizz".into(),
+            cwd: None,
+            cwd_declared: false,
+            root: None,
+            session_id: None,
+            permission_mode: None,
+        };
+        let explanation = safe_chains::explain_with_coverage_at_level(&input.command, None);
+
+        let ask_denied = gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        assert_eq!(ask_denied.exit_code, 1);
+        assert!(ask_denied.stdout.is_empty());
+
+        let ask_allowed = gated_response(&FixedPolicyFormat(GatedPolicy::Ask), &input, &explanation, SafetyLevel::SafeWrite, None, false);
+        assert_eq!(ask_allowed.exit_code, 0);
+        assert!(ask_allowed.stdout.starts_with("force_ask:"));
+
+        let defer_denied = gated_response(&FixedPolicyFormat(GatedPolicy::Defer), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        assert_eq!(defer_denied.exit_code, 1);
+        assert!(defer_denied.stdout.is_empty());
+
+        let deny_resp = gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, true);
+        assert_eq!(deny_resp.exit_code, 0);
+        assert!(deny_resp.stdout.starts_with("deny:"));
     }
 }

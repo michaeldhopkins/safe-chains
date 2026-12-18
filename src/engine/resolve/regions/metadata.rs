@@ -21,7 +21,7 @@ const HOOKS_CONFIG_ROLE: Role = Role {
 const HOOKS_ROOTS: [(&str, bool); 4] = [(".agents", true), (".agent", true), ("_agents", false), ("_agent", false)];
 
 fn matches_hooks_config(path: &str, fold: bool) -> bool {
-    let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
     parts.windows(2).any(|pair| {
         let (dir, file) = (pair[0], pair[1]);
         HOOKS_ROOTS.iter().any(|(root, allow_glob)| {
@@ -29,6 +29,7 @@ fn matches_hooks_config(path: &str, fold: bool) -> bool {
                 component_may_name(dir, root, fold)
             } else if fold {
                 dir.eq_ignore_ascii_case(root)
+                    || super::unicode_spelling::wildcard_component(dir).is_some_and(|pat| glob_may_match(&pat, root))
             } else {
                 dir == *root
             };
@@ -158,11 +159,21 @@ mod tests {
     fn agy_hooks_configs_are_write_frozen_without_widening_workspace_agents_dirs() {
         for path in [
             ".agents/hooks.json", ".AGENTS/hooks.json", ".agent/hooks.json", "_agents/hooks.json", "_agent/hooks.json", ".a*/hooks.json",
-            ".agents/hook*.json", "/tmp/r/.agents/hooks.json",
+            ".agents/hook*.json", "/tmp/r/.agents/hooks.json", ".agents/./hooks.json",
         ] {
             assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "{path}");
         }
-        for path in ["~/work/.agents/agent-1", "src/.agents/notes.txt", "target/*", "*/config"] {
+        super::super::with_os("macos", || {
+            for path in [
+                ".agent\u{17F}/hooks.json", ".\u{FF41}gents/hooks.json", "_agent\u{17F}/hooks.json", "_\u{FF41}gents/hooks.json",
+                "_\u{FF41}gent/hooks.json", ".agents/hook\u{17F}.json", ".agents/hooks.j\u{17F}on",
+            ] {
+                assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "macos unicode: {path}");
+            }
+        });
+        for path in
+            ["~/work/.agents/agent-1", "src/.agents/notes.txt", "target/*", "*/config", "*/hooks.json", "docs/r\u{E9}sum\u{E9}/notes.txt"]
+        {
             assert_ne!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "{path}");
         }
     }

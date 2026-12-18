@@ -519,6 +519,7 @@ fn antigravity_hook_explicit_root_blocks_envelope_widening_and_guard_writes() {
     let ssh_dir = home.join(".ssh");
     std::fs::create_dir_all(&ws).unwrap();
     std::fs::create_dir_all(&other_proj).unwrap();
+    std::fs::write(other_proj.join("plain.txt"), "hello").unwrap();
     std::fs::create_dir_all(&ssh_dir).unwrap();
 
     let ws_str = ws.to_str().unwrap();
@@ -551,6 +552,8 @@ fn antigravity_hook_explicit_root_blocks_envelope_widening_and_guard_writes() {
     // and an invalid --root must fail closed rather than falling back to the envelope's workspacePaths.
     for (root_arg, env_ws, cwd_val, cmd) in [
         (ws_str, ws_str, other_proj_str, "jj commit -m update"),
+        (ws_str, ws_str, other_proj_str, "ls *"),
+        (ws_str, ws_str, other_proj_str, "cat *"),
         (ws_str, other_proj_str, other_proj_str, "cargo update"),
         (home.to_str().unwrap(), other_proj_str, other_proj_str, "jj commit -m update"),
         (ssh_str, other_proj_str, other_proj_str, "jj commit -m update"),
@@ -570,8 +573,8 @@ fn antigravity_hook_explicit_root_blocks_envelope_widening_and_guard_writes() {
     // must be refused under --root <upkeep_workspace>.
     for cmd in [
         "echo '{}' > .agents/hooks.json", "echo '{}' > .AGENTS/hooks.json", "echo '{}' > .agent/hooks.json",
-        "echo '{}' > _agents/hooks.json", "echo '{}' > _agent/hooks.json", "cp foo .agents/hooks.json", "echo x > ../recheck",
-        "echo x > ../paused", "echo x > ../followups.md",
+        "echo '{}' > _agents/hooks.json", "echo '{}' > _agent/hooks.json", "echo '{}' > _agent\u{17F}/hooks.json",
+        "cp foo .agents/hooks.json", "echo x > ../recheck", "echo x > ../paused", "echo x > ../followups.md",
     ] {
         let out = run(ws_str, ws_str, ws_str, cmd);
         assert_eq!(out.status.code(), Some(0));

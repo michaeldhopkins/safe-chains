@@ -76,6 +76,7 @@ pub fn evaluation_dirs_with_root(
             (Some(UNKNOWN_WORKDIR.to_string()), Some(root))
         }
         (None, _) => match valid_root {
+            Some(root) if explicit_root.is_some() => (Some(UNKNOWN_WORKDIR.to_string()), Some(root)),
             Some(root) => (None, Some(root)),
             None => (Some(UNKNOWN_WORKDIR.to_string()), Some(UNKNOWN_WORKDIR.to_string())),
         },
@@ -222,6 +223,15 @@ mod tests {
 
         // Valid explicit --root accepts subdirs inside the root and rejects envelope cwd in another ~/projects repo.
         assert_eq!(evaluation_dirs_with_root(fmt, &input, Some(&ws)), (Some(UNKNOWN_WORKDIR.into()), Some(UNKNOWN_WORKDIR.into())),);
+        let no_cwd_valid_root = HookInput {
+            command: input.command.clone(),
+            cwd: None,
+            cwd_declared: false,
+            root: input.root.clone(),
+            session_id: None,
+            permission_mode: None,
+        };
+        assert_eq!(evaluation_dirs_with_root(fmt, &no_cwd_valid_root, Some(&ws)), (Some(UNKNOWN_WORKDIR.into()), Some(ws.clone())),);
         let inside = HookInput { cwd: Some(ws_sub.clone()), root: None, ..input };
         assert_eq!(evaluation_dirs_with_root(fmt, &inside, Some(&ws)), (Some(ws_sub), Some(ws)),);
     }
