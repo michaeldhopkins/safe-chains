@@ -731,6 +731,12 @@
 #   valued      — wrapper's own flags that consume the next token
 #   positional_skip — number of positional args to skip before the
 #                     inner command (e.g., 1 for timeout's duration)
+#   bare_flags      — command-level, not a wrapper field. On a pure
+#                     wrapper (no [[command.sub]]) an invocation whose
+#                     every argument is one of these flags is inert
+#                     (`timeout --help`). A following command is still
+#                     judged on its own. Listing the same flag in
+#                     `standalone` would remove it before that judgment.
 #   separator   — stop scanning flags at this token (e.g., "--")
 #   bare_ok     — if true, running the wrapper with no inner command
 #                 is allowed (e.g., "env" alone lists variables)

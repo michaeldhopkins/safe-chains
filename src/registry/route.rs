@@ -140,7 +140,11 @@ fn route_wrapper(
     positional_skip: usize,
     separator: Option<&str>,
     bare_ok: bool,
+    bare_flags: &[String],
 ) -> Verdict {
+    if !bare_flags.is_empty() && tokens.len() > 1 && tokens[1..].iter().all(|t| bare_flags.iter().any(|f| t == f.as_str())) {
+        return Verdict::Allowed(SafetyLevel::Inert);
+    }
     let mut i = 1;
     while i < tokens.len() {
         let t = &tokens[i];
@@ -237,8 +241,8 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             let inner = shell_words::join(tokens[*skip..].iter().map(|t| t.as_str()));
             crate::command_verdict(&inner)
         }
-        DispatchKind::Wrapper { standalone, valued, positional_skip, separator, bare_ok } => {
-            route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok)
+        DispatchKind::Wrapper { standalone, valued, positional_skip, separator, bare_ok, bare_flags } => {
+            route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok, bare_flags)
         }
         DispatchKind::VerbChain(spec) => dispatch_verb_chain(tokens, spec),
         DispatchKind::Executor { policy, level, kind, redirect_flag, shape, passes_argv } => {

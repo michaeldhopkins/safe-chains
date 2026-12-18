@@ -493,6 +493,7 @@ pub(super) enum DispatchKind {
         positional_skip: usize,
         separator: Option<String>,
         bare_ok: bool,
+        bare_flags: Vec<String>,
     },
     /// A `verb-chain` grammar (`mlr`): a strict main-flag region + a `then`-chain of
     /// allowlisted verbs. See `route::dispatch_verb_chain`.

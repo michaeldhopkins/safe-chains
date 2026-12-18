@@ -335,12 +335,42 @@ mod tests {
         dotenv_flag_rm_denied: "dotenv -f .env rm -rf /",
         dotenv_nested_bash_denied: "dotenv bash -c 'ls && rm -rf /'",
         timeout_unknown_flag_denied: "timeout --xyzzy 60 cat /tmp/x",
+        timeout_help_does_not_excuse_rm: "timeout --help rm -rf x",
+        timeout_version_does_not_strip: "timeout --version 5 ls",
         nice_unknown_flag_denied: "nice --xyzzy cat /tmp/x",
         dotenv_unknown_flag_denied: "dotenv --xyzzy ls",
         env_unknown_flag_denied: "env --xyzzy FOO=bar cat",
         env_unknown_short_flag_denied: "env -x FOO=bar ls",
         hyperfine_unknown_flag_denied: "hyperfine --xyzzy 'ls'",
         hyperfine_unknown_eq_flag_denied: "hyperfine --xyzzy=foo 'ls'",
+    }
+
+    inert! {
+        timeout_help: "timeout --help",
+        timeout_short_help: "timeout -h",
+        timeout_version: "timeout --version",
+        gtimeout_help: "gtimeout --help",
+        gtimeout_version: "gtimeout --version",
+    }
+
+    #[test]
+    fn timeout_duration_still_delegates() {
+        assert_eq!(crate::command_verdict("timeout 5 cargo test"), crate::command_verdict("cargo test"));
+        assert!(crate::command_verdict("timeout 5 cargo test").is_allowed());
+        let rm_x = crate::command_verdict("rm -rf x");
+        assert_eq!(crate::command_verdict("timeout 5 rm -rf x"), rm_x);
+        assert_eq!(rm_x, Verdict::Allowed(SafetyLevel::SafeWrite));
+        assert_eq!(crate::command_verdict("timeout 5 rm -rf /"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("rm -rf /"), Verdict::Denied);
+    }
+
+    #[test]
+    fn timeout_help_explain_says_auto_approves() {
+        let explanation = crate::cst::explain("timeout --help");
+        let text = explanation.render_for_person();
+        assert!(explanation.overall.is_allowed(), "{text}");
+        assert!(text.contains("safe-chains: auto-approves."), "{text}");
+        assert!(text.contains("timeout --help"), "{text}");
     }
 
     fn tilde(rel: &str) -> String {

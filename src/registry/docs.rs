@@ -249,7 +249,13 @@ impl CommandSpec {
                 lines.sort();
                 lines.join("\n")
             }
-            DispatchKind::Wrapper { .. } => "- Recursively validates the inner command.".to_string(),
+            DispatchKind::Wrapper { bare_flags, .. } => {
+                let mut lines = vec!["- Recursively validates the inner command.".to_string()];
+                if !bare_flags.is_empty() {
+                    lines.push(format!("- Allowed standalone flags: {}", bare_flags.join(", ")));
+                }
+                lines.join("\n")
+            }
             DispatchKind::FirstArg { patterns, .. } => {
                 let args = patterns.join(", ");
                 format!("Allowed first arguments: {args}")

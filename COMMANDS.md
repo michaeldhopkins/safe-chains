@@ -16005,6 +16005,7 @@ Aliases: `[`
 Aliases: `gtimeout`
 
 - Recursively validates the inner command.
+- Allowed standalone flags: --help, -h, --version
 
 ### `timerfires`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/timerfires.1.html">https://keith.github.io/xcode-man-pages/timerfires.1.html</a></p>

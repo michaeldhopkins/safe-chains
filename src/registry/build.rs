@@ -613,7 +613,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
     }
 
     if let Some(w) = toml.wrapper {
-        if !toml.sub.is_empty() || !toml.bare_flags.is_empty() {
+        if !toml.sub.is_empty() {
             let first_arg_level = toml.level.unwrap_or(TomlLevel::Inert).into();
             let parent_name = toml.name.clone();
             return Ok(CommandSpec {
@@ -684,6 +684,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
                     positional_skip: w.positional_skip.unwrap_or(0),
                     separator: w.separator,
                     bare_ok: w.bare_ok.unwrap_or(false),
+                    bare_flags: toml.bare_flags,
                 },
             });
         }

@@ -65,7 +65,8 @@ impl DispatchKind {
             | DispatchKind::RequireAny { policy, .. }
             | DispatchKind::WriteFlagged { policy, .. }
             | DispatchKind::Executor { policy, .. } => lists(&policy.standalone),
-            DispatchKind::FirstArg { standalone, .. } | DispatchKind::Wrapper { standalone, .. } => lists(standalone),
+            DispatchKind::FirstArg { standalone, .. } => lists(standalone),
+            DispatchKind::Wrapper { standalone, bare_flags, .. } => lists(standalone) || lists(bare_flags),
             DispatchKind::Branching { pre_standalone, subs, .. } => {
                 lists(pre_standalone) || subs.iter().any(|sub| sub.kind.declares_standalone(flag))
             }

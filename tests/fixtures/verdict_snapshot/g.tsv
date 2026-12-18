@@ -13652,13 +13652,17 @@ gtee -p	safe-write
 gtee /etc/cron.d/job	denied
 gtee x	safe-write
 gtimeout	denied
-gtimeout --help	denied
+gtimeout --help	inert
+gtimeout --help --kill-after x	denied
+gtimeout --help --preserve-status	denied
+gtimeout --help x	denied
 gtimeout --kill-after x	denied
 gtimeout --preserve-status	denied
 gtimeout --preserve-status --kill-after x	denied
 gtimeout --preserve-status x	denied
 gtimeout --signal x	denied
-gtimeout --version	denied
+gtimeout --version	inert
+gtimeout -h	inert
 gtimeout -k x	denied
 gtimeout -s x	denied
 gtimeout x	denied

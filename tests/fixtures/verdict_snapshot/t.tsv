@@ -2815,15 +2815,21 @@ time git push	denied
 time rm file	safe-write
 time x	denied
 timeout	denied
-timeout --help	denied
+timeout --help	inert
+timeout --help --kill-after x	denied
+timeout --help --preserve-status	denied
+timeout --help rm -rf x	denied
+timeout --help x	denied
 timeout --kill-after x	denied
 timeout --preserve-status	denied
 timeout --preserve-status --kill-after x	denied
 timeout --preserve-status 120 git status	inert
 timeout --preserve-status x	denied
 timeout --signal x	denied
-timeout --version	denied
+timeout --version	inert
+timeout --version 5 ls	denied
 timeout --xyzzy 60 cat /tmp/x	denied
+timeout -h	inert
 timeout -k x	denied
 timeout -s KILL 60 bundle exec rspec	safe-read
 timeout -s x	denied

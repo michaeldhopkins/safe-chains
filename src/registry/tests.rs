@@ -1802,6 +1802,37 @@ fn wrapper_nested_delegation() {
     assert_eq!(dispatch_spec(&toks(&["nice", "-n", "10", "cargo", "test"]), &spec), Verdict::Allowed(SafetyLevel::SafeRead),);
 }
 
+#[test]
+fn pure_wrapper_bare_flags_are_inert_only_alone() {
+    let spec = load_one(
+        r#"
+            [[command]]
+            name = "timeout"
+            bare_flags = ["--help", "-h", "--version"]
+            [command.wrapper]
+            standalone = ["--preserve-status"]
+            valued = ["--signal", "-s"]
+            positional_skip = 1
+        "#,
+    );
+    assert!(matches!(spec.kind, DispatchKind::Wrapper { .. }), "a wrapper with no subs stays a wrapper");
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--help"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "-h"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--version"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--help", "--version"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "-h", "--version"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--help", "rm", "-rf", "x"]), &spec), Verdict::Denied);
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--version", "5", "ls"]), &spec), Verdict::Denied);
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--help", "--preserve-status"]), &spec), Verdict::Denied);
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--preserve-status", "--help"]), &spec), Verdict::Denied);
+    assert_eq!(dispatch_spec(&toks(&["timeout", "5", "echo", "hi"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout", "--preserve-status", "5", "echo", "hi"]), &spec), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(dispatch_spec(&toks(&["timeout"]), &spec), Verdict::Denied);
+    let doc = spec.to_command_doc();
+    assert!(doc.description.contains("- Recursively validates the inner command."));
+    assert!(doc.description.contains("- Allowed standalone flags: --help, -h, --version"), "{}", doc.description);
+}
+
 // Multiple commands in one file
 
 #[test]

@@ -44,4 +44,5 @@ Aliases: `ionice`, `gnice`
 Aliases: `gtimeout`
 
 - Recursively validates the inner command.
+- Allowed standalone flags: --help, -h, --version
 
