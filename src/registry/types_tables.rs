@@ -217,3 +217,114 @@ impl LineChecks {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::TomlCommand;
+    use super::*;
+    use proptest::prelude::*;
+
+    fn empty_wrapper() -> TomlWrapper {
+        TomlWrapper {
+            standalone: Vec::new(),
+            valued: Vec::new(),
+            positional_skip: None,
+            separator: None,
+            bare_ok: None,
+            toolchain_selector: Some(true),
+        }
+    }
+
+    #[test]
+    fn only_selects_a_toolchain_rejects_every_extra_wrapper_field() {
+        assert!(empty_wrapper().only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.toolchain_selector = None;
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.toolchain_selector = Some(false);
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.standalone = vec!["-v".to_string()];
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.valued = vec!["-s".to_string()];
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.positional_skip = Some(1);
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.separator = Some("--".to_string());
+        assert!(!w.only_selects_a_toolchain());
+        let mut w = empty_wrapper();
+        w.bare_ok = Some(true);
+        assert!(!w.only_selects_a_toolchain());
+    }
+
+    #[test]
+    fn has_flat_flag_grammar_responds_to_each_field_individually() {
+        let base: TomlCommand = toml::from_str("name = \"tool\"\n").expect("base command");
+        assert!(!has_flat_flag_grammar(&base));
+        for field in [
+            "standalone = [\"-v\"]", "valued = [\"-o\"]", "optional_valued = [\"--color\"]", "bare = false", "max_positional = 1",
+            "tolerate_unknown_short = true", "tolerate_unknown_long = true", "numeric_dash = true", "single_dash_words = true",
+            "reads_commands_from = [\"-f\"]",
+        ] {
+            let cmd: TomlCommand = toml::from_str(&format!("name = \"tool\"\n{field}\n")).expect("field command");
+            assert!(has_flat_flag_grammar(&cmd), "{field} must count as a flat flag grammar");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn only_selects_a_toolchain_matches_conjunction_of_all_six_fields(
+            selector in prop::option::of(any::<bool>()),
+            has_standalone in any::<bool>(),
+            has_valued in any::<bool>(),
+            positional_skip in prop::option::of(0usize..3),
+            has_separator in any::<bool>(),
+            bare_ok in prop::option::of(any::<bool>()),
+        ) {
+            let wrapper = TomlWrapper {
+                standalone: if has_standalone { vec!["-v".to_string()] } else { Vec::new() },
+                valued: if has_valued { vec!["-s".to_string()] } else { Vec::new() },
+                positional_skip,
+                separator: has_separator.then(|| "--".to_string()),
+                bare_ok,
+                toolchain_selector: selector,
+            };
+            let expected = selector == Some(true)
+                && !has_standalone
+                && !has_valued
+                && positional_skip.unwrap_or(0) == 0
+                && !has_separator
+                && bare_ok != Some(true);
+            prop_assert_eq!(wrapper.only_selects_a_toolchain(), expected);
+        }
+
+        #[test]
+        fn has_flat_flag_grammar_is_true_iff_any_flat_field_is_declared(mask in 0u16..(1u16 << 10)) {
+            let fields = [
+                "standalone = [\"-v\"]",
+                "valued = [\"-o\"]",
+                "optional_valued = [\"--color\"]",
+                "bare = false",
+                "max_positional = 1",
+                "tolerate_unknown_short = true",
+                "tolerate_unknown_long = true",
+                "numeric_dash = true",
+                "single_dash_words = true",
+                "reads_commands_from = [\"-f\"]",
+            ];
+            let mut src = String::from("name = \"tool\"\n");
+            for (bit, line) in fields.iter().enumerate() {
+                if (mask & (1u16 << bit)) != 0 {
+                    src.push_str(line);
+                    src.push('\n');
+                }
+            }
+            let cmd: TomlCommand = toml::from_str(&src).expect("valid toml");
+            prop_assert_eq!(has_flat_flag_grammar(&cmd), mask != 0, "{}", src);
+        }
+    }
+}

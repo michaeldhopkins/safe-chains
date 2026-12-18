@@ -77,3 +77,13 @@ What past pre-release runs and earlier slices found and which tests killed each 
   with `-y` (which turns off the link-following reader) and a pipe of unknown names. The four
   `+=` mutants on `zip_roots`' index went from timeouts to an exclusion in `.cargo/mutants.toml`:
   the loop pushes onto a `Vec` every pass, so it ate 44 GB before the timeout and hung the Mac.
+- **Pre-release run (0.245.0, 2026-12-18):** 150 in-diff mutants across `main@origin..@-`; initial
+  shards surfaced 13 survivors across `src/handlers/perl/alarm.rs` (2: `!cmd.starts_with('-')` guard
+  in `alarm_exec_inner` and `denied` returning `Default::default()`, because every tested denied
+  inner command resolved to a profile rather than falling back to `denied`),
+  `src/registry/docs_behavior.rs` (4: `TransferSource::Relocate`, valued flags, recursive flags, and
+  stdin-mode `&&`), `src/registry/route/wrapper.rs` (2: `i += 1` in the `valued=value` branch), and
+  `src/registry/types_tables.rs` (5: `TomlWrapper::only_selects_a_toolchain`). Killed by unit and
+  property tests in `alarm.rs`, `docs_behavior.rs`, `route/wrapper.rs`, `types_tables.rs` (including
+  `has_flat_flag_grammar`), and `registry/tests.rs`; re-verification batches covered all 150 mutants
+  with 0 missed.

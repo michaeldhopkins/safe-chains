@@ -129,7 +129,10 @@ mod tests {
 
     #[test]
     fn alarm_exec_follows_the_inner_command() {
-        for inner in ["cargo test --lib x::", "rm -rf x", "rm -rf /", "rm -rf ./node_modules", "git commit -F ~/.ssh/id_rsa"] {
+        for inner in [
+            "cargo test --lib x::", "rm -rf x", "rm -rf /", "rm -rf ./node_modules", "git commit -F ~/.ssh/id_rsa", "unknown-cmd",
+            "sudo id", "curl https://example.com",
+        ] {
             let wrapped = format!("perl -e 'alarm 20; exec @ARGV' {inner}");
             assert_eq!(crate::command_verdict(&wrapped), crate::command_verdict(inner), "{wrapped}");
             let dashed = format!("perl -e 'alarm 20; exec @ARGV' -- {inner}");
@@ -145,6 +148,9 @@ mod tests {
         let refused = crate::facet_breakdown("perl -e 'alarm 20; exec @ARGV' rm -rf /", false);
         assert!(refused.contains("rm -rf /"), "{refused}");
         assert!(refused.contains("refused at"), "{refused}");
+        let unresolvable = crate::facet_breakdown("perl -e 'alarm 20; exec @ARGV' unknown-cmd", false);
+        assert!(unresolvable.contains("unknown-cmd"), "{unresolvable}");
+        assert!(unresolvable.contains("refused at"), "{unresolvable}");
     }
 
     proptest::proptest! {
@@ -162,6 +168,8 @@ mod tests {
                 "rm -rf ./node_modules",
                 "git status",
                 "echo hi",
+                "unknown-cmd",
+                "sudo id",
             ]),
         ) {
             let semi = if trailing { ";" } else { "" };
@@ -214,6 +222,23 @@ mod tests {
             proptest::prop_assert!(!crate::is_safe_command(&line), "{line}");
             let dashed = format!("perl -e 'alarm 20; exec @ARGV' -- {payload}");
             proptest::prop_assert!(!crate::is_safe_command(&dashed), "{dashed}");
+        }
+
+        #[test]
+        fn a_flag_after_the_one_liner_is_never_extracted_as_an_inner_command(
+            flag in proptest::sample::select(vec!["-e", "-w", "-n", "-p", "-i", "-Mfoo", "-Ilib", "--foo", "-"]),
+        ) {
+            let tokens = vec![
+                super::Token::from_test("perl"),
+                super::Token::from_test("-e"),
+                super::Token::from_test("alarm 20; exec @ARGV"),
+                super::Token::from_test(flag),
+                super::Token::from_test("ls"),
+            ];
+            proptest::prop_assert!(super::alarm_exec_inner(&tokens).is_none(), "{}", flag);
+            let line = format!("perl -e 'alarm 20; exec @ARGV' {flag} ls");
+            let breakdown = crate::facet_breakdown(&line, false);
+            proptest::prop_assert!(!breakdown.contains(&format!("runs `{flag}")), "{}", breakdown);
         }
     }
 }

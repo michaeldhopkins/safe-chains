@@ -1831,6 +1831,51 @@ fn pure_wrapper_bare_flags_are_inert_only_alone() {
     let doc = spec.to_command_doc();
     assert!(doc.description.contains("- Recursively validates the inner command."));
     assert!(doc.description.contains("- Allowed standalone flags: --help, -h, --version"), "{}", doc.description);
+    assert!(spec.kind.declares_standalone("--preserve-status"));
+    assert!(spec.kind.declares_standalone("--help"));
+    assert!(!spec.kind.declares_standalone("--nonexistent"));
+
+    let plain_wrapper = load_one(
+        r#"
+            [[command]]
+            name = "nice"
+            [command.wrapper]
+            valued = ["-n"]
+        "#,
+    );
+    let plain_doc = plain_wrapper.to_command_doc();
+    assert!(plain_doc.description.contains("- Recursively validates the inner command."));
+    assert!(!plain_doc.description.contains("- Allowed standalone flags:"), "{}", plain_doc.description);
+}
+
+#[test]
+fn flat_toolchain_selector_rejects_incompatible_command_shapes() {
+    let valid = load_one(
+        r#"
+            [[command]]
+            name = "rustc"
+            standalone = ["--version"]
+            [command.wrapper]
+            toolchain_selector = true
+        "#,
+    );
+    assert!(matches!(valid.kind, DispatchKind::Policy { ref policy, .. } if policy.toolchain_selector));
+
+    let pure_wrapper = load_one(
+        r#"
+            [[command]]
+            name = "wrap"
+            [command.wrapper]
+            toolchain_selector = true
+        "#,
+    );
+    assert!(matches!(pure_wrapper.kind, DispatchKind::Wrapper { .. }));
+
+    for extra in ["first_arg = [\"status\"]", "write_flags = [\"-w\"]", "require_any = [\"--version\"]"] {
+        let src =
+            format!("[[command]]\nname = \"bad\"\nstandalone = [\"--version\"]\n{extra}\n[command.wrapper]\ntoolchain_selector = true\n");
+        assert!(load_toml(&src, "test").is_err(), "{extra} must fail to combine with flat toolchain_selector");
+    }
 }
 
 // Multiple commands in one file

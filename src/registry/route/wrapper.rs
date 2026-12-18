@@ -78,5 +78,26 @@ mod tests {
                 Verdict::Denied,
             );
         }
+
+        #[test]
+        fn valued_equals_flags_advance_to_the_inner_command(
+            flag in prop::sample::select(vec!["--signal", "-s"]),
+            value in prop::sample::select(vec!["TERM", "KILL", "9"]),
+            inner in prop::sample::select(vec!["ls", "pwd", "true"]),
+        ) {
+            let bare_flags = vec!["--help".to_string(), "-h".to_string(), "--version".to_string()];
+            let standalone = vec!["--preserve-status".to_string()];
+            let valued = vec!["--signal".to_string(), "-s".to_string()];
+            let tokens = vec![
+                Token::from_test("timeout"),
+                Token::from_test(&format!("{flag}={value}")),
+                Token::from_test("5"),
+                Token::from_test(inner),
+            ];
+            prop_assert_eq!(
+                route_wrapper(&tokens, &standalone, &valued, 1, None, false, &bare_flags),
+                crate::command_verdict(inner),
+            );
+        }
     }
 }
