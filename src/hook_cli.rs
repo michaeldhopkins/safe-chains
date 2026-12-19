@@ -370,4 +370,21 @@ mod tests {
         assert_eq!(deny_resp.exit_code, 0);
         assert!(deny_resp.stdout.starts_with("deny:"));
     }
+
+    /// A deny harness whose working directory could not be placed says so. The same command with a
+    /// placed directory is an ordinary unknown command, and must not borrow that sentence.
+    #[test]
+    fn a_confined_unknown_directory_says_the_folder_is_missing() {
+        let input = HookInput::for_command("frobnicate --wizz".into());
+        let explanation = safe_chains::explain_with_coverage_at_level(&input.command, None);
+        let confined =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, false, true);
+        assert!(confined.stdout.contains("working directory is missing"), "{}", confined.stdout);
+        assert!(!confined.stdout.contains("no entry for the command"), "{}", confined.stdout);
+
+        let placed =
+            gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, false, false);
+        assert!(placed.stdout.contains("no entry for the command `frobnicate`"), "{}", placed.stdout);
+        assert!(!placed.stdout.contains("working directory is missing"), "{}", placed.stdout);
+    }
 }

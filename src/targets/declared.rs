@@ -478,4 +478,265 @@ mod tests {
         assert_eq!(dirs, HookDirs::Known { cwd: expected_sub.clone(), root: Some(expected_ws.clone()), reported: expected_sub.clone() });
         assert_eq!(dirs.log_dirs(), (Some(expected_sub.as_str()), Some(expected_ws.as_str())));
     }
+
+    /// A temp directory under `/Users/<name>` or `/home/<name>` is another person's home when this
+    /// process has no matching home, and a working directory there is refused before the checks
+    /// below. Folding that prefix to `~` makes the directory this home. Elsewhere the path is
+    /// already not someone else's home, and the guard is a no-op.
+    #[must_use]
+    fn fold_away_other_home(path: &str) -> Option<impl Drop> {
+        let home = ["/Users/", "/home/"].iter().find_map(|parent| {
+            let user = path.strip_prefix(parent)?.split('/').next().filter(|user| !user.is_empty())?;
+            Some(format!("{parent}{user}"))
+        });
+        home.map(crate::pathctx::enter_home)
+    }
+
+    fn spelled(path: &std::path::Path) -> String {
+        let canon = path.canonicalize().expect("canonicalize");
+        crate::pathctx::system_spelling(canon.to_str().expect("utf8").to_string())
+    }
+
+    fn explicit_case(fmt: &dyn HookFormat, root: &str, cwd: &str) -> HookDirs {
+        let input = HookInput::new(
+            "ls".into(),
+            HookEnvelopeDirs { cwd: Some(cwd.to_string()), cwd_declared: false, root: Some(root.to_string()) },
+            None,
+            None,
+        );
+        hook_dirs(fmt, &input, Some(root))
+    }
+
+    fn known_inside(root: &str, cwd: &str) -> HookDirs {
+        let root = CanonPath::resolve_dir(root).expect("root");
+        let cwd = CanonPath::resolve_dir(cwd).expect("cwd");
+        HookDirs::Known { cwd: cwd.clone(), root: Some(root), reported: cwd }
+    }
+
+    /// A harness whose envelope `cwd` is not the directory the command runs in.
+    struct CommandsRunElsewhere;
+
+    impl HookFormat for CommandsRunElsewhere {
+        fn parse_input(&self, _stdin: &str) -> Result<HookInput, super::super::ParseError> {
+            Err(super::super::ParseError { message: "unused".into() })
+        }
+
+        fn render_response(&self, _verdict: crate::verdict::Verdict) -> super::super::HookResponse {
+            super::super::HookResponse { stdout: String::new(), exit_code: 0 }
+        }
+
+        fn decision_pointer(&self) -> &'static str {
+            "/decision"
+        }
+
+        fn cwd_is_the_commands(&self) -> bool {
+            false
+        }
+    }
+
+    /// A relative name, a `$` in the name, and the marker the hook reserves are not directories it
+    /// will use, even when a directory of that name exists. A real absolute directory is.
+    #[test]
+    fn resolve_dir_accepts_only_an_absolute_directory_with_an_ordinary_name() {
+        let base = tempfile::tempdir().expect("tempdir");
+        let project = base.path().join("project");
+        let dollar = base.path().join("price$tag");
+        let marker = base.path().join("x__SAFE_CHAINS_y");
+        let file = base.path().join("notes.txt");
+        std::fs::create_dir_all(&project).expect("project");
+        std::fs::create_dir_all(&dollar).expect("dollar");
+        std::fs::create_dir_all(&marker).expect("marker");
+        std::fs::write(&file, "x").expect("file");
+        assert!(std::path::Path::new("src").is_dir(), "cwd must be the package root, where src is a real directory");
+
+        let project_str = project.to_str().expect("utf8");
+        let accepted = CanonPath::resolve_dir(project_str).expect("a real directory resolves");
+        assert!(accepted.as_str().ends_with("/project"), "{}", accepted.as_str());
+        assert!(accepted.as_str().starts_with('/'));
+
+        let missing = base.path().join("missing");
+        for raw in [
+            "src",
+            dollar.to_str().expect("utf8"),
+            marker.to_str().expect("utf8"),
+            file.to_str().expect("utf8"),
+            missing.to_str().expect("utf8"),
+            UNKNOWN_WORKDIR,
+            crate::pathctx::UNRESOLVED_CWD,
+        ] {
+            assert_eq!(CanonPath::resolve_dir(raw), None, "{raw}");
+        }
+    }
+
+    /// Explicit mode needs both a harness whose cwd is where the command runs and a root that is
+    /// not spelled as a protected directory. A symlink named `.ssh` is that spelling even when it
+    /// points at an ordinary project; the project itself, named plainly, is accepted.
+    #[test]
+    fn an_explicit_root_rejects_a_misplaced_cwd_and_a_root_spelled_as_a_secret() {
+        let base = tempfile::tempdir().expect("tempdir");
+        let ws = base.path().join("ws");
+        let src = ws.join("src");
+        std::fs::create_dir_all(&src).expect("src");
+        let link = base.path().join(".ssh");
+        std::os::unix::fs::symlink(&ws, &link).expect("symlink");
+        let ws_str = ws.to_str().expect("utf8");
+        let src_str = src.to_str().expect("utf8");
+        let link_str = link.to_str().expect("utf8");
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+        let _home = fold_away_other_home(ws_str);
+
+        assert_eq!(explicit_case(agy, ws_str, src_str), known_inside(ws_str, src_str));
+        assert_eq!(
+            CanonPath::resolve_dir(link_str).expect("symlink resolves").as_str(),
+            CanonPath::resolve_dir(ws_str).expect("ws").as_str()
+        );
+        assert_eq!(explicit_case(agy, link_str, src_str), HookDirs::Unknown, "a root spelled .ssh is not an explicit project");
+        assert_eq!(
+            explicit_case(&CommandsRunElsewhere, ws_str, src_str),
+            HookDirs::Unknown,
+            "the command does not run in the envelope cwd"
+        );
+    }
+
+    /// A hooks directory is rejected on the canonical spelling and on the spelling the envelope
+    /// used, including when only one of the two is the hooks name (a link either way).
+    #[test]
+    fn an_explicit_working_directory_rejects_a_hooks_directory_on_either_spelling() {
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+
+        let canon_side = tempfile::tempdir().expect("tempdir");
+        let ws = canon_side.path().join("ws");
+        let real = ws.join("_agent");
+        let clean = ws.join("src");
+        std::fs::create_dir_all(&real).expect("hooks dir");
+        std::fs::create_dir_all(&clean).expect("src");
+        let via = ws.join("via_hooks");
+        std::os::unix::fs::symlink("_agent", &via).expect("link to hooks dir");
+        let ws_str = ws.to_str().expect("utf8");
+        let via_str = via.to_str().expect("utf8");
+        let clean_str = clean.to_str().expect("utf8");
+        let _home = fold_away_other_home(ws_str);
+        assert!(
+            CanonPath::resolve_dir(via_str).expect("via").as_str().ends_with("/_agent"),
+            "the link must resolve to the hooks directory"
+        );
+        assert_eq!(explicit_case(agy, ws_str, clean_str), known_inside(ws_str, clean_str));
+        assert_eq!(explicit_case(agy, ws_str, via_str), HookDirs::Unknown);
+
+        let lex_side = tempfile::tempdir().expect("tempdir");
+        let ws2 = lex_side.path().join("ws");
+        let plain = ws2.join("plain");
+        std::fs::create_dir_all(&plain).expect("plain");
+        let named = ws2.join("_agent");
+        std::os::unix::fs::symlink("plain", &named).expect("hooks name to a plain dir");
+        let ws2_str = ws2.to_str().expect("utf8");
+        let plain_str = plain.to_str().expect("utf8");
+        let named_str = named.to_str().expect("utf8");
+        assert!(CanonPath::resolve_dir(named_str).expect("named").as_str().ends_with("/plain"));
+        assert_eq!(explicit_case(agy, ws2_str, plain_str), known_inside(ws2_str, plain_str));
+        assert_eq!(explicit_case(agy, ws2_str, named_str), HookDirs::Unknown);
+    }
+
+    /// `~/go/bin` is a persistence directory. Explicit mode rejects a working directory that lands
+    /// there on either spelling: the real `bin` reached through another name, and another
+    /// directory reached through a link named `bin`. The plain directory beside it is kept.
+    /// The home is a fixture, so this does not open the real `~/go`.
+    #[test]
+    fn an_explicit_working_directory_rejects_a_persistence_directory_on_either_spelling() {
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+
+        let canon_home = tempfile::tempdir().expect("tempdir");
+        let home = spelled(canon_home.path());
+        let root = format!("{home}/go");
+        let work = format!("{root}/work");
+        std::fs::create_dir_all(&work).expect("work");
+        std::fs::create_dir_all(format!("{root}/bin/src")).expect("bin");
+        std::os::unix::fs::symlink("bin", format!("{root}/via")).expect("via");
+        let via_src = format!("{root}/via/src");
+        let bin_src = format!("{root}/bin/src");
+        assert!(CanonPath::resolve_dir(&via_src).expect("via").as_str().ends_with("/bin/src"), "via must resolve into ~/go/bin");
+        let _guard = crate::pathctx::enter_home(home);
+        assert_eq!(explicit_case(agy, &root, &work), known_inside(&root, &work), "a plain directory under ~/go stays an explicit project");
+        assert_eq!(explicit_case(agy, &root, &bin_src), HookDirs::Unknown, "the real bin directory is persistence");
+        assert_eq!(explicit_case(agy, &root, &via_src), HookDirs::Unknown, "a link into ~/go/bin is still bin");
+        drop(_guard);
+
+        let lex_home = tempfile::tempdir().expect("tempdir");
+        let home = spelled(lex_home.path());
+        let root = format!("{home}/go");
+        std::fs::create_dir_all(format!("{root}/plain/src")).expect("plain");
+        std::os::unix::fs::symlink("plain", format!("{root}/bin")).expect("bin link");
+        let plain_src = format!("{root}/plain/src");
+        let through_bin = format!("{root}/bin/src");
+        assert!(CanonPath::resolve_dir(&through_bin).expect("bin").as_str().ends_with("/plain/src"));
+        let _home = crate::pathctx::enter_home(home);
+        assert_eq!(explicit_case(agy, &root, &plain_src), known_inside(&root, &plain_src));
+        assert_eq!(explicit_case(agy, &root, &through_bin), HookDirs::Unknown, "the envelope spelled this as ~/go/bin");
+    }
+
+    /// The unknown working-directory sentinel reports the project the envelope named, and the
+    /// command does not run in that project. A placed cwd still reports itself and does run there.
+    #[test]
+    fn an_unknown_working_directory_reports_the_project_root_and_does_not_run_there() {
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+        let make = |cwd: Option<&str>, root: Option<&str>| {
+            HookInput::new(
+                "ls".into(),
+                HookEnvelopeDirs { cwd: cwd.map(str::to_string), cwd_declared: false, root: root.map(str::to_string) },
+                None,
+                None,
+            )
+        };
+        let unplaced = hook_dirs(agy, &make(Some(UNKNOWN_WORKDIR), Some("/projects/app")), None);
+        assert_eq!(unplaced.reported_cwd(), (Some("/projects/app".to_string()), false));
+        let placed = hook_dirs(agy, &make(Some("/projects/app"), None), None);
+        assert_eq!(placed.reported_cwd(), (Some("/projects/app".to_string()), true));
+    }
+
+    /// Without a project root, an ordinary folder is kept as the working directory and the root
+    /// stays the unknown folder. A `$`, the reserved marker, a `.` or `..` component, `/`, and a
+    /// secret directory are not that folder. A dot name that is not a secret (`.cache`) is.
+    #[test]
+    fn an_unrooted_plain_folder_is_kept_and_every_other_spelling_is_the_unknown_folder() {
+        let base = tempfile::tempdir().expect("tempdir");
+        let plain = base.path().join("plainfolder");
+        let dollar = base.path().join("price$tag");
+        let marker = base.path().join("x__SAFE_CHAINS_y");
+        let secret = base.path().join(".ssh");
+        let cache = base.path().join(".cache");
+        let child = base.path().join("child");
+        for dir in [&plain, &dollar, &marker, &secret, &cache, &child] {
+            std::fs::create_dir_all(dir).expect("mkdir");
+        }
+        let plain_str = plain.to_str().expect("utf8").to_string();
+        let dot = format!("{}/./plainfolder", base.path().to_str().expect("utf8"));
+        let dotdot = format!("{}/child/../plainfolder", base.path().to_str().expect("utf8"));
+        assert!(std::path::Path::new(&dot).is_dir() && std::path::Path::new(&dotdot).is_dir(), "the dot spellings must exist");
+
+        let kept = [plain_str.as_str(), cache.to_str().expect("utf8")];
+        let rejected = [
+            dollar.to_str().expect("utf8"),
+            marker.to_str().expect("utf8"),
+            secret.to_str().expect("utf8"),
+            dot.as_str(),
+            dotdot.as_str(),
+            "/",
+        ];
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+        let ctx_of = |raw: &str| {
+            let input =
+                HookInput::new("ls".into(), HookEnvelopeDirs { cwd: Some(raw.to_string()), cwd_declared: false, root: None }, None, None);
+            hook_dirs(agy, &input, None).path_ctx(None)
+        };
+        for raw in kept {
+            let ctx = ctx_of(raw);
+            assert_eq!(ctx.cwd.as_deref(), Some(raw), "kept {raw}");
+            assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "kept {raw}");
+        }
+        for raw in rejected {
+            let ctx = ctx_of(raw);
+            assert_eq!(ctx.cwd.as_deref(), Some(UNKNOWN_WORKDIR), "rejected {raw}");
+            assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "rejected {raw}");
+        }
+    }
 }

@@ -45,6 +45,12 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   refuses a script under `node_modules` or a frozen folder through `frozen_reach`, so deleting the arm
   changes no verdict; `a_shell_handed_a_packaged_script_is_refused_in_every_spelling` pins the
   behaviour either way. Reported by the 0.242.0 release run (2026-11-11).
+- **Excluded:** the `||` before `UNRESOLVED_CWD` in `CanonPath::resolve_dir` (`declared.rs` line 12).
+  That constant contains `__SAFE_CHAINS_`, already rejected by the next check, and `UNKNOWN_WORKDIR`
+  is not a directory, so canonicalizing it fails either way. No input available to the suite tells
+  the two operators apart. The other three `||` in that guard are pinned by
+  `resolve_dir_accepts_only_an_absolute_directory_with_an_ordinary_name`. Listed in
+  `.cargo/mutants.toml`.
 - **Findings of past runs** are in `docs/agents/mutation-findings.md`; add an entry there when you
   kill a pre-release run's misses.
 - **Hermeticity it surfaced:** cargo-mutants builds in a copy under `$TMPDIR`, and

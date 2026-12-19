@@ -87,3 +87,17 @@ What past pre-release runs and earlier slices found and which tests killed each 
   property tests in `alarm.rs`, `docs_behavior.rs`, `route/wrapper.rs`, `types_tables.rs` (including
   `has_flat_flag_grammar`), and `registry/tests.rs`; re-verification batches covered all 150 mutants
   with 0 missed.
+- **Pre-release run (0.246.0, 2026-12-19):** 20 MISSED on hook install paths and project roots.
+  Killed by `deny_unapproved_keeps_only_a_harness_that_always_vetoes` and
+  `an_install_message_names_the_harness_and_what_happened_to_its_settings` (`targets/mod.rs`),
+  `both_antigravity_decisions_are_offered` (`agy.rs`),
+  `a_confined_unknown_directory_says_the_folder_is_missing` (`hook_cli.rs`),
+  `resolve_dir_accepts_only_an_absolute_directory_with_an_ordinary_name`,
+  `an_explicit_root_rejects_a_misplaced_cwd_and_a_root_spelled_as_a_secret`,
+  `an_explicit_working_directory_rejects_a_hooks_directory_on_either_spelling`,
+  `an_explicit_working_directory_rejects_a_persistence_directory_on_either_spelling`,
+  `an_unknown_working_directory_reports_the_project_root_and_does_not_run_there`, and
+  `an_unrooted_plain_folder_is_kept_and_every_other_spelling_is_the_unknown_folder` (`declared.rs`),
+  plus `linux_hooks_roots_are_only_the_plain_names` and
+  `a_metadata_directory_replaces_only_a_weaker_write` (`regions/metadata.rs`). The `||` before
+  `UNRESOLVED_CWD` in `CanonPath::resolve_dir` is excluded; see `mutation-testing.md`.

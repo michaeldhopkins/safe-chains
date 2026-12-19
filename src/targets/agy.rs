@@ -370,6 +370,35 @@ mod tests {
         assert!(AGY_DENY.render_ask("confirm").stdout.is_empty());
     }
 
+    /// Ask escalates to a person; deny vetoes. Both have to be installed, or one of the two
+    /// decisions the hook can be asked for has no body.
+    #[test]
+    fn both_antigravity_decisions_are_offered() {
+        let formats = AntigravityTarget.hook_formats();
+        assert_eq!(formats.len(), 2, "antigravity installs an ask format and a deny format");
+        let mut saw_ask = false;
+        let mut saw_deny = false;
+        for fmt in formats {
+            match fmt.gated_policy() {
+                GatedPolicy::Ask => {
+                    let ask = fmt.render_ask("please confirm");
+                    assert!(ask.stdout.contains("force_ask"), "{}", ask.stdout);
+                    assert!(fmt.render_deny("blocked").stdout.is_empty());
+                    saw_ask = true;
+                }
+                GatedPolicy::Deny => {
+                    let deny = fmt.render_deny("blocked");
+                    assert!(deny.stdout.contains("deny"), "{}", deny.stdout);
+                    assert!(fmt.render_ask("confirm").stdout.is_empty());
+                    saw_deny = true;
+                }
+                GatedPolicy::Defer => panic!("antigravity does not defer a gated command"),
+            }
+        }
+        assert!(saw_ask, "the ask decision was missing");
+        assert!(saw_deny, "the deny decision was missing");
+    }
+
     proptest::proptest! {
         #[test]
         fn top_level_cwd_feeds_declared_cwd_and_empty_falls_back(

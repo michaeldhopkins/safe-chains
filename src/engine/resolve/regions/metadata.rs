@@ -238,4 +238,55 @@ mod tests {
             prop_assert_eq!(component_may_name(&component, name, false), component == name);
         }
     }
+
+    /// Off macOS the plain hooks names match only themselves. A case fold is the other branch;
+    /// this one is the exact compare, so a directory that merely shares some of the letters
+    /// (`notes`, `_agentsX`) stays an ordinary worktree file.
+    #[test]
+    fn linux_hooks_roots_are_only_the_plain_names() {
+        super::super::with_os("linux", || {
+            for (path, frozen) in [
+                ("_agents/hooks.json", true),
+                ("_agent/hooks.json", true),
+                (".agents/hooks.json", true),
+                ("notes/hooks.json", false),
+                ("_agentsX/hooks.json", false),
+                ("agents/hooks.json", false),
+            ] {
+                let got = classify_text(path).write_locus == LocalLocus::WorktreeTrusted;
+                assert_eq!(got, frozen, "{path}");
+            }
+        });
+    }
+
+    /// `.git` freezes a write only when the path's own write is weaker. An equal write keeps the
+    /// other faces (a secret read, a stricter rebind): the metadata role must not overwrite them.
+    #[test]
+    fn a_metadata_directory_replaces_only_a_weaker_write() {
+        let path = "repo/.git/config";
+        let equal = Role {
+            read_locus: LocalLocus::Machine,
+            write_locus: LocalLocus::WorktreeTrusted,
+            rebind_locus: LocalLocus::SystemIntegrity,
+            reads_secret: true,
+            frozen: super::super::Frozen::Write,
+        };
+        let kept = frozen_metadata_wins(path, equal);
+        assert!(kept.reads_secret, "an equal write keeps the secret face");
+        assert_eq!(kept.read_locus, LocalLocus::Machine);
+        assert_eq!(kept.rebind_locus, LocalLocus::SystemIntegrity);
+        assert_eq!(kept.write_locus, LocalLocus::WorktreeTrusted);
+        assert!(matches!(kept.frozen, super::super::Frozen::Write));
+
+        let weaker = Role { write_locus: LocalLocus::Worktree, reads_secret: true, ..equal };
+        let replaced = frozen_metadata_wins(path, weaker);
+        assert!(!replaced.reads_secret);
+        assert_eq!(replaced.write_locus, LocalLocus::WorktreeTrusted);
+        assert_eq!(replaced.read_locus, LocalLocus::WorktreeTrusted);
+
+        let stricter = Role { write_locus: LocalLocus::SystemIntegrity, ..equal };
+        let own = frozen_metadata_wins(path, stricter);
+        assert!(own.reads_secret);
+        assert_eq!(own.write_locus, LocalLocus::SystemIntegrity);
+    }
 }

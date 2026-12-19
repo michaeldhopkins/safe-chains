@@ -480,3 +480,65 @@ mod tool_filter_tests {
         assert!(failures.is_empty(), "foreign-tool decisions:\n{}", failures.join("\n"));
     }
 }
+
+#[cfg(test)]
+mod install_mode_tests {
+    use super::*;
+
+    /// `--deny-unapproved` may keep only a harness that always vetoes and does not split the veto
+    /// by command kind. Codex does. Grok splits, so the flag drops it. Claude defers to its own
+    /// prompt, so the flag drops it too. With the flag off, each harness keeps the format it uses
+    /// for an ordinary envelope (Codex's `PermissionRequest` is a different stdin and is not this).
+    #[test]
+    fn deny_unapproved_keeps_only_a_harness_that_always_vetoes() {
+        let stdin = "{}";
+        let cases: &[(&dyn Target, bool, bool, GatedPolicy, bool, &str)] = &[
+            (&claude::ClaudeTarget, false, true, GatedPolicy::Defer, false, "/hookSpecificOutput/permissionDecision"),
+            (&claude::ClaudeTarget, true, false, GatedPolicy::Defer, false, "/hookSpecificOutput/permissionDecision"),
+            (&codex::CodexTarget, false, true, GatedPolicy::Deny, false, "/hookSpecificOutput/permissionDecision"),
+            (&codex::CodexTarget, true, true, GatedPolicy::Deny, false, "/hookSpecificOutput/permissionDecision"),
+            (&grok::GrokTarget, false, true, GatedPolicy::Deny, true, "/decision"),
+            (&grok::GrokTarget, true, false, GatedPolicy::Deny, true, "/decision"),
+        ];
+        for (target, deny_unapproved, present, policy, splits, pointer) in cases {
+            let name = target.name();
+            let got = target.hook_format_for_mode(stdin, *deny_unapproved);
+            let Some(fmt) = got else {
+                assert!(!present, "{name} deny_unapproved={deny_unapproved} dropped the format the hook installs");
+                continue;
+            };
+            assert!(present, "{name} deny_unapproved={deny_unapproved} still answered");
+            assert_eq!(fmt.gated_policy(), *policy, "{name}");
+            assert_eq!(fmt.splits_by_kind(), *splits, "{name}");
+            assert_eq!(fmt.decision_pointer(), *pointer, "{name}");
+            if *policy == GatedPolicy::Deny {
+                let denied = fmt.render_deny("blocked");
+                assert!(denied.stdout.contains("deny"), "{name}: {}", denied.stdout);
+                if *splits {
+                    assert_eq!(denied.exit_code, 2, "{name} signals deny with exit 2");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_install_message_names_the_harness_and_what_happened_to_its_settings() {
+        let path = PathBuf::from("/tmp/settings.json");
+        let cases = [
+            (InstallOutcome::Installed { path: path.clone() }, "installed", path.display().to_string()),
+            (InstallOutcome::AlreadyConfigured { path: path.clone() }, "already configured", path.display().to_string()),
+            (InstallOutcome::Skipped { reason: "Claude Code not installed".into() }, "skipped", "Claude Code not installed".into()),
+        ];
+        let mut seen = Vec::new();
+        for (outcome, verb, detail) in cases {
+            let message = outcome.message("Codex");
+            assert!(message.contains("Codex"), "{message}");
+            assert!(message.contains(verb), "{message}");
+            assert!(message.contains(&detail), "{message}");
+            seen.push(message);
+        }
+        assert_ne!(seen[0], seen[1]);
+        assert_ne!(seen[0], seen[2]);
+        assert_ne!(seen[1], seen[2]);
+    }
+}
