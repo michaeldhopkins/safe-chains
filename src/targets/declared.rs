@@ -739,4 +739,25 @@ mod tests {
             assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "rejected {raw}");
         }
     }
+
+    /// The real path must be a directory AND an ordinary spelling. A regular file whose path is
+    /// ordinary is not a folder, and a link to a secret directory is a folder whose real path is
+    /// not ordinary; each fails one arm of the check on the canonical path.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_or_a_link_to_a_secret_folder_is_not_a_plain_folder() {
+        let base = tempfile::tempdir().expect("tempdir");
+        let file = base.path().join("plainfile");
+        std::fs::write(&file, "x").expect("write");
+        let secret = base.path().join(".ssh");
+        std::fs::create_dir_all(&secret).expect("mkdir");
+        let link = base.path().join("innocent");
+        std::os::unix::fs::symlink(&secret, &link).expect("symlink");
+        let folder = base.path().join("realfolder");
+        std::fs::create_dir_all(&folder).expect("mkdir");
+
+        assert!(is_a_plain_folder(folder.to_str().expect("utf8")), "a real ordinary folder is plain");
+        assert!(!is_a_plain_folder(file.to_str().expect("utf8")), "a regular file is not a folder");
+        assert!(!is_a_plain_folder(link.to_str().expect("utf8")), "a link to a secret folder is not plain");
+    }
 }
