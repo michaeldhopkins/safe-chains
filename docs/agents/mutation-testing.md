@@ -45,7 +45,7 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   refuses a script under `node_modules` or a frozen folder through `frozen_reach`, so deleting the arm
   changes no verdict; `a_shell_handed_a_packaged_script_is_refused_in_every_spelling` pins the
   behaviour either way. Reported by the 0.242.0 release run (2026-11-11).
-- **Excluded:** the `||` before `UNRESOLVED_CWD` in `CanonPath::resolve_dir` (`declared.rs` line 12).
+- **Excluded:** the `||` before `UNRESOLVED_CWD` in `CanonPath::resolve_dir` (`declared.rs` line 11).
   That constant contains `__SAFE_CHAINS_`, already rejected by the next check, and `UNKNOWN_WORKDIR`
   is not a directory, so canonicalizing it fails either way. No input available to the suite tells
   the two operators apart. The other three `||` in that guard are pinned by

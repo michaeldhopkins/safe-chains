@@ -30,9 +30,10 @@ features = ["fuzz-gen"]
 # command reaches, not only the first; gate/tests.rs pins both with `by_default` true. The closure
 # stays as a backstop should those checks narrow.
 # `CanonPath::resolve_dir` rejects `UNRESOLVED_CWD` with its own `||`, and that constant already
-# contains `__SAFE_CHAINS_`, which the following check rejects. `UNKNOWN_WORKDIR` is not a
-# directory, so canonicalizing it fails either way. The `||` between those two arms therefore
-# changes no result a test can observe. The other three `||` in the same guard are tested.
+# contains `__SAFE_CHAINS_`, which the following check rejects. `&&` for that `||` also drops the
+# `UNKNOWN_WORKDIR` arm (`&&` binds tighter), and that path is not a directory, so canonicalizing
+# it fails either way. No input the suite can reach tells the two operators apart. The operator is
+# the one on the `UNRESOLVED_CWD` line, now line 11. The other three `||` in the same guard are tested.
 exclude_re = [
     # `i += step` / `i += 1` turned into `-=` or `*=` never advances the scan, and every pass pushes
     # onto `positionals`, so the loop allocates without bound (44 GB before the Mac hung, 2026-10-29)
@@ -42,5 +43,5 @@ exclude_re = [
     'src/parse\.rs:\d+:\d+: replace \+= with (-=|\*=) in Token::content_outside_double_quotes$',
     "src/targets/mod\\.rs:\\d+:\\d+: replace HookFormat::extra_decision_pointers -> &'static\\[&'static str\\] with Vec::leak\\(Vec::new\\(\\)\\)$",
     'src/hook_cli\.rs:\d+:\d+: replace && with \|\| in gated_policy$',
-    'src/targets/declared\.rs:12:\d+: replace \|\| with && in CanonPath::resolve_dir$',
+    'src/targets/declared\.rs:11:\d+: replace \|\| with && in CanonPath::resolve_dir$',
 ]

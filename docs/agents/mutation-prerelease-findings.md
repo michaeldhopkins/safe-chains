@@ -56,3 +56,12 @@ What past pre-release runs and earlier slices found and which tests killed each 
   plus `linux_hooks_roots_are_only_the_plain_names` and
   `a_metadata_directory_replaces_only_a_weaker_write` (`regions/metadata.rs`). The `||` before
   `UNRESOLVED_CWD` in `CanonPath::resolve_dir` is excluded; see `mutation-testing.md`.
+- **Land run 6 (P7842, 2026-12-19):** three MISSED after the lines moved.
+  `matches_hooks_config`'s filter `&&` (`metadata.rs` 38:69) is killed by
+  `a_dot_or_empty_segment_still_freezes_a_hooks_config`: `classify_text` already drops `.` and
+  empty segments, so the earlier hooks paths never reach that filter. The hooks-config `>`
+  (`metadata.rs` 59:74) is killed by `a_hooks_config_replaces_only_a_weaker_write`; the earlier
+  equal-write test uses `repo/.git/config`, which returns on the metadata node. The `||` before
+  `UNRESOLVED_CWD` in `CanonPath::resolve_dir` moved from line 12 to line 11 and stays excluded:
+  the constant contains `__SAFE_CHAINS_`, and turning that `||` into `&&` only also skips
+  `UNKNOWN_WORKDIR`, which is not a directory.

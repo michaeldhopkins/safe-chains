@@ -289,4 +289,58 @@ mod tests {
         assert!(own.reads_secret);
         assert_eq!(own.write_locus, LocalLocus::SystemIntegrity);
     }
+
+    /// `.` and an empty segment are not names. Dropping both is what keeps
+    /// `.agents/./hooks.json` and `.agents//hooks.json` the hooks config, so a weaker write is
+    /// still replaced. `classify_text` collapses those spellings before it calls here, which is
+    /// why a path fed through `classify_text` never exercises this filter.
+    #[test]
+    fn a_dot_or_empty_segment_still_freezes_a_hooks_config() {
+        let weaker = Role {
+            read_locus: LocalLocus::Worktree,
+            write_locus: LocalLocus::Worktree,
+            rebind_locus: LocalLocus::Worktree,
+            reads_secret: true,
+            frozen: super::super::Frozen::Write,
+        };
+        for path in [".agents/./hooks.json", ".agents//hooks.json", "/.agents/./hooks.json"] {
+            let won = frozen_metadata_wins(path, weaker);
+            assert!(!won.reads_secret, "{path}");
+            assert_eq!(won.write_locus, LocalLocus::WorktreeTrusted, "{path}");
+            assert_eq!(won.read_locus, LocalLocus::WorktreeTrusted, "{path}");
+        }
+    }
+
+    /// The hooks config freezes a write only when that write is weaker. An equal write keeps the
+    /// incoming faces: the hooks role would drop a secret read, a stricter rebind, and a freeze.
+    /// A `.git` path returns on the metadata node and never reaches this comparison, and
+    /// `classify_text` always arrives with a weaker worktree write, so both miss the equal case.
+    #[test]
+    fn a_hooks_config_replaces_only_a_weaker_write() {
+        let path = ".agents/hooks.json";
+        let equal = Role {
+            read_locus: LocalLocus::Machine,
+            write_locus: LocalLocus::WorktreeTrusted,
+            rebind_locus: LocalLocus::SystemIntegrity,
+            reads_secret: true,
+            frozen: super::super::Frozen::Write,
+        };
+        let kept = frozen_metadata_wins(path, equal);
+        assert!(kept.reads_secret, "an equal write keeps the secret face");
+        assert_eq!(kept.read_locus, LocalLocus::Machine);
+        assert_eq!(kept.rebind_locus, LocalLocus::SystemIntegrity);
+        assert_eq!(kept.write_locus, LocalLocus::WorktreeTrusted);
+        assert!(matches!(kept.frozen, super::super::Frozen::Write));
+
+        let weaker = Role { write_locus: LocalLocus::Worktree, reads_secret: true, ..equal };
+        let replaced = frozen_metadata_wins(path, weaker);
+        assert!(!replaced.reads_secret);
+        assert_eq!(replaced.write_locus, LocalLocus::WorktreeTrusted);
+        assert_eq!(replaced.read_locus, LocalLocus::WorktreeTrusted);
+
+        let stricter = Role { write_locus: LocalLocus::SystemIntegrity, ..equal };
+        let own = frozen_metadata_wins(path, stricter);
+        assert!(own.reads_secret);
+        assert_eq!(own.write_locus, LocalLocus::SystemIntegrity);
+    }
 }
