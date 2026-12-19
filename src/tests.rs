@@ -6,24 +6,35 @@ fn check(cmd: &str) -> bool {
 
 /// P9744. An awk program is refused when the spelled or the shell-unescaped text runs a command,
 /// and when the word is the untagged substitution placeholder. Ruby's script operand is a read,
-/// with or without `-c`, including when `-c` is clustered or the operand follows `--`.
+/// with or without `-c`, including when `-c` is clustered or the operand follows `--`. A syntax
+/// check is refused when any option sits outside the closed allowlist (`-C`, `-X`, `-x`, and a
+/// directory glued onto `-c`).
 #[test]
 fn p9744_a_syntax_check_does_not_run_code_or_read_a_secret() {
     const REFUSED: &[&str] = &[
         r#"awk 'BEGIN{system("x")}'"#, r#"awk 'BEGIN{ system ("x") }'"#, r#"awk 'BEGIN{print | "sh"}'"#,
         r#"awk 'BEGIN{"date" | getline}'"#, r#"awk BEGIN{system\(\"echo\ RAN\"\)}"#, r#"awk 'BEGIN{sys\tem("x")}'"#,
-        "ruby -c ~/.ssh/id_ed25519", "ruby -c /root/.ssh/id_rsa", "ruby -c ./.env", "ruby -cw ~/.ssh/id_ed25519",
+        "ruby -c ~/.ssh/id_ed25519", "ruby -c /root/.ssh/id_rsa", "ruby -c .env", "ruby -c ./.env", "ruby -cw ~/.ssh/id_ed25519",
         "ruby -c -- id_ed25519", "ruby -c -- .env", "ruby -cw ./sshdir/id_ed25519", "ruby ./.env", "ruby id_ed25519",
-        "ruby ./sshdir/id_ed25519",
+        "ruby ./sshdir/id_ed25519", "ruby -cC/root/.config/gh hosts.yml", "ruby -cX/root/.config/gh hosts.yml",
+        "ruby -cC/root/.kube config", "ruby -cwC/root/.kube config", "ruby -cC/root/.kube -- config", "ruby -cC$HOME/.aws config",
+        "ruby -cC${HOME}/.kube config", "ruby -cC/etc master.passwd", "ruby -cxsub conf", "ruby -c -C dir file", "ruby -c -X dir file",
+        "ruby -c -x dir file", "ruby -c -C /root/.config/gh hosts.yml", "ruby -c -X /root/.config/gh hosts.yml",
+        "ruby -c -C /root/.kube config", "ruby -cw -C /root/.kube config", "ruby -c -C /root/.kube -- config",
+        "ruby -c -C $HOME/.aws config", "ruby -c -C ${HOME}/.kube config", "ruby -c -C /etc master.passwd", "ruby -c -x sub conf",
+        "ruby -cE .env x.rb", "ruby -ce .env", "ruby -cscript.rb", "ruby -wc", "ruby -W2 -c", "ruby -cw -", "ruby -c -- -",
     ];
     for cmd in REFUSED {
         assert!(!check(cmd), "expected refusal: {cmd}");
     }
+    let inert = crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
+    for cmd in [
+        "ruby -c script.rb", "ruby -cw script.rb", "ruby -wc script.rb", "ruby -c -- script.rb", "ruby -W2 -c script.rb", "ruby -c app.rb",
+        "ruby -c", "ruby -c -", "ruby -cw", "ruby -cv", "ruby -vc", "ruby -c --", "ruby -v -c",
+    ] {
+        assert_eq!(crate::command_verdict(cmd), inert, "{cmd}");
+    }
     assert!(check("awk '{print $1}' file"));
-    assert!(check("ruby -c app.rb"));
-    assert!(check("ruby -c script.rb"));
-    assert!(check("ruby -c -- script.rb"));
-    assert!(check("ruby -cw script.rb"));
     assert!(check("ruby ./rakefile.rb"));
 }
 
@@ -112,7 +123,6 @@ safe! {
     eval_mise_activate_stdout_devnull: "eval \"$(mise activate bash > /dev/null)\"",
 
     ruby_syntax_check_absolute_path: "ruby -c /tmp/foo.rb",
-    ruby_syntax_check_clustered: "ruby -cscript.rb",
     ruby_help: "ruby --help",
     ruby_version: "ruby --version",
 
@@ -1324,6 +1334,30 @@ denied! {
     ruby_require: "ruby -rfoo -c script.rb",
     ruby_c_then_foreign_script: "ruby -c file.rb /tmp/extra.rb",
     ruby_x_flag: "ruby -x script.rb",
+    ruby_syntax_check_clustered: "ruby -cscript.rb",
+    ruby_c_chdir_glued_hosts: "ruby -cC/root/.config/gh hosts.yml",
+    ruby_c_x_glued_hosts: "ruby -cX/root/.config/gh hosts.yml",
+    ruby_c_chdir_glued_kube: "ruby -cC/root/.kube config",
+    ruby_cw_chdir_glued_kube: "ruby -cwC/root/.kube config",
+    ruby_c_chdir_glued_kube_end: "ruby -cC/root/.kube -- config",
+    ruby_c_chdir_glued_home_aws: "ruby -cC$HOME/.aws config",
+    ruby_c_chdir_glued_braced_kube: "ruby -cC${HOME}/.kube config",
+    ruby_c_chdir_glued_etc: "ruby -cC/etc master.passwd",
+    ruby_c_x_glued_sub: "ruby -cxsub conf",
+    ruby_c_chdir_dir: "ruby -c -C dir file",
+    ruby_c_x_dir: "ruby -c -X dir file",
+    ruby_c_x_lower_dir: "ruby -c -x dir file",
+    ruby_c_chdir_hosts: "ruby -c -C /root/.config/gh hosts.yml",
+    ruby_c_x_hosts: "ruby -c -X /root/.config/gh hosts.yml",
+    ruby_c_chdir_kube: "ruby -c -C /root/.kube config",
+    ruby_cw_chdir_kube: "ruby -cw -C /root/.kube config",
+    ruby_c_chdir_kube_end: "ruby -c -C /root/.kube -- config",
+    ruby_c_chdir_home_aws: "ruby -c -C $HOME/.aws config",
+    ruby_c_chdir_braced_kube: "ruby -c -C ${HOME}/.kube config",
+    ruby_c_chdir_etc: "ruby -c -C /etc master.passwd",
+    ruby_c_x_sub: "ruby -c -x sub conf",
+    ruby_c_encoding_env: "ruby -cE .env x.rb",
+    ruby_c_eval_env: "ruby -ce .env",
 
     mount_with_target: "mount /dev/sda1 /mnt",
     mount_remount: "mount -o remount /tmp",

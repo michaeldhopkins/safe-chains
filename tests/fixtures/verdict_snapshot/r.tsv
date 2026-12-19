@@ -5593,15 +5593,36 @@ rubocop x	safe-read
 ruby	denied
 ruby --help	inert
 ruby --help --version	inert
-ruby --help -c x	inert
 ruby --help x	safe-write
 ruby --version	inert
 ruby -V	inert
+ruby -c -C $HOME/.aws config	denied
+ruby -c -C ${HOME}/.kube config	denied
+ruby -c -C /etc master.passwd	denied
+ruby -c -C /root/.config/gh hosts.yml	denied
+ruby -c -C /root/.kube -- config	denied
+ruby -c -C /root/.kube config	denied
+ruby -c -C dir file	denied
+ruby -c -X /root/.config/gh hosts.yml	denied
+ruby -c -X dir file	denied
+ruby -c -x dir file	denied
+ruby -c -x sub conf	denied
 ruby -c /tmp/foo.rb	inert
 ruby -c file.rb /tmp/extra.rb	denied
 ruby -c script.rb	inert
-ruby -c x	inert
-ruby -cscript.rb	inert
+ruby -cC$HOME/.aws config	denied
+ruby -cC${HOME}/.kube config	denied
+ruby -cC/etc master.passwd	denied
+ruby -cC/root/.config/gh hosts.yml	denied
+ruby -cC/root/.kube -- config	denied
+ruby -cC/root/.kube config	denied
+ruby -cE .env x.rb	denied
+ruby -cX/root/.config/gh hosts.yml	denied
+ruby -ce .env	denied
+ruby -cscript.rb	denied
+ruby -cw -C /root/.kube config	denied
+ruby -cwC/root/.kube config	denied
+ruby -cxsub conf	denied
 ruby -e 'puts :hi'	denied
 ruby -e 'x'	denied
 ruby -h	inert

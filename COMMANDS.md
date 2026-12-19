@@ -13603,7 +13603,6 @@ Aliases: `grmdir`
 
 - **Without a subcommand:**
 - Allowed standalone flags: --help, --version, -V, -h, -v
-- Allowed valued flags: -c
 
 **Examples:**
 

@@ -22,10 +22,10 @@ examples_denied = [
   "ruby",
 ]
 
-# `-c` consumes the target file as its VALUE (parse-only syntax check, runs nothing), so that
-# form leaves no positional and stays Inert. A bare first positional is the SCRIPT, gated as an
-# executor (`executor = true`): workspace-local allows, foreign denies. Inline (`-e`),
-# require (`-r`), and `-x` are absent from the allowlist, so they deny.
+# `ruby -c` is a parse-only syntax check. The interpreter handler approves it only for a closed
+# option allowlist, so `-c` is not a valued flag here: a cluster such as `-cC/dir` must not pass
+# this grammar. A bare first positional is the SCRIPT, gated as an executor: workspace-local
+# allows, foreign denies. Inline (`-e`), require (`-r`), and `-x` are absent, so they deny.
 [command.fallback]
 executor = "file"
 # Tokens after the script are the SCRIPT's argv, which this grammar cannot describe.
@@ -33,4 +33,3 @@ passes_argv = true
 level = "Inert"
 bare = false
 standalone = ["--help", "--version", "-V", "-h", "-v"]
-valued = ["-c"]
