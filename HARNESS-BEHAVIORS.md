@@ -20,9 +20,9 @@ independently exercised.
 
 | Harness  | Runtime hook | Status | Evidence / note |
 |----------|:------------:|--------|-----------------|
-| **Claude** | ✅ | ✅ **Docs-checked** v2.1.302 (2026-10-21); live drive 2026-07 | `claude --version` is 2.1.302. `allow` skips the prompt. Omitting the decision is the normal flow. Explicit `defer` ends the turn. See §Claude. |
+| **Claude** | ✅ | ✅ **Verified live** v2.1.346 (2026-12-18); docs checked through v2.1.352 | `claude --version` is 2.1.346. Live `-p` drive verified payload, `CLAUDE_PROJECT_DIR`, `allow`, `additionalContext` without decision, `defer`, `Monitor` `Bash`-matcher ignore, and the 2.1.333–2.1.351 `X=1; ls` regression. See §Claude. |
 | **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-28); hooks not re-driven | The 0.172.0 source pass found the hook input schemas unchanged: the top-level `cwd` of both events is the folder the command runs in (the model-chosen `workdir`, since 0.166), and the hook process runs in the turn's folder. `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
-| **Antigravity (`agy`)** | ✅ | 📄 **Docs-checked** v1.4.3 (2026-10-21); last live drive v1.1.2 | CLI `agy --version` is 1.4.3. Not re-driven. `allow` delegates to the next hook or default policy. `auto_approve` is the documented grant. `deny`, `ask`, `force_ask`, and `deny_unless_prior_grant` are documented. See §Gemini. |
+| **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.0 (2026-12-18) | CLI `agy --version` is 1.6.0. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+), which safe-chains reads as the command's directory; v1.6.0 sends no `toolCall.args.Cwd`, and an absolute `Cwd` overrides that directory when present. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. See §Antigravity CLI. |
 | **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
 | **Qwen** | ✅ | 📄 **Docs-checked** v0.25.3 (2026-10-21); binary not installed | English hooks doc: shell tool id is `run_shell_command`. `allow` does not skip the approval prompt. `ask` and `additionalContext` are documented. Not driven live. See §Qwen. |
 | **Droid** | ✅ | 📄 **Docs-checked** CLI v0.245.0 (2026-10-21); not installed, not driven live | `allow` can bypass the prompt; `deny` and `ask` are honored. Shell matcher is `Execute`. `additionalContext` is not listed on `PreToolUse`. See §Droid. |
@@ -34,7 +34,7 @@ independently exercised.
 **Remaining live-verification work:** Qwen is docs-checked at v0.25.3 and was not driven live (see §Qwen). Grok asks about not-yet commands and denies boundaries (v1.0.62, 2026-10-21 — see §Grok); Copilot's
 current contract is docs-checked at v1.0.101 (the v1.0.71 drive is the last live result — see §Copilot);
 Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor);
-Droid is docs-checked at CLI v0.245.0 and was not driven live (see §Droid); Gemini CLI v0.64.0 and `agy` 1.4.3 are docs-checked (the v1.1.2 drive is the last live result — see §Gemini); Claude is docs-checked at v2.1.302 (see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
+Droid is docs-checked at CLI v0.245.0 and was not driven live (see §Droid); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
 
 ## The model we rely on
 
@@ -95,13 +95,13 @@ target looks like.
 
 | Target  | Tool / matcher          | Envelope shape                         | Decision field      | Values honored        | Timeout unit |
 |---------|-------------------------|----------------------------------------|---------------------|-----------------------|--------------|
-| Claude  | `Bash` (exact match)    | `{hookSpecificOutput: {...}}`          | `permissionDecision`| `allow` / `deny` / `ask` / `defer`. Omit is the normal flow, not `defer` | seconds (command default 600) |
+| Claude  | `Bash` (exact match; also fires on `Monitor` shell commands since 2.1.314, where `allow` is ignored) | `{hookSpecificOutput: {...}}` | `permissionDecision`| `allow` / `deny` / `ask` / `defer`. Omit is the normal flow, not `defer` | seconds (command default 600) |
 | Codex `PreToolUse` | `Bash` (unified exec is reported as `Bash`); config nests under top-level `hooks` | `{hookSpecificOutput: {...}}` | `permissionDecision`| **deny** (gated); *silent* (safe). Bare `allow` and `ask` fail open (CLI 0.164.0). `allow` + `updatedInput` rewrites | seconds (default 600) |
 | Codex `PermissionRequest` | `Bash`; same file, same command; routed on `hook_event_name` | `{hookSpecificOutput: {...}}` | `decision.behavior` | **allow** (safe); *silent* otherwise (Codex's own prompt). `deny` is honored; safe-chains does not emit it | seconds (default 600) |
 | Qwen    | code matcher `^run_shell_command$` (regex); exact `Bash` is an alias; tool id `run_shell_command` | `{hookSpecificOutput: {...}}` | `permissionDecision` | `allow` (does not skip the prompt), **deny**, **ask** | seconds; a command value ≥ 1000 is still read as ms |
 | Droid   | `Execute` (regex or exact; optional `commandRegex` on the shell string) | `{hookSpecificOutput: {...}}` | `permissionDecision` | **allow** (can bypass the prompt), **deny**, **ask** | seconds (default 60) |
 | Gemini  | `^run_shell_command$` (`BeforeTool`) | `{decision: ...}` | `decision` | **allow** / **deny** (alias `block`). No `ask` | ms (examples use `5000`) |
-| agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve`, `deny`, `ask`, `force_ask`, `deny_unless_prior_grant` | seconds (default 30) |
+| agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve` (grant), `deny`, `ask`, `force_ask` (one-time prompt), `deny_unless_prior_grant` | seconds (default 30) |
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
 | Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; camelCase `toolArgs` is `unknown` | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`) | `timeoutSec`, seconds (default 30) |
 | Grok    | `Bash` (also matches `run_terminal_command`); config nests under `hooks` | camelCase `{toolInput: {command}, workspaceRoot, permissionMode}` | top-level `decision`, or `hookSpecificOutput.permissionDecision` when present | **ask** (not-yet, in `default`/`auto`/`plan`, exit 0); **deny** (boundary, or any other mode); `allow` declines to deny | seconds (default 5) |
@@ -348,69 +348,202 @@ Verified: codex 0.172.0 2026-11-28
 
 Verified: gemini 0.64.0 2026-10-21
 
-#### Antigravity CLI (`agy`) — docs-checked v1.4.3, 2026-10-21
+#### Antigravity CLI (`agy`) — verified live v1.6.0, 2026-12-18
 
-`agy --version` is 1.4.3. The live drive below is v1.1.2 and was not repeated. Current
-contract, CLI tab: [Hooks](https://antigravity.google/docs/hooks).
+`agy --version` is `1.6.0`. Driven live against installed `agy 1.6.0` on 2026-12-18.
+Sources: [Hooks](https://antigravity.google/docs/hooks.md),
+[Agent permissions](https://antigravity.google/docs/permissions.md),
+[Terminal sandbox](https://antigravity.google/docs/sandbox.md),
+[CLI reference](https://antigravity.google/docs/cli/reference.md),
+[Changelog](https://antigravity.google/docs/changelog.md),
+`agy changelog` (installed `1.6.0`; `api/releases.json` listed `1.5.30` on 2026-12-12 while the
+installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
 
-- **Config.** Hook names are top-level keys in `.agents/hooks.json` (project) and
-  `~/.gemini/config/hooks.json` (global). The CLI also reads hooks inside
-  `~/.gemini/antigravity-cli/settings.json` and plugin `hooks.json`. `/hooks` lists them.
-  `timeout` is seconds, default 30. Matcher `""` or `"*"` matches every tool; a name matches
-  that tool; otherwise the field is a regular expression. safe-chains uses the name
-  `safe-chains`, event `PreToolUse`, matcher `run_command`.
-- **Shell tool.** `run_command` arguments are `CommandLine`, `Cwd`, `WaitMsBeforeAsync`,
-  and optional `RunPersistent` and `RequestedTerminalID`. `manage_task` can send input to
-  a background task. The payload's `toolCall.name` is `run_command`.
-- **Input.** camelCase. Command at `toolCall.args.CommandLine`. Top-level `cwd` is the
-  agent's working directory where commands run by default; optional `toolCall.args.Cwd` overrides
-  it when present. `workspacePaths` lists workspace roots. Also `conversationId`,
-  `stepIdx`, `modelName`, `transcriptPath`, `artifactDirectoryPath`, `hookEventName`.
-- **Output.** `decision` is required. `allow` lets the call proceed and delegates to the
-  next hook or the default policy. `auto_approve` approves when that policy would prompt,
-  and still honors an explicit user rule. `deny` blocks. `ask` prompts and respects
-  Always Allow. `force_ask` prompts and ignores cached permissions.
-  `deny_unless_prior_grant` denies unless an earlier grant covered the resource. `reason`
-  is the explanation. `overwrite` shallow-merges into `toolCall.args`. `permissionOverrides`
-  is a list of resource strings.
-- **What safe-chains emits.** `decision: "allow"` for a safe command and `force_ask` for a
-  gated command. It does not emit `auto_approve`. It reads `workspacePaths[0]` as the root
-  and judges the command in `toolCall.args.Cwd` when given, otherwise top-level `cwd`; with
-  neither, the folder is unknown.
-- **Live drive (v1.1.2, 2026-07-13).** `deny` blocked `cat /etc/hosts` and showed the reason.
-  `force_ask` prompted. `ask` respected the Always Allow cache. `allow`, with and without
-  `permissionOverrides`, still prompted. A missing decision prompted rather than ran.
+- **Config.** Hook names are top-level keys in `.agents/hooks.json` (workspace, discovered walking
+  up from cwd to the VCS repository root), `~/.gemini/config/hooks.json` (global), and enabled
+  plugin `hooks.json`. Hooks in `~/.gemini/antigravity-cli/settings.json` are **not** loaded
+  (documented in `hooks.md` and live-verified: `--settings '{"hooks":...}'` exits 1 with
+  `Error: --settings: unknown setting "hooks"`). `/hooks` lists active hooks. Each command hook
+  runs with its working directory set to the directory containing `hooks.json` (live-verified:
+  `repo/.agents` when loaded from `repo/.agents/hooks.json`), not the agent's `cwd`. `timeout` is
+  seconds, default 30; since v1.5.14 timing out or canceling a hook kills its entire Unix process
+  group. Matcher `""` or `"*"` matches every tool; a tool name matches verbatim (retired legacy
+  names like `view_file` are not rewritten); otherwise the field is a regular expression.
+  safe-chains installs under `~/.gemini/config/hooks.json` with hook name `safe-chains`, event
+  `PreToolUse`, matcher `run_command`.
+- **Tools surface.**
+  - **Shell tool:** `run_command` (`toolCall.name == "run_command"`). Documented and captured
+    arguments are `CommandLine`, `WaitMsBeforeAsync`, `toolSummary`, plus optional `IsDaemon`,
+    `BypassSandbox`, and `NotificationTimeoutSeconds`. **`Cwd` is no longer an argument of
+    `run_command`** (absent from `hooks.md` and from every captured 1.6.0 envelope; `RunPersistent`
+    and `RequestedTerminalID` are also gone from `hooks.md`). safe-chains still reads
+    `toolCall.args.Cwd` when an envelope includes it, and an absolute value overrides top-level `cwd`.
+  - **Second code-execution tool (`run_workflow`, added v1.5.9):** executes a Python workflow
+    script using the CLI's bundled Python runtime. Live-verified on v1.6.0: fires `PreToolUse` with
+    `toolCall.name == "run_workflow"` and `toolCall.args` (`Script` / `ScriptPath`, `Description`,
+    optional `Args`, `Cwd`, `WaitMsBeforeAsync`). safe-chains matches and parses `run_command`
+    only, so `run_workflow` is not covered by safe-chains.
+  - **Other tools firing `PreToolUse`** (`hooks.md`): `read_file`, `write_file`, `edit_file`,
+    `search_web`, `manage_task` (supports `Action: "send_input"` to a running background task),
+    `schedule`, `call_mcp_tool` / `mcp_<server>_<tool>`, `list_resources`, `read_resource`,
+    `invoke_subagent`, `define_subagent`, `send_message`, `manage_subagents`, `ask_question`,
+    `generate_image`.
+- **Input envelope (exact v1.6.0 shape).** camelCase protojson on stdin. Captured verbatim from
+  `agy 1.6.0` `PreToolUse` on `run_command`:
+  ```json
+  {
+    "artifactDirectoryPath": "<app_data_dir>/brain/<id>",
+    "conversationId": "<id>",
+    "cwd": "/path/to/repo/sub/deep",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "...",
+    "modelName": "gemini-4-hydrogen-low",
+    "rootConversationId": "<id>",
+    "stepIdx": 2,
+    "toolCall": {
+      "args": {
+        "BypassSandbox": true,
+        "CommandLine": "echo PROBE_BYPASS_SANDBOX",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "Echo probe bypass sandbox"
+      },
+      "id": "call_1445604148191428424",
+      "name": "run_command"
+    },
+    "transcriptPath": "<app_data_dir>/brain/<id>/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": [
+      "/path/to/repo/sub/deep",
+      "/path/to/extra"
+    ]
+  }
+  ```
+  Key envelope facts for `cwd` / root handling (P7842):
+  - Top-level `cwd` (added v1.5.4) is the agent's default working directory where `run_command`
+    runs, not the hook process's `pwd`. It is empty when a conversation has no workspace (since
+    v1.5.31 workspace-less conversations run commands and hooks in the conversation's `scratch/`
+    directory). Live-verified launching from `repo/sub/deep` with `.agents/hooks.json` at
+    `repo/.agents` and `--add-dir .../extra`: `cwd` was `.../repo/sub/deep`, `workspacePaths` was
+    `[".../repo/sub/deep", ".../extra"]`, and the hook process's `pwd` was `.../repo/.agents`.
+  - `toolCall.args` carries `CommandLine`, `WaitMsBeforeAsync`, `toolSummary`, and optional
+    `BypassSandbox`, `IsDaemon`, `NotificationTimeoutSeconds` — **never `Cwd`**.
+  - `hookEventName`, `cwd`, and `toolCall.id` were added in v1.5.4; `lastUserInput` in v1.4.7;
+    `rootConversationId` in v1.5.22. Captured `transcriptPath` ends in `transcript_full.jsonl`
+    (the docs example writes `transcript.jsonl`).
+  - No `permissionMode`, `toolPermission`, or `agentMode` field is sent in `PreToolUse` stdin.
+- **Output & failure semantics.**
+  - `decision` is optional since v1.5.30: exiting 0 with `{}` (or omitting `decision`, or empty
+    stdout) defaults to `"allow"` (delegates to remaining hooks and normal permission checks).
+  - **Fail-open on errors since v1.5.25:** user and workspace `PreToolUse` hooks in `hooks.json`
+    fail open on non-zero exit, missing binary, timeout, invalid JSON, or unrecognized `decision`
+    (the old v1.1.2 fail-closed behavior now applies only to organization-required hooks, sandbox
+    host-execution refusals, and MCP/SDK policy hooks).
+  - Decision values:
+    - `allow`: delegates to remaining hooks and the default policy; does not skip confirmation.
+    - `auto_approve`: **effective grant** — skips default policy prompts (including
+      `BypassSandbox: true` requests), while honoring explicit user `permissions.deny` and
+      `permissions.ask` rules, `toolPermission: "strict"`, organization admin-enforced review
+      (fixed v1.5.7), and subsequent `PreToolUse` hooks.
+    - `deny`: hard blocks immediately (even in `auto` mode, with `permissions.allow`, and under
+      `toolPermission: "always-proceed"`); `reason` is shown to the model.
+    - `ask`: prompts and respects Always Allow (`permissions.allow`).
+    - `force_ask`: forces a **one-time** prompt (since v1.5.23/v1.5.28, cannot save persistent
+      Always Allow rules), ignoring `permissions.allow`, `auto` mode, and the sandbox; yields under
+      `toolPermission: "always-proceed"` (full YOLO).
+    - `deny_unless_prior_grant`: denies unless a prior grant covers the resource (even under
+      `always-proceed`), allows when covered by `permissions.allow`.
+  - `reason` is the explanation; `overwrite` shallow-merges into `toolCall.args`;
+    `permissionOverrides` is a list of resource strings.
+  - **Modes:** since v1.5.7, `agentMode: "auto"` (sandboxed commands run automatically;
+    unsandboxed commands are LLM-reviewed) is the default wherever the OS terminal sandbox is
+    available, with `default` (`request-review`) elsewhere.
+- **What safe-chains emits.** `decision: "auto_approve"` for a safe command (verified grant on
+  v1.6.0) and `decision: "force_ask"` for a gated command. The directory decision is made once in
+  `targets::hook_dirs`; nothing else reads the raw envelope paths. `workspacePaths[0]` is the
+  root. Top-level `cwd` is the agent's working directory. An absolute `toolCall.args.Cwd`, when
+  the envelope still has one, overrides it. v1.6.0 `run_command` envelopes do not send `Cwd`.
+  With neither directory, the folder is unknown.
+- **Live drive (v1.6.0, 2026-12-18).** Driven via `agy --no-server -p --output-format json` with
+  isolated workspace `.agents/hooks.json` and `--settings`:
+  - `allow` in `request-review` (unsandboxed) and on `BypassSandbox: true` still prompted
+    (auto-denied in `-p`).
+  - `auto_approve` in `request-review` (unsandboxed) and on `BypassSandbox: true` ran without
+    prompting. Explicit `permissions.deny: ["command(echo)"]` blocked (`Matches user-configured
+    deny rule`), explicit `permissions.ask: ["command(echo)"]` prompted, `toolPermission: "strict"`
+    prompted, and a second `PreToolUse` hook returning `deny` or `force_ask` still ran and overrode
+    `auto_approve`.
+  - `deny` blocked even under `auto` mode, `permissions.allow`, and `toolPermission: "always-proceed"`,
+    returning the `reason` string to the model.
+  - `ask` with `permissions.allow: ["command(echo)"]` ran; `force_ask` with
+    `permissions.allow: ["command(echo)"]` prompted in both `request-review` and `auto` + sandbox,
+    and yielded (ran) under `toolPermission: "always-proceed"`.
+  - `deny_unless_prior_grant` denied without a grant (even under `always-proceed`) and ran with
+    `permissions.allow: ["command(echo)"]`.
+  - Empty JSON `{}`, empty stdout, invalid JSON, and exit code 1 all failed open (command ran in
+    `auto` + sandbox).
+  - End-to-end with `safe-chains hook antigravity`: safe `ls` auto-approved and ran under
+    unsandboxed `request-review`; gated `sh -c 'echo PROBE_GATED'` prompted (`force_ask`) even
+    with `permissions.allow: ["command(sh)"]` under `auto` + sandbox.
 
-Verified: agy 1.4.3 2026-10-21
+Verified: agy 1.6.0 2026-12-18
 
-### Claude Code — docs-checked v2.1.302, 2026-10-21
+### Claude Code — verified live v2.1.346, 2026-12-18
 
-`claude --version` is 2.1.302 (Claude Code). Current contract:
-[Hooks](https://code.claude.com/docs/en/hooks). The 2026-07 session below was not repeated.
+`claude --version` is 2.1.346 (Claude Code). Current docs and changelog checked through v2.1.352 (2026-12-17): [Hooks](https://code.claude.com/docs/en/hooks), [Permissions](https://code.claude.com/docs/en/permissions), [Tools reference](https://code.claude.com/docs/en/tools-reference), [Headless](https://code.claude.com/docs/en/headless), [Code Mode](https://code.claude.com/docs/en/code-mode), and [Changelog](https://code.claude.com/docs/en/changelog). Driven live with headless `claude -p` on v2.1.346 on 2026-12-18.
 
-- **Config.** `PreToolUse` matcher `Bash` is an exact tool-name match. A value with any
-  other character is an unanchored JavaScript regular expression. Command, HTTP, and
-  MCP-tool hooks default to a 600 second timeout (30 seconds on `UserPromptSubmit`,
-  `PreModelSwitch`, and `PostModelSwitch`). A `PreToolUse` timeout does not block the
-  tool unless `onFailure` is `"block"`.
-- **Decisions.** `hookSpecificOutput.permissionDecision`: `allow`, `deny`, `ask`, `defer`.
-  `allow` skips the permission prompt, except for actions no mode auto-approves and
-  reads from network paths, and it does not bypass a settings deny rule. `deny` blocks
-  the call and the reason is shown to Claude. `ask` prompts, including in auto mode,
-  where the classifier can still deny and cannot approve silently. `defer` ends the
-  turn so the tool can be resumed, requires non-interactive `-p`, and drops
-  `updatedInput` and `additionalContext`. Precedence across hooks is deny, then defer,
-  then ask, then allow. Exit 0 with no JSON is no decision: the normal permission flow
-  runs. Exit 2 blocks the call even when the JSON says `allow`. `additionalContext` is
-  added beside the tool result and ignored when the decision is `defer`.
-- **What safe-chains emits.** `permissionDecision: "allow"` for a safe command. For
-  anything else, `additionalContext` and no decision, which is the normal flow. It does
-  not emit `deny`, `ask`, or `defer`.
-- **Live drive (2026-07).** An allow envelope auto-approved allowlisted commands with no
-  prompt. A gated command returned `additionalContext` only, and the command went
-  through Claude's own permission flow.
+- **Config.** `~/.claude/settings.json` (plus project `.claude/settings.json`, `.claude/settings.local.json`, managed settings, and plugins) under `hooks.PreToolUse`. `matcher: "Bash"` is an exact tool-name match (`|` or `,` joins exact names; any other character uses an unanchored JavaScript regular expression). Command hooks accept optional `args` (exec form, spawned directly without a shell), `shell` (`"bash"` or `"powershell"`), `if` (one permission rule), `async`/`asyncRewake`, `timeout` (seconds; default 600 on `PreToolUse`, 30 on `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch`, 10 on `MessageDisplay`, 1.5s shared budget on `SessionEnd`), and `onFailure` (`"continue"` default, or `"block"`, since v2.1.295; `mcp_tool` since v2.1.328). A `PreToolUse` timeout or non-exit-2 failure does not block unless `onFailure` is `"block"`, except in Code Mode (v2.1.329+) where a timeout blocks by default unless `onFailure` is `"continue"`, and on Windows without Git Bash where shell-form hooks block on non-0/2 exits unless `onFailure` is `"continue"`. `--bare` skips all hooks, including hooks passed via `--settings` or plugins; docs note `--bare` will become the default for `-p` in a future release.
+- **Input payload and process environment.** Live `PreToolUse` capture on v2.1.346 (`claude -p`, both `claude-haiku-5-5` and `claude-opus-5-5`) with secrets and personal paths replaced:
 
-Verified: claude 2.1.302 2026-10-21
+  ```json
+  {
+    "session_id": "<session-id>",
+    "transcript_path": "<transcript-path>.jsonl",
+    "cwd": "/private/tmp/probe-dir",
+    "prompt_id": "<prompt-id>",
+    "permission_mode": "default",
+    "effort": {
+      "level": "medium"
+    },
+    "model": "claude-haiku-5-5",
+    "context_window": {
+      "context_window_size": 1000000
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "touch probe-allow.txt && echo ALLOW_OK",
+      "description": "Create probe-allow.txt and echo ALLOW_OK"
+    },
+    "tool_use_id": "toolu_01TqQMVNkPGpRFPSfsmBagFT"
+  }
+  ```
+
+  Field notes (relevant to P7958 and future envelope work):
+  - `session_id`: per-session UUID.
+  - `transcript_path`: path to the session JSONL under the harness's per-project transcript folder, named `<session_id>.jsonl`, written asynchronously.
+  - `cwd`: canonicalized absolute path (`/private/tmp/...` on macOS even when the hook process's `$PWD` is `/tmp/...`).
+  - `scratchpad_dir`: documented since v2.1.257 as the session's scratchpad path (`/private/tmp/claude-<uid>/...` on macOS, `/tmp/claude-<uid>/...` or `$TMPDIR/claude-<uid>/...` on Linux, `%TEMP%\claude\...` on Windows; moved by `CLAUDE_CODE_TMPDIR`). **Omitted (key absent, not `null`)** when the session has no scratchpad; absent across all v2.1.346 `claude -p` probes, including with `enableArtifact: true` and default `claude-opus-5-5`. Parsers must treat it as optional.
+  - `permission_mode`: `"default"`, `"plan"`, `"acceptEdits"`, `"auto"`, `"dontAsk"`, or `"bypassPermissions"`. `--permission-mode manual` arrives as `"default"` (verified live).
+  - `model` and `context_window.context_window_size`: added to tool, permission, and Stop hooks in v2.1.345 (verified live).
+  - `prompt_id` (UUID, absent before first user prompt) and `effort.level` (`"low"`..`"max"`, mirrors `$CLAUDE_EFFORT`): present on tool events (verified live).
+  - Conditional fields not in a main-session Bash call: `agent_id` and `agent_type` (subagents, teammates, `--agent`), `mcp_server` (`{name, source, built_in?}`, MCP tools only; `built_in` added in v2.1.337), and `tool_input.timeout` (ms) / `tool_input.run_in_background` (bool).
+  - Process env (verified live): `CLAUDE_PROJECT_DIR` is set to the canonicalized session start directory (`/private/tmp/...` on macOS); `CLAUDE_EFFORT` is set; `CLAUDE_CODE_REMOTE` is unset locally (`"true"` in remote web runs). Since v2.1.345, after `/cd`, hooks defined only in the new directory's settings get the new directory in `CLAUDE_PROJECT_DIR`; after `EnterWorktree`, `CLAUDE_PROJECT_DIR` stays at the launch directory.
+- **Decisions.** `hookSpecificOutput.permissionDecision`: `allow`, `deny`, `ask`, `defer`. Precedence across hooks is `deny` > `defer` > `ask` > `allow`.
+  - `allow` skips the permission prompt, except for actions no mode auto-approves, reads from network paths, settings `deny`/`ask` rules, non-read-only calls in `plan` mode (apart from `ExitPlanMode` with `updatedInput`), `Monitor` commands matched only by a `Bash` matcher (v2.1.314+), and in `auto` mode hooks from skills, commands, or subagents (v2.1.345+; settings and plugin hooks still approve). Since v2.1.323, if a tool's own permission check errors after `allow`, Claude Code decides as if no hook answered.
+  - `deny` blocks the call and shows `permissionDecisionReason` to Claude. Exit 2 blocks even when stdout JSON says `allow`.
+  - `ask` prompts, including in `auto` mode (except `SubagentHandback` or classifier-flagged calls, which the classifier can deny first). In `-p` with no prompt host, `ask` denies and gives Claude `permissionDecisionReason`.
+  - `defer` requires `-p`, ends the turn with `stop_reason: "tool_deferred"` and `deferred_tool_use`, drops `updatedInput` and `additionalContext`, and keeps at most one deferred call per response (v2.1.349 fixes losing sibling deferred calls and `--resume` errors).
+  - Exit 0 with empty stdout, or JSON with `additionalContext` and no `permissionDecision`, leaves approval to Claude's normal permission flow. `additionalContext` is wrapped in a system reminder next to the tool result and delivered even when the normal flow denies the call in `-p`.
+- **`claude -p` and the v2.1.333–v2.1.351 shell-variable regression.** Since v2.1.302, `claude -p` starts in Manual (`default`) mode and denies any tool call that would prompt unless a rule or hook approves it. On v2.1.333–v2.1.351 (including installed v2.1.346), Bash commands that assign a shell variable such as `X=1; ls` erroneously ask for permission early in a session and are refused in `-p` (fixed in v2.1.352). Live on v2.1.346: with empty hook output `X=1; ls` was refused (`permission_denials`), while `PreToolUse` `permissionDecision: "allow"` overrode the refusal and ran the command.
+- **Other command-running surfaces.** `system/init` on v2.1.346 exposes `Bash`, `Monitor`, and `Workflow` by default (`Glob` and `Grep` are omitted on macOS/Linux; Claude searches with `find`/`grep` through `Bash` using embedded `bfs`/`ugrep`).
+  - `Monitor` (in default tools): since v2.1.314, a `Bash` matcher fires on `Monitor` shell commands (not WebSocket watches) with `tool_name: "Bash"` and `tool_input: {command, description}`, **but `allow` and `updatedInput` are ignored** (verified live; only `deny`/`ask` apply). Allowing `Monitor` requires a matcher that includes `Monitor` (`Bash|Monitor`), which delivers `tool_name: "Monitor"`.
+  - `PowerShell`: enabled by default on Windows without Git Bash and opt-in on macOS/Linux/WSL (`CLAUDE_CODE_USE_POWERSHELL_TOOL=1` + `pwsh`). Not matched by `matcher: "Bash"`; safe-chains classifies POSIX shell only.
+  - `PreSkillShellCommand` (added v2.1.332): fires for inline `` !`cmd` `` shell commands during skill load, which never fire `PreToolUse`. Block-only (`deny`/exit 2; cannot approve or modify), so safe-chains does not register it.
+  - `REPL` (Code Mode, experimental since v2.1.323, interactive terminal only): runs JavaScript that invokes `Bash` (still hitting `PreToolUse` as `Bash`, sometimes wrapped as `cd 'dir' && ...`) and restores `Grep`/`Glob`.
+  - `Workflow` (default tool): orchestrates subagents; subagent `Bash` calls still fire `PreToolUse`. `EndConversation` skips `PreToolUse` (no shell or file access). Cowork desktop sessions route shell calls through `mcp__workspace__bash`, not `Bash`.
+- **What safe-chains emits.** `permissionDecision: "allow"` for a safe command; `additionalContext` with no `permissionDecision` for the mixed-chain note; empty stdout exit 0 otherwise. It does not emit `deny`, `ask`, or `defer`.
+- **Live drive (v2.1.346, 2026-12-18).** Headless `claude -p` in empty scratch directories with `--setting-sources "" --settings <probe>`: (1) `allow` ran `touch probe-allow.txt && echo ALLOW_OK` and created the file; (2) `additionalContext` alone left `touch probe-ctx.txt` denied in `permission_denials` while letting `echo READ_ONLY_OK` run, and Claude repeated the marker verbatim in both runs; (3) `X=1; ls` was denied with empty hook output and ran with `allow`; (4) `defer` ended the turn with `stop_reason: "tool_deferred"` and `deferred_tool_use`; (5) `Monitor` fired the `Bash`-matched hook with `tool_name: "Bash"` and ignored its `allow`; (6) `--permission-mode manual` sent `"permission_mode": "default"`; (7) `CLAUDE_PROJECT_DIR` arrived canonicalized in the hook process environment.
+
+Verified: claude 2.1.346 2026-12-18
 
 ### Cursor CLI (`cursor-agent`) — docs-checked CLI v2026.10.08, 2026-10-21
 
@@ -603,8 +736,9 @@ Verified: qwen 0.25.3 2026-10-21
 #### Directory arguments on the shell tool (checked 2026-11-22)
 
 The command runs in the call's own directory, not the cwd the payload reports, so safe-chains
-reads it. An absolute directory is the cwd. A relative or empty one, or (agy) an absent `Cwd`,
-leaves the folder unknown, so a command that depends on where its relative paths point prompts.
+reads it. An absolute directory is the cwd. A relative or empty one leaves the folder unknown, so
+a command that depends on where its relative paths point prompts. Antigravity with no `Cwd` runs
+in the envelope's top-level `cwd`, and the folder is unknown only when that is missing or empty.
 
 - **Gemini CLI**: `run_shell_command` takes `dir_path`, "the absolute path or relative path from
   workspace root where the command runs"
@@ -612,7 +746,7 @@ leaves the folder unknown, so a command that depends on where its relative paths
 - **Qwen Code**: `ShellToolParams` has `directory`, used as `this.params.directory ||
   this.config.getTargetDir()`
   ([shell.ts at v0.25.3](https://github.com/QwenLM/qwen-code/blob/v0.25.3/packages/core/src/tools/shell.ts)).
-- **Antigravity**: `toolCall.args.Cwd` (above).
+- **Antigravity**: top-level `cwd`, overridden by an absolute `toolCall.args.Cwd` when the envelope sends one (above).
 
 ## Model-visible context injection (`additionalContext`)
 
@@ -622,7 +756,7 @@ flow is untouched.
 
 | Target  | `additionalContext` support | What we do |
 |---------|-----------------------------|------------|
-| Claude  | Yes ([Hooks](https://code.claude.com/docs/en/hooks), v2.1.302; also the 2026-07 drive) | emit on the mixed-chain case |
+| Claude  | Yes ([Hooks](https://code.claude.com/docs/en/hooks), verified live v2.1.346 on 2026-12-18) | emit on the mixed-chain case |
 | Grok    | Yes, on settings-file `PreToolUse` (`~/.grok/docs/user-guide/10-hooks.md`; clipped at 10,000 characters; dropped on hook deny, prompt reject, and `defer`) | default abstain |
 | Qwen    | Yes on `PreToolUse` ([hooks.md](https://github.com/QwenLM/qwen-code/blob/v0.25.3/docs/users/features/hooks.md) at v0.25.3). Output options also mark `permissionDecision` and `permissionDecisionReason` required | emit on the mixed-chain case, with no decision |
 | Droid   | Not listed on `PreToolUse` ([hooks reference](https://docs.factory.com/reference/hooks-reference.md) lists it on `PostToolUse`, `UserPromptSubmit`, `SessionStart`) | code still emits it on `PreToolUse` |
@@ -656,10 +790,10 @@ e2e note):
 
 | Harness  | `cwd` (payload) | project root | root arrives via |
 |----------|:---------------:|:------------:|------------------|
-| Claude   | ✅ | ✅ | `CLAUDE_PROJECT_DIR` env var (hook process) |
+| Claude   | ✅ (live-verified v2.1.346, canonicalized) | ✅ (live-verified v2.1.346) | `CLAUDE_PROJECT_DIR` env var (hook process, canonicalized) |
 | Cursor   | ✅ | ✅ | `workspace_roots[]` in the payload JSON |
 | Gemini   | ✅ (also `GEMINI_CWD` env; `tool_input.dir_path` is read as the cwd when present) | ✅ | `GEMINI_PROJECT_DIR` env var |
-| agy      | ✅ (`toolCall.args.Cwd`, read as the cwd; absent means unknown) | ✅ | `workspacePaths[0]` in the payload |
+| agy      | ✅ (top-level `cwd`; absolute `toolCall.args.Cwd` overrides it; neither means unknown) | ✅ | `workspacePaths[0]` in the payload |
 | Grok     | ✅ | ✅ | `workspaceRoot` in the payload (also `GROK_WORKSPACE_ROOT`) |
 | Droid    | ✅ | ✅ | `FACTORY_PROJECT_DIR` env var |
 | Qwen     | ✅ (`tool_input.directory` is read as the cwd when present) | ✅ | `QWEN_PROJECT_DIR` env var |
@@ -691,8 +825,9 @@ Kept as a menu for *future* safe-chains features, with the plausible use:
 | `transcript_path` | Claude, Gemini, Codex, Droid, Qwen | richer context; audit trail |
 | `hook_event_name` | most | confirm we're on the pre-exec event |
 | `tool_use_id` / `turn_id` / `generation_id` | Claude, Codex, Cursor | correlate a decision to a specific call |
-| `model` | Codex, Cursor | per-model policy |
-| `permission_mode` | Claude, Droid, Codex (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`) | respect the user's current mode |
+| `model` | Claude (since v2.1.345), Codex, Cursor | per-model policy |
+| `permission_mode` | Claude (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`), Droid, Codex (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`) | respect the user's current mode |
+| `scratchpad_dir` | Claude (since v2.1.257; optional, absent in `-p` without a scratchpad) | session scratchpad recognition without path guessing |
 | `timestamp` | Gemini, Qwen, Copilot | logging |
 | `cursor_version` / cli version | Cursor | version-gate quirks |
 | `user_email` | Cursor | attribution |

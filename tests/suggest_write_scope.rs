@@ -18,22 +18,16 @@ mod isolate_home;
 
 use std::process::Command;
 
-/// An empty home for the spawned binary. The process home holds the machine's own config.
-fn bare_home() -> &'static std::path::Path {
-    use std::sync::OnceLock;
-    static HOME: OnceLock<tempfile::TempDir> = OnceLock::new();
-    HOME.get_or_init(|| tempfile::tempdir().expect("tempdir")).path()
-}
-
 /// A command no registry entry can match, so `--suggest` reaches its generating path.
 const UNKNOWN: &str = "frobnicatezzz --wibble";
 
 fn suggest_in(dir: &std::path::Path) -> std::process::Output {
+    let home = tempfile::tempdir().expect("tempdir");
     Command::new(env!("CARGO_BIN_EXE_safe-chains"))
         .arg("--suggest")
         .arg(UNKNOWN)
         .current_dir(dir)
-        .env("HOME", bare_home())
+        .env("HOME", home.path())
         .env_remove("XDG_CONFIG_HOME")
         .output()
         .expect("spawn safe-chains")

@@ -270,7 +270,7 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
 mod harness;
 
 #[cfg(test)]
-pub(crate) use harness::config_home;
+pub(crate) use harness::{build_dir, config_home};
 
 #[cfg(test)]
 mod tests {
@@ -469,17 +469,25 @@ locus_from = "cwd"
         assert!(!repo_is_trusted(&f, body.as_bytes(), &[]));
     }
 
-    /// The loader's default root is an empty temporary directory. Removing that redirect makes
-    /// this read `$HOME` (and a project search start at the process's current directory), which
-    /// fails here whether or not that home holds a config file.
+    /// The loader's default root is a directory in the build tree, not `$HOME`. Removing that
+    /// redirect makes this read `$HOME` (and a project search start at the process's current
+    /// directory), which fails here whether or not that home holds a config file. The build tree
+    /// may sit inside the home that holds the checkout; the root is still not that home.
     #[test]
     fn the_loader_does_not_read_the_ambient_home() {
         let root = config_root().expect("a config root");
         let home = PathBuf::from(crate::process_home::var_os().expect("HOME"));
+        let build = super::harness::build_dir();
+        let root_canon = fs::canonicalize(&root).unwrap_or_else(|_| root.clone());
+        let home_canon = fs::canonicalize(&home).unwrap_or_else(|_| home.clone());
+        let build_canon = fs::canonicalize(&build).unwrap_or_else(|_| build.clone());
         assert_ne!(root, home, "the test config root is the ambient home");
-        if home.as_os_str() != "/" {
-            assert!(!root.starts_with(&home), "the test config root is inside the ambient home: {}", root.display());
-        }
+        assert_ne!(root_canon, home_canon, "the test config root resolves to the ambient home");
+        assert!(
+            root_canon.starts_with(&build_canon) && root_canon != build_canon,
+            "the test config root is outside a dedicated folder in the build tree: {}",
+            root.display()
+        );
         if let Some(xdg) = env::var_os("XDG_CONFIG_HOME").filter(|value| !value.is_empty()) {
             let xdg = PathBuf::from(xdg);
             assert_ne!(root, xdg, "the test config root is XDG_CONFIG_HOME");

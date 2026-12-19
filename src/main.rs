@@ -120,7 +120,7 @@ fn run_explain(
         println!("\nWhy: {}. {HOW_IT_WORKS_URL}", reason.message(&path));
     }
     if !explanation.is_allowed() {
-        print!("\n{}", explain_fixes(command, &explanation, engine_level));
+        print!("\n{}", safe_chains::explain_fix::fixes_for(command, &explanation, engine_level));
     }
     let allowed = folder_cli::explain(folder_level, uncapped) && explanation.is_allowed();
     process::exit(i32::from(!allowed));
@@ -135,43 +135,6 @@ fn names_the_place(reason: &safe_chains::ReachReason) -> bool {
         Credential | OtherUsersHome | FrozenTrustFile | FrozenTrustRoot | FrozenSystemIntegrity | RawDevice => true,
         ForeignTemp | OutsideWorkspace | Unconfined | RepositoryFolder | RepositorySnapshot => false,
     }
-}
-
-/// One fix per refused segment, so `--explain` always ends by saying what would change the answer.
-fn explain_fixes(
-    command: &str,
-    explanation: &safe_chains::cst::Explanation,
-    engine_level: Option<&'static safe_chains::engine::level::Level>,
-) -> String {
-    let approved = |c: &str| safe_chains::explain_with_coverage_at_level(c, engine_level).is_allowed();
-    let fix = |segment: &str| {
-        let by_default = engine_level.is_some() && safe_chains::explain_with_coverage_at_level(segment, None).is_allowed();
-        safe_chains::explain_fix::fix_for(segment, &approved, by_default).render()
-    };
-    let refused = |index: usize| explanation.segments.get(index).is_some_and(|s| !s.verdict.is_allowed());
-    let in_scope = explanation
-        .parsed
-        .then(|| safe_chains::explain_fix::in_segment_scope(command, |index, text| refused(index).then(|| (text.to_string(), fix(text)))))
-        .flatten()
-        .filter(|found| found.len() == explanation.segments.len());
-    let fixes: Vec<(String, String)> = match in_scope {
-        Some(found) => found.into_iter().flatten().collect(),
-        None => explanation
-            .segments
-            .iter()
-            .filter(|s| !s.verdict.is_allowed())
-            .map(|s| (s.text.clone(), fix(&s.text)))
-            .collect(),
-    };
-    let many = fixes.len() > 1;
-    let mut out = String::new();
-    for (segment, fix) in fixes {
-        if many {
-            out.push_str(&format!("For `{}`:\n", safe_chains::sanitize_display(&segment)));
-        }
-        out.push_str(&fix);
-    }
-    out
 }
 
 fn run_setup(name: Option<String>, auto_detect: bool) -> ! {
