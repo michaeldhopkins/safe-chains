@@ -24,8 +24,10 @@ struct Project {
 }
 
 fn project() -> Project {
-    let dir = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("scratch project");
-    let root = dir.path().canonicalize().expect("canonical root").to_str().expect("utf-8 root").to_string();
+    let projects = isolate_home::home().join("projects");
+    std::fs::create_dir_all(&projects).expect("projects folder");
+    let dir = tempfile::tempdir_in(projects).expect("scratch project");
+    let root = dir.path().to_str().expect("utf-8 root").to_string();
     for sub in ["src", ".git/hooks", "links"] {
         std::fs::create_dir_all(format!("{root}/{sub}")).expect("project folders");
     }

@@ -17,7 +17,10 @@ struct Machine {
 
 impl Machine {
     fn with_grants(paths: &[&str]) -> Machine {
-        let base = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("tempdir");
+        // Not CARGO_TARGET_TMPDIR: a copy of the tree under the system temp folder (cargo-mutants builds
+        // one) puts it below /private/var/folders, where a home's grant is not honoured, so the same
+        // test would pass or fail by where the checkout lives.
+        let base = tempfile::tempdir_in("/tmp").expect("tempdir");
         let home = base.path().join("home");
         for dir in [".claude", ".config", "notes"] {
             std::fs::create_dir_all(home.join(dir)).expect("mkdir");
