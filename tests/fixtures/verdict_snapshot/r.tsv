@@ -5610,6 +5610,7 @@ ruby -c -x sub conf	denied
 ruby -c /tmp/foo.rb	inert
 ruby -c file.rb /tmp/extra.rb	denied
 ruby -c script.rb	inert
+ruby -c x	inert
 ruby -cC$HOME/.aws config	denied
 ruby -cC${HOME}/.kube config	denied
 ruby -cC/etc master.passwd	denied
@@ -5621,6 +5622,7 @@ ruby -cX/root/.config/gh hosts.yml	denied
 ruby -ce .env	denied
 ruby -cscript.rb	denied
 ruby -cw -C /root/.kube config	denied
+ruby -cw x	inert
 ruby -cwC/root/.kube config	denied
 ruby -cxsub conf	denied
 ruby -e 'puts :hi'	denied
