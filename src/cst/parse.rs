@@ -1595,15 +1595,19 @@ mod tests {
             "cat <<EOF; echo $(\nrm -rf ~/x\nEOF\necho)",
             "echo $(cat <<EOF)\nrm -rf ~/x\nEOF",
             "cat <<true; echo \"[$(cat <<'ls')]\"\ntrue\nls\necho '$(rm -rf ~/x)'\ntrue",
-            "cat <<true; echo \"[`cat <<'ls'`]\"\ntrue\nls\necho '$(rm -rf ~/x)'\ntrue",
             "echo \"[$(cat <<'ls')]\"\nls\necho hi",
         ] {
             assert!(!crate::is_safe_command(line), "{line:?} must not approve");
         }
         for line in [
-            "cat <<EOF; echo ok\nhi\nEOF", "cat <<EOF | grep h\nhi\nEOF", "cat <<EOF;\nhi\nEOF\necho done",
-            "cat <<EOF &&\nhi\nEOF\necho done", "cat <<A <<B; echo x\na\nA\nb\nB", "{ cat <<EOF; }\nhi\nEOF",
+            "cat <<EOF; echo ok\nhi\nEOF",
+            "cat <<EOF | grep h\nhi\nEOF",
+            "cat <<EOF;\nhi\nEOF\necho done",
+            "cat <<EOF &&\nhi\nEOF\necho done",
+            "cat <<A <<B; echo x\na\nA\nb\nB",
+            "{ cat <<EOF; }\nhi\nEOF",
             "x=$(cat <<EOF\nhi\nEOF\n); echo $x",
+            "cat <<true; echo \"[`cat <<'ls'`]\"\ntrue\nls\necho '$(rm -rf ~/x)'\ntrue",
         ] {
             assert!(crate::is_safe_command(line), "{line:?} should approve");
         }

@@ -285,6 +285,7 @@ cases! { true,
     locale_plain: "echo $\"hi\"",
     quoted_value_slot: "find . -name \"$X\"",
     message_slot: "git commit -m \"$MSG\"",
+    message_slot_heredoc: "git commit -m \"$(cat <<'EOF'\nfix: a thing\nEOF\n)\"",
     message_slot_clustered: "git commit -am \"$MSG\"",
     count_slot: "head -n \"$N\" ./f",
     after_end_of_options: "ls -- *",
@@ -308,13 +309,12 @@ cases! { true,
 
 cases! { true,
     declaration_assignment: "export PATH=/opt/homebrew/bin:$PATH",
+    declaration_substitution: "export X=$(id -u)",
+    numeric_id: "launchctl print-disabled gui/$(id -u)",
 }
 
 cases! { false,
-    declaration_substitution: "export X=$(id -u)",
-    numeric_id: "launchctl print-disabled gui/$(id -u)",
     which_path: "ls -la \"$(which docker)\"",
-    message_slot_heredoc: "git commit -m \"$(cat <<'EOF'\nfix: a thing\nEOF\n)\"",
     declaration_without_assignment: "export $X",
     perl_module_dir_unknown: "PERL_USE_UNSAFE_INC=1 perl -MEvil -e 1",
 }

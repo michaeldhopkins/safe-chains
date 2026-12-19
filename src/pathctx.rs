@@ -311,7 +311,7 @@ pub(crate) fn place_for(path: &str, use_: anchor::Use) -> Placed {
 
 /// The cwd after a `cd` whose target cannot be pinned. It looks like a path AND is unpinnable, so
 /// every later relative path resolved against it worst-cases in both gate layers.
-pub(crate) const UNRESOLVED_CWD: &str = "/__SAFE_CHAINS_CMDSUB__";
+pub(crate) const UNRESOLVED_CWD: &str = crate::cst::eval::PATH_STANDIN;
 
 #[cfg(test)]
 #[path = "pathctx/place_tests.rs"]

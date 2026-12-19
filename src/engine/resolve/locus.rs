@@ -73,7 +73,7 @@ pub(crate) fn glob_above_workspace(path: &str) -> bool {
 
 /// Stands for a path we cannot name. Unpinnable by construction, so every shield check over it
 /// fails closed instead of clearing a filename nobody has seen.
-pub(crate) const UNKNOWABLE_ITEM: &str = "/__SAFE_CHAINS_CMDSUB__";
+pub(crate) const UNKNOWABLE_ITEM: &str = crate::cst::eval::PATH_STANDIN;
 
 /// The locus a REBIND of `path` reaches (`rm`, `mv`, `ln`). Equal to the write face unless a role separates them.
 pub(crate) fn rebind_locus(path: &str) -> LocalLocus {
@@ -96,7 +96,7 @@ pub(crate) fn face(path: &str, want_write: Face) -> LocalLocus {
         // GENERIC read/write command (`cat`, `cp`, a redirect) treats `scheme://../../x` as a
         // LITERAL local path and the OS walks the `..`, climbing out of the workspace. So admit
         // only when the URL, read as a path, does NOT net-escape cwd (and carries no `$`/cmdsub).
-        if path.contains('$') || path.contains("__SAFE_CHAINS_CMDSUB__") || url_escapes_cwd(path) {
+        if path.contains('$') || bears_a_substitution(path) || url_escapes_cwd(path) {
             return LocalLocus::Machine;
         }
         return LocalLocus::Worktree;
@@ -363,15 +363,15 @@ pub(crate) fn classify_locus(path: &str) -> LocalLocus {
     write_locus(path)
 }
 
-/// Fail-closed guard (§0): a `$VAR` expansion, a `..` escape, or a COMMAND-substitution result
-/// (`$(…)` / backticks, which the CST evaluates to the `__SAFE_CHAINS_CMDSUB__` placeholder)
-/// could name ANYTHING, so no positive region classification is sound — worst-case to `machine`.
-/// Without the substitution case, `rm $(echo /)` classifies the placeholder as a worktree path
-/// and auto-approves `rm -rf /`. (Process substitution is a pipe whose inner command is checked
-/// separately, so its distinct placeholder is NOT worst-cased here.)
+fn bears_a_substitution(path: &str) -> bool {
+    path.contains("__SAFE_CHAINS_CMDSUB__") || path.contains(crate::cst::eval::PATH_STANDIN)
+}
+
+/// A `$VAR`, a `..`, or [`bears_a_substitution`] could name anything. A process substitution is a
+/// pipe checked separately, so its placeholder is not worst-cased.
 pub(crate) fn is_unpinnable(path: &str) -> bool {
     path.contains('$')
-        || path.contains("__SAFE_CHAINS_CMDSUB__")
+        || bears_a_substitution(path)
         || path.contains(crate::cst::eval::UNRESOLVED_BRACE)
         || path.contains(crate::cst::eval::ATOM_SENTINEL)
         // An atom sentinel that reached here UNNEUTRALIZED was not confined by `neutralize_atoms`,
@@ -415,7 +415,7 @@ fn tagged_substitution(path: &str) -> Option<(LocalLocus, String)> {
     let worst = worst?;
     out.push_str(rest);
     // Anything the region model cannot see through still fails closed here.
-    if out.contains('$') || out.contains(UNPINNABLE_MARK) || out.split('/').any(|part| part == "..") {
+    if out.contains('$') || bears_a_substitution(&out) || out.split('/').any(|part| part == "..") {
         return Some((LocalLocus::Machine, String::new()));
     }
     Some((worst, out))

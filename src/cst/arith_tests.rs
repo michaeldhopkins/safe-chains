@@ -152,7 +152,6 @@ fn a_command_output_read_as_arithmetic_is_refused() {
         "echo $(( $(date +%sHOME) ))",
         "echo $(( $(date +%x) ))",
         "echo $(( $(wc -l f) ))",
-        "echo \"$(cat n.txt)\"",
         "echo $(( $(date -d x +%s) ))",
         "echo $(( $(seq -f HOME=%g 1) ))",
         "for i in $(seq 1 5) HOME=1; do echo $((i)); done; git log",
@@ -165,6 +164,7 @@ fn a_command_output_read_as_arithmetic_is_refused() {
         assert!(!allowed(cmd), "should be refused: {cmd}");
     }
     for cmd in [
+        "echo \"$(cat n.txt)\"",
         "echo ${x:-$(pwd)}",
         "x=\"$((1 + 2))\"",
         "[[ \"$((1 + 2))\" -eq 3 ]]",
@@ -354,19 +354,19 @@ fn a_name_the_line_never_set_is_not_read_as_a_number() {
 fn printf_reads_only_its_numeric_slots_as_numbers() {
     for cmd in [
         "printf '%d %s\\n' 5 hello", "printf '%*s' 5 x", "printf '%s=%d\\n' a 1 b 2", "printf '%%d %s' x", "x=hi; printf '%s\\n' \"$x\"",
-        "printf '%s\\n' {a,b}", "[ -f *.txt ]", "[ -e *.log ]", "[ -d src/* ]", "x=hi; printf '%s\\n' $x", "[ -n \"$x\" ]",
-        "[ \"$a\" = \"$b\" ]", "[ -f *.txt -a -r x ]", "test -f ~/x", "printf 'x%' 5", "[ $? -ne 0 ]; git log", "test $? = 0",
-        "test $$ -gt 0", "[ $# -eq 0 ]",
+        "printf '%s\\n' {a,b}", "[ -f *.txt ]", "[ -e *.log ]", "[ -d src/* ]", "[ -z \"$(git status --porcelain)\" ]",
+        "[ \"$(uname)\" = Darwin ]", "x=hi; printf '%s\\n' $x", "[ -n \"$x\" ]", "[ \"$a\" = \"$b\" ]", "[ -f *.txt -a -r x ]",
+        "test -f ~/x", "printf 'x%' 5", "[ $? -ne 0 ]; git log", "test $? = 0", "test $$ -gt 0", "[ $# -eq 0 ]",
     ] {
         assert!(allowed(cmd), "should be allowed: {cmd}");
     }
     for cmd in [
-        "[ -z \"$(git status --porcelain)\" ]", "[ \"$(uname)\" = Darwin ]", "printf '%s=%d\\n' a 1 b HOME=1; git log",
-        "printf '%1$s' HOME=1; git log", "printf '%s %*d' a HOME=1 2; git log", "printf \"%s$(cat f)\" a HOME=1; git log",
-        "printf -- \"$(cat f)\" HOME=1; git log", "printf \"%s`cat f`\" a HOME=1; git log", "o=-v; printf $o x %d HOME=1; git log",
-        "printf %{d,s} HOME=1 HOME=2; git log", "printf {%,x}d HOME=1; git log", "printf '%'{d,} HOME=1; git log",
-        "printf %{1..1}d HOME=1; git log", "printf -- %{d,s} HOME=1; git log", "printf {-v,'a[HOME=1]'} x; git log",
-        "printf %[d] HOME=1; git log", "printf '%s %d' {a,b} 1 HOME=1; git log", "printf '%s %d' * HOME=1; git log",
+        "printf '%s=%d\\n' a 1 b HOME=1; git log", "printf '%1$s' HOME=1; git log", "printf '%s %*d' a HOME=1 2; git log",
+        "printf \"%s$(cat f)\" a HOME=1; git log", "printf -- \"$(cat f)\" HOME=1; git log", "printf \"%s`cat f`\" a HOME=1; git log",
+        "o=-v; printf $o x %d HOME=1; git log", "printf %{d,s} HOME=1 HOME=2; git log", "printf {%,x}d HOME=1; git log",
+        "printf '%'{d,} HOME=1; git log", "printf %{1..1}d HOME=1; git log", "printf -- %{d,s} HOME=1; git log",
+        "printf {-v,'a[HOME=1]'} x; git log", "printf %[d] HOME=1; git log", "printf '%s %d' {a,b} 1 HOME=1; git log",
+        "printf '%s %d' * HOME=1; git log",
     ] {
         assert!(!allowed(cmd), "should be refused: {cmd}");
     }

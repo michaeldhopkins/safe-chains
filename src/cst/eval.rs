@@ -24,20 +24,47 @@ pub(crate) fn holds_unpinnable_substitution(word: &str) -> bool {
 }
 
 /// The classifier's own path stand-in (unknown stdin, an uncertain binding, an unresolved cwd).
-/// It embeds [`UNPINNABLE`] so a path gate fails closed, and the whole word is that stand-in.
-const PATH_STANDIN: &str = "/__SAFE_CHAINS_CMDSUB__";
+///
+/// A substitution evaluates to literals around [`UNPINNABLE`], so `/$(cmd)` is `/` joined to that
+/// sentinel. The stand-in spells a marker no substitution can produce. Path gates still fail
+/// closed on it: [`crate::engine::resolve::is_unpinnable`] names this constant.
+pub(crate) const PATH_STANDIN: &str = "/__SAFE_CHAINS_PATH_STANDIN__";
+
+/// Where a handler reads one of its words.
+///
+/// [`Slot::Data`] is plain text (the inner command was already judged). [`Slot::Effect`] is code,
+/// a program or script, a path the handler reads or writes, or a command it runs. [`Slot::Unknown`]
+/// is a word whose role the handler did not name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Slot {
+    Data,
+    Effect,
+    Unknown,
+}
+
+/// Whether `word` may be the argument a handler reads at `slot`.
+///
+/// This is the one decision for an untagged substitution. A word that is not one is the text the
+/// handler was shown. A substitution's output is untrusted data: it may land where the word is
+/// plain data, and it may not land where the handler treats it as code, a program, a path, or a
+/// command. A slot the handler did not name refuses.
+pub(crate) fn substituted_word_may_land(word: &str, slot: Slot) -> bool {
+    if !argument_hides_a_substitution(word) {
+        return true;
+    }
+    matches!(slot, Slot::Data)
+}
 
 /// A handler argument that hides the text the shell will pass.
 ///
-/// The path stand-in is not such an argument. `xargs`, `find -exec` and `fd -x` re-judge an inner
-/// command with it appended for an item the command may never read; refusing that word would deny
-/// the inner command. A substitution the shell produced is the placeholder itself, or the
-/// placeholder glued to other text (`gui/$(id)`), and those still refuse. An awk program does not
-/// use this exception: the program text is what awk runs, so [`holds_unpinnable_substitution`]
-/// refuses the stand-in there too.
+/// The path stand-in does not contain [`UNPINNABLE`], so it is not a substitution. The inequality
+/// stays so the stand-in cannot be read as one if a future spelling ever contains the sentinel.
+/// `xargs`, `find -exec` and `fd -x` re-judge an inner command with the stand-in appended for an
+/// item the command may never read.
 pub(crate) fn argument_hides_a_substitution(word: &str) -> bool {
     holds_unpinnable_substitution(word) && word != PATH_STANDIN
 }
+
 /// A brace sequence that was not expanded: it is longer than [`BRACE_EXPANSION_CAP`], or its size
 /// cannot be bounded. A destructive or recursive write of a word carrying this marker is refused.
 pub(crate) const UNRESOLVED_BRACE: &str = "__SAFE_CHAINS_UNRESOLVED_BRACE__";
@@ -265,6 +292,21 @@ mod tests {
     fn cmd_sub_placeholder() {
         let w = Word(vec![WordPart::CmdSub(super::super::Script(vec![]))]);
         assert_eq!(w.eval(), "__SAFE_CHAINS_CMDSUB__");
+    }
+
+    /// P9744. The classifier's stand-in must not be a string a substitution can produce.
+    /// `/$(cmd)` evaluates to `/` plus [`UNPINNABLE`], which used to be the stand-in itself.
+    #[test]
+    fn p9744_the_path_stand_in_is_not_a_substitution() {
+        assert_ne!(PATH_STANDIN, format!("/{UNPINNABLE}"));
+        assert!(!PATH_STANDIN.contains(UNPINNABLE));
+        assert!(argument_hides_a_substitution(&format!("/{UNPINNABLE}")));
+        assert!(!argument_hides_a_substitution(PATH_STANDIN));
+        assert!(substituted_word_may_land(&format!("/{UNPINNABLE}"), Slot::Data));
+        assert!(!substituted_word_may_land(&format!("/{UNPINNABLE}"), Slot::Effect));
+        assert!(!substituted_word_may_land(&format!("/{UNPINNABLE}"), Slot::Unknown));
+        assert!(substituted_word_may_land(PATH_STANDIN, Slot::Effect));
+        assert!(substituted_word_may_land("notes.txt", Slot::Unknown));
     }
 
     #[test]

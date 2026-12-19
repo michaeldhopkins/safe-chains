@@ -5,20 +5,82 @@ fn check(cmd: &str) -> bool {
 }
 
 /// P9744. An awk program is refused when the spelled or the shell-unescaped text runs a command,
-/// and when the word is the untagged substitution placeholder. `ruby -c` reads its file, so a
-/// secret path is refused the way a read of that path is.
+/// and when the word is the untagged substitution placeholder. Ruby's script operand is a read,
+/// with or without `-c`, including when `-c` is clustered or the operand follows `--`.
 #[test]
-fn a_syntax_check_does_not_run_code_or_read_a_secret() {
+fn p9744_a_syntax_check_does_not_run_code_or_read_a_secret() {
     const REFUSED: &[&str] = &[
         r#"awk 'BEGIN{system("x")}'"#, r#"awk 'BEGIN{ system ("x") }'"#, r#"awk 'BEGIN{print | "sh"}'"#,
         r#"awk 'BEGIN{"date" | getline}'"#, r#"awk BEGIN{system\(\"echo\ RAN\"\)}"#, r#"awk 'BEGIN{sys\tem("x")}'"#,
-        "ruby -c ~/.ssh/id_ed25519", "ruby -c /root/.ssh/id_rsa", "ruby -c ./.env",
+        "ruby -c ~/.ssh/id_ed25519", "ruby -c /root/.ssh/id_rsa", "ruby -c ./.env", "ruby -cw ~/.ssh/id_ed25519",
+        "ruby -c -- id_ed25519", "ruby -c -- .env", "ruby -cw ./sshdir/id_ed25519", "ruby ./.env", "ruby id_ed25519",
+        "ruby ./sshdir/id_ed25519",
     ];
     for cmd in REFUSED {
         assert!(!check(cmd), "expected refusal: {cmd}");
     }
     assert!(check("awk '{print $1}' file"));
     assert!(check("ruby -c app.rb"));
+    assert!(check("ruby -c script.rb"));
+    assert!(check("ruby -c -- script.rb"));
+    assert!(check("ruby -cw script.rb"));
+    assert!(check("ruby ./rakefile.rb"));
+}
+
+/// P9744. `/$(cmd)` evaluates to the old path stand-in. That word is a real substitution, so echo
+/// judges it the same way it judges `$(cmd)`.
+#[test]
+fn p9744_a_prefixed_substitution_is_not_the_path_stand_in() {
+    assert!(crate::cst::eval::argument_hides_a_substitution("/__SAFE_CHAINS_CMDSUB__"));
+    let prefixed = crate::command_verdict("echo /$(hostname)");
+    let bare = crate::command_verdict("echo $(hostname)");
+    assert_eq!(prefixed, bare, "echo /$(hostname) must take the substitution path");
+    assert!(prefixed.is_allowed(), "echo /$(hostname) is data: {prefixed:?}");
+    assert!(bare.is_allowed(), "echo $(hostname) is data: {bare:?}");
+}
+
+/// P9744. One rule for every handler: an untagged substitution may land in plain data, and it
+/// may not land where the word is code, a program, a path, or a command.
+///
+/// The substitution is `$(echo …)` or another command whose output cannot begin with `-`. A word
+/// that can (`$(hostname)`, `$(id)`) is still refused by the flag probe wherever the handler would
+/// read a flag, which is the 0.245.0 verdict and not this rule. `printf '%s' $(id)` stays denied
+/// for that reason. awk refuses unknown text in `-v` on its own, so that assignment is not a row
+/// that can allow; the awk row is the program.
+#[test]
+fn p9744_a_substitution_lands_only_where_the_word_is_data() {
+    let rows = [
+        ("echo $(hostname)", "awk $(hostname) file"),
+        ("printf '%s' $(echo hello)", "awk -f $(echo prog.awk)"),
+        ("grep $(echo hello) file", "grep pattern $(echo hello)"),
+        ("git commit -m \"$(date)\"", "git commit -F $(echo ./msg)"),
+        ("jj describe -m \"$(printf '%s' x)\"", "jj -R $(echo ./repo) log"),
+        ("sed -l $(echo 80) 's/a/b/' ./file.txt", "sed -e $(echo 's/a/b/') ./file.txt"),
+        ("find . -name $(echo hello)", "find . -exec $(echo echo) {} \\;"),
+        ("sh -c 'echo hi' $(hostname)", "sh -c $(hostname)"),
+        ("ruby ./rakefile.rb $(hostname)", "ruby $(hostname)"),
+        ("[ -z \"$(hostname)\" ]", "[ -f $(hostname) ]"),
+    ];
+    for (data, effect) in rows {
+        assert!(check(data), "data position must allow: {data}");
+        assert!(!check(effect), "code or path position must refuse: {effect}");
+    }
+    assert!(check("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\""));
+    assert!(check("jj describe -m \"$(date)\""));
+    assert!(!check("awk -v n=$(echo 1) '{print n}' file"));
+    assert!(!check("printf '%s' $(id)"));
+    let inert = crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
+    for cmd in [
+        "echo \"$(ls)\"",
+        "echo $(case A in *) echo a;; esac)",
+        "echo $(echo $(ls))",
+        "echo $(git status)",
+        "echo $(ls)",
+        "echo $(mise activate bash --shims)",
+        "while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done",
+    ] {
+        assert_eq!(crate::command_verdict(cmd), inert, "{cmd}");
+    }
 }
 
 safe! {
@@ -39,6 +101,7 @@ safe! {
     mise_activate_bash_shims: "mise activate bash --shims",
     mise_activate_zsh: "mise activate zsh",
     mise_activate_quiet: "mise activate --quiet",
+    mise_activate_substitution: "echo $(mise activate bash --shims)",
 
     eval_mise_activate: "eval \"$(mise activate bash --shims)\"",
     eval_mise_activate_unquoted: "eval $(mise activate bash)",
@@ -716,7 +779,9 @@ safe! {
 
     stdin_dev_null: "git log < /dev/null",
 
+    subst_echo_ls: "echo $(ls)",
     subst_ls_pwd: "ls `pwd`",
+    subst_echo_git: "echo $(git status)",
     // read-redirect from a worktree source allows; process-sub with a safe inner still allows
     // (its inner command is what's checked). A read-redirect from a SYSTEM path now denies (retreat).
     redirect_read_worktree_ok: "cat < ./input.txt",
@@ -725,6 +790,8 @@ safe! {
     // slash-PATTERN search over the worktree still allow.
     legacy_od_worktree_ok: "od ./file.bin",
     legacy_grep_like_code_search_ok: "rg /etc/passwd ./code.rs",
+    subst_nested: "echo $(echo $(ls))",
+    subst_quoted: "echo \"$(ls)\"",
 
     assign_subst_ls: "out=$(ls)",
     assign_subst_git: "out=$(git status)",
@@ -1088,15 +1155,6 @@ safe! {
 
     phpunit_bare: "phpunit",
     phpunit_filter: "phpunit --filter UserTest --colors=auto",
-}
-
-denied! {
-    // The handler is shown the untagged placeholder, not the inner command's output.
-    subst_echo_ls: "echo $(ls)",
-    subst_echo_git: "echo $(git status)",
-    subst_nested: "echo $(echo $(ls))",
-    subst_quoted: "echo \"$(ls)\"",
-    mise_activate_substitution: "echo $(mise activate bash --shims)",
 }
 
 denied! {

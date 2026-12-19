@@ -34,6 +34,7 @@ pub mod fuzzy;
 pub mod hadolint;
 pub mod interpreter;
 pub mod jvm;
+mod landing;
 pub mod magick;
 mod make_dirs;
 mod make_text;
@@ -143,11 +144,10 @@ pub fn dispatch(tokens: &[Token]) -> Verdict {
 }
 
 pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool {
-    // One check for every handler. The shell's unescaping can split a word across parts (`{` in
-    // one literal, `}` in a later one) so expansion replaces the whole word with the untagged
-    // placeholder; the handler then judges a string that is not the program or operand it will
-    // receive. A tagged substitution does not contain that placeholder and is left to its claim.
-    if tokens.iter().any(|token| crate::cst::eval::argument_hides_a_substitution(token.as_str())) {
+    // Every handler asks [`landing::substitution_refused`], which calls the one decision
+    // [`crate::cst::eval::substituted_word_may_land`] for each word. A tagged substitution does
+    // not contain the untagged placeholder and is left to its claim.
+    if landing::substitution_refused(tokens) {
         return true;
     }
     let reads_only = || matches!(verdict, Verdict::Allowed(level) if level <= crate::verdict::SafetyLevel::SafeRead);

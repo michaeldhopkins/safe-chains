@@ -152,7 +152,7 @@ pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
         // (deny). This is the same operand-binding `find -exec` gives `{}`, sourced from the pipe.
         let repr = crate::pathctx::stdin_item_repr()
             .filter(|_| !pieces)
-            .unwrap_or_else(|| "/__SAFE_CHAINS_CMDSUB__".to_string());
+            .unwrap_or_else(|| crate::cst::eval::PATH_STANDIN.to_string());
         if let Some(r) = &replstr
             && tokens[i + 1..].iter().filter(|t| t.as_str().contains(r.as_str())).count() > 5
         {

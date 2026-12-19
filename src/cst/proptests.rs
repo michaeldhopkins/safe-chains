@@ -624,9 +624,9 @@ proptest! {
     fn a_heredoc_body_cannot_change_the_verdict(body in "[ -~]{0,80}") {
         prop_assume!(body.trim() != "EOF");
         let baseline = "git commit -m \"$(cat <<'EOF'\nmessage\nEOF\n)\"";
-        prop_assert!(!crate::is_safe_command(baseline), "an unreadable message substitution is refused");
+        prop_assert!(crate::is_safe_command(baseline), "baseline must approve or this is vacuous");
         let with_body = format!("git commit -m \"$(cat <<'EOF'\n{body}\nEOF\n)\"");
-        prop_assert!(!crate::is_safe_command(&with_body), "heredoc body changed the verdict: {body:?}");
+        prop_assert!(crate::is_safe_command(&with_body), "heredoc body changed the verdict: {body:?}");
     }
 
     #[test]

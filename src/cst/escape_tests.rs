@@ -97,13 +97,16 @@ fn a_comment_ends_at_its_newline_and_the_next_line_is_a_command() {
 
 #[test]
 fn plain_continuations_still_approve() {
-    for line in ["cargo test \\\n  --lib", "ls -la \\\n./src", "cat ./no\\\ntes.txt", "echo \"a \\\nb\"", "cat <<EOF\nab\\\ncd\nEOF"] {
+    for line in [
+        "cargo test \\\n  --lib",
+        "ls -la \\\n./src",
+        "cat ./no\\\ntes.txt",
+        "echo \"a \\\nb\"",
+        "cat <<EOF\nab\\\ncd\nEOF",
+        "git commit -m \"$(cat <<'EOF'\nfix $\\\n(x) a{\\\nEOF\n)\"",
+    ] {
         assert!(crate::is_safe_command(line), "{line:?} should approve");
     }
-    assert!(
-        !crate::is_safe_command("git commit -m \"$(cat <<'EOF'\nfix $\\\n(x) a{\\\nEOF\n)\""),
-        "an unreadable message substitution is refused"
-    );
 }
 
 #[test]
@@ -114,11 +117,11 @@ fn a_backtick_body_is_read_as_the_shell_reads_it() {
         "echo `cat \\\\\n~/.ssh/id_rsa`",
         "echo \"`echo \\\"'\\\" && rm -rf ~/x && echo \\\"'\\\"`\"",
         "echo `echo a # \\\necho '\nrm -rf ~/x # '`",
-        "echo `ls -la`",
-        "echo `echo \\$HOME`",
-        "echo `ls \\\\\n-la`",
     ] {
         assert!(!crate::is_safe_command(line), "{line:?} must not approve");
+    }
+    for line in ["echo `ls -la`", "echo `echo \\$HOME`", "echo `ls \\\\\n-la`"] {
+        assert!(crate::is_safe_command(line), "{line:?} should approve");
     }
     assert_eq!(backtick_command("echo \\`id\\` \\$X \\\\ \\a \\\nb"), "echo `id` $X \\ \\a b");
 }

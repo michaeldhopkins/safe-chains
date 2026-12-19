@@ -24,7 +24,7 @@ use crate::pathctx::{self, Binding};
 /// The value a `$VAR`/`$1` binds to when the assigned/argument value is UNCERTAIN (a substitution,
 /// an unbound var, a reassignment to same). It looks like a path AND is unpinnable, so `$VAR/x`
 /// fail-closes in both gate layers rather than resolving to a stale or dropped value.
-pub(super) const UNCERTAIN_VALUE: &str = "/__SAFE_CHAINS_CMDSUB__";
+pub(super) const UNCERTAIN_VALUE: &str = super::eval::PATH_STANDIN;
 
 /// How many uncertain bindings one classification's scope walk may enter before the command is
 /// refused. Two orders of magnitude above the registry corpus (whose worst command enters one),

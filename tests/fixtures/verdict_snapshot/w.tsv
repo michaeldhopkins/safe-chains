@@ -1595,7 +1595,7 @@ which -s	inert
 which x	inert
 while ! ls /tmp/foo 2>/dev/null; do sleep 10; done	inert
 while ! test -f /tmp/done; do sleep 1; done	inert
-while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done	inert
+while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done	denied
 while [[ -f /tmp/lock ]]; do sleep 1; done	inert
 while false; do :; done	inert
 while python3 /tmp/evil.py; do sleep 1; done	denied

@@ -227,11 +227,11 @@ pub(super) fn certain_value(word: &Word) -> String {
     if raw.contains('$') || is_opaque_value(&raw) { UNCERTAIN_VALUE.to_string() } else { raw }
 }
 
-/// Whether an evaluated word carries a marker the classifier CANNOT bound: the opaque command
-/// substitution, a process substitution (a `/dev/fd` pipe), or arithmetic. Deliberately not a
-/// `__SAFE_CHAINS_` prefix test, which would also catch the tagged (bounded) substitution.
+/// Whether an evaluated word carries a marker the classifier CANNOT bound: an opaque or process
+/// substitution, arithmetic, or the path stand-in. Deliberately not a `__SAFE_CHAINS_` prefix
+/// test, which would also catch the tagged (bounded) substitution.
 pub(crate) fn is_opaque_value(raw: &str) -> bool {
-    ["__SAFE_CHAINS_CMDSUB__", "__SAFE_CHAINS_PROCSUB__", "__SAFE_CHAINS_ARITH__"]
+    ["__SAFE_CHAINS_CMDSUB__", "__SAFE_CHAINS_PROCSUB__", "__SAFE_CHAINS_ARITH__", super::eval::PATH_STANDIN]
         .iter()
         .any(|m| raw.contains(m))
 }
@@ -264,7 +264,7 @@ pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
 /// leading `/` makes it LOOK like a path (so `pathgate`-gated readers like `od` gate it) and the
 /// cmdsub marker makes it unpinnable (so engine-resolved readers like `cat` worst-case it) — it
 /// must deny in BOTH gate layers.
-pub(super) const UNKNOWN_ITEM: &str = "/__SAFE_CHAINS_CMDSUB__";
+pub(super) const UNKNOWN_ITEM: &str = super::eval::PATH_STANDIN;
 
 /// A representative PATH for the items `cmd` emits on stdout given the stream repr it RECEIVED
 /// (`input`), used to gate an operand-injecting consumer downstream (`… | xargs cat`). A PRODUCER
@@ -877,7 +877,10 @@ mod tests {
         env_prefix_dq: "FOO=\"bar baz\" ls -la",
         env_rack_rspec: "RACK_ENV=test bundle exec rspec spec/foo_spec.rb",
 
+        subst_echo_ls: "echo $(ls)",
         subst_ls_pwd: "ls `pwd`",
+        subst_nested: "echo $(echo $(ls))",
+        subst_quoted: "echo \"$(ls)\"",
         assign_subst_ls: "out=$(ls)",
         assign_subst_git: "out=$(git status)",
         assign_subst_multiple: "a=$(ls) b=$(pwd)",
@@ -918,6 +921,7 @@ mod tests {
         case_last_arm_without_terminator: "case x in x) echo a; esac",
         case_empty_body: "case x in x) ;; esac",
         case_multiline: "case \"$1\" in\n  start)\n    ls -la\n    ;;\n  *)\n    echo usage\n    ;;\nesac",
+        case_in_substitution: "echo $(case A in *) echo a;; esac)",
         case_nested_in_if: "if true; then case x in a) ls;; esac; fi",
         clobber_redirect: "ls >| out.txt",
         clobber_redirect_fd: "ls 1>| out.txt",
@@ -939,6 +943,7 @@ mod tests {
         newline_echo_echo: "echo foo\necho bar",
 
         stdin_read_from_path: "wc -l < /tmp/foo.log",
+        stdin_read_in_subst: "while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done",
         stdin_read_in_for_body: "for i in 1 2; do cat < /tmp/x; done",
 
         here_string_grep: "grep -c , <<< 'hello,world,test'",
@@ -1023,12 +1028,6 @@ mod tests {
         case_unsafe_last_arm_no_terminator: "case x in a) ls;; b) rm -rf / ; esac",
         case_arm_reads_secret: "case x in a) cat /etc/shadow;; esac",
         case_unsafe_in_substitution: "echo $(case A in *) rm -rf /;; esac)",
-        // The handler is shown the untagged placeholder, not the inner command's output.
-        subst_echo_ls: "echo $(ls)",
-        subst_nested: "echo $(echo $(ls))",
-        subst_quoted: "echo \"$(ls)\"",
-        case_in_substitution: "echo $(case A in *) echo a;; esac)",
-        stdin_read_in_subst: "while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done",
         // `>|` is an overwrite; `<>` opens for BOTH read and write, so each face is gated.
         clobber_redirect_system: "ls >| /etc/hosts",
         clobber_redirect_ssh_key: "ls >| ~/.ssh/authorized_keys",

@@ -222,8 +222,12 @@ fn awk_program_runs_code(src: &str, program: bool) -> bool {
                 || has_redirect(&code)
         })
     }
-    let unreadable =
-        |src: &str| program && (crate::parse::has_unknown_content(src) || crate::cst::eval::holds_unpinnable_substitution(src));
+    let unreadable = |src: &str| {
+        program
+            && (crate::parse::has_unknown_content(src)
+                || !crate::cst::eval::substituted_word_may_land(src, crate::cst::eval::Slot::Effect)
+                || src.contains(crate::cst::eval::PATH_STANDIN))
+    };
     if unreadable(src) || runs(src, program) {
         return true;
     }
