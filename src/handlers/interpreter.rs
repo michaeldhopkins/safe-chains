@@ -14,7 +14,52 @@ use crate::verdict::Verdict;
 
 pub fn check_interpreter(tokens: &[Token]) -> Verdict {
     let cmd = registry::canonical_name(tokens[0].command_name());
-    registry::try_fallback_grammar(cmd, tokens).unwrap_or(Verdict::Denied)
+    let verdict = registry::try_fallback_grammar(cmd, tokens).unwrap_or(Verdict::Denied);
+    // `ruby -c FILE` reads FILE. The fallback grammar consumes the file as a flag value, so the
+    // read never reaches the path gate. The operand takes the same read verdict `cat` uses
+    // (`read_content_verdict`) and the same secret-name test a read uses (`read_is_secret`), which
+    // is what refuses a key file, `~/.ssh`, and a relative `.env`. An operand that cannot be read
+    // off the command line is unknown and refuses.
+    if verdict.is_allowed() && cmd == "ruby" && ruby_syntax_check_reads_a_secret(tokens) {
+        return Verdict::Denied;
+    }
+    verdict
+}
+
+fn ruby_syntax_check_reads_a_secret(tokens: &[Token]) -> bool {
+    let mut i = 1;
+    while i < tokens.len() {
+        let word = tokens[i].as_str();
+        if word == "--" {
+            break;
+        }
+        if word == "-c" {
+            if let Some(file) = tokens.get(i + 1).map(Token::as_str)
+                && syntax_operand_refused(file)
+            {
+                return true;
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(file) = word.strip_prefix("-c").filter(|rest| !rest.is_empty())
+            && syntax_operand_refused(file)
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn syntax_operand_refused(path: &str) -> bool {
+    if crate::engine::resolve::read_content_verdict(path) == Verdict::Denied {
+        return true;
+    }
+    match crate::pathctx::anchor::normalize(path) {
+        Some(segments) => crate::pathctx::anchor::read_is_secret(&segments),
+        None => true,
+    }
 }
 
 #[cfg(test)]

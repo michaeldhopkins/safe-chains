@@ -13,6 +13,31 @@ pub fn eval_word(word: &Word) -> String {
 /// → deny) rather than a DoS.
 pub(super) const BRACE_EXPANSION_CAP: usize = 256;
 pub(crate) const UNPINNABLE: &str = "__SAFE_CHAINS_CMDSUB__";
+
+/// Whether `word` is, or contains, the untagged substitution placeholder.
+///
+/// A tagged substitution (`__SAFE_CHAINS_CMDSUB_WORKTREE__`) does not contain [`UNPINNABLE`]: the
+/// tag sits between `CMDSUB` and the closing `__`. A handler that is shown this placeholder was
+/// not shown the text the shell will pass, so the word is unreadable.
+pub(crate) fn holds_unpinnable_substitution(word: &str) -> bool {
+    word.contains(UNPINNABLE)
+}
+
+/// The classifier's own path stand-in (unknown stdin, an uncertain binding, an unresolved cwd).
+/// It embeds [`UNPINNABLE`] so a path gate fails closed, and the whole word is that stand-in.
+const PATH_STANDIN: &str = "/__SAFE_CHAINS_CMDSUB__";
+
+/// A handler argument that hides the text the shell will pass.
+///
+/// The path stand-in is not such an argument. `xargs`, `find -exec` and `fd -x` re-judge an inner
+/// command with it appended for an item the command may never read; refusing that word would deny
+/// the inner command. A substitution the shell produced is the placeholder itself, or the
+/// placeholder glued to other text (`gui/$(id)`), and those still refuse. An awk program does not
+/// use this exception: the program text is what awk runs, so [`holds_unpinnable_substitution`]
+/// refuses the stand-in there too.
+pub(crate) fn argument_hides_a_substitution(word: &str) -> bool {
+    holds_unpinnable_substitution(word) && word != PATH_STANDIN
+}
 /// A brace sequence that was not expanded: it is longer than [`BRACE_EXPANSION_CAP`], or its size
 /// cannot be bounded. A destructive or recursive write of a word carrying this marker is refused.
 pub(crate) const UNRESOLVED_BRACE: &str = "__SAFE_CHAINS_UNRESOLVED_BRACE__";

@@ -178,6 +178,25 @@ fn awk_code(src: &str, brackets: bool) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Drop one shell escape: `\X` is `X`. A trailing `\` is left in place. This is the stricter
+/// reading of a program whose backslashes the shell kept (a single-quoted program). The spelled
+/// form is judged as well, so a construct that exists only before unescaping still refuses.
+fn shell_unescape(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut chars = src.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some(next) => out.push(next),
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// Whether an awk program can run a command, write a file or load code: `system`, a pipe, a
 /// redirect, `getline` from a file or command, or any `@` construct. gawk's `@f()` calls the
 /// function NAMED by `f`, `system` included, so the name never appears in the program; `@load`
@@ -186,11 +205,15 @@ fn awk_code(src: &str, brackets: bool) -> String {
 /// expression, so text inside a string or regex never hides code from the checks and code is never
 /// mistaken for a literal under either reading.
 ///
-/// `program` is false for a file operand, where an `@` is part of a file name (`icon@2x.txt`);
-/// the other checks still apply, so an operand mistaken for a file is not waved through.
+/// A program is judged on the stricter of the spelled text and the shell-unescaped text
+/// (`\(` → `(`, `\"` → `"`), which is the text awk receives when the escapes were shell quotes.
+/// A program that cannot be read (unknown content, or the untagged substitution placeholder) is
+/// refused. `program` is false for a file operand, where an `@` is part of a file name
+/// (`icon@2x.txt`); the other checks still apply, so an operand mistaken for a file is not waved
+/// through, and a file name is not unescaped.
 fn awk_program_runs_code(src: &str, program: bool) -> bool {
-    (program && crate::parse::has_unknown_content(src))
-        || [false, true].into_iter().any(|brackets| {
+    fn runs(src: &str, program: bool) -> bool {
+        [false, true].into_iter().any(|brackets| {
             let code = awk_code(src, brackets);
             (program && (code.contains('@') || names_reserved_variable(&code)))
                 || code.contains("system")
@@ -198,6 +221,17 @@ fn awk_program_runs_code(src: &str, program: bool) -> bool {
                 || has_shell_pipe(&code)
                 || has_redirect(&code)
         })
+    }
+    let unreadable =
+        |src: &str| program && (crate::parse::has_unknown_content(src) || crate::cst::eval::holds_unpinnable_substitution(src));
+    if unreadable(src) || runs(src, program) {
+        return true;
+    }
+    if !program || !src.contains('\\') {
+        return false;
+    }
+    let unescaped = shell_unescape(src);
+    unreadable(&unescaped) || runs(&unescaped, true)
 }
 
 /// Variables through which a program chooses which files awk reads (`ARGV`, `ARGC`), reaches any
@@ -498,7 +532,7 @@ mod properties {
     /// holding every character the checks look for.
     const BENIGN: &[&str] = &[
         "x = 1/2", "y = NF / 3", "z = n++ / 2", "t = a[1] / 4", "u = (NR) / 5", "if ($0 ~ /a@b\\/c/) n++", "if ($0 ~ /[/]x/) n++",
-        "if ($0 ~ /[[:alpha:]]@/) n++", "s = \"a/b \\\"q\\\" @ | > sys\" \"tem\"", "print $1, NR",
+        "if ($0 ~ /[[:alpha:]]@/) n++", "s = \"a/b q @ | > sys tem\"", "print $1, NR",
     ];
 
     /// Benign under the awk grammar, but a quote or a slash inside a regex that a scanner reading
