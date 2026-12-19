@@ -51,8 +51,9 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   the two operators apart. The other three `||` in that guard are pinned by
   `resolve_dir_accepts_only_an_absolute_directory_with_an_ordinary_name`. Listed in
   `.cargo/mutants.toml`.
-- **Findings of past runs** are in `docs/agents/mutation-findings.md`; add an entry there when you
-  kill a pre-release run's misses.
+- **Findings of past runs** are in `docs/agents/mutation-slice-findings.md` (earlier slices) and
+  `docs/agents/mutation-prerelease-findings.md` (pre-release runs); add an entry to the pre-release
+  file when you kill a pre-release run's misses.
 - **Hermeticity it surfaced:** cargo-mutants builds in a copy under `$TMPDIR`, and
   `the_path_policy_corpus_holds` used the checkout itself as the workspace under the real `$HOME`, so
   its baseline failed there (a sibling is `adjacent` only under `$HOME`). The test now builds its

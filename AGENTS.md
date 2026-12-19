@@ -106,7 +106,11 @@ adding a new one — extend a corpus/table where one already fits rather than st
 - `docs/agents/mutation-testing.md`: the pre-release `--in-diff` mutants check, the `mutants`
   profile, exclusions and the run-failure history. Read before changing `.cargo/mutants.toml` or
   triaging a MISSED mutant.
-- `docs/agents/mutation-findings.md`: what past pre-release runs and slices found and the tests
+- `docs/agents/mutation-findings.md`: index of past mutation findings. Read it to reach the topic
+  file for a slice or a pre-release run.
+- `docs/agents/mutation-slice-findings.md`: what earlier CI slices found and the tests that killed
+  each miss. Read when a run reports a MISSED mutant in code a past slice already covered.
+- `docs/agents/mutation-prerelease-findings.md`: what past pre-release runs found and the tests
   that killed each miss. Read when a run reports a MISSED mutant in code a past run already
   covered.
 - `docs/agents/research-target.md`: what "researched" means for one command, the ratcheted
