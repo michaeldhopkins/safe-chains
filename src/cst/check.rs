@@ -877,10 +877,7 @@ mod tests {
         env_prefix_dq: "FOO=\"bar baz\" ls -la",
         env_rack_rspec: "RACK_ENV=test bundle exec rspec spec/foo_spec.rb",
 
-        subst_echo_ls: "echo $(ls)",
         subst_ls_pwd: "ls `pwd`",
-        subst_nested: "echo $(echo $(ls))",
-        subst_quoted: "echo \"$(ls)\"",
         assign_subst_ls: "out=$(ls)",
         assign_subst_git: "out=$(git status)",
         assign_subst_multiple: "a=$(ls) b=$(pwd)",
@@ -921,7 +918,6 @@ mod tests {
         case_last_arm_without_terminator: "case x in x) echo a; esac",
         case_empty_body: "case x in x) ;; esac",
         case_multiline: "case \"$1\" in\n  start)\n    ls -la\n    ;;\n  *)\n    echo usage\n    ;;\nesac",
-        case_in_substitution: "echo $(case A in *) echo a;; esac)",
         case_nested_in_if: "if true; then case x in a) ls;; esac; fi",
         clobber_redirect: "ls >| out.txt",
         clobber_redirect_fd: "ls 1>| out.txt",
@@ -943,7 +939,6 @@ mod tests {
         newline_echo_echo: "echo foo\necho bar",
 
         stdin_read_from_path: "wc -l < /tmp/foo.log",
-        stdin_read_in_subst: "while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done",
         stdin_read_in_for_body: "for i in 1 2; do cat < /tmp/x; done",
 
         here_string_grep: "grep -c , <<< 'hello,world,test'",
@@ -1028,6 +1023,12 @@ mod tests {
         case_unsafe_last_arm_no_terminator: "case x in a) ls;; b) rm -rf / ; esac",
         case_arm_reads_secret: "case x in a) cat /etc/shadow;; esac",
         case_unsafe_in_substitution: "echo $(case A in *) rm -rf /;; esac)",
+        // The handler is shown the untagged placeholder, not the inner command's output.
+        subst_echo_ls: "echo $(ls)",
+        subst_nested: "echo $(echo $(ls))",
+        subst_quoted: "echo \"$(ls)\"",
+        case_in_substitution: "echo $(case A in *) echo a;; esac)",
+        stdin_read_in_subst: "while [ $(wc -l < /tmp/x) -lt 10 ]; do sleep 5; done",
         // `>|` is an overwrite; `<>` opens for BOTH read and write, so each face is gated.
         clobber_redirect_system: "ls >| /etc/hosts",
         clobber_redirect_ssh_key: "ls >| ~/.ssh/authorized_keys",

@@ -4,6 +4,23 @@ fn check(cmd: &str) -> bool {
     is_safe_command(cmd)
 }
 
+/// P9744. An awk program is refused when the spelled or the shell-unescaped text runs a command,
+/// and when the word is the untagged substitution placeholder. `ruby -c` reads its file, so a
+/// secret path is refused the way a read of that path is.
+#[test]
+fn a_syntax_check_does_not_run_code_or_read_a_secret() {
+    const REFUSED: &[&str] = &[
+        r#"awk 'BEGIN{system("x")}'"#, r#"awk 'BEGIN{ system ("x") }'"#, r#"awk 'BEGIN{print | "sh"}'"#,
+        r#"awk 'BEGIN{"date" | getline}'"#, r#"awk BEGIN{system\(\"echo\ RAN\"\)}"#, r#"awk 'BEGIN{sys\tem("x")}'"#,
+        "ruby -c ~/.ssh/id_ed25519", "ruby -c /root/.ssh/id_rsa", "ruby -c ./.env",
+    ];
+    for cmd in REFUSED {
+        assert!(!check(cmd), "expected refusal: {cmd}");
+    }
+    assert!(check("awk '{print $1}' file"));
+    assert!(check("ruby -c app.rb"));
+}
+
 safe! {
     grep_foo: "grep foo file.txt",
     jq_key: "jq '.key' file.json",
@@ -22,7 +39,6 @@ safe! {
     mise_activate_bash_shims: "mise activate bash --shims",
     mise_activate_zsh: "mise activate zsh",
     mise_activate_quiet: "mise activate --quiet",
-    mise_activate_substitution: "echo $(mise activate bash --shims)",
 
     eval_mise_activate: "eval \"$(mise activate bash --shims)\"",
     eval_mise_activate_unquoted: "eval $(mise activate bash)",
@@ -700,9 +716,7 @@ safe! {
 
     stdin_dev_null: "git log < /dev/null",
 
-    subst_echo_ls: "echo $(ls)",
     subst_ls_pwd: "ls `pwd`",
-    subst_echo_git: "echo $(git status)",
     // read-redirect from a worktree source allows; process-sub with a safe inner still allows
     // (its inner command is what's checked). A read-redirect from a SYSTEM path now denies (retreat).
     redirect_read_worktree_ok: "cat < ./input.txt",
@@ -711,8 +725,6 @@ safe! {
     // slash-PATTERN search over the worktree still allow.
     legacy_od_worktree_ok: "od ./file.bin",
     legacy_grep_like_code_search_ok: "rg /etc/passwd ./code.rs",
-    subst_nested: "echo $(echo $(ls))",
-    subst_quoted: "echo \"$(ls)\"",
 
     assign_subst_ls: "out=$(ls)",
     assign_subst_git: "out=$(git status)",
@@ -1076,6 +1088,15 @@ safe! {
 
     phpunit_bare: "phpunit",
     phpunit_filter: "phpunit --filter UserTest --colors=auto",
+}
+
+denied! {
+    // The handler is shown the untagged placeholder, not the inner command's output.
+    subst_echo_ls: "echo $(ls)",
+    subst_echo_git: "echo $(git status)",
+    subst_nested: "echo $(echo $(ls))",
+    subst_quoted: "echo \"$(ls)\"",
+    mise_activate_substitution: "echo $(mise activate bash --shims)",
 }
 
 denied! {

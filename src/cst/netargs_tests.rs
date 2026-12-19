@@ -93,12 +93,9 @@ fn ordinary_uses_keep_passing() {
         "dig \\$HOME.example.com",
         "git fetch",
         "git fetch origin main",
-        "git commit -m \"$(date)\"",
         "printf %s \"$USER\"",
-        "jj describe -m \"$(date)\"",
         "echo \"$HOME\"",
         "test -n \"$X\"",
-        "echo $(curl -s https://example.com/)",
         "dig example.com +short",
         "timeout 5 dig example.com",
         "http -a me@example.com:pw https://example.com",
@@ -108,6 +105,9 @@ fn ordinary_uses_keep_passing() {
     .filter(|c| !allowed(c))
     .collect();
     assert!(refused.is_empty(), "should still be approved: {refused:?}");
+    for cmd in ["git commit -m \"$(date)\"", "jj describe -m \"$(date)\"", "echo $(curl -s https://example.com/)"] {
+        assert!(!allowed(cmd), "an unreadable substitution is refused: {cmd}");
+    }
 }
 
 #[test]

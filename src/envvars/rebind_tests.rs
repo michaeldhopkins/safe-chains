@@ -67,6 +67,7 @@ fn reading_into_a_listed_variable_is_refused_since_its_value_is_unknown() {
         "declare HOM?=x; git log",
         "export GIT_DI[R]=x; git status",
         "typeset HOM{E,}=x; git log",
+        "declare x=$(echo hi)",
         "export $(echo HOME)=x; git log",
         "declare -n r=HOME; r=/tmp/x; git log",
         "typeset -n r=HOME; r=/tmp/x; git log",
@@ -78,7 +79,7 @@ fn reading_into_a_listed_variable_is_refused_since_its_value_is_unknown() {
     }
     for cmd in [
         "read -r line <<< x", "read -p 'Name?' line <<< x", "read 'line?Name? ' <<< x", "read XHOME <<< x", "echo HOME",
-        "typeset -T X words; X=a:b", "export FOO=\"$BAR\"", "declare x=$(echo hi)",
+        "typeset -T X words; X=a:b", "export FOO=\"$BAR\"",
     ] {
         assert!(allowed(cmd), "should be allowed: {cmd}");
     }

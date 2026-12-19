@@ -594,11 +594,10 @@ mod tests {
     }
 
     #[test]
-    fn safe_command_substitution_allowed_through_is_safe() {
+    fn an_untagged_substitution_is_not_covered() {
         let p = empty();
-        // a SAFE inner command (worktree read) passes through; `cat /etc/shadow` would now
-        // correctly deny as a secret, so use a genuinely-safe substitution.
-        assert!(is_covered(&cmd("echo $(cat ./notes.txt)"), &p));
+        // The handler is shown the untagged placeholder, not the inner command's output.
+        assert!(!is_covered(&cmd("echo $(cat ./notes.txt)"), &p));
     }
 
     #[test]
