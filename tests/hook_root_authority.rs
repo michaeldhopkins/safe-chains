@@ -134,7 +134,7 @@ fn hostile_cwd_outside_root_never_leaks_to_reported_cwd_or_decision_log() {
         if !expected_exit {
             failures.push(format!("{}: exited {code} stderr={stderr}", case.label));
         }
-        if stdout.contains("\"allow\"") || stdout.contains("\"approve\"") {
+        if stdout.contains("\"allow\"") || stdout.contains("\"approve\"") || stdout.contains("\"auto_approve\"") {
             failures.push(format!("{}: approved hostile cwd -> {stdout}", case.label));
         }
         if stdout.contains("outside-hostile-secret-dir") {
@@ -205,7 +205,7 @@ fn explicit_root_refuses_missing_unreadable_dotdir_and_outside_cwds_even_for_rea
     let (ctrl_out, _, ctrl_code) = run_agy(control_payload);
     assert_eq!(ctrl_code, 0);
     let ctrl_v: serde_json::Value = serde_json::from_str(ctrl_out.trim()).expect("control json");
-    assert_eq!(ctrl_v["decision"], "allow", "control must allow: {ctrl_out}");
+    assert_eq!(ctrl_v["decision"], "auto_approve", "control must auto_approve: {ctrl_out}");
 
     let rejected_cases = [
         ("outside-ls", outside.to_str().expect("utf8"), "ls"),
