@@ -395,6 +395,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn p9744_a_program_holding_only_the_path_stand_in_is_unreadable() {
+        let stand_in = crate::cst::eval::PATH_STANDIN;
+        assert!(super::awk_program_runs_code(stand_in, true));
+        assert!(!super::awk_program_runs_code(stand_in, false));
+        assert!(!super::awk_program_runs_code("{ print $1 }", true));
+    }
+
     use crate::is_safe_command;
     fn check(cmd: &str) -> bool {
         is_safe_command(cmd)
