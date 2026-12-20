@@ -133,7 +133,6 @@ fn build_fallback(parent: &str, toml: types::TomlFallback) -> Result<types::Fall
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
     );
-    let level: SafetyLevel = toml.level.unwrap_or(TomlLevel::Inert).into();
     let positional_shape = crate::policy::PositionalShape::from_toml(toml.positional_shape.as_deref(), &format!("{parent} fallback"))?;
     let executor = match toml.executor.as_deref() {
         None => None,
@@ -144,11 +143,12 @@ fn build_fallback(parent: &str, toml: types::TomlFallback) -> Result<types::Fall
     };
     Ok(types::FallbackSpec {
         policy,
-        level,
+        level: toml.level.unwrap_or(TomlLevel::Inert).into(),
         positional_shape,
         executor,
         executor_redirect_flag: toml.executor_redirect_flag,
         passes_argv: toml.passes_argv.unwrap_or(false),
+        doc_also_allowed: toml.doc_also_allowed,
         write_flags: toml.write_flags,
     })
 }

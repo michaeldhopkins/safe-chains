@@ -7869,3 +7869,19 @@ fn a_credential_path_as_the_only_operand_of_every_command_is_refused() {
     let stale: Vec<&&str> = listed.iter().filter(|probe| !approved.contains(**probe)).collect();
     assert!(stale.is_empty(), "listed in credential_operand_bare_probe.tsv but now refused; remove them: {stale:?}");
 }
+
+/// `ruby -c` is decided by the interpreter handler's own parser, so no flag list names it; the
+/// fallback's `doc_also_allowed` is the only thing that puts it in the generated command list.
+#[test]
+fn generated_ruby_docs_name_the_syntax_check() {
+    let doc = crate::handlers::handler_docs()
+        .into_iter()
+        .find(|doc| doc.name == "ruby")
+        .expect("ruby is documented");
+    assert!(
+        doc.description
+            .contains("- Also allowed: `-c FILE` (parse-only syntax check that reads the named file and runs no code)"),
+        "{}",
+        doc.description
+    );
+}

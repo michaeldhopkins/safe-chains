@@ -568,13 +568,13 @@ pub(super) struct FallbackSpec {
     pub policy: OwnedPolicy,
     pub level: SafetyLevel,
     pub positional_shape: Option<crate::policy::PositionalShape>,
-    /// When set, the first positional is an EXECUTOR (a script/package the command runs),
-    /// gated by the execution-origin engine instead of the flat `level`. `ExecutorKind::File`
-    /// is the only form used by fallbacks (interpreters). See `route::dispatch_executor`.
+    /// When set, the first positional is an EXECUTOR (a script/package the command runs), gated by the
+    /// execution-origin engine instead of the flat `level`; only `File` is used here. See `route::dispatch_executor`.
     pub executor: Option<ExecutorKind>,
     /// See `DispatchKind::Executor::redirect_flag` (unused for `File` fallbacks).
     pub executor_redirect_flag: Option<String>,
     /// See `DispatchKind::Executor::passes_argv`, set by interpreters, whose trailing tokens are argv.
     pub passes_argv: bool,
+    pub doc_also_allowed: Vec<String>,
     pub write_flags: Vec<String>,
 }

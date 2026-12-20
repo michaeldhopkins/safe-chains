@@ -71,6 +71,10 @@ pub(in crate::registry) struct TomlFallback {
     /// Defaults to false, which is the enforcing answer — see `TomlSub::passes_argv`.
     #[serde(default)]
     pub passes_argv: Option<bool>,
+    /// Generated-docs lines for flags a custom parser decides (so they are not in
+    /// `standalone`/`valued`). Documentation only: the line decides nothing.
+    #[serde(default)]
+    pub doc_also_allowed: Vec<String>,
     /// As on a command: any of these present raises the level to `SafeWrite`.
     #[serde(default)]
     pub write_flags: Vec<String>,

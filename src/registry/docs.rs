@@ -128,6 +128,9 @@ fn describe_fallback(f: &FallbackSpec, with_header: bool) -> String {
     if !f.policy.valued.is_empty() {
         lines.push(format!("- Allowed valued flags: {}", f.policy.valued.join(", ")));
     }
+    for note in &f.doc_also_allowed {
+        lines.push(format!("- Also allowed: {note}"));
+    }
     match f.positional_shape {
         Some(crate::policy::PositionalShape::Path) => {
             lines.push("- First positional must look like a path (contains `/`, `.`, or is `-` for stdin)".to_string());

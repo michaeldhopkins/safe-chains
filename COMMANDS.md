@@ -13603,6 +13603,7 @@ Aliases: `grmdir`
 
 - **Without a subcommand:**
 - Allowed standalone flags: --help, --version, -V, -h, -v
+- Also allowed: `-c FILE` (parse-only syntax check that reads the named file and runs no code)
 
 **Examples:**
 

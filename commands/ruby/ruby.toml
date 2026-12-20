@@ -30,6 +30,9 @@ examples_denied = [
 executor = "file"
 # Tokens after the script are the SCRIPT's argv, which this grammar cannot describe.
 passes_argv = true
+# Documentation only: `-c` is decided by the interpreter handler's closed-option parser, so it
+# is not in `standalone`/`valued`; this line is what puts it in the generated command list.
+doc_also_allowed = ["`-c FILE` (parse-only syntax check that reads the named file and runs no code)"]
 level = "Inert"
 bare = false
 standalone = ["--help", "--version", "-V", "-h", "-v"]

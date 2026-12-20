@@ -429,7 +429,7 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
 - **Without a subcommand:**
 - Allowed standalone flags: --help, --version, -V, -h, -v
-- Allowed valued flags: -c
+- Also allowed: `-c FILE` (parse-only syntax check that reads the named file and runs no code)
 
 **Examples:**
 
