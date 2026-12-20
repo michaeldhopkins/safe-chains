@@ -597,6 +597,20 @@ mod tests {
     }
 
     #[test]
+    fn p9744_a_tagged_substitution_fails_closed_when_the_rest_of_the_word_could_reach_anywhere() {
+        let tag = format!("{}WORKTREE__", crate::cst::eval::TAGGED_PREFIX);
+        let machine = Some((LocalLocus::Machine, String::new()));
+        let (locus, kept) = tagged_substitution(&format!("{tag}/src/x")).expect("a tagged word");
+        assert_ne!(locus, LocalLocus::Machine);
+        assert_eq!(kept, format!("{SUB_STANDIN}/src/x"));
+        // Each reason alone, so neither is only refused because the other is also present.
+        assert_eq!(tagged_substitution(&format!("{tag}/$HOME/x")), machine);
+        assert_eq!(tagged_substitution(&format!("{tag}/../x")), machine);
+        assert_eq!(tagged_substitution(&format!("{tag}/{}", crate::cst::eval::UNPINNABLE)), machine);
+        assert_eq!(tagged_substitution(&format!("{tag}/{}", crate::cst::eval::PATH_STANDIN)), machine);
+    }
+
+    #[test]
     fn write_face_admits_only_workspace_temp_and_streams() {
         assert_eq!(write_locus("/dev/null"), LocalLocus::Process);
         assert_eq!(write_locus("/tmp/scratch"), LocalLocus::Temp);
