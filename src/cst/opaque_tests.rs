@@ -41,6 +41,18 @@ fn insert(cmd: &str, at: usize, raw: &str) -> String {
         .to_string()
 }
 
+/// An empty home under a temp directory, standing in for `$HOME` so a generated `~/…` word never
+/// makes the classifier list the real home.
+fn fake_home() -> &'static str {
+    static HOME: std::sync::OnceLock<(tempfile::TempDir, String)> = std::sync::OnceLock::new();
+    let (_dir, home) = HOME.get_or_init(|| {
+        let dir = tempfile::tempdir().expect("fake home");
+        let home = dir.path().join("home").to_str().expect("utf-8 temp path").to_string();
+        std::fs::create_dir_all(&home).expect("fake home dir");
+        (dir, home)
+    });
+    home
+}
 /// `\xHH` for every byte: the spelling of `s` that shares no character with it.
 fn hex_escaped(s: &str) -> String {
     s.bytes().map(|b| format!("\\x{b:02x}")).collect()
@@ -159,6 +171,8 @@ proptest! {
     /// same word as the string single-quoted.
     #[test]
     fn ansi_c_hex_spelling_is_the_same_word(s in "[^'\\x00]{0,24}") {
+        // A generated `~/…` word is resolved against the home: a fake one, never the real one.
+        let _home = crate::pathctx::enter_home(fake_home().to_string());
         prop_assert_eq!(super::ansi_c::decode(&hex_escaped(&s)), s.clone());
         let octal: String = s.bytes().map(|b| format!("\\{b:03o}")).collect();
         prop_assert_eq!(super::ansi_c::decode(&octal), s.clone());
