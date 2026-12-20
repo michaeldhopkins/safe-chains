@@ -155,13 +155,8 @@ pub(super) fn sed_slot(tokens: &[Token], index: usize) -> Slot {
             i += flag.width;
             continue;
         }
-        if word.starts_with('-') && word != "-" {
-            if index == i {
-                return Slot::Unknown;
-            }
-            i += 1;
-            continue;
-        }
+        // `sed_flag` answers for every word that starts with `-` except `-` itself, so a word
+        // reaching here is a program or a file.
         if index == i {
             return Slot::Effect;
         }
@@ -229,5 +224,104 @@ mod tests {
         assert_eq!(sed_slot(&sed, 2), Slot::Data);
         assert_eq!(sed_slot(&sed, 3), Slot::Effect);
         assert_eq!(sed_slot(&sed, 4), Slot::Effect);
+    }
+
+    /// One letter per word after the command: `D` data, `E` effect, `U` unknown.
+    fn row(slot: fn(&[Token], usize) -> Slot, words: &[&str]) -> String {
+        let all = tokens(words);
+        (1..all.len())
+            .map(|index| match slot(&all, index) {
+                Slot::Data => 'D',
+                Slot::Effect => 'E',
+                Slot::Unknown => 'U',
+            })
+            .collect()
+    }
+
+    #[test]
+    fn p9744_grep_names_the_pattern_as_data_and_every_later_word_as_a_file() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["grep", "--", "pat", "file"], "UDE"),
+            (&["grep", "-e", "p", "--", "f"], "UDUE"),
+            (&["grep", "a", "--", "b"], "DUE"),
+            (&["grep", "-e", "pat", "file"], "UDE"),
+            (&["grep", "-i", "pat", "file"], "UDE"),
+            (&["grep", "pat", "-i", "file"], "DEE"),
+            (&["grep", "-e", "-x", "f"], "UDE"),
+            (&["grep", "-epat", "f"], "DE"),
+            (&["grep", "-ie", "pat", "f"], "UDE"),
+            (&["grep", "-f", "pats", "x"], "UEE"),
+            (&["grep", "--file=p", "x"], "EE"),
+            (&["grep", "--file", "p", "x"], "UEE"),
+            (&["grep", "--exclude-from=p", "x"], "EE"),
+            (&["grep", "--regexp=p", "f"], "DE"),
+            (&["grep", "--regexp", "p", "f"], "UDE"),
+            (&["grep", "-A", "3", "pat", "f"], "UDDE"),
+            (&["grep", "-A3", "pat"], "DD"),
+            (&["grep", "--context=3", "p", "f"], "DDE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(grep_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_awk_takes_assignments_as_data_and_the_program_and_files_as_effects() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["awk", "-v", "n=1", "p", "f"], "UDEE"),
+            (&["awk", "-F", "-v", "prog"], "UDE"),
+            (&["awk", "-vn=1", "p"], "DE"),
+            (&["awk", "-F:", "p"], "DE"),
+            (&["awk", "--assign=x=1", "p"], "DE"),
+            (&["awk", "--field-separator=:", "p"], "DE"),
+            (&["awk", "--assign", "x=1", "p"], "UDE"),
+            (&["awk", "-x", "p"], "UE"),
+            (&["awk", "-x", "-y", "p"], "UUE"),
+            (&["awk", "-", "p"], "EE"),
+            (&["awk", "--", "-x"], "UE"),
+            (&["awk", "p", "-v", "x"], "EEE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(awk_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_a_glued_awk_option_carries_its_value_in_the_word() {
+        for glued in ["-vn=1", "-v1", "-F:", "-Fx", "--assign=x=1", "--field-separator=,"] {
+            assert!(awk_glued(glued), "{glued}");
+        }
+        for apart in ["-v", "-F", "--assign", "--field-separator", "-x", "p", "-"] {
+            assert!(!awk_glued(apart), "{apart}");
+        }
+    }
+
+    #[test]
+    fn p9744_sed_names_its_program_and_files_as_effects() {
+        assert_eq!(row(sed_slot, &["sed", "-n"]), "U");
+        let cases: &[(&[&str], &str)] = &[
+            (&["sed", "-n", "s/a/b/", "f"], "UEE"),
+            (&["sed", "-", "p"], "EE"),
+            (&["sed", "--posix", "p"], "UE"),
+            (&["sed", "--posix", "p", "f"], "UEE"),
+            (&["sed", "-e", "p", "f"], "UEE"),
+            (&["sed", "-ep", "f"], "EE"),
+            (&["sed", "--expression", "p", "f"], "UEE"),
+            (&["sed", "--expression=p", "f"], "EE"),
+            (&["sed", "--file", "s", "f"], "UEE"),
+            (&["sed", "--file=s", "f"], "EE"),
+            (&["sed", "--line-length", "5", "p"], "UDE"),
+            (&["sed", "--line-length=5", "p"], "DE"),
+            (&["sed", "-l", "80", "p"], "UDE"),
+            (&["sed", "-l80", "p"], "DE"),
+            (&["sed", "-f", "s", "x"], "UEE"),
+            (&["sed", "-n", "-e", "p"], "UUE"),
+            (&["sed", "-ni", "p"], "UE"),
+            (&["sed", "-ne", "p", "f"], "UEE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(sed_slot, words), expected, "{words:?}");
+        }
+        assert_eq!(sed_slot(&tokens(&["sed", "-n"]), 9), Slot::Unknown);
     }
 }
