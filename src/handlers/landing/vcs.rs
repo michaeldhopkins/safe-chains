@@ -18,7 +18,10 @@ pub(super) fn git_slot(tokens: &[Token], index: usize) -> Slot {
     }
     let sub = tokens.get(sub_at).map(Token::as_str).unwrap_or("");
     let message = matches!(sub, "cherry-pick" | "commit" | "merge" | "revert" | "tag");
-    let mut i = sub_at + 1;
+    // The walk starts at the subcommand word itself: `message` is true only for a named
+    // subcommand, and a word that is not a flag matches no message flag, so it is one more plain
+    // word and answers Unknown, as falling off the end did.
+    let mut i = sub_at;
     while i < tokens.len() {
         let word = tokens[i].as_str();
         if let Some(flag) = message_flag(word, message) {
