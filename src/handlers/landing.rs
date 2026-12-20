@@ -174,12 +174,16 @@ fn shell_slot(tokens: &[Token], index: usize) -> Slot {
         }
         break;
     }
-    if index == i {
-        Slot::Effect
-    } else if index > i {
-        Slot::Data
-    } else {
-        Slot::Unknown
+    script_slot(index, i)
+}
+
+/// The word at `at` is the script, the words after it are its arguments, and the words before it
+/// are options. `cmp` keeps the three cases exact: no comparison operator to swap for `>=`.
+pub(super) fn script_slot(index: usize, at: usize) -> Slot {
+    match index.cmp(&at) {
+        std::cmp::Ordering::Equal => Slot::Effect,
+        std::cmp::Ordering::Greater => Slot::Data,
+        std::cmp::Ordering::Less => Slot::Unknown,
     }
 }
 
@@ -217,13 +221,7 @@ fn program_slot(tokens: &[Token], index: usize) -> Slot {
         }
         break;
     }
-    if index == i {
-        Slot::Effect
-    } else if index > i {
-        Slot::Data
-    } else {
-        Slot::Unknown
-    }
+    script_slot(index, i)
 }
 
 fn program_flag(word: &str) -> Option<ProgramFlag> {
@@ -301,5 +299,180 @@ mod tests {
         assert!(!substitution_refused(&written));
         let file = tokens(&["[", "-f", sentinel, "]"]);
         assert!(substitution_refused(&file));
+    }
+
+    /// One letter per word after the command: `D` data, `E` effect, `U` unknown.
+    fn row(slot: fn(&[Token], usize) -> Slot, words: &[&str]) -> String {
+        let all = tokens(words);
+        (1..all.len())
+            .map(|index| match slot(&all, index) {
+                Slot::Data => 'D',
+                Slot::Effect => 'E',
+                Slot::Unknown => 'U',
+            })
+            .collect()
+    }
+
+    #[test]
+    fn p9744_a_removed_split_probe_leaves_the_substitution_in_its_word_slot() {
+        let sentinel = crate::cst::eval::UNPINNABLE;
+        let probe = crate::cst::opaque::FLAG_PROBE;
+        // Without the probe `cat $(x)` is an unnamed word and refuses. With the probe kept in the
+        // list instead of removed, the probe alone would be judged and nothing would refuse.
+        assert!(substitution_refused(&tokens(&["cat", sentinel, probe])));
+        assert!(!substitution_refused(&tokens(&["echo", sentinel, probe])));
+    }
+
+    #[test]
+    fn p9744_each_command_family_names_its_own_slots() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["echo", "a", "b"], "DD"),
+            (&["awk", "-v", "n=1", "p"], "UDE"),
+            (&["python", "a.py", "arg"], "ED"),
+            (&["python3", "a.py", "arg"], "ED"),
+            (&["node", "a.js", "arg"], "ED"),
+            (&["bash", "-x", "s", "a"], "UED"),
+            (&["unknown", "a"], "U"),
+            (&["export", "A=1"], "D"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(word_slot, words), expected, "{words:?}");
+        }
+        assert_eq!(word_slot(&tokens(&["unknown", "a"]), 0), Slot::Effect);
+    }
+
+    #[test]
+    fn p9744_test_operands_are_data_or_files_by_their_operator() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["[", "$", "]"], "DU"),
+            (&["[", "-f", "]"], "DU"),
+            (&["[", "-n", "]"], "DU"),
+            (&["[", "-f", "a", "]"], "UEU"),
+            (&["[", "-n", "a", "]"], "UDU"),
+            (&["[", "-n", "a", "b", "]"], "UDDU"),
+            (&["[", "-n", "-f", "x", "]"], "UDDU"),
+            (&["[", "-f", "-n", "x", "]"], "UEDU"),
+            (&["[", "-n", "a", "-a", "-f", "b", "]"], "UDUUEU"),
+            (&["[", "-n", "x", "-a", "a", "-eq", "b", "]"], "UDUDUDU"),
+            (&["[", "a", "-eq", "b", "]"], "DUDU"),
+            (&["[", "a", "-nt", "b", "]"], "EUEU"),
+            (&["[", "!", "a", "]"], "UDU"),
+            (&["test", "-f", "a"], "UE"),
+            (&["test", "a"], "D"),
+            (&["test", "a", "b"], "UD"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(test_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_find_names_a_pattern_as_data_and_the_exec_command_as_an_effect() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["find", ".", "-name", "x", "-exec", "echo", "{}", ";", "-print"], "EUDUEEUU"),
+            (&["find", "-name", "-exec", "x", ";"], "UDEE"),
+            (&["find", "-exec", "echo"], "UE"),
+            (&["find", "-exec", "a", "+", "b"], "UEUE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(find_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_a_shell_script_is_an_effect_and_its_arguments_are_data() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["bash", "-x", "s", "a"], "UED"),
+            (&["bash", "-x"], "U"),
+            (&["bash", "--", "s", "a"], "UED"),
+            (&["bash", "-", "s"], "UE"),
+            (&["bash", "--norc", "s"], "UE"),
+            (&["bash", "+", "x"], "ED"),
+            (&["bash", "+x", "s"], "UE"),
+            (&["bash", "+o", "x"], "UE"),
+            (&["bash", "-o", "noglob", "s"], "UDE"),
+            (&["bash", "-xo", "opt", "s"], "UDE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(shell_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_an_interpreter_program_flag_is_an_effect_and_a_script_is_an_effect() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["python3", "-c", "code", "arg"], "UEE"),
+            (&["python3", "-x"], "U"),
+            (&["python3", "--", "s", "a"], "UED"),
+            (&["python3", "-x", "s", "a"], "UED"),
+            (&["node", "-pe", "x", "y"], "EED"),
+            (&["node", "-e", "x"], "UE"),
+            (&["node", "-ex", "y"], "EE"),
+            (&["node", "-xe", "y"], "UE"),
+            (&["node", "--eval", "x"], "UE"),
+            (&["node", "--eval=x", "y"], "EE"),
+            (&["node", "--print=x", "y"], "EE"),
+            (&["node", "--require=x", "y"], "EE"),
+            (&["node", "--foo", "x"], "UE"),
+            (&["node", "-", "x"], "UE"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(program_slot, words), expected, "{words:?}");
+        }
+    }
+
+    #[test]
+    fn p9744_a_word_index_past_the_options_is_the_script_slot() {
+        // The loops step off the end of a line of only options; an index there is the missing
+        // script, and a loop bound one too wide would read past the last word.
+        assert_eq!(shell_slot(&tokens(&["bash", "-x"]), 2), Slot::Effect);
+        assert_eq!(program_slot(&tokens(&["python3", "-x"]), 2), Slot::Effect);
+        assert_eq!(shell_slot(&tokens(&["bash", "-x"]), 3), Slot::Data);
+        assert_eq!(program_slot(&tokens(&["python3", "-x"]), 3), Slot::Data);
+        // A loop bound one too wide reads tokens[len] and panics before it answers.
+        assert_eq!(find_slot(&tokens(&["find", "-x"]), 9), Slot::Unknown);
+        assert_eq!(test_slot(&tokens(&["test", "-x"]), 9), Slot::Unknown);
+        assert_eq!(launchctl_slot(&tokens(&["launchctl", "-v"]), 9), Slot::Unknown);
+        assert_eq!(super::text::sed_slot(&tokens(&["sed", "-n"]), 9), Slot::Unknown);
+        assert_eq!(super::text::awk_slot(&tokens(&["awk", "-x"]), 9), Slot::Unknown);
+        assert_eq!(super::text::grep_slot(&tokens(&["grep", "-i"]), 9), Slot::Unknown);
+    }
+
+    #[test]
+    fn p9744_only_a_well_formed_assignment_name_makes_data() {
+        let hidden = format!("{}=1", crate::cst::eval::UNPINNABLE);
+        let value_hidden = format!("A={}", crate::cst::eval::UNPINNABLE);
+        let cases: &[(&str, Slot)] = &[
+            ("A=1", Slot::Data),
+            ("_a_1=x", Slot::Data),
+            ("-p", Slot::Unknown),
+            ("A", Slot::Unknown),
+            ("=x", Slot::Unknown),
+            ("1a=x", Slot::Unknown),
+            ("a-b=x", Slot::Unknown),
+            (hidden.as_str(), Slot::Unknown),
+            (value_hidden.as_str(), Slot::Data),
+        ];
+        for &(word, expected) in cases {
+            assert_eq!(assignment_slot(&tokens(&["export", word]), 1), expected, "{word}");
+        }
+        for name in ["A", "_", "_a", "a_b", "a1", "Z9_"] {
+            assert!(ident(name), "{name}");
+        }
+        for name in ["", "1a", "a-b", "a b", "-"] {
+            assert!(!ident(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn p9744_launchctl_print_disabled_takes_a_data_domain_after_its_options() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["launchctl", "print-disabled", "gui/501"], "UD"),
+            (&["launchctl", "-v", "print-disabled", "x"], "UUD"),
+            (&["launchctl", "print", "x"], "UU"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(launchctl_slot, words), expected, "{words:?}");
+        }
     }
 }
