@@ -219,4 +219,126 @@ mod tests {
         let repo = tokens(&["jj", "-R", "./repo", "log"]);
         assert_eq!(jj_slot(&repo, 2), Slot::Effect);
     }
+
+    /// One letter per word after the command: `D` data, `E` effect, `U` unknown.
+    fn row(slot: fn(&[Token], usize) -> Slot, words: &[&str]) -> String {
+        let all = tokens(words);
+        (1..all.len())
+            .map(|index| match slot(&all, index) {
+                Slot::Data => 'D',
+                Slot::Effect => 'E',
+                Slot::Unknown => 'U',
+            })
+            .collect()
+    }
+
+    #[test]
+    fn p9744_git_names_a_message_as_data_and_a_path_as_an_effect() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["git", "commit", "-m", "msg", "-F", "f"], "UUDUE"),
+            (&["git", "commit", "-mmsg", "x"], "UDU"),
+            (&["git", "commit", "-am", "msg"], "UUD"),
+            (&["git", "log", "-m", "x"], "UUU"),
+            (&["git", "commit", "--message=hi"], "UD"),
+            (&["git", "commit", "--message", "hi"], "UUD"),
+            (&["git", "commit", "--file=p"], "UE"),
+            (&["git", "commit", "--file", "p"], "UUE"),
+            (&["git", "log", "--message", "hi"], "UUU"),
+            (&["git", "commit", "--other", "x"], "UUU"),
+            (&["git", "-m", "commit", "x"], "UUU"),
+            (&["git", "-C", "dir", "status"], "UEU"),
+            (&["git", "-Cdir", "status"], "EU"),
+            (&["git", "-c", "k=v", "commit", "-m", "x"], "UUUUD"),
+            (&["git", "-ck=v", "commit", "-m", "x"], "UUUD"),
+            (&["git", "--git-dir=x", "status"], "EU"),
+            (&["git", "--git-dir", "x", "status"], "UEU"),
+            (&["git", "--bare", "status"], "UU"),
+            (&["git", "--bare", "commit", "-m", "x"], "UUUD"),
+            (&["git", "--", "commit", "-m", "x"], "UUUD"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(git_slot, words), expected, "{words:?}");
+        }
+        // An index past the last word must not read past it.
+        assert_eq!(git_slot(&tokens(&["git", "-x"]), 9), Slot::Unknown);
+        assert_eq!(git_slot(&tokens(&["git", "commit", "-x"]), 9), Slot::Unknown);
+    }
+
+    #[test]
+    fn p9744_git_global_options_name_their_value_kinds() {
+        for name in ["config-env", "exec-path", "git-dir", "namespace", "super-prefix", "work-tree"] {
+            let apart = git_global(&format!("--{name}")).expect(name);
+            assert_eq!((apart.width, apart.glued, apart.value, apart.slot), (2, false, Some(Slot::Effect), Slot::Effect), "{name}");
+            let glued = git_global(&format!("--{name}=v")).expect(name);
+            assert_eq!((glued.width, glued.glued, glued.value, glued.slot), (1, true, Some(Slot::Effect), Slot::Effect), "{name}");
+        }
+        for word in ["--bare", "--other=1", "-x", "status", "-"] {
+            assert!(git_global(word).is_none(), "{word}");
+        }
+        let repo = git_global("-C").expect("-C");
+        assert_eq!((repo.width, repo.glued, repo.slot), (2, false, Slot::Effect));
+        let repo = git_global("-Cdir").expect("-Cdir");
+        assert_eq!((repo.width, repo.glued, repo.slot), (1, true, Slot::Effect));
+        let config = git_global("-c").expect("-c");
+        assert_eq!((config.width, config.glued, config.slot), (2, false, Slot::Unknown));
+        let config = git_global("-ck=v").expect("-ck=v");
+        assert_eq!((config.width, config.glued, config.slot), (1, true, Slot::Unknown));
+    }
+
+    #[test]
+    fn p9744_a_message_flag_is_known_only_where_the_command_takes_a_message() {
+        let shape = |word: &str, message: bool| message_flag(word, message).map(|flag| (flag.width, flag.glued, flag.slot));
+        assert_eq!(shape("--message", true), Some((2, false, Slot::Data)));
+        assert_eq!(shape("--message=x", true), Some((1, true, Slot::Data)));
+        assert_eq!(shape("--file", true), Some((2, false, Slot::Effect)));
+        assert_eq!(shape("--file=x", true), Some((1, true, Slot::Effect)));
+        assert_eq!(shape("-m", true), Some((2, false, Slot::Data)));
+        assert_eq!(shape("-F", true), Some((2, false, Slot::Effect)));
+        assert_eq!(shape("-mx", true), Some((1, true, Slot::Data)));
+        assert_eq!(shape("-Fx", true), Some((1, true, Slot::Effect)));
+        assert_eq!(shape("-am", true), Some((2, false, Slot::Data)));
+        for (word, message) in [
+            ("--", true),
+            ("--other", true),
+            ("--message", false),
+            ("--file", false),
+            ("-m", false),
+            ("-F", false),
+            ("-", true),
+            ("-a", true),
+            ("--m", true),
+            ("m", true),
+        ] {
+            assert_eq!(shape(word, message), None, "{word} {message}");
+        }
+    }
+
+    #[test]
+    fn p9744_jj_names_a_message_as_data_and_a_repository_as_an_effect() {
+        let cases: &[(&[&str], &str)] = &[
+            (&["jj", "describe", "-m", "msg"], "UUD"),
+            (&["jj", "commit", "-mmsg", "x"], "UDU"),
+            (&["jj", "log", "-m", "x"], "UUU"),
+            (&["jj", "-R", "repo", "log"], "UEU"),
+            (&["jj", "-Rrepo", "log"], "EU"),
+            (&["jj", "--repository", "r", "log"], "UEU"),
+            (&["jj", "--repository=r", "log"], "EU"),
+            (&["jj", "--repositoryx", "log"], "UU"),
+            (&["jj", "-R-x", "log"], "UU"),
+            (&["jj", "-R", "r", "describe", "-m", "x"], "UEUUD"),
+            (&["jj", "-Rr", "describe", "-m", "x"], "EUUD"),
+            (&["jj", "--repository=r", "describe", "-m", "x"], "EUUD"),
+            (&["jj", "--repository", "r", "new", "-m", "x"], "UEUUD"),
+            (&["jj", "--", "describe", "-m", "x"], "UUUD"),
+            (&["jj", "--color", "always", "describe", "-m", "x"], "UUUUU"),
+            (&["jj", "squash", "--message", "x"], "UUD"),
+        ];
+        for &(words, expected) in cases {
+            assert_eq!(row(jj_slot, words), expected, "{words:?}");
+        }
+        assert_eq!(jj_slot(&tokens(&["jj", "-x"]), 9), Slot::Unknown);
+        assert_eq!(jj_subcommand(&tokens(&["jj", "-R", "describe"])), "");
+        assert_eq!(jj_subcommand(&tokens(&["jj", "-x"])), "");
+        assert_eq!(jj_subcommand(&tokens(&["jj", "--", "new"])), "new");
+    }
 }
