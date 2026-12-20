@@ -130,10 +130,8 @@ fn ruby_script_reads_a_secret(tokens: &[Token]) -> bool {
     let RubyParse::Known(line) = parse_ruby_options(tokens) else {
         return true;
     };
-    match tokens.get(line.operand_at).map(Token::as_str) {
-        Some(path) if path != "-" => syntax_operand_refused(path),
-        _ => false,
-    }
+    // `-` (stdin) is judged like any path: it names no secret, and a test pins that.
+    tokens.get(line.operand_at).is_some_and(|word| syntax_operand_refused(word.as_str()))
 }
 
 /// `Some` when `-c` appears as an option before the first operand, and `Some(Denied)` when
@@ -205,13 +203,7 @@ pub(crate) fn ruby_word_slot(tokens: &[Token], index: usize) -> crate::cst::eval
     if i >= tokens.len() || tokens[i].as_str() == "-" {
         return Slot::Unknown;
     }
-    if index == i {
-        Slot::Effect
-    } else if index > i {
-        Slot::Data
-    } else {
-        Slot::Unknown
-    }
+    super::landing::script_slot(index, i)
 }
 
 /// Informational short flags the fallback grammar already allows, including clusters (`-hv`).
@@ -293,6 +285,32 @@ mod tests {
             let cmd = format!("ruby {flag} ~/.ssh/id_rsa");
             assert_eq!(crate::command_verdict(&cmd), crate::verdict::Verdict::Denied, "{cmd}");
         }
+    }
+
+    #[test]
+    fn p9744_the_syntax_option_allowlist_takes_only_names_and_the_three_letters() {
+        for word in ["-c", "-w", "-v", "-cwv", "-W", "-W0", "-W1", "-W2", "-W:deprecated", "-W:a_b-c9"] {
+            assert!(super::syntax_option(word), "{word}");
+        }
+        for word in ["-", "--", "--c", "-e", "-cx", "-W:", "-W:a/b", "-W:a b", "-W3", "c"] {
+            assert!(!super::syntax_option(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn p9744_the_informational_cluster_is_only_the_three_letters() {
+        for word in ["-h", "-V", "-v", "-hv", "-hVv"] {
+            assert!(super::info_cluster(word), "{word}");
+        }
+        for word in ["-", "--", "--h", "-x", "-hx", "h"] {
+            assert!(!super::info_cluster(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn p9744_a_dash_operand_is_stdin_and_is_not_judged_as_a_secret_path() {
+        let tokens: Vec<_> = ["ruby", "-"].into_iter().map(crate::parse::Token::from_test).collect();
+        assert!(!super::ruby_script_reads_a_secret(&tokens));
     }
 
     /// One unknown option, three callers. Each row is one caller of `parse_ruby_options`.
