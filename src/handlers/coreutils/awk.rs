@@ -153,15 +153,35 @@ fn skip_literal(b: &[u8], start: usize, brackets: bool) -> usize {
     b.len()
 }
 
-/// An awk program with every string and regex literal blanked to one space, leaving the code.
-fn awk_code(src: &str, brackets: bool) -> String {
+/// Whether the text from a `#` in code to the end of its line is provably a plain comment: it
+/// holds no quote, `/` or backslash, so no literal can open in it and none can be mistaken for
+/// the start of one. A `#` that fails this may sit inside a regex this scanner read as division
+/// (`if (1) /#/ ; system("id")`), and the program is unreadable.
+fn plain_comment(rest: &[u8]) -> bool {
+    rest.iter().take_while(|&&c| c != b'\n').all(|c| !matches!(c, b'"' | b'/' | b'\\'))
+}
+
+/// A backslash before a newline continues the line in awk and is escaped by the shell reading of
+/// the program, so the scanner cannot say where the next line starts.
+fn has_backslash_newline(src: &str) -> bool {
+    src.contains("\\\n") || src.contains("\\\r")
+}
+
+/// An awk program with every string and regex literal blanked to one space, leaving the code. The
+/// flag is true when a `#` cannot be proved a plain comment (see `plain_comment`): the code is
+/// then not trustworthy and the program must be refused.
+fn awk_code(src: &str, brackets: bool) -> (String, bool) {
     let b = src.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
     let mut last: Option<usize> = None;
     let mut after_literal = false;
+    let mut unreadable = false;
     let mut i = 0;
     while i < b.len() {
         let c = b[i];
+        if c == b'#' && !plain_comment(&b[i + 1..]) {
+            unreadable = true;
+        }
         if c == b'"' || (c == b'/' && regex_may_start(&out, last, after_literal)) {
             i = skip_literal(b, i, brackets && c == b'/');
             out.push(b' ');
@@ -175,7 +195,7 @@ fn awk_code(src: &str, brackets: bool) -> String {
         out.push(c);
         i += 1;
     }
-    String::from_utf8_lossy(&out).into_owned()
+    (String::from_utf8_lossy(&out).into_owned(), unreadable)
 }
 
 /// Drop one shell escape: `\X` is `X`. A trailing `\` is left in place. This is the stricter
@@ -214,8 +234,9 @@ fn shell_unescape(src: &str) -> String {
 fn awk_program_runs_code(src: &str, program: bool) -> bool {
     fn runs(src: &str, program: bool) -> bool {
         [false, true].into_iter().any(|brackets| {
-            let code = awk_code(src, brackets);
-            (program && (code.contains('@') || names_reserved_variable(&code)))
+            let (code, comment_unreadable) = awk_code(src, brackets);
+            (program && comment_unreadable)
+                || (program && (code.contains('@') || names_reserved_variable(&code)))
                 || code.contains("system")
                 || has_dangerous_getline(&code)
                 || has_shell_pipe(&code)
@@ -224,7 +245,8 @@ fn awk_program_runs_code(src: &str, program: bool) -> bool {
     }
     let unreadable = |src: &str| {
         program
-            && (crate::parse::has_unknown_content(src)
+            && (has_backslash_newline(src)
+                || crate::parse::has_unknown_content(src)
                 || !crate::cst::eval::substituted_word_may_land(src, crate::cst::eval::Slot::Effect)
                 || src.contains(crate::cst::eval::PATH_STANDIN))
     };

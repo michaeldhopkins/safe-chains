@@ -4,6 +4,44 @@ fn check(cmd: &str) -> bool {
     is_safe_command(cmd)
 }
 
+/// Review of P9744. awk ends a `#` comment at the newline whatever precedes it, but the literal
+/// scanner reads a `"` or `/` inside the comment as opening a literal and `\` as escaping the
+/// newline, so it blanked the next line. `/usr/bin/awk` runs the `system` call. A backslash
+/// before a newline, and a `#` that cannot be proved a plain comment, make the program unreadable.
+#[test]
+fn review_p9744_a_comment_cannot_hide_the_next_line_from_the_awk_checks() {
+    for cmd in [
+        "awk 'BEGIN { # \"\\\\\\\nsystem(\"echo RAN\") }'",
+        "awk '# \"\\\\\\\nBEGIN { system(\"echo RAN\") }'",
+        "awk 'BEGIN { x = 1 } # \"\\\\\\\nEND { print \"y\" | \"sh\" }'",
+        "awk 'BEGIN { # \"\\\\\\\nprint \"y\" > \"/tmp/out\" }'",
+        "awk 'BEGIN{ sys\\\ntem(\"echo RAN\") }'",
+        "awk 'BEGIN { if (1) /#/ ; system(\"id\") }'",
+        "awk 'BEGIN { x = 1 # note \"q\"\n}'",
+        "awk 'BEGIN { x = 1 # a / b\n}'",
+    ] {
+        assert!(!check(cmd), "expected refusal: {cmd}");
+    }
+    assert!(check("awk '{ print $1 } # first column' file"));
+}
+
+/// Review of P9744. `node --check` prints the offending source line of the file it parses, the
+/// same leak as `ruby -c`, so its operand is put through the secret check, as is `deno check`'s.
+#[test]
+fn review_p9744_node_check_does_not_read_a_secret() {
+    for cmd in [
+        "node --check ~/.ssh/id_ed25519", "node -c ~/.ssh/id_ed25519", "node --check ~/.netrc", "node --check /root/.aws/credentials",
+        "node -c ./sshdir/id_ed25519", "node --check .env", "node --check=~/.netrc", "node -c~/.netrc",
+        "node --check ~/.config/gh/hosts.yml", "node --check ~/.claude.json", "deno check ~/.netrc", "deno check ~/.ssh/id_ed25519",
+        "deno check .env", "deno check ./sshdir/id_ed25519",
+    ] {
+        assert!(!check(cmd), "expected refusal: {cmd}");
+    }
+    for cmd in ["node --check app.js", "node -c app.js", "deno check src/main.ts"] {
+        assert!(check(cmd), "expected allowed: {cmd}");
+    }
+}
+
 /// P9744. An awk program is refused when the spelled or the shell-unescaped text runs a command,
 /// and when the word is the untagged substitution placeholder. Ruby's script operand is a read,
 /// with or without `-c`, including when `-c` is clustered or the operand follows `--`. A syntax

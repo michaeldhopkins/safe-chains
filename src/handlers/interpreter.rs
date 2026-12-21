@@ -33,7 +33,29 @@ pub fn check_interpreter(tokens: &[Token]) -> Verdict {
     if verdict.is_allowed() && cmd == "ruby" && ruby_script_reads_a_secret(tokens) {
         return Verdict::Denied;
     }
+    if verdict.is_allowed() && cmd == "node" && node_check_reads_a_secret(tokens) {
+        return Verdict::Denied;
+    }
     verdict
+}
+
+/// `node --check FILE` / `-c FILE` parses FILE and prints the offending source line of a syntax
+/// error, so the value is a read like ruby's `-c` operand and goes through the same secret check
+/// (`syntax_operand_refused`), the shared role "file a syntax checker reads". Every spelling of
+/// the value is judged: the next word, `--check=FILE` and a glued `-cFILE`. A word that carries
+/// the flag anywhere in the line is judged too, so a flag after the script is refused rather
+/// than trusted to be the script's own argument.
+fn node_check_reads_a_secret(tokens: &[Token]) -> bool {
+    tokens.iter().enumerate().skip(1).any(|(i, token)| {
+        let word = token.as_str();
+        let value = match word {
+            "--check" | "-c" => tokens.get(i + 1).map(Token::as_str),
+            _ => word
+                .strip_prefix("--check=")
+                .or_else(|| word.strip_prefix("-c").filter(|rest| !word.starts_with("--") && !rest.is_empty())),
+        };
+        value.is_some_and(syntax_operand_refused)
+    })
 }
 
 /// One classification of the options before ruby's first operand.
@@ -210,6 +232,19 @@ pub(crate) fn ruby_word_slot(tokens: &[Token], index: usize) -> crate::cst::eval
 fn info_cluster(word: &str) -> bool {
     let Some(body) = word.strip_prefix('-') else { return false };
     !body.is_empty() && !body.starts_with('-') && body.bytes().all(|b| matches!(b, b'h' | b'V' | b'v'))
+}
+
+/// The path gate of `deno check`: a syntax checker reads each file it is given and prints the
+/// offending source line of an error, as `ruby -c` and `node --check` do. Every word that is not
+/// an option is judged by `syntax_operand_refused`; a valued option's value is judged too, since
+/// a false refusal is cheaper than a read that was skipped.
+pub(crate) fn syntax_check_operand(tokens: &[Token]) -> bool {
+    tokens
+        .iter()
+        .skip(1)
+        .map(Token::as_str)
+        .filter(|word| !word.starts_with('-'))
+        .any(syntax_operand_refused)
 }
 
 fn syntax_operand_refused(path: &str) -> bool {

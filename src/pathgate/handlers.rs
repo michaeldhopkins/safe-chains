@@ -18,7 +18,7 @@ mod plist;
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
     "ar_archive", "defaults_domain", "exiftool_mode", "git_mv", "jj_destination", "jj_repository", "jq_program", "jupytext_mode",
-    "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "textutil_mode", "tsc_response_file", "xattr_mode",
+    "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read", "textutil_mode", "tsc_response_file", "xattr_mode",
     "xcodebuild_settings", "yq_program",
 ];
 
@@ -37,6 +37,7 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "pax_mode" => pax::pax_mode(tokens),
         "plutil_mode" => plist::plutil_mode(tokens),
         "rdfind_mode" => rdfind_mode(tokens),
+        "syntax_read" => crate::handlers::interpreter::syntax_check_operand(tokens),
         "textutil_mode" => textutil_mode(tokens),
         "tsc_response_file" => tsc_response_file(tokens),
         "xattr_mode" => xattr_mode(tokens),
@@ -123,9 +124,7 @@ fn tsc_response_file(tokens: &[Token]) -> bool {
 /// inventing one: metadata-only commands (`ls`, `stat`, `file`, `du`) are deliberately excluded
 /// because they reveal names and sizes, not content. `xattr FILE` prints attribute NAMES and is
 /// exactly that shape; `-p NAME` and `-l` print attribute VALUES, which is content, so those
-/// read-gate like `cat` does.
-///
-/// The valued flags consume their operands so a NAME or VALUE is never mistaken for a file:
+/// read-gate like `cat` does. The valued flags consume their operands so a NAME or VALUE is never mistaken for a file:
 /// `-w` takes two, `-p`/`-d` take one.
 fn xattr_mode(tokens: &[Token]) -> bool {
     let args: Vec<&str> = tokens[1..].iter().map(Token::as_str).collect();

@@ -1400,6 +1400,13 @@ flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "-
 positional = "exec"
 flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
 
+# `deno check` parses each named file and prints the offending source line of a type or syntax
+# error, so its operands are reads of a file a syntax checker reads, like `ruby -c` and
+# `node --check`: a secret name refuses.
+[roles."deno check"]
+handler = "syntax_read"
+flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
+
 # A pom (`-f`/`--file`) is the build Maven runs. `-s` names settings that select plugins.
 [roles.mvn]
 flags = { "-f" = "exec", "--file" = "exec", "-s" = "exec", "--log-file" = "write", "-l" = "write" }

@@ -24,6 +24,10 @@ pub(super) fn git_slot(tokens: &[Token], index: usize) -> Slot {
     let mut i = sub_at;
     while i < tokens.len() {
         let word = tokens[i].as_str();
+        // After `--` git reads every word as a pathspec, `-m` included: none is a message.
+        if word == "--" {
+            return Slot::Unknown;
+        }
         if let Some(flag) = message_flag(word, message) {
             let at = if flag.glued { i } else { i + 1 };
             if index == at {
@@ -230,6 +234,15 @@ mod tests {
                 Slot::Unknown => 'U',
             })
             .collect()
+    }
+
+    /// Review of P9744. After `--` git reads every word as a pathspec, `-m` included, so no word
+    /// there is a message. The CLI allowed `git commit -- -m "$(cat x)"` while it refused
+    /// `git commit -- "$(cat x)"`.
+    #[test]
+    fn review_p9744_a_message_flag_after_double_dash_is_a_pathspec() {
+        assert_eq!(row(git_slot, &["git", "commit", "--", "-m", "x"]), "UUUU");
+        assert_eq!(row(git_slot, &["git", "commit", "-m", "x", "--", "-m", "y"]), "UUDUUU");
     }
 
     #[test]
