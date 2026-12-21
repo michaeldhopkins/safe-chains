@@ -266,6 +266,19 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
 
+      - uses: taiki-e/install-action@git-cliff
+
+      # Before anything is published: a commit the changelog refuses stops the release here.
+      # From the last published release, not the last tag, so a version whose release failed
+      # after its tag was pushed still has its changes listed.
+      - name: Generate release notes
+        run: |
+          previous=$(gh release view --json tagName --jq .tagName)
+          git cliff "${previous}..HEAD" --tag "v${{ needs.check-version.outputs.version }}" --strip all > RELEASE_NOTES.md
+          test -s RELEASE_NOTES.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Publish to crates.io
         run: cargo publish || echo "::warning::Publish failed (version may already exist)"
         env:
@@ -281,11 +294,6 @@ jobs:
         run: |
           git tag "v${{ needs.check-version.outputs.version }}"
           git push origin "v${{ needs.check-version.outputs.version }}"
-
-      - uses: taiki-e/install-action@git-cliff
-
-      - name: Generate release notes
-        run: git cliff --latest --strip all > RELEASE_NOTES.md
 
       - name: Generate checksums
         run: |
