@@ -432,6 +432,10 @@ mod tests {
         assert_eq!(test_slot(&tokens(&["test", "-x"]), 9), Slot::Unknown);
         // An operator with no right-hand operand is not a binary test: its left word is not data.
         assert_eq!(test_slot(&tokens(&["test", "a", "="]), 1), Slot::Unknown);
+        // A test operator's operand is skipped whole: a unary or binary operator name that follows
+        // as an operand is a word, not an operator, and the lone last word is data.
+        assert_eq!(test_slot(&tokens(&["test", "-e", "-e", "x"]), 3), Slot::Data);
+        assert_eq!(test_slot(&tokens(&["test", "a", "=", "-e", "f"]), 4), Slot::Data);
         assert_eq!(test_slot(&tokens(&["[", "a", "=", "]"]), 1), Slot::Unknown);
         assert_eq!(launchctl_slot(&tokens(&["launchctl", "-v"]), 9), Slot::Unknown);
         assert_eq!(super::text::sed_slot(&tokens(&["sed", "-n"]), 9), Slot::Unknown);
