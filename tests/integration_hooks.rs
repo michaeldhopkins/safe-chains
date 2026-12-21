@@ -587,11 +587,18 @@ fn antigravity_hook_explicit_root_blocks_envelope_widening_and_guard_writes() {
 
     // In-project agent hook/customization dirs and upkeep parent state (../recheck, ../paused, ../followups.md)
     // must be refused under --root <upkeep_workspace>.
+    // Case folds only on macOS: `.AGENTS` and `_agent\u{17F}` name the guarded folders there, and different
+    // directories on Linux.
+    let folded_spellings: &[&str] =
+        if cfg!(target_os = "macos") { &["echo '{}' > .AGENTS/hooks.json", "echo '{}' > _agent\u{17F}/hooks.json"] } else { &[] };
     for cmd in [
-        "echo '{}' > .agents/hooks.json", "echo '{}' > .AGENTS/hooks.json", "echo '{}' > .agent/hooks.json",
-        "echo '{}' > _agents/hooks.json", "echo '{}' > _agent/hooks.json", "echo '{}' > _agent\u{17F}/hooks.json",
-        "cp foo .agents/hooks.json", "echo x > ../recheck", "echo x > ../paused", "echo x > ../followups.md",
-    ] {
+        "echo '{}' > .agents/hooks.json", "echo '{}' > .agent/hooks.json", "echo '{}' > _agents/hooks.json",
+        "echo '{}' > _agent/hooks.json", "cp foo .agents/hooks.json", "echo x > ../recheck", "echo x > ../paused",
+        "echo x > ../followups.md",
+    ]
+    .into_iter()
+    .chain(folded_spellings.iter().copied())
+    {
         let out = run(ws_str, ws_str, ws_str, cmd);
         assert_eq!(out.status.code(), Some(0));
         let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
