@@ -171,10 +171,7 @@ fn jj_subcommand(tokens: &[Token]) -> &str {
             i += 2;
             continue;
         }
-        if word.starts_with("--repository=") || (word.starts_with("-R") && word.len() > 2) {
-            i += 1;
-            continue;
-        }
+        // `--repository=x` and `-Rx` are one word each, so the generic option step below skips them.
         if word.starts_with('-') {
             i += 1;
             continue;
