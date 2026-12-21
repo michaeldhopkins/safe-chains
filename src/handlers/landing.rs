@@ -236,10 +236,8 @@ fn program_flag(word: &str) -> Option<ProgramFlag> {
         };
         return Some(ProgramFlag { width: if glued { 1 } else { 2 }, glued, slot });
     }
+    // A `--` word was answered above, and a bare `-` has no letters to scan.
     let rest = word.strip_prefix('-')?;
-    if rest.is_empty() || rest.starts_with('-') {
-        return None;
-    }
     for (at, byte) in rest.bytes().enumerate() {
         if !matches!(byte, b'c' | b'e' | b'm' | b'p' | b'r') {
             continue;
@@ -432,6 +430,9 @@ mod tests {
         // A loop bound one too wide reads tokens[len] and panics before it answers.
         assert_eq!(find_slot(&tokens(&["find", "-x"]), 9), Slot::Unknown);
         assert_eq!(test_slot(&tokens(&["test", "-x"]), 9), Slot::Unknown);
+        // An operator with no right-hand operand is not a binary test: its left word is not data.
+        assert_eq!(test_slot(&tokens(&["test", "a", "="]), 1), Slot::Unknown);
+        assert_eq!(test_slot(&tokens(&["[", "a", "=", "]"]), 1), Slot::Unknown);
         assert_eq!(launchctl_slot(&tokens(&["launchctl", "-v"]), 9), Slot::Unknown);
         assert_eq!(super::text::sed_slot(&tokens(&["sed", "-n"]), 9), Slot::Unknown);
         assert_eq!(super::text::awk_slot(&tokens(&["awk", "-x"]), 9), Slot::Unknown);
