@@ -27,9 +27,9 @@ commit_preprocessors = []
 protect_breaking_commits = false
 exclude_paths = ["TODO.md"]
 commit_parsers = [
+    { message = "^[a-z]+\\(todo\\)", skip = true },
     # A merge commit already on main when the strict rule first met it (0.246.0). Reword the next one.
     { sha = "3a96ecbca6ba7d9d0b38bf40ba29083a2fce038a", skip = true },
-    { message = "^[a-z]+\\(todo\\)", skip = true },
     { message = "^feat", group = "<!-- 0 -->Features" },
     { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
     { message = "^doc", group = "<!-- 3 -->Documentation" },
