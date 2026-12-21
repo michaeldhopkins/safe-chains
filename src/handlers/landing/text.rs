@@ -74,10 +74,8 @@ fn grep_flag(word: &str) -> Option<GrepFlag> {
         };
         return Some(GrepFlag { width: if glued { 1 } else { 2 }, slot, glued, patterns });
     }
+    // A `--` word was answered above, and a bare `-` has no letters to scan.
     let rest = word.strip_prefix('-')?;
-    if rest.is_empty() || rest.starts_with('-') {
-        return None;
-    }
     for (at, byte) in rest.bytes().enumerate() {
         let (slot, patterns) = match byte {
             b'e' => (Slot::Data, true),
@@ -263,6 +261,12 @@ mod tests {
         for &(words, expected) in cases {
             assert_eq!(row(grep_slot, words), expected, "{words:?}");
         }
+    }
+
+    #[test]
+    fn p9744_awk_steps_past_a_glued_option_to_the_next_option() {
+        // The `-v` after a glued `-F:` is still an option: it is skipped, and its value is data.
+        assert_eq!(row(awk_slot, &["awk", "-F:", "-v", "x=1", "{print}"]), "DUDE");
     }
 
     #[test]
