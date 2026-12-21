@@ -401,6 +401,9 @@ mod tests {
         assert!(super::awk_program_runs_code(stand_in, true));
         assert!(!super::awk_program_runs_code(stand_in, false));
         assert!(!super::awk_program_runs_code("{ print $1 }", true));
+        // A file operand is not unescaped: the `@` is spelled only after the backslash is removed.
+        assert!(!super::awk_program_runs_code(r"icon\@2x.txt", false));
+        assert!(super::awk_program_runs_code(r"icon\@2x.txt", true));
     }
 
     use crate::is_safe_command;
