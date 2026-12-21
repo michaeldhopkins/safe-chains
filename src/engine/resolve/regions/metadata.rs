@@ -161,11 +161,18 @@ mod tests {
     #[test]
     fn agy_hooks_configs_are_write_frozen_without_widening_workspace_agents_dirs() {
         for path in [
-            ".agents/hooks.json", ".AGENTS/hooks.json", ".agent/hooks.json", "_agents/hooks.json", "_agent/hooks.json", ".a*/hooks.json",
-            ".agents/hook*.json", "/tmp/r/.agents/hooks.json", ".agents/./hooks.json",
+            ".agents/hooks.json", ".agent/hooks.json", "_agents/hooks.json", "_agent/hooks.json", ".a*/hooks.json", ".agents/hook*.json",
+            "/tmp/r/.agents/hooks.json", ".agents/./hooks.json",
         ] {
             assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "{path}");
         }
+        // Case folds only on macOS. `.AGENTS` is `.agents` there and a different directory on Linux.
+        super::super::with_os("macos", || {
+            assert_eq!(classify_text(".AGENTS/hooks.json").write_locus, LocalLocus::WorktreeTrusted, ".AGENTS/hooks.json");
+        });
+        super::super::with_os("linux", || {
+            assert_ne!(classify_text(".AGENTS/hooks.json").write_locus, LocalLocus::WorktreeTrusted, ".AGENTS/hooks.json");
+        });
         super::super::with_os("macos", || {
             for path in [
                 ".agent\u{17F}/hooks.json", ".\u{FF41}gents/hooks.json", "_agent\u{17F}/hooks.json", "_\u{FF41}gents/hooks.json",
