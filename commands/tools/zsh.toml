@@ -3,6 +3,12 @@ name = "zsh"
 description = "Z shell. Like bash, the bare invocation `zsh script.zsh` executes the script with full user privileges, and `-c CMD` runs an inline command. `-n` parses the script and reports syntax errors without executing any statement — equivalent to ruby `-c` or bash `-n`. The default macOS user shell since Catalina; flag surface is stable across the 5.x line."
 url = "https://zsh.sourceforge.io/Doc/Release/Invocation.html"
 researched_version = "Zsh 5.9"
+handler = "zsh"
+
+# `-n` is NO_EXEC: the handler judges the one script operand with the same read decision a
+# content reader uses. Listing `-n` as valued keeps the generated `zsh -n x` rows. Anything
+# else (`-c`, a script with no `-n`) stays on this grammar.
+[command.fallback]
 level = "Inert"
 bare = false
 max_positional = 0

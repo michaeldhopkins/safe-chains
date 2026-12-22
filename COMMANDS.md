@@ -10518,7 +10518,7 @@ Aliases: `gnl`
 ### `node`
 <p class="cmd-url"><a href="https://nodejs.org/api/cli.html">https://nodejs.org/api/cli.html</a></p>
 
-- Allowed: `--version`/`--help` (informational), `--check`/`-c FILE` (parse-only syntax check, runs no code), and running a WORKSPACE-local script (`node server.js`, `node ./src/main.js`) — the dev loop. The first positional is the script to run; further positionals are its arguments.
+- Allowed: `--version`/`--help` (informational), `--check`/`-c FILE` (parse-only syntax check that reads the named file and runs no code), and running a WORKSPACE-local script (`node server.js`, `node ./src/main.js`) — the dev loop. The first positional is the script to run; further positionals are its arguments.
 
 - **Without a subcommand:**
 - Allowed standalone flags: --help, --version, -h, -v

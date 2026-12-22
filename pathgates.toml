@@ -1394,8 +1394,8 @@ flags = { "--artifacts-path" = "write", "--lock-file-path" = "write", "--package
 positional = "exec"
 flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "--results-directory" = "write", "--diag" = "write", "-d" = "write", "--settings" = "exec", "-s" = "exec", "--test-adapter-path" = "exec", "--arch" = "ignore", "-a" = "ignore", "--blame-crash-collect-always" = "ignore", "--blame-crash-dump-type" = "ignore", "--blame-hang-dump-type" = "ignore", "--blame-hang-timeout" = "ignore", "--collect" = "ignore", "--configuration" = "ignore", "-c" = "ignore", "--filter" = "ignore", "--framework" = "ignore", "-f" = "ignore", "--logger" = "ignore", "-l" = "ignore", "--os" = "ignore", "--runtime" = "ignore", "-r" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
 
-# `deno test` runs each named file. Config and import maps select more code. The other deno
-# subcommands keep their operands (a fmt path is not a program).
+# `deno test` runs each named file. `deno check` reads each named file. Config and import maps
+# select more code. The other deno subcommands keep their operands (a fmt path is not a program).
 [roles."deno test"]
 positional = "exec"
 flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }

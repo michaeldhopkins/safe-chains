@@ -37,7 +37,12 @@ fn review_p9744_node_check_does_not_read_a_secret() {
     ] {
         assert!(!check(cmd), "expected refusal: {cmd}");
     }
-    for cmd in ["node --check app.js", "node -c app.js", "deno check src/main.ts"] {
+    assert!(check("deno check src/main.ts"), "expected allowed: deno check src/main.ts");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let at = dir.path().canonicalize().expect("canonical");
+    std::fs::write(at.join("app.js"), "let x = 1;\n").expect("write");
+    let _cwd = crate::pathctx::enter_cwd(Some(at.to_string_lossy().into_owned()));
+    for cmd in ["node --check app.js", "node -c app.js"] {
         assert!(check(cmd), "expected allowed: {cmd}");
     }
 }
@@ -966,10 +971,6 @@ safe! {
     help_node: "node --help",
     node_short_v: "node -v",
     node_short_h: "node -h",
-    node_check_long: "node --check app.js",
-    node_check_short: "node -c app.js",
-    node_check_absolute_path: "node --check /tmp/foo.js",
-    node_check_short_clustered: "node -capp.js",
     python3_version_cap: "python3 -V",
     rustc_short_h: "rustc -h",
     java_version_legacy: "java -version",
@@ -1569,6 +1570,7 @@ denied! {
     node_check_smuggle_import_long: "node --check --import=./evil.js",
     node_check_smuggle_require_short: "node -c -r./evil.js",
     node_check_smuggle_eval: "node --check --eval=x",
+    node_check_short_clustered: "node -capp.js",
 
     awk_system: "awk 'BEGIN{system(\"rm\")}'",
 

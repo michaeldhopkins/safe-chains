@@ -4163,22 +4163,20 @@ node *.js	denied
 node --check --eval=x	denied
 node --check --import=./evil.js	denied
 node --check --require=./evil.js	denied
-node --check /tmp/foo.js	inert
-node --check app.js	inert
+node --check app.js	denied
 node --check file.js /tmp/extra.js	denied
-node --check x	inert
+node --check x	denied
 node --eval 'process.exit()'	denied
 node --help	inert
-node --help --check x	inert
+node --help --check x	denied
 node --help --extra	denied
 node --help --version	inert
 node --help x	safe-write
 node --version	inert
 node --version --extra	denied
 node -c -r./evil.js	denied
-node -c app.js	inert
-node -c x	inert
-node -capp.js	inert
+node -c x	denied
+node -capp.js	denied
 node -e 'process.exit()'	denied
 node -e 'x()'	denied
 node -h	inert

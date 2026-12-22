@@ -99,6 +99,55 @@ pub fn is_safe_shell(tokens: &[Token]) -> Verdict {
     crate::engine::resolve::execute_file_verdict(operand)
 }
 
+pub fn check_zsh(tokens: &[Token]) -> Verdict {
+    if let Some(verdict) = zsh_noexec(tokens) {
+        return verdict;
+    }
+    crate::registry::try_fallback_grammar("zsh", tokens).unwrap_or(Verdict::Denied)
+}
+
+fn zsh_noexec(tokens: &[Token]) -> Option<Verdict> {
+    let mut noexec = false;
+    let mut unknown = false;
+    let mut i = 1;
+    while i < tokens.len() {
+        let word = tokens[i].as_str();
+        if word == "--" {
+            i += 1;
+            break;
+        }
+        if word.starts_with('+') && word.len() > 1 && !word[1..].bytes().all(|b| b.is_ascii_digit()) {
+            unknown = true;
+            i += 1;
+            continue;
+        }
+        if word.len() <= 1 || !word.starts_with('-') {
+            break;
+        }
+        if word == "-n" {
+            noexec = true;
+        } else if !matches!(word, "--help" | "--version") {
+            unknown = true;
+            let bytes = word.as_bytes();
+            if bytes.len() > 2 && bytes[0] == b'-' && bytes[1] != b'-' && bytes.contains(&b'n') {
+                noexec = true;
+            }
+        }
+        i += 1;
+    }
+    if !noexec {
+        return None;
+    }
+    if unknown || tokens.len() > i + 1 {
+        return Some(Verdict::Denied);
+    }
+    let verdict = match tokens.get(i).map(Token::as_str) {
+        None | Some("-") => Verdict::Allowed(SafetyLevel::Inert),
+        Some(path) => crate::handlers::interpreter::syntax_read_verdict(path),
+    };
+    Some(verdict)
+}
+
 pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
     let mut i = 1;
     let mut replstr: Option<String> = None;

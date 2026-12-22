@@ -987,12 +987,12 @@ zoxide x	denied
 zsh	denied
 zsh --help	inert
 zsh --help --version	inert
-zsh --help -n x	inert
+zsh --help -n x	safe-read
 zsh --help x	denied
 zsh --version	inert
 zsh -c 'evil'	denied
-zsh -n x	inert
-zsh -n ~/.zshrc	inert
+zsh -n x	safe-read
+zsh -n ~/.zshrc	safe-read
 zsh script.zsh	denied
 zsh x	denied
 zstd	safe-write

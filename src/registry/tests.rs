@@ -3853,13 +3853,24 @@ fn a_gated_command_proves_its_safe_form_still_works() {
 #[test]
 fn toml_examples_match_dispatch() {
     let mut failures = Vec::new();
+    // `node --check app.js` is approved only for a file that exists, so the examples run in a
+    // folder holding the one regular file they name.
+    let workspace = tempfile::tempdir().expect("tempdir");
+    let at = workspace.path().canonicalize().expect("canonical");
+    std::fs::write(at.join("app.js"), "let x = 1;\n").expect("write");
+    let there = at.to_string_lossy().into_owned();
     for (name, spec) in TOML_REGISTRY.iter() {
         // Skip alias entries — examples live on the canonical spec only.
         if name != &spec.name {
             continue;
         }
         for ex in &spec.examples_safe {
-            if !crate::is_safe_command(ex) {
+            // Only a safe example gets the folder: a glob example would match its file there.
+            let accepted = crate::is_safe_command(ex) || {
+                let _cwd = crate::pathctx::enter_cwd(Some(there.clone()));
+                crate::is_safe_command(ex)
+            };
+            if !accepted {
                 failures.push(format!("{}: examples_safe rejected: {ex:?}", spec.name));
             }
         }

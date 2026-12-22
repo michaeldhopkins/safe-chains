@@ -16,6 +16,10 @@
 //! caller used to skip its own check on a flag it did not recognize, which stayed safe only
 //! while the TOML grammar refused that flag first.
 //!
+//! `node --check` and `-c` are decided here as well, by the same read. Node resolves a
+//! directory, a bare name and a missing path through module lookup, so only an existing
+//! regular file is approved.
+//!
 //! Flag data for the other forms lives in each command's TOML `[command.fallback]` (with
 //! `executor = "file"`). See docs/design/behavioral-taxonomy-execution-origin.md.
 use crate::parse::Token;
@@ -29,23 +33,47 @@ pub fn check_interpreter(tokens: &[Token]) -> Verdict {
     {
         return verdict;
     }
+    if cmd == "node"
+        && let Some(verdict) = node_syntax_check(tokens)
+    {
+        return verdict;
+    }
     let verdict = registry::try_fallback_grammar(cmd, tokens).unwrap_or(Verdict::Denied);
     if verdict.is_allowed() && cmd == "ruby" && ruby_script_reads_a_secret(tokens) {
-        return Verdict::Denied;
-    }
-    if verdict.is_allowed() && cmd == "node" && node_check_reads_a_secret(tokens) {
         return Verdict::Denied;
     }
     verdict
 }
 
-/// `node --check FILE` / `-c FILE` parses FILE and prints the offending source line of a syntax
-/// error, so the value is a read like ruby's `-c` operand and goes through the same secret check
-/// (`syntax_operand_refused`), the shared role "file a syntax checker reads". Every spelling of
-/// the value is judged: the next word, `--check=FILE` and a glued `-cFILE`. A word that carries
-/// the flag anywhere in the line is judged too, so a flag after the script is refused rather
-/// than trusted to be the script's own argument.
-fn node_check_reads_a_secret(tokens: &[Token]) -> bool {
+fn hides_valued_short(word: &str, letter: u8) -> bool {
+    let bytes = word.as_bytes();
+    bytes.len() > 2 && bytes[0] == b'-' && bytes[1] != b'-' && bytes.contains(&letter)
+}
+
+enum NodeOpt<'a> {
+    Check,
+    CheckValue(&'a str),
+    Bool,
+    Unknown,
+    UnknownCheck,
+}
+
+fn classify_node_opt(word: &str) -> NodeOpt<'_> {
+    if let Some((name, value)) = word.split_once('=').filter(|(name, _)| name.starts_with("--")) {
+        return if name == "--check" { NodeOpt::CheckValue(value) } else { NodeOpt::Unknown };
+    }
+    if word == "--check" || word == "-c" {
+        return NodeOpt::Check;
+    }
+    if matches!(word, "--help" | "--version" | "-h" | "-v") {
+        return NodeOpt::Bool;
+    }
+    if hides_valued_short(word, b'c') { NodeOpt::UnknownCheck } else { NodeOpt::Unknown }
+}
+
+/// A `--check` or `-c` value anywhere on the line, including after the script and glued onto
+/// `-c`. The shared read refuses a secret. An empty `--check=` is not a file.
+fn node_check_value_refused(tokens: &[Token]) -> bool {
     tokens.iter().enumerate().skip(1).any(|(i, token)| {
         let word = token.as_str();
         let value = match word {
@@ -54,8 +82,90 @@ fn node_check_reads_a_secret(tokens: &[Token]) -> bool {
                 .strip_prefix("--check=")
                 .or_else(|| word.strip_prefix("-c").filter(|rest| !word.starts_with("--") && !rest.is_empty())),
         };
-        value.is_some_and(syntax_operand_refused)
+        value.is_some_and(|path| syntax_read_verdict(path) == Verdict::Denied)
     })
+}
+
+/// `Some` when `--check` or `-c` is an option before the first operand. A missing file, a
+/// directory, a bare name, a glued `-cFILE`, an unknown flag or a second positional is denied:
+/// node would open a file other than the spelling the read judged. `-` and no operand read stdin.
+fn node_syntax_check(tokens: &[Token]) -> Option<Verdict> {
+    if node_check_value_refused(tokens) {
+        return Some(Verdict::Denied);
+    }
+    let mut checking = false;
+    let mut unknown = false;
+    let mut named: Vec<&str> = Vec::new();
+    let mut i = 1;
+    while i < tokens.len() {
+        let word = tokens[i].as_str();
+        if word == "--" {
+            i += 1;
+            break;
+        }
+        if word.len() <= 1 || !word.starts_with('-') {
+            break;
+        }
+        match classify_node_opt(word) {
+            NodeOpt::Check => checking = true,
+            NodeOpt::CheckValue(value) => {
+                checking = true;
+                if !value.is_empty() {
+                    named.push(value);
+                }
+            }
+            NodeOpt::Bool => {}
+            NodeOpt::Unknown => unknown = true,
+            NodeOpt::UnknownCheck => {
+                checking = true;
+                unknown = true;
+            }
+        }
+        i += 1;
+    }
+    if !checking {
+        return None;
+    }
+    if unknown || tokens.len() > i + 1 {
+        return Some(Verdict::Denied);
+    }
+    if let Some(script) = tokens.get(i).map(Token::as_str)
+        && script != "-"
+    {
+        named.push(script);
+    }
+    Some(read_each(&named))
+}
+
+/// Node resolves a directory (through its package.json `main`), a bare name and a missing path
+/// through module lookup, so the file it opens is not the operand as typed. Only an existing
+/// regular file is a read of exactly the spelling the read policy judged.
+fn names_regular_file(path: &str) -> bool {
+    let on_disk = if path.starts_with('/') {
+        path.to_string()
+    } else if let Some(below) = path.strip_prefix("~/") {
+        match std::env::var("HOME") {
+            Ok(home) if home.starts_with('/') => format!("{home}/{below}"),
+            _ => return false,
+        }
+    } else {
+        match crate::pathctx::folder_on_disk().filter(|folder| folder.starts_with('/') && folder != crate::pathctx::UNRESOLVED_CWD) {
+            Some(folder) => format!("{folder}/{path}"),
+            None => return false,
+        }
+    };
+    std::fs::metadata(on_disk).is_ok_and(|meta| meta.is_file())
+}
+
+fn read_each(paths: &[&str]) -> Verdict {
+    let mut verdict = Verdict::Allowed(SafetyLevel::Inert);
+    for path in paths {
+        if !names_regular_file(path) {
+            return Verdict::Denied;
+        }
+        verdict = verdict.combine(syntax_read_verdict(path));
+    }
+    verdict
 }
 
 /// One classification of the options before ruby's first operand.
@@ -153,7 +263,9 @@ fn ruby_script_reads_a_secret(tokens: &[Token]) -> bool {
         return true;
     };
     // `-` (stdin) is judged like any path: it names no secret, and a test pins that.
-    tokens.get(line.operand_at).is_some_and(|word| syntax_operand_refused(word.as_str()))
+    tokens
+        .get(line.operand_at)
+        .is_some_and(|word| syntax_read_verdict(word.as_str()) == Verdict::Denied)
 }
 
 /// `Some` when `-c` appears as an option before the first operand, and `Some(Denied)` when
@@ -198,7 +310,7 @@ fn short_option_has_c(word: &str) -> bool {
 }
 
 fn file_syntax_verdict(path: &str) -> Verdict {
-    if syntax_operand_refused(path) { Verdict::Denied } else { Verdict::Allowed(SafetyLevel::Inert) }
+    if syntax_read_verdict(path) == Verdict::Denied { Verdict::Denied } else { Verdict::Allowed(SafetyLevel::Inert) }
 }
 
 /// No script file, or the operand `-`. The allowlist names options the old no-file grammar
@@ -244,13 +356,25 @@ pub(crate) fn syntax_check_operand(tokens: &[Token]) -> bool {
         .skip(1)
         .map(Token::as_str)
         .filter(|word| !word.starts_with('-'))
-        .any(syntax_operand_refused)
+        .any(|word| syntax_read_verdict(word) == Verdict::Denied)
+}
+
+/// The one read a syntax checker is judged by. A secret name, an unreadable spelling, or a read
+/// the content policy refuses is denied. A link is judged where it lands as well as by the name it
+/// was given, so `notes.txt` that leads to `id_rsa` is the key. Anything else is that read's verdict.
+pub(crate) fn syntax_read_verdict(path: &str) -> Verdict {
+    if syntax_operand_refused(path) { Verdict::Denied } else { crate::engine::resolve::read_content_verdict(path) }
 }
 
 fn syntax_operand_refused(path: &str) -> bool {
     if crate::engine::resolve::read_content_verdict(path) == Verdict::Denied {
         return true;
     }
+    let landed = crate::pathctx::place(path, Some(crate::pathctx::anchor::Use::Read));
+    names_a_secret(path) || names_a_secret(landed.judged())
+}
+
+fn names_a_secret(path: &str) -> bool {
     match crate::pathctx::anchor::normalize(path) {
         Some(segments) => crate::pathctx::anchor::read_is_secret(&segments),
         None => true,
@@ -272,8 +396,7 @@ mod tests {
         python_alias_version: "python --version",
         node_version: "node --version",
         ruby_version: "ruby --version",
-        // node --check / ruby -c are parse-only: the script is read, not run.
-        node_check: "node --check app.js",
+        // ruby -c is still the flag's value on this handler. node --check is tested below on real files.
         ruby_syntax_check: "ruby -c script.rb",
         // The dev loop: running the workspace's OWN script.
         python_worktree_script: "python3 ./task.py",
@@ -388,5 +511,163 @@ mod tests {
                 Path::Slot { index, slot } => assert_eq!(super::ruby_word_slot(&tokens, index), slot, "{words:?}"),
             }
         }
+    }
+
+    fn verdict(cmd: &str) -> crate::verdict::Verdict {
+        crate::command_verdict(cmd)
+    }
+
+    fn safe_read() -> crate::verdict::Verdict {
+        crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::SafeRead)
+    }
+
+    /// The project the CLI would use: both the working directory and the root, in the spelling
+    /// placement uses (`/var`, not `/private/var`).
+    fn enter_project(dir: &std::path::Path) -> (String, crate::pathctx::Guard) {
+        let spelled = crate::pathctx::system_spelling(dir.canonicalize().expect("canonical").to_string_lossy().into_owned());
+        let guard = crate::pathctx::enter(crate::pathctx::PathCtx {
+            cwd: Some(spelled.clone()),
+            root: Some(spelled.clone()),
+            ..Default::default()
+        });
+        (spelled, guard)
+    }
+
+    /// A folder holding the regular files the syntax-check rows name, entered as the project.
+    fn workspace() -> (tempfile::TempDir, crate::pathctx::Guard) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let at = dir.path().canonicalize().expect("canonical");
+        std::fs::create_dir_all(at.join("src")).expect("mkdir");
+        for file in ["app.js", "x", "src/index.js", "src/ok.js", "script.zsh", "app.ts"] {
+            std::fs::write(at.join(file), "let x = 1;\n").expect("write");
+        }
+        let (_root, guard) = enter_project(&at);
+        (dir, guard)
+    }
+
+    /// Syntax check reads the named file, so each spelling agrees with a content read and a
+    /// workspace file stays a read. Stdin (no file, or `-`) stays inert. A glued `-cFILE` is not
+    /// a node spelling.
+    #[test]
+    fn syntax_check_spellings_track_the_file_cat_would_read() {
+        let (_dir, _cwd) = workspace();
+        for cmd in [
+            "node --check app.js", "node -c src/index.js", "node --check=app.js", "node --check -- app.js", "node -v --check app.js",
+            "node --check -v app.js", "node --help --check x", "node --check=app.js src/ok.js", "zsh -n ~/.zshrc", "zsh -n x",
+            "zsh --help -n x", "zsh -n -- script.zsh", "deno check src/main.ts", "deno check x", "deno check src/a.ts src/b.ts",
+            "deno check app.ts",
+        ] {
+            assert_eq!(verdict(cmd), safe_read(), "{cmd}");
+        }
+        let inert = crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
+        for cmd in ["node --check", "node --check -", "node -c", "zsh -n", "zsh -n -"] {
+            assert_eq!(verdict(cmd), inert, "{cmd}");
+        }
+        assert!(!check("node --check /tmp/safe-chains-no-such-file.js"), "a missing file is not a read of the operand");
+        for cmd in [
+            "node --check ~/.netrc", "node -c ~/.pgpass", "node --check=~/.netrc", "node -c /etc/master.passwd",
+            "node --check ~/.ssh/id_rsa", "node -capp.js", "node -c~/.netrc", "node -c=~/.netrc", "node --check=",
+            "node --check ~/.netrc app.js", "node --check=app.js ~/.netrc", "node --check -- ~/.netrc", "node --check -v ~/.netrc",
+            "node --check file.js /tmp/extra.js", "node --require=./evil.js --check app.js", "node app.js --check ~/.netrc",
+            "zsh -n ~/.netrc", "zsh -n ~/.ssh/id_rsa", "zsh -nfile", "zsh -n ~/.zshrc extra", "zsh +n file", "zsh -c 'evil'",
+            "deno check ~/.netrc", "deno check ~/.ssh/id_ed25519", "deno check src/main.ts ~/.netrc",
+            "deno check --config ~/.netrc app.ts", "deno check --config ~/.ssh/id_ed25519 x.ts", "deno check -c ~/.ssh/id_ed25519 x.ts",
+            "deno check --import-map ~/.ssh/id_ed25519 x.ts",
+        ] {
+            assert!(!check(cmd), "{cmd}");
+        }
+        assert_eq!(verdict("node server.js"), crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::SafeWrite));
+        assert!(!check("node /tmp/evil.js"));
+        assert!(check("ruby -c script.rb"));
+        assert!(check("zsh --help"));
+        assert!(check("deno test src/app_test.ts"));
+    }
+
+    /// Node resolves a directory, a bare name or a missing path through package.json and module
+    /// lookup, so only an existing regular file is a read of exactly the operand.
+    #[test]
+    fn a_syntax_check_approves_only_an_existing_regular_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let at = dir.path().canonicalize().expect("canonical");
+        std::fs::create_dir_all(at.join("pkg")).expect("mkdir");
+        std::fs::write(at.join("pkg/package.json"), r#"{"main":"../outside/secret"}"#).expect("write");
+        std::fs::write(at.join("app.js"), "let x = 1;\n").expect("write");
+        let (root, _cwd) = enter_project(&at);
+        for cmd in ["node --check app.js", "node -c ./app.js", "node --check=app.js", "node --check -- app.js"] {
+            assert_eq!(verdict(cmd), safe_read(), "{cmd}");
+        }
+        let abs = format!("{root}/app.js");
+        assert_eq!(verdict(&format!("node --check {abs}")), safe_read(), "an absolute regular file");
+        assert_eq!(verdict(&format!("cat {abs}")), safe_read(), "cat reads the same absolute file");
+        for cmd in [
+            "node --check pkg", "node -c ./pkg", "node --check pkg/", "node --check .", "node --check missing.js", "node --check app",
+            "node --check=pkg", "node --check app.js pkg",
+        ] {
+            assert!(!check(cmd), "{cmd}");
+        }
+    }
+
+    /// A project link whose target is a secret is the secret, whatever the link is called.
+    #[test]
+    fn a_syntax_check_refuses_a_link_to_a_secret() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let at = dir.path().canonicalize().expect("canonical");
+        let secret = at.join("id_rsa");
+        std::fs::write(&secret, "key\n").expect("write");
+        let project = at.join("proj");
+        std::fs::create_dir(&project).expect("mkdir");
+        std::fs::write(project.join("app.js"), "let x = 1;\n").expect("write");
+        std::os::unix::fs::symlink(&secret, project.join("notes.txt")).expect("symlink");
+        let (_root, _cwd) = enter_project(&project);
+        assert!(!check("node --check notes.txt"), "node follows the link to id_rsa");
+        assert!(!check("deno check notes.txt"), "deno follows the link to id_rsa");
+        assert!(!check("zsh -n notes.txt"), "zsh follows the link to id_rsa");
+        assert!(!check("node --check missing.js"), "a missing file");
+        assert_eq!(verdict("node --check app.js"), safe_read());
+    }
+
+    fn region_probes(raw: &str) -> Vec<String> {
+        if raw.starts_with('~') || raw.starts_with('/') {
+            let trimmed = raw.trim_end_matches('/');
+            if raw.ends_with('/') { vec![format!("{trimmed}/x")] } else { vec![trimmed.to_string()] }
+        } else {
+            vec![format!("~/{raw}"), format!("~/{raw}/x")]
+        }
+    }
+
+    /// For every region path `cat` refuses, each syntax-check spelling refuses it too.
+    /// The paths come from the region table, not a list kept beside the command.
+    #[test]
+    fn a_syntax_check_refuses_every_path_cat_refuses() {
+        let mut refused = 0usize;
+        for raw in crate::engine::resolve::regions::declared_region_paths() {
+            for path in region_probes(&raw) {
+                let cat = shell_words::join(["cat", path.as_str()]);
+                if check(&cat) {
+                    continue;
+                }
+                refused += 1;
+                let spellings = [
+                    shell_words::join(["node", "--check", path.as_str()]),
+                    shell_words::join(["node", &format!("--check={path}")]),
+                    shell_words::join(["node", "-c", path.as_str()]),
+                    shell_words::join(["node", "--check", "--", path.as_str()]),
+                    shell_words::join(["node", "-v", "--check", path.as_str()]),
+                    shell_words::join(["node", &format!("-c{path}")]),
+                    shell_words::join(["zsh", "-n", path.as_str()]),
+                    shell_words::join(["deno", "check", path.as_str()]),
+                    shell_words::join(["deno", "check", "--config", path.as_str(), "x.ts"]),
+                    shell_words::join(["deno", "check", "-c", path.as_str(), "x.ts"]),
+                    shell_words::join(["deno", "check", "--import-map", path.as_str(), "x.ts"]),
+                ];
+                for line in spellings {
+                    assert!(!check(&line), "{line} while `{cat}` is refused");
+                }
+            }
+        }
+        assert!(refused > 5, "only {refused} paths cat refuses were probed");
+        let (_dir, _cwd) = workspace();
+        assert_eq!(verdict("node --check app.js"), safe_read());
+        assert!(check("cat app.js"));
     }
 }
