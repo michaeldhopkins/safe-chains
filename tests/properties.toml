@@ -18,7 +18,6 @@ owed = [
   "src/cst/reserved.rs",
   "src/engine/archetype.rs",
   "src/engine/resolve/flags.rs",
-  "src/envvars/option_string.rs",
   "src/handlers/coreutils/sed.rs",
   "src/handlers/forges/glab.rs",
   "src/handlers/landing.rs",
@@ -247,7 +246,10 @@ owed = [
   "a_path_without_a_lookup_prefix_is_left_alone",
 ]
 "src/envvars.rs" = ["a_toolchain_name_refuses_opaque_markers"]
-"src/envvars/option_string.rs" = []
+"src/envvars/option_string.rs" = [
+  "every_accepted_option_string_approves_each_parsed_option",
+  "quoting_joining_and_separators_never_hide_a_disallowed_option",
+]
 "src/ghc_rts.rs" = ["a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/registry/types/hooks.rs" = ["src/ghc_rts.rs::a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/envvars/config_dir.rs" = [
@@ -277,6 +279,18 @@ owed = [
   "src/envvars/shell_words_tests.rs::only_a_named_shell_in_a_standard_bin_is_allowed",
   "src/envvars/shell_words_tests.rs::every_standard_shell_is_allowed",
   "src/envvars/shell_words_tests.rs::shell_text_is_refused_and_plain_text_is_not",
+]
+"src/envvars/bus_address.rs" = [
+  "src/envvars/bus_address_tests.rs::a_list_of_unix_sockets_is_allowed_and_one_other_transport_is_not",
+  "src/envvars/bus_address_tests.rs::a_unix_socket_allows_one_of_path_or_abstract_and_an_optional_guid",
+  "src/envvars/bus_address_tests.rs::a_broken_escape_or_a_nul_is_refused",
+  "src/envvars/bus_address_tests.rs::an_encoded_semicolon_is_one_socket_and_a_raw_one_splits",
+  "src/envvars/bus_address_tests.rs::an_empty_address_is_refused",
+]
+"src/envvars/ca_path.rs" = [
+  "src/envvars/ca_path_tests.rs::non_system_or_traversing_ca_paths_are_refused",
+  "src/envvars/ca_path_tests.rs::system_ca_paths_and_lists_are_allowed",
+  "src/envvars/ca_path_tests.rs::conda_ssl_verify_accepts_system_paths_and_truthy_booleans_and_refuses_others",
 ]
 "src/handlers/android/adb.rs" = [
   "a_dash_s_prefix_serial_does_not_change_the_verdict",
@@ -532,6 +546,7 @@ owed = [
   "random_bare_word_is_denied",
 ]
 "src/handlers/vcs/git.rs" = ["no_route_to_git_config_switches_off_a_safety_check"]
+"src/handlers/vcs/jj.rs" = ["src/handlers/vcs/jj_tests.rs::quoted_or_dotted_refused_jj_config_keys_stay_refused"]
 "src/handlers/wrappers.rs" = [
   "dispatch_unknown_command_returns_none",
   "dispatch_env_matches_is_safe_env",
@@ -787,6 +802,8 @@ owed = [
 "src/cst/stdin_fed_tests.rs" = "the fed-standard-input suite (#[cfg(test)] mod in cst/stdin_fed.rs)"
 "src/allowlist/rule_scope_tests.rs" = "the rules-in-scope suite (#[cfg(test)] mod in allowlist.rs)"
 "src/pathctx/anchor_tests.rs" = "the anchor suite (#[cfg(test)] mod in pathctx/anchor.rs)"
+"src/envvars/bus_address_tests.rs" = "the D-Bus address suite (#[cfg(test)] mod in envvars/bus_address.rs)"
+"src/envvars/ca_path_tests.rs" = "the CA bundle path suite (#[cfg(test)] mod in envvars/ca_path.rs)"
 "src/envvars/command_search_tests.rs" = "the command search path suite (#[cfg(test)] mod in envvars/command_search.rs)"
 "src/envvars/config_dir_tests.rs" = "the config-location suite (#[cfg(test)] mod in envvars/config_dir.rs)"
 "src/envvars/description_twins_tests.rs" = "the description variable-twin guard (#[cfg(test)] mod in envvars.rs)"

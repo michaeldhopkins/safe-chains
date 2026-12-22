@@ -604,9 +604,43 @@ jj --at-op "$OP" log	inert
 jj --at-op x	denied
 jj --at-operation x	denied
 jj --color x	denied
-jj --config	denied
+jj --config "'ui'.'diff-formatter'=/tmp/evil" log	denied
+jj --config '"ui".pager=cat' log	denied
+jj --config 'aliases.l=["util","exec","--","id"]' log	denied
+jj --config 'colors."commit_id prefix".bold=true' log	inert
+jj --config 'colors."diff removed"={ fg = "red", bold = true }' diff	inert
+jj --config 'fix.tools.f.command=["id"]' log	denied
+jj --config 'revset-aliases."trunk()"="root()"' log	denied
+jj --config 'ui."editor"=/tmp/evil' log	denied
+jj --config 'ui.bookmark-list-sort-keys=["name"]' bookmark list	inert
+jj --config 'ui.color="always"' diff	inert
+jj --config 'ui={color="never",pager="cat"}' log	denied
+jj --config 'ui={pager="cat"}' log	denied
+jj --config diff.color-words.context=2 diff	inert
+jj --config diff.git.context=5 diff	inert
+jj --config git.executable-path=/tmp/evil log	denied
+jj --config hints.resolving-conflicts=false status	inert
+jj --config merge-tools.meld.program=/tmp/evil log	denied
+jj --config signing.backends.gpg.program=/tmp/evil log	denied
+jj --config snapshot.max-new-file-size=1024 log	denied
+jj --config template-aliases.x=1 log	denied
+jj --config ui.color log	denied
+jj --config ui.color=never --config ui.paginate=never --config ui.log-word-wrap=true log	inert
+jj --config ui.color=never fix	denied
+jj --config ui.color=never git push	denied
+jj --config ui.color=never log	inert
+jj --config ui.diff-editor=meld log	denied
+jj --config ui.graph.style=ascii log	inert
+jj --config ui.log-word-wrap=true log	inert
+jj --config ui.pager=cat log	denied
+jj --config ui.paginate=auto log	denied
+jj --config ui.paginate=never log	inert
+jj --config ui.paginate=never status	inert
+jj --config ui.quiet=true status	inert
 jj --config-file	denied
+jj --config-file /tmp/evil.toml log	denied
 jj --config-toml	denied
+jj --config=ui.color=never status	inert
 jj --debug	denied
 jj --debug --at-op x	denied
 jj --debug --help	inert
@@ -615,6 +649,7 @@ jj --destination x	denied
 jj --help	inert
 jj --ignore-immutable	denied
 jj --ignore-working-copy	denied
+jj --ignore-working-copy --config ui.color=never -R ./sub log	inert
 jj --no-pager	denied
 jj --quiet	denied
 jj --repository x	denied
@@ -1379,7 +1414,10 @@ jj log --color-words --at-op x	inert
 jj log --color-words --count	inert
 jj log --color-words x	inert
 jj log --color=never "$X"	denied
+jj log --config	denied
+jj log --config ui.color=never --no-graph	inert
 jj log --config-file /tmp/evil.toml	denied
+jj log --config-file=/tmp/evil.toml	denied
 jj log --config-toml x=1	denied
 jj log --context x	inert
 jj log --count	inert

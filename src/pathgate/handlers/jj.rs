@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 const STANDALONE_GLOBALS: &[&str] = &["--debug", "--ignore-immutable", "--ignore-working-copy", "--no-pager", "--quiet", "--verbose"];
 
-const VALUED_GLOBALS: &[&str] = &["--at-op", "--at-operation", "--color", "--repository", "-R"];
+const VALUED_GLOBALS: &[&str] = &["--at-op", "--at-operation", "--color", "--config", "--repository", "-R"];
 
 const OBSERVING_SUBS: &[&[&str]] = &[
     &["cat"],

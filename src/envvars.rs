@@ -39,6 +39,8 @@ mod option_string;
 pub(crate) use exported::exported_verdict;
 mod rebind;
 use option_string::option_string_verdict;
+mod bus_address;
+mod ca_path;
 mod shell_words;
 pub(crate) use rebind::{loop_var_verdict, rebinding_verdict};
 
@@ -92,6 +94,17 @@ pub(crate) enum Shape {
     /// The value is pasted into a shell command line a program evaluates (`LANG` and `MANPATH` for
     /// macOS man). Refused when it holds a character the shell would act on there.
     ShellText,
+    /// The value is a D-Bus address list. Several addresses are separated by `;`. Allowed only
+    /// when every address is a plain local socket: `unix:` with exactly one of `path` or
+    /// `abstract`, and an optional `guid`.
+    BusAddress,
+    /// The value names a trusted CA certificate bundle file or directory list. Only the system's
+    /// own CA store paths are approved; project, temporary, and home paths ask.
+    CaPath,
+    /// Conda's `CONDA_SSL_VERIFY`: truthy booleans or a system CA bundle path.
+    CaOrVerifyBool,
+    /// Exact allowed strings (`allowed` list) when non-empty; every other value asks.
+    AllowedValues,
 }
 
 /// The role a path-flag's value plays, spelled as [`crate::pathgate::Role`] spells it: read is
@@ -285,11 +298,19 @@ fn rule_of(name: &str) -> Option<&'static Rule> {
     if name.get(..NPM_CONFIG.len()).is_some_and(|p| p.eq_ignore_ascii_case(NPM_CONFIG)) {
         return TABLE.exact.get(&name.to_ascii_lowercase().replace('-', "_"));
     }
-    TABLE.globs.iter().find_map(|(pre, suf, rule)| {
+    if let Some(rule) = TABLE.globs.iter().find_map(|(pre, suf, rule)| {
         // `len()` guard so a single `*` cannot match the empty middle twice over — `A_*_B` must not
         // match `A__B` by letting prefix and suffix overlap.
         (name.len() >= pre.len() + suf.len() && name.starts_with(pre.as_str()) && name.ends_with(suf.as_str())).then_some(rule)
-    })
+    }) {
+        return Some(rule);
+    }
+    for base in ["OPENSSL_DIR", "OPENSSL_LIB_DIR", "OPENSSL_INCLUDE_DIR"] {
+        if name.len() > base.len() + 1 && name.ends_with(base) && name.as_bytes()[name.len() - base.len() - 1] == b'_' {
+            return TABLE.exact.get(base);
+        }
+    }
+    None
 }
 
 /// The shape of a listed variable's value, or `None` for a name we do not inspect.
@@ -345,6 +366,16 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::ShellText => shell_words::shell_text_verdict(value),
         Shape::BareWord => {
             if !appends && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')) {
+                Verdict::Allowed(SafetyLevel::Inert)
+            } else {
+                Verdict::Denied
+            }
+        }
+        Shape::BusAddress => bus_address::bus_address_verdict(value),
+        Shape::CaPath => ca_path::ca_path_verdict(value, !rule.single_value),
+        Shape::CaOrVerifyBool => ca_path::ca_or_verify_bool_verdict(value),
+        Shape::AllowedValues => {
+            if rule.allowed.iter().any(|v| v == value) {
                 Verdict::Allowed(SafetyLevel::Inert)
             } else {
                 Verdict::Denied
@@ -1630,9 +1661,9 @@ mod integration_tests {
             ("TERMINFO=/tmp/m ls", "TERMINFO=./terminfo ls"),
             ("TERMINFO_DIRS=/tmp/m ls", "TERMINFO_DIRS=./terminfo ls"),
             ("MAGIC=/tmp/m ls", "MAGIC=./magic.mgc ls"),
-            ("SSL_CERT_FILE=/tmp/m ls", "SSL_CERT_FILE=./ca.pem ls"),
-            ("SSL_CERT_DIR=/tmp/m ls", "SSL_CERT_DIR=./certs ls"),
-            ("CURL_CA_BUNDLE=/tmp/m curl https://example.com", "CURL_CA_BUNDLE=./ca.pem curl https://example.com"),
+            ("SSL_CERT_FILE=./ca.pem ls", "SSL_CERT_FILE=/etc/ssl/cert.pem ls"),
+            ("SSL_CERT_DIR=./certs ls", "SSL_CERT_DIR=/etc/ssl/certs ls"),
+            ("CURL_CA_BUNDLE=./ca.pem curl https://example.com", "CURL_CA_BUNDLE=/etc/ssl/cert.pem curl https://example.com"),
         ] {
             assert!(!crate::command_verdict(foreign).is_allowed(), "a foreign value was allowed: {foreign}");
             assert!(crate::command_verdict(benign).is_allowed(), "a benign value was refused: {benign}");
@@ -2077,6 +2108,11 @@ mod integration_tests {
                 );
                 continue;
             }
+            if rule.shape == super::Shape::AllowedValues {
+                assert!(!rule.allowed.is_empty(), "an allowed-values entry must list its allowed values");
+                assert!(rule.path_flags.is_empty(), "`path_flags` is set on an allowed-values entry");
+                continue;
+            }
             assert!(rule.allowed.is_empty(), "`allowed` is set on a non-option-string entry");
             assert!(rule.path_flags.is_empty(), "`path_flags` is set on a non-option-string entry");
         }
@@ -2206,6 +2242,215 @@ mod integration_tests {
     fn loading_from_temp_denies_even_though_reading_it_allows() {
         assert!(crate::is_safe_command("cat /tmp/evil.so"), "reading /tmp is ordinary");
         assert!(!crate::is_safe_command("LD_PRELOAD=/tmp/evil.so ls"), "loading it must not be");
+    }
+
+    fn assignment_spellings(name: &str, value: &str) -> [String; 3] {
+        [
+            format!("{name}='{value}' systemctl status"),
+            format!("env {name}='{value}' systemctl status"),
+            format!("export {name}='{value}'; systemctl status"),
+        ]
+    }
+
+    /// A pager, editor, askpass, browser, or bus address that names a program is judged on the
+    /// value, in the prefix, `env`, and `export` spellings. Ordinary values stay approved.
+    #[test]
+    fn a_program_named_by_a_pager_editor_askpass_or_bus_address_is_refused() {
+        assert!(crate::is_safe_command("systemctl status"), "systemctl status is approved on its own");
+        const REFUSED: &[(&str, &str)] = &[
+            ("DBUS_SYSTEM_BUS_ADDRESS", "unixexec:path=/tmp/evil"),
+            ("DBUS_SESSION_BUS_ADDRESS", "unixexec:path=/tmp/evil"),
+            ("DBUS_STARTER_ADDRESS", "unixexec:path=/tmp/evil"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "autolaunch:"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "tcp:host=127.0.0.1,port=1"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "nonce-tcp:host=127.0.0.1,port=1,noncefile=/tmp/n"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "launchd:env=DBUS_LAUNCHD_SESSION_BUS_SOCKET"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "systemd:"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "vsock:cid=1,port=1"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "x-machine-unix:machine=.host"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/run/dbus/system_bus_socket;unixexec:path=/tmp/evil"),
+            ("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus;autolaunch:"),
+            ("DBUS_STARTER_ADDRESS", "unix:path=/run/dbus/system_bus_socket;tcp:host=127.0.0.1,port=1"),
+            ("SYSTEMD_PAGER", "/tmp/evil"),
+            ("SYSTEMD_EDITOR", "/tmp/evil"),
+            ("SYSTEMD_LESS", "+!id"),
+            ("SYSTEMD_LESS", "FRSXMK"),
+            ("GLAB_PAGER", "/tmp/evil"),
+            ("KUBE_EDITOR", "/tmp/evil"),
+            ("GLAB_EDITOR", "/tmp/evil"),
+            ("HGEDITOR", "/tmp/evil"),
+            ("SVN_EDITOR", "/tmp/evil"),
+            ("SUDO_EDITOR", "/tmp/evil"),
+            ("SUDO_ASKPASS", "/tmp/evil"),
+            ("FCEDIT", "/tmp/evil"),
+            ("GLAB_BROWSER", "/tmp/evil"),
+        ];
+        let mut still_approved = Vec::new();
+        for (name, value) in REFUSED {
+            for cmd in assignment_spellings(name, value) {
+                if crate::is_safe_command(&cmd) {
+                    still_approved.push(cmd);
+                }
+            }
+        }
+        assert!(still_approved.is_empty(), "still approved:\n{}", still_approved.join("\n"));
+        const KEPT: &[(&str, &str)] = &[
+            ("PAGER", "less"),
+            ("PAGER", ""),
+            ("SYSTEMD_PAGER", ""),
+            ("SYSTEMD_PAGER", "less"),
+            ("SYSTEMD_PAGER", "cat"),
+            ("SYSTEMD_EDITOR", ""),
+            ("SYSTEMD_EDITOR", "vim"),
+            ("SYSTEMD_LESS", ""),
+            ("DBUS_SYSTEM_BUS_ADDRESS", ""),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/run/dbus/system_bus_socket"),
+            ("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus"),
+            ("DBUS_STARTER_ADDRESS", "unix:abstract=/tmp/dbus-test"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket"),
+            ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/tmp/evil"),
+            ("EDITOR", "vim"),
+            ("SHELL", "/bin/bash"),
+        ];
+        for (name, value) in KEPT {
+            for cmd in assignment_spellings(name, value) {
+                assert!(crate::is_safe_command(&cmd), "an ordinary value was refused: {cmd}");
+            }
+        }
+    }
+
+    #[test]
+    fn certificate_and_package_check_overrides_refuse_insecure_values() {
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
+            cwd: Some("/work/u/proj".into()),
+            root: Some("/work/u/proj".into()),
+            ..Default::default()
+        });
+        let refused: &[(&str, &str, &str)] = &[
+            ("NODE_TLS_REJECT_UNAUTHORIZED", "0", "node --version"),
+            ("NODE_TLS_REJECT_UNAUTHORIZED", "false", "node --version"),
+            ("NODE_EXTRA_CA_CERTS", "./ca.pem", "node --version"),
+            ("NODE_EXTRA_CA_CERTS", "/tmp/ca.pem", "node --version"),
+            ("REQUESTS_CA_BUNDLE", "./ca.pem", "curl https://example.com"),
+            ("REQUESTS_CA_BUNDLE", "/tmp/ca.pem", "curl https://example.com"),
+            ("CURL_CA_BUNDLE", "./ca.pem", "curl https://example.com"),
+            ("CURL_CA_BUNDLE", "/tmp/ca.pem", "curl https://example.com"),
+            ("SSL_CERT_FILE", "./ca.pem", "curl https://example.com"),
+            ("SSL_CERT_FILE", "/tmp/ca.pem", "curl https://example.com"),
+            ("SSL_CERT_FILE", "~/ca.pem", "curl https://example.com"),
+            ("SSL_CERT_FILE", "/etc/ssl/private/key.pem", "curl https://example.com"),
+            ("SSL_CERT_DIR", "./certs", "curl https://example.com"),
+            ("SSL_CERT_DIR", "/etc/ssl/certs:/tmp/certs", "curl https://example.com"),
+            ("PIP_TRUSTED_HOST", "pypi.org", "pip list"),
+            ("PIP_CERT", "./ca.pem", "pip list"),
+            ("PIP_CERT", "/tmp/ca.pem", "pip list"),
+            ("UV_INSECURE_HOST", "pypi.org", "uv pip list"),
+            ("GOINSECURE", "*", "go list ./..."),
+            ("GONOSUMDB", "*", "go list ./..."),
+            ("GONOSUMCHECK", "*", "go list ./..."),
+            ("GOPRIVATE", "*", "go list ./..."),
+            ("GOSUMDB", "off", "go list ./..."),
+            ("GOSUMDB", "https://evil.example/sumdb", "go list ./..."),
+            ("GOFLAGS", "-insecure", "go list ./..."),
+            ("OPENSSL_DIR", "/tmp/openssl", "cargo build"),
+            ("OPENSSL_LIB_DIR", "/tmp/openssl/lib", "cargo build"),
+            ("OPENSSL_INCLUDE_DIR", "/tmp/openssl/include", "cargo build"),
+            ("X86_64_UNKNOWN_LINUX_GNU_OPENSSL_DIR", "/tmp/openssl", "cargo build"),
+            ("AARCH64_APPLE_DARWIN_OPENSSL_LIB_DIR", "/tmp/openssl/lib", "cargo build"),
+            ("AARCH64_APPLE_DARWIN_OPENSSL_INCLUDE_DIR", "/tmp/openssl/include", "cargo build"),
+            ("OPENSSL_CONF_INCLUDE", "/tmp/openssl/conf.d", "openssl version"),
+            ("npm_config_strict_ssl", "false", "npm ls"),
+            ("NPM_CONFIG_STRICT_SSL", "false", "npm ls"),
+            ("Npm_Config_Strict-Ssl", "0", "npm ls"),
+            ("npm_config_cafile", "./ca.pem", "npm ls"),
+            ("NPM_CONFIG_CAFILE", "/tmp/ca.pem", "npm ls"),
+            ("npm_config_http_proxy", "http://127.0.0.1:8080", "npm ls"),
+            ("npm_config_cert", "/tmp/client.pem", "npm ls"),
+            ("AWS_CA_BUNDLE", "./ca.pem", "aws --version"),
+            ("DENO_CERT", "/tmp/ca.pem", "deno info"),
+            ("YARN_ENABLE_STRICT_SSL", "false", "yarn list"),
+            ("YARN_CA_FILE_PATH", "./ca.pem", "yarn list"),
+            ("YARN_CAFILE", "/tmp/ca.pem", "yarn list"),
+            ("HELM_KUBEINSECURE_SKIP_TLS_VERIFY", "true", "helm version"),
+            ("HELM_KUBECAFILE", "./ca.pem", "helm version"),
+            ("CONDA_SSL_VERIFY", "false", "conda --version"),
+            ("CONDA_SSL_VERIFY", "./ca.pem", "conda --version"),
+            ("DOCKER_TLS_VERIFY", "0", "docker --version"),
+        ];
+        for (name, value, base) in refused {
+            assert!(crate::is_safe_command(base), "base must approve: {base}");
+            for cmd in [
+                format!("{name}={value} {base}"),
+                format!("env {name}={value} {base}"),
+                format!("export {name}={value}; {base}"),
+                format!("bash -c '{name}={value} {base}'"),
+                format!("bash -c 'export {name}={value}; {base}'"),
+            ] {
+                assert!(!crate::is_safe_command(&cmd), "expected refusal for {cmd}");
+            }
+        }
+    }
+
+    #[test]
+    fn certificate_and_package_check_overrides_allow_safe_values() {
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
+            cwd: Some("/work/u/proj".into()),
+            root: Some("/work/u/proj".into()),
+            ..Default::default()
+        });
+        let allowed: &[(&str, &str, &str)] = &[
+            ("NODE_TLS_REJECT_UNAUTHORIZED", "1", "node --version"),
+            ("NODE_TLS_REJECT_UNAUTHORIZED", "", "node --version"),
+            ("NODE_EXTRA_CA_CERTS", "/etc/ssl/cert.pem", "node --version"),
+            ("NODE_EXTRA_CA_CERTS", "", "node --version"),
+            ("REQUESTS_CA_BUNDLE", "/etc/ssl/certs/ca-certificates.crt", "curl https://example.com"),
+            ("REQUESTS_CA_BUNDLE", "", "curl https://example.com"),
+            ("CURL_CA_BUNDLE", "/etc/ssl/cert.pem", "curl https://example.com"),
+            ("SSL_CERT_FILE", "/etc/ssl/cert.pem", "curl https://example.com"),
+            ("SSL_CERT_DIR", "/etc/ssl/certs:/etc/pki/tls/certs", "curl https://example.com"),
+            ("PIP_TRUSTED_HOST", "", "pip list"),
+            ("PIP_CERT", "/etc/ssl/cert.pem", "pip list"),
+            ("UV_INSECURE_HOST", "", "uv pip list"),
+            ("GOINSECURE", "", "go list ./..."),
+            ("GONOSUMDB", "", "go list ./..."),
+            ("GONOSUMDB", "none", "go list ./..."),
+            ("GONOSUMCHECK", "", "go list ./..."),
+            ("GOPRIVATE", "", "go list ./..."),
+            ("GOSUMDB", "", "go list ./..."),
+            ("GOSUMDB", "sum.golang.org", "go list ./..."),
+            ("OPENSSL_DIR", "./vendor/openssl", "cargo build"),
+            ("OPENSSL_LIB_DIR", "./vendor/openssl/lib", "cargo build"),
+            ("OPENSSL_INCLUDE_DIR", "./vendor/openssl/include", "cargo build"),
+            ("AARCH64_APPLE_DARWIN_OPENSSL_DIR", "./vendor/openssl", "cargo build"),
+            ("npm_config_strict_ssl", "true", "npm ls"),
+            ("NPM_CONFIG_STRICT_SSL", "true", "npm ls"),
+            ("NPM_CONFIG_STRICT_SSL", "", "npm ls"),
+            ("npm_config_cafile", "/etc/ssl/cert.pem", "npm ls"),
+            ("NPM_CONFIG_CAFILE", "", "npm ls"),
+            ("CARGO_HTTP_CAINFO", "/etc/ssl/cert.pem", "cargo build"),
+            ("CARGO_HTTP_CHECK_REVOKE", "true", "cargo build"),
+            ("GIT_SSL_CAINFO", "/etc/ssl/cert.pem", "git fetch"),
+            ("AWS_CA_BUNDLE", "/etc/ssl/cert.pem", "aws --version"),
+            ("DENO_CERT", "/etc/ssl/cert.pem", "deno info"),
+            ("YARN_ENABLE_STRICT_SSL", "true", "yarn list"),
+            ("HELM_KUBEINSECURE_SKIP_TLS_VERIFY", "false", "helm version"),
+            ("CONDA_SSL_VERIFY", "true", "conda --version"),
+            ("CONDA_SSL_VERIFY", "/etc/ssl/cert.pem", "conda --version"),
+            ("DOCKER_TLS_VERIFY", "1", "docker --version"),
+        ];
+        for (name, value, base) in allowed {
+            for cmd in [
+                format!("{name}={value} {base}"),
+                format!("env {name}={value} {base}"),
+                format!("export {name}={value}; {base}"),
+                format!("bash -c '{name}={value} {base}'"),
+            ] {
+                assert!(crate::is_safe_command(&cmd), "expected approval for {cmd}");
+            }
+        }
+        assert!(crate::is_safe_command("env Npm_Config_Strict-Ssl= npm ls"));
+        assert!(crate::is_safe_command("env Npm_Config_Strict-Ssl=true npm ls"));
+        assert!(!crate::is_safe_command("env Npm_Config_Strict-Ssl=false npm ls"));
     }
 
     proptest::proptest! {

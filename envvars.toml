@@ -58,6 +58,16 @@
 #                shell script that evaluates page paths and the output of `locale`) → refused when it
 #                holds a backtick, $, a double quote, a backslash, ; | & ( ) < > or a line break;
 #                otherwise inert.
+#   bus-address  the value is a D-Bus address list (several addresses separated by `;`) →
+#                allowed only when every address is a plain local socket (`unix:path=` or
+#                `unix:abstract=`, optional `guid`). `unixexec:` runs a program, `autolaunch:`
+#                starts a bus, and `tcp:` opens a network connection, so any of those is refused.
+#   ca-path      the value names a CA certificate file or directory list the command trusts →
+#                allowed only for the system's own CA stores (/etc/ssl/cert.pem, /etc/ssl/certs,
+#                /etc/pki/..., /usr/share/ca-certificates, /System/Library/OpenSSL); project,
+#                temporary, and home paths ask because an agent can write there.
+#   ca-or-verify-bool  accepts truthy verification booleans or a system CA path (CONDA_SSL_VERIFY).
+#   allowed-values     exact allowed strings (`allowed` list) when non-empty; every other value asks.
 #
 # An entry may also carry `twin_flag` / `twin_base`, naming the FLAG spelling of the same thing:
 #   twin_flag = "rsync -e {v} ./src/ ./dst/"   the flag invocation, `{v}` marking the value
@@ -382,6 +392,34 @@ because = "launched by many tools for interactive edits"
 [env.VISUAL]
 shape = "command"
 because = "as EDITOR"
+[env.SYSTEMD_EDITOR]
+shape = "command"
+because = "systemctl edit runs this, ahead of EDITOR and VISUAL"
+measured = false
+[env.KUBE_EDITOR]
+shape = "command"
+because = "kubectl edit runs this, ahead of EDITOR"
+measured = false
+[env.GLAB_EDITOR]
+shape = "command"
+because = "glab runs this for issues and merge requests, ahead of VISUAL and EDITOR"
+measured = false
+[env.HGEDITOR]
+shape = "command"
+because = "hg runs this when committing, ahead of VISUAL and EDITOR"
+measured = false
+[env.SVN_EDITOR]
+shape = "command"
+because = "svn runs this as the start of a shell command for log messages, ahead of VISUAL and EDITOR"
+measured = false
+[env.SUDO_EDITOR]
+shape = "command"
+because = "sudo -e runs this, ahead of VISUAL and EDITOR"
+measured = false
+[env.FCEDIT]
+shape = "command"
+because = "the editor the bash fc builtin runs"
+measured = false
 [env.PAGER]
 shape = "command"
 because = "output is piped through it"
@@ -461,6 +499,10 @@ measured = false
 shape = "command"
 because = "ssh runs this program to ask for a passphrase. SSH_ASKPASS_REQUIRE only says when it runs, so it is not listed"
 measured = false
+[env.SUDO_ASKPASS]
+shape = "command"
+because = "sudo runs this to read a password when there is no terminal or -A is given"
+measured = false
 
 # ── Code-supplying paths ─────────────────────────────────────────────────────
 [env.PYTHONPATH]
@@ -526,6 +568,25 @@ measured = false
 shape = "exec-path"
 because = "the directory OpenSSL 3 loads provider shared objects from"
 measured = false
+[env.OPENSSL_CONF_INCLUDE]
+shape = "exec-path"
+because = "directory OpenSSL 3 searches for .include directives in openssl.cnf"
+measured = false
+[env.OPENSSL_DIR]
+shape = "exec-path"
+single_value = true
+because = "root directory of an OpenSSL installation (lib/ and include/) that openssl-sys links and builds against"
+measured = false
+[env.OPENSSL_LIB_DIR]
+shape = "exec-path"
+single_value = true
+because = "directory of OpenSSL libraries (libssl/libcrypto) that openssl-sys links and runs"
+measured = false
+[env.OPENSSL_INCLUDE_DIR]
+shape = "exec-path"
+single_value = true
+because = "directory of OpenSSL C headers that openssl-sys compiles against"
+measured = false
 [env.PKG_CONFIG_PATH]
 shape = "exec-path"
 because = "pkg-config reads .pc files from here, and the compiler and linker flags they hold (-fplugin, -Wl,…) reach the build"
@@ -544,16 +605,97 @@ shape = "exec-path"
 because = "file and libmagic read their compiled pattern database from here, a parsed binary file"
 measured = false
 [env.SSL_CERT_FILE]
-shape = "exec-path"
-because = "replaces the CA bundle OpenSSL trusts, so a planted root certificate makes a forged server pass"
+shape = "ca-path"
+single_value = true
+because = "replaces the CA bundle OpenSSL, Go, Rust, Python, Bun, and uv trust, so a writable path lets a forged server pass"
 measured = false
 [env.SSL_CERT_DIR]
-shape = "exec-path"
-because = "as SSL_CERT_FILE, a directory of CA certificates"
+shape = "ca-path"
+because = "as SSL_CERT_FILE, a colon-separated list of directories of CA certificates"
 measured = false
 [env.CURL_CA_BUNDLE]
-shape = "exec-path"
-because = "as SSL_CERT_FILE, for curl"
+shape = "ca-path"
+single_value = true
+because = "as SSL_CERT_FILE, for curl and requests"
+measured = false
+[env.REQUESTS_CA_BUNDLE]
+shape = "ca-path"
+single_value = true
+because = "CA certificate bundle trusted by Python requests, pip, and twine; empty falls back to default (requests >= 2.28)"
+measured = false
+[env.NODE_EXTRA_CA_CERTS]
+shape = "ca-path"
+single_value = true
+because = "adds PEM CA certificates to Node.js's trusted root store; empty is ignored"
+measured = false
+[env.NODE_TLS_REJECT_UNAUTHORIZED]
+shape = "allowed-values"
+allowed = ["1"]
+because = "0 disables TLS certificate verification globally in Node.js and Bun; 1 and empty keep verification enabled"
+measured = false
+[env.PIP_CERT]
+shape = "ca-path"
+single_value = true
+because = "CA certificate bundle trusted by pip (--cert); empty falls back to default"
+measured = false
+[env.PIP_TRUSTED_HOST]
+shape = "opaque"
+because = "skips TLS certificate verification in pip for listed hosts (--trusted-host); empty trusts no extra hosts"
+measured = false
+[env.UV_INSECURE_HOST]
+shape = "opaque"
+because = "skips TLS certificate verification in uv for listed hosts (--allow-insecure-host); empty trusts no extra hosts"
+measured = false
+[env.CONDA_SSL_VERIFY]
+shape = "ca-or-verify-bool"
+because = "false/0 disables TLS verification in conda and mamba, or a path redirects the CA bundle; true/1 or system bundle stays verified"
+measured = false
+[env.AWS_CA_BUNDLE]
+shape = "ca-path"
+single_value = true
+because = "CA certificate bundle trusted by AWS CLI and botocore (--ca-bundle twin)"
+measured = false
+[env.DENO_CERT]
+shape = "ca-path"
+single_value = true
+because = "PEM CA certificate file trusted by Deno (--cert twin)"
+measured = false
+[env.HELM_KUBECAFILE]
+shape = "ca-path"
+single_value = true
+because = "CA certificate bundle trusted by Helm (--kube-ca-file twin)"
+measured = false
+[env.HELM_KUBEINSECURE_SKIP_TLS_VERIFY]
+shape = "allowed-values"
+allowed = ["false", "0"]
+because = "true/1 disables TLS certificate verification in Helm (--kube-insecure-skip-tls-verify twin)"
+measured = false
+[env.DOCKER_TLS_VERIFY]
+shape = "allowed-values"
+allowed = ["1", "true"]
+because = "0/false disables TLS certificate verification in the Docker client when DOCKER_HOST is remote"
+measured = false
+[env.GOINSECURE]
+shape = "opaque"
+because = "module path prefixes Go fetches over plain HTTP or with unverified TLS; empty means none"
+measured = false
+[env.GONOSUMDB]
+shape = "allowed-values"
+allowed = ["none"]
+because = "module path prefixes excluded from Go's checksum database; empty or none keeps GOSUMDB active (with GOPRIVATE also guarded)"
+measured = false
+[env.GONOSUMCHECK]
+shape = "opaque"
+because = "legacy Go environment variable from Go 1.13 drafts disabling checksum verification for matching modules"
+measured = false
+[env.GOPRIVATE]
+shape = "opaque"
+because = "sets the default for both GONOPROXY and GONOSUMDB, disabling checksum database verification for matching modules"
+measured = false
+[env.GOSUMDB]
+shape = "allowed-values"
+allowed = ["sum.golang.org", "sum.golang.google.cn"]
+because = "off disables Go's checksum database globally and another host redirects verification; empty or the built-in sum.golang.org keeps checks on"
 measured = false
 [env.VIMINIT]
 shape = "opaque"
@@ -810,20 +952,30 @@ shape = "opaque"
 because = "the registry npm, npx and pnpm fetch packages from, whose install scripts and bins then run"
 measured = false
 [env.npm_config_strict_ssl]
-shape = "opaque"
-because = "false turns off certificate checks on every registry fetch, so a package can be swapped in transit"
+shape = "allowed-values"
+allowed = ["true", "TRUE", "1"]
+because = "false/0 turns off certificate checks on every npm/pnpm registry fetch; true/1 and empty keep strict SSL on"
 measured = false
 [env.npm_config_cafile]
-shape = "opaque"
+shape = "ca-path"
+single_value = true
 because = "the certificate authorities npm trusts for registry fetches"
 measured = false
 [env.npm_config_ca]
 shape = "opaque"
 because = "as npm_config_cafile, given inline"
 measured = false
+[env.npm_config_cert]
+shape = "opaque"
+because = "client TLS certificate passed by npm to the registry"
+measured = false
 [env.npm_config_proxy]
 shape = "opaque"
 because = "every registry request goes through this proxy, which sees and can alter what npm downloads"
+measured = false
+[env.npm_config_http_proxy]
+shape = "opaque"
+because = "as npm_config_proxy, for http requests"
 measured = false
 [env.npm_config_https_proxy]
 shape = "opaque"
@@ -837,6 +989,21 @@ measured = false
 [env.BUN_CONFIG_REGISTRY]
 shape = "opaque"
 because = "the registry bun and bunx fetch packages from"
+measured = false
+[env.YARN_ENABLE_STRICT_SSL]
+shape = "allowed-values"
+allowed = ["true"]
+because = "false turns off TLS certificate verification in Yarn Berry"
+measured = false
+[env.YARN_CA_FILE_PATH]
+shape = "ca-path"
+single_value = true
+because = "custom CA certificate bundle trusted by Yarn Berry"
+measured = false
+[env.YARN_CAFILE]
+shape = "ca-path"
+single_value = true
+because = "custom CA certificate bundle trusted by Yarn Classic"
 measured = false
 [env.YARN_NPM_REGISTRY_SERVER]
 shape = "opaque"
@@ -898,6 +1065,10 @@ measured = false
 [env.BROWSER]
 shape = "command"
 because = "the program many tools (python webbrowser, git web--browse, gh) run to open a URL"
+measured = false
+[env.GLAB_BROWSER]
+shape = "command"
+because = "glab runs this to open links, ahead of BROWSER"
 measured = false
 
 # ── Env twins of flags we already gate ───────────────────────────────────────
@@ -1464,11 +1635,13 @@ shape = "opaque"
 because = "http.proxy: every registry and git request goes through this proxy, which sees and can alter what cargo downloads"
 measured = false
 [env.CARGO_HTTP_CAINFO]
-shape = "opaque"
-because = "http.cainfo: the CA bundle cargo trusts for downloads, so a planted certificate lets a proxy or mirror serve altered crates"
+shape = "ca-path"
+single_value = true
+because = "http.cainfo: the CA bundle cargo trusts for downloads, so a writable certificate lets a proxy or mirror serve altered crates"
 measured = false
 [env.CARGO_HTTP_PROXY_CAINFO]
-shape = "opaque"
+shape = "ca-path"
+single_value = true
 because = "http.proxy-cainfo: the CA bundle cargo trusts for the proxy's own TLS"
 measured = false
 [env.CARGO_HTTP_SSL_VERSION]
@@ -1484,8 +1657,9 @@ shape = "opaque"
 because = "http.ssl-version.max, the highest TLS version cargo accepts"
 measured = false
 [env.CARGO_HTTP_CHECK_REVOKE]
-shape = "opaque"
-because = "http.check-revoke: false makes cargo accept a revoked certificate"
+shape = "allowed-values"
+allowed = ["true"]
+because = "http.check-revoke: false makes cargo accept a revoked certificate; true and empty keep revocation checks on"
 measured = false
 # git reads these for every https transport, including the git cargo runs under
 # CARGO_NET_GIT_FETCH_WITH_CLI.
@@ -1495,12 +1669,13 @@ empty = "judged"
 because = "git skips certificate verification whenever this is set, to any value or none, so any proxy can alter what it fetches"
 measured = false
 [env.GIT_SSL_CAINFO]
-shape = "opaque"
-because = "the CA bundle git trusts for https, so a planted certificate lets a forged server pass"
+shape = "ca-path"
+single_value = true
+because = "the CA bundle git trusts for https, so a writable certificate lets a forged server pass"
 measured = false
 [env.GIT_SSL_CAPATH]
-shape = "opaque"
-because = "as GIT_SSL_CAINFO, a directory of CA certificates"
+shape = "ca-path"
+because = "as GIT_SSL_CAINFO, a colon-separated list of directories of CA certificates"
 measured = false
 [env.GIT_SSL_VERSION]
 shape = "opaque"
@@ -1755,6 +1930,14 @@ measured = false
 shape = "command"
 because = "delta pipes output through this, ahead of PAGER"
 measured = false
+[env.SYSTEMD_PAGER]
+shape = "command"
+because = "systemd tools pipe output through this, ahead of PAGER"
+measured = false
+[env.GLAB_PAGER]
+shape = "command"
+because = "glab pipes output through this, ahead of PAGER"
+measured = false
 [env.BAT_CONFIG_PATH]
 shape = "exec-path"
 single_value = true
@@ -1763,6 +1946,10 @@ measured = false
 [env.LESS]
 shape = "opaque"
 because = "less parses this as options before its arguments, including +cmd and -o log-file"
+measured = false
+[env.SYSTEMD_LESS]
+shape = "opaque"
+because = "systemd passes this to less as its options, as less reads LESS, including +cmd"
 measured = false
 [env.LESS_IS_MORE]
 shape = "opaque"
@@ -1805,6 +1992,18 @@ measured = false
 [env.DOCKER_HOST]
 shape = "opaque"
 because = "redirects docker to another daemon or an ssh:// transport"
+measured = false
+[env.DBUS_SYSTEM_BUS_ADDRESS]
+shape = "bus-address"
+because = "the system bus address libdbus and sd-bus connect to; a unixexec address runs a program and a tcp address opens a network connection"
+measured = false
+[env.DBUS_SESSION_BUS_ADDRESS]
+shape = "bus-address"
+because = "the user bus address, in the same form, and autolaunch: starts a session bus"
+measured = false
+[env.DBUS_STARTER_ADDRESS]
+shape = "bus-address"
+because = "the address of the bus that activated this service"
 measured = false
 [env.GOROOT]
 shape = "exec-path"
