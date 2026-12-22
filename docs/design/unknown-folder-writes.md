@@ -262,13 +262,15 @@ that never send one.
 
 It landed: since CLI 0.166 the top-level `cwd` of both events is the exec's folder, and safe-chains judges the command there with the session folder as the root.
 The dial still covers a `PermissionRequest` whose `cwd` is the hook's own folder: the model named
-no other, so the command's folder stays unknown.
+no other, so the command's folder stays unknown. A `PreToolUse` with `tool_target_is_remote: true`
+(CLI 0.175+) also uses the dial and never inspects local host files: the reported folder is the
+host's, so the command's folder stays unknown.
 
 ## 11. Order of work
 
 1. Sweep the registry for implicit writers and folder-code runners; count them.
 2. Build the adversarial set generator and the anchor-soundness property against today's
-   `reads` behaviour (it must pass trivially).
+   `reads` behavior (it must pass trivially).
 3. The anchor value and double resolution, with the home persistence list.
 4. `writes_cwd` and `executor = "project"` across the swept commands, with the `every_*` guard.
 5. The setting and the flag, `--explain` output, the docs.

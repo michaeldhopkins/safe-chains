@@ -3680,7 +3680,7 @@ Codex's `exec_command` takes a `workdir`. From CLI 0.166 the top-level `cwd` of 
 is it (the model's choice), and safe-chains judges the
 command there with the hook's own folder as the root. A `PermissionRequest` whose `cwd` is the
 hook's own folder names no other: the hook places the command at `UNKNOWN_WORKDIR` and judges
-writes at the folder level (docs/design/unknown-folder-writes.md; default `developer`). A weekly
+writes at the folder level (docs/design/unknown-folder-writes.md; default `developer`). From CLI 0.175 a `PreToolUse` with `tool_target_is_remote: true` is judged at `UNKNOWN_WORKDIR` too without inspecting host files or stripping host workspace paths: the envelope folder is the host's. A weekly
 check of each Codex release flags a change in where the folder comes from. Gaps remain:
 
 - **The credential shield matches file names.** With `workdir` set to `~/.ssh`, `cat id_rsa`

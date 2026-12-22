@@ -908,7 +908,7 @@ enum PeerKind {
 /// co-located peer of the workspace, and if so is it shielded by a hidden component? Every guard is
 /// shared so the two callers can never drift.
 fn peer_kind(path: &str) -> PeerKind {
-    let Some(home) = crate::pathctx::home_dir() else {
+    let Some(home) = (!crate::pathctx::target_is_remote()).then(crate::pathctx::home_dir).flatten() else {
         return PeerKind::NotPeer;
     };
     let crate::pathctx::Root::Known(root_raw) = crate::pathctx::root() else {
@@ -1919,5 +1919,25 @@ mod tests {
             assert!(file.role.contains_key(&r.role), "region `{}` names undefined role `{}`", r.path, r.role);
         }
         assert!(file.region.len() > 10, "region set unexpectedly small ({})", file.region.len());
+    }
+
+    #[test]
+    fn a_remote_target_is_never_an_adjacent_peer() {
+        let Some(home) = crate::process_home::var_os().and_then(|h| h.into_string().ok()) else {
+            return;
+        };
+        let proj = format!("{home}/projects/proj");
+        let sibling = "~/projects/sibling/notes.txt";
+        {
+            let cwd = Some(crate::targets::UNKNOWN_WORKDIR.to_string());
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(cwd, crate::pathctx::Root::Known(proj.clone()), None));
+            assert_eq!(classify_text(sibling).write_locus, LocalLocus::Adjacent);
+        }
+        {
+            let cwd = Some(crate::targets::UNKNOWN_WORKDIR.to_string());
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(cwd, crate::pathctx::Root::Known(proj), None));
+            crate::pathctx::mark_target_is_remote();
+            assert_eq!(classify_text(sibling).write_locus, LocalLocus::Machine);
+        }
     }
 }

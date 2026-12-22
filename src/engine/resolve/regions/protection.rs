@@ -37,7 +37,7 @@ pub(super) fn role_is_protective(role: &Role) -> bool {
 /// `/private/etc`), a leading `/System/Volumes/Data` removed, and, on macOS, Unicode composed to
 /// NFC and case folded. A folded comparison only ever finds more.
 pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
-    if crate::pathctx::folder::is_unknown(root) {
+    if crate::pathctx::target_is_remote() || crate::pathctx::folder::is_unknown(root) {
         return true;
     }
     let home = crate::pathctx::home_dir();

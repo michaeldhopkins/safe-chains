@@ -292,6 +292,110 @@ fn with_the_folder_sent_the_approval_is_claude_codes() {
     );
 }
 
+fn pre_tool_use_payload(command: &str, folder: &str, remote: Option<bool>, review_only: bool) -> String {
+    let mut payload = serde_json::json!({
+        "session_id": "s",
+        "turn_id": "t",
+        "transcript_path": null,
+        "cwd": folder,
+        "hook_event_name": "PreToolUse",
+        "model": "m",
+        "permission_mode": "default",
+        "tool_name": "Bash",
+        "tool_use_id": "u",
+        "tool_input": {"command": command},
+        "workspace_roots": ["/not/the/project"],
+        "parent_tool_use_id": "parent",
+        "workspace_cwd": folder,
+        "review_only": review_only,
+    });
+    if let Some(remote) = remote {
+        payload["tool_target_is_remote"] = serde_json::json!(remote);
+    }
+    payload.to_string()
+}
+
+/// CLI 0.175-0.178 `PreToolUse` may set `tool_target_is_remote` and `review_only`. When
+/// `tool_target_is_remote` is true, `cwd` is the host folder, so the command is judged with the
+/// folder unknown: a deletion the session would allow locally is vetoed, while reads and
+/// developer-level writes stay silent. `review_only: true` produces the same decision.
+#[test]
+fn a_remote_pre_tool_use_is_judged_with_the_folder_unknown() {
+    let s = Sandbox::new();
+    let proj = s.proj().to_string();
+    let sub = format!("{proj}/sub");
+    for folder in [&proj, &sub] {
+        for review_only in [false, true] {
+            for command in ["git status", "cat README.md", "echo hi > out.txt"] {
+                for remote in [None, Some(false), Some(true)] {
+                    let out = s.codex(&pre_tool_use_payload(command, folder, remote, review_only));
+                    assert_eq!(out, "", "`{command}` in {folder} remote={remote:?} review_only={review_only}");
+                }
+            }
+            for gated in ["cat ~/.ssh/id_rsa", "rm -rf /"] {
+                let out = s.codex(&pre_tool_use_payload(gated, folder, Some(false), review_only));
+                assert!(out.contains("\"deny\""), "review_only={review_only} must still veto `{gated}`: {out}");
+            }
+            assert_eq!(s.codex(&pre_tool_use_payload("rm -rf target", folder, None, review_only)), "");
+            assert_eq!(s.codex(&pre_tool_use_payload("rm -rf target", folder, Some(false), review_only)), "");
+            let denied = s.codex(&pre_tool_use_payload("rm -rf target", folder, Some(true), review_only));
+            assert!(denied.contains("\"deny\""), "remote delete in {folder} review_only={review_only}: {denied}");
+            assert!(!denied.contains("\"allow\""), "{denied}");
+        }
+    }
+    let mut approval: serde_json::Value = serde_json::from_str(&permission_request_0172("rm -rf target", &sub)).expect("fixture json");
+    approval["tool_target_is_remote"] = serde_json::json!(true);
+    approval["workspace_roots"] = serde_json::json!(["/not/the/project"]);
+    approval["review_only"] = serde_json::json!(true);
+    assert_eq!(
+        behavior(&s.codex(&approval.to_string())).as_deref(),
+        Some("allow"),
+        "PermissionRequest does not read tool_target_is_remote"
+    );
+}
+
+/// Local files on the host machine say nothing about a remote target: `tool_target_is_remote: true`
+/// must never approve `bundle` against a host Gemfile, expand globs against host directories, check
+/// host trees for frozen directories, read a host `Cargo.toml`, or treat the host root or its
+/// sibling projects as paths on the remote target.
+#[test]
+fn a_remote_pre_tool_use_never_approves_on_local_files() {
+    let s = Sandbox::new();
+    let proj = s.proj().to_string();
+    std::fs::write(format!("{proj}/README.md"), "hi\n").expect("write README");
+    std::fs::write(format!("{proj}/Gemfile"), "source 'https://rubygems.org'\n").expect("write Gemfile");
+    std::fs::write(format!("{proj}/sub/file.txt"), "sub\n").expect("write sub file");
+    std::fs::write(format!("{proj}/sub/Cargo.toml"), "[package]\nname = \"other_crate\"\nversion = \"0.1.0\"\n").expect("write Cargo.toml");
+
+    let bundle_cmd = "bundle list";
+    let rm_host_proj = format!("rm -rf {proj}/target");
+    let write_host_proj = format!("echo hi > {proj}/out.txt");
+    let sweep_host_proj = format!("grep -r hi {proj}");
+    let cp_host_proj = format!("cp -r {proj}/sub {proj}/dst");
+    let glob_host_proj = format!("touch {proj}/*.md");
+    let cargo_manifest = format!("cargo run --manifest-path {proj}/sub/Cargo.toml -- config list");
+
+    for command in [
+        bundle_cmd,
+        "ls *",
+        rm_host_proj.as_str(),
+        write_host_proj.as_str(),
+        sweep_host_proj.as_str(),
+        cp_host_proj.as_str(),
+        glob_host_proj.as_str(),
+        cargo_manifest.as_str(),
+    ] {
+        let local = s.codex(&pre_tool_use_payload(command, &proj, Some(false), false));
+        assert_eq!(local, "", "control: locally in {proj}, `{command}` is allowed, got: {local}");
+        let remote = s.codex(&pre_tool_use_payload(command, &proj, Some(true), false));
+        assert!(remote.contains("\"deny\""), "remote PreToolUse must never approve `{command}` from host files: {remote}");
+    }
+    for always_remote_denied in ["bundle check --gemfile=Gemfile", "cp -r sub dst"] {
+        let remote = s.codex(&pre_tool_use_payload(always_remote_denied, &proj, Some(true), false));
+        assert!(remote.contains("\"deny\""), "remote PreToolUse must refuse `{always_remote_denied}`: {remote}");
+    }
+}
+
 /// A `workdir` in a protected place is not a usable root, so a folder the payload reports there
 /// cannot be placed and the command falls back to the unknown folder: a bare key-file name stays
 /// refused, exactly as on the older CLIs that never sent the folder. In a clean session folder the

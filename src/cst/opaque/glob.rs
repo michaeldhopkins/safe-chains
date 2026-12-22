@@ -25,6 +25,9 @@ const MAX_MATCHES: usize = 256;
 /// them; the pattern itself when nothing matches), or `None` when the word is not a plain glob or
 /// its matches cannot be listed.
 pub(super) fn expand(word: &Word) -> Option<Vec<String>> {
+    if crate::pathctx::target_is_remote() {
+        return None;
+    }
     let [WordPart::Lit(pattern)] = word.0.as_slice() else {
         return None;
     };
@@ -185,7 +188,7 @@ pub(crate) fn unresolved_glob(path: &str) -> bool {
     if path.contains(crate::parse::UNKNOWN_CONTENT) || path.contains(super::BREAKOUT_PROBE) || path.contains(super::CONTENT_PROBE) {
         return false;
     }
-    if path.contains(['$', '{', '\\', '~']) {
+    if path.contains(['$', '{', '\\', '~']) || crate::pathctx::target_is_remote() {
         return true;
     }
     let absolute = path.starts_with('/');

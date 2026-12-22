@@ -10,6 +10,7 @@ use std::collections::{HashSet, VecDeque};
 
 pub(crate) use super::frozen_reach::is_frozen;
 use super::frozen_reach::{Reach, Sight, cut_short, fold_sight, reads_a_secret, sight_of, stops_before_matches};
+use crate::pathctx::{Root, target_is_remote};
 use listing::{Opened, open_dir, same_place};
 
 mod listing;
@@ -161,9 +162,10 @@ fn walk_literal(base: &str, walk: Walk, seen: &mut usize) -> Vec<Reach> {
     let Some(dir) = on_disk(base) else {
         let unplaced = base.contains('$') || base.contains(crate::cst::eval::TAGGED_PREFIX);
         return match crate::pathctx::root() {
-            crate::pathctx::Root::Known(root) if unplaced && root.starts_with('/') => vec![unlisted(base)],
-            crate::pathctx::Root::Known(_) => Vec::new(),
-            crate::pathctx::Root::Unknown => cut_short(base, walk),
+            _ if target_is_remote() => cut_short(base, walk),
+            Root::Known(root) if unplaced && root.starts_with('/') => vec![unlisted(base)],
+            Root::Known(_) => Vec::new(),
+            Root::Unknown => cut_short(base, walk),
         };
     };
     if outside_sandbox(base) {
@@ -306,7 +308,7 @@ fn through_glob(base: &str, walk: Walk, seen: &mut usize, walked: Option<&str>) 
     let trimmed = base.trim_end_matches('/');
     let (parent, pattern) = trimmed.rsplit_once('/').map_or((".", trimmed), |(p, l)| (if p.is_empty() { "/" } else { p }, l));
     if parent.contains(['*', '?', '[']) {
-        return if on_disk(".").is_some() || matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) {
+        return if on_disk(".").is_some() || target_is_remote() || matches!(crate::pathctx::root(), Root::Unknown) {
             cut_short(base, walk)
         } else {
             Vec::new()
@@ -316,7 +318,7 @@ fn through_glob(base: &str, walk: Walk, seen: &mut usize, walked: Option<&str>) 
         return Vec::new();
     }
     let Some(parent_path) = on_disk(parent) else {
-        return if matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) { cut_short(base, walk) } else { Vec::new() };
+        return if target_is_remote() || matches!(crate::pathctx::root(), Root::Unknown) { cut_short(base, walk) } else { Vec::new() };
     };
     let entries = match open_dir(&parent_path) {
         Opened::Entries(entries) => entries,
@@ -377,7 +379,7 @@ fn clean_in_root(target: &std::path::Path, root: Option<&std::path::Path>) -> bo
 }
 
 pub(crate) fn on_disk(base: &str) -> Option<String> {
-    if base.contains('$') || base.contains(crate::cst::eval::TAGGED_PREFIX) {
+    if crate::pathctx::target_is_remote() || base.contains('$') || base.contains(crate::cst::eval::TAGGED_PREFIX) {
         return None;
     }
     let placed = crate::pathctx::place(base, None).into_judged();

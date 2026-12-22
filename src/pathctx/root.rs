@@ -47,3 +47,19 @@ pub(crate) fn folder_on_disk() -> Option<String> {
     }
     super::place::folder_below(&cwd)
 }
+
+thread_local! {
+    static TARGET_IS_REMOTE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn mark_target_is_remote() {
+    TARGET_IS_REMOTE.with(|r| r.set(true));
+}
+
+pub(crate) fn target_is_remote() -> bool {
+    TARGET_IS_REMOTE.with(std::cell::Cell::get)
+}
+
+pub(super) fn swap_remote(remote: bool) -> bool {
+    TARGET_IS_REMOTE.with(|r| r.replace(remote))
+}

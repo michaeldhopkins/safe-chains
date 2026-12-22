@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"safe-chains did not approve this, and the command did not run. safe-chains does not approve this use of `bundle`. Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` on the command to see which part was refused."}}

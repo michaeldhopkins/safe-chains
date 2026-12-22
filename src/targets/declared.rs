@@ -64,15 +64,33 @@ pub struct HookInput {
     /// The harness's permission mode as its envelope names it (Grok's `permissionMode`). Only a
     /// target whose `gated_policy_for` depends on it reads it; the rest leave it `None`.
     pub permission_mode: Option<String>,
+    target_is_remote: bool,
 }
 
 impl HookInput {
     pub(super) fn new(command: String, dirs: HookEnvelopeDirs, session_id: Option<String>, permission_mode: Option<String>) -> Self {
-        Self { command, cwd: dirs.cwd, cwd_declared: dirs.cwd_declared, root: dirs.root, session_id, permission_mode }
+        Self {
+            command,
+            cwd: dirs.cwd,
+            cwd_declared: dirs.cwd_declared,
+            root: dirs.root,
+            session_id,
+            permission_mode,
+            target_is_remote: false,
+        }
     }
 
     pub fn for_command(command: String) -> Self {
-        Self { command, cwd: None, cwd_declared: false, root: None, session_id: None, permission_mode: None }
+        Self { command, cwd: None, cwd_declared: false, root: None, session_id: None, permission_mode: None, target_is_remote: false }
+    }
+
+    pub(super) fn with_remote(mut self, remote: bool) -> Self {
+        self.target_is_remote = remote;
+        self
+    }
+
+    pub fn target_is_remote(&self) -> bool {
+        self.target_is_remote
     }
 
     #[cfg(test)]

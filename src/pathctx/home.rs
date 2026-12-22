@@ -11,7 +11,7 @@ use super::lexical::{expand_home, express_relative_to_root, lexical_join};
 /// user's `~name`, a root inside a protected place (`~/.ssh`) and a root holding one (`$HOME`) are
 /// left alone, so a `~/` spelling never reaches further than the home classifiers allow.
 pub(super) fn home_path_inside_root(path: &str) -> Option<String> {
-    if !path.starts_with("~/") || path.contains(['*', '?', '[']) {
+    if super::target_is_remote() || !path.starts_with("~/") || path.contains(['*', '?', '[']) {
         return None;
     }
     let (cwd, root) = CURRENT.with(|c| {

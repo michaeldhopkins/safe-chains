@@ -18,6 +18,9 @@ pub(crate) fn loads_a_gemfile_out_of_sight(tokens: &[Token]) -> bool {
     if !LOADS_THE_BUNDLE.contains(&tokens[sub].as_str()) {
         return false;
     }
+    if crate::pathctx::target_is_remote() {
+        return true;
+    }
     let names_its_gemfile =
         tokens[sub].as_str() != "exec" && tokens.iter().any(|t| t.as_str() == "--gemfile" || t.as_str().starts_with("--gemfile="));
     if names_its_gemfile {

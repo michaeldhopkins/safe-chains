@@ -114,7 +114,7 @@ pub(in crate::pathctx) fn resolve_chdir(raw: &str) -> Option<String> {
 }
 
 fn resolve_with(raw: &str, follow_last: bool, chdir: bool) -> Option<String> {
-    if !raw.starts_with('/') {
+    if crate::pathctx::target_is_remote() || !raw.starts_with('/') {
         return None;
     }
     let stripped = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(raw);

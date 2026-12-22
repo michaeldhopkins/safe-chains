@@ -161,6 +161,9 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     let dirs = targets::hook_dirs(format, &input, opts.root.as_deref());
     let confined_unknown = dirs.is_confined_unknown();
     let _ctx = safe_chains::pathctx::enter(dirs.path_ctx(input.session_id.clone()));
+    if input.target_is_remote() {
+        safe_chains::pathctx::mark_target_is_remote();
+    }
     let (reported, runs_there) = dirs.reported_cwd();
     safe_chains::pathctx::note_reported_cwd(reported, runs_there);
     // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.

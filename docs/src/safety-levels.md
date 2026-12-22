@@ -57,7 +57,7 @@ you have ever clicked through.
 
 ## When the hook cannot see the folder
 
-Some tools don't tell the hook which folder a command runs in: Codex's `PermissionRequest` when the command runs in the project folder itself, and older Codex. There, a
+Some tools don't tell the hook which folder a command runs in: Codex's `PermissionRequest` when the command runs in the project folder itself, older Codex, and a Codex `PreToolUse` marked as running on another machine. There, a
 second setting decides how far writes are approved:
 
 | Level | Approves | Examples |

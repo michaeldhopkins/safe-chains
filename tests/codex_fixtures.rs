@@ -16,7 +16,7 @@ mod hooks;
 
 use std::path::{Path, PathBuf};
 
-const VERSIONS: &[&str] = &["0.164.0", "0.172.0"];
+const VERSIONS: &[&str] = &["0.164.0", "0.172.0", "0.178.0"];
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/codex")
@@ -55,6 +55,11 @@ fn codex_0_164_0() {
 #[test]
 fn codex_0_172_0() {
     assert_eq!(replay("0.172.0"), 2, "expected the safe case and the elsewhere refusal");
+}
+
+#[test]
+fn codex_0_178_0() {
+    assert_eq!(replay("0.178.0"), 4, "expected safe, review-safe, remote-delete, and remote-bundle cases");
 }
 
 #[test]

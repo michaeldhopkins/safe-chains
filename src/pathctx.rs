@@ -21,8 +21,8 @@ pub mod folder;
 mod root;
 mod temp_root;
 pub(crate) use folder::judging;
-pub(crate) use root::folder_on_disk;
-pub use root::{Root, root};
+pub use root::{Root, mark_target_is_remote, root};
+pub(crate) use root::{folder_on_disk, target_is_remote};
 pub use temp_root::{under_temp, under_temp_root};
 mod home;
 pub mod item_shape;
@@ -91,19 +91,23 @@ thread_local! {
 /// later check can tell how the root was spelled.
 #[must_use]
 pub fn enter(mut ctx: PathCtx) -> Guard {
-    let reported = REPORTED.with(|r| r.replace(ctx.cwd.clone()));
-    let raw = REPORTED_RAW.with(|r| r.replace(None));
-    let here = place::swap_here(None);
+    let (reported, raw, here, remote) = (
+        REPORTED.with(|r| r.replace(ctx.cwd.clone())),
+        REPORTED_RAW.with(|r| r.replace(None)),
+        place::swap_here(None),
+        root::swap_remote(false),
+    );
     physical::evaluation_begins();
     ctx.root = ctx.root.map(|root| physical::root(&root));
-    Guard(CURRENT.with(|c| c.replace(ctx)), Some((reported, raw, here)))
+    Guard(CURRENT.with(|c| c.replace(ctx)), Some((reported, raw, here, remote)))
 }
 
 /// Record the folder the harness reported. `runs_there` is whether the harness runs the command in
 /// it (`HookFormat::cwd_is_the_commands`); when not, the folder is never taken for where it runs.
 pub fn note_reported_cwd(cwd: Option<String>, runs_there: bool) {
-    place::note_here(cwd.as_deref(), runs_there);
-    REPORTED_RAW.with(|r| *r.borrow_mut() = cwd);
+    let active = !target_is_remote();
+    place::note_here(cwd.as_deref().filter(|_| active), active && runs_there);
+    REPORTED_RAW.with(|r| *r.borrow_mut() = cwd.filter(|_| active));
 }
 
 pub(crate) fn display_cwd() -> Option<String> {
@@ -119,17 +123,18 @@ pub(crate) fn reported_is_secret() -> bool {
     spelled || here().is_some_and(|here| names_a_secret_text(&here.physical))
 }
 
-type Saved = (Option<String>, Option<String>, Option<Here>);
+type Saved = (Option<String>, Option<String>, Option<Here>, bool);
 
 pub struct Guard(PathCtx, Option<Saved>);
 
 impl Drop for Guard {
     fn drop(&mut self) {
         CURRENT.with(|c| *c.borrow_mut() = std::mem::replace(&mut self.0, PathCtx::no_context()));
-        if let Some((reported, raw, here)) = self.1.take() {
+        if let Some((reported, raw, here, remote)) = self.1.take() {
             REPORTED.with(|r| *r.borrow_mut() = reported);
             REPORTED_RAW.with(|r| *r.borrow_mut() = raw);
             place::swap_here(here);
+            root::swap_remote(remote);
             physical::evaluation_ends();
         }
     }
@@ -165,7 +170,7 @@ pub fn cwd() -> Option<String> {
 /// it, including a root that is itself a protected place.
 pub(crate) fn placed_in_root(placed: &Placed) -> bool {
     match root() {
-        Root::Known(root) if root.starts_with('/') => crate::engine::resolve::regions::lies_in_root(placed, &root),
+        Root::Known(root) if !target_is_remote() && root.starts_with('/') => crate::engine::resolve::regions::lies_in_root(placed, &root),
         Root::Known(_) | Root::Unknown => false,
     }
 }

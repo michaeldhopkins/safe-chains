@@ -21,7 +21,7 @@ independently exercised.
 | Harness  | Runtime hook | Status | Evidence / note |
 |----------|:------------:|--------|-----------------|
 | **Claude** | ✅ | ✅ **Verified live** v2.1.346 (2026-12-18); docs checked through v2.1.352 | `claude --version` is 2.1.346. Live `-p` drive verified payload, `CLAUDE_PROJECT_DIR`, `allow`, `additionalContext` without decision, `defer`, `Monitor` `Bash`-matcher ignore, and the 2.1.333–2.1.351 `X=1; ls` regression. See §Claude. |
-| **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-28); hooks not re-driven | The 0.172.0 source pass found the hook input schemas unchanged: the top-level `cwd` of both events is the folder the command runs in (the model-chosen `workdir`, since 0.166), and the hook process runs in the turn's folder. `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
+| **Codex** | ✅ | 📄 **Docs-checked** CLI 0.178.0 (2026-12-22); hooks not re-driven | Source tag `rust-v0.178.0` (`codex --version` is `codex-cli 0.178.0`). `PermissionRequest` input and both output contracts are unchanged since 0.172.0; on remote commands Codex omits `tool_cwd` so `PermissionRequest` receives the host turn `cwd` and falls back to the unknown folder. `PreToolUse` gained `onFailure: "block"` (0.173), optional `parent_tool_use_id`, `workspace_cwd`, `review_only`, `tool_target_is_remote` (0.175), and opt-in `workspace_roots` (0.176/0.177). safe-chains does not read `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, or `review_only`: the root stays the hook process folder, and a recorded review gets the same decision. When `tool_target_is_remote` is true, `cwd` is the host folder, so safe-chains leaves the command's folder unknown and disables local-file checks and host-path workspace matching. `onFailure: "block"` is not installed. `PreToolUse` `deny` is honored; bare `allow` and `ask` fail open; `allow` + `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. A sandboxed `/etc/hosts` read exited 0 under `codex sandbox --permission-profile ro` (0.178.0). See §Codex. |
 | **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.0 (2026-12-18) | CLI `agy --version` is 1.6.0. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+), which safe-chains reads as the command's directory; v1.6.0 sends no `toolCall.args.Cwd`, and an absolute `Cwd` overrides that directory when present. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. See §Antigravity CLI. |
 | **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
 | **Qwen** | ✅ | ✅ **Verified live** v0.31.0 (2026-12-22) | `stream-json --approval-mode default` and `-p` verified `^run_shell_command$`, `QWEN_PROJECT_DIR`, `tool_input.directory`, `allow` still prompts (`can_use_tool`, denied in `-p` without `--allowed-tools`), `additionalContext` without decision reaches model `tool` message, exit 2 blocks with stderr while exit 1/missing continue, setup migrates `^Bash$`/`60000` and preserves existing hooks/settings. v0.31.0 also adds `monitor` (`SHELL_TOOL_NAMES`, not matched by `^run_shell_command$`) and `PermissionRequest` (`decision.behavior: "allow"`). See §Qwen. |
@@ -31,7 +31,7 @@ independently exercised.
 | **Grok** | ✅ | ✅ **ASK for not-yet, DENY for boundaries** (docs 1.0.112, 2026-12-18; live drive 1.0.62) | A command safe-chains has not approved yet gets `hookSpecificOutput.permissionDecision:"ask"` (top-level `decision:"deny"`, exit 0) in `default`/`auto`/`plan`. A boundary, or any command in `bypassPermissions` or an unknown mode, gets top-level `decision:"deny"` and exit 2. `allow` declines to deny. The installed hook sets `failClosed`. See §Grok. |
 | **opencode** | ❌ | 📄 **Docs-checked** v2.0.26 (2026-10-21); install still skipped | `opencode --version` is v2.0.26. v1 `permission.ask` does not fire ([#7006](https://github.com/anomalyco/opencode/issues/7006)). v2 documents `ctx.permission.hook("evaluate")`. safe-chains does not install a plugin. See §opencode. |
 
-**Remaining live-verification work:** Qwen v0.31.0, Copilot v1.0.129, and Droid CLI v1.39.0 (`exec`; interactive TUI requires Factory login) were verified live on 2026-12-22 (see §Qwen, §Copilot, §Droid). Grok asks about not-yet commands and denies boundaries (live drive v1.0.62, 2026-10-21; docs rechecked at 1.0.112 on 2026-12-18 — see §Grok); Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
+**Remaining live-verification work:** Qwen v0.31.0, Copilot v1.0.129, and Droid CLI v1.39.0 (`exec`; interactive TUI requires Factory login) were verified live on 2026-12-22 (see §Qwen, §Copilot, §Droid). Grok asks about not-yet commands and denies boundaries (live drive v1.0.62, 2026-10-21; docs rechecked at 1.0.112 on 2026-12-18 — see §Grok); Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.178.0 and hooks were not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
 
 ## The model we rely on
 
@@ -163,16 +163,13 @@ Installed build is grok 1.0.112 (`~/.grok/process-records` and `models_cache.jso
 
 Checked against the grok 1.0.112 docs, 2026-12-18 (nothing was driven on 1.0.112). Last driven live: grok 1.0.62, 2026-10-21 (the ask/deny split).
 
-### Codex — docs-checked CLI 0.172.0, 2026-11-28
+### Codex — docs-checked CLI 0.178.0, 2026-12-22
 
 Sources:
 [Hooks](https://learn.chatgpt.com/docs/hooks),
 [Sandbox](https://learn.chatgpt.com/docs/sandboxing),
 [Agent approvals & security](https://learn.chatgpt.com/docs/agent-approvals-security).
-The 2026-11-28 pass read the 0.172.0 source and diffed the hook input schemas against the pinned ones: identical. The input's top-level `cwd` is `command_input_cwd(cwd, tool_cwd)`, the exec's own folder (its `workdir`, chosen by the model) since 0.166, while the hook process itself starts in the turn's folder (`permission_request.rs`: "The hook process still runs in `cwd`"). 0.172.0 only renamed `windows_sandbox_policy_cwd` to `sandbox_policy_cwd()` and dropped a test-only `tool_hook_cwd` call. The 2026-07
-probe and the 2026-10-05 source pass (CLI 0.164.0, tag `rust-v0.164.0`) were not repeated as
-an agent session, and the 0.164 payload shape is still parsed for users on older CLIs. No hook
-was installed and no credentials were used.
+The 2026-12-22 pass checked installed `codex-cli 0.178.0` and read tag `rust-v0.178.0` across releases `0.172.0..0.178.0`. `PermissionRequest` input (`permission-request.command.input.schema.json`) and both output schemas are unchanged since `0.172.0`. `PreToolUse` input gained optional fields in `0.175.0` and `0.176.0`/`0.177.0` (see Input). The top-level `cwd` is still `command_input_cwd(cwd, tool_cwd)`: the exec's local `workdir` since `0.166`, and the host turn `cwd` when the command runs remotely (`tool_cwd` is cleared when `tool_target_is_remote == Some(true)` on `PreToolUse`, and `PermissionRequestPayload` clears `tool_cwd = None` for non-local `environment_id` on `PermissionRequest`). The hook process still starts in the turn's folder (`tool_hook_cwd` in `core/src/hook_runtime.rs` and `command.current_dir(cwd)` in `hooks/src/engine/command_runner.rs`). The 2026-07 probe and earlier source passes (`0.164.0`, `0.172.0`) remain covered in tests, and the older payload shapes are still parsed. No paid login or API key was used.
 
 - **Config.** `hooks.json`, or an inline `[hooks]` table, in `~/.codex/` and in a
   trusted project `.codex/`. Plugins can bundle the same file. Layers merge; a
@@ -187,7 +184,7 @@ was installed and no credentials were used.
   seconds. The default is 600 (`SessionEnd` and `Interrupt` default to 1 and
   cap at 3). `command` and `mcp_tool` handlers run. `prompt` and `agent`
   handlers are parsed and skipped. `features.hooks` is stable and on by
-  default (`codex features list` on 0.164.0).
+  default (`codex features list` on 0.178.0; `plugin_hooks` is `removed`). Command and MCP handlers support per-handler `onFailure: "block"` so a failed `PreToolUse` blocks the tool (0.173, #62831); the default remains fail-open, and `--setup` does not set `onFailure`. Plugin hooks can be bundled in `plugin.json` using the existing hook approval flow.
 - **Trust.** Codex stores a hash of each non-managed hook and skips a new or
   changed hook until `/hooks` trusts it. Startup prints a warning when a hook
   needs review. Managed hooks are trusted by policy.
@@ -203,9 +200,7 @@ was installed and no credentials were used.
   `workdir`, which the model picks; before, the turn's folder), on both events. `tool_input`
   has no folder: `PreToolUse` carries `{"command":"<cmd>"}`. A `Bash` `PermissionRequest` carries
   `command` and, when Codex has one, `description`. A network approval uses
-  `network-access <host>`. The same events also carry `apply_patch` (its
-  `tool_input.command` is the patch), MCP tools, `write_stdin`, and
-  `request_permissions`, so `tool_name` must be `Bash` or safe-chains abstains.
+  `network-access <host>`. `PreToolUse` added optional fields in `0.175.0` (#65077) and `0.176.0`/`0.177.0` (#66725): `workspace_roots` (only populated when a handler sets `include_workspace_roots: true`, which `--setup` does not set, and never used as root), `parent_tool_use_id` (set on intercepted `apply_patch`, not `Bash`), `workspace_cwd` (the hook owner's turn folder when `parent_tool_use_id` is set, never used as root), `review_only` (set during Guardian recorded reviews of control-capable `PreToolUse` hooks; safe-chains keeps the same decision), and `tool_target_is_remote` (read by safe-chains: see the folder section). Omission behaves as before `0.175.0`. `PermissionRequest` did not add these fields (`request_permissions` moved into the `permissions` namespace in #66134). The same events also carry `apply_patch` (its `tool_input.command` is the patch), MCP tools, `write_stdin`, and `request_permissions`, so `tool_name` must be `Bash` or safe-chains abstains.
   `write_stdin` does not run `PreToolUse` again. Hosted tools such as
   `WebSearch` are not hooked.
 - **`PreToolUse` decisions.** `permissionDecision: "deny"` with
@@ -298,7 +293,7 @@ was installed and no credentials were used.
   level (`[unknown_folder] writes`, or `hook codex --unknown-folder=LEVEL`; default
   `developer`), and at `reads` only `SafeRead` and below are granted. A `cwd` that folds to `/`
   (`/`, `/.`, `/Users/..`) or is not absolute abstains (`bounds_a_workspace`).
-  `PreToolUse` takes the same root and treats a different reported folder as declared; the sandbox confines its writes (TODO.md, "Codex runs a command in a `workdir`").
+  `PreToolUse` takes the same root and treats a different reported folder as declared; the sandbox confines its writes (TODO.md, "Codex runs a command in a `workdir`"). When `PreToolUse` sets `tool_target_is_remote: true` (0.175+), `cwd` is the host turn folder (`tool_cwd` was unset because the command runs on another filesystem); safe-chains keeps the hook process folder as the root for the unknown-folder level, leaves the command's folder at `UNKNOWN_WORKDIR` (not declared), and disables all local-file inspections (`Gemfile`, `Cargo.toml`, globs, `lstat`, recursive tree walks) and host-path workspace/peer matching so host files never approve a remote command. Absent or `false` keeps the local folder rule. `PermissionRequest` has no `tool_target_is_remote` field and instead receives host `turn.cwd` (`==` hook process root) when remote, which already maps to `UNKNOWN_WORKDIR`.
 - **Network and shell syntax.** Same classifier as Claude Code (2026-10-08).
   An approval grants network the sandbox withheld. The classifier refuses a
   command that could carry a file or the environment out
@@ -318,12 +313,9 @@ was installed and no credentials were used.
   entries installed, a gated command the model runs is denied at `PreToolUse`,
   in tool dispatch, and never reaches this event. `PermissionRequest` still
   covers a user who keeps that entry and drops `PreToolUse`.
-- **Not driven this pass.** No trusted hook and no agent turn. Live checks were
-  `codex --version`, `codex features list`, and the sandboxed `/etc/hosts`
-  reads on 0.163.0 above. The last agent drive is the 2026-07 probe on v0.144.3: a safe
-  `cat README.md` ran, and a gated `cat /etc/hosts` was blocked by the hook.
+- **Not driven this pass.** `codex --version` (`codex-cli 0.178.0`), `codex features list` (`hooks` `stable` `true`), and `codex sandbox -C <proj> --permission-profile ro -- /bin/cat /etc/hosts` (exited `0`, confirming `read-only` sandbox still permits reading `/etc/hosts`) ran live against isolated `CODEX_HOME` and scratch directories. Neither `PreToolUse` nor `PermissionRequest` (nor `SessionStart`) could be driven live without paid authentication: `codex exec` exited `1` at `Error: Not logged in. Run codex login or set CODEX_API_KEY.` before invoking hooks or validating `hooks.json` under `--strict-config`, and `--oss --local-provider ollama` exited `1` on missing Ollama server. The last agent drive is the 2026-07 probe on v0.144.3: a safe `cat README.md` ran, and a gated `cat /etc/hosts` was blocked by the hook.
 
-Verified: codex 0.172.0 2026-11-28
+Verified: codex 0.178.0 2026-12-22
 
 ### Gemini → Antigravity — docs-checked 2026-10-21
 
@@ -845,7 +837,7 @@ e2e note):
 | Grok     | ✅ (event `cwd` is the session directory on grok's own shell; an absolute `toolInput.cwd` that differs is where the command runs) | ✅ | `workspaceRoot` in the payload (also `GROK_WORKSPACE_ROOT` and `CLAUDE_PROJECT_DIR`) |
 | Droid    | ✅ (live-verified v1.39.0) | ✅ (live-verified v1.39.0; equals `--cwd`) | `FACTORY_PROJECT_DIR` env var |
 | Qwen     | ✅ (`tool_input.directory` live-verified v0.31.0) | ✅ (live-verified v0.31.0) | `QWEN_PROJECT_DIR` env var |
-| Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's) | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root |
+| Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's). `PreToolUse` `tool_target_is_remote: true` (0.175+) leaves the host folder in `cwd`; the command's folder stays unknown and host files are never inspected | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root. `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, and `review_only` are not read |
 | Copilot  | ✅ (live-verified v1.0.129) | ✅ (live-verified v1.0.129; equals `cwd` in temp repo subdirs) | `COPILOT_PROJECT_DIR` env var |
 | opencode | ❌ in safe-chains | ❌ in safe-chains | v2 `permission.evaluate` receives the shell command as a resource; safe-chains installs no plugin |
 

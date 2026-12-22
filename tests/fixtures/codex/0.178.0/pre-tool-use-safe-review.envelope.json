@@ -1,0 +1,19 @@
+{
+  "session_id": "s",
+  "turn_id": "t",
+  "transcript_path": null,
+  "cwd": "/Users/me/projects/proj/sub",
+  "hook_event_name": "PreToolUse",
+  "model": "m",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_use_id": "u",
+  "parent_tool_use_id": null,
+  "workspace_cwd": "/Users/me/projects/proj",
+  "review_only": true,
+  "tool_target_is_remote": false,
+  "workspace_roots": ["/not/the/root"],
+  "tool_input": {
+    "command": "git status"
+  }
+}

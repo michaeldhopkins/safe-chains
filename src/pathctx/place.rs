@@ -187,6 +187,23 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
         return Placed::real(String::new(), String::new());
     }
     let follow_last = use_ != Some(anchor::Use::Rebind) && !ON_THE_LINK.get();
+    if super::target_is_remote() {
+        if path.starts_with('~') {
+            return Placed::real(path.to_string(), path.to_string());
+        }
+        return CURRENT.with(|c| {
+            let ctx = c.borrow();
+            if path.starts_with('/') {
+                let lexical = lexical_join("/", path);
+                return Placed::real(lexical.clone(), lexical);
+            }
+            if let Some(cwd) = ctx.cwd.as_deref().filter(|c| c.starts_with('/')) {
+                let placed = folder::place(cwd, path, use_).unwrap_or_else(|| lexical_join("/", &format!("{cwd}/{path}")));
+                return Placed::real(placed.clone(), placed);
+            }
+            Placed::real(path.to_string(), path.to_string())
+        });
+    }
     let root = CURRENT.with(|c| c.borrow().root.clone()).filter(|r| r.starts_with('/') && !folder::is_unknown(r));
     if path.starts_with('~') {
         let spelled = home_path_inside_root(path).unwrap_or_else(|| path.to_string());

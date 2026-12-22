@@ -225,6 +225,9 @@ fn folder_code_verdict(declared: Option<Anchor>) -> Verdict {
 }
 
 fn within_root(cwd: &str) -> bool {
+    if super::target_is_remote() {
+        return false;
+    }
     match super::root() {
         super::Root::Known(root) if !root.is_empty() => {
             let root = root.trim_end_matches('/');

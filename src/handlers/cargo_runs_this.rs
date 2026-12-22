@@ -19,6 +19,9 @@ use crate::registry;
 const THIS: &str = "safe-chains";
 
 pub(crate) fn runs_safe_chains(tokens: &[Token], arguments_at: usize) -> bool {
+    if crate::pathctx::target_is_remote() {
+        return true;
+    }
     let Some(target) = Target::of(&tokens[1..arguments_at.min(tokens.len())]) else {
         return true;
     };

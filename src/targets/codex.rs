@@ -106,13 +106,17 @@ struct CodexHookEnvelope {
     tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
+    /// `Some(true)` on `PreToolUse` from CLI 0.175+: the command runs on another filesystem and
+    /// `cwd` is the host folder. Absent on older CLIs and on a local command.
+    #[serde(default)]
+    tool_target_is_remote: Option<bool>,
 }
 
 /// The workspace root of a Codex hook: the folder the hook process runs in. Codex starts every
-/// hook in the turn folder (codex-rs `hooks/src/events/permission_request.rs`, tag rust-v0.172.0),
-/// which the model cannot change, while the envelope's top-level `cwd` is the folder the command
-/// runs in, which the model picks with `workdir`. A folder that is no usable workspace (the
-/// filesystem root, or one that cannot be read) is no root.
+/// hook in the turn folder (codex-rs `hooks/src/events/permission_request.rs`, tag rust-v0.178.0,
+/// unchanged since rust-v0.172.0), which the model cannot change, while the envelope's top-level
+/// `cwd` is the folder the command runs in, which the model picks with `workdir`. A folder that is
+/// no usable workspace (the filesystem root, or one that cannot be read) is no root.
 fn hook_process_root() -> Option<String> {
     let dir = std::env::current_dir().ok()?;
     let dir = dir.to_str()?;
@@ -163,18 +167,29 @@ impl CodexHookFormat {
         let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // The envelope's `cwd` is where the command runs (since 0.166), chosen by the model. It
         // is never the root: a folder other than the hook's own is marked declared, so a folder
-        // outside the root drops the root to the unknown folder instead of adopting it.
-        let cwd_declared = envelope
-            .cwd
-            .as_deref()
-            .is_some_and(|folder| folder.starts_with('/') && !root.as_deref().is_some_and(|r| is_the_root(r, folder)));
+        // outside the root drops the root to the unknown folder instead of adopting it. When
+        // `tool_target_is_remote` is true the same field is the host folder (`tool_cwd` unset), so
+        // the command's folder stays unknown and nothing reads local files or strips host paths.
+        // `workspace_roots`, `workspace_cwd`, `parent_tool_use_id` and `review_only` are ignored:
+        // the root stays this process's folder, and a recorded review gets the same decision.
+        let remote = envelope.tool_target_is_remote == Some(true);
+        let (cwd, cwd_declared) = if remote {
+            (Some(super::UNKNOWN_WORKDIR.to_string()), false)
+        } else {
+            let cwd_declared = envelope
+                .cwd
+                .as_deref()
+                .is_some_and(|folder| folder.starts_with('/') && !root.as_deref().is_some_and(|r| is_the_root(r, folder)));
+            (envelope.cwd, cwd_declared)
+        };
         Ok(HookInput::new(
             tool_input.command,
-            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared, root },
+            HookEnvelopeDirs { cwd, cwd_declared, root },
             // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
             None,
             None,
-        ))
+        )
+        .with_remote(remote))
     }
 }
 
@@ -538,6 +553,76 @@ mod tests {
         assert_eq!((elsewhere.raw_cwd(), elsewhere.raw_root(), elsewhere.raw_cwd_declared()), (Some("/other"), Some("/w"), true));
         let no_root = pre("/other", None);
         assert!(no_root.raw_cwd_declared() && no_root.raw_root().is_none(), "no usable hook folder: the reported one is still no root");
+    }
+
+    /// `PreToolUse` fields introduced through CLI 0.178.0 (`parent_tool_use_id`, `workspace_cwd`,
+    /// `review_only`, `tool_target_is_remote`, `workspace_roots`). Only `tool_target_is_remote: true`
+    /// changes placement, keeping the host folder out of the command's `cwd` while preserving the
+    /// hook process folder as the root.
+    #[test]
+    fn a_remote_pre_tool_use_places_the_command_in_the_unknown_folder() {
+        let plain = |folder: &str| {
+            json!({"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":folder}).to_string()
+        };
+        let extra = |folder: &str, remote: Value, review_only: bool| {
+            json!({
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Bash",
+                "tool_input": {"command": "ls"},
+                "cwd": folder,
+                "workspace_roots": ["/not/the/root"],
+                "parent_tool_use_id": "parent",
+                "workspace_cwd": "/session",
+                "review_only": review_only,
+                "tool_target_is_remote": remote,
+            })
+            .to_string()
+        };
+        let same = |a: &HookInput, b: &HookInput| {
+            (a.command.as_str(), a.raw_cwd(), a.raw_root(), a.raw_cwd_declared())
+                == (b.command.as_str(), b.raw_cwd(), b.raw_root(), b.raw_cwd_declared())
+        };
+        for folder in ["/w", "/w/sub", "/other", "relative"] {
+            let local = CodexHookFormat.parse_in(&plain(folder), Some(HOOK_DIR.to_string())).expect("local envelope parses");
+            for remote in [json!(false), json!(null)] {
+                for review_only in [false, true] {
+                    let parsed = CodexHookFormat
+                        .parse_in(&extra(folder, remote.clone(), review_only), Some(HOOK_DIR.to_string()))
+                        .expect("parses");
+                    assert!(same(&parsed, &local), "{folder} remote={remote} review_only={review_only}");
+                }
+            }
+        }
+        for review_only in [false, true] {
+            let remote = CodexHookFormat
+                .parse_in(&extra("/w/sub", json!(true), review_only), Some(HOOK_DIR.to_string()))
+                .expect("remote envelope parses");
+            assert_eq!(remote.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR));
+            assert!(!remote.raw_cwd_declared());
+            assert_eq!(remote.raw_root(), Some(HOOK_DIR));
+            let ctx = crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true)], || {
+                super::super::hook_dirs(&CodexHookFormat, &remote, None).path_ctx(None)
+            });
+            assert_eq!(ctx.test_dirs().0, Some(super::super::UNKNOWN_WORKDIR), "the host folder is not where the command runs");
+            assert_eq!(ctx.test_dirs().1, Some(HOOK_DIR), "the hook process folder stays the root");
+        }
+    }
+
+    #[test]
+    fn permission_request_ignores_pre_tool_use_fields_from_0_178() {
+        let mut payload: Value =
+            serde_json::from_str(&permission_request_in("Bash", "ls", "/w/sub")).expect("valid permission request fixture");
+        payload["workspace_roots"] = json!(["/not/the/root"]);
+        payload["parent_tool_use_id"] = json!("parent");
+        payload["workspace_cwd"] = json!("/w");
+        payload["review_only"] = json!(true);
+        payload["tool_target_is_remote"] = json!(true);
+        let parsed = parse_permission(&payload.to_string()).expect("permission request parses");
+        let plain = parse_permission(&permission_request_in("Bash", "ls", "/w/sub")).expect("plain parses");
+        assert_eq!(
+            (parsed.command.as_str(), parsed.raw_cwd(), parsed.raw_root(), parsed.raw_cwd_declared()),
+            (plain.command.as_str(), plain.raw_cwd(), plain.raw_root(), plain.raw_cwd_declared()),
+        );
     }
 
     #[test]
@@ -926,6 +1011,59 @@ mod tests {
             let input = CodexHookFormat.parse_in(&pre_tool_use, Some(root.clone())).expect("a PreToolUse envelope parses");
             proptest::prop_assert_eq!(input.raw_root(), Some(root.as_str()));
             proptest::prop_assert_eq!(input.raw_cwd_declared(), folder.starts_with('/') && folder.trim_end_matches('/') != root);
+        }
+
+        /// `tool_target_is_remote: true` is the only 0.175-0.178 `PreToolUse` field that moves
+        /// placement to the unknown folder. False, null, and the other optional fields match an
+        /// envelope that omits them, on every reported folder. True places the command in the
+        /// unknown folder and keeps the hook process folder as the root, even when
+        /// `workspace_roots` names that root.
+        #[test]
+        fn a_remote_pre_tool_use_keeps_the_host_folder_out_of_placement(
+            folder in "\\PC*",
+            root in "/[a-zA-Z0-9_-]{1,8}(/[a-zA-Z0-9_-]{1,8}){0,2}",
+            review_only in proptest::bool::ANY,
+        ) {
+            let plain = json!({
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Bash",
+                "tool_input": { "command": "ls" },
+                "cwd": folder,
+            })
+            .to_string();
+            let plain = CodexHookFormat.parse_in(&plain, Some(root.clone())).expect("a PreToolUse envelope parses");
+            for remote in [Value::Bool(false), Value::Null] {
+                let extra = json!({
+                    "hook_event_name": "PreToolUse",
+                    "tool_name": "Bash",
+                    "tool_input": { "command": "ls" },
+                    "cwd": folder,
+                    "workspace_roots": ["/not/the/root"],
+                    "parent_tool_use_id": "parent",
+                    "workspace_cwd": "/session",
+                    "review_only": review_only,
+                    "tool_target_is_remote": remote,
+                })
+                .to_string();
+                let extra = CodexHookFormat.parse_in(&extra, Some(root.clone())).expect("optional 0.178 fields parse");
+                proptest::prop_assert_eq!(extra.raw_cwd(), plain.raw_cwd());
+                proptest::prop_assert_eq!(extra.raw_cwd_declared(), plain.raw_cwd_declared());
+                proptest::prop_assert_eq!(extra.raw_root(), plain.raw_root());
+            }
+            let remote = json!({
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Bash",
+                "tool_input": { "command": "ls" },
+                "cwd": folder,
+                "workspace_roots": [root],
+                "review_only": review_only,
+                "tool_target_is_remote": true,
+            })
+            .to_string();
+            let remote = CodexHookFormat.parse_in(&remote, Some(root.clone())).expect("a remote PreToolUse parses");
+            proptest::prop_assert_eq!(remote.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR));
+            proptest::prop_assert!(!remote.raw_cwd_declared());
+            proptest::prop_assert_eq!(remote.raw_root(), Some(root.as_str()));
         }
 
         /// The root is the session's own folder, never the one the payload reports for the

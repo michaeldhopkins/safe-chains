@@ -83,7 +83,8 @@ fn is_foreign() -> bool {
     if cwd == crate::pathctx::UNRESOLVED_CWD {
         return true;
     }
-    if let crate::pathctx::Root::Known(root) = crate::pathctx::root()
+    if !crate::pathctx::target_is_remote()
+        && let crate::pathctx::Root::Known(root) = crate::pathctx::root()
         && inside(&cwd, &crate::pathctx::physical_directory(&root))
     {
         return false;
