@@ -2798,6 +2798,7 @@ just --summary	inert
 just --unsorted	denied
 just --variables	inert
 just --version	denied
+just -f ./justfile --evaluate	inert
 just -f x	denied
 just -l	inert
 just -u	denied

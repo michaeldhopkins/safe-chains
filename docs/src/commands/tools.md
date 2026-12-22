@@ -948,6 +948,11 @@ Aliases: `g++`, `cc`, `c++`
 - Allowed standalone flags: --dump, --evaluate, --help, --list, --summary, --unsorted, --variables, --version, -l, -u
 - Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, --list-submodules, -f
 
+**Examples:**
+
+- `just --list`
+- `just -f ./justfile --evaluate`
+
 ### `knex`
 <p class="cmd-url"><a href="https://knexjs.org/guide/migrations.html">https://knexjs.org/guide/migrations.html</a></p>
 
@@ -978,6 +983,11 @@ Aliases: `g++`, `cc`, `c++`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/ldd.1.html">https://man7.org/linux/man-pages/man1/ldd.1.html</a></p>
 
 - Allowed standalone flags: --help, --version, -d, -r, -u, -v
+
+**Examples:**
+
+- `ldd ./app`
+- `ldd --version`
 
 ### `license-checker`
 <p class="cmd-url"><a href="https://github.com/davglass/license-checker">https://github.com/davglass/license-checker</a></p>

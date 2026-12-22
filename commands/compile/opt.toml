@@ -8,6 +8,10 @@ bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h", "-v"]
 valued = ["-load", "-load-pass-plugin"]
+examples_safe = [
+    "opt -S a.bc",
+    "opt -load ./plugin.so a.bc",
+]
 
 # -load and -load-pass-plugin name a shared library opt opens.
 [command.path_gate]

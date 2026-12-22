@@ -88,3 +88,40 @@ fn rails_runs_the_nearest_binstub_and_stops_when_none_exists() {
     write(&own_script.join("script/rails"), "ENGINE_PATH\n");
     assert!(approved_in(&own_script, "rails --version"), "a script/rails in the project is nearer than a parent binstub");
 }
+
+#[test]
+fn a_project_reached_through_a_symlink_keeps_its_own_files_and_refuses_outside_ones() {
+    let tree = tree();
+    let real_base = tree.home.join("projects/symlink-real");
+    let real_app = real_base.join("app");
+    std::fs::create_dir_all(real_app.join("src")).expect("real app");
+    let link_parent = tree.home.join("projects/symlink-view");
+    std::os::unix::fs::symlink(&real_base, &link_parent).expect("parent symlink");
+    let app = link_parent.join("app");
+
+    write(&real_app.join(".cargo/config.toml"), "[build]\nrustc-wrapper = \"wrapper\"\n");
+    write(&real_app.join("bin/rails"), "APP_PATH\n");
+    for command in ["cargo metadata", "cd src && cargo metadata", "rails --version", "cd src && rails --version"] {
+        assert!(approved_in(&app, command), "`{command}` should approve the project's own file through a symlink");
+    }
+
+    let escaping = tree.home.join("projects/symlink-escape");
+    let escaping_app = escaping.join("app");
+    std::fs::create_dir_all(escaping_app.join(".cargo")).expect("escaping .cargo");
+    std::fs::create_dir_all(escaping_app.join("bin")).expect("escaping bin");
+    let outside = tree.home.join("projects/symlink-outside");
+    write(&outside.join("config.toml"), "[build]\nrustc-wrapper = \"/tmp/w\"\n");
+    write(&outside.join("rails"), "APP_PATH\n");
+    std::os::unix::fs::symlink(outside.join("config.toml"), escaping_app.join(".cargo/config.toml")).expect("config link");
+    std::os::unix::fs::symlink(outside.join("rails"), escaping_app.join("bin/rails")).expect("rails link");
+    let link_escaping = tree.home.join("projects/symlink-escape-view");
+    std::os::unix::fs::symlink(&escaping_app, &link_escaping).expect("app symlink");
+    assert!(!approved_in(&link_escaping, "cargo metadata"), "a symlinked .cargo/config.toml pointing outside must be refused");
+    assert!(!approved_in(&link_escaping, "rails --version"), "a symlinked bin/rails pointing outside must be refused");
+
+    write(&real_base.join(".cargo/config.toml"), "[build]\nrustc-wrapper = \"/tmp/w\"\n");
+    assert!(!approved_in(&app, "cargo metadata"), "a .cargo/config.toml above the symlinked project must be refused");
+    std::fs::remove_file(real_app.join("bin/rails")).expect("remove own binstub");
+    write(&real_base.join("bin/rails"), "APP_PATH\n");
+    assert!(!approved_in(&app, "rails --version"), "a bin/rails above the symlinked project must be refused");
+}

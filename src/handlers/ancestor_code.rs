@@ -20,10 +20,10 @@ pub(crate) fn cargo_loads_config_out_of_sight() -> bool {
 
 /// Whether rails would run a binstub from outside the project.
 pub(crate) fn rails_loads_a_binstub_out_of_sight() -> bool {
-    out_of_sight(|start| nearest_untrusted(start, &["bin/rails", "script/rails"]))
+    out_of_sight(|start, root, phys_root| nearest_untrusted(start, &["bin/rails", "script/rails"], root, phys_root))
 }
 
-fn out_of_sight(found: impl Fn(&Path) -> bool) -> bool {
+fn out_of_sight(found: impl Fn(&Path, &str, Option<&Path>) -> bool) -> bool {
     if crate::pathctx::cwd().as_deref() == Some(crate::pathctx::UNRESOLVED_CWD) {
         return true;
     }
@@ -33,7 +33,8 @@ fn out_of_sight(found: impl Fn(&Path) -> bool) -> bool {
     let Some(start) = starting_directory(&root) else {
         return false;
     };
-    found(&start)
+    let phys_root = std::fs::canonicalize(&root).ok();
+    found(&start, &root, phys_root.as_deref())
 }
 
 fn starting_directory(root: &str) -> Option<PathBuf> {
@@ -44,25 +45,29 @@ fn starting_directory(root: &str) -> Option<PathBuf> {
     std::fs::canonicalize(cwd).ok()
 }
 
-fn any_cargo_config_untrusted(start: &Path) -> bool {
+fn any_cargo_config_untrusted(start: &Path, root: &str, phys_root: Option<&Path>) -> bool {
     const NAMES: [&str; 2] = [".cargo/config.toml", ".cargo/config"];
     start.ancestors().any(|dir| {
         NAMES.iter().any(|name| {
             let path = dir.join(name);
-            path.is_file() && !cargo_home_file(&path) && !trusted(&path)
+            path.is_file() && !cargo_home_file(&path) && !trusted(&path, root, phys_root)
         })
     })
 }
 
-fn nearest_untrusted(start: &Path, names: &[&str]) -> bool {
+fn nearest_untrusted(start: &Path, names: &[&str], root: &str, phys_root: Option<&Path>) -> bool {
     start
         .ancestors()
         .find_map(|dir| names.iter().map(|name| dir.join(name)).find(|path| path.is_file()))
-        .is_some_and(|path| !trusted(&path))
+        .is_some_and(|path| !trusted(&path, root, phys_root))
 }
 
-fn trusted(path: &Path) -> bool {
-    let spelled = path.to_string_lossy();
+fn trusted(path: &Path, root: &str, phys_root: Option<&Path>) -> bool {
+    let Some(rel) = phys_root.and_then(|base| path.strip_prefix(base).ok()) else {
+        return false;
+    };
+    let spelled = Path::new(root).join(rel);
+    let spelled = spelled.to_string_lossy();
     crate::engine::resolve::execute_file_verdict(&spelled).is_allowed() && in_this_project(&spelled)
 }
 

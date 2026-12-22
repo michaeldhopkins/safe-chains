@@ -1669,7 +1669,9 @@ opt --help -load x	safe-write
 opt --help x	safe-write
 opt --version	safe-write
 opt -?	safe-write
+opt -S a.bc	safe-write
 opt -h	safe-write
+opt -load ./plugin.so a.bc	safe-write
 opt -load x	safe-write
 opt -load-pass-plugin x	safe-write
 opt -v	safe-write

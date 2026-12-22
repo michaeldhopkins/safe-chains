@@ -710,6 +710,7 @@ ldd -d	inert
 ldd -r	inert
 ldd -u	inert
 ldd -v	inert
+ldd ./app	inert
 ldd x	inert
 leaks	denied
 leaks --help	inert

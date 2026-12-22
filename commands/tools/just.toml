@@ -15,6 +15,10 @@ valued = [
     "--list-prefix", "--list-submodules",
     "-f",
 ]
+examples_safe = [
+    "just --list",
+    "just -f ./justfile --evaluate",
+]
 
 # -f and --justfile select the justfile just evaluates, backticks included.
 [command.path_gate]

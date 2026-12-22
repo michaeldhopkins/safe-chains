@@ -8338,6 +8338,11 @@ Aliases: `nbconvert`
 - Allowed standalone flags: --dump, --evaluate, --help, --list, --summary, --unsorted, --variables, --version, -l, -u
 - Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, --list-submodules, -f
 
+**Examples:**
+
+- `just --list`
+- `just -f ./justfile --evaluate`
+
 ### `k6`
 <p class="cmd-url"><a href="https://grafana.com/docs/k6/latest/using-k6/k6-cli/">https://grafana.com/docs/k6/latest/using-k6/k6-cli/</a></p>
 
@@ -8950,6 +8955,11 @@ Aliases: `nbconvert`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/ldd.1.html">https://man7.org/linux/man-pages/man1/ldd.1.html</a></p>
 
 - Allowed standalone flags: --help, --version, -d, -r, -u, -v
+
+**Examples:**
+
+- `ldd ./app`
+- `ldd --version`
 
 ### `leaks`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/leaks.1.html">https://keith.github.io/xcode-man-pages/leaks.1.html</a></p>
@@ -11507,6 +11517,11 @@ Aliases: `god`
 - Allowed standalone flags: --help, --version, -?, -h, -v
 - Allowed valued flags: -load, -load-pass-plugin
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `opt -S a.bc`
+- `opt -load ./plugin.so a.bc`
 
 ### `optipng`
 <p class="cmd-url"><a href="https://optipng.sourceforge.net/">https://optipng.sourceforge.net/</a></p>
