@@ -183,10 +183,7 @@ pub fn in_session_scratchpad(path: &str) -> bool {
     let Some(id) = CURRENT.with(|c| c.borrow().session_id.clone()) else {
         return false;
     };
-    if id.len() < 8 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || !under_temp_root(path) {
-        return false;
-    }
-    path.split('/').any(|seg| seg == id)
+    under_temp_root(path) && temp_root::matches_session_component(&id, path)
 }
 
 thread_local! {
@@ -394,11 +391,79 @@ mod tests {
         let path = format!("/tmp/{SID}/x.sh");
         with_session(None, || {
             assert!(!in_session_scratchpad(&path), "no session id → no recognition");
+            assert!(!in_session_scratchpad(&format!("/tmp/claude-501/s/{}/scratchpad/x.sh", sha256_session_tag(SID))));
         });
         for weak in ["", "abc", "1234567", "..", "/", "a/b", "id with space", "x*y"] {
             with_session(Some(weak), || {
-                assert!(!in_session_scratchpad(&format!("/tmp/{weak}/x.sh")), "weak id {weak:?} must not anchor recognition",);
+                assert!(!in_session_scratchpad(&format!("/tmp/{weak}/x.sh")), "weak id {weak:?} must not anchor recognition");
+                assert!(
+                    !in_session_scratchpad(&format!("/tmp/claude-501/s/{}/scratchpad/x.sh", sha256_session_tag(weak))),
+                    "weak id {weak:?} must not anchor hashed scratchpad"
+                );
             });
+        }
+    }
+
+    fn sha256_session_tag(id: &str) -> String {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(id.as_bytes());
+        let prefix = [digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7]];
+        format!("{:012}", u64::from_be_bytes(prefix) % 1_000_000_000_000)
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn claude_v21355_hashed_scratchpad_is_recognized_and_unforgeable(
+            id in "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+            other_id in "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+            file in "[a-z]{1,8}\\.(sh|py|txt)",
+        ) {
+            proptest::prop_assume!(id != other_id);
+            let tag = sha256_session_tag(&id);
+            let other_tag = sha256_session_tag(&other_id);
+            proptest::prop_assume!(tag != other_tag);
+            let legacy = format!("/tmp/claude-501/-Users-u-proj/{id}/scratchpad/{file}");
+            let current = format!("/tmp/claude-501/s/{tag}/scratchpad/{file}");
+            {
+                let _g = enter(PathCtx { cwd: Some("/home/u/proj".into()), root: Some("/home/u/proj".into()), session_id: Some(id) });
+                proptest::prop_assert!(in_session_scratchpad(&legacy), "{}", legacy);
+                proptest::prop_assert!(in_session_scratchpad(&current), "{}", current);
+                if cfg!(target_os = "macos") {
+                    let private = format!("/private/tmp/claude-501/s/{tag}/scratchpad/{file}");
+                    proptest::prop_assert!(in_session_scratchpad(&private), "{}", private);
+                }
+                for bad in [
+                    format!("/tmp/claude-501/s/{other_tag}/scratchpad/{file}"),
+                    format!("/tmp/claude-501/s/{tag}-evil/scratchpad/{file}"),
+                    format!("/tmp/claude-501/s/evil-{tag}/scratchpad/{file}"),
+                    format!("/tmp/claude-501/s/{}/scratchpad/{file}", &tag[1..]),
+                    format!("/etc/s/{tag}/scratchpad/{file}"),
+                    format!("~/.ssh/{tag}/id_rsa"),
+                    format!("/home/u/s/{tag}/scratchpad/{file}"),
+                    format!("/TMP/claude-501/s/{tag}/scratchpad/{file}"),
+                ] {
+                    proptest::prop_assert!(!in_session_scratchpad(&bad), "must reject {bad}");
+                }
+                let escaped = place(&format!("/tmp/claude-501/s/{tag}/scratchpad/../../{file}"), None).into_judged();
+                proptest::prop_assert!(!in_session_scratchpad(&escaped), "escaped path must fail: {escaped}");
+                let cmd = format!("bash /tmp/claude-501/s/{tag}/scratchpad/{file}");
+                proptest::prop_assert!(crate::is_safe_command(&cmd), "scratchpad script must run: {cmd}");
+                let dot_git = format!("/tmp/claude-501/s/{tag}/scratchpad/.git/hooks/pre-commit");
+                proptest::prop_assert!(
+                    !crate::engine::resolve::write_target_verdict(&dot_git).is_allowed(),
+                    ".git inside scratchpad must stay write-frozen: {dot_git}"
+                );
+            }
+            {
+                let _g = enter(PathCtx {
+                    cwd: Some("/home/u/proj".into()),
+                    root: Some("/home/u/proj".into()),
+                    session_id: Some(other_id),
+                });
+                proptest::prop_assert!(!in_session_scratchpad(&current), "wrong session must reject {current}");
+                let wrong_cmd = format!("bash /tmp/claude-501/s/{tag}/scratchpad/{file}");
+                proptest::prop_assert!(!crate::is_safe_command(&wrong_cmd), "{}", wrong_cmd);
+            }
         }
     }
 

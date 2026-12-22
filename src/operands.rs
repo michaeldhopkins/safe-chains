@@ -1,5 +1,12 @@
 use crate::{cst, pathctx};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OperandKind {
+    Command,
+    Argument,
+    Redirect,
+}
+
 /// A word a command runs with, as the shell will see it at that point in the line: `text` is the
 /// spelling with any variable an earlier statement bound put in, and `resolved` the place it names
 /// from the directory the shell is in by then.
@@ -7,6 +14,7 @@ pub(crate) struct Operand {
     pub(crate) text: String,
     pub(crate) resolved: String,
     pub(crate) moved_by_cd: bool,
+    pub(crate) kind: OperandKind,
 }
 
 /// The words a command actually RUNS with, for explaining a denial.
@@ -27,17 +35,61 @@ pub(crate) fn operand_words(command: &str) -> Option<Vec<Operand>> {
     let _guard = cst::check::ClassifyGuard::enter(command.len())?;
     let entry_cwd = pathctx::cwd();
     let Some(script) = cst::parse(command) else {
-        return Some(
-            shell_words::split(command)
-                .ok()?
-                .into_iter()
-                .map(|w| local_operand(entry_cwd.as_deref(), w))
-                .collect(),
-        );
+        return fallback_operands(command, entry_cwd.as_deref());
     };
     let mut out = Vec::new();
     collect_script_words(&script, entry_cwd.as_deref(), &mut out);
     Some(out)
+}
+
+fn fallback_operands(command: &str, entry_cwd: Option<&str>) -> Option<Vec<Operand>> {
+    let words = shell_words::split(command).ok()?;
+    let mut out = Vec::with_capacity(words.len());
+    let mut after_redir = false;
+    let mut saw_command = false;
+    for word in words {
+        if let Some(tail) = strip_redir_prefix(&word) {
+            if tail.is_empty() {
+                after_redir = true;
+            } else {
+                out.push(local_operand(entry_cwd, tail.to_string(), OperandKind::Redirect));
+            }
+            continue;
+        }
+        if after_redir {
+            after_redir = false;
+            out.push(local_operand(entry_cwd, word, OperandKind::Redirect));
+            continue;
+        }
+        if !saw_command && is_env_assignment(&word) {
+            out.push(local_operand(entry_cwd, word, OperandKind::Argument));
+            continue;
+        }
+        let kind = if !saw_command {
+            saw_command = true;
+            OperandKind::Command
+        } else {
+            OperandKind::Argument
+        };
+        out.push(local_operand(entry_cwd, word, kind));
+    }
+    Some(out)
+}
+
+fn strip_redir_prefix(word: &str) -> Option<&str> {
+    let rest = word.strip_prefix(|c: char| c.is_ascii_digit()).unwrap_or(word);
+    ["&>>", "&>", ">>", ">|", ">&", "<>", "<<<", ">", "<"]
+        .into_iter()
+        .find_map(|op| rest.strip_prefix(op))
+}
+
+fn is_env_assignment(word: &str) -> bool {
+    let Some((name, _)) = word.split_once('=') else {
+        return false;
+    };
+    !name.is_empty()
+        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 /// A variable or a `cd` the walk could not pin stands for a stand-in, not a place, so it is left as
@@ -48,17 +100,17 @@ fn expanded_text(word: &str) -> String {
     if opaque(&expanded) && !opaque(word) { word.to_string() } else { expanded }
 }
 
-fn operand(entry_cwd: Option<&str>, pos: crate::engine::resolve::locus::WordPosition<'_>, word: String) -> Operand {
+fn operand(entry_cwd: Option<&str>, pos: crate::engine::resolve::locus::WordPosition<'_>, word: String, kind: OperandKind) -> Operand {
     let opaque = cst::check::is_opaque_value;
     let text = expanded_text(&word);
     let resolved = pathctx::place_at(pos, &text, None).into_judged();
     let resolved = if opaque(&resolved) && !opaque(&text) { text.clone() } else { resolved };
     let moved_by_cd = pathctx::cwd().as_deref() != entry_cwd;
-    Operand { text, resolved, moved_by_cd }
+    Operand { text, resolved, moved_by_cd, kind }
 }
 
-fn local_operand(entry_cwd: Option<&str>, word: String) -> Operand {
-    operand(entry_cwd, crate::engine::resolve::locus::WordPosition::Local, word)
+fn local_operand(entry_cwd: Option<&str>, word: String, kind: OperandKind) -> Operand {
+    operand(entry_cwd, crate::engine::resolve::locus::WordPosition::Local, word, kind)
 }
 
 fn collect_simple_words(words: &[cst::Word], entry_cwd: Option<&str>, out: &mut Vec<Operand>) {
@@ -80,9 +132,10 @@ fn collect_simple_words(words: &[cst::Word], entry_cwd: Option<&str>, out: &mut 
             Some(index) => WordPosition::CommandWord { verb, args: &cmd_texts, index },
             None => WordPosition::Local,
         };
+        let kind = if cmd_idx == Some(0) { OperandKind::Command } else { OperandKind::Argument };
         let skip = cmd_idx.is_some_and(|idx| idx > 0 && classify_word(word_pos, cmd_texts[idx]).skip_for_operands(cmd_texts[idx]));
         if !skip {
-            out.push(operand(entry_cwd, word_pos, raw_word));
+            out.push(operand(entry_cwd, word_pos, raw_word, kind));
         }
     }
 }
@@ -90,8 +143,12 @@ fn collect_simple_words(words: &[cst::Word], entry_cwd: Option<&str>, out: &mut 
 /// A word contributes its own expansions AND the words of any command substitution inside it: the
 /// inner command runs, so `notacommand $(cat /etc/shadow)` really does read the file, even though
 /// `expand()` renders the substitution as an opaque stand-in and hides the path.
-fn collect_word(word: &cst::Word, entry_cwd: Option<&str>, out: &mut Vec<Operand>) {
-    out.extend(word.expand().into_iter().map(|w| local_operand(entry_cwd, w)));
+fn collect_word(word: &cst::Word, entry_cwd: Option<&str>, kind: OperandKind, out: &mut Vec<Operand>) {
+    out.extend(word.expand().into_iter().map(|w| local_operand(entry_cwd, w, kind)));
+    collect_word_subs(word, entry_cwd, out);
+}
+
+fn collect_word_subs(word: &cst::Word, entry_cwd: Option<&str>, out: &mut Vec<Operand>) {
     for part in &word.0 {
         collect_part_subs(part, entry_cwd, out);
     }
@@ -104,10 +161,7 @@ fn collect_part_subs(part: &cst::WordPart, entry_cwd: Option<&str>, out: &mut Ve
     use cst::WordPart;
     match part {
         WordPart::CmdSub(script) | WordPart::ProcSub(script) => collect_script_words(script, entry_cwd, out),
-        WordPart::DQuote(inner) => collect_word(inner, entry_cwd, out),
-        // Arithmetic contributes no operand of its own — its value is a number — but a `$( )`
-        // inside it runs, and that command's words are operands the verdict layer classifies.
-        WordPart::Arith(inner) => collect_word(inner, entry_cwd, out),
+        WordPart::DQuote(inner) | WordPart::Arith(inner) => collect_word_subs(inner, entry_cwd, out),
         WordPart::Lit(_) | WordPart::Escape(_) | WordPart::SQuote(_) | WordPart::AnsiC(_) | WordPart::Backtick(_) => {}
     }
 }
@@ -132,16 +186,12 @@ fn collect_redir_words(redirs: &[cst::Redir], entry_cwd: Option<&str>, out: &mut
     for redir in redirs {
         match redir {
             Redir::Write { target, .. } | Redir::Read { target, .. } | Redir::ReadWrite { target, .. } | Redir::HereStr(target) => {
-                collect_word(target, entry_cwd, out)
+                collect_word(target, entry_cwd, OperandKind::Redirect, out)
             }
             // Only the body's SUBSTITUTIONS, never its literal text. Behind a bare delimiter a
             // `$(cat /etc/shadow)` in the body really runs, so it is a reach worth naming; the
             // prose around it is data and naming it would state a false reason for the denial.
-            Redir::HereDoc { body, .. } => {
-                for part in &body.0 {
-                    collect_part_subs(part, entry_cwd, out);
-                }
-            }
+            Redir::HereDoc { body, .. } => collect_word_subs(body, entry_cwd, out),
             Redir::DupFd { .. } => {}
         }
     }
@@ -149,9 +199,9 @@ fn collect_redir_words(redirs: &[cst::Redir], entry_cwd: Option<&str>, out: &mut
 
 fn collect_cmd_words(cmd: &cst::Cmd, entry_cwd: Option<&str>, out: &mut Vec<Operand>) {
     use cst::Cmd;
-    let words = |ws: &[cst::Word], out: &mut Vec<Operand>| {
+    let words = |ws: &[cst::Word], kind: OperandKind, out: &mut Vec<Operand>| {
         for w in ws {
-            collect_word(w, entry_cwd, out);
+            collect_word(w, entry_cwd, kind, out);
         }
     };
     match cmd {
@@ -164,7 +214,7 @@ fn collect_cmd_words(cmd: &cst::Cmd, entry_cwd: Option<&str>, out: &mut Vec<Oper
             collect_redir_words(redirs, entry_cwd, out);
         }
         Cmd::For { items, body, redirs, .. } => {
-            words(items, out);
+            words(items, OperandKind::Argument, out);
             collect_script_words(body, entry_cwd, out);
             collect_redir_words(redirs, entry_cwd, out);
         }
@@ -184,11 +234,11 @@ fn collect_cmd_words(cmd: &cst::Cmd, entry_cwd: Option<&str>, out: &mut Vec<Oper
             }
         }
         Cmd::DoubleBracket { words: ws, redirs } => {
-            words(ws, out);
+            words(ws, OperandKind::Argument, out);
             collect_redir_words(redirs, entry_cwd, out);
         }
         Cmd::Case { subject, arms, redirs } => {
-            collect_word(subject, entry_cwd, out);
+            collect_word(subject, entry_cwd, OperandKind::Argument, out);
             for arm in arms {
                 collect_script_words(&arm.body, entry_cwd, out);
             }

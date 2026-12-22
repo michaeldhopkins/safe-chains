@@ -1,6 +1,6 @@
 # The agent scratchpad as a trusted working area
 
-*Status: implemented (Claude Code), 2026-07-24. Extends the executor-origin band of
+*Status: implemented (Claude Code), updated 2026-12-22 for Claude Code 2.1.355. Extends the executor-origin band of
 `docs/design/behavioral-taxonomy-execution-origin.md`.*
 
 ## 1. The problem
@@ -37,30 +37,39 @@ Researched against Claude Code (2026-07):
   `CLAUDE_SCRATCHPAD_DIR` (anthropics/claude-code#45745) is marked *not planned*. The observed path
   (`/private/tmp/claude-<uid>/<project-slug>/<session-id>/scratchpad`) is internal and undocumented.
 
-So the harness will not hand us the directory. But it does hand us the **session id**.
+### Claude Code 2.1.355 update (2026-12-22)
 
-## 3. The mechanism: anchor on the session id, not the layout
+Claude Code 2.1.355 shortened the scratchpad directory to:
 
-> A path **under a temp root** that contains the **session id as a whole path component** is this
-> session's scratchpad, and earns `sandbox-scope`.
+`/private/tmp/claude-<uid>/s/<12 digits>/scratchpad`
+
+The legacy `<project-slug>/<session-id>/scratchpad` layout also still exists in older sessions.
+Checks on 2.1.355:
+
+- Live hook envelopes captured from `SessionStart` and `PreToolUse` under `claude -p --model claude-haiku-5-5` (both default and with `enableArtifact: true`) omit `scratchpad_dir` and do not create a scratchpad directory; Claude Code's docs note `scratchpad_dir` is included only when the session has an active scratchpad.
+- No hook environment variable exposes `<12 digits>` or the scratchpad path (`CLAUDE_CODE_CHILD_NOTES_DIR` still uses the `<project-slug>/<session-id>/started` layout).
+- Binary and multi-session inspection across 3 distinct interactive sessions shows `<12 digits>` is a deterministic function of `session_id`:
+  `u64::from_be_bytes(Sha256::digest(session_id.as_bytes())[..8]) % 1_000_000_000_000`, zero-padded to 12 decimal digits.
+
+So the harness will not hand us the directory in `-p` or env vars, and `session_id` remains the single unforgeable anchor.
+
+## 3. The mechanism: anchor on the session id (literal or derived tag), not the layout
+
+> A path **under a temp root** that contains either the **session id** or its **12-digit session tag** (`%012` of SHA-256 first 8 big-endian bytes mod 10^12) as a whole path component is this session's scratchpad, and earns `sandbox-scope`.
 
 Both halves are load-bearing:
 
-- **The session id, as a component.** It arrives in the harness's own envelope, never from the
-  agent's shell, so it is **unforgeable**: nobody can pre-plant `/tmp/<session-id>/evil.sh` because
-  the id does not exist until the session does. Matching a whole *component* (not a substring) closes
-  the prefix/suffix dodge (`/tmp/<id>-evil/`). Contrast a layout pattern like "anything under
-  `/tmp/claude-*`", which anyone can create.
-- **The temp-root requirement.** Keeps the id from blessing a path outside the scratch area on a
-  harness that happens to embed the session id elsewhere (a log under `$HOME`, say).
+- **The session id or its 12-digit SHA-256 tag, as a component.** `session_id` arrives in the harness's own envelope, never from the agent's shell, and the 12-digit decimal tag preserves a 1-in-10^12 unpredictability window before a session starts. Nobody can pre-plant `/tmp/claude-<uid>/s/<12 digits>/evil.sh` because the session UUID is unknown until the session begins. Matching a whole *component* (not a substring) closes the prefix/suffix and truncation dodges (`/tmp/<tag>-evil/`, `/tmp/evil-<tag>/`, 11-digit substrings). Contrast a layout pattern like "anything under `/tmp/claude-*`" or checking directory mode `0700` owned by the current uid, both of which any process or agent on the Mac can create.
+- **The temp-root requirement.** Keeps the id or tag from blessing a path outside the scratch area.
 
-Anchoring on the id rather than the layout also makes it **durable**: it survives the harness
-reorganizing the parts *around* the id — the uid suffix, the slug, `/tmp` vs `/private/tmp`, the
-trailing directory name — all of which are undocumented internals.
+Anchoring on the token rather than the layout keeps both the legacy `<slug>/<session-id>/scratchpad` layout and 2.1.355's `s/<12 digits>/scratchpad` layout working across changes to the surrounding segments (`/tmp` vs `/private/tmp`, `<uid>`, trailing folder names).
 
-**It fails closed in every degenerate case.** No session id, a too-short/odd id, a different
-session's id, or a path without the id → no recognition, and the path keeps its ordinary
-classification. A harness that supplies nothing is exactly as restricted as before, never worse.
+### Threat model and default when unsure
+
+- **Inputs and writers:** `HookInput.session_id` (and CLI `--session-id`) come from the harness JSON envelope (trusted; absent yields `None`). Command path operands come from the evaluated command (untrusted/model-written). Symlinks under `/tmp` or worktrees may be writable or pre-existing and are resolved by `pathctx::place` / `regions::classify_region`, taking the worse role of physical and spelled paths.
+- **Rejection of weak inputs:** When `session_id` is absent, shorter than 8 characters, or contains characters outside ASCII `[A-Za-z0-9_-]`, `in_session_scratchpad` returns `false` *before* computing the SHA-256 tag so weak inputs can never anchor recognition.
+- **In-scratchpad metadata protection:** `regions::metadata::frozen_metadata_wins` runs after `scratchpad_role`, so `.git`, `.jj`, `.hg`, `.sl`, and `.envrc` inside a recognized scratchpad remain write-frozen and non-executable.
+- **Default when unsure:** `false` — any unrecognized or degenerate case keeps ordinary `temp` classification (read/write allowed, execute denied).
 
 ## 4. Why `sandbox-scope` specifically
 
@@ -79,8 +88,9 @@ loosened, no rung invented — an existing rung got its first occupant.
   parses `conversationId` only when it is a canonical UUID (8-4-4-4-12 hex). Any other string is
   well typed and grants nothing. Antigravity's temp-folder layout is not confirmed. Every other
   target passes `None` until its scratchpad layout is researched (§7).
-- `PathCtx.session_id` + `pathctx::in_session_scratchpad()` — the recognition rule. Carried through
-  `enter_cwd` so an intra-line `cd` cannot drop recognition mid-chain.
+- `PathCtx.session_id` + `pathctx::in_session_scratchpad()` (with `claude_session_tag()`) —
+  the recognition rule, matching either the raw `session_id` component or its 12-digit SHA-256
+  session tag. Carried through `enter_cwd` so an intra-line `cd` cannot drop recognition mid-chain.
 - `regions::scratchpad_role()` — runs before the region table so the scratchpad is not first
   captured by the generic `/tmp` node; returns `sandbox-scope` for both faces.
 - `--session-id` CLI flag — lets the whole path be exercised without a live harness.
@@ -88,7 +98,10 @@ loosened, no rung invented — an existing rung got its first occupant.
 Guards (`src/pathctx.rs`): `only_this_sessions_scratchpad_is_recognized` enumerates the spoofing
 class (another session's id, substring/prefix/suffix dodges, right-id-wrong-root, anonymous temp) and
 the legitimate spellings; `a_missing_or_unusable_session_id_recognizes_nothing` covers the
-fail-closed cases. Both were verified red→green by weakening each of the two conditions in turn.
+fail-closed cases (both raw id and derived hashed tag); `claude_v21355_hashed_scratchpad_is_recognized_and_unforgeable`
+covers random UUIDv4 pairs, both scratchpad layouts, `.git` metadata freeze inside the scratchpad,
+and `bash` execution verdict under the 2.1.355 layout. `tests/redirect_overreach_and_scratchpad.rs`
+verifies both layouts through the compiled binary and `hook claude`.
 
 ## 6. The nudge
 

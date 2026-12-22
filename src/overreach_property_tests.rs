@@ -158,7 +158,6 @@ fn a_cat_under_var_folders_is_not_explained_as_a_foreign_temp() {
     assert!(!crate::is_safe_command(&format!("bash {path}")));
     assert!(!crate::is_safe_command(&format!("rm {path}")));
 }
-
 #[test]
 fn urls_file_schemes_and_scp_host_paths_follow_main_semantics() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -215,4 +214,81 @@ fn urls_file_schemes_and_scp_host_paths_follow_main_semantics() {
     assert_eq!(workspace_overreach("scp ./local host:/tmp"), None);
     assert_eq!(workspace_overreach("rsync -a ./ user@evil.com:/tmp"), None);
     assert_eq!(workspace_overreach("tar -cf host:/tmp/a.tar ./src"), None);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(128))]
+
+    #[test]
+    fn redirect_targets_never_report_foreign_temp(
+        root in proptest::sample::select(host_scratch_roots()),
+        dir in "[a-z]{1,8}",
+        file in "[a-z]{1,8}\\.(out|log|txt)",
+        redir in proptest::sample::select(vec![">", ">>", "2>", "1>", "&>", "&>>", ">|", "<", "<>", "<<<"]),
+        cmd in proptest::sample::select(vec![
+            "notacommand",
+            "~/scripts/task/run.sh --label x",
+            "WRITE=1 ~/scripts/task/run.sh --label x",
+            "env WRITE=1 notacommand",
+            "timeout 10 notacommand",
+        ]),
+    ) {
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
+        let target = format!("{root}/{dir}/{file}");
+        let line = format!("{cmd} {redir} {target} 2>&1");
+        let reach = workspace_overreach(&line);
+        prop_assert_eq!(reach, None, "redirect target reported as reach in `{}`", line);
+    }
+
+    #[test]
+    fn executing_a_temp_script_written_earlier_in_the_line_still_reports_foreign_temp(
+        root in proptest::sample::select(host_scratch_roots()),
+        dir in "[a-z]{1,8}",
+        file in "[a-z]{1,8}\\.sh",
+        writer in proptest::sample::select(vec!["echo hi", "notacommand", "env FOO=1 notacommand", "timeout 10 notacommand"]),
+        runner in proptest::sample::select(vec!["bash", "sh", "env bash", "timeout 5 bash"]),
+    ) {
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
+        let path = format!("{root}/{dir}/{file}");
+        let line = format!("{writer} > {path}; {runner} {path}");
+        prop_assert_eq!(workspace_overreach(&line), Some((path, ReachReason::ForeignTemp)), "{}", line);
+        prop_assert!(!crate::is_safe_command(&line), "{}", line);
+    }
+}
+
+#[test]
+fn heredoc_procsub_and_command_position_overreach_match_actual_effects() {
+    let _g = crate::pathctx::enter(PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None));
+    assert_eq!(workspace_overreach("notacommand >& /tmp/out.txt"), None);
+    assert_eq!(workspace_overreach("notacommand > \"/tmp/out.txt\""), None);
+    assert_eq!(workspace_overreach("notacommand > '/tmp/out.txt'"), None);
+    assert_eq!(workspace_overreach("notacommand 2>/tmp/out.txt"), None);
+    assert_eq!(workspace_overreach("notacommand>/tmp/out.txt"), None);
+    assert_eq!(workspace_overreach("notacommand > /tmp/out.txt ||| ("), None);
+    assert_eq!(workspace_overreach("notacommand 2>/tmp/out.txt ||| ("), None);
+    assert!(matches!(workspace_overreach("notacommand >/etc/shadow ||| ("), Some((_, ReachReason::Credential))));
+    assert_eq!(workspace_overreach("notacommand <(echo hi) > /tmp/out.txt"), None);
+    assert_eq!(workspace_overreach("notacommand >(cat > /tmp/out.txt)"), None);
+    assert_eq!(workspace_overreach("notacommand > >(cat > /tmp/out.txt)"), None);
+    assert_eq!(workspace_overreach("notacommand <<'EOF'\n/tmp/data.txt\nEOF"), None);
+    assert_eq!(workspace_overreach("notacommand <<EOF\nhello /tmp/data.txt\nEOF"), None);
+    assert_eq!(
+        workspace_overreach("notacommand <<EOF\n$(bash /tmp/evil.sh)\nEOF"),
+        Some(("/tmp/evil.sh".into(), ReachReason::ForeignTemp))
+    );
+    assert_eq!(workspace_overreach("notacommand <(bash /tmp/evil.sh)"), Some(("/tmp/evil.sh".into(), ReachReason::ForeignTemp)));
+    assert_eq!(workspace_overreach("notacommand >(bash /tmp/evil.sh)"), Some(("/tmp/evil.sh".into(), ReachReason::ForeignTemp)));
+    assert_eq!(workspace_overreach("WRITE=1 ~/scripts/task/run.sh --label x > /tmp/x.out 2>&1"), None);
+    assert_eq!(workspace_overreach("/opt/custom/bin/mytool --help > /tmp/x.out"), None);
+    assert_eq!(workspace_overreach("/tmp/evil.sh > /tmp/x.out"), Some(("/tmp/evil.sh".into(), ReachReason::ForeignTemp)));
+    assert!(matches!(workspace_overreach("notacommand > /etc/shadow"), Some((_, ReachReason::Credential))));
+    assert!(matches!(workspace_overreach("notacommand < /etc/shadow"), Some((_, ReachReason::Credential))));
 }

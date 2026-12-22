@@ -70,6 +70,21 @@ pub(crate) fn macos_user_temporary(path: &str) -> bool {
     user_temporary(path, "/var/folders/") || user_temporary(path, "/private/var/folders/")
 }
 
+pub(super) fn matches_session_component(id: &str, path: &str) -> bool {
+    if id.len() < 8 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return false;
+    }
+    let tag = claude_session_tag(id);
+    path.split('/').any(|seg| seg == id || seg == tag)
+}
+
+fn claude_session_tag(id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(id.as_bytes());
+    let prefix = [digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7]];
+    format!("{:012}", u64::from_be_bytes(prefix) % 1_000_000_000_000)
+}
+
 fn user_temporary(path: &str, prefix: &str) -> bool {
     let Some(rest) = path.strip_prefix(prefix) else {
         return false;

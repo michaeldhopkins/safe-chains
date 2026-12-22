@@ -385,20 +385,21 @@ pub(crate) fn workspace_reaches(command: &str) -> impl Iterator<Item = (String, 
     let snapshot = reach::repository_snapshot(command);
     let mut operands = operands::operand_words(command).unwrap_or_default();
     if let Some(dir) = cd_dir {
-        operands.push(operands::Operand { text: dir.clone(), resolved: dir, moved_by_cd: true });
+        operands.push(operands::Operand { text: dir.clone(), resolved: dir, moved_by_cd: true, kind: operands::OperandKind::Argument });
     }
     let folder = reach::repository_folder(command);
     snapshot
         .into_iter()
         .chain(folder)
-        .chain(operands.into_iter().filter_map(|operands::Operand { text, resolved, moved_by_cd }| {
+        .chain(operands.into_iter().filter_map(|operands::Operand { text, resolved, moved_by_cd, kind }| {
             if !policy::looks_like_path(&text) {
                 return None;
             }
             let t = if moved_by_cd && !text.starts_with(['/', '~']) { resolved.clone() } else { text };
             // Only a path the region table admits as scratch is a foreign temp. The scratchpad is
             // admitted on its own. Every other path keeps the reason the check below already gives.
-            let scratch = engine::resolve::locus::read_locus(&resolved) == engine::facet::LocalLocus::Temp
+            let scratch = kind != operands::OperandKind::Redirect
+                && engine::resolve::locus::read_locus(&resolved) == engine::facet::LocalLocus::Temp
                 && engine::resolve::locus::write_locus(&resolved) == engine::facet::LocalLocus::Temp;
             if scratch && !pathctx::in_session_scratchpad(&resolved) {
                 return Some((t, ReachReason::ForeignTemp));
@@ -414,7 +415,11 @@ pub(crate) fn workspace_reaches(command: &str) -> impl Iterator<Item = (String, 
             if !outside {
                 return None;
             }
-            Some((t, reach::classify(&resolved)))
+            let reason = reach::classify(&resolved);
+            if kind == operands::OperandKind::Command && reason == ReachReason::OutsideWorkspace {
+                return None;
+            }
+            Some((t, reason))
         }))
 }
 
