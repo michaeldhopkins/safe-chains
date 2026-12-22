@@ -34,6 +34,15 @@ struct World {
 
 fn world() -> World {
     let base = hooks::canonical_tempdir();
+    world_in(base)
+}
+
+fn plain_world() -> World {
+    let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    world_in(base)
+}
+
+fn world_in(base: tempfile::TempDir) -> World {
     let home = base.path().join("home");
     let project = home.join("projects/proj");
     let sub = project.join("sub");
@@ -1107,20 +1116,22 @@ fn a_usable_root_does_not_open_the_temp_folder() {
     }
 }
 
-/// `..` after a link climbs from where the link leads. This root spells the project and opens the
-/// home folder, which is no project, so nothing is trusted because of it.
+/// `..` after a link climbs from where the link leads. None of these roots open the folder they
+/// spell, so nothing is trusted because of them.
 #[test]
 fn a_root_that_climbs_out_through_a_link_is_not_the_folder_it_spells() {
-    let world = world();
+    let world = plain_world();
     let project = world.home.join("projects/app");
     fs::create_dir_all(&project).expect("project");
     fs::create_dir_all(world.home.join("foo")).expect("folder in home");
     std::os::unix::fs::symlink(world.home.join("foo"), project.join("to-foo")).expect("link");
     fs::create_dir_all(world.home.join("projects/other/sub")).expect("another project");
     std::os::unix::fs::symlink(world.home.join("projects/other/sub"), project.join("to-other")).expect("link");
+    fs::create_dir_all(project.join("sub/deep")).expect("deeper subdir in same project");
+    std::os::unix::fs::symlink(project.join("sub/deep"), project.join("to-deep")).expect("link");
     let spelled = project.to_str().expect("utf8");
     let mut failed = Vec::new();
-    for link in ["to-foo", "to-other"] {
+    for link in ["to-foo", "to-other", "to-deep"] {
         let root = format!("{spelled}/{link}/..");
         for command in ["touch x", "bash x.sh", "cargo build"] {
             let mut without_cwd: serde_json::Value =
@@ -1140,6 +1151,33 @@ fn a_root_that_climbs_out_through_a_link_is_not_the_folder_it_spells() {
         }
     }
     assert!(failed.is_empty(), "the root was read as the folder it spells:\n{}", failed.join("\n"));
+}
+
+/// Ordinary links to a project, trailing slashes, and `.` components keep today's
+/// `auto_approve` answer.
+#[test]
+fn ordinary_link_trailing_slash_and_dot_roots_keep_auto_approve() {
+    let world = plain_world();
+    let project = world.home.join("projects/app");
+    fs::create_dir_all(&project).expect("project");
+    std::os::unix::fs::symlink(&project, world.home.join("projects/link-to-app")).expect("link to project");
+    let spelled = project.to_str().expect("utf8");
+    let link_root = world.home.join("projects/link-to-app").to_str().expect("utf8").to_string();
+    let trailing_slash = format!("{spelled}/");
+    let trailing_dot = format!("{spelled}/.");
+    let mut failed = Vec::new();
+    for (label, root) in
+        [("ordinary link", link_root.as_str()), ("trailing slash", trailing_slash.as_str()), ("trailing dot", trailing_dot.as_str())]
+    {
+        for (cwd_label, cwd) in [("cwd spelled", spelled), ("cwd root", root)] {
+            let payload = workspace_payload("touch x", cwd, Some(root));
+            let (got, reason) = decision_reason(&world.outside, &world.home, &payload);
+            if got != "auto_approve" {
+                failed.push(format!("{label}, {cwd_label}: {got} ({reason})"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "expected auto_approve:\n{}", failed.join("\n"));
 }
 
 /// The harness reports the project and the call names a relative folder outside it. The command

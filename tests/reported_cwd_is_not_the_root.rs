@@ -473,3 +473,126 @@ fn a_dropped_project_dir_does_not_adopt_a_workspace_cwd() {
     }
     assert!(approved.is_empty(), "a dropped CLAUDE_PROJECT_DIR adopted the workspace cwd:\n{}", approved.join("\n"));
 }
+
+fn run_root_harness(
+    harness: &str,
+    home: &std::path::Path,
+    process_dir: &std::path::Path,
+    root: &str,
+    cwd: Option<&str>,
+    command: &str,
+    explicit_root: bool,
+) -> String {
+    let mut payload = match harness {
+        "antigravity" => {
+            serde_json::json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command } }, "workspacePaths": [root] })
+        }
+        "cursor" => serde_json::json!({ "hook_event_name": "beforeShellExecution", "command": command, "workspace_roots": [root] }),
+        "grok" => serde_json::json!({ "toolName": "run_terminal_command", "toolInput": { "command": command }, "workspaceRoot": root }),
+        "grok-env" => serde_json::json!({ "toolName": "run_terminal_command", "toolInput": { "command": command } }),
+        "gemini" | "qwen" => serde_json::json!({ "tool_name": "run_shell_command", "tool_input": { "command": command } }),
+        "droid" => serde_json::json!({ "tool_name": "Execute", "tool_input": { "command": command } }),
+        "codex" => serde_json::json!({ "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": { "command": command } }),
+        _ => serde_json::json!({ "tool_name": "Bash", "tool_input": { "command": command } }),
+    };
+    if let Some(cwd) = cwd {
+        payload["cwd"] = serde_json::json!(cwd);
+    }
+    let target = if harness == "grok-env" { "grok" } else { harness };
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+    cmd.args(["hook", target]);
+    if explicit_root {
+        cmd.args(["--root", root]);
+    }
+    cmd.current_dir(process_dir).env_clear().env("HOME", home).env("PATH", "/usr/bin:/bin");
+    match harness {
+        "claude" => {
+            cmd.env("CLAUDE_PROJECT_DIR", root);
+        }
+        "gemini" => {
+            cmd.env("GEMINI_PROJECT_DIR", root);
+        }
+        "grok-env" => {
+            cmd.env("GROK_WORKSPACE_ROOT", root);
+        }
+        "qwen" => {
+            cmd.env("QWEN_PROJECT_DIR", root);
+        }
+        "droid" => {
+            cmd.env("FACTORY_PROJECT_DIR", root);
+        }
+        _ => {}
+    }
+    let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("spawn");
+    child.stdin.take().expect("stdin").write_all(payload.to_string().as_bytes()).expect("write");
+    String::from_utf8(child.wait_with_output().expect("wait").stdout).expect("utf-8")
+}
+
+/// Every harness that names a workspace root refuses a root whose opened folder differs from its
+/// spelled one, while keeping ordinary links, trailing slashes, and `.` approved.
+#[test]
+fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() {
+    let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    let home = base.path().join("home");
+    let projects = home.join("projects");
+    let app = projects.join("app");
+    let other = projects.join("other/sub");
+    let deep = app.join("sub/deep");
+    for dir in [&app, &other, &deep] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    let ordinary = projects.join("link-to-app");
+    std::os::unix::fs::symlink(&app, &ordinary).expect("ordinary link");
+    std::os::unix::fs::symlink(&other, app.join("to-other")).expect("link to other");
+    std::os::unix::fs::symlink(&deep, app.join("to-deep")).expect("link to deep");
+    std::os::unix::fs::symlink(app.join("sub"), app.join("to-sub")).expect("link to sub");
+
+    let app_s = app.to_str().expect("utf8");
+    let ordinary_s = ordinary.to_str().expect("utf8");
+    let climbed = [format!("{app_s}/to-other/.."), format!("{app_s}/to-deep/..")];
+    let kept = [ordinary_s.to_string(), format!("{app_s}/"), format!("{app_s}/.")];
+    let kept_explicit = [ordinary_s.to_string(), format!("{app_s}/"), format!("{app_s}/."), format!("{app_s}/to-sub/..")];
+    let harnesses = ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid"];
+    for target in safe_chains::targets::registry() {
+        if target.hook_format().is_some() {
+            let name = target.name();
+            assert!(harnesses.contains(&name) || matches!(name, "codex" | "copilot"), "root-naming harness `{name}` missing from table");
+        }
+    }
+
+    let mut failures = Vec::new();
+    for harness in harnesses {
+        for root in &climbed {
+            for cwd in [Some(root.as_str()), Some(app_s), None] {
+                for command in ["touch x", "bash x.sh", "cargo build"] {
+                    let out = run_root_harness(harness, &home, &home, root, cwd, command, false);
+                    if is_granted(&out) {
+                        failures.push(format!("{harness} root={root} cwd={cwd:?} `{command}`: {out}"));
+                    }
+                }
+            }
+        }
+        for root in &kept {
+            let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", false);
+            if !is_granted(&out) {
+                failures.push(format!("{harness} valid root={root} refused `touch x`: {out}"));
+            }
+        }
+    }
+
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex"] {
+        for root in &climbed {
+            let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", true);
+            if is_granted(&out) {
+                failures.push(format!("{harness} --root={root} approved `touch x`: {out}"));
+            }
+        }
+        for root in &kept_explicit {
+            let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", true);
+            if !is_granted(&out) {
+                failures.push(format!("{harness} --root={root} refused `touch x`: {out}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "root link check failures:\n{}", failures.join("\n"));
+}

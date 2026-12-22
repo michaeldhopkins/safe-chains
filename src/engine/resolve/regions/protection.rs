@@ -141,6 +141,10 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> bool {
     if phys == crate::pathctx::UNRESOLVED_CWD {
         return false;
     }
+    let lex_phys = crate::pathctx::physical_directory(&lex);
+    if lex_phys == crate::pathctx::UNRESOLVED_CWD || comparable(&lex_phys) != comparable(&phys) {
+        return false;
+    }
     let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
     let phys_home = home.as_deref().map(crate::pathctx::physical_directory);
     let clean = |p: &str, h: Option<&str>| {
@@ -438,6 +442,160 @@ mod tests {
         assert!(protection_covers("/srv/app/.ssh/id_rsa"));
         assert!(with_os("macos", || protection_covers("/srv/app/.SSH/id_rsa")), "one file on a case-insensitive volume");
         assert!(!with_os("linux", || protection_covers("/srv/app/.SSH/id_rsa")), "a different directory on Linux");
+    }
+
+    fn plain_tempdir() -> tempfile::TempDir {
+        tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir")
+    }
+
+    #[test]
+    fn a_root_whose_opened_folder_differs_from_its_spelled_one_is_not_a_workspace_root() {
+        let base = plain_tempdir();
+        let root_dir = base.path().join("work");
+        let app = root_dir.join("app");
+        let other = root_dir.join("other/sub");
+        let deep = app.join("sub/deep");
+        let outside = base.path().join("elsewhere/sub");
+        for dir in [&app, &other, &deep, &outside] {
+            std::fs::create_dir_all(dir).expect("mkdir");
+        }
+        std::os::unix::fs::symlink(&app, root_dir.join("link-to-app")).expect("ordinary link");
+        std::os::unix::fs::symlink(&other, app.join("to-other")).expect("link to other");
+        std::os::unix::fs::symlink(&deep, app.join("to-deep")).expect("link to deep");
+        std::os::unix::fs::symlink(app.join("sub"), app.join("to-sub")).expect("link to child");
+        std::os::unix::fs::symlink(&outside, app.join("to-outside")).expect("link outside");
+
+        let grant_root = root_dir.to_str().expect("utf8");
+        let app_s = app.to_str().expect("utf8");
+        let link_s = root_dir.join("link-to-app").to_str().expect("utf8").to_string();
+        let climbed_cases = [
+            format!("{app_s}/to-other/.."),
+            format!("{app_s}/to-other/../"),
+            format!("{app_s}/to-other/../."),
+            format!("{app_s}/to-deep/.."),
+            format!("{app_s}/to-outside/.."),
+        ];
+        let kept_granted = [
+            app_s.to_string(),
+            format!("{app_s}/"),
+            link_s.clone(),
+            format!("{link_s}/"),
+            format!("{link_s}/."),
+            format!("{link_s}/sub/.."),
+        ];
+        let kept_explicit = [
+            app_s.to_string(),
+            format!("{app_s}/"),
+            format!("{app_s}/."),
+            format!("{app_s}/sub/.."),
+            format!("{app_s}/to-sub/.."),
+            link_s.clone(),
+            format!("{link_s}/"),
+            format!("{link_s}/."),
+            format!("{link_s}/sub/.."),
+        ];
+
+        super::super::with_grants(&[(grant_root, true, true)], || {
+            for os in ["linux", "macos"] {
+                with_os(os, || {
+                    for bad in &climbed_cases {
+                        assert!(!is_workspace_root(bad), "{os}: climbing root accepted: {bad}");
+                        assert!(!is_explicit_workspace_root(bad), "{os}: explicit climbing root accepted: {bad}");
+                    }
+                    for good in &kept_granted {
+                        assert!(is_workspace_root(good), "{os}: valid root refused: {good}");
+                    }
+                    for good in &kept_explicit {
+                        assert!(is_explicit_workspace_root(good), "{os}: explicit valid root refused: {good}");
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn macos_tmp_and_var_roots_keep_their_answers() {
+        let tmp_sub = tempfile::tempdir_in("/tmp").expect("tmp sub");
+        let tmp_s = tmp_sub.path().to_str().expect("utf8");
+        let tmp_link = tmp_sub.path().join("link-in");
+        let tmp_target = tmp_sub.path().join("real");
+        std::fs::create_dir_all(tmp_target.join("sub")).expect("mkdir");
+        std::os::unix::fs::symlink(&tmp_target, &tmp_link).expect("symlink");
+        std::os::unix::fs::symlink(tmp_target.join("sub"), tmp_target.join("to-sub")).expect("symlink sub");
+        let link_s = tmp_link.to_str().expect("utf8");
+        let target_s = tmp_target.to_str().expect("utf8");
+
+        with_os("macos", || {
+            for path in ["/tmp", "/tmp/", "/tmp/.", "/var", "/var/", "/var/."] {
+                assert!(is_explicit_workspace_root(path), "explicit macos path refused: {path}");
+            }
+            let to_sub = format!("{target_s}/to-sub/..");
+            for path in [tmp_s, &format!("{tmp_s}/"), &format!("{tmp_s}/."), link_s, &format!("{link_s}/"), &format!("{link_s}/."), &to_sub]
+            {
+                assert!(is_explicit_workspace_root(path), "explicit tmp path refused: {path}");
+            }
+            super::super::with_grants(&[(tmp_s, true, true)], || {
+                for path in [link_s, &format!("{link_s}/"), &format!("{link_s}/."), &format!("{link_s}/sub/..")] {
+                    assert!(is_workspace_root(path), "granted tmp path refused: {path}");
+                }
+            });
+            if std::path::Path::new("/private/tmp").is_dir() {
+                let priv_target = format!("/private{target_s}");
+                assert!(is_explicit_workspace_root(&format!("{priv_target}/to-sub/..")));
+                super::super::with_grants(&[(tmp_s, true, true)], || {
+                    assert!(is_workspace_root(&format!("{priv_target}/to-sub/..")));
+                });
+            }
+        });
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config::with_cases(24))]
+        #[test]
+        fn a_climbing_link_root_is_always_refused_while_an_ordinary_link_keeps_access(
+            a in "[a-z]{2,7}",
+            b in "[a-z]{2,7}",
+            c in "[a-z]{2,7}",
+        ) {
+            proptest::prop_assume!(a != b && b != c && a != c);
+            let base = plain_tempdir();
+            let scope = base.path().join(&a);
+            let proj = scope.join(&b);
+            let other = scope.join(&c).join("sub");
+            let deep = proj.join("inner/deep");
+            for dir in [&proj, &other, &deep] {
+                std::fs::create_dir_all(dir).expect("mkdir");
+            }
+            let ordinary = scope.join("ordinary-link");
+            std::os::unix::fs::symlink(&proj, &ordinary).expect("ordinary");
+            std::os::unix::fs::symlink(&other, proj.join("climb-other")).expect("climb other");
+            std::os::unix::fs::symlink(&deep, proj.join("climb-deep")).expect("climb deep");
+
+            let grant_root = scope.to_str().expect("utf8");
+            let ordinary_s = ordinary.to_str().expect("utf8");
+            let proj_s = proj.to_str().expect("utf8");
+            super::super::with_grants(&[(grant_root, true, true)], || {
+                for os in ["linux", "macos"] {
+                    with_os(os, || {
+                        for good in [
+                            proj_s.to_string(),
+                            format!("{proj_s}/"),
+                            format!("{proj_s}/."),
+                            ordinary_s.to_string(),
+                            format!("{ordinary_s}/"),
+                            format!("{ordinary_s}/."),
+                        ] {
+                            assert!(is_workspace_root(&good), "{os}: {good}");
+                            assert!(is_explicit_workspace_root(&good), "{os}: {good}");
+                        }
+                        for bad in [format!("{proj_s}/climb-other/.."), format!("{proj_s}/climb-deep/..")] {
+                            assert!(!is_workspace_root(&bad), "{os}: {bad}");
+                            assert!(!is_explicit_workspace_root(&bad), "{os}: {bad}");
+                        }
+                    });
+                }
+            });
+        }
     }
 }
 
