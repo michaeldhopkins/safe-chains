@@ -1,7 +1,7 @@
 //! Antigravity CLI (`agy`) — Google's successor to the retired Gemini CLI. Hooks are configured
 //! via a `hooks.json` in the customization root (`~/.gemini/config/` globally, `.agents/` per
 //! project). The `run_command` PreToolUse hook decision set is `allow` / `auto_approve` / `deny` /
-//! `ask` / `force_ask` / `deny_unless_prior_grant`. Verified LIVE against v1.6.0 CLI on 2026-12-18
+//! `ask` / `force_ask` / `deny_unless_prior_grant`. Verified LIVE against v1.6.2 CLI on 2026-12-22
 //! (see HARNESS-BEHAVIORS.md):
 //!   - `auto_approve` → grants the command when default policy would prompt (including
 //!     `BypassSandbox: true`), while honoring explicit user `deny`/`ask` rules, `strict`, admin

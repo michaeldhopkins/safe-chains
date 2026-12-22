@@ -438,7 +438,9 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     an object, a missing or wrong-typed `toolCall`, `name`, or `CommandLine`, and a wrong-typed
     `cwd`, `args.Cwd`, `workspacePaths` (or any entry), or `conversationId`. A JSON object whose
     `toolCall.name` is a string naming a tool other than `run_command` is silent, as in 0.246.2.
-    A present field that is well typed is judged as before. An absent `cwd`,
+    A present field that is well typed is judged as in 0.246.2, except that a
+    relative, `~`, or blank `args.Cwd`, and a top-level `cwd` outside the named root, no longer make
+    their folder the project. An absent `cwd`,
     `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning: unknown folder, no
     override, no project root, no session.
   - A JSON `null` is a present value of the wrong type, not an omitted key. A string
@@ -489,8 +491,9 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
   in `targets::hook_dirs`. The first `workspacePaths` entry is the project root and the place the
   project `.safe-chains.toml` walk starts. When several folders are named, only that first file
   counts. When none is named, no project file is read. Top-level `cwd` is the agent's working
-  directory, model-declared,
-  and judged by the same stricter rule as the other hooks. An absolute `toolCall.args.Cwd`, when
+  directory, model-declared, and judged by the same stricter rule as the other hooks when a root is
+  named. With no root named, a `cwd` under an accepted project folder is still taken as the project,
+  as in 0.246.2. An absolute `toolCall.args.Cwd`, when
   the envelope still has one, overrides that working directory and does not become the project
   root or the project-file start. v1.6.0 `run_command` envelopes do not send `Cwd`. With neither
   directory, the folder is unknown. `conversationId` is the session id only when it is a canonical
@@ -518,7 +521,7 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     unsandboxed `request-review`; gated `sh -c 'echo PROBE_GATED'` prompted (`force_ask`) even
     with `permissions.allow: ["command(sh)"]` under `auto` + sandbox.
 
-Verified: agy 1.6.0 2026-12-18
+Verified: agy 1.6.2 2026-12-22
 
 ### Claude Code — verified live v2.1.346, 2026-12-18
 

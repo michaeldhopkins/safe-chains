@@ -431,3 +431,45 @@ fn a_scratch_folder_outside_a_workspace_is_judged_as_the_place_it_is() {
     assert!(approved.is_empty(), "approved in a scratch folder:\n{}", approved.join("\n"));
     assert!(refused.is_empty(), "ordinary work refused in a scratch folder:\n{}", refused.join("\n"));
 }
+
+/// When a harness names a project root that cannot be accepted (home, `/`, or an outside folder),
+/// a valid workspace `cwd` beside it is not adopted as the project root even when `cwd_declared`
+/// is false.
+#[test]
+fn a_dropped_project_dir_does_not_adopt_a_workspace_cwd() {
+    let base = tempfile::tempdir().expect("tempdir");
+    let home = base.path().join("home");
+    let project = home.join("projects/app");
+    let outside = home.join("outside");
+    for dir in [&project, &outside] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+
+    let run_with_project_dir = |project_dir: Option<&std::path::Path>, command: &str| {
+        let payload = serde_json::json!({ "tool_name": "Bash", "tool_input": { "command": command }, "cwd": &project }).to_string();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        child.args(["hook", "claude"]).env_clear().env("HOME", &home).env("PATH", "/usr/bin:/bin");
+        if let Some(dir) = project_dir {
+            child.env("CLAUDE_PROJECT_DIR", dir);
+        }
+        let mut child = child.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(payload.as_bytes()).expect("write");
+        String::from_utf8(child.wait_with_output().expect("wait").stdout).expect("utf-8")
+    };
+
+    for command in ["rm -rf sub", "bash x.sh", "cargo build", "echo hi > out.txt", "ls"] {
+        assert!(run_with_project_dir(None, command).contains("\"allow\""), "without CLAUDE_PROJECT_DIR, `{command}` is approved");
+    }
+
+    let slash = std::path::Path::new("/");
+    let mut approved = Vec::new();
+    for (label, bad_root) in [("home", home.as_path()), ("slash", slash), ("outside", outside.as_path())] {
+        assert!(run_with_project_dir(Some(bad_root), "ls").contains("\"allow\""), "{label}: `ls` stays approved");
+        for command in ["rm -rf sub", "bash x.sh", "cargo build", "echo hi > out.txt"] {
+            if run_with_project_dir(Some(bad_root), command).contains("\"allow\"") {
+                approved.push(format!("{label}: `{command}`"));
+            }
+        }
+    }
+    assert!(approved.is_empty(), "a dropped CLAUDE_PROJECT_DIR adopted the workspace cwd:\n{}", approved.join("\n"));
+}

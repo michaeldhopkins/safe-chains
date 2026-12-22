@@ -368,7 +368,13 @@ fn a_canonical_uuid_approves_its_scratchpad_and_other_ids_grant_nothing() {
         decide(&world.project, &world.home, &env.to_string())
     };
     assert_eq!(run(CONVERSATION, &script(CONVERSATION)), "auto_approve", "code under /tmp/<uuid>/ was not approved");
-    for id in ["abc", "scratchpad", "foo/bar", "notes.txt"] {
+    for id in [
+        "abc", "scratchpad", "foo/bar", "notes.txt",
+        // 36-character hex strings with one separator at index 8, 13, 18, or 23 replaced by a hex digit.
+        "ec33ebf900cba-4100-8142-c61503f6c587", "ec33ebf9-0cba04100-8142-c61503f6c587", "ec33ebf9-0cba-410008142-c61503f6c587",
+        "ec33ebf9-0cba-4100-81420c61503f6c587",
+    ] {
+        assert_eq!(id.len() != 36 || id.contains('/'), !id.starts_with("ec33ebf9"), "{id} length sanity");
         assert_eq!(run(id, &script(CONVERSATION)), "force_ask", "{id} granted the uuid scratchpad");
         let own = if id.contains('/') { "bash /tmp/foo/bar/x.sh".to_string() } else { script(id) };
         assert_eq!(run(id, &own), "force_ask", "{id} granted its own folder");
