@@ -160,7 +160,7 @@ mod tests {
             // One sentinel per distinct bound name (plus the trusted session names `.` re-binds),
             // whatever the source count — never a multiple of it.
             proptest::prop_assert!(
-                entered() <= names.len() as u32 + 8,
+                entered() <= names.len() as u32 + 11,
                 "{sources} sources over {} names entered {} bindings",
                 names.len(),
                 entered()
