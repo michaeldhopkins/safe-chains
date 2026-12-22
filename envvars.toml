@@ -2417,3 +2417,27 @@ single_value = true
 target_spellings = true
 because = "sysroot directory used by cross-compilation pkg-config wrappers and build scripts"
 measured = false
+[env.UV_WORKING_DIR]
+shape = "exec-path"
+single_value = true
+twin_flag = "uv pip list --directory {v}"
+twin_base = "uv pip list"
+because = "changes uv's working directory before running the command, so pyproject.toml, uv.toml and relative paths resolve there (the --directory twin)"
+[env.UV_WORKING_DIRECTORY]
+shape = "exec-path"
+single_value = true
+twin_flag = "uv pip list --directory {v}"
+twin_base = "uv pip list"
+because = "backwards-compatibility alias of UV_WORKING_DIR (the --directory twin)"
+[env.UV_PROJECT]
+shape = "exec-path"
+single_value = true
+twin_flag = "uv pip list --project {v}"
+twin_base = "uv pip list"
+because = "selects the project directory whose pyproject.toml, uv.toml and .venv uv uses (the --project twin)"
+[env.UV_CONFIG_FILE]
+shape = "exec-path"
+single_value = true
+twin_flag = "uv pip list --config-file {v}"
+twin_base = "uv pip list"
+because = "points uv at a uv.toml configuration file whose indexes and settings apply (the --config-file twin)"

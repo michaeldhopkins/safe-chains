@@ -58,6 +58,7 @@ pub mod shellcheck;
 mod signal_tests;
 pub mod system;
 pub mod tilt;
+mod ulimit;
 pub mod vcs;
 pub mod wrappers;
 
@@ -91,6 +92,7 @@ pub fn custom_cmd_handlers() -> HashMap<&'static str, HandlerFn> {
         ("sysctl", system::sysctl::is_safe_sysctl as HandlerFn),
         ("safe_chains", safe_chains::check_safe_chains as HandlerFn),
         ("tilt", tilt::check_tilt as HandlerFn),
+        ("ulimit", ulimit::check_ulimit as HandlerFn),
     ])
 }
 

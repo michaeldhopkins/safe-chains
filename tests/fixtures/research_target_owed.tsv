@@ -1433,7 +1433,6 @@ uttype	description,examples
 uudecode	description,examples
 uuencode	description,examples
 uuidgen	description,examples,version
-uv	examples,version
 vacuumdb	description,examples,no-overlap
 vagrant	description,examples,version
 valet	examples,no-tolerance,profiled,version

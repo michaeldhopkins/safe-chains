@@ -493,13 +493,31 @@ Aliases: `pip3`
 ### `uv`
 <p class="cmd-url"><a href="https://docs.astral.sh/uv/reference/cli/">https://docs.astral.sh/uv/reference/cli/</a></p>
 
-- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python
-- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python
-- **python list**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **tool list**: Flags: --help, --verbose, -h, -v. Valued: --python
+- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python, --config-file, --directory, --project
+- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip**: Valued: --config-file, --directory, --project
+- **python list**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **python**: Valued: --config-file, --directory, --project
+- **tool list**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **tool**: Valued: --config-file, --directory, --project
 - Allowed standalone flags: --help, --version, -V, -h
+
+**Examples:**
+
+- `uv pip list`
+- `uv pip list --directory .`
+- `uv --directory . pip list`
+- `uv pip --directory . list`
+- `uv pip list --directory=.`
+- `uv pip list --project .`
+- `uv pip list --config-file ./uv.toml`
+- `uv pip list --directory . --project .`
+- `UV_WORKING_DIR=. uv pip list`
+- `UV_WORKING_DIRECTORY=. uv pip list`
+- `UV_PROJECT=. uv pip list`
+- `UV_CONFIG_FILE=./uv.toml uv pip list`
 
 ### `vulture`
 <p class="cmd-url"><a href="https://github.com/jendrikseipp/vulture">https://github.com/jendrikseipp/vulture</a></p>

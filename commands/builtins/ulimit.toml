@@ -1,0 +1,65 @@
+[[command]]
+name = "ulimit"
+description = "POSIX ulimit prints or sets a resource limit of this shell and of the processes it starts. It does not use the network. The letters and the words they take belong to the shell (bash, zsh, dash, ksh) and have no independent release cycle. With no value it only prints: a bare ulimit prints the file-size limit, -a lists every limit, and -H or -S selects the hard or soft value being printed. Any one known resource letter with no value is the same print. A plain finite non-negative integer sets a ceiling. These ceilings only cap this shell's own use, so a later command on the same line cannot write a different file or raise what it may do: -b socket buffer, -d data segment, -i pending signals, -k kqueues, -l locked memory, -m resident set, -n open files, -o POSIX thread objects (zsh; other shells reject the letter), -p pipe buffer in bash and ksh, process count in dash, or pseudoterminals in zsh, -q message queues, -s stack, -t CPU seconds, -u process count, -v address space, -w file locks in dash or swapped memory in zsh and mksh, -x file locks, -y pipe buffer (zsh), -L file locks (ksh93), -M address space (ksh93), -P pseudoterminals (bash) and -T threads. -c 0 is the one core-file value that only disables the core a crash would write into the working directory, which may be a protected folder; any other -c value can write that file. -f, and a bare number (which means -f), caps the size of files written by the shell and its children, so a later write is cut short. unlimited removes a limit, and integers at or above 2^53 can equal or scale into the kernel infinity value and act as unlimited on 64-bit shells. hard copies the hard ceiling onto the soft one and can raise what a later command may use. soft is a bash word whose meaning depends on -H and -S. -e and -r set scheduling priority, and on some zsh builds -r is threads instead, so it is not one ceiling everywhere. -R is how long a real-time process may run before it must block. A value that is not a plain finite number or one of those three words, an unknown letter, mixing -a with a resource letter, zsh -N, a glued number, and a ksh long option stay outside this set."
+url = "https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html"
+researched_version = "bash 5.3; zsh 5.9; dash 0.5.12; ksh93"
+handler = "ulimit"
+doc_body = """
+- Bare `ulimit`, `-a`, `-H`, `-S`, and a resource letter with no value prints that limit.
+- A plain finite number sets a ceiling on -b, -d, -i, -k, -l, -m, -n, -o, -p, -q, -s, -t, -u, -v, -w, -x, -y, -L, -M, -P, or -T.
+- `-c 0` sets the core-file limit to zero.
+"""
+examples_safe = [
+    "ulimit",
+    "ulimit -a",
+    "ulimit -H",
+    "ulimit -S",
+    "ulimit -Ha",
+    "ulimit -H -a",
+    "ulimit -n",
+    "ulimit -f",
+    "ulimit -c",
+    "ulimit -fn",
+    "ulimit -v 1000000",
+    "ulimit -n 4096",
+    "ulimit -c 0",
+    "ulimit -Sn 4096",
+    "ulimit -S -n 4096",
+    "ulimit -n 4096 -u 100",
+    "ulimit -c 0 -n 4096",
+]
+examples_denied = [
+    "ulimit 100",
+    "ulimit -f 100",
+    "ulimit -f 0",
+    "ulimit -c 1",
+    "ulimit -c unlimited",
+    "ulimit -n unlimited",
+    "ulimit -n hard",
+    "ulimit -n soft",
+    "ulimit -n 9223372036854775807",
+    "ulimit -v 9007199254740992",
+    "ulimit -a -n 4096",
+    "ulimit -e 0",
+    "ulimit -r 0",
+    "ulimit -R 1",
+    "ulimit -n -1",
+    "ulimit -z",
+    "ulimit -n 4096 extra",
+    "ulimit -N 5 100",
+    "ulimit --core 0",
+    "ulimit -n4096",
+    "ulimit -nf 100",
+]
+
+# Resource letters whose finite numeric ceiling only bounds this shell and its children.
+[command.handler_policy.bounding]
+standalone = [
+    "-L", "-M", "-P", "-T", "-b", "-d", "-i", "-k", "-l", "-m",
+    "-n", "-o", "-p", "-q", "-s", "-t", "-u", "-v", "-w", "-x", "-y",
+]
+
+# Resource letters allowed for reading with no value, but not for arbitrary numeric ceilings
+# (-c allows only 0; -f cuts writes short; -e/-r/-R touch scheduling priority or real-time budgets).
+[command.handler_policy.read_only]
+standalone = ["-R", "-c", "-e", "-f", "-r"]

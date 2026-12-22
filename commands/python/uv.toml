@@ -1,42 +1,86 @@
 [[command]]
 name = "uv"
-description = "Extremely fast Python package manager and resolver written in Rust (by Astral). All exposed subcommands are read-only. uv pip list, uv pip show, uv pip check, and uv pip freeze inspect locally installed packages without modification. uv python list queries locally available Python interpreters. uv tool list shows installed CLI tools. None of these subcommands install packages, make network requests, or execute arbitrary code. Actively developed with very frequent releases."
+description = "Extremely fast Python package manager and resolver written in Rust (by Astral). All exposed subcommands are read-only. uv pip list, uv pip show, uv pip check, and uv pip freeze inspect locally installed packages without modification. uv python list queries locally available Python interpreters. uv tool list shows installed CLI tools. None of these subcommands install packages, make network requests, or execute arbitrary code. --directory (UV_WORKING_DIR, and the older UV_WORKING_DIRECTORY) changes into a directory before the command, so relative paths resolve from there. --project (UV_PROJECT) selects the project whose pyproject.toml and configuration are discovered. --config-file (UV_CONFIG_FILE) names the uv.toml whose indexes and settings apply. These options are global in uv 0.14.0 and are accepted before or after the subcommand. -C sets a config value and is not a directory. Actively developed with very frequent releases."
 url = "https://docs.astral.sh/uv/reference/cli/"
+researched_version = "0.14.0"
 bare_flags = ["--help", "--version", "-V", "-h"]
+examples_safe = [
+    "uv pip list",
+    "uv pip list --directory .",
+    "uv --directory . pip list",
+    "uv pip --directory . list",
+    "uv pip list --directory=.",
+    "uv pip list --project .",
+    "uv pip list --config-file ./uv.toml",
+    "uv pip list --directory . --project .",
+    "UV_WORKING_DIR=. uv pip list",
+    "UV_WORKING_DIRECTORY=. uv pip list",
+    "UV_PROJECT=. uv pip list",
+    "UV_CONFIG_FILE=./uv.toml uv pip list",
+]
+examples_denied = [
+    "uv pip list --directory /tmp/y",
+    "uv pip list --directory=/tmp/y",
+    "uv --directory /tmp/y pip list",
+    "uv pip --directory /tmp/y list",
+    "uv pip list --directory . --directory /tmp/y",
+    "uv pip list --directory /tmp/y --directory .",
+    "uv pip list --project /tmp/y",
+    "uv --project /tmp/y python list",
+    "uv pip list --config-file /tmp/y/uv.toml",
+    "uv run --directory /tmp/y pytest",
+    "uv pip list --not-a-real-flag",
+    "UV_WORKING_DIR=/tmp/y uv pip list",
+    "UV_WORKING_DIRECTORY=/tmp/y uv pip list",
+    "UV_PROJECT=/tmp/y uv pip list",
+    "UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list",
+]
+
+# uv 0.14.0 global options (docs.astral.sh/uv/reference/cli and the environment page).
+# They are stripped before the first subcommand. Each parent sub lists them again so
+# `uv pip --directory DIR list` steps over them, and each leaf lists them so a flag
+# after the leaf name is a known value. -C is --config-setting, not a directory.
+# --project has no effect on `uv pip`; it is still a project path wherever it appears,
+# because the same spelling selects the project for every other uv command.
+[command.wrapper]
+valued = ["--config-file", "--directory", "--project"]
 
 [[command.sub]]
 name = "pip"
+valued = ["--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "list"
 standalone = [
     "--editable", "--exclude-editable", "--help", "--outdated",
     "--strict", "-h",
 ]
-valued = ["--exclude", "--format", "--python"]
+valued = ["--exclude", "--format", "--python", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "show"
 bare = false
 standalone = ["--files", "--help", "--verbose", "-h", "-v"]
-valued = ["--python"]
+valued = ["--python", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "check"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python"]
+valued = ["--python", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "freeze"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python"]
+valued = ["--python", "--config-file", "--directory", "--project"]
 
 [[command.sub]]
 name = "python"
+valued = ["--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "list"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python"]
+valued = ["--python", "--config-file", "--directory", "--project"]
 
 [[command.sub]]
 name = "tool"
+valued = ["--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "list"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python"]
+valued = ["--python", "--config-file", "--directory", "--project"]

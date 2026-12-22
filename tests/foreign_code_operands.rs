@@ -175,6 +175,16 @@ const CASES: &[&str] = &[
     "rspec -p -r{d}/e.rb",
     "rspec --profile --require {d}/e.rb",
     "gotestsum --rerun-fails --packages {d}",
+    "uv pip list --directory {d}",
+    "uv pip list --directory={d}",
+    "uv --directory {d} pip list",
+    "uv pip --directory {d} list",
+    "uv pip list --project {d}",
+    "uv pip list --project={d}",
+    "uv --project {d} pip list",
+    "uv pip list --config-file {d}/uv.toml",
+    "uv pip list --config-file={d}/uv.toml",
+    "uv --config-file {d}/uv.toml pip list",
 ];
 
 #[test]
@@ -495,6 +505,15 @@ fn a_symlinked_temp_directory_is_foreign_code() {
         "LDFLAGS_x86_64_unknown_linux_gnu='-L tmp_link/lib' cargo build",
         "LDFLAGS_x86_64_unknown_linux_gnu=-fuse-ld=tmp_link/ld cargo build",
         "XDG_DATA_HOME=tmp_link pandoc README.md",
+        "uv pip list --directory tmp_link",
+        "uv pip list --directory=tmp_link",
+        "uv --directory tmp_link pip list",
+        "uv pip list --project tmp_link",
+        "uv pip list --config-file tmp_link/uv.toml",
+        "UV_WORKING_DIR=tmp_link uv pip list",
+        "UV_WORKING_DIRECTORY=tmp_link uv pip list",
+        "UV_PROJECT=tmp_link uv pip list",
+        "UV_CONFIG_FILE=tmp_link/uv.toml uv pip list",
     ] {
         assert!(!safe_chains::is_safe_command(command), "{command}");
     }
@@ -658,6 +677,48 @@ fn rollup_watch_mode_cannot_name_a_command_to_run() {
 /// A gated flag followed by an option-like word takes no value, as the policy reads it, so the
 /// gate does not judge that word as the flag's path. The command as a whole must still ask: the
 /// policy refuses a valued flag left without its value. Found by the gate_prefilter fuzz target.
+#[test]
+fn uv_environment_and_repeated_directory_options_gate_foreign_code() {
+    for dir in ["/tmp/y", "/TMP/y", "/private/tmp/y", "/System/Volumes/Data/tmp/y", "/private/var/folders/xx/yy/T/y"] {
+        for command in [
+            format!("UV_WORKING_DIR={dir} uv pip list"),
+            format!("UV_WORKING_DIRECTORY={dir} uv pip list"),
+            format!("UV_PROJECT={dir} uv pip list"),
+            format!("UV_CONFIG_FILE={dir}/uv.toml uv pip list"),
+            format!("export UV_WORKING_DIR={dir} && uv pip list"),
+            format!("export UV_WORKING_DIRECTORY={dir} && uv pip list"),
+            format!("export UV_PROJECT={dir} && uv pip list"),
+            format!("export UV_CONFIG_FILE={dir}/uv.toml && uv pip list"),
+            format!("env UV_WORKING_DIR={dir} uv pip list"),
+            format!("uv pip list --directory . --directory {dir}"),
+            format!("uv pip list --directory {dir} --directory ."),
+            format!("uv --directory . pip list --directory {dir}"),
+            format!("uv --directory {dir} pip list --directory ."),
+            format!("uv pip list --project . --project {dir}"),
+            format!("uv pip list --project {dir} --project ."),
+            format!("uv pip list --config-file ./uv.toml --config-file {dir}/uv.toml"),
+            format!("uv pip list --config-file {dir}/uv.toml --config-file ./uv.toml"),
+            format!("uv --directory {dir} --version"),
+        ] {
+            assert!(!approved_in_project(&command), "{command}");
+        }
+    }
+    for command in [
+        "UV_WORKING_DIR=. uv pip list", "UV_WORKING_DIRECTORY=. uv pip list", "UV_PROJECT=. uv pip list",
+        "UV_CONFIG_FILE=./uv.toml uv pip list", "uv --directory . --version", "cd sub && uv --directory .. pip list",
+    ] {
+        assert!(approved_in_project(command), "{command}");
+    }
+    for command in [
+        "cd sub && uv --directory .. --config-file ../../uv.toml pip list",
+        "cd sub && uv --directory .. --project ../.. pip list",
+        "cd sub && uv pip list --directory .. --config-file ../../uv.toml",
+        "cd sub && uv pip list --directory .. --project ../..",
+    ] {
+        assert!(!approved_in_project(command), "{command}");
+    }
+}
+
 #[test]
 fn a_gated_flag_followed_by_an_option_like_word_is_never_approved() {
     for command in [

@@ -1,6 +1,6 @@
 # Command Reference
 
-safe-chains knows 1621 commands across 75 categories.
+safe-chains knows 1622 commands across 75 categories.
 
 ## Glossary
 
@@ -25,7 +25,7 @@ Unlisted flags, subcommands, and commands are not allowed.
 - [Binary Analysis](binary.md) (8 commands)
 - [Blockchain / Crypto](blockchain.md) (20 commands)
 - [Build Systems](build.md) (25 commands)
-- [Shell Builtins](builtins.md) (22 commands)
+- [Shell Builtins](builtins.md) (23 commands)
 - [C / C++](c.md) (31 commands)
 - [Clipboard](clipboard.md) (3 commands)
 - [Cloud Providers](cloud.md) (11 commands)

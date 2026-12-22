@@ -250,6 +250,10 @@ owed = [
   "a_toolchain_name_refuses_opaque_markers",
   "library_name_values_refuse_directives_and_paths",
 ]
+"src/envvars/table.rs" = [
+  "src/envvars.rs::a_toolchain_name_refuses_opaque_markers",
+  "src/envvars.rs::library_name_values_refuse_directives_and_paths",
+]
 "src/envvars/option_string.rs" = [
   "every_accepted_option_string_approves_each_parsed_option",
   "quoting_joining_and_separators_never_hide_a_disallowed_option",
@@ -538,6 +542,12 @@ owed = [
 ]
 "src/handlers/hadolint.rs" = ["any_runtime_option_token_is_denied"]
 "src/handlers/shellcheck.rs" = ["any_runtime_option_token_is_denied"]
+"src/handlers/ulimit.rs" = [
+  "a_read_of_any_known_resource_letter_is_approved",
+  "a_plain_number_on_a_bounding_letter_is_approved",
+  "a_file_size_a_raised_core_a_priority_or_an_unknown_letter_is_not_a_bound",
+  "core_zero_is_the_only_core_setting_that_bounds",
+]
 "src/handlers/printf.rs" = [
   "any_spelling_of_the_store_conversion_is_refused",
   "a_format_without_a_percent_is_never_refused",
@@ -605,7 +615,10 @@ owed = [
   "textutil_convert_never_more_permissive_than_info",
   "no_spelling_of_script_shell_changes_the_verdict",
 ]
-"src/pathgate/chdir.rs" = ["a_move_and_an_operand_judge_as_their_join"]
+"src/pathgate/chdir.rs" = [
+  "a_move_and_an_operand_judge_as_their_join",
+  "uv_directory_project_and_config_options_gate_in_every_position_and_spelling",
+]
 "src/pathgate/folder_code.rs" = [
   "a_folder_code_tool_asks_from_a_foreign_temp_folder_and_not_from_the_project",
   "a_folder_code_tool_asks_from_a_directory_outside_the_project",
@@ -641,6 +654,9 @@ owed = [
   "no_entry_with_only_assignments_uses_the_trimmed_input_and_no_swallow",
   "pipeline_culprit_is_always_the_first_refused_segment",
   "the_verdict_matches_main_for_any_config_and_command",
+]
+"src/refusal/unlisted.rs" = [
+  "src/refusal.rs::the_verdict_matches_main_for_any_config_and_command",
 ]
 "src/registry/build_eval_safe.rs" = ["bare_literal_eval_safe_values_are_accepted", "a_non_literal_eval_safe_value_is_rejected"]
 "src/registry/build_sub.rs" = ["aliases_inherit_the_canonical_declaration"]

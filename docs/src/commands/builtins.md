@@ -161,6 +161,33 @@ Aliases: `gtrue`
 
 - Allowed standalone flags: --help, --version, -P, -V, -a, -f, -h, -p, -t
 
+### `ulimit`
+<p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html">https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html</a></p>
+
+- Bare `ulimit`, `-a`, `-H`, `-S`, and a resource letter with no value prints that limit.
+- A plain finite number sets a ceiling on -b, -d, -i, -k, -l, -m, -n, -o, -p, -q, -s, -t, -u, -v, -w, -x, -y, -L, -M, -P, or -T.
+- `-c 0` sets the core-file limit to zero.
+
+**Examples:**
+
+- `ulimit`
+- `ulimit -a`
+- `ulimit -H`
+- `ulimit -S`
+- `ulimit -Ha`
+- `ulimit -H -a`
+- `ulimit -n`
+- `ulimit -f`
+- `ulimit -c`
+- `ulimit -fn`
+- `ulimit -v 1000000`
+- `ulimit -n 4096`
+- `ulimit -c 0`
+- `ulimit -Sn 4096`
+- `ulimit -S -n 4096`
+- `ulimit -n 4096 -u 100`
+- `ulimit -c 0 -n 4096`
+
 ### `unset`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/unset.1p.html">https://man7.org/linux/man-pages/man1/unset.1p.html</a></p>
 

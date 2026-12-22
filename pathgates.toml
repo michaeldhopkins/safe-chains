@@ -931,6 +931,15 @@ flags = { "-R" = "ignore", "--repository" = "ignore", "--name" = "ignore", "--me
 flag = "-C"
 valued = ["-c"]
 
+[chdir.uv]
+flag = "--directory"
+anywhere = true
+stacks = false
+role = "exec"
+
+[roles."uv"]
+flags = { "--project" = "exec", "--config-file" = "exec" }
+
 # `-w`/`--write` do NOT take a value — they rewrite every file OPERAND in place. Gating them as
 # path-valued flags looked right on a one-operand probe (`shfmt -w ~/.ssh/config` denied, because
 # the gate ate the path as `-w`'s value) and left the real shape wide open:

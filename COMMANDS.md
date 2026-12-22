@@ -16503,6 +16503,33 @@ Aliases: `gtty`
 - Allowed valued flags: --terminal, -t
 - Bare invocation allowed
 
+### `ulimit`
+<p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html">https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html</a></p>
+
+- Bare `ulimit`, `-a`, `-H`, `-S`, and a resource letter with no value prints that limit.
+- A plain finite number sets a ceiling on -b, -d, -i, -k, -l, -m, -n, -o, -p, -q, -s, -t, -u, -v, -w, -x, -y, -L, -M, -P, or -T.
+- `-c 0` sets the core-file limit to zero.
+
+**Examples:**
+
+- `ulimit`
+- `ulimit -a`
+- `ulimit -H`
+- `ulimit -S`
+- `ulimit -Ha`
+- `ulimit -H -a`
+- `ulimit -n`
+- `ulimit -f`
+- `ulimit -c`
+- `ulimit -fn`
+- `ulimit -v 1000000`
+- `ulimit -n 4096`
+- `ulimit -c 0`
+- `ulimit -Sn 4096`
+- `ulimit -S -n 4096`
+- `ulimit -n 4096 -u 100`
+- `ulimit -c 0 -n 4096`
+
 ### `umtool`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/umtool.1.html">https://keith.github.io/xcode-man-pages/umtool.1.html</a></p>
 
@@ -16706,13 +16733,31 @@ Aliases: `gusers`
 ### `uv`
 <p class="cmd-url"><a href="https://docs.astral.sh/uv/reference/cli/">https://docs.astral.sh/uv/reference/cli/</a></p>
 
-- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python
-- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python
-- **python list**: Flags: --help, --verbose, -h, -v. Valued: --python
-- **tool list**: Flags: --help, --verbose, -h, -v. Valued: --python
+- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python, --config-file, --directory, --project
+- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip**: Valued: --config-file, --directory, --project
+- **python list**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **python**: Valued: --config-file, --directory, --project
+- **tool list**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **tool**: Valued: --config-file, --directory, --project
 - Allowed standalone flags: --help, --version, -V, -h
+
+**Examples:**
+
+- `uv pip list`
+- `uv pip list --directory .`
+- `uv --directory . pip list`
+- `uv pip --directory . list`
+- `uv pip list --directory=.`
+- `uv pip list --project .`
+- `uv pip list --config-file ./uv.toml`
+- `uv pip list --directory . --project .`
+- `UV_WORKING_DIR=. uv pip list`
+- `UV_WORKING_DIRECTORY=. uv pip list`
+- `UV_PROJECT=. uv pip list`
+- `UV_CONFIG_FILE=./uv.toml uv pip list`
 
 ### `vacuumdb`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-vacuumdb.html">https://www.postgresql.org/docs/current/app-vacuumdb.html</a></p>
