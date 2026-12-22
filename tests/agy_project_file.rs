@@ -1060,3 +1060,87 @@ fn workspace_payload(command: &str, cwd: &str, root: Option<&str>) -> String {
     }
     env.to_string()
 }
+
+/// A `Cwd` the hook cannot place leaves the command in the unknown folder. When the envelope's own
+/// folder is outside the named root, that root is not the project either, so writes and builds ask.
+#[test]
+fn an_unplaced_cwd_beside_an_outside_folder_does_not_keep_the_named_root() {
+    let world = world();
+    let project = world.home.join("projects/app");
+    let other = world.home.join("projects/other");
+    fs::create_dir_all(project.join("sub")).expect("project");
+    fs::create_dir_all(&other).expect("other project");
+    let mut failed = Vec::new();
+    for folder in [other.to_str().expect("utf8"), "/etc"] {
+        for named in ["sub", "", "../other"] {
+            for command in ["touch x", "rm -rf x", "bash x.sh", "cargo build"] {
+                let mut payload: serde_json::Value =
+                    serde_json::from_str(&workspace_payload(command, folder, project.to_str())).expect("json");
+                payload["toolCall"]["args"]["Cwd"] = serde_json::json!(named);
+                let (got, _) = decision_reason(&world.outside, &world.home, &payload.to_string());
+                if got != "force_ask" {
+                    failed.push(format!("cwd {folder}, Cwd {named:?}, `{command}`: {got}"));
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "the named root was kept:\n{}", failed.join("\n"));
+}
+
+/// A usable root with the command in the temp folder keeps asking, as it did before a dropped root
+/// was told apart from no root.
+#[test]
+fn a_usable_root_does_not_open_the_temp_folder() {
+    let world = world();
+    let project = world.home.join("projects/app");
+    fs::create_dir_all(&project).expect("project");
+    for command in ["touch x", "rm -rf x"] {
+        let payload = workspace_payload(command, "/tmp", project.to_str());
+        let (got, _) = decision_reason(&world.outside, &world.home, &payload);
+        assert_eq!(got, "force_ask", "{command}");
+    }
+}
+
+/// `..` after a link climbs from where the link leads. This root spells the project and opens the
+/// home folder, which is no project, so nothing is trusted because of it.
+#[test]
+fn a_root_that_climbs_out_through_a_link_is_not_the_folder_it_spells() {
+    let world = world();
+    let project = world.home.join("projects/app");
+    fs::create_dir_all(&project).expect("project");
+    fs::create_dir_all(world.home.join("foo")).expect("folder in home");
+    std::os::unix::fs::symlink(world.home.join("foo"), project.join("to-foo")).expect("link");
+    let root = format!("{}/to-foo/..", project.to_str().expect("utf8"));
+    let mut failed = Vec::new();
+    for command in ["touch x", "bash x.sh", "cargo build"] {
+        let payload = workspace_payload(command, project.to_str().expect("utf8"), Some(&root));
+        let (got, _) = decision_reason(&world.outside, &world.home, &payload);
+        if got != "force_ask" {
+            failed.push(format!("`{command}`: {got}"));
+        }
+    }
+    assert!(failed.is_empty(), "the root was read as the folder it spells:\n{}", failed.join("\n"));
+}
+
+/// The harness reports the project and the call names a relative folder outside it. The command
+/// runs outside, so a write or a build there asks.
+#[test]
+fn a_relative_cwd_that_leaves_the_project_asks() {
+    let world = world();
+    let project = world.home.join("projects/app");
+    fs::create_dir_all(&project).expect("project");
+    fs::create_dir_all(world.home.join("projects/other")).expect("other project");
+    let mut failed = Vec::new();
+    for named in ["../other", "../../..", "sub/../../other"] {
+        for command in ["touch x", "rm -rf x", "bash x.sh", "cargo build"] {
+            let mut payload: serde_json::Value =
+                serde_json::from_str(&workspace_payload(command, project.to_str().expect("utf8"), project.to_str())).expect("json");
+            payload["toolCall"]["args"]["Cwd"] = serde_json::json!(named);
+            let (got, _) = decision_reason(&world.outside, &world.home, &payload.to_string());
+            if got != "force_ask" {
+                failed.push(format!("Cwd {named:?} `{command}`: {got}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "a folder outside the project was judged as the project:\n{}", failed.join("\n"));
+}

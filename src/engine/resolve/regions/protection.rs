@@ -136,7 +136,8 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> bool {
     let Some(lex) = crate::pathctx::join_cwd(None, dir).filter(|p| p.starts_with('/')) else {
         return false;
     };
-    let phys = crate::pathctx::physical_directory(&lex);
+    // The folder the system opens: `..` after a link climbs from where the link leads.
+    let phys = crate::pathctx::physical_directory(dir);
     if phys == crate::pathctx::UNRESOLVED_CWD {
         return false;
     }

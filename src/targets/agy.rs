@@ -149,6 +149,9 @@ fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&
     let top_level = cwd.filter(|folder| !folder.is_empty());
     let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
     let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, arg_cwd);
+    // A relative or empty name is a folder the model chose and this hook cannot place. It may be
+    // outside the project, so the project does not stay the root.
+    cwd_declared |= arg_cwd.is_some_and(|dir| !dir.starts_with('/'));
     // The envelope's top-level cwd is the model's. When a root is named and that cwd is another
     // folder, it is declared, as Codex does with `is_the_root`. A cwd that is the root is not,
     // and an absent cwd stays absent. A directory inside a usable root still keeps that root.
@@ -523,6 +526,7 @@ mod tests {
             let parsed = AGY_ASK.parse_input(&env.to_string()).unwrap();
             let reported = top.as_deref().filter(|c| !c.is_empty()).unwrap_or(super::super::UNKNOWN_WORKDIR).to_string();
             let (expected_cwd, mut expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
+            expected_declared |= arg.as_deref().is_some_and(|dir| !dir.starts_with('/'));
             if let Some(folder) = top.as_deref().filter(|folder| !folder.is_empty())
                 && folder.starts_with('/')
                 && !super::super::codex::is_the_root("/w", folder)

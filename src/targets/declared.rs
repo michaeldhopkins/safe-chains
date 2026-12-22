@@ -242,7 +242,7 @@ fn unrooted_hook_dirs(format: &dyn HookFormat, input: &HookInput) -> HookDirs {
                 let root = project_root_beside(input.cwd_declared, cwd, valid_root);
                 (Some(cwd.clone()), Some(root))
             }
-            (Some(raw), None) if is_a_plain_folder(raw) => {
+            (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => {
                 // No usable root, and the cwd is an ordinary folder. The command runs there.
                 // A dropped root and no root named both leave the project unknown: the folder
                 // is not a workspace, so neither adopts it as the project.
@@ -251,8 +251,9 @@ fn unrooted_hook_dirs(format: &dyn HookFormat, input: &HookInput) -> HookDirs {
             (Some(raw), None) => {
                 // The cwd is not a workspace and not an ordinary folder. The command runs in
                 // the unknown folder. A usable root is kept when the cwd is the unknown
-                // sentinel. A dropped root is not a usable root, so it is not kept.
-                let root = if dropped {
+                // sentinel, unless the envelope's own folder is one the model picked away from it.
+                // A dropped root is not a usable root, so it is not kept.
+                let root = if dropped || input.cwd_declared {
                     UNKNOWN_WORKDIR.to_string()
                 } else {
                     (raw == UNKNOWN_WORKDIR)
