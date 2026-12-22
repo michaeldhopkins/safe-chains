@@ -279,3 +279,66 @@ fn implicit_folder_writers_and_code_runners_refuse_protected_and_escaped_cwds_wi
         assert!(check(sub_str, command), "`{command}` in normal subfolder {sub_str} must stay allowed");
     }
 }
+
+#[test]
+fn trust_root_session_allows_own_folder_writes_while_refusing_escapes_and_protected_subtrees() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().join("home");
+    let outside = tmp.path().join("outside");
+    let claude = home.join(".claude");
+    let config = home.join(".config");
+    let hooks = claude.join("hooks");
+    let backups = claude.join("backups");
+    let gh = config.join("gh");
+    let git_hooks = claude.join(".git/hooks");
+    let jj_dir = claude.join(".jj");
+    let sub = claude.join("sub");
+    for dir in [&hooks, &backups, &gh, &git_hooks, &jj_dir, &sub, &outside] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, claude.join("link_out")).expect("symlink");
+
+    let home_str = home.to_str().expect("utf8").to_string();
+    let _home = crate::pathctx::enter_home(home_str.clone());
+    let claude_str = claude.to_str().expect("utf8");
+    let config_str = config.to_str().expect("utf8");
+    let hooks_str = hooks.to_str().expect("utf8");
+    let outside_str = outside.to_str().expect("utf8");
+    let link_str = claude.join("link_out").to_str().expect("utf8").to_string();
+    let escaped_str = format!("{claude_str}/sub/../../outside");
+
+    let check = |root: &str, cwd: &str, command: &str| -> bool {
+        let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None });
+        crate::cst::command_verdict(command).is_allowed()
+    };
+
+    for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str), (config_str, config_str)] {
+        for command in ["jj new", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+            assert!(check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be allowed");
+        }
+    }
+    for command in ["git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+        assert!(check(claude_str, hooks_str, command), "`{command}` with root={claude_str} cwd={hooks_str} must be allowed");
+    }
+    assert!(!check(claude_str, hooks_str, "jj new"), "`jj new` with root={claude_str} cwd={hooks_str} must stay refused");
+
+    for bad_dir in [
+        git_hooks.to_str().expect("utf8"),
+        jj_dir.to_str().expect("utf8"),
+        backups.to_str().expect("utf8"),
+        outside_str,
+        &link_str,
+        &escaped_str,
+    ] {
+        for command in ["jj new", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+            assert!(!check(claude_str, bad_dir, command), "`{command}` with root={claude_str} cwd={bad_dir} must be refused");
+        }
+    }
+
+    for command in ["jj new", "git commit -m x", "cargo fmt", "cargo test"] {
+        assert!(!check(config_str, gh.to_str().expect("utf8"), command), "`{command}` in ~/.config/gh must be refused");
+        assert!(!check(&home_str, claude_str, command), "`{command}` with home root must be refused");
+        assert!(!check(outside_str, claude_str, command), "`{command}` with foreign root must be refused");
+    }
+}

@@ -192,7 +192,7 @@ fn cwd_write_verdict(declared: Option<Anchor>, named_write: bool) -> Verdict {
         return Verdict::Allowed(SafetyLevel::Inert);
     };
     let frozen = crate::engine::resolve::frozen_reach::is_in_frozen_folder(&cwd);
-    if declared == Some(Anchor::Free) || (named_write && !in_folder) {
+    if declared == Some(Anchor::Free) || (named_write && !in_folder) || (!frozen && in_sessions_trust_root()) {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
@@ -226,10 +226,49 @@ fn folder_code_verdict(declared: Option<Anchor>) -> Verdict {
     if crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
         return Verdict::Denied;
     }
+    if in_sessions_trust_root() {
+        return Verdict::Allowed(SafetyLevel::Inert);
+    }
     let frame = FrameGuard::push(None);
     let trusted = crate::engine::resolve::execute_file_verdict(".").is_allowed();
     frame.pop();
     if trusted { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
+}
+
+fn in_sessions_trust_root() -> bool {
+    if crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
+        return false;
+    }
+    let placed = super::place(".", Some(super::anchor::Use::Write));
+    if !super::placed_in_root(&placed) {
+        return false;
+    }
+    let (judged, spelled) = (placed.judged(), placed.spelled());
+    !crate::engine::resolve::locus::names_credential_store(judged)
+        && !crate::engine::resolve::locus::names_credential_store(spelled)
+        && in_trust_root_dir(judged)
+        && in_trust_root_dir(spelled)
+}
+
+fn in_trust_root_dir(path: &str) -> bool {
+    if !path.starts_with('/') {
+        return false;
+    }
+    let mut current = path;
+    loop {
+        match crate::engine::resolve::frozen_write_kind(current) {
+            Some(crate::engine::resolve::FrozenWrite::TrustRootDir) => return true,
+            Some(_) => return false,
+            None => {}
+        }
+        let Some((parent, _)) = current.rsplit_once('/') else {
+            return false;
+        };
+        if parent.is_empty() {
+            return false;
+        }
+        current = parent;
+    }
 }
 
 fn mark_parent_accounted() {

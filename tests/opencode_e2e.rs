@@ -6,8 +6,6 @@
 //! 3. Live `opencode run --standalone` in an isolated scratch workspace with a local mock
 //!    OpenAI-compatible server when `opencode` (and `node`) are installed.
 
-#![allow(clippy::unwrap_used)]
-
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
@@ -38,7 +36,7 @@ fn run_cli(home: &Path, args: &[&str], stdin_data: Option<&str>) -> (String, Str
     }
     let mut child = cmd.spawn().expect("spawn safe-chains");
     if let Some(data) = stdin_data {
-        child.stdin.take().unwrap().write_all(data.as_bytes()).unwrap();
+        child.stdin.take().expect("stdin pipe").write_all(data.as_bytes()).expect("write stdin");
     }
     let out = child.wait_with_output().expect("wait");
     (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code().unwrap_or(-1))
@@ -46,12 +44,12 @@ fn run_cli(home: &Path, args: &[&str], stdin_data: Option<&str>) -> (String, Str
 
 #[test]
 fn setup_installs_opencode_plugin_and_hook_decides() {
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canonicalize home");
     let cfg = home.join(".config/opencode");
     let proj = home.join("projects/demo");
-    std::fs::create_dir_all(&cfg).unwrap();
-    std::fs::create_dir_all(&proj).unwrap();
+    std::fs::create_dir_all(&cfg).expect("mkdir cfg");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
 
     let (stdout, stderr, code) = run_cli(&home, &["--setup", "--tool", "opencode"], None);
     assert_eq!(code, 0, "stderr: {stderr}");
@@ -59,7 +57,7 @@ fn setup_installs_opencode_plugin_and_hook_decides() {
     let plugin_path = cfg.join("plugins/safe-chains.js");
     assert!(plugin_path.is_file(), "plugin missing at {}", plugin_path.display());
 
-    let proj_str = proj.to_str().unwrap();
+    let proj_str = proj.to_str().expect("utf8 proj");
     let allow_env = serde_json::json!({
         "tool": "shell",
         "action": "shell",
@@ -70,7 +68,7 @@ fn setup_installs_opencode_plugin_and_hook_decides() {
     .to_string();
     let (out, err, code) = run_cli(&home, &["hook", "opencode"], Some(&allow_env));
     assert_eq!(code, 0, "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("parse allow json");
     assert_eq!(v["effect"], "allow");
 
     let ask_env = serde_json::json!({
@@ -83,27 +81,27 @@ fn setup_installs_opencode_plugin_and_hook_decides() {
     .to_string();
     let (out, err, code) = run_cli(&home, &["hook", "opencode"], Some(&ask_env));
     assert_eq!(code, 0, "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("parse ask json");
     assert_eq!(v["effect"], "ask");
     assert!(v["message"].as_str().is_some_and(|m| m.contains("zzfake_cmd")), "msg: {v}");
 
     let (out, err, code) = run_cli(&home, &["hook", "opencode", "--deny-unapproved"], Some(&ask_env));
     assert_eq!(code, 0, "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("parse deny json");
     assert_eq!(v["effect"], "deny");
     assert!(v["message"].as_str().is_some_and(|m| m.contains("did not run")), "msg: {v}");
 }
 
 #[test]
 fn print_cwd_respects_opencode_workdir_rules() {
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canonicalize home");
     let proj = home.join("projects/demo");
     let sub = proj.join("sub");
-    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::create_dir_all(&sub).expect("mkdir sub");
 
-    let proj_str = proj.to_str().unwrap();
-    let sub_str = sub.to_str().unwrap();
+    let proj_str = proj.to_str().expect("utf8 proj");
+    let sub_str = sub.to_str().expect("utf8 sub");
 
     let inside = serde_json::json!({
         "tool": "shell",
@@ -115,7 +113,7 @@ fn print_cwd_respects_opencode_workdir_rules() {
     .to_string();
     let (out, err, code) = run_cli(&home, &["hook", "opencode", "--print-cwd", "--root", proj_str], Some(&inside));
     assert_eq!(code, 0, "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("parse inside json");
     let expected_sub = sub_str.strip_prefix("/private").unwrap_or(sub_str);
     assert_eq!(v["cwd"].as_str(), Some(expected_sub));
 
@@ -129,7 +127,7 @@ fn print_cwd_respects_opencode_workdir_rules() {
     .to_string();
     let (out, err, code) = run_cli(&home, &["hook", "opencode", "--print-cwd", "--root", proj_str], Some(&relative));
     assert_eq!(code, 0, "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("parse relative json");
     assert!(v["cwd"].is_null(), "relative workdir must yield null accepted cwd: {v}");
 }
 
@@ -616,25 +614,25 @@ fn opencode_plugin_handles_compound_cd_workdir_and_fail_closed_cases() {
     let Some(node) = find_in_path("node") else {
         return;
     };
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canonicalize home");
     let proj = home.join("projects/demo");
     let bin_dir = home.join("bin");
-    std::fs::create_dir_all(&proj).unwrap();
-    std::fs::create_dir_all(&bin_dir).unwrap();
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+    std::fs::create_dir_all(&bin_dir).expect("mkdir bin");
 
     let sc_link = bin_dir.join("safe-chains");
     #[cfg(unix)]
-    std::os::unix::fs::symlink(binary(), &sc_link).unwrap();
+    std::os::unix::fs::symlink(binary(), &sc_link).expect("symlink binary");
 
     let plugin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js");
     let runner_path = home.join("drive-plugin.mjs");
-    let proj_str = proj.to_str().unwrap().to_string();
-    let plugin_url_json = serde_json::to_string(&format!("file://{}", plugin_path.display())).unwrap();
+    let proj_str = proj.to_str().expect("utf8 proj").to_string();
+    let plugin_url_json = serde_json::to_string(&format!("file://{}", plugin_path.display())).expect("serialize plugin url");
     let script = PLUGIN_DRIVER_SCRIPT
         .replace("__PLUGIN_URL_JSON__", &plugin_url_json)
-        .replace("__PROJ_JSON__", &serde_json::to_string(&proj_str).unwrap());
-    std::fs::write(&runner_path, script).unwrap();
+        .replace("__PROJ_JSON__", &serde_json::to_string(&proj_str).expect("serialize proj"));
+    std::fs::write(&runner_path, script).expect("write runner script");
 
     let existing_path = std::env::var("PATH").unwrap_or_default();
     let path_env = format!("{}:{existing_path}", bin_dir.display());
@@ -658,8 +656,8 @@ fn opencode_plugin_resolves_workdir_with_root_and_blocks_escapes() {
     let Some(node) = find_in_path("node") else {
         return;
     };
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canonicalize home");
     let scratch_proj = home.join("scratch-proj");
     let projects_proj = home.join("projects/demo");
     let outside = home.join("outside");
@@ -676,28 +674,28 @@ fn opencode_plugin_resolves_workdir_with_root_and_blocks_escapes() {
         bin_dir.clone(),
         fake_bin.clone(),
     ] {
-        std::fs::create_dir_all(d).unwrap();
+        std::fs::create_dir_all(d).expect("mkdir fixture");
     }
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(&outside, scratch_proj.join("link_out")).unwrap();
-        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).unwrap();
+        std::os::unix::fs::symlink(&outside, scratch_proj.join("link_out")).expect("symlink link_out");
+        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
         let crash = fake_bin.join("safe-chains");
-        std::fs::write(&crash, "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::write(&crash, "#!/bin/sh\nexit 1\n").expect("write crash binary");
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&crash, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&crash, std::fs::Permissions::from_mode(0o755)).expect("chmod crash binary");
     }
 
     let plugin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js");
     let runner_path = home.join("workdir-matrix.mjs");
     let script = WORKDIR_MATRIX_SCRIPT
-        .replace("__PLUGIN_URL_JSON__", &serde_json::to_string(&format!("file://{}", plugin_path.display())).unwrap())
-        .replace("__SCRATCH_JSON__", &serde_json::to_string(&scratch_proj).unwrap())
-        .replace("__PROJECTS_JSON__", &serde_json::to_string(&projects_proj).unwrap())
-        .replace("__FAKE_BIN_JSON__", &serde_json::to_string(&fake_bin).unwrap())
-        .replace("__SSH_JSON__", &serde_json::to_string(&ssh).unwrap())
-        .replace("__OUTSIDE_JSON__", &serde_json::to_string(&outside).unwrap());
-    std::fs::write(&runner_path, script).unwrap();
+        .replace("__PLUGIN_URL_JSON__", &serde_json::to_string(&format!("file://{}", plugin_path.display())).expect("serialize plugin url"))
+        .replace("__SCRATCH_JSON__", &serde_json::to_string(&scratch_proj).expect("serialize scratch_proj"))
+        .replace("__PROJECTS_JSON__", &serde_json::to_string(&projects_proj).expect("serialize projects_proj"))
+        .replace("__FAKE_BIN_JSON__", &serde_json::to_string(&fake_bin).expect("serialize fake_bin"))
+        .replace("__SSH_JSON__", &serde_json::to_string(&ssh).expect("serialize ssh"))
+        .replace("__OUTSIDE_JSON__", &serde_json::to_string(&outside).expect("serialize outside"));
+    std::fs::write(&runner_path, script).expect("write matrix script");
 
     let existing_path = std::env::var("PATH").unwrap_or_default();
     let path_env = format!("{}:{existing_path}", bin_dir.display());
@@ -725,8 +723,8 @@ fn live_opencode_drives_installed_safe_chains_plugin() {
         return;
     };
 
-    let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
     let work = base.join("work");
     let home = base.join("home");
     let bin_dir = base.join("bin");
@@ -735,18 +733,18 @@ fn live_opencode_drives_installed_safe_chains_plugin() {
     let cache = base.join("cache");
     let config_dir = home.join(".config/opencode");
     for d in [&work, &home, &bin_dir, &data, &state, &cache, &config_dir] {
-        std::fs::create_dir_all(d).unwrap();
+        std::fs::create_dir_all(d).expect("mkdir live fixture");
     }
 
     #[cfg(unix)]
-    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).unwrap();
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
 
     let (_out, err, code) = run_cli(&home, &["--setup", "--tool", "opencode"], None);
     assert_eq!(code, 0, "setup failed: {err}");
     assert!(config_dir.join("plugins/safe-chains.js").is_file());
 
     let driver = base.join("live-driver.mjs");
-    std::fs::write(&driver, LIVE_DRIVER_SCRIPT).unwrap();
+    std::fs::write(&driver, LIVE_DRIVER_SCRIPT).expect("write live driver");
 
     let existing_path = std::env::var("PATH").unwrap_or_default();
     let path_env = format!("{}:{existing_path}", bin_dir.display());
@@ -774,8 +772,8 @@ fn live_opencode_enforces_workdir_rules_across_temp_config() {
         return;
     };
 
-    let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
     let work = base.join("work");
     let home = base.join("home");
     let outside = base.join("outside");
@@ -795,21 +793,21 @@ fn live_opencode_enforces_workdir_rules_across_temp_config() {
         cache,
         config_dir.clone(),
     ] {
-        std::fs::create_dir_all(d).unwrap();
+        std::fs::create_dir_all(d).expect("mkdir live workdir fixture");
     }
-    std::fs::write(base.join("c"), "x").unwrap();
-    std::fs::write(base.join("x"), "x").unwrap();
+    std::fs::write(base.join("c"), "x").expect("write c");
+    std::fs::write(base.join("x"), "x").expect("write x");
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(&outside, work.join("link_out")).unwrap();
-        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).unwrap();
+        std::os::unix::fs::symlink(&outside, work.join("link_out")).expect("symlink link_out");
+        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
     }
 
     let (_out, err, code) = run_cli(&home, &["--setup", "--tool", "opencode"], None);
     assert_eq!(code, 0, "setup failed: {err}");
 
     let driver = base.join("live-workdir.mjs");
-    std::fs::write(&driver, LIVE_WORKDIR_SCRIPT).unwrap();
+    std::fs::write(&driver, LIVE_WORKDIR_SCRIPT).expect("write live workdir driver");
 
     let existing_path = std::env::var("PATH").unwrap_or_default();
     let path_env = format!("{}:{existing_path}", bin_dir.display());
