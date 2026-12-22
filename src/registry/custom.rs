@@ -312,6 +312,54 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
     }
 }
 
+pub(crate) struct ListedCommand {
+    pub name: String,
+    pub entries: Vec<String>,
+}
+
+pub(crate) fn listed_command(name: &str) -> Option<ListedCommand> {
+    if let Some(found) = overlay_command(name) {
+        return Some(found);
+    }
+    super::CUSTOM_REGISTRY.get(name).map(listed_from)
+}
+
+fn listed_from(spec: &CommandSpec) -> ListedCommand {
+    let mut entries = Vec::new();
+    push_leaves(&spec.name, &spec.kind, &mut entries);
+    if entries.is_empty() {
+        entries.push(spec.name.clone());
+    }
+    entries.sort();
+    entries.dedup();
+    ListedCommand { name: spec.name.clone(), entries }
+}
+
+fn push_leaves(prefix: &str, kind: &super::types::DispatchKind, out: &mut Vec<String>) {
+    let subs = match kind {
+        super::types::DispatchKind::Branching { subs, .. } | super::types::DispatchKind::Custom { subs, .. } => subs,
+        _ => return,
+    };
+    for sub in subs {
+        let path = format!("{prefix} {}", sub.name);
+        let start = out.len();
+        push_leaves(&path, &sub.kind, out);
+        if out.len() == start {
+            out.push(path);
+        }
+    }
+}
+
+#[cfg(test)]
+fn overlay_command(name: &str) -> Option<ListedCommand> {
+    super::TEST_COMMANDS.with(|slot| slot.borrow().get(name).map(listed_from))
+}
+
+#[cfg(not(test))]
+fn overlay_command(_: &str) -> Option<ListedCommand> {
+    None
+}
+
 #[cfg(test)]
 #[path = "harness.rs"]
 mod harness;

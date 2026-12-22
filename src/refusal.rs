@@ -10,6 +10,8 @@
 //! a lie there. Deriving copy from the emission is what stops it drifting when a harness's
 //! behaviour changes, as Cursor's did when `allow` turned out to be ignored.
 
+mod unlisted;
+
 /// What happens to the command after safe-chains answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -40,6 +42,8 @@ pub enum Cause {
     },
     /// A command safe-chains has rules for, where this use of it was not approved.
     KnownCommand { command: String },
+    /// A command the user configured, run at a subcommand path that config does not list.
+    UnlistedSub { path: String, entries: Vec<String> },
     /// A researched command reaching somewhere it may not, already phrased by `ReachReason`.
     Reach(String),
     /// The hook's stdin could not be read, or was not this harness's envelope. There is no
@@ -61,11 +65,12 @@ impl Cause {
         let subject = target.as_deref().unwrap_or(command);
         let cause = Self::no_entry_single(subject);
         let Cause::NoEntry { command: resolved, .. } = &cause else { return cause };
-        let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject) else {
-            return cause;
-        };
-        let command = if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
-        Cause::KnownCommand { command }
+        if let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject) {
+            let command =
+                if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
+            return Cause::KnownCommand { command };
+        }
+        unlisted::unlisted_sub(subject, resolved).unwrap_or(cause)
     }
 
     pub fn no_entry(command: &str) -> Self {
@@ -92,7 +97,7 @@ impl Cause {
 
 /// `NAME=VALUE` with a shell-legal name. Deliberately strict about the NAME: `-D=x` is not an
 /// assignment, and treating it as one would hint at a parse surprise that is not there.
-fn is_assignment(word: &str) -> bool {
+pub(super) fn is_assignment(word: &str) -> bool {
     let Some((name, _)) = word.split_once('=') else { return false };
     !name.is_empty()
         && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
@@ -160,6 +165,10 @@ impl Refusal {
                 swallowed_by: swallowed_by.as_deref().map(crate::sanitize_display),
             },
             Cause::KnownCommand { command } => Cause::KnownCommand { command: crate::sanitize_display(command) },
+            Cause::UnlistedSub { path, entries } => Cause::UnlistedSub {
+                path: crate::sanitize_display(path),
+                entries: entries.iter().map(|entry| crate::sanitize_display(entry)).collect(),
+            },
             Cause::Reach(why) => Cause::Reach(why.clone()),
             Cause::UnreadableInput => Cause::UnreadableInput,
         };
@@ -220,6 +229,11 @@ impl Refusal {
                     ),
                     Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 });
+                out.push(' ');
+                out.push_str(self.not_a_rating());
+            }
+            Cause::UnlistedSub { path, entries } => {
+                out.push_str(&unlisted::unlisted_lead(self.outcome, path, entries));
                 out.push(' ');
                 out.push_str(self.not_a_rating());
             }
@@ -297,8 +311,13 @@ impl Refusal {
             Cause::NoEntry { command, .. } => {
                 format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
             }
+            Cause::UnlistedSub { path, .. } => {
+                format!("safe-chains stopped `{path}`, and the command did not run. {BOUNDARY_SENTENCE}")
+            }
             Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
-            Cause::UnreadableInput => format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}"),
+            Cause::UnreadableInput => {
+                format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}")
+            }
         })
     }
 
@@ -359,6 +378,52 @@ mod tests {
         assert!(!unknown.contains("approval prompt"), "{unknown}");
     }
 
+    fn unlisted(outcome: Outcome) -> Refusal {
+        Refusal {
+            outcome,
+            cause: Cause::UnlistedSub { path: "mytool work show".into(), entries: vec!["mytool list".into(), "mytool show".into()] },
+        }
+    }
+
+    fn config(name: &str, subs: &[&str]) -> String {
+        let mut out = format!("[[command]]\nname = \"{name}\"\nbare = false\n");
+        if subs.is_empty() {
+            out.push_str("max_positional = 0\n");
+            return out;
+        }
+        for sub in subs {
+            out.push_str(&format!("\n[[command.sub]]\nname = \"{sub}\"\nlevel = \"Inert\"\nmax_positional = 0\n"));
+        }
+        out
+    }
+
+    fn render_with(source: &str, command: &str, outcome: Outcome) -> String {
+        crate::registry::with_test_commands(source, || Refusal { outcome, cause: Cause::for_command(command) }.render())
+    }
+
+    fn program_of(line: &str) -> Option<String> {
+        let words = shell_words::split(line).ok()?;
+        let mut rest = words.as_slice();
+        while rest.first().is_some_and(|word| is_assignment(word)) {
+            rest = &rest[1..];
+        }
+        rest.first().map(|word| crate::parse::Token::from_raw(word.clone()).command_name().to_string())
+    }
+
+    fn reference(subs: &[String], line: &str) -> crate::verdict::Verdict {
+        let words = shell_words::split(line).unwrap_or_default();
+        let mut rest = words.as_slice();
+        while rest.first().is_some_and(|word| is_assignment(word)) {
+            rest = &rest[1..];
+        }
+        let args = rest.get(1..).unwrap_or(&[]);
+        let one_listed = args.len() == 1 && (args[0] == "--help" || args[0] == "-h" || subs.iter().any(|sub| sub == &args[0]));
+        if !subs.is_empty() && one_listed {
+            crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
+        } else {
+            crate::verdict::Verdict::Denied
+        }
+    }
     /// The copy follows the EMISSION. This is the rule the whole module exists for: a deny-harness
     /// we ABSTAIN on prompts a human, so "did not run" would be false there.
     #[test]
@@ -494,6 +559,8 @@ mod tests {
         texts.push(Refusal { outcome: Outcome::Boundary, cause: Cause::Reach("it reaches `/etc/sudoers`".into()) }.render());
         texts.push(Refusal { outcome: Outcome::GoesToHuman, cause: Cause::UnreadableInput }.render());
         texts.push(Refusal { outcome: Outcome::DidNotRun, cause: Cause::UnreadableInput }.render());
+        texts.push(unlisted(Outcome::Unknown).render());
+        texts.push(unlisted(Outcome::Boundary).render());
         for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
         }
@@ -523,6 +590,7 @@ mod tests {
         // Producer 1: the builder, in all three outcomes and both causes.
         for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(no_entry(outcome).render());
+            texts.push(unlisted(outcome).render());
             texts.push(Refusal { outcome, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
             texts.push(Refusal { outcome, cause: Cause::UnreadableInput }.render());
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
@@ -641,6 +709,78 @@ mod tests {
         assert!(surprised.contains("it needs quotes"), "{surprised}");
         // The suggestion has to name the value the user meant, or it explains nothing.
         assert!(surprised.contains("`-D warnings`"), "{surprised}");
+    }
+
+    const RATING_UNKNOWN: &str = "That is not a rating of the command. safe-chains approves commands it has researched. For anything else it gives no answer, and the tool that ran safe-chains decides what to do by its own default. Rewriting the command to get it approved is not the fix.";
+    const RATING_OTHER: &str = "That is not a rating of the command. safe-chains approves commands it has researched and has no opinion about the rest. Rewriting the command to get it approved is not the fix.";
+
+    fn tail(outcome: Outcome) -> String {
+        match outcome {
+            Outcome::GoesToHuman => format!(" {RATING_OTHER} The normal approval prompt follows. {EXPLAIN_HINT}"),
+            Outcome::Unknown => format!(" {RATING_UNKNOWN} {EXPLAIN_HINT}"),
+            Outcome::DidNotRun => format!(" {RATING_OTHER} {EXPLAIN_HINT}"),
+            Outcome::Boundary => format!(" {BOUNDARY_SENTENCE}"),
+        }
+    }
+
+    #[test]
+    fn an_unlisted_subcommand_names_the_path_and_the_entries() {
+        let absent = Refusal { outcome: Outcome::Unknown, cause: Cause::for_command("frobnicate") }.render();
+        assert_eq!(
+            absent,
+            format!(
+                "safe-chains has no entry for the command `frobnicate`, so it did not approve it. {RATING_UNKNOWN} {EXPLAIN_HINT} If `frobnicate` is a real command that should be approved, please open an issue: {ISSUES}"
+            )
+        );
+
+        let source = config("mytool", &["list", "show"]);
+        let other = render_with(&source, "mytool work show", Outcome::Unknown);
+        assert_eq!(
+            other,
+            format!(
+                "safe-chains has no entry for `mytool work show`, so it did not approve it. It has `mytool list` and `mytool show`.{tail}",
+                tail = tail(Outcome::Unknown)
+            )
+        );
+        assert!(!other.contains("open an issue"), "{other}");
+        assert_eq!(
+            render_with(&source, "mytool work show", Outcome::DidNotRun),
+            format!(
+                "safe-chains did not approve this, and the command did not run. safe-chains has no entry for `mytool work show`. It has `mytool list` and `mytool show`.{tail}",
+                tail = tail(Outcome::DidNotRun)
+            )
+        );
+        assert_eq!(
+            render_with(&source, "mytool work show", Outcome::GoesToHuman),
+            format!(
+                "safe-chains has no entry for `mytool work show`, so it did not auto-approve this. It has `mytool list` and `mytool show`.{tail}",
+                tail = tail(Outcome::GoesToHuman)
+            )
+        );
+
+        let many = config("mytool", &["a", "b", "c", "d", "e", "f"]);
+        let more = render_with(&many, "mytool work", Outcome::Unknown);
+        assert_eq!(
+            more,
+            format!(
+                "safe-chains has no entry for `mytool work`, so it did not approve it. It has `mytool a`, `mytool b`, `mytool c`, `mytool d`, `mytool e`, and 1 more.{tail}",
+                tail = tail(Outcome::Unknown)
+            )
+        );
+        assert!(!more.contains("`mytool f`"), "{more}");
+
+        let forged = render_with(&source, "mytool \"wo\nrk\" --token Sekret99", Outcome::Unknown);
+        assert!(forged.chars().all(|c| !c.is_control()), "{forged:?}");
+        assert!(forged.contains("wo\\nrk"), "{forged}");
+        assert!(!forged.contains("Sekret99"), "{forged}");
+        assert!(!forged.contains("--token"), "{forged}");
+        let listed_leaf = render_with(&source, "mytool list --token Sekret99", Outcome::Unknown);
+        assert!(listed_leaf.contains("no entry for the command `mytool`"), "{listed_leaf}");
+        assert!(!listed_leaf.contains("Sekret99"), "{listed_leaf}");
+
+        let listed = config("git", &["status"]);
+        let known = crate::registry::with_test_commands(&listed, || Cause::for_command("git work"));
+        assert!(matches!(known, Cause::KnownCommand { ref command } if command == "git"), "{known:?}");
     }
 
     proptest::proptest! {
@@ -872,6 +1012,53 @@ mod tests {
                         breakdown.contains(&format!("(the refused command inside it: `{stage}`)")),
                         "{cmd}: {breakdown}"
                     );
+                }
+            }
+        }
+
+        #[test]
+        fn the_verdict_matches_main_for_any_config_and_command(
+            name in "zz[a-z]{2,8}",
+            subs in proptest::collection::hash_set("[a-z]{1,6}", 0..=6),
+            other in "zz[a-z]{2,8}",
+            words in proptest::collection::vec("[a-z]{1,6}", 0..4),
+            flag in "--[a-z]{1,8}",
+            secret in "[A-Z][a-z]{5}[0-9]{3}",
+            control in proptest::sample::select(vec!["\n", "\r", "\t"]),
+        ) {
+            proptest::prop_assume!(!crate::suggest::is_known(&name));
+            proptest::prop_assume!(other != name && !crate::suggest::is_known(&other));
+            proptest::prop_assume!(!crate::command_verdict(&name).is_allowed());
+            let subs: Vec<String> = subs.into_iter().collect();
+            let sub_refs: Vec<&str> = subs.iter().map(String::as_str).collect();
+            let source = config(&name, &sub_refs);
+            let mut cmds = vec![other.clone(), format!("{other} extra"), "echo hello".to_string(), name.clone(), format!("FOO=1 {name}")];
+            if let Some(sub) = subs.first() {
+                cmds.push(format!("{name} {sub}"));
+                cmds.push(format!("{name} {sub} extra"));
+                cmds.push(format!("FOO=1 {name} {sub}"));
+            }
+            let word = words.first().map(String::as_str).unwrap_or("work");
+            cmds.push(format!("{name} {word}"));
+            cmds.push(format!("{name} work {flag} {secret}"));
+            cmds.push(format!("{name} work {flag}={secret}"));
+            cmds.push(format!("{name} \"wo{control}rk\""));
+            for cmd in &cmds {
+                let on_main = crate::command_verdict(cmd);
+                let (with_config, again, text) = crate::registry::with_test_commands(&source, || {
+                    let verdict = crate::command_verdict(cmd);
+                    let rendered = Refusal { outcome: Outcome::Unknown, cause: Cause::for_command(cmd) }.render();
+                    (verdict, crate::command_verdict(cmd), rendered)
+                });
+                proptest::prop_assert_eq!(with_config, again, "{}", cmd);
+                proptest::prop_assert!(text.chars().all(|c| !c.is_control()), "{}: {:?}", cmd, text);
+                if cmd.contains(&secret) {
+                    proptest::prop_assert!(!text.contains(secret.as_str()), "{}: {}", cmd, text);
+                }
+                if program_of(cmd).as_deref() == Some(name.as_str()) {
+                    proptest::prop_assert_eq!(with_config, reference(&subs, cmd), "{}", cmd);
+                } else {
+                    proptest::prop_assert_eq!(with_config, on_main, "{}", cmd);
                 }
             }
         }

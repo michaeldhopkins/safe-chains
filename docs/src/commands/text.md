@@ -284,6 +284,7 @@ Aliases: `gjoin`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -321,6 +322,7 @@ Aliases: `gjoin`
 - Allowed standalone flags: -V, -c, -d, -f, -h, -l, -s, -u, --help, --version
 - Allowed valued flags: -n, --lines
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 

@@ -146,6 +146,7 @@ fn describe_fallback(f: &FallbackSpec, with_header: bool) -> String {
         }
         None => {}
     }
+    lines.extend(f.policy.tolerance.doc_lines());
     lines.join("\n")
 }
 
@@ -236,12 +237,7 @@ impl OwnedPolicy {
         if let Some(n) = self.min_positional {
             lines.push(format!("- Requires at least {n} positional argument{}", if n == 1 { "" } else { "s" }));
         }
-        if self.tolerance.unknown != crate::policy::UnknownTolerance::Strict {
-            lines.push("- Hyphen-prefixed positional arguments accepted".to_string());
-        }
-        if self.tolerance.numeric_dash {
-            lines.push("- Numeric shorthand accepted (e.g. -20 for -n 20)".to_string());
-        }
+        lines.extend(self.tolerance.doc_lines());
         if lines.is_empty() && !self.bare {
             return "- Positional arguments only".to_string();
         }
@@ -347,5 +343,151 @@ fn describe_executor(_policy: &OwnedPolicy, kind: ExecutorKind) -> String {
     match kind {
         ExecutorKind::File => "Runs a workspace-local script/package (the first positional).".to_string(),
         ExecutorKind::Project => "Runs this project's own code.".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::policy::check_owned;
+    use super::super::types::{FallbackSpec, OwnedPolicy};
+    use super::describe_fallback;
+    use crate::parse::{Token, WordSet};
+    use crate::policy::{CommandSources, FlagPolicy, FlagTolerance, UnknownTolerance};
+    use crate::verdict::SafetyLevel;
+
+    const HYPHEN: &str = "- Hyphen-prefixed positional arguments accepted";
+    const NUMERIC: &str = "- Numeric shorthand accepted (e.g. -20 for -n 20)";
+    const SINGLE: &str = "- Single-dash words accepted as one option";
+    const PLUS: &str = "- Plus-prefixed line numbers accepted";
+    const STDIN: &str = "- Runs with a terminal for standard input";
+    const TOLERANCE_LINES: &[&str] = &[HYPHEN, NUMERIC, SINGLE, PLUS, STDIN];
+
+    fn owned(tolerance: FlagTolerance, standalone: &[&str]) -> OwnedPolicy {
+        OwnedPolicy {
+            standalone: standalone.iter().map(|s| (*s).to_string()).collect(),
+            valued: Vec::new(),
+            bare: true,
+            max_positional: None,
+            min_positional: None,
+            tolerance,
+            passthrough: None,
+            toolchain_selector: false,
+        }
+    }
+
+    fn allows(tolerance: FlagTolerance, standalone: &[&str], args: &[&str]) -> bool {
+        let mut words = vec!["tool".to_string()];
+        words.extend(args.iter().map(|s| (*s).to_string()));
+        let tokens: Vec<Token> = words.into_iter().map(Token::from_raw).collect();
+        check_owned(&tokens, &owned(tolerance, standalone))
+    }
+
+    fn policy_doc(tolerance: FlagTolerance) -> String {
+        owned(tolerance, &[]).describe()
+    }
+
+    fn flag_doc(tolerance: FlagTolerance) -> String {
+        FlagPolicy { standalone: WordSet::flags(&[]), valued: WordSet::flags(&[]), bare: false, max_positional: None, tolerance }.describe()
+    }
+
+    fn fallback_doc(tolerance: FlagTolerance) -> String {
+        let spec = FallbackSpec {
+            policy: owned(tolerance, &[]),
+            level: SafetyLevel::Inert,
+            positional_shape: None,
+            executor: None,
+            executor_redirect_flag: None,
+            passes_argv: false,
+            write_flags: Vec::new(),
+        };
+        describe_fallback(&spec, false)
+    }
+
+    fn shown(doc: &str) -> Vec<String> {
+        doc.lines().filter(|line| TOLERANCE_LINES.contains(line)).map(str::to_string).collect()
+    }
+
+    fn stdin_changes_a_verdict() -> bool {
+        let on = "[[command]]\nname = \"zzdoctol\"\nbare = true\nreads_commands_from = [\"stdin\"]\n";
+        let off = "[[command]]\nname = \"zzdoctol\"\nbare = true\n";
+        let fed = "echo x | zzdoctol";
+        let allowed = |src| super::super::with_test_commands(src, || crate::command_verdict(fed).is_allowed());
+        allowed(off) && !allowed(on)
+    }
+
+    #[test]
+    fn fallback_with_tolerance_shows_hyphen_prefixed_line() {
+        let specs = super::super::load_toml(
+            "[[command]]\nname = \"zzfallback\"\nhandler = \"demo_handler\"\n\n[command.fallback]\nbare = false\ntolerate_unknown_short = true\n",
+            "test",
+        )
+        .expect("fallback with a short tolerance loads");
+        let doc = specs[0].to_command_doc();
+        assert!(doc.description.contains(HYPHEN), "{}", doc.description);
+        assert!(!doc.description.contains("Without a subcommand"), "{}", doc.description);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn every_verdict_changing_tolerance_appears_in_policy_and_fallback_docs(
+            unknown in proptest::sample::select(vec![
+                UnknownTolerance::Strict,
+                UnknownTolerance::Short,
+                UnknownTolerance::Long,
+                UnknownTolerance::Both,
+            ]),
+            bits in 0u8..16,
+        ) {
+            let numeric_dash = bits & 1 != 0;
+            let single_dash_words = bits & 2 != 0;
+            let plus = bits & 4 != 0;
+            let stdin = bits & 8 != 0;
+            let tolerance = FlagTolerance {
+                unknown,
+                numeric_dash,
+                single_dash_words,
+                reads_commands: CommandSources { plus, stdin },
+            };
+            let strict = FlagTolerance::strict();
+            let short = FlagTolerance { unknown: UnknownTolerance::Short, ..strict };
+            let long = FlagTolerance { unknown: UnknownTolerance::Long, ..strict };
+            let numeric = FlagTolerance { numeric_dash: true, ..strict };
+            let words = FlagTolerance { single_dash_words: true, ..strict };
+            let plus_only = FlagTolerance { reads_commands: CommandSources { plus: true, stdin: false }, ..strict };
+            proptest::prop_assert_ne!(allows(short, &[], &["-z"]), allows(strict, &[], &["-z"]));
+            proptest::prop_assert_eq!(allows(short, &[], &["--z"]), allows(strict, &[], &["--z"]));
+            proptest::prop_assert_ne!(allows(long, &[], &["--z"]), allows(strict, &[], &["--z"]));
+            proptest::prop_assert_eq!(allows(long, &[], &["-z"]), allows(strict, &[], &["-z"]));
+            proptest::prop_assert_ne!(allows(numeric, &[], &["-20"]), allows(strict, &[], &["-20"]));
+            proptest::prop_assert_ne!(allows(words, &["-n", "-l"], &["-nl"]), allows(strict, &["-n", "-l"], &["-nl"]));
+            proptest::prop_assert_ne!(allows(plus_only, &[], &["+word"]), allows(strict, &[], &["+word"]));
+            proptest::prop_assert_eq!(allows(plus_only, &[], &["+42"]), allows(strict, &[], &["+42"]));
+            proptest::prop_assert!(stdin_changes_a_verdict());
+
+            let lines = tolerance.doc_lines();
+            let policy = policy_doc(tolerance);
+            let flags = flag_doc(tolerance);
+            let fallback = fallback_doc(tolerance);
+            proptest::prop_assert_eq!(shown(&policy), lines.clone());
+            proptest::prop_assert_eq!(shown(&flags), lines.clone());
+            proptest::prop_assert_eq!(shown(&fallback), lines.clone());
+            let axis_line = |on: bool, line: &str| {
+                if on { lines.iter().any(|item| item == line) } else { !lines.iter().any(|item| item == line) }
+            };
+            proptest::prop_assert!(axis_line(unknown != UnknownTolerance::Strict, HYPHEN));
+            proptest::prop_assert!(axis_line(numeric_dash, NUMERIC));
+            proptest::prop_assert!(axis_line(single_dash_words, SINGLE));
+            proptest::prop_assert!(axis_line(plus, PLUS));
+            proptest::prop_assert!(axis_line(stdin, STDIN));
+            for doc in [&policy, &flags, &fallback] {
+                let lower = doc.to_lowercase();
+                for banned in ["denied", "blocked", "rejected", "forbidden", "dangerous", "unsafe", "not allowed"] {
+                    proptest::prop_assert!(!lower.contains(banned), "{doc}");
+                }
+            }
+            if unknown != UnknownTolerance::Strict || numeric_dash || single_dash_words || plus || stdin {
+                proptest::prop_assert_ne!(lines, strict.doc_lines());
+            }
+        }
     }
 }

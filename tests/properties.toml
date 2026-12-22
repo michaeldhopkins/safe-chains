@@ -25,7 +25,6 @@ owed = [
   "src/handlers/landing/text.rs",
   "src/handlers/landing/vcs.rs",
   "src/handlers/ruby/bundle.rs",
-  "src/registry/docs.rs",
 ]
 
 [pure]
@@ -614,6 +613,7 @@ owed = [
   "no_entry_after_a_single_assignment_names_program_and_assignment",
   "no_entry_with_only_assignments_uses_the_trimmed_input_and_no_swallow",
   "pipeline_culprit_is_always_the_first_refused_segment",
+  "the_verdict_matches_main_for_any_config_and_command",
 ]
 "src/registry/build_eval_safe.rs" = ["bare_literal_eval_safe_values_are_accepted", "a_non_literal_eval_safe_value_is_rejected"]
 "src/registry/build_sub.rs" = ["aliases_inherit_the_canonical_declaration"]
@@ -648,7 +648,7 @@ owed = [
   "a_leading_plus_token_is_stripped_exactly_when_its_body_is_a_toolchain_name",
   "a_leading_toolchain_selector_does_not_change_the_line_and_a_second_one_is_kept",
 ]
-"src/registry/docs.rs" = []
+"src/registry/docs.rs" = ["every_verdict_changing_tolerance_appears_in_policy_and_fallback_docs"]
 "src/registry/policy.rs" = [
   "a_tail_token_outside_the_passthrough_lists_is_never_allowed",
   "a_tail_of_listed_flags_with_the_guard_is_allowed_at_the_passthrough_level",

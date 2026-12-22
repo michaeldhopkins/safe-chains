@@ -2507,6 +2507,7 @@ Aliases: `bunzip2`, `bzcat`, `bzip2recover`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -2519,6 +2520,7 @@ Aliases: `bunzip2`, `bzcat`, `bzip2recover`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -t, -x, -y, -z, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -4993,6 +4995,7 @@ Aliases: `esptool.py`
 
 - Allowed standalone flags: --help, -G, -S, -T, -X, -a, -args, -b, -binary, -c, -coordFormat, -csv, -d, -dateFormat, -deletegps, -deleteByName, -duplicates, -e, -ee, -extracted, -f, -fast, -fast2, -fast4, -fileOrder, -h, -htmlDump, -i, -ignore, -ifd0, -j, -json, -l, -lang, -list, -listf, -listr, -listg, -m, -n, -overwrite_original, -overwrite_original_in_place, -php, -progress, -psum, -q, -quiet, -r, -recurse, -S, -sep, -short, -struct, -tab, -u, -unknown, -unknown2, -v, -V, -verbose, -wext, -xmlFormat, -xmp, -z, -ver, -version
 - Allowed valued flags: -csvDelim, -d, -dateFormat, -ext, -fileOrder, -globalTimeShift, -htmlDump, -i, -lang, -listr, -progress, -progressOptions, -q, -r, -tab, -wext, -x, -XML, -xmlFormat
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -6664,6 +6667,7 @@ Aliases: `ggroups`
 
 - Allowed standalone flags: --disable-ignore-pragma, --help, --no-color, --no-fail, --strict-labels, --verbose, --version, -V, -h, -v
 - Allowed valued flags: --config, --failure-threshold, --format, --ignore, --require-label, --trusted-registry, -c, -f, -t
+- Hyphen-prefixed positional arguments accepted
 - Any `+RTS`, `-RTS` or `--RTS` argument is refused (GHC runtime options can write statistics to a named file).
 
 **Examples:**
@@ -8618,6 +8622,7 @@ Aliases: `nbconvert`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -9846,6 +9851,7 @@ Aliases: `gmktemp`
 - Allowed standalone flags: -V, -c, -d, -f, -h, -l, -s, -u, --help, --version
 - Allowed valued flags: -n, --lines
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -10091,6 +10097,7 @@ Aliases: `pico`, `rnano`
 - Allowed standalone flags: --help, --version, -!, -/, -0, -@, -A, -B, -D, -E, -F, -G, -H, -I, -K, -L, -M, -N, -O, -P, -R, -S, -U, -V, -W, -Z, -_, -a, -b, -c, -d, -e, -g, -h, -i, -j, -k, -l, -m, -n, -p, -q, -t, -u, -v, -w, -x, -y, -z
 - Allowed valued flags: -C, -J, -Q, -T, -X, -Y, -o, -r
 - Bare invocation allowed
+- Runs with a terminal for standard input
 
 **Examples:**
 
@@ -10776,6 +10783,8 @@ Aliases: `gnumfmt`
 - Allowed valued flags: -T, -i, -q, -t
 - Bare invocation allowed
 - Numeric shorthand accepted (e.g. -20 for -n 20)
+- Plus-prefixed line numbers accepted
+- Runs with a terminal for standard input
 
 **Examples:**
 
@@ -16834,6 +16843,8 @@ Aliases: `vi`, `view`, `rvim`, `vimdiff`, `rview`, `ex`
 - Allowed valued flags: -T, -i, -q, -t
 - Bare invocation allowed
 - Numeric shorthand accepted (e.g. -20 for -n 20)
+- Plus-prefixed line numbers accepted
+- Runs with a terminal for standard input
 
 **Examples:**
 
@@ -17674,6 +17685,7 @@ Aliases: `lzless`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -17687,6 +17699,7 @@ Aliases: `lzmore`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -t, -x, -y, -z, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -18014,6 +18027,7 @@ Aliases: `zegrep`, `zfgrep`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -18032,6 +18046,7 @@ Aliases: `zegrep`, `zfgrep`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -t, -x, -y, -z, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
@@ -18099,6 +18114,7 @@ Aliases: `unzstd`, `zstdcat`, `zstdmt`
 - Allowed standalone flags: -E, -F, -G, -I, -J, -K, -L, -M, -N, -Q, -R, -S, -V, -W, -X, -a, -c, -e, -f, -g, -i, -m, -n, -q, -r, -s, -w, --LINE-NUMBERS, --LONG-PROMPT, --QUIT-AT-EOF, --RAW-CONTROL-CHARS, --chop-long-lines, --help, --ignore-case, --no-init, --quiet, --quit-at-eof, --quit-if-one-screen, --raw-control-chars, --silent, --squeeze-blank-lines, --version
 - Allowed valued flags: -P, -b, -h, -j, -p, -t, -x, -y, -z, --pattern, --prompt, --shift, --tabs, --tag, --window
 - Bare invocation allowed
+- Plus-prefixed line numbers accepted
 
 **Examples:**
 
