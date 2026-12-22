@@ -23,6 +23,21 @@ impl CanonPath {
         Some(Self(crate::pathctx::system_spelling(text.to_string())))
     }
 
+    /// A directory named as plain text: absolute, no `.` or `..` component, and no link anywhere
+    /// in the path, so the text, the folder the kernel opens and the folder a runtime that folds
+    /// `..` as text opens are the same one. A name that fails any of those is refused. A trailing
+    /// slash is the same folder. The system's own links (`/tmp`, `/var`) are read in their short
+    /// spelling, which `resolve_dir` also returns.
+    pub fn resolve_plain_dir(raw: &str) -> Option<Self> {
+        let named = if raw.len() > 1 { raw.strip_suffix('/').unwrap_or(raw) } else { raw };
+        let plain = named.split('/').skip(1).all(|part| !part.is_empty() && part != "." && part != "..");
+        if !plain && named != "/" {
+            return None;
+        }
+        let resolved = Self::resolve_dir(named)?;
+        (resolved.as_str() == crate::pathctx::system_spelling(named.to_string())).then_some(resolved)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -567,7 +582,7 @@ mod tests {
 
     impl HookFormat for CommandsRunElsewhere {
         fn parse_input(&self, _stdin: &str) -> Result<HookInput, super::super::ParseError> {
-            Err(super::super::ParseError { message: "unused".into() })
+            Err(super::super::ParseError::unparseable("unused"))
         }
 
         fn render_response(&self, _verdict: crate::verdict::Verdict) -> super::super::HookResponse {

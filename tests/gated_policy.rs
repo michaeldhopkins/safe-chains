@@ -51,13 +51,20 @@ mod hooks;
 #[path = "support/plain_hook.rs"]
 mod plain_hook;
 
+/// A real session directory: grok always sends one, and the hook refuses an envelope whose `cwd`
+/// does not open.
+fn session_dir() -> &'static str {
+    static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| tempfile::tempdir().expect("tempdir")).path().to_str().expect("utf-8 path")
+}
+
 fn grok_envelope(command: &str, mode: Option<&str>) -> String {
     let mut envelope = serde_json::json!({
         "hookEventName": "pre_tool_use",
         "toolName": "run_terminal_command",
         "toolInput": { "command": command },
-        "cwd": "/w",
-        "workspaceRoot": "/w",
+        "cwd": session_dir(),
+        "workspaceRoot": session_dir(),
     });
     if let Some(mode) = mode {
         envelope["permissionMode"] = serde_json::Value::String(mode.to_string());

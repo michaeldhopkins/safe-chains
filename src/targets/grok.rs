@@ -25,16 +25,17 @@ impl Target for GrokTarget {
     /// `no_target_decides_on_a_foreign_tool` rather than exempted from it.
     #[cfg(test)]
     fn sample_envelope(&self, tool: &str, command: &str) -> Option<String> {
-        Some(format!(r#"{{"toolName":"{tool}","toolInput":{{"command":"{command}"}},"workspaceRoot":"/w"}}"#))
+        Some(format!(r#"{{"toolName":"{tool}","toolInput":{{"command":"{command}"}},"cwd":"/usr","workspaceRoot":"/usr"}}"#))
     }
 
     fn detect_paths(&self, home: &Path) -> Vec<PathBuf> {
         vec![home.join(".grok")]
     }
 
-    /// Grok discovers hooks from every `~/.grok/hooks/*.json` (globally trusted, no folder-trust
-    /// needed), so we own a DEDICATED `safe-chains.json` rather than editing a shared file — no risk
-    /// of clobbering the user's other hook files, and idempotency is trivial.
+    /// Grok loads every `~/.grok/hooks/*.json`. Since 1.0.66 those global files run only after the
+    /// folder is trusted (`/hooks-trust` or `--trust`); home and filesystem roots count as trusted,
+    /// and a headless `grok -p` counts the folder as trusted for them. The file is ours, so a copy
+    /// that still fails open is rewritten rather than left in place.
     fn install(&self, home: &Path) -> Result<InstallOutcome, String> {
         let dir = home.join(".grok");
         if !dir.exists() {
@@ -70,12 +71,23 @@ impl GrokHookFormat {
     /// grok's real shell tool. The hook is CONFIGURED with `matcher: "Bash"` for Claude
     /// compatibility, but the payload names the tool itself — see HARNESS-BEHAVIORS.md.
     const SHELL_TOOL: &'static str = "run_terminal_command";
+    /// Under the Cursor preset (`agent_type = "cursor"`) the same matcher matches this tool
+    /// (`10-hooks.md`, Tool Name Aliases).
+    const CURSOR_PRESET_SHELL: &'static str = "Shell";
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GrokToolInput {
     command: String,
+    /// The directory the call names. Grok's own shell runs in the session directory and omits this.
+    /// An external runtime resolves a relative name into the event `cwd`, folding `..` as text
+    /// (it drops the name before it, even a link). The hook refuses a name with a `.` or `..`
+    /// component or a link in it, because the kernel would place it elsewhere. An absolute plain
+    /// name that is not the event `cwd` is where the command runs: a path over 4,096 bytes does
+    /// not resolve, and the event `cwd` is then the session directory (`10-hooks.md`, Input).
+    #[serde(default)]
+    cwd: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,33 +106,67 @@ struct GrokHookEnvelope {
     cwd: Option<String>,
     #[serde(default)]
     workspace_root: Option<String>,
-    /// `permissionMode`: `default`, `auto`, `plan` or `bypassPermissions`. Read as any JSON value so
-    /// an unexpected type cannot fail the whole parse (which would abstain, and fail open).
+    /// `permissionMode`: `default`, `auto`, `plan` or `bypassPermissions` (`10-hooks.md`, Input; the
+    /// porting note says `acceptEdits` and `dontAsk` are not emitted). Read as any JSON value so an
+    /// unexpected type cannot fail the whole parse. An envelope that cannot be read is a deny at
+    /// exit 2, never an empty exit 0: on a hook in `~/.grok/hooks` that empty success allows the
+    /// call, `failClosed` included.
     #[serde(default)]
     permission_mode: Option<Value>,
 }
 
 impl HookFormat for GrokHookFormat {
-    /// Grok's PreToolUse envelope is camelCase (`toolInput.command`, `workspaceRoot`) — unlike
-    /// Claude/Codex snake_case. Getting the casing wrong parses to nothing and fails OPEN, so it is
-    /// pinned by `parse_input_rejects_snake_case_envelope` below.
+    /// Grok's PreToolUse envelope is camelCase (`toolInput.command`, `workspaceRoot`) and also sends
+    /// snake_case aliases of some top-level keys. The docs example is camelCase only. Reading the
+    /// snake_case names would miss that example, so the parser requires the camelCase keys. A
+    /// snake_case envelope does not parse, and the hook denies it.
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: GrokHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
-        // Self-filter on the tool, the same way antigravity does. An ABSENT name still passes: the
-        // hook is configured with a matcher, and refusing an envelope that simply omits the field
-        // would break every harness version that does not send it.
-        if let Some(name) = envelope.tool_name.as_deref()
-            && name != Self::SHELL_TOOL
-        {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+        let envelope: GrokHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        // Self-filter on the tool. The hook is configured with a matcher, but a hook that fails
+        // closed answers every envelope it reads, so one that names no shell tool is refused: an
+        // envelope without the name cannot be told from a call to another tool. The error is
+        // unparseable, not a foreign tool: an empty exit 0 would allow the call.
+        match envelope.tool_name.as_deref() {
+            Some(Self::SHELL_TOOL | Self::CURSOR_PRESET_SHELL) => {}
+            Some(name) => return Err(ParseError::unparseable(format!("not a shell tool: {name}"))),
+            None => return Err(ParseError::unparseable("the envelope names no tool")),
         }
+        // Each directory is placed once, here. Grok's external runtime reads `toolInput.cwd` as
+        // text (`..` drops the name before it, even a link) while the kernel follows links first,
+        // so a name with a `.` or `..` component or a link anywhere in it would be judged in a
+        // different folder from the one the command runs in, and a link can be re-pointed between
+        // this check and the run. The directory the call names must therefore be plain: an
+        // absolute directory that opens, with no dot component and no link. Anything else, and a
+        // relative, `~`, `file:`, empty, missing or non-directory name, is refused, never replaced
+        // by the event `cwd`. The event `cwd` is the session directory Grok itself computed, so a
+        // link in it is followed, but one that does not resolve is refused too, as is a missing
+        // one: the hook would otherwise judge a command from the project root alone.
+        let reported = envelope
+            .cwd
+            .filter(|dir| !dir.is_empty())
+            .ok_or_else(|| ParseError::unplaceable("the envelope names no working directory"))?;
+        let reported = super::CanonPath::resolve_dir(&reported)
+            .ok_or_else(|| ParseError::unplaceable("the event cwd is not an absolute directory that exists"))?
+            .as_str()
+            .to_string();
+        let reported = Some(reported);
+        let (cwd, cwd_declared) = match envelope.tool_input.cwd.as_deref() {
+            None => (reported, false),
+            Some(named) => {
+                let plain = super::CanonPath::resolve_plain_dir(named).ok_or_else(|| {
+                    ParseError::unplaceable("toolInput.cwd is not a plain absolute directory that exists (no `.`, `..` or link in it)")
+                })?;
+                super::declared_cwd(reported, Some(plain.as_str()))
+            }
+        };
         let root = envelope
             .workspace_root
             .or_else(|| super::env_root("GROK_WORKSPACE_ROOT"))
-            .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"));
+            .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"))
+            .map(|dir| super::CanonPath::resolve_dir(&dir).map_or(dir, |real| real.as_str().to_string()));
         Ok(HookInput::new(
             envelope.tool_input.command,
-            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root },
+            HookEnvelopeDirs { cwd, cwd_declared, root },
             None,
             envelope.permission_mode.as_ref().and_then(Value::as_str).map(str::to_string),
         ))
@@ -182,6 +228,18 @@ impl HookFormat for GrokHookFormat {
         HookResponse { stdout: json!({ "decision": "deny", "reason": reason }).to_string(), exit_code: 2 }
     }
 
+    /// The hook file sets `failClosed`, yet an empty exit 0 is still an allow to grok, so a blank
+    /// command or one the hook will not grant is an explicit deny.
+    fn render_abstain(&self, reason: &str) -> HookResponse {
+        self.render_deny(reason)
+    }
+
+    /// An envelope the hook cannot read or place, and a classification that did not finish, are a
+    /// deny at exit 2. Empty stdout would allow the call.
+    fn render_failure(&self, cause: super::RefusalCause) -> HookResponse {
+        self.render_deny(cause.sentence())
+    }
+
     /// The nested `permissionDecision` decides when present, so a grok that reads it asks. A grok
     /// that reads only the top-level `decision` sees a deny, so an older one fails closed. Exit 0,
     /// because exit 2 is a deny whatever the body says.
@@ -208,6 +266,7 @@ fn hook_file(binary: &str) -> Value {
                     "type": "command",
                     "command": binary,
                     "timeout": 10,
+                    "failClosed": true,
                 }]
             }]
         }
@@ -222,9 +281,10 @@ fn has_safe_chains_hook(settings: &Value) -> bool {
         .is_some_and(|entries| {
             entries.iter().any(|entry| {
                 entry.get("hooks").and_then(|h| h.as_array()).is_some_and(|hooks| {
-                    hooks
-                        .iter()
-                        .any(|hook| hook.get("command").and_then(|c| c.as_str()).is_some_and(|cmd| cmd.contains("safe-chains")))
+                    hooks.iter().any(|hook| {
+                        hook.get("command").and_then(|c| c.as_str()).is_some_and(|cmd| cmd.contains("safe-chains"))
+                            && hook.get("failClosed").and_then(|c| c.as_bool()) == Some(true)
+                    })
                 })
             })
         })
@@ -260,6 +320,25 @@ mod tests {
         assert!(settings.pointer("/hooks/PreToolUse").and_then(|a| a.as_array()).is_some());
         assert!(settings.get("PreToolUse").is_none());
         assert_eq!(settings.pointer("/hooks/PreToolUse/0/matcher").and_then(|m| m.as_str()), Some("Bash"));
+        // 22-permissions-and-safety.md: a hook used as a security boundary sets failClosed.
+        // 10-hooks.md: the default is false, and a failed or empty run then lets the call proceed.
+        assert_eq!(settings.pointer("/hooks/PreToolUse/0/hooks/0/failClosed").and_then(|v| v.as_bool()), Some(true));
+    }
+
+    /// An install from before failClosed existed still names safe-chains. It must be rewritten, or
+    /// the next `--setup` leaves the security hook fail-open.
+    #[test]
+    fn install_rewrites_a_hook_that_fails_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let hooks = dir.path().join(".grok/hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        let path = hooks.join("safe-chains.json");
+        let stale =
+            r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"safe-chains hook grok","timeout":10}]}]}}"#;
+        std::fs::write(&path, stale).unwrap();
+        assert!(matches!(target().install(dir.path()).unwrap(), InstallOutcome::Installed { .. }));
+        let settings: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(settings.pointer("/hooks/PreToolUse/0/hooks/0/failClosed").and_then(|v| v.as_bool()), Some(true));
     }
 
     #[test]
@@ -279,36 +358,158 @@ mod tests {
         assert!(matches!(target().install(dir.path()).unwrap(), InstallOutcome::AlreadyConfigured { .. }));
     }
 
-    // The verbatim PreToolUse envelope from ~/.grok/docs/user-guide/10-hooks.md — camelCase, with the
-    // command nested at toolInput.command and the project root at workspaceRoot.
+    // The PreToolUse example in ~/.grok/docs/user-guide/10-hooks.md (Input). The prose says the
+    // payload also always includes `toolUseId` and `toolInputTruncated`; the example omits them.
+    // `cwd` is the session directory. Grok's own shell sends that directory, which the example
+    // spells as `workspaceRoot`. That path does not exist here and a session directory that does
+    // not open is refused, so `cwd` is `/usr` and `workspaceRoot` stays as documented.
     const GROK_DOCS_SAMPLE: &str = r#"{
         "hookEventName": "pre_tool_use",
+        "hook_event_name": "PreToolUse",
         "sessionId": "abc-123",
-        "cwd": "/Users/me/project/sub",
-        "workspaceRoot": "/Users/me/project",
+        "cwd": "/usr",
+        "workspaceRoot": "/Users/you/project",
+        "permissionMode": "default",
         "toolName": "run_terminal_command",
         "toolInput": {"command": "npm test"},
-        "timestamp": "2026-07-22T00:00:00Z"
+        "timestamp": "2026-04-14T12:00:00Z"
     }"#;
 
     #[test]
     fn parse_input_extracts_camelcase_command_and_root() {
         let parsed = GrokHookFormat.parse_input(GROK_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "npm test");
-        assert_eq!(parsed.raw_cwd(), Some("/Users/me/project/sub"));
-        assert_eq!(parsed.raw_root(), Some("/Users/me/project"));
+        assert_eq!(parsed.raw_cwd(), Some("/usr"));
+        assert!(!parsed.raw_cwd_declared());
+        assert_eq!(parsed.raw_root(), Some("/Users/you/project"));
+        assert_eq!(parsed.permission_mode.as_deref(), Some("default"));
     }
 
     #[test]
     fn parse_input_reads_the_permission_mode_and_never_fails_on_its_type() {
-        let with = |mode: &str| GROK_DOCS_SAMPLE.replace(r#""toolName""#, &format!(r#""permissionMode": {mode}, "toolName""#));
+        let bare = GROK_DOCS_SAMPLE.replace("\"permissionMode\": \"default\",\n        ", "");
+        let with = |mode: &str| bare.replace(r#""toolName""#, &format!(r#""permissionMode": {mode}, "toolName""#));
         assert_eq!(GrokHookFormat.parse_input(&with(r#""auto""#)).unwrap().permission_mode.as_deref(), Some("auto"));
-        assert_eq!(GrokHookFormat.parse_input(GROK_DOCS_SAMPLE).unwrap().permission_mode, None);
+        assert_eq!(GrokHookFormat.parse_input(&bare).unwrap().permission_mode, None);
         for odd in ["7", "null", "{}", "[\"default\"]"] {
             let parsed = GrokHookFormat.parse_input(&with(odd)).expect("an odd mode must still parse");
             assert_eq!(parsed.permission_mode, None, "{odd}");
             assert_eq!(parsed.command, "npm test");
         }
+    }
+
+    /// 10-hooks.md: under the Cursor preset the shell tool is `Shell`, and matcher `Bash` matches it.
+    #[test]
+    fn parse_input_accepts_the_cursor_preset_shell_tool() {
+        let raw = GROK_DOCS_SAMPLE.replace(r#""toolName": "run_terminal_command""#, r#""toolName": "Shell""#);
+        let parsed = GrokHookFormat.parse_input(&raw).expect("Shell is the cursor-preset shell tool");
+        assert_eq!(parsed.command, "npm test");
+    }
+
+    fn envelope_in(dir: &Path, tool_cwd: Option<&str>) -> String {
+        let cwd = tool_cwd.map_or(String::new(), |c| format!(r#", "cwd": {}"#, serde_json::to_string(c).unwrap()));
+        format!(
+            r#"{{"toolName": "run_terminal_command", "toolInput": {{"command": "npm test"{cwd}}}, "cwd": {d}, "workspaceRoot": {d}}}"#,
+            d = serde_json::to_string(dir.to_str().unwrap()).unwrap()
+        )
+    }
+
+    /// 10-hooks.md: a shell call keeps its own directory in `toolInput.cwd`. When that directory is
+    /// absolute and is not the event `cwd`, the command runs there, canonicalised once here.
+    #[test]
+    fn parse_input_uses_an_absolute_tool_input_cwd_the_event_cwd_does_not_name() {
+        let base = tempfile::tempdir().unwrap();
+        let project = base.path().canonicalize().unwrap();
+        std::fs::create_dir(project.join("sub")).unwrap();
+        let named = project.join("sub");
+        let parsed = GrokHookFormat.parse_input(&envelope_in(&project, named.to_str())).unwrap();
+        let want = super::super::CanonPath::resolve_dir(named.to_str().unwrap()).unwrap();
+        assert_eq!(parsed.raw_cwd(), Some(want.as_str()));
+        assert!(parsed.raw_cwd_declared(), "a directory the call names is not the session directory");
+        let root = super::super::CanonPath::resolve_dir(project.to_str().unwrap()).unwrap();
+        assert_eq!(parsed.raw_root(), Some(root.as_str()));
+    }
+
+    /// The same directory as the event `cwd` is the session directory, not a second folder.
+    #[test]
+    fn parse_input_does_not_declare_a_tool_input_cwd_that_matches_the_event_cwd() {
+        let base = tempfile::tempdir().unwrap();
+        let project = base.path().canonicalize().unwrap();
+        let parsed = GrokHookFormat.parse_input(&envelope_in(&project, project.to_str())).unwrap();
+        let canon = super::super::CanonPath::resolve_dir(project.to_str().unwrap()).unwrap();
+        assert_eq!(parsed.raw_cwd(), Some(canon.as_str()));
+        assert!(!parsed.raw_cwd_declared());
+    }
+
+    /// A directory the hook cannot place is refused, never replaced by the event `cwd`.
+    #[test]
+    fn parse_input_refuses_a_tool_input_cwd_it_cannot_place() {
+        let base = tempfile::tempdir().unwrap();
+        let project = base.path().canonicalize().unwrap();
+        std::fs::write(project.join("file"), "x").unwrap();
+        let missing = project.join("missing");
+        let file = project.join("file");
+        for named in ["sub", "../x", "~", "~/p", "file:///tmp", "", missing.to_str().unwrap(), file.to_str().unwrap()] {
+            assert!(GrokHookFormat.parse_input(&envelope_in(&project, Some(named))).is_err(), "{named:?}");
+        }
+    }
+
+    /// Grok's external runtime folds `..` as text and drops the name before it, even a link, while
+    /// the kernel follows the link first. A name with a dot component or a link anywhere in it is
+    /// refused, and the event `cwd` never replaces it.
+    #[test]
+    fn parse_input_refuses_a_tool_input_cwd_with_a_dot_component_or_a_link() {
+        let base = tempfile::tempdir().unwrap();
+        let project = base.path().canonicalize().unwrap();
+        std::fs::create_dir_all(project.join("a/b")).unwrap();
+        std::fs::create_dir(project.join("sub")).unwrap();
+        std::os::unix::fs::symlink(project.join("a/b"), project.join("l")).unwrap();
+        std::os::unix::fs::symlink(project.join("sub"), project.join("to_sub")).unwrap();
+        let p = project.to_str().unwrap();
+        for named in [
+            format!("{p}/l/../.."),
+            format!("{p}/l/.."),
+            format!("{p}/sub/.."),
+            format!("{p}/./sub"),
+            format!("{p}/."),
+            format!("{p}//sub"),
+            format!("{p}/to_sub"),
+            format!("{p}/l/x"),
+        ] {
+            assert!(GrokHookFormat.parse_input(&envelope_in(&project, Some(&named))).is_err(), "{named}");
+        }
+        for named in [format!("{p}/sub"), format!("{p}/sub/"), p.to_string()] {
+            assert!(GrokHookFormat.parse_input(&envelope_in(&project, Some(&named))).is_ok(), "{named}");
+        }
+    }
+
+    /// An event `cwd` that does not resolve is refused, as a bad `toolInput.cwd` is.
+    #[test]
+    fn parse_input_refuses_an_event_cwd_that_does_not_resolve() {
+        let base = tempfile::tempdir().unwrap();
+        let project = base.path().canonicalize().unwrap();
+        let missing = project.join("missing");
+        for cwd in [missing.to_str().unwrap(), "relative/dir", "~/x", "/nonexistent/dir", ""] {
+            let raw = GROK_DOCS_SAMPLE.replace(r#""cwd": "/usr""#, &format!(r#""cwd": {}"#, serde_json::to_string(cwd).unwrap()));
+            assert!(GrokHookFormat.parse_input(&raw).is_err(), "{cwd:?}");
+        }
+    }
+
+    #[test]
+    fn parse_input_refuses_an_envelope_that_names_no_tool() {
+        let raw = GROK_DOCS_SAMPLE.replace("\"toolName\": \"run_terminal_command\",\n        ", "");
+        assert!(!raw.contains("toolName"));
+        assert!(GrokHookFormat.parse_input(&raw).is_err());
+    }
+
+    /// The hook is configured `failClosed`, where an empty exit 0 is an allow, so a refusal to
+    /// decide must be an explicit deny.
+    #[test]
+    fn render_abstain_is_a_deny_never_an_empty_success() {
+        let r = GrokHookFormat.render_abstain("unreadable");
+        assert_eq!(r.exit_code, 2);
+        let v: Value = serde_json::from_str(&r.stdout).unwrap();
+        assert_eq!(v.pointer("/decision").and_then(Value::as_str), Some("deny"));
     }
 
     #[test]

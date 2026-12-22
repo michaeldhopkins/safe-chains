@@ -99,14 +99,14 @@ struct QwenHookEnvelope {
 
 impl HookFormat for QwenHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: QwenHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: QwenHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // Self-filter on the tool: the hook can be delivered for a non-shell call by a
         // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != QwenHookFormat::SHELL_TOOL
             && name != "Bash"
         {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, envelope.tool_input.directory.as_deref());
         Ok(HookInput::new(

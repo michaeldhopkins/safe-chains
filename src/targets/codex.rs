@@ -140,21 +140,21 @@ pub(super) fn is_the_root(root: &str, folder: &str) -> bool {
 
 impl CodexHookFormat {
     fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
-        let envelope: CodexHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: CodexHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         if let Some(event) = &envelope.hook_event_name
             && event != "PreToolUse"
         {
-            return Err(ParseError { message: format!("not a PreToolUse: {event}") });
+            return Err(ParseError::unknown_event(format!("not a PreToolUse: {event}")));
         }
         let Some(tool_input) = envelope.tool_input else {
-            return Err(ParseError { message: "missing field `tool_input`".to_string() });
+            return Err(ParseError::unparseable("missing field `tool_input`"));
         };
         // Self-filter on the tool: the hook can be delivered for a non-shell call by a
         // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != "Bash"
         {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         // The envelope's `cwd` is where the command runs (since 0.166), chosen by the model. It
         // is never the root: a folder other than the hook's own is marked declared, so a folder
@@ -237,23 +237,23 @@ struct PermissionRequestEnvelope {
 
 impl CodexPermissionRequestFormat {
     fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
-        let envelope: PermissionRequestEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: PermissionRequestEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         if envelope.hook_event_name != "PermissionRequest" {
-            return Err(ParseError { message: format!("not a PermissionRequest: {}", envelope.hook_event_name) });
+            return Err(ParseError::unknown_event(format!("not a PermissionRequest: {}", envelope.hook_event_name)));
         }
         // Required here, not optional: this event also carries `apply_patch`, whose
         // `tool_input.command` is a patch, and MCP calls, `write_stdin` and `request_permissions`.
         if envelope.tool_name != "Bash" {
-            return Err(ParseError { message: format!("not a shell tool: {}", envelope.tool_name) });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {}", envelope.tool_name)));
         }
         // The workspace root is the folder the hook process runs in, as Claude Code's hook takes
         // its root from the process and never from the command's folder. A root that is the whole
         // filesystem, or one that is not a path at all, would put every write inside it.
         let Some(root) = root else {
-            return Err(ParseError { message: "no usable workspace in the hook's working directory".to_string() });
+            return Err(ParseError::declined("no usable workspace in the hook's working directory"));
         };
         if !bounds_a_workspace(&envelope.cwd) {
-            return Err(ParseError { message: format!("no usable workspace in cwd: {}", envelope.cwd) });
+            return Err(ParseError::declined(format!("no usable workspace in cwd: {}", envelope.cwd)));
         }
         // The envelope's `cwd` is where the command runs, chosen by the model, never the root.
         // When it is the hook's own folder the model named no other, and (as before 0.166) the
@@ -626,10 +626,16 @@ mod tests {
     #[test]
     fn permission_request_abstains_on_every_other_tool() {
         for tool in ["apply_patch", "write_stdin", "request_permissions", "mcp__server__tool", "Edit", "bash"] {
-            assert!(parse_permission(&permission_request(tool, "ls")).is_err(), "{tool} must not be classified as a shell command");
+            let Err(err) = parse_permission(&permission_request(tool, "ls")) else {
+                panic!("{tool} was classified as a shell command");
+            };
+            assert!(!err.refuses(), "{tool} abstains");
         }
         let no_tool = r#"{"hook_event_name":"PermissionRequest","tool_input":{"command":"ls"},"cwd":"/w"}"#;
-        assert!(parse_permission(no_tool).is_err(), "tool_name is required on this event");
+        let Err(err) = parse_permission(no_tool) else {
+            panic!("tool_name is required");
+        };
+        assert!(err.refuses(), "a missing tool_name is unreadable");
         let pre_tool_use = r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/w"}"#;
         assert!(parse_permission(pre_tool_use).is_err());
         let argv = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":["ls"]},"cwd":"/w"}"#;
@@ -668,7 +674,8 @@ mod tests {
         })
         .to_string();
         for payload in [&pre_model, &post_model] {
-            let err = routed(payload).expect("format").err().expect("model-request must abstain");
+            let err = routed(payload).expect("format").err().expect("model-request is not this hook's event");
+            assert!(err.refuses(), "{}", err.message);
             assert!(err.message.contains("not a PreToolUse"), "{}", err.message);
         }
         for event in ["PreModelRequest", "PostModelRequest", "PostToolUse", "SessionStart", "SessionEnd", "UserPromptSubmit", "Stop"] {

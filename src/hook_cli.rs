@@ -11,7 +11,7 @@ use std::io::{self, Read, Write};
 use std::process;
 
 use safe_chains::pathctx::anchor::FolderLevel;
-use safe_chains::targets::{self, HookFormat};
+use safe_chains::targets::{self, HookFormat, RefusalCause};
 use safe_chains::verdict::Verdict;
 
 use crate::HOW_IT_WORKS_URL;
@@ -42,7 +42,7 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
         process::exit(1);
     };
     if opts.mode == HookMode::PrintCwd {
-        let buf = read_stdin_or_abstain();
+        let buf = crate::hook_fail::read_stdin(None);
         let format = target.hook_format_for(&buf).unwrap_or(default_format);
         let accepted = format.parse_dirs_input(&buf).ok().and_then(|input| {
             targets::hook_dirs(format, &input, opts.root.as_deref())
@@ -60,7 +60,15 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     if target_name == "antigravity" {
         run_antigravity(target.as_ref(), &opts);
     }
-    let buf = read_stdin_or_abstain();
+    let buf = crate::hook_fail::read_stdin(Some(default_format));
+    // Armed before format selection so a panic inside `hook_format_for` still refuses.
+    // The event's own format replaces this when selection returns.
+    arm_failure_deny(default_format);
+    #[cfg(any(test, feature = "test-home"))]
+    if std::env::var_os("SAFE_CHAINS_TEST_PANIC_FORMAT").is_some() {
+        let command = &buf;
+        panic!("format selection panicked: {command}");
+    }
     let Some(format) = target.hook_format_for_mode(&buf, opts.deny_unapproved) else {
         eprintln!("{}: this hook event does not support --deny-unapproved.", target.display_name());
         process::exit(1);
@@ -71,6 +79,7 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
 fn run_antigravity(target: &dyn targets::Target, opts: &HookOptions) -> ! {
     use safe_chains::targets::agy::EnvelopeJudgment;
     let format = target.hook_format_for_mode("", opts.deny_unapproved).expect("antigravity hook format");
+    arm_failure_deny(format);
     let mut bytes = Vec::new();
     match safe_chains::targets::agy::judge_envelope(io::stdin().read_to_end(&mut bytes).map(|_| bytes.as_slice())) {
         EnvelopeJudgment::Silent => process::exit(0),
@@ -78,23 +87,21 @@ fn run_antigravity(target: &dyn targets::Target, opts: &HookOptions) -> ! {
         EnvelopeJudgment::Ready(ready) => classify_hook(format, "antigravity", safe_chains::targets::agy::input_from(ready), opts),
     }
 }
+
 fn antigravity_exit(response: targets::HookResponse) -> ! {
     let _ = io::stdout().write_all(response.stdout.as_bytes());
     process::exit(response.exit_code);
 }
-fn read_hook_input(format: &dyn HookFormat, buf: &str) -> targets::HookInput {
-    match format.parse_input(buf) {
-        Ok(input) => input,
-        Err(_) => process::exit(0),
-    }
+
+fn arm_failure_deny(format: &dyn HookFormat) {
+    crate::hook_fail::arm(format.render_failure(RefusalCause::Crashed));
 }
 
-fn read_stdin_or_abstain() -> String {
-    let mut buf = String::new();
-    if io::stdin().read_to_string(&mut buf).is_err() {
-        process::exit(0);
+#[cfg(any(test, feature = "test-home"))]
+fn panic_if_the_classify_seam_is_set(command: &str) {
+    if std::env::var_os("SAFE_CHAINS_TEST_PANIC_CLASSIFY").is_some() {
+        panic!("classification panicked: {command}");
     }
-    buf
 }
 
 /// The "outside the working directory" clause, NAMING the cwd when the harness reported one — so a
@@ -102,7 +109,7 @@ fn read_stdin_or_abstain() -> String {
 /// mistake) is visible in the message. Without naming it, the user can't tell "I meant to be
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
-    let buf = read_stdin_or_abstain();
+    let buf = crate::hook_fail::read_stdin(Some(format));
     let opts = HookOptions {
         log_mode,
         level: None,
@@ -116,10 +123,13 @@ pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: saf
 }
 
 fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &HookOptions) -> ! {
-    classify_hook(format, target_name, read_hook_input(format, buf), opts)
+    arm_failure_deny(format);
+    let input = crate::hook_fail::parsed_or_refuse(format, buf);
+    classify_hook(format, target_name, input, opts)
 }
 
 fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::HookInput, opts: &HookOptions) -> ! {
+    arm_failure_deny(format);
     // Claude's own permission files are trust ONLY when Claude is the harness being served.
     // Every other target gets safe-chains' own classification and nothing borrowed.
     if target_name == "claude" {
@@ -149,6 +159,10 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     // only or no-destroy plan, gating writes the default would allow. Both funnel through the same
     // `<= threshold` gate as the CLI's `--level`. The pathctx (cwd/root) is already installed above.
     let (threshold, engine_level) = opts.level.unwrap_or_else(safe_chains::configured_hook_ceiling);
+    // `cargo test` spawns this binary without `cfg(test)`. The `test-home` feature is what that
+    // build turns on, and a release build leaves it off, so the variable exists only there.
+    #[cfg(any(test, feature = "test-home"))]
+    panic_if_the_classify_seam_is_set(&input.command);
     let verdict =
         if confined_unknown { Verdict::Denied } else { safe_chains::command_verdict_ceilinged(&input.command, threshold, engine_level) };
 
@@ -180,11 +194,15 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
         process::exit(response.exit_code);
     }
     if verdict.is_allowed() {
-        // Allowed but not GRANTABLE (a blank command): safe-chains says nothing and the harness
-        // decides. Recorded as an abstain rather than an approval, because that is what it is —
-        // `may_grant` exists precisely because approving nothing is not an approval.
+        // Allowed but not GRANTABLE (a blank command, or a folder the hook cannot vouch for): it
+        // is recorded as an abstain, because approving nothing is not an approval, and the format
+        // answers. By default that is silence and the harness decides; a harness that fails
+        // closed refuses, since to it silence is an allow.
         log_decision(opts.log_mode, LogOutcome::Abstained, &log_ctx, None);
-        process::exit(0);
+        crate::hook_fail::emit_abstain(
+            format,
+            "safe-chains has nothing to approve here: the command is blank or its folder is not one it can vouch for",
+        );
     }
 
     // Coverage fallback: the built-in/pattern classifier (also honoring the user's own
@@ -409,7 +427,7 @@ mod tests {
 
     impl HookFormat for FixedPolicyFormat {
         fn parse_input(&self, _stdin: &str) -> Result<HookInput, ParseError> {
-            Err(ParseError { message: "unused".into() })
+            Err(ParseError::unparseable("unused"))
         }
 
         fn render_response(&self, _verdict: safe_chains::Verdict) -> HookResponse {

@@ -105,13 +105,13 @@ struct DroidHookEnvelope {
 
 impl HookFormat for DroidHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: DroidHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: DroidHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // Self-filter on the tool: the hook can be delivered for a non-shell call by a
         // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != "Execute"
         {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         Ok(HookInput::new(
             envelope.tool_input.command,

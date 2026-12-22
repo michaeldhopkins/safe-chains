@@ -85,7 +85,7 @@ struct ClaudeHookEnvelope {
 
 impl HookFormat for ClaudeHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: ClaudeHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: ClaudeHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // Self-filter on the tool, as gemini/copilot/cursor already do. The configured matcher is
         // `Bash`, so normally only shell calls arrive — but a hand-edited matcher, or grok
         // auto-loading `~/.claude/settings.json`, can deliver others, and this target is
@@ -95,7 +95,7 @@ impl HookFormat for ClaudeHookFormat {
         if let Some(name) = &envelope.tool_name
             && name != "Bash"
         {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         Ok(HookInput::new(
             envelope.tool_input.command,

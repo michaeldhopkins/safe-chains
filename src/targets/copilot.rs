@@ -101,20 +101,20 @@ impl HookFormat for CopilotHookFormat {
         // Copilot's quirk: toolArgs is a JSON-encoded *string*, not a
         // nested object. We must parse the outer envelope, then parse
         // the toolArgs string a second time to recover {command}.
-        let envelope: CopilotHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: CopilotHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
 
-        // The hook fires for every tool by default — Copilot's config
-        // has no matcher. Self-filter to the bash tool here; for other
-        // tools, return Err so the runtime exits silently and Copilot
-        // falls back to its own permission rules.
-        let is_bash_tool = envelope.tool_name.as_deref().is_some_and(|n| n == "bash");
-        if !is_bash_tool {
-            return Err(ParseError { message: format!("not a bash tool: {:?}", envelope.tool_name.as_deref().unwrap_or("<missing>")) });
+        // No matcher: every tool arrives here. A named non-bash tool abstains. A missing name is
+        // not a tool we recognized, so the envelope is unreadable.
+        let Some(name) = envelope.tool_name.as_deref() else {
+            return Err(ParseError::unparseable("missing toolName"));
+        };
+        if name != "bash" {
+            return Err(ParseError::foreign_tool(format!("not a bash tool: {name}")));
         }
 
         let raw_args = envelope.tool_args.unwrap_or_default();
         let inner: CopilotToolArgs =
-            serde_json::from_str(&raw_args).map_err(|e| ParseError { message: format!("toolArgs not a parseable JSON string: {e}") })?;
+            serde_json::from_str(&raw_args).map_err(|e| ParseError::unparseable(format!("toolArgs not a parseable JSON string: {e}")))?;
         Ok(HookInput::new(
             inner.command.unwrap_or_default(),
             HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: None }, // copilot sends cwd but no documented project root
@@ -279,7 +279,18 @@ mod tests {
             "toolName": "edit",
             "toolArgs": "{\"path\":\"x\"}"
         }"#;
-        assert!(CopilotHookFormat.parse_input(stdin).is_err());
+        let Err(err) = CopilotHookFormat.parse_input(stdin) else {
+            panic!("a named foreign tool was classified");
+        };
+        assert!(!err.refuses(), "a named foreign tool abstains");
+    }
+
+    #[test]
+    fn parse_input_refuses_a_missing_tool_name() {
+        let Err(err) = CopilotHookFormat.parse_input("{}") else {
+            panic!("an envelope with no toolName was classified");
+        };
+        assert!(err.refuses(), "a missing toolName is unreadable");
     }
 
     #[test]

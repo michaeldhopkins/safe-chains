@@ -22,6 +22,7 @@ fn fixtures() -> PathBuf {
 fn replay(version: &str) -> usize {
     let dir = fixtures().join(version);
     let mut cases = 0;
+    let session = tempfile::tempdir().expect("tempdir");
     let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir).expect("fixture dir").map(|e| e.expect("entry").path()).collect();
     entries.sort();
     for envelope_path in entries.iter().filter(|p| p.to_string_lossy().ends_with(".envelope.json")) {
@@ -30,6 +31,9 @@ fn replay(version: &str) -> usize {
         let want: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(format!("{stem}.reply.json")).expect("reply")).expect("reply json");
         let want_exit: i32 = std::fs::read_to_string(format!("{stem}.exit")).expect("exit").trim().parse().expect("exit code");
+        // The recorded directory is anonymised and does not exist here, and the hook refuses a session
+        // directory that does not open, so the replay runs in a real one.
+        let envelope = envelope.replace("/Users/me/project", session.path().to_str().expect("utf-8 path"));
         let compact: serde_json::Value = serde_json::from_str(&envelope).expect("envelope json");
         let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "grok"], &compact.to_string(), None, None);
         let got: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();

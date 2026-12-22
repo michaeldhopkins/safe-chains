@@ -143,10 +143,11 @@ fn claude_explicit_subcommand_allows_safe_command() {
 }
 
 #[test]
-fn claude_invalid_json_exits_zero_silently() {
-    let (stdout, _stderr, code) = run_hook(&[], "not json at all");
-    assert_eq!(code, 0);
+fn claude_unreadable_input_is_refused() {
+    let (stdout, stderr, code) = run_hook(&[], "not json at all");
+    assert_eq!(code, 2);
     assert_eq!(stdout, "");
+    assert_eq!(stderr.trim(), "safe-chains could not read the hook input");
 }
 
 #[test]
@@ -198,10 +199,11 @@ fn codex_hook_handles_optional_cwd() {
 }
 
 #[test]
-fn codex_hook_invalid_json_exits_zero_silently() {
-    let (stdout, _stderr, code) = run_hook(&["hook", "codex"], "{");
-    assert_eq!(code, 0);
+fn codex_hook_unreadable_input_is_refused() {
+    let (stdout, stderr, code) = run_hook(&["hook", "codex"], "{");
+    assert_eq!(code, 2);
     assert_eq!(stdout, "");
+    assert_eq!(stderr.trim(), "safe-chains could not read the hook input");
 }
 
 #[test]
@@ -1024,7 +1026,7 @@ fn no_target_approves_a_blank_command() {
         ("copilot", r#"{"toolName":"Bash","toolArgs":"{\"command\":\"{CMD}\"}"}"#),
         ("antigravity", r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}},"workspacePaths":["{WS}"]}"#),
         ("cursor", r#"{"command":"{CMD}","cwd":"/w","workspace_roots":["/w"]}"#),
-        ("grok", r#"{"tool_input":{"command":"{CMD}"},"cwd":"/w"}"#),
+        ("grok", r#"{"toolName":"run_terminal_command","toolInput":{"command":"{CMD}"},"cwd":"/w"}"#),
     ];
 
     let mut failures = Vec::new();
@@ -1034,8 +1036,10 @@ fn no_target_approves_a_blank_command() {
         for blank in ["", "   "] {
             let envelope = template.replace("{CMD}", blank).replace("{WS}", ws);
             let (stdout, _stderr, code) = run_hook(&["hook", name], &envelope);
-            if code != 0 {
-                failures.push(format!("{name}: blank command exited {code} (a crash fails OPEN)"));
+            if code != 0 && !(*name == "grok" && code == 2 && stdout.contains("\"deny\"")) {
+                failures.push(format!(
+                    "{name}: blank command exited {code} (a crash fails OPEN; only grok's explicit deny, exit 2, is allowed)"
+                ));
             }
             for token in ["\"allow\"", "\"approve\"", "\"auto_approve\""] {
                 if stdout.contains(token) {

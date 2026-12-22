@@ -11,6 +11,7 @@ use safe_chains::verdict::{SafetyLevel, Verdict};
 mod config_cli;
 mod folder_cli;
 mod hook_cli;
+mod hook_fail;
 mod mcp_cli;
 mod suggest_cli;
 

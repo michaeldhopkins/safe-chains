@@ -86,7 +86,7 @@ struct GeminiHookEnvelope {
 
 impl HookFormat for GeminiHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: GeminiHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let envelope: GeminiHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // Gemini's matcher narrows to run_shell_command in config, but
         // some setups may dispatch all tools through the same hook.
         // For non-shell tools, return Err so the runtime exits 0
@@ -96,7 +96,7 @@ impl HookFormat for GeminiHookFormat {
             && name != "run_shell_command"
             && name != "Shell"
         {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, envelope.tool_input.dir_path.as_deref());
         Ok(HookInput::new(

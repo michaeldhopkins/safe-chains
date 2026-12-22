@@ -167,7 +167,8 @@ Run `safe-chains --setup --tool=grok` to write `~/.grok/hooks/safe-chains.json`.
           {
             "type": "command",
             "command": "safe-chains hook grok",
-            "timeout": 10
+            "timeout": 10,
+            "failClosed": true
           }
         ]
       }

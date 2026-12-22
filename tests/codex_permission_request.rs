@@ -67,10 +67,13 @@ impl Sandbox {
     }
 
     fn codex(&self, payload: &str) -> String {
-        let (stdout, _stderr, code) =
-            hooks::run_hook_in(&["hook", "codex"], payload, Some(std::path::Path::new(self.proj())), Some(self.home()));
+        let (stdout, _stderr, code) = self.codex_output(payload);
         assert_eq!(code, 0, "a non-zero exit is a failed hook to Codex: {payload}");
         stdout
+    }
+
+    fn codex_output(&self, payload: &str) -> (String, String, i32) {
+        hooks::run_hook_in(&["hook", "codex"], payload, Some(std::path::Path::new(self.proj())), Some(self.home()))
     }
 
     fn codex_with(&self, args: &[&str], payload: &str) -> String {
@@ -386,11 +389,24 @@ fn the_folder_level_comes_from_the_flag_then_the_user_config() {
 }
 
 #[test]
-fn other_tools_and_malformed_payloads_abstain() {
+fn other_tools_and_unusable_workspaces_abstain() {
     let s = Sandbox::new();
     for tool in ["apply_patch", "write_stdin", "request_permissions", "mcp__server__tool"] {
         assert_eq!(s.codex(&s.permission_request(tool, "ls")), "", "{tool}");
     }
+    for declined in [
+        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/"}"#,
+        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/."}"#,
+        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/Users/.."}"#,
+    ] {
+        assert_eq!(s.codex(declined), "", "{declined}");
+    }
+}
+
+#[test]
+fn malformed_and_unknown_events_are_refused() {
+    let s = Sandbox::new();
+    const REASON: &str = "safe-chains could not read the hook input";
     for malformed in [
         "{",
         r#"{"hook_event_name":"PermissionRequest"}"#,
@@ -398,16 +414,16 @@ fn other_tools_and_malformed_payloads_abstain() {
         r#"{"hook_event_name":"PermissionRequest","tool_input":{"command":"ls"},"cwd":"/w"}"#,
         r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":["ls"]},"cwd":"/w"}"#,
         r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
-        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/"}"#,
-        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/."}"#,
-        r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/Users/.."}"#,
         r#"{"session_id":"s","turn_id":"t","cwd":"/work/proj","transcript_path":null,"model":"m","hook_event_name":"PreModelRequest"}"#,
         r#"{"session_id":"s","turn_id":"t","cwd":"/work/proj","transcript_path":null,"model":"m","hook_event_name":"PostModelRequest","status":"completed","error":null,"token_usage":null}"#,
         r#"{"session_id":"s","turn_id":"t","cwd":"/work/proj","transcript_path":null,"model":"m","hook_event_name":"PreModelRequest","tool_name":"Bash","tool_input":{"command":"rm -rf /"}}"#,
         r#"{"session_id":"s","turn_id":"t","cwd":"/work/proj","transcript_path":null,"model":"m","hook_event_name":"PostModelRequest","status":"completed","error":null,"token_usage":null,"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}"#,
         r#"{"session_id":"s","turn_id":"t","cwd":"/work/proj","transcript_path":null,"model":"m","permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"u","tool_input":{"command":"rm -rf /"},"tool_response":"x"}"#,
     ] {
-        assert_eq!(s.codex(malformed), "", "{malformed}");
+        let (stdout, stderr, code) = s.codex_output(malformed);
+        assert_eq!(code, 2, "{malformed}");
+        assert_eq!(stdout, "", "{malformed}");
+        assert_eq!(stderr.trim(), REASON, "{malformed}");
     }
 }
 

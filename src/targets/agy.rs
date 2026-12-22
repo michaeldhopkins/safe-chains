@@ -44,7 +44,7 @@ pub use envelope::{
     EnvelopeField, EnvelopeJudgment, FieldChecks, ReadyEnvelope, UNREADABLE_REASON, judge_envelope, judge_envelope_checking,
 };
 
-use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
 use crate::verdict::Verdict;
 
 pub struct AntigravityTarget;
@@ -169,14 +169,14 @@ impl HookFormat for AntigravityHookFormat {
         match judge_envelope(stdin) {
             EnvelopeJudgment::Ready(ready) => Ok(input_from(ready)),
             // A named tool this hook does not judge says nothing. So does empty input.
-            EnvelopeJudgment::Silent => Err(ParseError { message: "not a shell tool".into() }),
-            EnvelopeJudgment::Unreadable => Err(ParseError { message: UNREADABLE_REASON.into() }),
+            EnvelopeJudgment::Silent => Err(ParseError::foreign_tool("not a shell tool")),
+            EnvelopeJudgment::Unreadable => Err(ParseError::unparseable(UNREADABLE_REASON)),
         }
     }
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let Some(dirs) = envelope::read_dirs(stdin) else {
-            return Err(ParseError { message: UNREADABLE_REASON.into() });
+            return Err(ParseError::unparseable(UNREADABLE_REASON));
         };
         let session = canonical_session(dirs.conversation_id);
         let parsed = env_dirs(dirs.cwd, dirs.workspace_paths, dirs.arg_cwd.as_deref());
@@ -205,6 +205,12 @@ impl HookFormat for AntigravityHookFormat {
 
     fn render_ask(&self, reason: &str) -> HookResponse {
         if self.deny_unapproved { HookResponse { stdout: String::new(), exit_code: 0 } } else { decision("force_ask", reason) }
+    }
+
+    fn render_failure(&self, cause: RefusalCause) -> HookResponse {
+        // Empty stdout and any non-zero exit are allow (v1.5.30 and v1.5.25). The refusal is a
+        // `deny` decision at exit 0, for an unreadable envelope, an unplaceable directory, and a crash.
+        decision("deny", cause.sentence())
     }
 }
 

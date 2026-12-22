@@ -4,8 +4,10 @@ use crate::verdict::{SafetyLevel, Verdict};
 
 pub mod agy;
 mod declared;
+mod parse_error;
 use declared::HookEnvelopeDirs;
 pub(crate) use declared::declared_cwd;
+pub use parse_error::{ParseError, ParseFault};
 pub mod claude;
 pub mod codex;
 pub mod copilot;
@@ -52,9 +54,8 @@ pub trait Target: Send + Sync {
         None
     }
 
-    /// The format that answers THIS envelope. Most harnesses send one hook event, so it is
-    /// `hook_format`. Codex sends `PreToolUse` and `PermissionRequest` to the same command and
-    /// expects a different answer to each, so it picks by the event the envelope names.
+    /// The format that answers THIS envelope: `hook_format`, except that Codex sends `PreToolUse`
+    /// and `PermissionRequest` to one command, expects a different answer to each, and picks by the event.
     fn hook_format_for(&self, _stdin: &str) -> Option<&dyn HookFormat> {
         self.hook_format()
     }
@@ -131,18 +132,40 @@ pub trait HookFormat: Send + Sync {
         &[]
     }
 
-    /// The hook output that VETOES a gated command, for a `Deny` harness. Default abstains (so a
-    /// stray call can't fail open). The shape must be exactly what the harness supports, or a
-    /// harness that "continues on malformed output" (e.g. Codex) fails open.
+    /// VETOES a gated command, for a `Deny` harness. Default abstains. The shape must be exactly what the harness supports, or one that continues on malformed output (Codex) fails open.
     fn render_deny(&self, _reason: &str) -> HookResponse {
         HookResponse { stdout: String::new(), exit_code: 0 }
     }
 
-    /// The hook output that ESCALATES a gated command to a human prompt, for an `Ask` harness.
-    /// Default abstains. (Antigravity fails CLOSED on a malformed/absent decision, so an Ask target
-    /// must always emit a valid decision.)
+    /// The hook output that escalates a gated command to a human prompt, for an `Ask` harness.
+    /// Default abstains. Antigravity fails open: a missing decision is allow since v1.5.30, and a
+    /// non-zero exit fails open since v1.5.25, so an Ask target emits a decision the harness accepts.
     fn render_ask(&self, _reason: &str) -> HookResponse {
         HookResponse { stdout: String::new(), exit_code: 0 }
+    }
+
+    /// What the hook says for a blank command or one it will not grant. The default says nothing.
+    /// A harness whose silence is an allow overrides this with a refusal.
+    fn render_abstain(&self, _reason: &str) -> HookResponse {
+        HookResponse { stdout: String::new(), exit_code: 0 }
+    }
+
+    /// Refusal when the hook cannot read the input, cannot place its directory, or did not finish.
+    /// A crash keeps a `render_deny` that already refuses; otherwise exit 2 and an empty body.
+    /// Unreadable and unplaceable input is exit 2 and an empty body. The caller prints the sentence
+    /// on stderr only when the body is empty. Antigravity and Grok override this.
+    fn render_failure(&self, cause: RefusalCause) -> HookResponse {
+        match cause {
+            RefusalCause::Crashed => {
+                let deny = self.render_deny(cause.sentence());
+                if deny.stdout.trim().is_empty() && deny.exit_code == 0 {
+                    HookResponse { stdout: String::new(), exit_code: 2 }
+                } else {
+                    deny
+                }
+            }
+            RefusalCause::Unreadable | RefusalCause::Unplaceable => HookResponse { stdout: String::new(), exit_code: 2 },
+        }
     }
 
     /// Whether the envelope's `cwd` is the directory the command runs in. A harness that can run
@@ -180,18 +203,22 @@ pub enum GatedPolicy {
     Ask,
 }
 
-#[derive(Debug)]
-pub struct ParseError {
-    pub message: String,
+/// Why a hook refuses before it has a verdict. The same cause uses the same sentence on every target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefusalCause {
+    Unreadable,
+    Unplaceable,
+    Crashed,
 }
 
-impl std::fmt::Display for ParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
+impl RefusalCause {
+    pub fn sentence(self) -> &'static str {
+        match self {
+            Self::Unreadable | Self::Unplaceable => "safe-chains could not read the hook input",
+            Self::Crashed => "safe-chains did not approve this, and the command did not run. safe-chains could not classify the command.",
+        }
     }
 }
-
-impl std::error::Error for ParseError {}
 
 /// May a GRANT be emitted for this command?
 ///

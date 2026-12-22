@@ -58,7 +58,7 @@ fn grok_payload(command: &str) -> String {
     json!({
         "toolName": "run_terminal_command",
         "toolInput": {"command": command},
-        "cwd": "/tmp/proj",
+        "cwd": "/tmp",
         "workspaceRoot": "/tmp/proj",
         "permissionMode": "default",
     })
