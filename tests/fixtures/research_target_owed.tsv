@@ -470,7 +470,7 @@ git-cliff	examples,version
 git-lfs	examples,version
 gitleaks	version
 gkill	description,examples
-glab	description,examples,no-overlap
+glab	description,examples
 glances	description,examples
 gleam	examples,no-overlap,no-tolerance,profiled
 glow	description,examples,no-tolerance,version

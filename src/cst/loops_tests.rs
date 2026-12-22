@@ -141,6 +141,44 @@ fn an_unknown_word_is_judged_as_a_relative_name_where_it_is_read_as_a_path() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+#[test]
+fn an_unknown_word_as_a_path_is_independent_of_host_home_os_and_linked_temp_root() {
+    let cmds = [
+        "echo a.txt | xargs cat",
+        "echo x | xargs -I{} cat {}",
+        "find . -name '*.txt' | xargs -I{} cp {} out/",
+        r#"find . -name '*.txt' | while read f; do cat "$f"; done"#,
+    ];
+    for os in ["linux", "macos"] {
+        crate::engine::resolve::regions::with_os(os, || {
+            for home in ["/work", "/root", "/nonexistent", "/Users/dev"] {
+                let _home = crate::pathctx::enter_home(home.into());
+                let bad = approved(&cmds);
+                assert!(bad.is_empty(), "os={os} HOME={home}: {bad:#?}");
+            }
+            let _home = crate::pathctx::enter_home("/work".into());
+            let home_rooted = crate::pathctx::PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None);
+            for cmd in ["find . -name '*.txt' | xargs -I{} cp {} out/", r#"find . -name '*.txt' | while read f; do cat "$f"; done"#] {
+                assert!(!crate::command_verdict_in(cmd, home_rooted.clone()).is_allowed(), "os={os} root==HOME must refuse: {cmd}");
+            }
+        });
+    }
+    let dir = tempfile::tempdir().expect("temp workspace");
+    let link_parent = tempfile::tempdir().expect("link parent");
+    let link = link_parent.path().join("linked-work");
+    std::os::unix::fs::symlink(dir.path(), &link).expect("symlink to workspace");
+    let linked = link.to_str().expect("utf-8 link").to_string();
+    let linked_ctx = crate::pathctx::PathCtx::new(Some(linked.clone()), crate::pathctx::Root::Known(linked), None);
+    for os in ["linux", "macos"] {
+        crate::engine::resolve::regions::with_os(os, || {
+            let _home = crate::pathctx::enter_home("/root".into());
+            for cmd in cmds {
+                assert!(crate::command_verdict_in(cmd, linked_ctx.clone()).is_allowed(), "os={os} linked temp root refused: {cmd}");
+            }
+        });
+    }
+}
+
 const ITEMS: &[&str] = &["a.txt", "./b.txt", "{print}", "/etc/shadow", "x y", "-n", "~/notes", "sub/c.txt"];
 
 const BODIES: &[&str] = &[

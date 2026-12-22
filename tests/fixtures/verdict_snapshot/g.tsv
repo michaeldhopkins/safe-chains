@@ -8550,11 +8550,9 @@ glab ci issues -M	inert
 glab ci issues -P x	inert
 glab ci issues -R x	inert
 glab ci issues -S x	inert
-glab ci issues -a	inert
 glab ci issues -a x	inert
 glab ci issues -c	inert
 glab ci issues -d	inert
-glab ci issues -g	inert
 glab ci issues -g x	inert
 glab ci issues -h	inert
 glab ci issues -l x	inert
@@ -8598,11 +8596,11 @@ glab ci list -M	inert
 glab ci list -P x	inert
 glab ci list -R x	inert
 glab ci list -S x	inert
-glab ci list -a	inert
+glab ci list -a -7d	inert
+glab ci list -a 2026-01-01	inert
 glab ci list -a x	inert
 glab ci list -c	inert
 glab ci list -d	inert
-glab ci list -g	inert
 glab ci list -g x	inert
 glab ci list -h	inert
 glab ci list -l x	inert
@@ -8648,7 +8646,7 @@ glab ci view -P x	inert
 glab ci view -R x	inert
 glab ci view -c	inert
 glab ci view -h	inert
-glab ci view -p	inert
+glab ci view -p 12345	inert
 glab ci view -p x	inert
 glab ci view -s	inert
 glab ci view x	inert
@@ -8695,11 +8693,9 @@ glab cluster issues -M	inert
 glab cluster issues -P x	inert
 glab cluster issues -R x	inert
 glab cluster issues -S x	inert
-glab cluster issues -a	inert
 glab cluster issues -a x	inert
 glab cluster issues -c	inert
 glab cluster issues -d	inert
-glab cluster issues -g	inert
 glab cluster issues -g x	inert
 glab cluster issues -h	inert
 glab cluster issues -l x	inert
@@ -8743,11 +8739,9 @@ glab cluster list -M	inert
 glab cluster list -P x	inert
 glab cluster list -R x	inert
 glab cluster list -S x	inert
-glab cluster list -a	inert
 glab cluster list -a x	inert
 glab cluster list -c	inert
 glab cluster list -d	inert
-glab cluster list -g	inert
 glab cluster list -g x	inert
 glab cluster list -h	inert
 glab cluster list -l x	inert
@@ -8793,7 +8787,6 @@ glab cluster view -P x	inert
 glab cluster view -R x	inert
 glab cluster view -c	inert
 glab cluster view -h	inert
-glab cluster view -p	inert
 glab cluster view -p x	inert
 glab cluster view -s	inert
 glab cluster view x	inert
@@ -8840,11 +8833,9 @@ glab deploy-key issues -M	inert
 glab deploy-key issues -P x	inert
 glab deploy-key issues -R x	inert
 glab deploy-key issues -S x	inert
-glab deploy-key issues -a	inert
 glab deploy-key issues -a x	inert
 glab deploy-key issues -c	inert
 glab deploy-key issues -d	inert
-glab deploy-key issues -g	inert
 glab deploy-key issues -g x	inert
 glab deploy-key issues -h	inert
 glab deploy-key issues -l x	inert
@@ -8888,11 +8879,9 @@ glab deploy-key list -M	inert
 glab deploy-key list -P x	inert
 glab deploy-key list -R x	inert
 glab deploy-key list -S x	inert
-glab deploy-key list -a	inert
 glab deploy-key list -a x	inert
 glab deploy-key list -c	inert
 glab deploy-key list -d	inert
-glab deploy-key list -g	inert
 glab deploy-key list -g x	inert
 glab deploy-key list -h	inert
 glab deploy-key list -l x	inert
@@ -8938,7 +8927,6 @@ glab deploy-key view -P x	inert
 glab deploy-key view -R x	inert
 glab deploy-key view -c	inert
 glab deploy-key view -h	inert
-glab deploy-key view -p	inert
 glab deploy-key view -p x	inert
 glab deploy-key view -s	inert
 glab deploy-key view x	inert
@@ -8985,11 +8973,9 @@ glab gpg-key issues -M	inert
 glab gpg-key issues -P x	inert
 glab gpg-key issues -R x	inert
 glab gpg-key issues -S x	inert
-glab gpg-key issues -a	inert
 glab gpg-key issues -a x	inert
 glab gpg-key issues -c	inert
 glab gpg-key issues -d	inert
-glab gpg-key issues -g	inert
 glab gpg-key issues -g x	inert
 glab gpg-key issues -h	inert
 glab gpg-key issues -l x	inert
@@ -9033,11 +9019,9 @@ glab gpg-key list -M	inert
 glab gpg-key list -P x	inert
 glab gpg-key list -R x	inert
 glab gpg-key list -S x	inert
-glab gpg-key list -a	inert
 glab gpg-key list -a x	inert
 glab gpg-key list -c	inert
 glab gpg-key list -d	inert
-glab gpg-key list -g	inert
 glab gpg-key list -g x	inert
 glab gpg-key list -h	inert
 glab gpg-key list -l x	inert
@@ -9083,7 +9067,6 @@ glab gpg-key view -P x	inert
 glab gpg-key view -R x	inert
 glab gpg-key view -c	inert
 glab gpg-key view -h	inert
-glab gpg-key view -p	inert
 glab gpg-key view -p x	inert
 glab gpg-key view -s	inert
 glab gpg-key view x	inert
@@ -9130,11 +9113,9 @@ glab incident issues -M	inert
 glab incident issues -P x	inert
 glab incident issues -R x	inert
 glab incident issues -S x	inert
-glab incident issues -a	inert
 glab incident issues -a x	inert
 glab incident issues -c	inert
 glab incident issues -d	inert
-glab incident issues -g	inert
 glab incident issues -g x	inert
 glab incident issues -h	inert
 glab incident issues -l x	inert
@@ -9178,11 +9159,9 @@ glab incident list -M	inert
 glab incident list -P x	inert
 glab incident list -R x	inert
 glab incident list -S x	inert
-glab incident list -a	inert
 glab incident list -a x	inert
 glab incident list -c	inert
 glab incident list -d	inert
-glab incident list -g	inert
 glab incident list -g x	inert
 glab incident list -h	inert
 glab incident list -l x	inert
@@ -9228,7 +9207,6 @@ glab incident view -P x	inert
 glab incident view -R x	inert
 glab incident view -c	inert
 glab incident view -h	inert
-glab incident view -p	inert
 glab incident view -p x	inert
 glab incident view -s	inert
 glab incident view x	inert
@@ -9275,11 +9253,9 @@ glab issue issues -M	inert
 glab issue issues -P x	inert
 glab issue issues -R x	inert
 glab issue issues -S x	inert
-glab issue issues -a	inert
 glab issue issues -a x	inert
 glab issue issues -c	inert
 glab issue issues -d	inert
-glab issue issues -g	inert
 glab issue issues -g x	inert
 glab issue issues -h	inert
 glab issue issues -l x	inert
@@ -9324,11 +9300,10 @@ glab issue list -M	inert
 glab issue list -P x	inert
 glab issue list -R x	inert
 glab issue list -S x	inert
-glab issue list -a	inert
+glab issue list -a alice	inert
 glab issue list -a x	inert
 glab issue list -c	inert
 glab issue list -d	inert
-glab issue list -g	inert
 glab issue list -g x	inert
 glab issue list -h	inert
 glab issue list -l x	inert
@@ -9374,7 +9349,6 @@ glab issue view -P x	inert
 glab issue view -R x	inert
 glab issue view -c	inert
 glab issue view -h	inert
-glab issue view -p	inert
 glab issue view -p x	inert
 glab issue view -s	inert
 glab issue view 456	inert
@@ -9422,11 +9396,9 @@ glab iteration issues -M	inert
 glab iteration issues -P x	inert
 glab iteration issues -R x	inert
 glab iteration issues -S x	inert
-glab iteration issues -a	inert
 glab iteration issues -a x	inert
 glab iteration issues -c	inert
 glab iteration issues -d	inert
-glab iteration issues -g	inert
 glab iteration issues -g x	inert
 glab iteration issues -h	inert
 glab iteration issues -l x	inert
@@ -9470,11 +9442,9 @@ glab iteration list -M	inert
 glab iteration list -P x	inert
 glab iteration list -R x	inert
 glab iteration list -S x	inert
-glab iteration list -a	inert
 glab iteration list -a x	inert
 glab iteration list -c	inert
 glab iteration list -d	inert
-glab iteration list -g	inert
 glab iteration list -g x	inert
 glab iteration list -h	inert
 glab iteration list -l x	inert
@@ -9520,7 +9490,6 @@ glab iteration view -P x	inert
 glab iteration view -R x	inert
 glab iteration view -c	inert
 glab iteration view -h	inert
-glab iteration view -p	inert
 glab iteration view -p x	inert
 glab iteration view -s	inert
 glab iteration view x	inert
@@ -9567,11 +9536,9 @@ glab label issues -M	inert
 glab label issues -P x	inert
 glab label issues -R x	inert
 glab label issues -S x	inert
-glab label issues -a	inert
 glab label issues -a x	inert
 glab label issues -c	inert
 glab label issues -d	inert
-glab label issues -g	inert
 glab label issues -g x	inert
 glab label issues -h	inert
 glab label issues -l x	inert
@@ -9615,11 +9582,9 @@ glab label list -M	inert
 glab label list -P x	inert
 glab label list -R x	inert
 glab label list -S x	inert
-glab label list -a	inert
 glab label list -a x	inert
 glab label list -c	inert
 glab label list -d	inert
-glab label list -g	inert
 glab label list -g x	inert
 glab label list -h	inert
 glab label list -l x	inert
@@ -9665,7 +9630,6 @@ glab label view -P x	inert
 glab label view -R x	inert
 glab label view -c	inert
 glab label view -h	inert
-glab label view -p	inert
 glab label view -p x	inert
 glab label view -s	inert
 glab label view x	inert
@@ -9712,11 +9676,9 @@ glab milestone issues -M	inert
 glab milestone issues -P x	inert
 glab milestone issues -R x	inert
 glab milestone issues -S x	inert
-glab milestone issues -a	inert
 glab milestone issues -a x	inert
 glab milestone issues -c	inert
 glab milestone issues -d	inert
-glab milestone issues -g	inert
 glab milestone issues -g x	inert
 glab milestone issues -h	inert
 glab milestone issues -l x	inert
@@ -9760,11 +9722,9 @@ glab milestone list -M	inert
 glab milestone list -P x	inert
 glab milestone list -R x	inert
 glab milestone list -S x	inert
-glab milestone list -a	inert
 glab milestone list -a x	inert
 glab milestone list -c	inert
 glab milestone list -d	inert
-glab milestone list -g	inert
 glab milestone list -g x	inert
 glab milestone list -h	inert
 glab milestone list -l x	inert
@@ -9810,7 +9770,6 @@ glab milestone view -P x	inert
 glab milestone view -R x	inert
 glab milestone view -c	inert
 glab milestone view -h	inert
-glab milestone view -p	inert
 glab milestone view -p x	inert
 glab milestone view -s	inert
 glab milestone view x	inert
@@ -9860,11 +9819,9 @@ glab mr issues -M	inert
 glab mr issues -P x	inert
 glab mr issues -R x	inert
 glab mr issues -S x	inert
-glab mr issues -a	inert
 glab mr issues -a x	inert
 glab mr issues -c	inert
 glab mr issues -d	inert
-glab mr issues -g	inert
 glab mr issues -g x	inert
 glab mr issues -h	inert
 glab mr issues -l x	inert
@@ -9912,12 +9869,16 @@ glab mr list -M	inert
 glab mr list -P x	inert
 glab mr list -R x	inert
 glab mr list -S x	inert
-glab mr list -a	inert
+glab mr list -a alice	inert
 glab mr list -a x	inert
+glab mr list -a=alice	inert
+glab mr list -axxx	inert
 glab mr list -c	inert
 glab mr list -d	inert
-glab mr list -g	inert
+glab mr list -g mygroup	inert
 glab mr list -g x	inert
+glab mr list -g=mygroup	inert
+glab mr list -gxxx	inert
 glab mr list -h	inert
 glab mr list -l x	inert
 glab mr list -m x	inert
@@ -9962,11 +9923,13 @@ glab mr view -P x	inert
 glab mr view -R x	inert
 glab mr view -c	inert
 glab mr view -h	inert
-glab mr view -p	inert
 glab mr view -p x	inert
 glab mr view -s	inert
 glab mr view 123	inert
 glab mr view 123 --comments	inert
+glab mr view 123 -p 2	inert
+glab mr view 123 -p2	inert
+glab mr view 123 -p=2	inert
 glab mr view x	inert
 glab release diff	denied
 glab release diff --color x	inert
@@ -10011,11 +9974,9 @@ glab release issues -M	inert
 glab release issues -P x	inert
 glab release issues -R x	inert
 glab release issues -S x	inert
-glab release issues -a	inert
 glab release issues -a x	inert
 glab release issues -c	inert
 glab release issues -d	inert
-glab release issues -g	inert
 glab release issues -g x	inert
 glab release issues -h	inert
 glab release issues -l x	inert
@@ -10059,11 +10020,9 @@ glab release list -M	inert
 glab release list -P x	inert
 glab release list -R x	inert
 glab release list -S x	inert
-glab release list -a	inert
 glab release list -a x	inert
 glab release list -c	inert
 glab release list -d	inert
-glab release list -g	inert
 glab release list -g x	inert
 glab release list -h	inert
 glab release list -l x	inert
@@ -10109,7 +10068,6 @@ glab release view -P x	inert
 glab release view -R x	inert
 glab release view -c	inert
 glab release view -h	inert
-glab release view -p	inert
 glab release view -p x	inert
 glab release view -s	inert
 glab release view x	inert
@@ -10156,11 +10114,9 @@ glab repo issues -M	inert
 glab repo issues -P x	inert
 glab repo issues -R x	inert
 glab repo issues -S x	inert
-glab repo issues -a	inert
 glab repo issues -a x	inert
 glab repo issues -c	inert
 glab repo issues -d	inert
-glab repo issues -g	inert
 glab repo issues -g x	inert
 glab repo issues -h	inert
 glab repo issues -l x	inert
@@ -10174,52 +10130,38 @@ glab repo issues -t x	inert
 glab repo issues x	inert
 glab repo list	inert
 glab repo list --all	inert
-glab repo list --all --assignee x	inert
-glab repo list --all --closed	inert
-glab repo list --all x	inert
-glab repo list --assignee x	inert
-glab repo list --author x	inert
-glab repo list --closed	inert
-glab repo list --draft	inert
+glab repo list --all --group x	inert
+glab repo list --all --help	inert
+glab repo list --all x	denied
 glab repo list --group x	inert
 glab repo list --help	inert
-glab repo list --label x	inert
-glab repo list --merged	inert
-glab repo list --milestone x	inert
-glab repo list --not-label x	inert
 glab repo list --order x	inert
 glab repo list --output x	inert
 glab repo list --page x	inert
 glab repo list --per-page x	inert
-glab repo list --repo x	inert
-glab repo list --reviewer x	inert
-glab repo list --search x	inert
 glab repo list --sort x	inert
-glab repo list --source-branch x	inert
-glab repo list --state x	inert
-glab repo list --target-branch x	inert
-glab repo list -A	inert
 glab repo list -F x	inert
-glab repo list -M	inert
 glab repo list -P x	inert
-glab repo list -R x	inert
-glab repo list -S x	inert
 glab repo list -a	inert
-glab repo list -a x	inert
-glab repo list -c	inert
-glab repo list -d	inert
-glab repo list -g	inert
+glab repo list -a --web	denied
+glab repo list -a -1	denied
+glab repo list -a alice	denied
+glab repo list -a=alice	denied
+glab repo list -axxx	denied
+glab repo list -g mygroup	inert
 glab repo list -g x	inert
+glab repo list -gxxx	inert
 glab repo list -h	inert
-glab repo list -l x	inert
-glab repo list -m x	inert
+glab repo list -m	inert
+glab repo list -m --web	denied
+glab repo list -m -1	denied
+glab repo list -m v1	denied
+glab repo list -m=v1	denied
+glab repo list -mxxx	denied
 glab repo list -o x	inert
 glab repo list -p x	inert
-glab repo list -q	inert
-glab repo list -r x	inert
 glab repo list -s x	inert
-glab repo list -t x	inert
-glab repo list x	inert
+glab repo list x	denied
 glab repo status	inert
 glab repo status --help	inert
 glab repo status --help --output x	inert
@@ -10254,7 +10196,6 @@ glab repo view -P x	inert
 glab repo view -R x	inert
 glab repo view -c	inert
 glab repo view -h	inert
-glab repo view -p	inert
 glab repo view -p x	inert
 glab repo view -s	inert
 glab repo view x	inert
@@ -10301,11 +10242,9 @@ glab schedule issues -M	inert
 glab schedule issues -P x	inert
 glab schedule issues -R x	inert
 glab schedule issues -S x	inert
-glab schedule issues -a	inert
 glab schedule issues -a x	inert
 glab schedule issues -c	inert
 glab schedule issues -d	inert
-glab schedule issues -g	inert
 glab schedule issues -g x	inert
 glab schedule issues -h	inert
 glab schedule issues -l x	inert
@@ -10349,11 +10288,9 @@ glab schedule list -M	inert
 glab schedule list -P x	inert
 glab schedule list -R x	inert
 glab schedule list -S x	inert
-glab schedule list -a	inert
 glab schedule list -a x	inert
 glab schedule list -c	inert
 glab schedule list -d	inert
-glab schedule list -g	inert
 glab schedule list -g x	inert
 glab schedule list -h	inert
 glab schedule list -l x	inert
@@ -10399,7 +10336,6 @@ glab schedule view -P x	inert
 glab schedule view -R x	inert
 glab schedule view -c	inert
 glab schedule view -h	inert
-glab schedule view -p	inert
 glab schedule view -p x	inert
 glab schedule view -s	inert
 glab schedule view x	inert
@@ -10446,11 +10382,9 @@ glab snippet issues -M	inert
 glab snippet issues -P x	inert
 glab snippet issues -R x	inert
 glab snippet issues -S x	inert
-glab snippet issues -a	inert
 glab snippet issues -a x	inert
 glab snippet issues -c	inert
 glab snippet issues -d	inert
-glab snippet issues -g	inert
 glab snippet issues -g x	inert
 glab snippet issues -h	inert
 glab snippet issues -l x	inert
@@ -10494,11 +10428,9 @@ glab snippet list -M	inert
 glab snippet list -P x	inert
 glab snippet list -R x	inert
 glab snippet list -S x	inert
-glab snippet list -a	inert
 glab snippet list -a x	inert
 glab snippet list -c	inert
 glab snippet list -d	inert
-glab snippet list -g	inert
 glab snippet list -g x	inert
 glab snippet list -h	inert
 glab snippet list -l x	inert
@@ -10544,7 +10476,6 @@ glab snippet view -P x	inert
 glab snippet view -R x	inert
 glab snippet view -c	inert
 glab snippet view -h	inert
-glab snippet view -p	inert
 glab snippet view -p x	inert
 glab snippet view -s	inert
 glab snippet view 1	inert
@@ -10592,11 +10523,9 @@ glab ssh-key issues -M	inert
 glab ssh-key issues -P x	inert
 glab ssh-key issues -R x	inert
 glab ssh-key issues -S x	inert
-glab ssh-key issues -a	inert
 glab ssh-key issues -a x	inert
 glab ssh-key issues -c	inert
 glab ssh-key issues -d	inert
-glab ssh-key issues -g	inert
 glab ssh-key issues -g x	inert
 glab ssh-key issues -h	inert
 glab ssh-key issues -l x	inert
@@ -10640,11 +10569,9 @@ glab ssh-key list -M	inert
 glab ssh-key list -P x	inert
 glab ssh-key list -R x	inert
 glab ssh-key list -S x	inert
-glab ssh-key list -a	inert
 glab ssh-key list -a x	inert
 glab ssh-key list -c	inert
 glab ssh-key list -d	inert
-glab ssh-key list -g	inert
 glab ssh-key list -g x	inert
 glab ssh-key list -h	inert
 glab ssh-key list -l x	inert
@@ -10690,7 +10617,6 @@ glab ssh-key view -P x	inert
 glab ssh-key view -R x	inert
 glab ssh-key view -c	inert
 glab ssh-key view -h	inert
-glab ssh-key view -p	inert
 glab ssh-key view -p x	inert
 glab ssh-key view -s	inert
 glab ssh-key view x	inert
@@ -10737,11 +10663,9 @@ glab stack issues -M	inert
 glab stack issues -P x	inert
 glab stack issues -R x	inert
 glab stack issues -S x	inert
-glab stack issues -a	inert
 glab stack issues -a x	inert
 glab stack issues -c	inert
 glab stack issues -d	inert
-glab stack issues -g	inert
 glab stack issues -g x	inert
 glab stack issues -h	inert
 glab stack issues -l x	inert
@@ -10785,11 +10709,9 @@ glab stack list -M	inert
 glab stack list -P x	inert
 glab stack list -R x	inert
 glab stack list -S x	inert
-glab stack list -a	inert
 glab stack list -a x	inert
 glab stack list -c	inert
 glab stack list -d	inert
-glab stack list -g	inert
 glab stack list -g x	inert
 glab stack list -h	inert
 glab stack list -l x	inert
@@ -10835,7 +10757,6 @@ glab stack view -P x	inert
 glab stack view -R x	inert
 glab stack view -c	inert
 glab stack view -h	inert
-glab stack view -p	inert
 glab stack view -p x	inert
 glab stack view -s	inert
 glab stack view x	inert
@@ -10882,11 +10803,9 @@ glab variable issues -M	inert
 glab variable issues -P x	inert
 glab variable issues -R x	inert
 glab variable issues -S x	inert
-glab variable issues -a	inert
 glab variable issues -a x	inert
 glab variable issues -c	inert
 glab variable issues -d	inert
-glab variable issues -g	inert
 glab variable issues -g x	inert
 glab variable issues -h	inert
 glab variable issues -l x	inert
@@ -10930,11 +10849,9 @@ glab variable list -M	inert
 glab variable list -P x	inert
 glab variable list -R x	inert
 glab variable list -S x	inert
-glab variable list -a	inert
 glab variable list -a x	inert
 glab variable list -c	inert
 glab variable list -d	inert
-glab variable list -g	inert
 glab variable list -g x	inert
 glab variable list -h	inert
 glab variable list -l x	inert
@@ -10980,7 +10897,6 @@ glab variable view -P x	inert
 glab variable view -R x	inert
 glab variable view -c	inert
 glab variable view -h	inert
-glab variable view -p	inert
 glab variable view -p x	inert
 glab variable view -s	inert
 glab variable view x	inert

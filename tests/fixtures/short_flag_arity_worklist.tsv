@@ -149,6 +149,10 @@ git stash show	-u
 git status	-b
 git status	-s
 git switch	-t
+# right: repo list -a is --all (boolean); mr/issue/incident list -a is --assignee, ci list -a is --updated-after
+glab [policy repo_list]	-a
+# right: repo list -m is --mine (boolean); mr/issue/incident list -m is --milestone
+glab [policy repo_list]	-m
 glab [policy view]	-s
 go doc	-c
 herb analyze	-j

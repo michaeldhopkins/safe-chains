@@ -389,9 +389,6 @@ gifsicle	--transparent
 gifsicle	--use-colormap
 gifsicle	-d
 gifsicle	-S
-glab [policy list]	-a
-glab [policy list]	-g
-glab [policy view]	-p
 gleam check	--target
 goimports	--srcdir
 gomodifytags	--remove-options
