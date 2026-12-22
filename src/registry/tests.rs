@@ -4369,9 +4369,9 @@ fn examples_appear_before_nested_tables_in_every_toml() {
     assert!(failures.is_empty(), "TOML examples misordered:\n{}", failures.join("\n"),);
 }
 
-/// No two `[[command]]` blocks across all TOMLs may share a `name`. A duplicate is silently
-/// deduped at build time (one definition wins, order-dependently), so a second entry can
-/// shadow a carefully-scoped one with NO warning — exactly how a full path-gated `sips` in
+/// No two `[[command]]` blocks across all TOMLs may share a `name`. A duplicate is a
+/// build error naming both files (one owner per spelling), so a second entry cannot
+/// shadow a carefully-scoped one with no warning — exactly how a full path-gated `sips` in
 /// `media/` once collided with an older Inert-only `sips` in `binary/`. Walks every
 /// `commands/**/*.toml` and fails on any name defined more than once.
 #[test]
@@ -5239,7 +5239,7 @@ fn verb_glob_clis_admit_only_read_verbs() {
     }
     let mut bad = Vec::new();
     for (cmd, read_verbs) in verb_glob_clis {
-        if let Some(spec) = TOML_REGISTRY.get(*cmd) {
+        if let Some(spec) = TOML_REGISTRY.get(cmd) {
             walk(cmd, &spec.kind, read_verbs, &mut bad);
         }
     }

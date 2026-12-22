@@ -15,9 +15,9 @@ use super::types::{self, CommandSpec, DispatchKind, OwnedPolicy, SubSpec, TomlCo
 /// default hook printed a panic and a backtrace to stderr on every invocation before anything could
 /// catch it, and under libFuzzer a caught panic is still an abort (how `config_load` kept failing).
 ///
-/// The built-in definitions are compiled in and turn an `Err` back into a panic AT THE CALL SITE,
-/// where it belongs: a broken `commands/*.toml` is a bug in this repository, not something a user
-/// typed, and it should stop the process loudly.
+/// The built-in definitions are compiled in. A broken `commands/*.toml` is a bug in this
+/// repository: loading it panics with the file name, and the hook turns that panic into the
+/// harness's refusal. User configs still return `Err` and their loader skips the file.
 macro_rules! fail {
     ($($arg:tt)*) => { return Err(format!($($arg)*)) };
 }
@@ -753,8 +753,8 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
 /// Build every command definition in `source`, or the first reason one is invalid.
 ///
 /// Returns `Err` rather than panicking because this reads USER files too — see the `fail!` macro at
-/// the top of this module. The built-in `commands/*.toml` are compiled in and unwrap the result at
-/// their call site, so a broken definition in this repository still stops the process loudly.
+/// the top of this module. A broken built-in is denied by lookup instead of panicking there, so a
+/// bad `commands/*.toml` cannot take the hook down and let the harness proceed.
 pub fn load_toml(source: &str, category: &str) -> Result<Vec<CommandSpec>, String> {
     let file: types::TomlFile = match toml::from_str(source) {
         Ok(f) => f,
@@ -771,54 +771,22 @@ pub fn load_toml(source: &str, category: &str) -> Result<Vec<CommandSpec>, Strin
 }
 
 pub fn build_registry(specs: Vec<CommandSpec>) -> HashMap<String, CommandSpec> {
-    let mut map = HashMap::new();
+    let mut registry = super::insert::SpecRegistry::default();
     for spec in specs {
-        insert_spec(&mut map, spec);
+        registry.insert(spec);
     }
-    map
+    registry.into_map()
 }
 
-/// Insert a CommandSpec into the registry, registering both its canonical
-/// name and each alias. Existing entries for the same command name are
-/// removed first, so a custom-TOML override of `gh` replaces every
-/// built-in alias of `gh` rather than leaving stale aliases pointing at
-/// the old spec.
+/// Register `spec` under its name and its aliases.
+/// A later definition of the same command replaces the earlier one, and aliases the new
+/// definition does not claim are dropped. `SpecRegistry` keeps that result and does it in time
+/// proportional to the aliases touched: the old `retain` scanned the whole map on every insert.
+#[cfg(test)]
 pub fn insert_spec(map: &mut HashMap<String, CommandSpec>, spec: CommandSpec) {
-    map.retain(|_, s| s.name != spec.name);
-    for alias in &spec.aliases {
-        map.insert(
-            alias.clone(),
-            CommandSpec {
-                // Carried, not defaulted: `typeset` is an alias of `declare`, and dropping this here
-                // would let the alias put a variable into the environment unclassified while the
-                // canonical spelling denied.
-                line_checks: spec.line_checks.clone(),
-                hooks: spec.hooks,
-                name: spec.name.clone(),
-                description: spec.description.clone(),
-                aliases: vec![],
-                url: spec.url.clone(),
-                category: spec.category.clone(),
-                researched_version: spec.researched_version.clone(),
-                examples_safe: vec![],
-                examples_denied: vec![],
-                eval_safe: spec.eval_safe,
-                eval_safe_flags: spec.eval_safe_flags.clone(),
-                eval_safe_flag_values: spec.eval_safe_flag_values.clone(),
-                eval_safe_required_flags: spec.eval_safe_required_flags.clone(),
-                // Aliases are canonicalized (`registry::canonical_name`) before `should_deny` and
-                // before the engine's behavior lookup, so the canonical spec's `path_gate` /
-                // `behavior` is what's consulted — the alias entry never needs either.
-                path_gate: None,
-                archetype_flags: ArchetypeFlags::default(),
-                behavior: None,
-                output: None,
-                writes_cwd: None,
-                kind: spec.kind.clone(),
-            },
-        );
-    }
-    map.insert(spec.name.clone(), spec);
+    let mut registry = super::insert::SpecRegistry::from_map(std::mem::take(map));
+    registry.insert(spec);
+    *map = registry.into_map();
 }
 
 #[cfg(test)]

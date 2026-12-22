@@ -109,7 +109,7 @@ pub fn custom_sub_handlers() -> HashMap<&'static str, HandlerFn> {
 }
 
 pub(crate) fn judges_its_own_path(tokens: &[Token]) -> bool {
-    tokens.first().is_some_and(|first| first.command_name() == "heavy-slot.sh")
+    tokens.first().is_some_and(|first| first.command_name() == "queue-run.sh")
 }
 
 pub(crate) fn names_a_command(tokens: &[Token]) -> bool {
@@ -117,8 +117,10 @@ pub(crate) fn names_a_command(tokens: &[Token]) -> bool {
 }
 
 fn named_verdict(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
-    None.or_else(|| crate::registry::custom_dispatch(tokens))
-        .or_else(|| shell::dispatch(cmd, tokens))
+    if let Some(verdict) = crate::registry::custom_dispatch(tokens) {
+        return Some(verdict);
+    }
+    shell::dispatch(cmd, tokens)
         .or_else(|| wrappers::dispatch(cmd, tokens))
         .or_else(|| node::dispatch(cmd, tokens))
         .or_else(|| jvm::dispatch(cmd, tokens))

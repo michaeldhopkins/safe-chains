@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use super::build::{insert_spec, load_toml};
+use super::build::load_toml;
+use super::insert::SpecRegistry;
 use super::types::CommandSpec;
 
 const REPO_FILENAME: &str = ".safe-chains.toml";
@@ -291,12 +292,13 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
         return;
     }
 
+    let mut registry = SpecRegistry::from_map(std::mem::take(map));
     let mut trusted = Vec::new();
     if let Some(path) = find_user_custom()
         && let Ok(source) = fs::read_to_string(&path)
     {
         for spec in load_custom_file(&source, "custom-user", &path) {
-            insert_spec(map, spec);
+            registry.insert(spec);
         }
         trusted = parse_trusted(&source);
     }
@@ -307,9 +309,10 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
         && let Ok(source) = std::str::from_utf8(&bytes)
     {
         for spec in load_custom_file(source, "custom-project", &repo_file) {
-            insert_spec(map, repo_scoped(spec));
+            registry.insert(repo_scoped(spec));
         }
     }
+    *map = registry.into_map();
 }
 
 pub(crate) struct ListedCommand {

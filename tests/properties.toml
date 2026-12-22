@@ -24,9 +24,11 @@ owed = [
   "src/handlers/landing/text.rs",
   "src/handlers/landing/vcs.rs",
   "src/handlers/ruby/bundle.rs",
+  "src/registry/insert.rs",
 ]
 
 [pure]
+"src/registry/builtin_index.rs" = ["a_second_claim_of_the_same_name_names_both_files"]
 "src/registry/passthrough_gate.rs" = ["src/registry/tests.rs::a_passthrough_beside_any_non_policy_modifier_is_never_accepted"]
 "src/targets/declared.rs" = [
   "a_named_directory_is_used_only_when_absolute_and_otherwise_unknown",
@@ -692,6 +694,7 @@ owed = [
   "a_leading_toolchain_selector_does_not_change_the_line_and_a_second_one_is_kept",
 ]
 "src/registry/docs.rs" = ["every_verdict_changing_tolerance_appears_in_policy_and_fallback_docs"]
+"src/registry/insert.rs" = []
 "src/registry/policy.rs" = [
   "a_tail_token_outside_the_passthrough_lists_is_never_allowed",
   "a_tail_of_listed_flags_with_the_guard_is_allowed_at_the_passthrough_level",
@@ -795,6 +798,7 @@ owed = [
 "src/pathctx/place/physical.rs" = "reads the filesystem: lstat, readlink and directory listings along a path"
 "src/pathctx/place.rs" = "reads the thread-local directory context and, through place/physical, the filesystem"
 "src/registry/custom.rs" = "reads .safe-chains.toml and ~/.config/safe-chains.toml"
+"src/registry/lookup.rs" = "owns the process-wide built-in command cache, filled from the compiled command index"
 "src/registry/mod.rs" = "the process-wide registries, including the one loaded from the user's config"
 "src/registry/flag_sets.rs" = "reads the process-wide registries in registry/mod.rs"
 "src/registry/types.rs" = "type declarations and their serde shapes only"

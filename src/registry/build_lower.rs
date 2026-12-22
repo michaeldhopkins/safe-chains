@@ -100,6 +100,14 @@ pub(super) fn lower_behavior(name: &str, b: Option<&TomlBehavior>) -> Result<Opt
             path_flags.push(PathFlag { short, long, role });
         }
     }
+    unbounded_flags.sort();
+    path_flags.sort_by(|a, b| {
+        let rank = |role: PathRole| match role {
+            PathRole::Read => 0u8,
+            PathRole::Write => 1,
+        };
+        (&a.long, a.short, rank(a.role)).cmp(&(&b.long, b.short, rank(b.role)))
+    });
     let transfer = lower_transfer(name, b.transfer.as_ref())?;
     // A transfer role needs its knobs; anything else must not carry them.
     match (positionals, &transfer) {

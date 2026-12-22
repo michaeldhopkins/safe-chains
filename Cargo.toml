@@ -52,6 +52,9 @@ winnow = "0.7.15"
 # feature, which `cargo test` turns on and a release build leaves off.
 tempfile = { version = "3", optional = true }
 
+[build-dependencies]
+toml = "0.8"
+
 [dev-dependencies]
 # Unifies `test-home` into `cargo test`, including the `safe-chains` binary those tests spawn.
 # `cargo build` does not read dev-dependencies, so a release binary leaves the feature off.
@@ -96,3 +99,7 @@ disallowed_methods = "deny"
 # processor time. This crate stays at opt-level 0, so a rebuild after a source edit costs no more.
 [profile.dev.package."*"]
 opt-level = 3
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

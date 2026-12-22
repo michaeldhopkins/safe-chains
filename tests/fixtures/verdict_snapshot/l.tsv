@@ -3155,14 +3155,9 @@ lzcat --check	safe-write
 lzcat --check --block-size x	safe-write
 lzcat --check --compress	safe-write
 lzcat --check x	safe-write
-lzcat --check-lib	denied
-lzcat --check-lib --compress	denied
-lzcat --check-lib --match-length x	denied
-lzcat --check-lib x	denied
 lzcat --compress	safe-write
 lzcat --decompress	safe-write
 lzcat --delta x	safe-write
-lzcat --empty	denied
 lzcat --extreme	safe-write
 lzcat --fast	safe-write
 lzcat --files	safe-write
@@ -3180,17 +3175,13 @@ lzcat --format	safe-write
 lzcat --format x	safe-write
 lzcat --help	safe-write
 lzcat --ignore-check	safe-write
-lzcat --ignore-trailing	denied
 lzcat --info-alloc	safe-write
 lzcat --keep	safe-write
 lzcat --list	safe-write
-lzcat --loose-trailing	denied
 lzcat --lzma1	safe-write
 lzcat --lzma1 x	safe-write
 lzcat --lzma2	safe-write
 lzcat --lzma2 x	safe-write
-lzcat --match-length x	denied
-lzcat --member-size x	denied
 lzcat --memlimit	safe-write
 lzcat --memlimit-compress	safe-write
 lzcat --memlimit-compress x	safe-write
@@ -3209,15 +3200,12 @@ lzcat --single-stream	safe-write
 lzcat --stdout	safe-write
 lzcat --suffix	safe-write
 lzcat --suffix x	safe-write
-lzcat --test	denied
 lzcat --threads	safe-write
 lzcat --threads x	safe-write
 lzcat --to-stdout	safe-write
 lzcat --uncompress	safe-write
 lzcat --verbose	safe-write
 lzcat --version	safe-write
-lzcat --volume	denied
-lzcat --volume-size x	denied
 lzcat --x86 x	safe-write
 lzcat -0	safe-write
 lzcat -1	safe-write
@@ -3229,21 +3217,17 @@ lzcat -6	safe-write
 lzcat -7	safe-write
 lzcat -8	safe-write
 lzcat -9	safe-write
-lzcat -A	denied
 lzcat -C	safe-write
 lzcat -C x	safe-write
-lzcat -D	denied
 lzcat -F	safe-write
 lzcat -F x	safe-write
 lzcat -H	safe-write
 lzcat -M x	safe-write
 lzcat -Q	safe-write
-lzcat -S	safe-write
 lzcat -S x	safe-write
 lzcat -T	safe-write
 lzcat -T x	safe-write
 lzcat -V	safe-write
-lzcat -a	denied
 lzcat -c	safe-write
 lzcat -d	safe-write
 lzcat -e	safe-write
@@ -3251,12 +3235,7 @@ lzcat -f	safe-write
 lzcat -h	safe-write
 lzcat -k	safe-write
 lzcat -l	safe-write
-lzcat -m x	denied
-lzcat -n	denied
-lzcat -n x	denied
 lzcat -q	safe-write
-lzcat -s	denied
-lzcat -s x	denied
 lzcat -t	safe-write
 lzcat -v	safe-write
 lzcat -z	safe-write

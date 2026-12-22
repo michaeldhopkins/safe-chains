@@ -9302,7 +9302,7 @@ Aliases: `unlz4`, `lz4cat`, `lz4c`
 ### `lzip`
 <p class="cmd-url"><a href="https://www.nongnu.org/lzip/">https://www.nongnu.org/lzip/</a></p>
 
-Aliases: `lunzip`, `lzcat`, `plzip`
+Aliases: `lunzip`, `plzip`
 
 - Allowed standalone flags: --check-lib, --compress, --decompress, --empty, --fast, --force, --help, --ignore-trailing, --keep, --list, --loose-trailing, --quiet, --stdout, --test, --threads, --verbose, --version, --volume, -0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -A, -D, -F, -S, -V, -a, -c, -d, -f, -h, -k, -l, -n, -q, -s, -t, -v, -z
 - Allowed valued flags: --match-length, --member-size, --volume-size, -m, -n, -s

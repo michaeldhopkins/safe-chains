@@ -1,6 +1,6 @@
 [[command]]
 name = "lzip"
-aliases = ["lunzip", "lzcat", "plzip"]
+aliases = ["lunzip", "plzip"]
 description = "LZIP compressor. Bare invocation reads files and writes <name>.lz (or stdout with -c). -d/--decompress reverses. -t/--test verifies (read). -l/--list prints metadata (read). plzip is the parallel variant."
 url = "https://www.nongnu.org/lzip/"
 researched_version = "lzip 1.x; plzip 1.x"

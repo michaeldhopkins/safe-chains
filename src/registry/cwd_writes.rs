@@ -6,7 +6,9 @@ use crate::parse::Token;
 use crate::pathctx::anchor::Anchor;
 
 use super::types::DispatchKind;
-use super::{CUSTOM_REGISTRY, TOML_REGISTRY, canonical_name};
+#[cfg(test)]
+use super::{CUSTOM_REGISTRY, TOML_REGISTRY};
+use super::{canonical_name, lookup_spec};
 
 /// Lower a sub's `writes_cwd` / `output_dirs` / `executor` into its declaration, refusing a shape
 /// that says less than it seems to.
@@ -72,7 +74,7 @@ fn handler_writes(canonical: &str, tokens: &[Token]) -> Option<Anchor> {
 /// nothing researched about `git stash drop`. `None` leaves the write unaccounted for.
 pub(crate) fn cwd_writes(tokens: &[Token]) -> Option<Anchor> {
     let canonical = canonical_name(crate::engine::resolve::invocation_name(tokens.first()?));
-    let Some(spec) = CUSTOM_REGISTRY.get(canonical).or_else(|| TOML_REGISTRY.get(canonical)) else {
+    let Some(spec) = lookup_spec(canonical) else {
         return handler_writes(canonical, tokens);
     };
     let mut rest = &tokens[1..];

@@ -2,6 +2,8 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 pub mod folder_config;
+mod insert;
+mod lookup;
 pub use custom::{ProjectRoot, fuzz_load_config, install_project_search};
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
@@ -26,9 +28,13 @@ use crate::verdict::Verdict;
 
 pub use build::{build_registry, load_toml};
 pub(crate) use custom::user_config_level;
+pub use lookup::{toml_command_docs, toml_command_names};
 pub use route::dispatch_spec;
 pub use types::{CommandSpec, OwnedPolicy};
 
+#[cfg(test)]
+use lookup::TOML_REGISTRY;
+pub(crate) use lookup::{lookup_spec, spec_by_name};
 use types::DispatchKind;
 
 type HandlerFn = fn(&[Token]) -> Verdict;
@@ -36,8 +42,6 @@ type HandlerFn = fn(&[Token]) -> Verdict;
 static CMD_HANDLERS: LazyLock<HashMap<&'static str, HandlerFn>> = LazyLock::new(crate::handlers::custom_cmd_handlers);
 
 static SUB_HANDLERS: LazyLock<HashMap<&'static str, HandlerFn>> = LazyLock::new(crate::handlers::custom_sub_handlers);
-
-static TOML_REGISTRY: LazyLock<HashMap<String, CommandSpec>> = LazyLock::new(|| include!(concat!(env!("OUT_DIR"), "/toml_includes.rs")));
 
 static CUSTOM_REGISTRY: LazyLock<HashMap<String, CommandSpec>> = LazyLock::new(|| {
     let mut map = HashMap::new();
@@ -47,7 +51,8 @@ static CUSTOM_REGISTRY: LazyLock<HashMap<String, CommandSpec>> = LazyLock::new(|
 
 pub fn toml_dispatch(tokens: &[Token]) -> Option<Verdict> {
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
-    TOML_REGISTRY.get(cmd).map(|spec| dispatch_spec(tokens, spec))
+    // Built-ins only: custom_dispatch already ran, and a second look would skip the Rust handlers.
+    spec_by_name(cmd).map(|spec| dispatch_spec(tokens, spec))
 }
 
 /// Looks up the command in the runtime custom registry (project-local
@@ -106,14 +111,14 @@ fn dispatch_test_command(tokens: &[Token], cmd: &str) -> Option<Verdict> {
 /// aliased invocation: without it, `gcat /etc/shadow` misses every resolver and falls through to
 /// the (ungated) legacy classifier. Custom registry first (an override may rename), then TOML.
 pub fn canonical_name(cmd: &str) -> &str {
-    CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)).map_or(cmd, |spec| spec.name.as_str())
+    lookup_spec(cmd).map_or(cmd, |spec| spec.name.as_str())
 }
 
 /// The command's own declared path-argument gate (`[command.path_gate]`), if any — consulted by
 /// `pathgate::should_deny` when a command isn't in `pathgates.toml`, so a path-bearing flag gates
 /// from the command's own definition. `cmd` is already canonicalized by the caller.
 pub(crate) fn command_path_gate(cmd: &str) -> Option<&'static crate::pathgate::RoleSpec> {
-    CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)).and_then(|spec| spec.path_gate.as_ref())
+    lookup_spec(cmd).and_then(|spec| spec.path_gate.as_ref())
 }
 
 /// The command's declarative facet behavior (`[command.behavior]`), if any — the engine's
@@ -121,13 +126,13 @@ pub(crate) fn command_path_gate(cmd: &str) -> Option<&'static crate::pathgate::R
 /// hardcoded `RESOLVERS` table is gone; every facet-classified command declares behavior).
 /// `cmd` is already canonicalized by the caller.
 pub(crate) fn command_behavior(cmd: &str) -> Option<&'static crate::registry::types::BehaviorSpec> {
-    CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)).and_then(|spec| spec.behavior.as_ref())
+    lookup_spec(cmd).and_then(|spec| spec.behavior.as_ref())
 }
 
 /// What `cmd`'s stdout can name, when that has been researched and declared (`[command.output]`).
 /// `None` — the default for every command — keeps a `$(cmd …)` unpinnable.
 pub(crate) fn command_output_locus(cmd: &str) -> Option<&'static crate::registry::types::OutputSpec> {
-    CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)).and_then(|spec| spec.output.as_ref())
+    lookup_spec(cmd).and_then(|spec| spec.output.as_ref())
 }
 
 /// What the SUBCOMMAND in `words` prints, when that sub has declared it
@@ -151,7 +156,7 @@ pub(crate) fn sub_output_locus<'a>(
     args: &'a [String],
 ) -> Option<(&'static crate::registry::types::OutputSpec, &'a [String])> {
     let mut rest = args;
-    let spec = CUSTOM_REGISTRY.get(canonical).or_else(|| TOML_REGISTRY.get(canonical))?;
+    let spec = lookup_spec(canonical)?;
     let mut kind = &spec.kind;
     let mut found: Option<(&'static crate::registry::types::OutputSpec, &'a [String])> = None;
     loop {
@@ -181,7 +186,7 @@ pub(crate) fn sub_output_locus<'a>(
 /// matched sub declares a profile.
 pub(crate) fn sub_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd))?;
+    let spec = lookup_spec(cmd)?;
     let sub = walk_to_profiled_sub(&tokens[1..], &spec.kind)?;
     let mut out = vec![sub.profile.as_deref()?];
     for flag in &sub.flags {
@@ -271,7 +276,7 @@ fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
 /// bare/encrypt form of a bimodal tool). Uses the same `flag_escalates` predicate as the sub flags.
 pub(crate) fn command_flag_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd))?;
+    let spec = lookup_spec(cmd)?;
     let present: Vec<&'static str> = spec
         .archetype_flags
         .iter()
@@ -361,7 +366,7 @@ fn walk_to_profiled_sub_rest<'a>(remaining: &'a [Token], kind: &'static Dispatch
 /// target), never looser — so it can over-deny a rare form but never under-approve.
 pub(crate) fn sub_destination_token(tokens: &[Token]) -> Option<Option<&str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd))?;
+    let spec = lookup_spec(cmd)?;
     let (sub, rest) = walk_to_profiled_sub_rest(&tokens[1..], &spec.kind)?;
     if !sub.network_destination {
         return None;
@@ -424,7 +429,7 @@ pub(crate) fn sub_loopback_localizes(tokens: &[Token]) -> bool {
     let Some(cmd) = tokens.first().map(|t| canonical_name(t.command_name())) else {
         return false;
     };
-    let Some(spec) = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)) else {
+    let Some(spec) = lookup_spec(cmd) else {
         return false;
     };
     let Some((sub, _rest)) = walk_to_profiled_sub_rest(&tokens[1..], &spec.kind) else {
@@ -440,7 +445,7 @@ pub(crate) fn sub_loopback_localizes(tokens: &[Token]) -> bool {
 
 pub(crate) fn sub_output_path_token(tokens: &[Token]) -> Option<&str> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd))?;
+    let spec = lookup_spec(cmd)?;
     let (sub, _rest) = walk_to_profiled_sub_rest(&tokens[1..], &spec.kind)?;
     sub.output_path_flags.iter().find_map(|f| output_flag_value(tokens, f))
 }
@@ -478,10 +483,6 @@ fn flag_present(tokens: &[Token], flag: &str) -> bool {
             if s.len() > 1 && s.as_bytes()[0] == b'-' && s.as_bytes()[1] != b'-'
             && s[1..].split('=').next().is_some_and(|run| run.contains(l)))
     })
-}
-
-pub fn toml_command_names() -> Vec<&'static str> {
-    TOML_REGISTRY.keys().map(|k| k.as_str()).collect()
 }
 
 /// EVERY declared stdout claim in the registry, command-level and sub-level alike, each paired with
@@ -607,7 +608,7 @@ pub fn check_handler_policy(cmd_name: &str, key: &str, tokens: &[Token]) -> bool
 }
 
 fn handler_spec(cmd_name: &str) -> Option<&'static CommandSpec> {
-    CUSTOM_REGISTRY.get(cmd_name).or_else(|| TOML_REGISTRY.get(cmd_name))
+    lookup_spec(cmd_name)
 }
 
 /// Returns true iff this invocation is tagged eval-safe — meaning its
@@ -631,7 +632,7 @@ pub fn is_eval_safe_invocation(tokens: &[Token]) -> bool {
         return false;
     }
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
-    let Some(spec) = CUSTOM_REGISTRY.get(cmd).or_else(|| TOML_REGISTRY.get(cmd)) else {
+    let Some(spec) = lookup_spec(cmd) else {
         return false;
     };
     is_eval_safe_for_spec(spec, tokens)
@@ -735,14 +736,6 @@ fn walk_to_eval_safe_leaf(
         i += 1;
     }
     eval_safe_required_flags.is_empty() || seen_required
-}
-
-pub fn toml_command_docs() -> Vec<crate::docs::CommandDoc> {
-    TOML_REGISTRY
-        .iter()
-        .filter(|(key, spec)| *key == &spec.name)
-        .map(|(_, spec)| spec.to_command_doc())
-        .collect()
 }
 
 #[cfg(test)]

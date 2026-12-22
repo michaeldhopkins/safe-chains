@@ -50,10 +50,7 @@ impl OwnedPolicy {
 /// a value only glued or after `=`. The path gate consumes the next word by the same rule the
 /// policy walker does (`policy::takes_next_word`). `cmd` is already canonicalized by the caller.
 pub(crate) fn declares_standalone(cmd: &str, flag: &str) -> bool {
-    super::CUSTOM_REGISTRY
-        .get(cmd)
-        .or_else(|| super::TOML_REGISTRY.get(cmd))
-        .is_some_and(|spec| spec.kind.declares_standalone(flag))
+    super::lookup_spec(cmd).is_some_and(|spec| spec.kind.declares_standalone(flag))
 }
 
 impl DispatchKind {

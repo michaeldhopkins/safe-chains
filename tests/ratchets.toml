@@ -12,9 +12,9 @@ fuzz_min_targets = 8
 "src/engine/resolve/regions.rs" = 866
 "src/engine/resolve.rs" = 1632
 "src/pathgate/handlers.rs" = 430
-"src/registry/build.rs" = 823
+"src/registry/build.rs" = 789
 "src/registry/route.rs" = 412
-"src/registry/mod.rs" = 666
+"src/registry/mod.rs" = 660
 "src/registry/types.rs" = 575
 
 [pinned_thresholds]
