@@ -57,7 +57,7 @@ pub(super) fn jj_repository(tokens: &[Token]) -> bool {
 }
 
 fn judges_here(moved: bool) -> bool {
-    moved || !at_or_below_a_trust_root(".")
+    moved || !crate::pathctx::folder::in_sessions_trust_root()
 }
 
 pub(super) fn jj_destination(tokens: &[Token]) -> bool {
@@ -89,10 +89,7 @@ fn moved_from_root() -> bool {
     let cwd = crate::pathctx::cwd();
     let Some(cwd) = cwd else { return false };
     match crate::pathctx::root() {
-        crate::pathctx::Root::Known(root) => {
-            let spelled = |dir: &str| crate::engine::resolve::regions::Spelled::of(dir.trim_end_matches('/'));
-            spelled(&cwd) != spelled(&root)
-        }
+        crate::pathctx::Root::Known(root) => !root.starts_with('/') || !crate::engine::resolve::regions::same_path(&cwd, &root),
         crate::pathctx::Root::Unknown => true,
     }
 }

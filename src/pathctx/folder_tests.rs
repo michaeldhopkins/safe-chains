@@ -281,7 +281,7 @@ fn implicit_folder_writers_and_code_runners_refuse_protected_and_escaped_cwds_wi
 }
 
 #[test]
-fn trust_root_session_refuses_writes_and_folder_code_at_baseline() {
+fn trust_root_session_keeps_only_its_starting_folder_and_refuses_moves_or_protected_subtrees() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let home = tmp.path().join("home");
     let outside = tmp.path().join("outside");
@@ -304,6 +304,10 @@ fn trust_root_session_refuses_writes_and_folder_code_at_baseline() {
     let claude_str = claude.to_str().expect("utf8");
     let config_str = config.to_str().expect("utf8");
     let hooks_str = hooks.to_str().expect("utf8");
+    let backups_str = backups.to_str().expect("utf8");
+    let gh_str = gh.to_str().expect("utf8");
+    let git_hooks_str = git_hooks.to_str().expect("utf8");
+    let jj_str = jj_dir.to_str().expect("utf8");
     let outside_str = outside.to_str().expect("utf8");
     let link_str = claude.join("link_out").to_str().expect("utf8").to_string();
     let escaped_str = format!("{claude_str}/sub/../../outside");
@@ -313,29 +317,90 @@ fn trust_root_session_refuses_writes_and_folder_code_at_baseline() {
         crate::cst::command_verdict(command).is_allowed()
     };
 
-    for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str), (config_str, config_str), (claude_str, hooks_str)] {
-        for command in ["jj new", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+    for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str), (config_str, config_str)] {
+        for command in ["jj new", "jj describe -m x", "jj log", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+            assert!(check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be allowed");
+        }
+        for command in ["echo x > out.txt", "echo x > settings.json", "cd .. && jj log"] {
             assert!(!check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be refused");
         }
     }
-    assert!(!check(claude_str, claude_str, "cd hooks && cargo test"));
+    for command in ["cd hooks && cargo test", "cd hooks && cargo fmt", "cd hooks && jj new", "jj -R ~/.claude new"] {
+        assert!(!check(claude_str, claude_str, command), "`{command}` must be refused");
+    }
 
-    for bad_dir in [
-        git_hooks.to_str().expect("utf8"),
-        jj_dir.to_str().expect("utf8"),
-        backups.to_str().expect("utf8"),
-        outside_str,
-        &link_str,
-        &escaped_str,
+    for (root, cwd) in [
+        (claude_str, hooks_str),
+        (claude_str, git_hooks_str),
+        (claude_str, jj_str),
+        (claude_str, backups_str),
+        (claude_str, outside_str),
+        (claude_str, link_str.as_str()),
+        (claude_str, escaped_str.as_str()),
+        (git_hooks_str, git_hooks_str),
+        (backups_str, backups_str),
+        (config_str, gh_str),
+        (gh_str, gh_str),
+        (home_str.as_str(), claude_str),
+        (outside_str, claude_str),
+        (home_str.as_str(), home_str.as_str()),
     ] {
-        for command in ["jj new", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
-            assert!(!check(claude_str, bad_dir, command), "`{command}` with root={claude_str} cwd={bad_dir} must be refused");
+        for command in ["jj new", "jj log", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
+            assert!(!check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be refused");
         }
     }
+}
 
-    for command in ["jj new", "git commit -m x", "cargo fmt", "cargo test"] {
-        assert!(!check(config_str, gh.to_str().expect("utf8"), command), "`{command}` in ~/.config/gh must be refused");
-        assert!(!check(&home_str, claude_str, command), "`{command}` with home root must be refused");
-        assert!(!check(outside_str, claude_str, command), "`{command}` with foreign root must be refused");
+#[test]
+fn every_declared_folder_writer_follows_the_one_session_folder_rule() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().join("home");
+    let claude = home.join(".claude");
+    let hooks = claude.join("hooks");
+    let backups = claude.join("backups");
+    let git_hooks = claude.join(".git/hooks");
+    for dir in [&hooks, &backups, &git_hooks] {
+        std::fs::create_dir_all(dir).expect("mkdir");
     }
+    let home_str = home.to_str().expect("utf8").to_string();
+    let _home = crate::pathctx::enter_home(home_str.clone());
+    let claude_str = claude.to_str().expect("utf8");
+    let hooks_str = hooks.to_str().expect("utf8");
+    let backups_str = backups.to_str().expect("utf8");
+    let git_hooks_str = git_hooks.to_str().expect("utf8");
+
+    let check = |root: &str, cwd: &str, command: &str| -> bool {
+        let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None });
+        crate::cst::command_verdict(command).is_allowed()
+    };
+
+    let mut checked = 0;
+    let mut wrong = Vec::new();
+    for (command, anchor) in crate::registry::declared_writers() {
+        if !matches!(anchor, Anchor::ImplicitSource | Anchor::ImplicitOutput | Anchor::RunsFolderCode) {
+            continue;
+        }
+        if !writes(verdict_in(ROOT, &command)) {
+            continue;
+        }
+        checked += 1;
+        for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str)] {
+            if !check(root, cwd, &command) {
+                wrong.push(format!("own trust root ({root}): `{command}` refused"));
+            }
+        }
+        for (label, root, cwd, line) in [
+            ("cd hooks", claude_str, claude_str, format!("cd hooks && {command}")),
+            ("subdir hooks", claude_str, hooks_str, command.clone()),
+            ("git hooks", claude_str, git_hooks_str, command.clone()),
+            ("backups", backups_str, backups_str, command.clone()),
+            ("home", home_str.as_str(), home_str.as_str(), command.clone()),
+        ] {
+            if check(root, cwd, &line) {
+                wrong.push(format!("{label}: `{line}` approved"));
+            }
+        }
+    }
+    assert!(checked > 100, "only {checked} declared folder writers checked");
+    assert!(wrong.is_empty(), "{} wrong, first:\n{}", wrong.len(), wrong.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));
 }

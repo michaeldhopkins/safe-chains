@@ -178,21 +178,78 @@ pub(crate) fn judge_leaf(tokens: &[Token], with_env: bool, classify: impl FnOnce
     }
 }
 
+/// Whether the command is running directly inside its own starting folder, and that folder is a
+/// plain, non-frozen, non-credential location at or below a trust-root directory (`~/.claude`,
+/// `~/.config`).
+///
+/// Both the spell and the physical landing must stay on that starting folder itself: moving into a
+/// subdirectory (such as `~/.claude/hooks` via `--cwd` or `cd`), crossing a link, or sitting on a
+/// write-frozen or credential-bearing tree returns `false`, so folder writes and folder code are
+/// judged on their own merits.
+pub(crate) fn in_sessions_trust_root() -> bool {
+    if !super::cwd().is_some_and(|c| c.starts_with('/') && !is_unknown(&c) && c != super::UNRESOLVED_CWD) {
+        return false;
+    }
+    let super::Root::Known(root) = super::root() else {
+        return false;
+    };
+    if !root.starts_with('/') || crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
+        return false;
+    }
+    let placed = super::place(".", Some(Use::Write));
+    if !crate::engine::resolve::regions::same_path(placed.spelled(), &root)
+        || !crate::engine::resolve::regions::same_path(placed.judged(), &super::physical_directory(&root))
+    {
+        return false;
+    }
+    if has_unreviewed_component(placed.spelled()) || has_unreviewed_component(placed.judged()) {
+        return false;
+    }
+    if crate::engine::resolve::names_credential_store(placed.spelled()) || crate::engine::resolve::names_credential_store(placed.judged()) {
+        return false;
+    }
+    in_trust_root_dir(placed.spelled()) && in_trust_root_dir(placed.judged())
+}
+
+fn has_unreviewed_component(path: &str) -> bool {
+    path.split('/')
+        .any(|part| crate::engine::resolve::frozen_reach::is_frozen(part) || crate::engine::resolve::frozen_reach::is_packaged(part))
+}
+
+fn in_trust_root_dir(path: &str) -> bool {
+    let mut current = path.trim_end_matches('/');
+    if current.is_empty() {
+        return false;
+    }
+    loop {
+        match crate::engine::resolve::frozen_write_kind(current) {
+            Some(crate::engine::resolve::FrozenWrite::TrustRootDir) => return true,
+            Some(_) => return false,
+            None => {}
+        }
+        let Some((parent, _)) = current.rsplit_once('/') else {
+            return false;
+        };
+        if parent.is_empty() {
+            return false;
+        }
+        current = parent;
+    }
+}
+
 /// The verdict for the write a leaf makes in the folder it runs in without naming a path (`cargo
 /// fmt`, `git commit`, `mise set`): that folder judged as a write target, so a `cd` earlier on the
-/// line moves the write with it, exactly as it moves a relative operand. A leaf that declares a
-/// fixed target (`writes_cwd = "none"`), or that named what it wrote and declares no folder write,
-/// writes nothing here. The folder the harness reported is the session's own when it lies in the
-/// project root, and is judged only inside a write-frozen folder (`.git`), where a file the tool
-/// writes is as protected as a named one. An unknown folder is not judged (the unknown-folder
-/// mode's), nor a missing one, as for a relative path.
+/// line moves the write with it, and any protected or frozen folder refuses (inside a write-frozen
+/// folder, a file inside it is also judged). The only exception is a plain starting folder inside
+/// a trust-root directory while the command stays in that folder itself. An unknown or missing
+/// folder is handled by the unknown-folder mode or left unjudged.
 fn cwd_write_verdict(declared: Option<Anchor>, named_write: bool) -> Verdict {
     let in_folder = matches!(declared, Some(Anchor::ImplicitOutput | Anchor::ImplicitSource | Anchor::RunsFolderCode));
     let Some(cwd) = super::cwd().filter(|cwd| !is_unknown(cwd)) else {
         return Verdict::Allowed(SafetyLevel::Inert);
     };
     let frozen = crate::engine::resolve::frozen_reach::is_in_frozen_folder(&cwd);
-    if declared == Some(Anchor::Free) || (named_write && !in_folder) {
+    if declared == Some(Anchor::Free) || (named_write && !in_folder) || (!frozen && in_sessions_trust_root()) {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
@@ -225,6 +282,9 @@ fn folder_code_verdict(declared: Option<Anchor>) -> Verdict {
     }
     if crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
         return Verdict::Denied;
+    }
+    if in_sessions_trust_root() {
+        return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
     let trusted = crate::engine::resolve::execute_file_verdict(".").is_allowed();

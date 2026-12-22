@@ -7,7 +7,7 @@
 //! run of characters within its component, and the path is refused when a protected node could
 //! then name it. A non-ASCII name that could not be a protected one is unaffected.
 
-use super::metadata::glob_may_match;
+use super::metadata::{glob_may_match, wildcard_may_match};
 use super::{Matcher, REGIONS, Role, home_spelling, more_restrictive};
 use unicode_normalization::UnicodeNormalization;
 
@@ -74,6 +74,10 @@ fn fits(pattern: &str, name: &str) -> bool {
     if pattern.contains(['*', '?', '[']) { glob_may_match(pattern, name) } else { pattern.eq_ignore_ascii_case(name) }
 }
 
+fn fits_segment(pattern: &str, name: &str) -> bool {
+    if pattern.contains(['*', '?', '[']) { wildcard_may_match(pattern, name) } else { pattern.eq_ignore_ascii_case(name) }
+}
+
 fn fits_all(pattern: &[String], node: &[&str]) -> bool {
     pattern.len() >= node.len() && pattern.iter().zip(node).all(|(p, n)| fits(p, n))
 }
@@ -90,7 +94,7 @@ fn could_name(matcher: &Matcher, pattern: &[String]) -> bool {
             let (last, dirs) = node.split_last().unwrap_or((&"", &[]));
             fits_all(pattern, dirs) && pattern.get(dirs.len()).is_some_and(|p| could_start_with(p, last))
         }
-        Matcher::Segment(seg) => pattern.iter().any(|p| fits(p, seg)),
+        Matcher::Segment(seg) => pattern.iter().any(|p| fits_segment(p, seg)),
         Matcher::Glob(node) => pattern.len() == node.len() && pattern.iter().zip(node).all(|(p, n)| n == "*" || fits(p, n)),
     }
 }
@@ -319,6 +323,21 @@ mod tests {
             let (a, s) = (classify_text(ascii), classify_text(&spelled));
             proptest::prop_assert!(s.reads_secret >= a.reads_secret, "{} reads as {}", spelled, ascii);
             proptest::prop_assert!(s.write_locus >= a.write_locus, "{} writes as {}", spelled, ascii);
+        }
+
+        #[test]
+        fn arbitrary_non_ascii_names_without_a_stem_stay_ordinary(
+            chars in proptest::collection::vec(proptest::sample::select(vec!['\u{1F600}', '\u{66F8}', '\u{985E}', '\u{00E9}', '\u{00FC}']), 1..5),
+            suffix in proptest::sample::select(vec!["", ".json", ".jsonc", ".md", "/notes.txt"]),
+            prefix in proptest::sample::select(vec!["", "docs/", "a/"]),
+        ) {
+            let body: String = chars.into_iter().collect();
+            let rel = format!("{prefix}{body}{suffix}");
+            let role = classify_text(&rel);
+            proptest::prop_assert_eq!(role.write_locus, LocalLocus::Worktree, "{}", rel);
+            proptest::prop_assert!(!role.reads_secret, "{}", rel);
+            let other = format!("/Users/sc-someone-else/{rel}");
+            proptest::prop_assert!(classify_text(&other).reads_secret, "{}", other);
         }
     }
 

@@ -27,7 +27,7 @@ pub(crate) fn is_hooks_root_component(component: &str) -> bool {
             component_may_name(component, root, fold)
         } else if fold {
             component.eq_ignore_ascii_case(root)
-                || super::unicode_spelling::wildcard_component(component).is_some_and(|pat| glob_may_match(&pat, root))
+                || super::unicode_spelling::wildcard_component(component).is_some_and(|pat| wildcard_may_match(&pat, root))
         } else {
             component == *root
         }
@@ -79,12 +79,16 @@ pub(crate) fn frozen_names() -> Vec<&'static str> {
 /// ASCII that may fold to it (`unicode_spelling`), or the name itself, in any case when `fold`.
 pub(crate) fn component_may_name(component: &str, name: &str, fold: bool) -> bool {
     if let Some(pattern) = super::unicode_spelling::wildcard_component(component) {
-        return glob_may_match(&pattern, name);
+        return wildcard_may_match(&pattern, name);
     }
     if component.contains(['*', '?', '[']) {
-        return glob_may_match(component, name) && (name.starts_with('.') || ascii_glob_names_stem(component));
+        return wildcard_may_match(component, name);
     }
     if fold { component.eq_ignore_ascii_case(name) } else { component == name }
+}
+
+pub(super) fn wildcard_may_match(pattern: &str, name: &str) -> bool {
+    glob_may_match(pattern, name) && (name.starts_with('.') || ascii_glob_names_stem(pattern))
 }
 
 fn ascii_glob_names_stem(pattern: &str) -> bool {
@@ -379,5 +383,26 @@ mod tests {
         for ordinary in ["target/*", "dist/*.json", "build/?", "other.json", "sub/config.jsonc"] {
             assert_eq!(classify_text(ordinary).write_locus, LocalLocus::Worktree, "{ordinary}");
         }
+    }
+
+    #[test]
+    fn non_dot_protections_ignore_wildcards_without_an_ascii_stem() {
+        for name in ["opencode.json", "opencode.jsonc", "node_modules"] {
+            for candidate in ["\u{1F600}", "\u{66F8}\u{985E}", "\u{1F600}.json", "a\u{1F600}.json", "*", "*.json", "?", "[!x]*.json"] {
+                assert!(!component_may_name(candidate, name, true), "{candidate} matched {name}");
+            }
+        }
+        super::super::with_os("macos", || {
+            for ordinary in
+                ["\u{1F600}/hooks.json", "\u{66F8}\u{985E}/hooks.json", "\u{1F600}.json", "a\u{1F600}.json", "\u{1F600}/notes.txt"]
+            {
+                assert_eq!(classify_text(ordinary).write_locus, LocalLocus::Worktree, "{ordinary}");
+            }
+            assert!(classify_text("/Users/someone/\u{66F8}\u{985E}/notes.txt").reads_secret);
+            assert!(!crate::engine::resolve::frozen_reach::is_packaged("\u{1F600}"));
+            assert!(crate::engine::resolve::frozen_reach::is_packaged("node_modules"));
+            assert_eq!(classify_text("\u{FF4F}pencode.json").write_locus, LocalLocus::WorktreeTrusted);
+            assert_eq!(classify_text("_agent\u{17F}/hooks.json").write_locus, LocalLocus::WorktreeTrusted);
+        });
     }
 }

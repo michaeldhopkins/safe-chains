@@ -33,7 +33,7 @@ pub(crate) mod unicode_spelling;
 use protection::role_is_protective;
 pub(crate) use protection::{
     WorkspaceRoot, comparable_under, glob_reaches_frozen, granted_for_writing, home_nodes, is_explicit_workspace_root, is_workspace_root,
-    keeps_absolute, lies_in_root, names_a_region, names_a_secret_text, names_hooks_config, opens_for_reads, protection_covers,
+    keeps_absolute, lies_in_root, names_a_region, names_a_secret_text, names_hooks_config, opens_for_reads, protection_covers, same_path,
     workspace_root_status,
 };
 #[cfg(test)]

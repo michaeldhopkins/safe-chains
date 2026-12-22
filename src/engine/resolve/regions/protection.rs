@@ -289,6 +289,12 @@ pub(crate) fn lies_in_root(placed: &crate::pathctx::Placed, root: &str) -> bool 
     root != "/" && !holds_a_home(&root, home.as_deref()) && under(&comparable(placed.judged()), &root)
 }
 
+/// Whether two paths name the same directory after collapsing `.` and `..`, folding macOS
+/// `/private` firmlinks and `/System/Volumes/Data`, and normalizing case/Unicode on macOS.
+pub(crate) fn same_path(a: &str, b: &str) -> bool {
+    comparable(a) == comparable(b)
+}
+
 /// `path` up to its first component holding a glob character: the directory a glob can reach into.
 fn literal_dir(path: &str) -> String {
     path.split('/').take_while(|c| !c.contains(['*', '?', '['])).collect::<Vec<_>>().join("/")
