@@ -216,29 +216,61 @@ fn explicit_cwd_in_root(raw_cwd: &str, canon_cwd: &CanonPath, raw_root: &str, ca
 }
 
 fn unrooted_hook_dirs(format: &dyn HookFormat, input: &HookInput) -> HookDirs {
-    let valid_root = input.root.as_deref().filter(|r| is_workspace_root(r)).map(str::to_string);
-    let valid_cwd = input.cwd.as_deref().filter(|c| is_workspace_root(c)).map(str::to_string);
+    let named_root = input.root.as_deref();
+    let valid_root = named_root.filter(|root| is_workspace_root(root)).map(str::to_string);
+    // A root the envelope named that is not an accepted workspace. It is not "no root": no root
+    // may adopt a workspace cwd, and a dropped root never does.
+    let dropped = named_root.is_some() && valid_root.is_none();
+    let valid_cwd = input.cwd.as_deref().filter(|cwd| is_workspace_root(cwd)).map(str::to_string);
     let (ctx_cwd, ctx_root) = if !format.cwd_is_the_commands() {
-        let root = valid_root.or(valid_cwd).unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
+        // The command does not run in the envelope cwd, so the cwd is the unknown folder.
+        // A usable root is the project. No root named adopts a workspace cwd, or the unknown
+        // folder when the cwd is not one. A dropped root is the unknown folder either way.
+        let root =
+            if dropped { UNKNOWN_WORKDIR.to_string() } else { valid_root.or(valid_cwd).unwrap_or_else(|| UNKNOWN_WORKDIR.to_string()) };
         (Some(UNKNOWN_WORKDIR.to_string()), Some(root))
     } else {
-        match (&input.cwd, valid_cwd) {
-            (Some(_), Some(cwd)) => {
-                let root = project_root_beside(input.cwd_declared, &cwd, valid_root);
-                (Some(cwd), Some(root))
+        match (&input.cwd, &valid_cwd) {
+            (Some(_), Some(cwd)) if dropped => {
+                // The cwd is a workspace and the named root was dropped. The command runs in
+                // that cwd. The project is the unknown folder, not the cwd.
+                (Some(cwd.clone()), Some(UNKNOWN_WORKDIR.to_string()))
             }
-            (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string())),
+            (Some(_), Some(cwd)) => {
+                // A usable root beside this workspace cwd: a declared cwd outside the root drops
+                // it, and one inside keeps it. No root named adopts the cwd.
+                let root = project_root_beside(input.cwd_declared, cwd, valid_root);
+                (Some(cwd.clone()), Some(root))
+            }
+            (Some(raw), None) if is_a_plain_folder(raw) => {
+                // No usable root, and the cwd is an ordinary folder. The command runs there.
+                // A dropped root and no root named both leave the project unknown: the folder
+                // is not a workspace, so neither adopts it as the project.
+                (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string()))
+            }
             (Some(raw), None) => {
-                let root = (raw == UNKNOWN_WORKDIR)
-                    .then_some(valid_root)
-                    .flatten()
-                    .unwrap_or_else(|| UNKNOWN_WORKDIR.to_string());
+                // The cwd is not a workspace and not an ordinary folder. The command runs in
+                // the unknown folder. A usable root is kept when the cwd is the unknown
+                // sentinel. A dropped root is not a usable root, so it is not kept.
+                let root = if dropped {
+                    UNKNOWN_WORKDIR.to_string()
+                } else {
+                    (raw == UNKNOWN_WORKDIR)
+                        .then_some(valid_root)
+                        .flatten()
+                        .unwrap_or_else(|| UNKNOWN_WORKDIR.to_string())
+                };
                 (Some(UNKNOWN_WORKDIR.to_string()), Some(root))
             }
-            (None, _) => match valid_root {
-                Some(root) => (None, Some(root)),
-                None => (Some(UNKNOWN_WORKDIR.to_string()), Some(UNKNOWN_WORKDIR.to_string())),
-            },
+            (None, _) => {
+                // No cwd was given. A usable root stays the project and the cwd stays absent.
+                // A dropped root and no root named both leave the unknown folder: there is no
+                // cwd to adopt and no usable project to keep.
+                match valid_root {
+                    Some(root) => (None, Some(root)),
+                    None => (Some(UNKNOWN_WORKDIR.to_string()), Some(UNKNOWN_WORKDIR.to_string())),
+                }
+            }
         }
     };
     let cwd_unplaced = input.cwd.as_deref() == Some(UNKNOWN_WORKDIR);

@@ -121,7 +121,7 @@ fn hook_process_root() -> Option<String> {
 /// Whether the envelope's folder is the folder the hook runs in, so the folder the command runs in
 /// is the turn's own. The process's folder is the kernel's spelling of it (`/private/var/...`
 /// where Codex may report `/var/...`), so two spellings of one directory are the same folder.
-fn is_the_root(root: &str, folder: &str) -> bool {
+pub(super) fn is_the_root(root: &str, folder: &str) -> bool {
     // Empty and `.` segments are folded on the spelling, so `/w/.` and `/w//` are `/w`. `..` is
     // not: through a link it climbs from the link's target, so only the physical comparison may
     // equate `/w/sub/..` with `/w`.

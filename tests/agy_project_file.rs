@@ -866,7 +866,7 @@ fn release_case(label: &'static str, payload: serde_json::Value, dir: &Path) -> 
     ReleaseCase { label, payload: payload.to_string(), dir: dir.to_path_buf() }
 }
 
-fn release_cases(world: &World, project: &str, outside: &str) -> Vec<ReleaseCase> {
+fn release_cases(world: &World, project: &str, outside: &str, other: &str, home: &str, hook_dir: &Path) -> Vec<ReleaseCase> {
     let paths = [project];
     let ls = command_payload("ls", project, &paths);
     let mut missing_cwd = ls.clone();
@@ -899,7 +899,23 @@ fn release_cases(world: &World, project: &str, outside: &str) -> Vec<ReleaseCase
         release_case("foreign tool", foreign, &world.project),
         release_case("blank command", command_payload("", project, &paths), &world.project),
         release_case("pinned project file", command_payload("attest", project, &paths), &world.outside),
+        release_case("pinned deny with no workspacePaths", without_workspace("ls", hook_dir), hook_dir),
+        release_case("pinned deny with empty workspacePaths", command_payload("ls", hook_s(hook_dir), &[]), hook_dir),
+        release_case("pinned deny with workspacePaths elsewhere", command_payload("ls", hook_s(hook_dir), &[outside]), hook_dir),
+        release_case("home workspace rm in another project", command_payload("rm -rf sub", other, &[home]), &world.outside),
+        release_case("home workspace bash in another project", command_payload("bash x.sh", other, &[home]), &world.outside),
+        release_case("filesystem root workspace rm in another project", command_payload("rm -rf sub", other, &["/"]), &world.outside),
     ]
+}
+
+fn hook_s(dir: &Path) -> &str {
+    dir.to_str().expect("utf8")
+}
+
+fn without_workspace(command: &str, cwd: &Path) -> serde_json::Value {
+    let mut env = command_payload(command, hook_s(cwd), &[]);
+    env.as_object_mut().expect("object").remove("workspacePaths");
+    env
 }
 
 fn decision_text(stdout: &str) -> String {
@@ -926,17 +942,29 @@ fn recorded_release(label: &str) -> &'static str {
     panic!("fixture has no row for {label}")
 }
 
-/// Two of the fourteen well-typed envelopes differ from release 0.246.2. The fixture records that
-/// release's decisions. This test runs only the binary under test and writes nothing.
+/// The fixture records release 0.246.2. Eight envelopes differ, and the rest match.
+///
+/// A canonical session id approves that session's scratchpad script. A pinned project file is
+/// read from the first workspace folder, so `attest` is approved from there. A pinned deny of
+/// `ls` in the process directory is not read when `workspacePaths` is absent, empty, or another
+/// folder, so `ls` stays approved. A workspace of the home directory or `/` is not a project:
+/// `rm -rf sub` and `bash x.sh` in another project ask. 0.246.2 approved those three.
 #[test]
-fn well_typed_envelopes_match_0_246_2_except_session_and_project_file() {
+fn recorded_release_decisions_differ_only_where_the_hook_changed() {
     let world = world();
+    let other = world.home.join("projects/other");
+    let hook_dir = world.home.join("projects/hookdir");
+    fs::create_dir_all(&other).expect("other project");
+    fs::create_dir_all(&hook_dir).expect("hook dir");
     write_project(&world.project, PROJECT);
-    pin(&world.home, &world.project, PROJECT);
+    write_project(&hook_dir, DENY_LS);
+    pin_all(&world.home, &[(&world.project, PROJECT), (&hook_dir, DENY_LS)]);
     let project = world.project.to_str().expect("utf8");
     let outside = world.outside.to_str().expect("utf8");
+    let other_s = other.to_str().expect("utf8");
+    let home = world.home.to_str().expect("utf8");
     let mut differed = Vec::new();
-    for case in release_cases(&world, project, outside) {
+    for case in release_cases(&world, project, outside, other_s, home, &hook_dir) {
         let (stdout, stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], &case.payload, Some(&case.dir), Some(&world.home));
         assert_eq!(code, 0, "{} stderr {stderr}", case.label);
         let ours = decision_text(&stdout);
@@ -950,7 +978,85 @@ fn well_typed_envelopes_match_0_246_2_except_session_and_project_file() {
         vec![
             "uuid scratchpad script: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
             "pinned project file: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+            "pinned deny with no workspacePaths: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+            "pinned deny with empty workspacePaths: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+            "pinned deny with workspacePaths elsewhere: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+            "home workspace rm in another project: ours `force_ask` 0.246.2 `auto_approve`".to_string(),
+            "home workspace bash in another project: ours `force_ask` 0.246.2 `auto_approve`".to_string(),
+            "filesystem root workspace rm in another project: ours `force_ask` 0.246.2 `auto_approve`".to_string(),
         ],
         "the envelopes that differ from 0.246.2 changed"
     );
+}
+
+fn pin_all(home: &Path, entries: &[(&Path, &str)]) {
+    let cfg = home.join(".config");
+    fs::create_dir_all(&cfg).expect("config dir");
+    let mut text = String::new();
+    for (dir, body) in entries {
+        let canon = fs::canonicalize(dir).expect("canonical pin path");
+        let hash = sha256(body.as_bytes());
+        text.push_str(&format!("[[trusted]]\npath = \"{}\"\nsha256 = \"{hash}\"\n", canon.display()));
+    }
+    fs::write(cfg.join("safe-chains.toml"), text).expect("user config");
+}
+
+/// The envelope's top-level `cwd` is the model's directory. A named root that is not an accepted
+/// workspace does not adopt that directory, so a delete, a script, and a build there ask. `ls`
+/// stays approved. No `workspacePaths` keeps the released approval: the directory is the project.
+/// A directory inside an accepted root stays approved too.
+#[test]
+fn a_dropped_workspace_root_does_not_adopt_the_working_directory() {
+    let world = world();
+    let other = world.home.join("projects/other");
+    let inside = other.join("sub");
+    fs::create_dir_all(&inside).expect("other project");
+    let link = world.home.join("link-home");
+    std::os::unix::fs::symlink(&world.home, &link).expect("link to home");
+
+    let home = world.home.to_str().expect("utf8").to_string();
+    let other_s = other.to_str().expect("utf8").to_string();
+    let inside_s = inside.to_str().expect("utf8").to_string();
+    let sibling = world.project.to_str().expect("utf8").to_string();
+    let outside = world.outside.to_str().expect("utf8").to_string();
+    let link_s = link.to_str().expect("utf8").to_string();
+    let trailing = format!("{home}/");
+    // `writes` is the released-or-kept approval of a delete, a script, and a build. The other rows ask.
+    let roots = [
+        ("home", Some(home.as_str()), other_s.as_str(), false),
+        ("slash", Some("/"), other_s.as_str(), false),
+        ("sibling", Some(sibling.as_str()), other_s.as_str(), false),
+        ("project", Some(other_s.as_str()), other_s.as_str(), true),
+        ("home is the cwd", Some(home.as_str()), home.as_str(), false),
+        ("no workspacePaths", None, other_s.as_str(), true),
+        ("link to home", Some(link_s.as_str()), other_s.as_str(), false),
+        ("home with a trailing slash", Some(trailing.as_str()), other_s.as_str(), false),
+        ("outside the accepted roots", Some(outside.as_str()), other_s.as_str(), false),
+        ("cwd inside the project", Some(other_s.as_str()), inside_s.as_str(), true),
+    ];
+    let commands = ["rm -rf sub", "bash x.sh", "cargo build", "ls"];
+    let mut failed = Vec::new();
+    for (label, root, cwd, writes) in roots {
+        for command in commands {
+            let expect = if writes || command == "ls" { "auto_approve" } else { "force_ask" };
+            let (got, reason) = decision_reason(&world.outside, &world.home, &workspace_payload(command, cwd, root));
+            if got != expect || (got == "force_ask" && reason == UNREADABLE_REASON) {
+                failed.push(format!("{label} `{command}`: {got} ({reason}), expected {expect}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "dropped workspace root:\n{}", failed.join("\n"));
+}
+
+fn workspace_payload(command: &str, cwd: &str, root: Option<&str>) -> String {
+    let mut env = serde_json::json!({
+        "conversationId": CONVERSATION,
+        "hookEventName": "PreToolUse",
+        "cwd": cwd,
+        "toolCall": { "name": "run_command", "args": { "CommandLine": command } }
+    });
+    if let Some(root) = root {
+        env["workspacePaths"] = serde_json::json!([root]);
+    }
+    env.to_string()
 }

@@ -1,11 +1,14 @@
 # Decisions of safe-chains 0.246.2 for `safe-chains hook antigravity`.
-# Captured from the installed 0.246.2 binary, one envelope at a time, the same fourteen
-# envelopes as `release_cases`. HOME was an isolated directory with the attest project file
-# pinned. XDG_CONFIG_HOME and SAFE_CHAINS_NO_LOCAL were unset. Empty stdout is `silent`.
-# The process directory was the checkout. 0.246.2 walks upward from there and does not see
-# the pinned file, which lives under that checkout. This test reads the file and writes nothing.
-# 2 of 14 differ from this tree: "uuid scratchpad script" (0.246.2 force_ask, this tree
-# auto_approve) and "pinned project file" (0.246.2 force_ask, this tree auto_approve).
+# Captured from the installed 0.246.2 binary, one envelope at a time, the same envelopes as
+# `release_cases`. HOME was an isolated directory. XDG_CONFIG_HOME and SAFE_CHAINS_NO_LOCAL
+# were unset. Empty stdout is `silent`. The original fourteen ran with the process directory
+# as the checkout, so a pinned file under that checkout was not on the upward walk.
+# Eight differ from this tree. "uuid scratchpad script" and "pinned project file" are
+# auto_approve here and force_ask in 0.246.2. A pinned deny of `ls` in the process directory
+# is force_ask in 0.246.2 when workspacePaths is absent, empty, or another folder, and
+# auto_approve here, because that deny is not read. A workspace of the home directory or `/`,
+# with the command running in another project, is auto_approve in 0.246.2 for `rm -rf sub`
+# and for `bash x.sh`, and force_ask here.
 ls in the workspace	auto_approve
 unknown command	force_ask
 touch outside the workspace	force_ask
@@ -20,3 +23,9 @@ args.Cwd outside	force_ask
 foreign tool	silent
 blank command	silent
 pinned project file	force_ask
+pinned deny with no workspacePaths	force_ask
+pinned deny with empty workspacePaths	force_ask
+pinned deny with workspacePaths elsewhere	force_ask
+home workspace rm in another project	auto_approve
+home workspace bash in another project	auto_approve
+filesystem root workspace rm in another project	auto_approve

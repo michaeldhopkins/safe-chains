@@ -433,12 +433,12 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
   - The envelope is read once, as bytes. A failed read, bytes that are not UTF-8, and anything
     else malformed is `force_ask`, or `deny` under `--deny-unapproved`, with the reason that the
     request could not be read. It is never auto-approved and never silent, whatever the command
-    is. Each field the hook reads is absent, valid, or malformed, and one judgment follows. A
-    JSON object whose `toolCall.name` is a string naming a tool other than `run_command` is
-    silent, as in 0.246.2. That includes a failed read, bytes that are not UTF-8, text that is
-    not JSON, a value that is not an object, a missing or wrong-typed `toolCall`, `name`, or
-    `CommandLine`, and a wrong-typed `cwd`, `args.Cwd`, `workspacePaths` (or any entry), or
-    `conversationId`. A present field that is well typed is judged as before. An absent `cwd`,
+    is. Each field the hook reads is absent, valid, or malformed, and one judgment follows. That
+    includes a failed read, bytes that are not UTF-8, text that is not JSON, a value that is not
+    an object, a missing or wrong-typed `toolCall`, `name`, or `CommandLine`, and a wrong-typed
+    `cwd`, `args.Cwd`, `workspacePaths` (or any entry), or `conversationId`. A JSON object whose
+    `toolCall.name` is a string naming a tool other than `run_command` is silent, as in 0.246.2.
+    A present field that is well typed is judged as before. An absent `cwd`,
     `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning: unknown folder, no
     override, no project root, no session.
   - A JSON `null` is a present value of the wrong type, not an omitted key. A string

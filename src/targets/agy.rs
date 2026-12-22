@@ -146,8 +146,18 @@ fn canonical_uuid(id: &str) -> bool {
 
 fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&str>) -> HookEnvelopeDirs {
     let root = workspace_paths.into_iter().next();
-    let reported_cwd = cwd.filter(|c| !c.is_empty()).or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
-    let (cwd, cwd_declared) = super::declared_cwd(reported_cwd, arg_cwd);
+    let top_level = cwd.filter(|folder| !folder.is_empty());
+    let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
+    let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, arg_cwd);
+    // The envelope's top-level cwd is the model's. When a root is named and that cwd is another
+    // folder, it is declared, as Codex does with `is_the_root`. A cwd that is the root is not,
+    // and an absent cwd stays absent. A directory inside a usable root still keeps that root.
+    if let (Some(root), Some(folder)) = (root.as_deref(), top_level.as_deref())
+        && folder.starts_with('/')
+        && !super::codex::is_the_root(root, folder)
+    {
+        cwd_declared = true;
+    }
     HookEnvelopeDirs { cwd, cwd_declared, root }
 }
 
@@ -345,6 +355,14 @@ mod tests {
         assert_eq!(parsed.raw_cwd(), Some("/w"));
         assert!(!parsed.raw_cwd_declared());
         assert_eq!(parsed.session_id.as_deref(), Some("ec33ebf9-0cba-4100-8142-c61503f6c587"));
+        let elsewhere = r#"{"cwd":"/other","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        assert!(AGY_ASK.parse_input(elsewhere).unwrap().raw_cwd_declared(), "a top-level cwd other than the named root is declared");
+        let nested = r#"{"cwd":"/w/sub","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        assert!(AGY_ASK.parse_input(nested).unwrap().raw_cwd_declared(), "a cwd inside the root is declared and still inside it");
+        let slashed = r#"{"cwd":"/w/","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        assert!(!AGY_ASK.parse_input(slashed).unwrap().raw_cwd_declared(), "a trailing slash is still the named root");
+        let unnamed = r#"{"cwd":"/other","toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        assert!(!AGY_ASK.parse_input(unnamed).unwrap().raw_cwd_declared(), "no named root: the top-level cwd stays undeclared");
         assert_eq!(AGY_ASK.parse_dirs_input(input).unwrap().session_id.as_deref(), Some("ec33ebf9-0cba-4100-8142-c61503f6c587"),);
 
         let with_arg_cwd =
@@ -503,8 +521,14 @@ mod tests {
                 env["toolCall"]["args"]["Cwd"] = json!(a);
             }
             let parsed = AGY_ASK.parse_input(&env.to_string()).unwrap();
-            let reported = top.filter(|c| !c.is_empty()).unwrap_or_else(|| super::super::UNKNOWN_WORKDIR.to_string());
-            let (expected_cwd, expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
+            let reported = top.as_deref().filter(|c| !c.is_empty()).unwrap_or(super::super::UNKNOWN_WORKDIR).to_string();
+            let (expected_cwd, mut expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
+            if let Some(folder) = top.as_deref().filter(|folder| !folder.is_empty())
+                && folder.starts_with('/')
+                && !super::super::codex::is_the_root("/w", folder)
+            {
+                expected_declared = true;
+            }
             proptest::prop_assert_eq!(parsed.raw_cwd(), expected_cwd.as_deref());
             proptest::prop_assert_eq!(parsed.raw_cwd_declared(), expected_declared);
         }
