@@ -30,9 +30,10 @@ struct TrustedConfig {
     level: Option<String>,
 }
 
-/// Walk up from the process's current directory looking for a project-level custom TOML.
-/// Tests start at the harness root and do not climb: a file above it belongs to the machine
-/// running the suite.
+/// Walk up from the search start looking for a project-level custom TOML.
+/// The binary starts at the process directory unless a hook installed another folder. An
+/// installed `None` finds nothing and does not fall back to the process directory. Tests start
+/// at the harness root and do not climb: a file above it belongs to the machine running the suite.
 fn find_repo_custom() -> Option<PathBuf> {
     let mut dir = search_start()?;
     loop {
@@ -58,13 +59,47 @@ fn climbs() -> bool {
     }
 }
 
+#[cfg(not(test))]
+static PROJECT_SEARCH: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+
+/// Install the directory the project-file walk starts from.
+///
+/// `None`, a relative path, or a directory that cannot be read finds no project file and does
+/// not fall back to the process directory. The first call wins. Unit tests ignore this and keep
+/// the harness root: a process-wide start cannot be cleared between tests.
+pub fn install_project_search(root: Option<&str>) {
+    #[cfg(not(test))]
+    {
+        let _ = PROJECT_SEARCH.set(readable_dir(root));
+    }
+    #[cfg(test)]
+    {
+        let _ = root;
+    }
+}
+
+/// An absolute directory this process can list, or nothing. A relative path, a missing path, a
+/// file, or a directory that cannot be read does not become a search start, so the walk does not
+/// begin at its parent.
+fn readable_dir(root: Option<&str>) -> Option<PathBuf> {
+    let root = root.filter(|text| text.starts_with('/') && !text.contains('\0'))?;
+    let canon = fs::canonicalize(root).ok()?;
+    if !canon.is_dir() || fs::read_dir(&canon).is_err() {
+        return None;
+    }
+    Some(canon)
+}
+
 fn search_start() -> Option<PathBuf> {
     #[cfg(test)]
     {
         Some(harness::repo_search_root())
     }
     #[cfg(not(test))]
-    env::current_dir().ok()
+    match PROJECT_SEARCH.get() {
+        Some(installed) => installed.clone(),
+        None => env::current_dir().ok(),
+    }
 }
 
 /// `~/.config/safe-chains.toml` — the ONLY user-config location. `XDG_CONFIG_HOME` is
@@ -597,5 +632,51 @@ tolerate_unknown_long = true
         );
         assert!(!crate::is_safe_command("attest"), "the project fixture leaked");
         assert!(project_config().is_none(), "a project file survived the fixture");
+    }
+
+    #[test]
+    fn an_unreadable_directory_is_not_a_project_search_root() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let locked = dir.path().join("locked");
+        fs::create_dir(&locked).expect("mkdir locked");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&locked).expect("stat").permissions();
+            perms.set_mode(0o000);
+            fs::set_permissions(&locked, perms).expect("chmod 000");
+            if fs::read_dir(&locked).is_err() {
+                assert!(readable_dir(locked.to_str()).is_none(), "an unreadable directory is a search start");
+            }
+            let mut perms = fs::metadata(&locked).expect("stat").permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&locked, perms).expect("chmod 755");
+        }
+    }
+
+    proptest::proptest! {
+        /// A search start is that directory, canonicalized, or nothing. Anything that is not an
+        /// existing readable absolute directory — relative, empty, missing, a file — grants no start.
+        #[test]
+        fn a_project_search_root_is_a_readable_absolute_directory_or_nothing(raw in ".{0,80}") {
+            let tmp = tempfile::tempdir().expect("tempdir");
+            let real = fs::canonicalize(tmp.path()).expect("canon");
+            let real_s = real.to_str().expect("utf8");
+            let found = readable_dir(Some(real_s));
+            proptest::prop_assert_eq!(found.as_deref(), Some(real.as_path()));
+            let note = real.join("note");
+            fs::write(&note, b"x").expect("write");
+            proptest::prop_assert!(readable_dir(note.to_str()).is_none());
+            proptest::prop_assert!(readable_dir(real.join("missing").to_str()).is_none());
+            proptest::prop_assert!(readable_dir(None).is_none());
+            let got = readable_dir(Some(&raw));
+            if !raw.starts_with('/') || raw.contains('\0') {
+                proptest::prop_assert!(got.is_none());
+            } else if let Some(dir) = got {
+                proptest::prop_assert!(dir.is_dir());
+                proptest::prop_assert!(fs::read_dir(&dir).is_ok());
+                proptest::prop_assert_eq!(dir, fs::canonicalize(&raw).expect("canon raw"));
+            }
+        }
     }
 }

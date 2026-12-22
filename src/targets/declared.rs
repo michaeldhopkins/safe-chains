@@ -65,6 +65,11 @@ impl HookInput {
         self.cwd.as_deref()
     }
 
+    /// The workspace root the envelope named, before any directory check.
+    pub fn named_root(&self) -> Option<&str> {
+        self.root.as_deref()
+    }
+
     #[cfg(test)]
     pub(super) fn raw_root(&self) -> Option<&str> {
         self.root.as_deref()

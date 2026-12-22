@@ -101,6 +101,12 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
     let Ok(input) = format.parse_input(buf) else {
         process::exit(0);
     };
+    // The project-file registry is filled on the first classification and keeps that start.
+    // Antigravity installs the envelope root here, including no root, so a missing or unreadable
+    // one does not fall back to this process's directory.
+    if target_name == "antigravity" {
+        safe_chains::registry::install_project_search(input.named_root());
+    }
 
     // HP-19: decide the harness cwd/root once via `hook_dirs` so PathCtx, note_reported_cwd,
     // and the decision log all read from the same authority.

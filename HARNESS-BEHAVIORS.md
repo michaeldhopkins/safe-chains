@@ -430,6 +430,11 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     `rootConversationId` in v1.5.22. Captured `transcriptPath` ends in `transcript_full.jsonl`
     (the docs example writes `transcript.jsonl`).
   - No `permissionMode`, `toolPermission`, or `agentMode` field is sent in `PreToolUse` stdin.
+  - `conversationId` is passed through as the session id. It is untrusted text and is checked
+    with the same scratchpad rule as other harnesses; a short, odd, or path-like id grants nothing.
+  - A project `.safe-chains.toml` is sought from `workspacePaths[0]`, not from the hook process's
+    `pwd`, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no project
+    file. The user's `[[trusted]]` pin (directory and sha256) still decides whether a found file applies.
 - **Output & failure semantics.**
   - `decision` is optional since v1.5.30: exiting 0 with `{}` (or omitting `decision`, or empty
     stdout) defaults to `"allow"` (delegates to remaining hooks and normal permission checks).
@@ -457,11 +462,13 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     unsandboxed commands are LLM-reviewed) is the default wherever the OS terminal sandbox is
     available, with `default` (`request-review`) elsewhere.
 - **What safe-chains emits.** `decision: "auto_approve"` for a safe command (verified grant on
-  v1.6.0) and `decision: "force_ask"` for a gated command. The directory decision is made once in
-  `targets::hook_dirs`; nothing else reads the raw envelope paths. `workspacePaths[0]` is the
-  root. Top-level `cwd` is the agent's working directory. An absolute `toolCall.args.Cwd`, when
-  the envelope still has one, overrides it. v1.6.0 `run_command` envelopes do not send `Cwd`.
-  With neither directory, the folder is unknown.
+  v1.6.0) and `decision: "force_ask"` for a gated command. The working directory is decided once
+  in `targets::hook_dirs`. `workspacePaths[0]` is the project root and the place the project
+  `.safe-chains.toml` walk starts. Top-level `cwd` is the agent's working directory, model-declared,
+  and judged by the same stricter rule as the other hooks. An absolute `toolCall.args.Cwd`, when
+  the envelope still has one, overrides that working directory and does not become the project
+  root or the project-file start. v1.6.0 `run_command` envelopes do not send `Cwd`. With neither
+  directory, the folder is unknown. `conversationId` is recorded as the session id.
 - **Live drive (v1.6.0, 2026-12-18).** Driven via `agy --no-server -p --output-format json` with
   isolated workspace `.agents/hooks.json` and `--settings`:
   - `allow` in `request-review` (unsandboxed) and on `BypassSandbox: true` still prompted

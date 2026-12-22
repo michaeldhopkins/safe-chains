@@ -14,6 +14,13 @@
 //!
 //! User and workspace `PreToolUse` hooks fail open on execution errors since v1.5.25 and default
 //! an omitted `decision` to `allow` since v1.5.30. See docs/design/harness-capability-model.md.
+//!
+//! `conversationId` is the session id, kept as untrusted text. It is checked with the same
+//! scratchpad rule as other harnesses; a short, odd, or path-like id grants nothing.
+//!
+//! The project `.safe-chains.toml` walk starts at `workspacePaths[0]`, not the hook process's
+//! directory, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no
+//! project file. The `[[trusted]]` pin still decides whether a file that is found applies.
 
 use std::path::{Path, PathBuf};
 
@@ -122,6 +129,8 @@ struct AntigravityEnvelope {
     workspace_paths: Vec<String>,
     #[serde(default)]
     cwd: Option<String>,
+    #[serde(default, rename = "conversationId")]
+    conversation_id: Option<String>,
 }
 
 fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&str>) -> HookEnvelopeDirs {
@@ -134,6 +143,7 @@ fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&
 impl HookFormat for AntigravityHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let conversation_id = env.conversation_id;
         let tool_call = env.tool_call;
         // Self-filter on the tool. agy is ASK-capable, so deciding on a foreign call escalates a
         // tool that was never analysed to a human prompt. Absent name still passes.
@@ -147,16 +157,17 @@ impl HookFormat for AntigravityHookFormat {
             .ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
         let command = args.command_line.ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
         let dirs = env_dirs(env.cwd, env.workspace_paths, args.cwd.as_deref());
-        Ok(HookInput::new(command, dirs, None, None))
+        Ok(HookInput::new(command, dirs, conversation_id, None))
     }
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let conversation_id = env.conversation_id;
         let is_run_command = env.tool_call.as_ref().and_then(|t| t.name.as_deref()).is_none_or(|n| n == "run_command");
         let arg_cwd =
             if is_run_command { env.tool_call.as_ref().and_then(|t| t.args.as_ref()).and_then(|a| a.cwd.as_deref()) } else { None };
         let dirs = env_dirs(env.cwd, env.workspace_paths, arg_cwd);
-        Ok(HookInput::new(String::new(), dirs, None, None))
+        Ok(HookInput::new(String::new(), dirs, conversation_id, None))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -333,6 +344,8 @@ mod tests {
         assert_eq!(parsed.raw_root(), Some("/w"));
         assert_eq!(parsed.raw_cwd(), Some("/w"));
         assert!(!parsed.raw_cwd_declared());
+        assert_eq!(parsed.session_id.as_deref(), Some("ec33ebf9-0cba-4100-8142-c61503f6c587"));
+        assert_eq!(AGY_ASK.parse_dirs_input(input).unwrap().session_id.as_deref(), Some("ec33ebf9-0cba-4100-8142-c61503f6c587"),);
 
         let with_arg_cwd =
             r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls","Cwd":"/w/sub"}}}"#;
@@ -416,6 +429,67 @@ mod tests {
             let (expected_cwd, expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
             proptest::prop_assert_eq!(parsed.raw_cwd(), expected_cwd.as_deref());
             proptest::prop_assert_eq!(parsed.raw_cwd_declared(), expected_declared);
+        }
+
+        /// `conversationId` is the session id, as untrusted text. The scratchpad rule in
+        /// `pathctx` is the only thing it grants: a short, odd, or path-like id recognizes nothing.
+        #[test]
+        fn conversation_id_is_the_session_id_and_an_unusable_one_grants_no_scratchpad(
+            id in proptest::option::of(".{0,48}"),
+        ) {
+            let mut env = json!({
+                "conversationId": serde_json::Value::Null,
+                "workspacePaths": ["/w"],
+                "transcriptPath": "/w/.gemini/antigravity-cli/transcript.jsonl",
+                "artifactDirectoryPath": "/w/.gemini/antigravity-cli/artifacts",
+                "modelName": "auto",
+                "lastUserInput": "Check status",
+                "hookEventName": "PreToolUse",
+                "cwd": "/w",
+                "toolCall": {
+                    "id": "toolu_01",
+                    "name": "run_command",
+                    "args": { "CommandLine": "jj status" }
+                },
+                "stepIdx": 1
+            });
+            if let Some(ref text) = id {
+                env["conversationId"] = json!(text);
+            } else {
+                env.as_object_mut().unwrap().remove("conversationId");
+            }
+            let raw = env.to_string();
+            let parsed = AGY_ASK.parse_input(&raw).unwrap();
+            let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap();
+            proptest::prop_assert_eq!(parsed.session_id.as_deref(), id.as_deref());
+            proptest::prop_assert_eq!(dirs.session_id.as_deref(), id.as_deref());
+            let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
+                cwd: Some("/w".into()),
+                root: Some("/w".into()),
+                session_id: parsed.session_id.clone(),
+            });
+            let usable = |text: &str| {
+                text.len() >= 8 && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            };
+            match id.as_deref() {
+                Some(text) if usable(text) => {
+                    let scratch = format!("/tmp/{text}/x.sh");
+                    proptest::prop_assert!(crate::pathctx::in_session_scratchpad(&scratch));
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/tmp/other-session/x.sh"));
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
+                }
+                Some(text) => {
+                    let scratch = format!("/tmp/{text}/x.sh");
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(&scratch));
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(text));
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
+                }
+                None => {
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(
+                        "/tmp/ec33ebf9-0cba-4100-8142-c61503f6c587/x.sh"
+                    ));
+                }
+            }
         }
     }
 }

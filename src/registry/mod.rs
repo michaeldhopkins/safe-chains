@@ -25,6 +25,7 @@ use crate::parse::Token;
 use crate::verdict::Verdict;
 
 pub use build::{build_registry, load_toml};
+pub use custom::install_project_search;
 pub(crate) use custom::user_config_level;
 pub use route::dispatch_spec;
 pub use types::{CommandSpec, OwnedPolicy};
