@@ -728,6 +728,7 @@ owed = [
 "src/hook_cli.rs" = "reads the hook envelope from stdin and writes the decision to stdout"
 "src/hook_cli/gated.rs" = "writes the gated decision to stdout and exits"
 "src/hook_fail.rs" = "reads hook stdin on a failure and writes the refusal, exiting the process"
+"src/hook_stdin.rs" = "reads the hook process's stdin"
 "src/main.rs" = "the binary: arguments, files, stdin and stdout"
 "src/mcp/mod.rs" = "the MCP server loop on stdin and stdout"
 "src/mcp/tools.rs" = "runs the safe-chains binary for each tool call"

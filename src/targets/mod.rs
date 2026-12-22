@@ -168,6 +168,17 @@ pub trait HookFormat: Send + Sync {
         }
     }
 
+    /// Whether unreadable bytes, and text that is not this envelope, are answered with
+    /// [`Self::render_ask`]. A harness with no ask denies bytes that cannot be read and stays
+    /// silent on text that is not its envelope, so a changed schema cannot block every command.
+    fn has_ask(&self) -> bool {
+        false
+    }
+
+    /// Whether [`Self::render_deny`] is a real veto the harness honours.
+    fn has_deny(&self) -> bool {
+        self.gated_policy() == GatedPolicy::Deny
+    }
     /// Whether the envelope's `cwd` is the directory the command runs in. A harness that can run
     /// the command somewhere else without saying where encodes that itself, by leaving
     /// `HookInput`'s cwd at the unknown folder (Codex's `PermissionRequest` whose `cwd` is the hook's
@@ -375,6 +386,18 @@ pub fn find(name: &str) -> Option<Box<dyn Target>> {
 
 pub fn detect_installed(home: &Path) -> Vec<Box<dyn Target>> {
     registry().into_iter().filter(|t| t.detect_paths(home).iter().any(|p| p.exists())).collect()
+}
+
+/// Claude, Qwen and Droid read the same nested `permissionDecision`.
+pub(crate) fn claude_shaped_ask(reason: &str) -> HookResponse {
+    let body = serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        }
+    });
+    HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
 }
 
 pub fn allow_reason(verdict: Verdict) -> &'static str {

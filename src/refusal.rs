@@ -42,6 +42,9 @@ pub enum Cause {
     KnownCommand { command: String },
     /// A researched command reaching somewhere it may not, already phrased by `ReachReason`.
     Reach(String),
+    /// The hook's stdin could not be read, or was not this harness's envelope. There is no
+    /// command name: the envelope never parsed.
+    UnreadableInput,
 }
 
 impl Cause {
@@ -158,6 +161,7 @@ impl Refusal {
             },
             Cause::KnownCommand { command } => Cause::KnownCommand { command: crate::sanitize_display(command) },
             Cause::Reach(why) => Cause::Reach(why.clone()),
+            Cause::UnreadableInput => Cause::UnreadableInput,
         };
         let this = Refusal { outcome: self.outcome, cause };
         this.render_neutralized()
@@ -169,6 +173,17 @@ impl Refusal {
         }
         let mut out = String::new();
         match &self.cause {
+            Cause::UnreadableInput => {
+                return match self.outcome {
+                    Outcome::DidNotRun => "safe-chains could not read the hook input, so the command did not run.".to_string(),
+                    Outcome::GoesToHuman => {
+                        "safe-chains could not read the hook input, so it did not auto-approve this. The normal approval prompt follows."
+                            .to_string()
+                    }
+                    Outcome::Unknown => "safe-chains could not read the hook input, so it did not auto-approve this.".to_string(),
+                    Outcome::Boundary => self.boundary_text().unwrap_or_default(),
+                };
+            }
             Cause::KnownCommand { command } => {
                 let lead = match self.outcome {
                     Outcome::DidNotRun => format!(
@@ -283,6 +298,7 @@ impl Refusal {
                 format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
             }
             Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
+            Cause::UnreadableInput => format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}"),
         })
     }
 
@@ -329,6 +345,18 @@ mod tests {
 
     fn no_entry(outcome: Outcome) -> Refusal {
         Refusal { outcome, cause: Cause::NoEntry { command: "warnings".into(), swallowed_by: None } }
+    }
+
+    /// Hook input that never parsed has no command name. The sentence follows the emission.
+    #[test]
+    fn an_unreadable_hook_input_follows_the_outcome() {
+        let ask = Refusal { outcome: Outcome::GoesToHuman, cause: Cause::UnreadableInput }.render();
+        assert_eq!(ask, "safe-chains could not read the hook input, so it did not auto-approve this. The normal approval prompt follows.");
+        let deny = Refusal { outcome: Outcome::DidNotRun, cause: Cause::UnreadableInput }.render();
+        assert_eq!(deny, "safe-chains could not read the hook input, so the command did not run.");
+        let unknown = Refusal { outcome: Outcome::Unknown, cause: Cause::UnreadableInput }.render();
+        assert!(!unknown.contains("did not run"), "{unknown}");
+        assert!(!unknown.contains("approval prompt"), "{unknown}");
     }
 
     /// The copy follows the EMISSION. This is the rule the whole module exists for: a deny-harness
@@ -464,6 +492,8 @@ mod tests {
         ];
         texts.push(Refusal { outcome: Outcome::GoesToHuman, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
         texts.push(Refusal { outcome: Outcome::Boundary, cause: Cause::Reach("it reaches `/etc/sudoers`".into()) }.render());
+        texts.push(Refusal { outcome: Outcome::GoesToHuman, cause: Cause::UnreadableInput }.render());
+        texts.push(Refusal { outcome: Outcome::DidNotRun, cause: Cause::UnreadableInput }.render());
         for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
         }
@@ -494,6 +524,7 @@ mod tests {
         for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(no_entry(outcome).render());
             texts.push(Refusal { outcome, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
+            texts.push(Refusal { outcome, cause: Cause::UnreadableInput }.render());
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
         }
 
@@ -644,7 +675,8 @@ mod tests {
             .render();
             let from_reach =
                 Refusal { outcome, cause: Cause::Reach(why.clone()) }.render();
-            for text in [&from_no_entry, &from_reach] {
+            let from_unread = Refusal { outcome, cause: Cause::UnreadableInput }.render();
+            for text in [&from_no_entry, &from_reach, &from_unread] {
                 match outcome {
                     Outcome::DidNotRun => {
                         proptest::prop_assert!(text.contains("did not run"),

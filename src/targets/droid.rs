@@ -95,10 +95,11 @@ struct ToolInput {
 #[derive(Deserialize)]
 struct DroidHookEnvelope {
     /// Optional so a harness that omits it still works; when present and naming another tool we
-    /// abstain (see parse_input).
+    /// abstain (see parse_envelope).
     #[serde(default)]
     tool_name: Option<String>,
-    tool_input: ToolInput,
+    #[serde(default)]
+    tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
 }
@@ -106,15 +107,17 @@ struct DroidHookEnvelope {
 impl HookFormat for DroidHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let envelope: DroidHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        // Self-filter on the tool: the hook can be delivered for a non-shell call by a
-        // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != "Execute"
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         Ok(HookInput::new(
-            envelope.tool_input.command,
+            tool_input.command,
             HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("FACTORY_PROJECT_DIR") },
             None,
             None,
@@ -152,6 +155,14 @@ impl HookFormat for DroidHookFormat {
             }
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    fn has_ask(&self) -> bool {
+        true
+    }
+
+    fn render_ask(&self, reason: &str) -> HookResponse {
+        super::claude_shaped_ask(reason)
     }
 }
 

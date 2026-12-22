@@ -99,10 +99,11 @@ struct CodexHookEnvelope {
     #[serde(default)]
     hook_event_name: Option<String>,
     /// Optional so a harness that omits it still works; when present and naming another tool we
-    /// abstain (see parse_input).
+    /// abstain (see parse_envelope).
     #[serde(default)]
     tool_name: Option<String>,
-    tool_input: Option<ToolInput>,
+    #[serde(default)]
+    tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
 }
@@ -139,23 +140,27 @@ pub(super) fn is_the_root(root: &str, folder: &str) -> bool {
 }
 
 impl CodexHookFormat {
+    #[cfg(test)]
     fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
+        self.parse_with_root(stdin, root)
+    }
+
+    fn parse_with_root(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
         let envelope: CodexHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         if let Some(event) = &envelope.hook_event_name
             && event != "PreToolUse"
         {
             return Err(ParseError::unknown_event(format!("not a PreToolUse: {event}")));
         }
-        let Some(tool_input) = envelope.tool_input else {
-            return Err(ParseError::unparseable("missing field `tool_input`"));
-        };
-        // Self-filter on the tool: the hook can be delivered for a non-shell call by a
-        // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != "Bash"
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // The envelope's `cwd` is where the command runs (since 0.166), chosen by the model. It
         // is never the root: a folder other than the hook's own is marked declared, so a folder
         // outside the root drops the root to the unknown folder instead of adopting it.
@@ -175,7 +180,7 @@ impl CodexHookFormat {
 
 impl HookFormat for CodexHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        self.parse_in(stdin, hook_process_root())
+        self.parse_with_root(stdin, hook_process_root())
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -231,12 +236,19 @@ struct PermissionRequestToolInput {
 struct PermissionRequestEnvelope {
     hook_event_name: String,
     tool_name: String,
-    tool_input: PermissionRequestToolInput,
-    cwd: String,
+    #[serde(default)]
+    tool_input: Option<Value>,
+    #[serde(default)]
+    cwd: Option<String>,
 }
 
 impl CodexPermissionRequestFormat {
+    #[cfg(test)]
     fn parse_in(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
+        self.parse_with_root(stdin, root)
+    }
+
+    fn parse_with_root(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
         let envelope: PermissionRequestEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         if envelope.hook_event_name != "PermissionRequest" {
             return Err(ParseError::unknown_event(format!("not a PermissionRequest: {}", envelope.hook_event_name)));
@@ -246,32 +258,40 @@ impl CodexPermissionRequestFormat {
         if envelope.tool_name != "Bash" {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {}", envelope.tool_name)));
         }
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: PermissionRequestToolInput =
+            serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let Some(envelope_cwd) = envelope.cwd else {
+            return Err(ParseError::unparseable("missing field `cwd`"));
+        };
         // The workspace root is the folder the hook process runs in, as Claude Code's hook takes
         // its root from the process and never from the command's folder. A root that is the whole
         // filesystem, or one that is not a path at all, would put every write inside it.
         let Some(root) = root else {
             return Err(ParseError::declined("no usable workspace in the hook's working directory"));
         };
-        if !bounds_a_workspace(&envelope.cwd) {
-            return Err(ParseError::declined(format!("no usable workspace in cwd: {}", envelope.cwd)));
+        if !bounds_a_workspace(&envelope_cwd) {
+            return Err(ParseError::declined(format!("no usable workspace in cwd: {envelope_cwd}")));
         }
         // The envelope's `cwd` is where the command runs, chosen by the model, never the root.
         // When it is the hook's own folder the model named no other, and (as before 0.166) the
         // command's folder stays unknown, so writes are judged at the folder level. Any other
         // folder is model-declared: `declared_cwd` marks it so, and one outside the root drops the
         // root to the unknown folder instead of adopting it.
-        let (cwd, cwd_declared) = if is_the_root(&root, &envelope.cwd) {
+        let (cwd, cwd_declared) = if is_the_root(&root, &envelope_cwd) {
             (Some(super::UNKNOWN_WORKDIR.to_string()), false)
         } else {
-            super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), Some(&envelope.cwd))
+            super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), Some(&envelope_cwd))
         };
-        Ok(HookInput::new(envelope.tool_input.command, HookEnvelopeDirs { cwd, cwd_declared, root: Some(root) }, None, None))
+        Ok(HookInput::new(tool_input.command, HookEnvelopeDirs { cwd, cwd_declared, root: Some(root) }, None, None))
     }
 }
 
 impl HookFormat for CodexPermissionRequestFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        self.parse_in(stdin, hook_process_root())
+        self.parse_with_root(stdin, hook_process_root())
     }
 
     fn decision_pointer(&self) -> &'static str {

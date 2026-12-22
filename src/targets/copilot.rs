@@ -85,38 +85,38 @@ struct CopilotHookEnvelope {
     tool_name: Option<String>,
     #[serde(default)]
     #[serde(rename = "toolArgs")]
-    tool_args: Option<String>,
+    tool_args: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct CopilotToolArgs {
-    #[serde(default)]
-    command: Option<String>,
+    command: String,
 }
 
 impl HookFormat for CopilotHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        // Copilot's quirk: toolArgs is a JSON-encoded *string*, not a
-        // nested object. We must parse the outer envelope, then parse
-        // the toolArgs string a second time to recover {command}.
+        // Copilot's quirk: toolArgs is a JSON-encoded *string*, not a nested object.
         let envelope: CopilotHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
 
         // No matcher: every tool arrives here. A named non-bash tool abstains. A missing name is
         // not a tool we recognized, so the envelope is unreadable.
-        let Some(name) = envelope.tool_name.as_deref() else {
-            return Err(ParseError::unparseable("missing toolName"));
-        };
-        if name != "bash" {
-            return Err(ParseError::foreign_tool(format!("not a bash tool: {name}")));
+        match envelope.tool_name.as_deref() {
+            None => return Err(ParseError::unparseable("missing field `toolName`")),
+            Some(name) if name != "bash" => {
+                return Err(ParseError::foreign_tool(format!("not a bash tool: {name:?}")));
+            }
+            Some(_) => {}
         }
 
-        let raw_args = envelope.tool_args.unwrap_or_default();
+        let Some(Value::String(raw_args)) = envelope.tool_args else {
+            return Err(ParseError::unparseable("toolArgs not a JSON string"));
+        };
         let inner: CopilotToolArgs =
             serde_json::from_str(&raw_args).map_err(|e| ParseError::unparseable(format!("toolArgs not a parseable JSON string: {e}")))?;
         Ok(HookInput::new(
-            inner.command.unwrap_or_default(),
+            inner.command,
             HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: None }, // copilot sends cwd but no documented project root
             None,
             None,
@@ -144,6 +144,18 @@ impl HookFormat for CopilotHookFormat {
         } else {
             HookResponse { stdout: String::new(), exit_code: 0 }
         }
+    }
+
+    fn has_ask(&self) -> bool {
+        true
+    }
+
+    fn render_ask(&self, reason: &str) -> HookResponse {
+        let body = json!({
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        });
+        HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
     }
 }
 

@@ -71,10 +71,11 @@ struct ToolInput {
 #[derive(Deserialize)]
 struct ClaudeHookEnvelope {
     /// Present in every real envelope; optional so a harness that omits it still works. When it IS
-    /// present and names a different tool, we abstain — see `parse_input`.
+    /// present and names a different tool, we abstain — see `parse_envelope`.
     #[serde(default)]
     tool_name: Option<String>,
-    tool_input: ToolInput,
+    #[serde(default)]
+    tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
     /// Claude Code's per-session UUID. Used only as the unforgeable anchor for recognizing this
@@ -86,19 +87,19 @@ struct ClaudeHookEnvelope {
 impl HookFormat for ClaudeHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let envelope: ClaudeHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        // Self-filter on the tool, as gemini/copilot/cursor already do. The configured matcher is
-        // `Bash`, so normally only shell calls arrive — but a hand-edited matcher, or grok
-        // auto-loading `~/.claude/settings.json`, can deliver others, and this target is
-        // ALLOW-capable: emitting `permissionDecision: allow` for a `Read`/`Write`/`Edit` call
-        // grants permission on a tool whose semantics were never analysed. Absent tool_name still
-        // passes, so a harness that omits the field is unaffected.
+        // Self-filter on the tool before requiring `tool_input.command`: a real Read/Write/Edit
+        // envelope carries no `command` field, and must stay silent rather than trigger an ask.
         if let Some(name) = &envelope.tool_name
             && name != "Bash"
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         Ok(HookInput::new(
-            envelope.tool_input.command,
+            tool_input.command,
             HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("CLAUDE_PROJECT_DIR") },
             envelope.session_id,
             None,
@@ -136,6 +137,14 @@ impl HookFormat for ClaudeHookFormat {
             }
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    fn has_ask(&self) -> bool {
+        true
+    }
+
+    fn render_ask(&self, reason: &str) -> HookResponse {
+        super::claude_shaped_ask(reason)
     }
 }
 

@@ -1086,6 +1086,8 @@ fn every_target_hook_contract_is_fail_safe() {
         // the unused render_* paths must stay empty (a stray call can't fail open).
         // A SPLIT target (Grok) answers Deny for a boundary and Ask for a not-yet command in some
         // modes, so it needs a valid deny AND a valid ask; the policies it never uses stay empty.
+        // `has_ask` / `has_deny` name a real answer for hook input that could not be read, which a
+        // Defer or Deny policy does not otherwise emit. Those renders must be real too.
         use safe_chains::explain_fix::gate::GateKind;
         use safe_chains::targets::GatedPolicy;
         let modes = [None, Some("default"), Some("auto"), Some("plan"), Some("bypassPermissions"), Some("dontAsk"), Some("zz")];
@@ -1096,14 +1098,16 @@ fn every_target_hook_contract_is_fail_safe() {
             .collect();
         let deny = fmt.render_deny("blocked");
         let ask = fmt.render_ask("confirm");
-        if policies.contains(&GatedPolicy::Deny) {
+        let denies = policies.contains(&GatedPolicy::Deny) || fmt.has_deny();
+        let asks = policies.contains(&GatedPolicy::Ask) || fmt.has_ask();
+        if denies {
             if !deny.stdout.contains("\"deny\"") {
-                failures.push(format!("{name}: Deny policy but render_deny has no deny decision"));
+                failures.push(format!("{name}: deny is a real answer but render_deny has no deny decision"));
             }
         } else if !deny.stdout.trim().is_empty() {
             failures.push(format!("{name}: never Deny but render_deny is non-empty"));
         }
-        if policies.contains(&GatedPolicy::Ask) {
+        if asks {
             // An Ask escalates to a human prompt: `ask` or `force_ask` (agy uses the latter to
             // bypass its Always-Allow cache — see targets/agy.rs).
             if !ask.stdout.contains("\"ask\"") && !ask.stdout.contains("\"force_ask\"") {
@@ -1121,7 +1125,7 @@ fn every_target_hook_contract_is_fail_safe() {
                 }
             }
         } else if !ask.stdout.trim().is_empty() {
-            failures.push(format!("{name}: never Ask but render_ask is non-empty"));
+            failures.push(format!("{name}: no ask but render_ask is non-empty"));
         }
     }
     assert!(failures.is_empty(), "target hook contract violations:\n{}", failures.join("\n"));

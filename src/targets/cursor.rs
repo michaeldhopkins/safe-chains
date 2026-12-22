@@ -67,14 +67,9 @@ impl CursorHookFormat {
 
 #[derive(Deserialize)]
 struct CursorHookEnvelope {
-    command: String,
+    #[serde(default)]
+    command: Option<Value>,
     /// `hook_event_name` — cursor's shell event is `beforeShellExecution`.
-    ///
-    /// cursor names no TOOL, which is why TODO.md listed it as unable to self-filter. It does name
-    /// the EVENT, which serves the same purpose here: cursor has other hook events
-    /// (`beforeReadFile`, `afterFileEdit`, `beforeSubmitPrompt`, `stop`), and an envelope from one
-    /// of those is not a shell command to classify. The field is in the documented payload and in
-    /// this module's own `CURSOR_DOCS_SAMPLE`; it was simply not deserialized.
     #[serde(default)]
     hook_event_name: Option<String>,
     #[serde(default)]
@@ -86,16 +81,18 @@ struct CursorHookEnvelope {
 impl HookFormat for CursorHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let mut envelope: CursorHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        // Self-filter on the EVENT, since cursor's payload names no tool. An absent name still
-        // passes: the hook is configured under a specific event, and refusing an envelope that
-        // omits the field would break any version that does not send it.
         if let Some(event) = envelope.hook_event_name.as_deref()
             && event != Self::SHELL_EVENT
         {
             return Err(ParseError::unknown_event(format!("not a shell event: {event}")));
         }
+        let command = match envelope.command {
+            Some(Value::String(cmd)) => cmd,
+            Some(_) => return Err(ParseError::unparseable("invalid type for `command`, expected a string")),
+            None => return Err(ParseError::unparseable("missing field `command`")),
+        };
         Ok(HookInput::new(
-            envelope.command,
+            command,
             HookEnvelopeDirs {
                 cwd: envelope.cwd,
                 cwd_declared: false,
@@ -138,6 +135,19 @@ impl HookFormat for CursorHookFormat {
     fn render_deny(&self, reason: &str) -> HookResponse {
         let body = json!({
             "permission": "deny",
+            "user_message": reason,
+            "agent_message": reason,
+        });
+        HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    fn has_ask(&self) -> bool {
+        true
+    }
+
+    fn render_ask(&self, reason: &str) -> HookResponse {
+        let body = json!({
+            "permission": "ask",
             "user_message": reason,
             "agent_message": reason,
         });

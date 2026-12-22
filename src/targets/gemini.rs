@@ -79,7 +79,8 @@ struct ToolInput {
 struct GeminiHookEnvelope {
     #[serde(default)]
     tool_name: Option<String>,
-    tool_input: ToolInput,
+    #[serde(default)]
+    tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
 }
@@ -87,20 +88,19 @@ struct GeminiHookEnvelope {
 impl HookFormat for GeminiHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let envelope: GeminiHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        // Gemini's matcher narrows to run_shell_command in config, but
-        // some setups may dispatch all tools through the same hook.
-        // For non-shell tools, return Err so the runtime exits 0
-        // silently — equivalent to "no opinion" — and Gemini falls
-        // back to its own permission rules.
         if let Some(name) = &envelope.tool_name
             && name != "run_shell_command"
             && name != "Shell"
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
-        let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, envelope.tool_input.dir_path.as_deref());
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, tool_input.dir_path.as_deref());
         Ok(HookInput::new(
-            envelope.tool_input.command,
+            tool_input.command,
             HookEnvelopeDirs { cwd, cwd_declared, root: super::env_root("GEMINI_PROJECT_DIR") },
             None,
             None,
@@ -129,6 +129,21 @@ impl HookFormat for GeminiHookFormat {
             // permission system handle it.
             HookResponse { stdout: String::new(), exit_code: 0 }
         }
+    }
+
+    /// Gemini's gated policy defers, and it still has a real `deny`. Unreadable hook bytes use it.
+    /// Text that is not this envelope stays silent: denying that would block every command if the
+    /// envelope changed, and Gemini has no ask to fall back to.
+    fn has_deny(&self) -> bool {
+        true
+    }
+
+    fn render_deny(&self, reason: &str) -> HookResponse {
+        let body = json!({
+            "decision": "deny",
+            "reason": reason,
+        });
+        HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
     }
 }
 

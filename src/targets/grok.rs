@@ -93,13 +93,9 @@ struct GrokToolInput {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GrokHookEnvelope {
-    tool_input: GrokToolInput,
+    #[serde(default)]
+    tool_input: Option<Value>,
     /// `toolName` — grok's shell tool is `run_terminal_command`.
-    ///
-    /// TODO.md listed grok as unable to self-filter, on the reading that its envelope carries no
-    /// tool identifier. It does: the field is in HARNESS-BEHAVIORS.md's recorded payload and in this
-    /// module's own `GROK_DOCS_SAMPLE`. It simply was not deserialized — the identical oversight
-    /// that had antigravity on the same list.
     #[serde(default)]
     tool_name: Option<String>,
     #[serde(default)]
@@ -131,6 +127,10 @@ impl HookFormat for GrokHookFormat {
             Some(name) => return Err(ParseError::unparseable(format!("not a shell tool: {name}"))),
             None => return Err(ParseError::unparseable("the envelope names no tool")),
         }
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `toolInput`"));
+        };
+        let tool_input: GrokToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         // Each directory is placed once, here. Grok's external runtime reads `toolInput.cwd` as
         // text (`..` drops the name before it, even a link) while the kernel follows links first,
         // so a name with a `.` or `..` component or a link anywhere in it would be judged in a
@@ -150,7 +150,7 @@ impl HookFormat for GrokHookFormat {
             .as_str()
             .to_string();
         let reported = Some(reported);
-        let (cwd, cwd_declared) = match envelope.tool_input.cwd.as_deref() {
+        let (cwd, cwd_declared) = match tool_input.cwd.as_deref() {
             None => (reported, false),
             Some(named) => {
                 let plain = super::CanonPath::resolve_plain_dir(named).ok_or_else(|| {
@@ -165,7 +165,7 @@ impl HookFormat for GrokHookFormat {
             .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"))
             .map(|dir| super::CanonPath::resolve_dir(&dir).map_or(dir, |real| real.as_str().to_string()));
         Ok(HookInput::new(
-            envelope.tool_input.command,
+            tool_input.command,
             HookEnvelopeDirs { cwd, cwd_declared, root },
             None,
             envelope.permission_mode.as_ref().and_then(Value::as_str).map(str::to_string),
@@ -243,6 +243,10 @@ impl HookFormat for GrokHookFormat {
     /// The nested `permissionDecision` decides when present, so a grok that reads it asks. A grok
     /// that reads only the top-level `decision` sees a deny, so an older one fails closed. Exit 0,
     /// because exit 2 is a deny whatever the body says.
+    fn has_ask(&self) -> bool {
+        true
+    }
+
     fn render_ask(&self, reason: &str) -> HookResponse {
         let body = json!({
             "decision": "deny",

@@ -18,6 +18,8 @@ mod gated;
 
 use gated::emit_gated_response;
 
+use crate::hook_stdin::{self, HookStdin};
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum HookMode {
     Classify,
@@ -44,16 +46,7 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
         process::exit(1);
     };
     if opts.mode == HookMode::PrintCwd {
-        let buf = crate::hook_fail::read_stdin(None);
-        let format = target.hook_format_for(&buf).unwrap_or(default_format);
-        let accepted = format.parse_dirs_input(&buf).ok().and_then(|input| {
-            targets::hook_dirs(format, &input, opts.root.as_deref())
-                .accepted_cwd()
-                .map(|c| c.as_str().to_string())
-        });
-        let out = serde_json::json!({ "cwd": accepted }).to_string();
-        let _ = io::stdout().write_all(format!("{out}\n").as_bytes());
-        process::exit(0);
+        hook_stdin::print_accepted_cwd(target.as_ref(), default_format, opts.root.as_deref());
     }
     if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
         eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
@@ -62,10 +55,20 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     if target_name == "antigravity" {
         run_antigravity(target.as_ref(), &opts);
     }
-    let buf = crate::hook_fail::read_stdin(Some(default_format));
     // Armed before format selection so a panic inside `hook_format_for` still refuses.
     // The event's own format replaces this when selection returns.
     arm_failure_deny(default_format);
+    let buf = match hook_stdin::read_hook_stdin() {
+        HookStdin::Empty => {
+            let format = target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format);
+            crate::hook_fail::emit_abstain(format, RefusalCause::Unreadable.sentence());
+        }
+        HookStdin::Unreadable => {
+            let format = target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format);
+            crate::hook_fail::emit_refusal(format, RefusalCause::Unreadable);
+        }
+        HookStdin::Text(buf) => buf,
+    };
     #[cfg(any(test, feature = "test-home"))]
     if std::env::var_os("SAFE_CHAINS_TEST_PANIC_FORMAT").is_some() {
         let command = &buf;
@@ -111,7 +114,7 @@ fn panic_if_the_classify_seam_is_set(command: &str) {
 /// mistake) is visible in the message. Without naming it, the user can't tell "I meant to be
 /// elsewhere" from "this command genuinely overreaches".
 pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
-    let buf = crate::hook_fail::read_stdin(Some(format));
+    arm_failure_deny(format);
     let opts = HookOptions {
         log_mode,
         level: None,
@@ -121,7 +124,11 @@ pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: saf
         root: None,
         mode: HookMode::Classify,
     };
-    run_hook_on(format, target_name, &buf, &opts);
+    match hook_stdin::read_hook_stdin() {
+        HookStdin::Empty => crate::hook_fail::emit_abstain(format, RefusalCause::Unreadable.sentence()),
+        HookStdin::Unreadable => crate::hook_fail::emit_refusal(format, RefusalCause::Unreadable),
+        HookStdin::Text(buf) => run_hook_on(format, target_name, &buf, &opts),
+    }
 }
 
 fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &HookOptions) -> ! {

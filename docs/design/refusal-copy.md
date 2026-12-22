@@ -114,6 +114,21 @@ a careful colleague talks.
   question does not arise.
 - Say "safe-chains" in lower case, as the binary is named.
 
+## Rule 7. Hook input that was not read
+
+Pending approval. There is no command name, because the envelope never parsed, so Rule 2 does not
+apply. The sentence still follows the emission.
+
+Ask, where the harness has an ask:
+
+> safe-chains could not read the hook input, so it did not auto-approve this. The normal approval prompt follows.
+
+Deny, where the harness has no ask, or `--deny-unapproved` is set:
+
+> safe-chains could not read the hook input, so the command did not run.
+
+Do not say the command did not run on an ask. Do not say an approval prompt follows on a deny.
+
 Every example below obeys these. They are the deliverable of this spec: implement the copy to match
 them, not to paraphrase them.
 
@@ -265,6 +280,22 @@ safe-chains could not verify this command was safe — you may want to try a dif
 approach.
 ```
 An em dash, a hedge, and an invitation to go looking for a spelling that passes.
+
+### 11. Hook input that was not read
+
+Pending approval. No command name.
+
+Ask:
+
+```
+safe-chains could not read the hook input, so it did not auto-approve this. The normal approval prompt follows.
+```
+
+Deny:
+
+```
+safe-chains could not read the hook input, so the command did not run.
+```
 
 ## Open UX problem this review exposed: two levers, one discoverable
 

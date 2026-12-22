@@ -52,6 +52,33 @@ safe-chains is **allowlist-only**; what it EMITS for a given command depends on 
 So we *do* actively deny on some harnesses (Codex) — the flip from the old "never deny" is
 deliberate and capability-driven; see the design doc + the per-target table below.
 
+### Hook input that cannot be read
+
+One function reads the hook's stdin as bytes and classifies it `Empty`, `Unreadable`, or `Text`.
+Empty input (no bytes, or only ASCII whitespace) stays silent on harnesses other than Grok (where
+empty stdout allows the call, so empty input emits `decision: "deny"` exit 2). An envelope for a
+non-shell tool stays silent except on Grok (which refuses unknown or missing `toolName`). Bytes
+that are not UTF-8, text that does not parse as the harness's envelope, and unknown events exit 2
+with `"safe-chains could not read the hook input"` on stderr (`grok` emits `decision: "deny"` exit
+2; Antigravity emits `force_ask` by default or `deny` under `--deny-unapproved` with
+`"The request could not be read."`).
+
+A lone `\uD800` escape is ASCII text. It is not unreadable bytes. JSON rejects the unpaired
+surrogate, so the whole envelope fails to parse and takes the unparsed-text refusal path.
+
+| Harness | Silence with exit 0 | What safe-chains does on unreadable/unparsed input |
+|---|---|---|
+| Claude | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Qwen | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Droid | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Copilot | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Cursor | Empty stdin | Exit 2 (including unknown event such as `beforeReadFile`), stderr `"safe-chains could not read the hook input"`. |
+| Grok | Never silent on stdin | `decision: "deny"` exit 2 (including empty stdin, foreign tool, missing/wrong `toolInput`). |
+| Codex (`PreToolUse` & `PermissionRequest`) | Empty stdin, foreign tool, or unusable `PermissionRequest` workspace | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Gemini | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
+| Antigravity | Empty stdin or foreign tool | `force_ask` normally, `deny` under `--deny-unapproved`, exit 0, reason `"The request could not be read."`. |
+| opencode | No runtime hook | `hook opencode` exits 1 before stdin is read. |
+
 ### What the hook cannot see, and why it needs re-checking
 
 Every row in this document is about the **shell tool**. safe-chains is a hook on that one tool: it
@@ -548,7 +575,7 @@ Verified: agy 1.6.2 2026-12-22
   - `PreSkillShellCommand` (added v2.1.332): fires for inline `` !`cmd` `` shell commands during skill load, which never fire `PreToolUse`. Block-only (`deny`/exit 2; cannot approve or modify), so safe-chains does not register it.
   - `REPL` (Code Mode, experimental since v2.1.323, interactive terminal only): runs JavaScript that invokes `Bash` (still hitting `PreToolUse` as `Bash`, sometimes wrapped as `cd 'dir' && ...`) and restores `Grep`/`Glob`.
   - `Workflow` (default tool): orchestrates subagents; subagent `Bash` calls still fire `PreToolUse`. `EndConversation` skips `PreToolUse` (no shell or file access). Cowork desktop sessions route shell calls through `mcp__workspace__bash`, not `Bash`.
-- **What safe-chains emits.** `permissionDecision: "allow"` for a safe command; `additionalContext` with no `permissionDecision` for the mixed-chain note; empty stdout exit 0 otherwise. It does not emit `deny`, `ask`, or `defer`.
+- **What safe-chains emits.** `permissionDecision: "allow"` for a safe command; `additionalContext` with no `permissionDecision` for the mixed-chain note; empty stdout exit 0 otherwise; exit 2 on unreadable or unparsed hook input. It does not emit `deny`, `ask`, or `defer`.
 - **Live drive (v2.1.346, 2026-12-18).** Headless `claude -p` in empty scratch directories with `--setting-sources "" --settings <probe>`: (1) `allow` ran `touch probe-allow.txt && echo ALLOW_OK` and created the file; (2) `additionalContext` alone left `touch probe-ctx.txt` denied in `permission_denials` while letting `echo READ_ONLY_OK` run, and Claude repeated the marker verbatim in both runs; (3) `X=1; ls` was denied with empty hook output and ran with `allow`; (4) `defer` ended the turn with `stop_reason: "tool_deferred"` and `deferred_tool_use`; (5) `Monitor` fired the `Bash`-matched hook with `tool_name: "Bash"` and ignored its `allow`; (6) `--permission-mode manual` sent `"permission_mode": "default"`; (7) `CLAUDE_PROJECT_DIR` arrived canonicalized in the hook process environment.
 
 Verified: claude 2.1.346 2026-12-18
@@ -585,7 +612,8 @@ The live drive below is `cursor-agent` v2026.07.16 and was not repeated.
   through v2026.10.08 does not say that `allow` is now honored. The ignored-allow report is forum thread 144244.
 - **What safe-chains emits.** `permission: "deny"` with `user_message` and
   `agent_message`, exit 0, for a gated command. `permission: "allow"` for a safe
-  command. It does not emit `ask`. While the v2026.07.16 result holds, the deny
+  command. Unreadable or unparsed hook input exits 2 (`safe-chains could not read
+  the hook input`); a parsed gated command does not emit `ask`. While the v2026.07.16 result holds, the deny
   is the protective lever and the allow is inert. A gated command is a hard block;
   the escape is a safe-chains grant, not Cursor's prompt.
 
@@ -619,7 +647,7 @@ The `droid` CLI is not installed. CLI v0.245.0 (2026-10-20) is the latest entry 
   and does not block. `additionalContext` is documented for `PostToolUse`,
   `UserPromptSubmit`, and `SessionStart`. It is not listed on `PreToolUse`.
 - **What safe-chains emits.** The Claude-shaped allow envelope for a safe command,
-  an empty body otherwise, and `additionalContext` on `PreToolUse` for the
+  an empty body otherwise, exit 2 on unreadable or unparsed hook input, and `additionalContext` on `PreToolUse` for the
   mixed-chain note. It does not emit `deny` or `ask`.
 
 Verified: droid 0.245.0 2026-10-21
@@ -684,9 +712,10 @@ matching npm package. The live drive below is v1.0.71. Current contract:
   exit, including exit 2, denies the call even when stdout says `allow`. A timeout
   fails open and the call continues through the normal permission flow. HTTP
   `preToolUse` hooks fail open. safe-chains exits 2 on a payload it cannot parse,
-  which is this deny.
+  which is this deny. Empty input stays silent.
 - **What safe-chains emits.** `allow` plus `permissionDecisionReason` for a safe
-  command, and an empty body for a gated command. It does not emit `ask`.
+  command, an empty body for a gated command, and exit 2 on unreadable or unparsed
+  hook input. It does not emit `ask`.
   `additionalContext` is a `postToolUse`, `sessionStart`, and `subagentStart` field,
   not a `preToolUse` field.
 - **Live drive (v1.0.71, 2026-07).** Per-repo `.github/hooks/*.json` fired on bash
@@ -728,7 +757,8 @@ the English source. Not driven live.
   stdout and passes stderr to the model as the block reason. Any other non-zero
   exit continues.
 - **What safe-chains emits.** A Claude-shaped `permissionDecision: "allow"` for
-  a safe command, an empty body otherwise, and `additionalContext` with no
+  a safe command, an empty body otherwise, exit 2 on unreadable or unparsed hook
+  input, and `additionalContext` with no
   decision for the mixed-chain note. The installed matcher is
   `^run_shell_command$`, with a `timeout` of `60`. Earlier releases installed
   `^Bash$`, which never fired: a matcher that starts with `^` is only a regular

@@ -12,6 +12,7 @@ mod config_cli;
 mod folder_cli;
 mod hook_cli;
 mod hook_fail;
+mod hook_stdin;
 mod mcp_cli;
 mod suggest_cli;
 

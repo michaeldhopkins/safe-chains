@@ -89,10 +89,11 @@ struct ToolInput {
 #[derive(Deserialize)]
 struct QwenHookEnvelope {
     /// Optional so a harness that omits it still works; when present and naming another tool we
-    /// abstain (see parse_input).
+    /// abstain (see parse_envelope).
     #[serde(default)]
     tool_name: Option<String>,
-    tool_input: ToolInput,
+    #[serde(default)]
+    tool_input: Option<Value>,
     #[serde(default)]
     cwd: Option<String>,
 }
@@ -100,17 +101,19 @@ struct QwenHookEnvelope {
 impl HookFormat for QwenHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let envelope: QwenHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        // Self-filter on the tool: the hook can be delivered for a non-shell call by a
-        // hand-edited matcher, and deciding on one grants or vetoes a tool never analysed.
         if let Some(name) = &envelope.tool_name
             && name != QwenHookFormat::SHELL_TOOL
             && name != "Bash"
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
-        let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, envelope.tool_input.directory.as_deref());
+        let Some(raw_input) = envelope.tool_input else {
+            return Err(ParseError::unparseable("missing field `tool_input`"));
+        };
+        let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, tool_input.directory.as_deref());
         Ok(HookInput::new(
-            envelope.tool_input.command,
+            tool_input.command,
             HookEnvelopeDirs { cwd, cwd_declared, root: super::env_root("QWEN_PROJECT_DIR") },
             None,
             None,
@@ -148,6 +151,14 @@ impl HookFormat for QwenHookFormat {
             }
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    fn has_ask(&self) -> bool {
+        true
+    }
+
+    fn render_ask(&self, reason: &str) -> HookResponse {
+        super::claude_shaped_ask(reason)
     }
 }
 

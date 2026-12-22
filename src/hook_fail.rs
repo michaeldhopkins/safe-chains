@@ -2,7 +2,7 @@
 //! `HookFormat::render_failure` builds the body. This writes it when the process panics.
 //! The panic payload can carry the command, so it is never written.
 
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::process;
 use std::sync::Mutex;
 
@@ -36,20 +36,6 @@ fn exit_with_the_failure_deny(info: &std::panic::PanicHookInfo<'_>) {
         process::exit(code);
     }
     process::exit(2);
-}
-
-/// Stdin as text. Bytes that are not UTF-8 cannot be an envelope. With a format, that is the
-/// shared unreadable refusal. Print-cwd has no format and exits quietly.
-pub(crate) fn read_stdin(format: Option<&dyn HookFormat>) -> String {
-    let mut bytes = Vec::new();
-    let read = io::stdin().read_to_end(&mut bytes);
-    match (read, String::from_utf8(bytes)) {
-        (Ok(_), Ok(text)) => text,
-        (_, _) => match format {
-            Some(format) => emit_refusal(format, RefusalCause::Unreadable),
-            None => process::exit(0),
-        },
-    }
 }
 
 pub(crate) fn emit_abstain(format: &dyn HookFormat, reason: &str) -> ! {
