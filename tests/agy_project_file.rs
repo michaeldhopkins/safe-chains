@@ -1110,13 +1110,27 @@ fn a_root_that_climbs_out_through_a_link_is_not_the_folder_it_spells() {
     fs::create_dir_all(&project).expect("project");
     fs::create_dir_all(world.home.join("foo")).expect("folder in home");
     std::os::unix::fs::symlink(world.home.join("foo"), project.join("to-foo")).expect("link");
-    let root = format!("{}/to-foo/..", project.to_str().expect("utf8"));
+    fs::create_dir_all(world.home.join("projects/other/sub")).expect("another project");
+    std::os::unix::fs::symlink(world.home.join("projects/other/sub"), project.join("to-other")).expect("link");
+    let spelled = project.to_str().expect("utf8");
     let mut failed = Vec::new();
-    for command in ["touch x", "bash x.sh", "cargo build"] {
-        let payload = workspace_payload(command, project.to_str().expect("utf8"), Some(&root));
-        let (got, _) = decision_reason(&world.outside, &world.home, &payload);
-        if got != "force_ask" {
-            failed.push(format!("`{command}`: {got}"));
+    for link in ["to-foo", "to-other"] {
+        let root = format!("{spelled}/{link}/..");
+        for command in ["touch x", "bash x.sh", "cargo build"] {
+            let mut without_cwd: serde_json::Value =
+                serde_json::from_str(&workspace_payload(command, spelled, Some(&root))).expect("payload");
+            without_cwd.as_object_mut().expect("object").remove("cwd");
+            let payloads = [
+                ("cwd in the project", workspace_payload(command, spelled, Some(&root))),
+                ("cwd as spelled", workspace_payload(command, &root, Some(&root))),
+                ("no cwd", without_cwd.to_string()),
+            ];
+            for (shape, payload) in payloads {
+                let (got, _) = decision_reason(&world.outside, &world.home, &payload);
+                if got != "force_ask" {
+                    failed.push(format!("{link}, {shape}, `{command}`: {got}"));
+                }
+            }
         }
     }
     assert!(failed.is_empty(), "the root was read as the folder it spells:\n{}", failed.join("\n"));
