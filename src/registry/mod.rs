@@ -2,7 +2,7 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 pub mod folder_config;
-pub use custom::fuzz_load_config;
+pub use custom::{fuzz_load_config, install_project_search};
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
 pub(crate) use cwd_writes::declared_writers;
@@ -25,7 +25,6 @@ use crate::parse::Token;
 use crate::verdict::Verdict;
 
 pub use build::{build_registry, load_toml};
-pub use custom::install_project_search;
 pub(crate) use custom::user_config_level;
 pub use route::dispatch_spec;
 pub use types::{CommandSpec, OwnedPolicy};

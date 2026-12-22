@@ -7,6 +7,9 @@
 //! The command runs inside the workspace. A write outside it is refused on its own, which would
 //! hide whether the project file was found.
 
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
 #[path = "support/hooks.rs"]
 mod hooks;
 
