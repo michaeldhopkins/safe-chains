@@ -16,6 +16,7 @@ mod hooks;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use safe_chains::targets::agy::{EnvelopeField, EnvelopeJudgment, FieldChecks, UNREADABLE_REASON, judge_envelope, judge_envelope_checking};
 use sha2::{Digest, Sha256};
 
 const CONVERSATION: &str = "ec33ebf9-0cba-4100-8142-c61503f6c587";
@@ -230,31 +231,20 @@ fn a_missing_relative_or_unreadable_root_finds_no_project_file() {
 }
 
 #[test]
-fn a_wrong_typed_optional_field_still_judges_the_command() {
+fn an_omitted_optional_field_still_judges_the_command() {
     let world = world();
     let project = world.project.to_str().unwrap();
     let paths = [project];
     for field in OPTIONAL_FIELDS {
-        let tempting = if field == "conversationId" { CONVERSATION } else { project };
         let absent_ok = decide(&world.project, &world.home, &with_field("ls", project, &paths, field, None));
         let absent_no = decide(&world.project, &world.home, &with_field("frobnicate --wizz", project, &paths, field, None));
         assert_eq!(absent_ok, "auto_approve", "omitted {field} did not approve ls");
         assert_eq!(absent_no, "force_ask", "omitted {field} did not ask on an unknown command");
-        for value in wrong_types(tempting) {
-            let ok = decide(&world.project, &world.home, &with_field("ls", project, &paths, field, Some(&value)));
-            let no = decide(&world.project, &world.home, &with_field("frobnicate --wizz", project, &paths, field, Some(&value)));
-            let denied = judged(
-                &world.project,
-                &world.home,
-                &["hook", "antigravity", "--deny-unapproved"],
-                &with_field("frobnicate --wizz", project, &paths, field, Some(&value)),
-            );
-            assert_eq!(ok, absent_ok, "{field} = {value} changed the approved command");
-            assert_eq!(no, "force_ask", "{field} = {value} did not ask");
-            assert_eq!(no, absent_no, "{field} = {value} differed from an omitted field");
-            assert_eq!(denied, "deny", "{field} = {value} did not deny under --deny-unapproved");
-        }
     }
+    let mut env = command_payload("ls", project, &paths);
+    env["conversationId"] = serde_json::json!("scratchpad");
+    let decision = decide(&world.project, &world.home, &env.to_string());
+    assert_eq!(decision, "auto_approve", "a string that is not a uuid still leaves ls approved");
 }
 
 #[test]
@@ -309,4 +299,539 @@ fn a_pinned_file_in_a_parent_of_the_workspace_root_is_found_and_later_paths_are_
 
     let ignored = decide(&world.outside, &world.home, &envelope(Some(&[elsewhere, project]), elsewhere, None));
     assert_eq!(ignored, "force_ask", "workspacePaths[1] was searched");
+}
+
+/// One field the hook reads, and the JSON values that are the wrong type for it.
+#[derive(Clone, Copy, Debug)]
+enum Place {
+    ToolCall,
+    Name,
+    Args,
+    CommandLine,
+    ArgCwd,
+    Cwd,
+    WorkspacePaths,
+    ConversationId,
+}
+
+struct Probe {
+    field: EnvelopeField,
+    /// Command left when this field's check is removed. Empty when that check owns the shell line.
+    kept: String,
+    label: String,
+    payload: String,
+}
+
+fn string_wrongs() -> Vec<serde_json::Value> {
+    vec![
+        json_number(),
+        serde_json::json!(true),
+        serde_json::json!(null),
+        serde_json::json!({"v": true}),
+        serde_json::json!([1]),
+        serde_json::json!(["/w", 1]),
+    ]
+}
+
+fn object_wrongs() -> Vec<serde_json::Value> {
+    vec![
+        json_number(),
+        serde_json::json!(true),
+        serde_json::json!(null),
+        serde_json::json!("/w"),
+        serde_json::json!([1]),
+        serde_json::json!(["/w", 1]),
+    ]
+}
+
+fn path_wrongs() -> Vec<serde_json::Value> {
+    vec![
+        json_number(),
+        serde_json::json!(true),
+        serde_json::json!(null),
+        serde_json::json!({"v": true}),
+        serde_json::json!("/w"),
+        serde_json::json!([1]),
+        serde_json::json!(["/w", 1]),
+    ]
+}
+
+fn json_number() -> serde_json::Value {
+    serde_json::json!(1)
+}
+
+fn field_of(place: Place) -> EnvelopeField {
+    match place {
+        Place::ToolCall => EnvelopeField::ToolCall,
+        Place::Name => EnvelopeField::Name,
+        Place::Args => EnvelopeField::Args,
+        Place::CommandLine => EnvelopeField::CommandLine,
+        Place::ArgCwd => EnvelopeField::ArgCwd,
+        Place::Cwd => EnvelopeField::Cwd,
+        Place::WorkspacePaths => EnvelopeField::WorkspacePaths,
+        Place::ConversationId => EnvelopeField::ConversationId,
+    }
+}
+
+fn plant(env: &mut serde_json::Value, place: Place, value: &serde_json::Value) {
+    match place {
+        Place::ToolCall => env["toolCall"] = value.clone(),
+        Place::Name => env["toolCall"]["name"] = value.clone(),
+        Place::Args => env["toolCall"]["args"] = value.clone(),
+        Place::CommandLine => env["toolCall"]["args"]["CommandLine"] = value.clone(),
+        Place::ArgCwd => env["toolCall"]["args"]["Cwd"] = value.clone(),
+        Place::Cwd => env["cwd"] = value.clone(),
+        Place::WorkspacePaths => env["workspacePaths"] = value.clone(),
+        Place::ConversationId => env["conversationId"] = value.clone(),
+    }
+}
+
+fn shell_env(command: &str, cwd: &str, project: &str) -> serde_json::Value {
+    serde_json::json!({
+        "conversationId": CONVERSATION,
+        "cwd": cwd,
+        "workspacePaths": [project],
+        "toolCall": { "name": "run_command", "args": { "CommandLine": command } }
+    })
+}
+
+fn push_place(rows: &mut Vec<Probe>, project: &str, outside: &str, place: Place, values: &[serde_json::Value]) {
+    let commands = [("ls", project), ("frobnicate --wizz", project), ("touch sub/x", outside)];
+    for (command, cwd) in commands {
+        for value in values {
+            let mut env = shell_env(command, cwd, project);
+            plant(&mut env, place, value);
+            let kept = match place {
+                Place::ToolCall | Place::Args | Place::CommandLine => String::new(),
+                _ => command.to_string(),
+            };
+            rows.push(Probe { field: field_of(place), kept, label: format!("{place:?} {value} :: {command}"), payload: env.to_string() });
+        }
+    }
+}
+
+fn malformed_rows(project: &str, outside: &str) -> Vec<Probe> {
+    let mut rows = Vec::new();
+    push_place(&mut rows, project, outside, Place::Name, &string_wrongs());
+    push_place(&mut rows, project, outside, Place::CommandLine, &string_wrongs());
+    push_place(&mut rows, project, outside, Place::ArgCwd, &string_wrongs());
+    push_place(&mut rows, project, outside, Place::Cwd, &string_wrongs());
+    push_place(&mut rows, project, outside, Place::ConversationId, &string_wrongs());
+    push_place(&mut rows, project, outside, Place::ToolCall, &object_wrongs());
+    push_place(&mut rows, project, outside, Place::Args, &object_wrongs());
+    push_place(&mut rows, project, outside, Place::WorkspacePaths, &path_wrongs());
+    rows
+}
+
+fn expect_unreadable(dir: &Path, home: &Path, deny: bool, label: &str, payload: &str) {
+    let args: &[&str] = if deny { &["hook", "antigravity", "--deny-unapproved"] } else { &["hook", "antigravity"] };
+    let (stdout, stderr, code) = hooks::run_hook_in(args, payload, Some(dir), Some(home));
+    assert_eq!(code, 0, "{label} stderr: {stderr}\nstdout: {stdout}");
+    let value: serde_json::Value =
+        serde_json::from_str(stdout.trim()).unwrap_or_else(|err| panic!("{label} stdout is not JSON ({err}): {stdout}\nstderr: {stderr}"));
+    let decision = value.get("decision").and_then(|item| item.as_str()).unwrap_or("");
+    let reason = value.get("reason").and_then(|item| item.as_str()).unwrap_or("");
+    let expect = if deny { "deny" } else { "force_ask" };
+    assert_eq!(decision, expect, "{label}: {stdout}");
+    assert_eq!(reason, UNREADABLE_REASON, "{label}: {stdout}");
+    assert_ne!(decision, "auto_approve", "{label}");
+}
+
+/// A JSON `null` is a present value of the wrong type, not an omitted key. Treating it as absent
+/// is how a dropped `workspacePaths` made the declared cwd the project root, and how a dropped
+/// `args.Cwd` made the hook say nothing. Null is one of the wrong types below.
+///
+/// 49 field/type pairs, 3 commands, and both modes: 294 runs of the built binary. The reason is
+/// part of the assertion, so an unknown command that still asks for a different reason fails.
+#[test]
+fn every_wrong_typed_field_is_unreadable_for_every_command_and_mode() {
+    let world = world();
+    let project = world.project.to_str().expect("utf8");
+    let outside = world.outside.to_str().expect("utf8");
+    let rows = malformed_rows(project, outside);
+    assert_eq!(rows.len(), 49 * 3, "one row per field, wrong JSON type, and command");
+    for row in &rows {
+        expect_unreadable(&world.project, &world.home, false, &row.label, &row.payload);
+        expect_unreadable(&world.project, &world.home, true, &row.label, &row.payload);
+    }
+}
+
+fn assert_check_is_load_bearing(field: EnvelopeField, raw: &str, command_left: &str) {
+    assert!(matches!(judge_envelope(raw), EnvelopeJudgment::Unreadable), "{field:?} {raw}");
+    match judge_envelope_checking(raw, FieldChecks::ALL.without(field)) {
+        EnvelopeJudgment::Ready(ready) => assert_eq!(ready.command, command_left, "{field:?}"),
+        other => panic!("{field:?} weakened to {other:?}"),
+    }
+}
+
+/// Each `1` row of the table is unreadable only while its own check is on. Removing that check
+/// leaves a ready envelope, so the table's reason assertion would fail.
+#[test]
+fn the_table_fails_when_one_field_check_is_removed() {
+    let rows = malformed_rows("/w", "/outside");
+    let places = [
+        Place::ToolCall,
+        Place::Name,
+        Place::Args,
+        Place::CommandLine,
+        Place::ArgCwd,
+        Place::Cwd,
+        Place::WorkspacePaths,
+        Place::ConversationId,
+    ];
+    for place in places {
+        let label = format!("{place:?} 1 :: ls");
+        let row = rows.iter().find(|row| row.label == label).unwrap_or_else(|| panic!("table missing {label}"));
+        assert_check_is_load_bearing(row.field, &row.payload, &row.kept);
+    }
+    assert_missing_keys_stay_with_their_check();
+}
+
+fn assert_missing_keys_stay_with_their_check() {
+    let mut missing_call = shell_env("ls", "/w", "/w");
+    missing_call.as_object_mut().expect("object").remove("toolCall");
+    assert_check_is_load_bearing(EnvelopeField::ToolCall, &missing_call.to_string(), "");
+
+    let mut missing_name = shell_env("ls", "/w", "/w");
+    missing_name["toolCall"].as_object_mut().expect("call").remove("name");
+    assert_check_is_load_bearing(EnvelopeField::Name, &missing_name.to_string(), "ls");
+
+    let mut missing_line = shell_env("ls", "/w", "/w");
+    missing_line["toolCall"]["args"].as_object_mut().expect("args").remove("CommandLine");
+    assert_check_is_load_bearing(EnvelopeField::CommandLine, &missing_line.to_string(), "");
+
+    let mut missing_args = shell_env("ls", "/w", "/w");
+    missing_args["toolCall"].as_object_mut().expect("call").remove("args");
+    let raw = missing_args.to_string();
+    assert_check_is_load_bearing(EnvelopeField::CommandLine, &raw, "");
+    let weakened = judge_envelope_checking(&raw, FieldChecks::ALL.without(EnvelopeField::Args));
+    assert!(matches!(weakened, EnvelopeJudgment::Unreadable), "absent args stays unreadable without the args check: {weakened:?}");
+}
+
+fn slot_payload(world: &World, slot: usize, value: &serde_json::Value) -> String {
+    let places = [
+        Place::ToolCall,
+        Place::Name,
+        Place::Args,
+        Place::CommandLine,
+        Place::ArgCwd,
+        Place::Cwd,
+        Place::WorkspacePaths,
+        Place::ConversationId,
+    ];
+    let project = world.project.to_str().expect("utf8");
+    let mut env = shell_env("ls", project, project);
+    plant(&mut env, places[slot], value);
+    env.to_string()
+}
+
+fn assert_output_follows_the_judgment(world: &World, payload: &str, deny: bool) {
+    let args: &[&str] = if deny { &["hook", "antigravity", "--deny-unapproved"] } else { &["hook", "antigravity"] };
+    let (stdout, stderr, code) = hooks::run_hook_in(args, payload, Some(&world.project), Some(&world.home));
+    assert_eq!(code, 0, "stderr: {stderr}\nstdout: {stdout}\npayload: {payload}");
+    let judgment = judge_envelope(payload);
+    let trimmed = stdout.trim();
+    let parsed: Option<serde_json::Value> = serde_json::from_str(trimmed).ok();
+    let decision = parsed.as_ref().and_then(|value| value.get("decision")).and_then(|item| item.as_str());
+    if decision == Some("auto_approve") {
+        match &judgment {
+            EnvelopeJudgment::Ready(ready) => assert!(!ready.command.trim().is_empty(), "{payload}"),
+            other => panic!("approved an envelope that is not well typed: {other:?} {payload}"),
+        }
+    }
+    if matches!(judgment, EnvelopeJudgment::Silent) {
+        assert!(trimmed.is_empty(), "silent emitted {stdout}");
+    }
+    if trimmed.is_empty() {
+        let allowed = match &judgment {
+            EnvelopeJudgment::Silent => true,
+            EnvelopeJudgment::Ready(ready) => ready.command.trim().is_empty(),
+            EnvelopeJudgment::Unreadable => false,
+        };
+        assert!(allowed, "empty stdout for {judgment:?} payload {payload}");
+    }
+    if matches!(judgment, EnvelopeJudgment::Unreadable) {
+        let expect = if deny { "deny" } else { "force_ask" };
+        assert_eq!(decision, Some(expect), "{stdout} {payload}");
+        let reason = parsed.as_ref().and_then(|value| value.get("reason")).and_then(|item| item.as_str());
+        assert_eq!(reason, Some(UNREADABLE_REASON), "{stdout}");
+    }
+}
+
+#[test]
+fn every_json_shape_in_one_field_follows_the_judgment() {
+    let world = world();
+    let shapes = [
+        serde_json::json!(1),
+        serde_json::json!(true),
+        serde_json::json!(null),
+        serde_json::json!({"v": true}),
+        serde_json::json!([1]),
+        serde_json::json!(["/w", 1]),
+        serde_json::json!("ls"),
+    ];
+    for slot in 0..8 {
+        for shape in &shapes {
+            let payload = slot_payload(&world, slot, shape);
+            assert_output_follows_the_judgment(&world, &payload, false);
+            assert_output_follows_the_judgment(&world, &payload, true);
+        }
+    }
+}
+
+fn random_json() -> impl proptest::strategy::Strategy<Value = serde_json::Value> {
+    use proptest::prelude::{Just, Strategy};
+    proptest::prop_oneof![
+        Just(serde_json::json!(null)),
+        Just(serde_json::json!(true)),
+        Just(serde_json::json!(1)),
+        Just(serde_json::json!("ls")),
+        Just(serde_json::json!("")),
+        Just(serde_json::json!("   ")),
+        Just(serde_json::json!("edit_file")),
+        Just(serde_json::json!([1])),
+        Just(serde_json::json!(["/w", 1])),
+        Just(serde_json::json!({"v": 1})),
+        proptest::string::string_regex("[A-Za-z0-9./_-]{0,12}")
+            .expect("regex")
+            .prop_map(|text| serde_json::json!(text)),
+    ]
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(16))]
+    #[test]
+    fn a_random_value_in_one_field_never_auto_approves_an_unreadable_envelope(value in random_json(), slot in 0usize..8) {
+        let world = world();
+        let payload = slot_payload(&world, slot, &value);
+        assert_output_follows_the_judgment(&world, &payload, false);
+        assert_output_follows_the_judgment(&world, &payload, true);
+    }
+}
+
+/// Release 0.246.2 writes nothing and exits 0: the empty string is not JSON, and a parse failure
+/// says nothing. Whitespace-only input is the same.
+#[test]
+fn empty_input_stays_silent_on_the_binary() {
+    let world = world();
+    for input in ["", " ", "\n", "\t\n "] {
+        for deny in [false, true] {
+            let args: &[&str] = if deny { &["hook", "antigravity", "--deny-unapproved"] } else { &["hook", "antigravity"] };
+            let (stdout, stderr, code) = hooks::run_hook_in(args, input, Some(&world.project), Some(&world.home));
+            assert_eq!(code, 0, "{input:?} stderr: {stderr}");
+            assert!(stdout.is_empty(), "{input:?} emitted {stdout:?}");
+        }
+    }
+}
+
+#[test]
+fn non_empty_garbage_asks_or_denies() {
+    let world = world();
+    for input in ["{", "null", "[]", "\"ls\""] {
+        expect_unreadable(&world.project, &world.home, false, input, input);
+        expect_unreadable(&world.project, &world.home, true, input, input);
+    }
+}
+
+fn quoted_path(path: &str) -> String {
+    serde_json::to_string(path).expect("path")
+}
+
+fn duplicate_command_lines(project: &str, first: &str, second: &str) -> String {
+    let path = quoted_path(project);
+    format!(
+        r#"{{"conversationId":"{CONVERSATION}","cwd":{path},"workspacePaths":[{path}],"toolCall":{{"name":"run_command","args":{{"CommandLine":"{first}","CommandLine":"{second}"}}}}}}"#
+    )
+}
+
+fn duplicate_roots(project: &str, first: &str, second: &str) -> String {
+    let path = quoted_path(project);
+    format!(
+        r#"{{"conversationId":"{CONVERSATION}","cwd":{path},"workspacePaths":{first},"workspacePaths":{second},"toolCall":{{"name":"run_command","args":{{"CommandLine":"ls"}}}}}}"#
+    )
+}
+
+fn duplicate_ids(project: &str, first: &str, second: &str) -> String {
+    let path = quoted_path(project);
+    let script = serde_json::to_string(&format!("bash /tmp/{CONVERSATION}/x.sh")).expect("script");
+    format!(
+        r#"{{"conversationId":{first},"conversationId":{second},"cwd":{path},"workspacePaths":[{path}],"toolCall":{{"name":"run_command","args":{{"CommandLine":{script}}}}}}}"#
+    )
+}
+
+fn duplicate_calls(project: &str, first: &str, second: &str) -> String {
+    let path = quoted_path(project);
+    format!(
+        r#"{{"cwd":{path},"workspacePaths":[{path}],"toolCall":{{"name":"{first}","args":{{"CommandLine":"ls"}}}},"toolCall":{{"name":"{second}","args":{{"CommandLine":"ls"}}}}}}"#
+    )
+}
+
+fn duplicate_model_name(project: &str) -> String {
+    let path = quoted_path(project);
+    format!(
+        r#"{{"modelName":"a","modelName":"b","conversationId":"{CONVERSATION}","cwd":{path},"workspacePaths":[{path}],"toolCall":{{"name":"run_command","args":{{"CommandLine":"ls"}}}}}}"#
+    )
+}
+
+/// serde_json keeps the last copy of a repeated key. A key this hook reads is malformed on the
+/// second copy, so neither copy can approve the command.
+#[test]
+fn a_repeated_key_cannot_approve_from_either_copy() {
+    let world = world();
+    let project = world.project.to_str().expect("utf8");
+    let collapsed: serde_json::Value = serde_json::from_str(r#"{"CommandLine":"frobnicate --wizz","CommandLine":"ls"}"#).expect("json");
+    assert_eq!(collapsed["CommandLine"], "ls", "serde_json keeps the last copy");
+    for payload in
+        [duplicate_command_lines(project, "ls", "frobnicate --wizz"), duplicate_command_lines(project, "frobnicate --wizz", "ls")]
+    {
+        expect_unreadable(&world.project, &world.home, false, "command", &payload);
+        expect_unreadable(&world.project, &world.home, true, "command", &payload);
+    }
+    let list = serde_json::json!([project]).to_string();
+    for payload in [duplicate_roots(project, &list, "1"), duplicate_roots(project, "1", &list)] {
+        expect_unreadable(&world.project, &world.home, false, "roots", &payload);
+        expect_unreadable(&world.project, &world.home, true, "roots", &payload);
+    }
+    let id = serde_json::to_string(CONVERSATION).expect("id");
+    for payload in [duplicate_ids(project, &id, "1"), duplicate_ids(project, "1", &id)] {
+        expect_unreadable(&world.project, &world.home, false, "id", &payload);
+        expect_unreadable(&world.project, &world.home, true, "id", &payload);
+    }
+    for payload in [duplicate_calls(project, "edit_file", "run_command"), duplicate_calls(project, "run_command", "edit_file")] {
+        expect_unreadable(&world.project, &world.home, false, "toolCall", &payload);
+    }
+    let approved = decide(&world.project, &world.home, &duplicate_model_name(project));
+    assert_eq!(approved, "auto_approve", "an unread duplicate key made ls unreadable");
+}
+
+struct ReleaseCase {
+    label: &'static str,
+    payload: String,
+    dir: PathBuf,
+    same: bool,
+}
+
+fn release_case(label: &'static str, payload: serde_json::Value, dir: &Path, same: bool) -> ReleaseCase {
+    ReleaseCase { label, payload: payload.to_string(), dir: dir.to_path_buf(), same }
+}
+
+fn release_cases(world: &World, project: &str, outside: &str) -> Vec<ReleaseCase> {
+    let paths = [project];
+    let ls = command_payload("ls", project, &paths);
+    let mut missing_cwd = ls.clone();
+    missing_cwd.as_object_mut().expect("object").remove("cwd");
+    let mut missing_root = ls.clone();
+    missing_root.as_object_mut().expect("object").remove("workspacePaths");
+    let mut missing_id = ls.clone();
+    missing_id.as_object_mut().expect("object").remove("conversationId");
+    let mut short_id = ls.clone();
+    short_id["conversationId"] = serde_json::json!("scratchpad");
+    let mut short_script = command_payload("bash /tmp/scratchpad/x.sh", project, &paths);
+    short_script["conversationId"] = serde_json::json!("scratchpad");
+    let uuid_script = command_payload(&format!("bash /tmp/{CONVERSATION}/x.sh"), project, &paths);
+    let mut overridden = command_payload("touch sub/x", project, &paths);
+    overridden["toolCall"]["args"]["Cwd"] = serde_json::json!(outside);
+    let mut foreign = command_payload("ls", project, &paths);
+    foreign["toolCall"]["name"] = serde_json::json!("edit_file");
+    vec![
+        release_case("ls in the workspace", ls, &world.project, true),
+        release_case("unknown command", command_payload("frobnicate --wizz", project, &paths), &world.project, true),
+        release_case("touch outside the workspace", command_payload("touch sub/x", outside, &paths), &world.outside, true),
+        release_case("rm inside the workspace", command_payload("rm -rf sub", project, &paths), &world.project, true),
+        release_case("missing cwd", missing_cwd, &world.project, true),
+        release_case("missing workspacePaths", missing_root, &world.project, true),
+        release_case("missing conversationId", missing_id, &world.project, true),
+        release_case("non-uuid id with ls", short_id, &world.project, true),
+        release_case("non-uuid id with its temp script", short_script, &world.project, true),
+        release_case("uuid scratchpad script", uuid_script, &world.project, false),
+        release_case("args.Cwd outside", overridden, &world.project, true),
+        release_case("foreign tool", foreign, &world.project, true),
+        release_case("blank command", command_payload("", project, &paths), &world.project, true),
+        release_case("pinned project file", command_payload("attest", project, &paths), &world.outside, false),
+    ]
+}
+
+fn installed_release() -> PathBuf {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join("safe-chains");
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+    panic!("installed safe-chains is not on PATH");
+}
+
+fn spawn_hook(bin: &str, payload: &str, dir: &Path, home: &Path) -> (String, String, i32) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(bin)
+        .args(["hook", "antigravity"])
+        .current_dir(dir)
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|err| panic!("spawn {bin}: {err}"));
+    match child.stdin.as_mut().expect("stdin").write_all(payload.as_bytes()) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => {}
+        Err(err) => panic!("write stdin: {err}"),
+    }
+    let out = child.wait_with_output().expect("wait");
+    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code().unwrap_or(-1))
+}
+
+fn decision_text(stdout: &str) -> String {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    serde_json::from_str::<serde_json::Value>(trimmed)
+        .ok()
+        .and_then(|value| value.get("decision").and_then(|item| item.as_str()).map(str::to_string))
+        .unwrap_or_else(|| trimmed.to_string())
+}
+
+#[test]
+fn well_typed_envelopes_match_the_installed_release_except_session_and_project_file() {
+    let release = installed_release();
+    let version = std::process::Command::new(&release).arg("--version").output().expect("version");
+    let version_text = String::from_utf8_lossy(&version.stdout);
+    assert!(version_text.contains("0.246.2"), "installed safe-chains is {version_text} {}", String::from_utf8_lossy(&version.stderr));
+    let world = world();
+    write_project(&world.project, PROJECT);
+    pin(&world.home, &world.project, PROJECT);
+    let project = world.project.to_str().expect("utf8");
+    let outside = world.outside.to_str().expect("utf8");
+    let ours = hooks::binary();
+    let release_bin = release.to_str().expect("utf8");
+    let mut notes = vec![format!("installed: {}", version_text.trim())];
+    let mut failures = Vec::new();
+    for case in release_cases(&world, project, outside) {
+        record_release_case(&case, ours, release_bin, &world.home, &mut notes, &mut failures);
+    }
+    std::fs::create_dir_all(".scratch").expect("scratch");
+    std::fs::write(".scratch/release-diff.txt", notes.join("\n")).expect("notes");
+    assert!(failures.is_empty(), "well-typed decisions differed:\n{}", failures.join("\n"));
+}
+
+fn record_release_case(case: &ReleaseCase, ours: &str, release: &str, home: &Path, notes: &mut Vec<String>, failures: &mut Vec<String>) {
+    let (ours_out, ours_err, ours_code) = spawn_hook(ours, &case.payload, &case.dir, home);
+    let (rel_out, rel_err, rel_code) = spawn_hook(release, &case.payload, &case.dir, home);
+    assert_eq!(ours_code, 0, "{} ours stderr {ours_err}", case.label);
+    assert_eq!(rel_code, 0, "{} release stderr {rel_err}", case.label);
+    let ours_decision = decision_text(&ours_out);
+    let rel_decision = decision_text(&rel_out);
+    if ours_decision == rel_decision {
+        notes.push(format!("{}: same `{ours_decision}`", case.label));
+        return;
+    }
+    let line = format!("{}: ours `{ours_decision}` release `{rel_decision}`", case.label);
+    notes.push(line.clone());
+    if case.same {
+        failures.push(line);
+    }
 }

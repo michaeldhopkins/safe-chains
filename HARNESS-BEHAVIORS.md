@@ -430,13 +430,27 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     `rootConversationId` in v1.5.22. Captured `transcriptPath` ends in `transcript_full.jsonl`
     (the docs example writes `transcript.jsonl`).
   - No `permissionMode`, `toolPermission`, or `agentMode` field is sent in `PreToolUse` stdin.
-  - `conversationId` reaches the scratchpad rule only when it is a canonical UUID (8-4-4-4-12
-    hex). Anything else grants nothing: a short id, a folder name, an id that holds a slash or a
-    dot, or a value that is not a string. A non-string counts as absent, and the command is still
-    judged.
-  - A top-level `cwd` or `workspacePaths` that is not a string, or not an array of strings, counts
-    as absent. The command is still judged. A wrong-typed `cwd` is the unknown folder, the same
-    answer as a missing `cwd`. A wrong-typed `workspacePaths` finds no project file.
+  - The envelope is read once. Each field the hook reads is absent, valid, or malformed, and one
+    judgment follows. A JSON object whose `toolCall.name` is a string naming a tool other than
+    `run_command` is silent, as in 0.246.2. Anything else malformed where the hook reads is
+    `force_ask`, or `deny` under `--deny-unapproved`, with the reason that the request could not
+    be read. It is never auto-approved and never silent, whatever the command is. That includes
+    text that is not JSON, a value that is not an object, a missing or wrong-typed `toolCall`,
+    `name`, or `CommandLine`, and a wrong-typed `cwd`, `args.Cwd`, `workspacePaths` (or any
+    entry), or `conversationId`. A present field that is well typed is judged as before. An
+    absent `cwd`, `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning: unknown
+    folder, no override, no project root, no session.
+  - A JSON `null` is a present value of the wrong type, not an omitted key. A string
+    `conversationId` that is not a canonical UUID (8-4-4-4-12 hex) is well typed and grants
+    nothing; it does not make the envelope malformed. A non-string `conversationId` is malformed.
+  - Empty input, including whitespace, is not an envelope. Release 0.246.2 writes nothing and
+    exits 0, because the empty string is not JSON and a parse failure says nothing.
+    Whitespace-only input is the same. This hook keeps that silence. Any other text that is not
+    a JSON object asks.
+  - serde_json keeps the last value of a repeated key and drops the earlier ones. A key this
+    hook reads is malformed when it appears twice, so neither copy is used and the command is
+    not approved because one of them was well typed. A repeated key the hook does not read does
+    not by itself make the envelope unreadable.
   - A project `.safe-chains.toml` is sought from `workspacePaths[0]`, not from the hook process's
     `pwd`, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no project
     file. The user's `[[trusted]]` pin (directory and sha256) still decides whether a found file applies.
@@ -474,7 +488,8 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
   the envelope still has one, overrides that working directory and does not become the project
   root or the project-file start. v1.6.0 `run_command` envelopes do not send `Cwd`. With neither
   directory, the folder is unknown. `conversationId` is the session id only when it is a canonical
-  UUID (8-4-4-4-12 hex); anything else grants nothing.
+  UUID (8-4-4-4-12 hex); any other string grants nothing. A non-string `conversationId` is
+  unreadable: the hook asks, or denies under `--deny-unapproved`.
 - **Live drive (v1.6.0, 2026-12-18).** Driven via `agy --no-server -p --output-format json` with
   isolated workspace `.agents/hooks.json` and `--settings`:
   - `allow` in `request-review` (unsandboxed) and on `BypassSandbox: true` still prompted

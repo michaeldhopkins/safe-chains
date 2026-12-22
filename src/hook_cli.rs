@@ -65,6 +65,24 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     run_hook_on(format, target_name, &buf, &opts);
 }
 
+fn read_hook_input(target_name: &str, format: &dyn HookFormat, buf: &str) -> targets::HookInput {
+    if target_name == "antigravity" {
+        return match safe_chains::targets::agy::judge_envelope(buf) {
+            safe_chains::targets::agy::EnvelopeJudgment::Silent => process::exit(0),
+            safe_chains::targets::agy::EnvelopeJudgment::Unreadable => {
+                let response = safe_chains::targets::agy::unreadable_response(format);
+                let _ = io::stdout().write_all(response.stdout.as_bytes());
+                process::exit(response.exit_code);
+            }
+            safe_chains::targets::agy::EnvelopeJudgment::Ready(ready) => safe_chains::targets::agy::input_from(ready),
+        };
+    }
+    match format.parse_input(buf) {
+        Ok(input) => input,
+        Err(_) => process::exit(0),
+    }
+}
+
 fn read_stdin_or_abstain() -> String {
     let mut buf = String::new();
     if io::stdin().read_to_string(&mut buf).is_err() {
@@ -98,9 +116,7 @@ fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &Hoo
         safe_chains::trust_claude_config();
     }
 
-    let Ok(input) = format.parse_input(buf) else {
-        process::exit(0);
-    };
+    let input = read_hook_input(target_name, format, buf);
     // The project-file registry is filled on the first classification and keeps that start.
     // Antigravity installs the envelope root here, including no root, so a missing or unreadable
     // one does not fall back to this process's directory.

@@ -16,11 +16,16 @@
 //! an omitted `decision` to `allow` since v1.5.30. See docs/design/harness-capability-model.md.
 //!
 //! `conversationId` reaches the scratchpad rule only when it is a canonical UUID (8-4-4-4-12
-//! hex). Anything else grants nothing.
+//! hex). A string that is not a UUID is well typed and grants nothing.
 //!
-//! A `conversationId`, `cwd`, or `workspacePaths` of the wrong JSON type counts as absent. The
-//! command is still judged. A wrong-typed `cwd` is the unknown folder, the same answer as a
-//! missing one.
+//! The envelope is read once (`envelope`). Each field is absent, valid, or malformed, and one
+//! function judges it. A JSON object whose `toolCall.name` is a string naming some other tool is
+//! silent, as in 0.246.2. Anything else malformed where the hook reads is `force_ask`, or `deny`
+//! under `--deny-unapproved`, because the request could not be read. It is never approved and
+//! never silent. Present fields that are well typed are judged as before. An absent `cwd`,
+//! `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning.
+//!
+//! Empty input is not an envelope. 0.246.2 writes nothing and exits 0, and so does this hook.
 //!
 //! The project `.safe-chains.toml` walk starts at `workspacePaths[0]`, not the hook process's
 //! directory, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no
@@ -28,8 +33,12 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
+
+mod envelope;
+pub use envelope::{
+    EnvelopeField, EnvelopeJudgment, FieldChecks, ReadyEnvelope, UNREADABLE_REASON, judge_envelope, judge_envelope_checking,
+};
 
 use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
@@ -103,65 +112,17 @@ struct AntigravityHookFormat {
     deny_unapproved: bool,
 }
 
-// Antigravity payloads are protojson (camelCase). A PreToolUse `run_command` step carries the shell
-// command at `toolCall.args.CommandLine`, and the workspace at `workspacePaths`.
-#[derive(Deserialize)]
-struct ToolArgs {
-    #[serde(rename = "CommandLine")]
-    command_line: Option<String>,
-    /// The directory `run_command` runs in. `workspacePaths` is only the root.
-    #[serde(rename = "Cwd", default)]
-    cwd: Option<String>,
+pub fn input_from(ready: envelope::ReadyEnvelope) -> HookInput {
+    let session = canonical_session(ready.conversation_id);
+    let dirs = env_dirs(ready.cwd, ready.workspace_paths, ready.arg_cwd.as_deref());
+    HookInput::new(ready.command, dirs, session, None)
 }
 
-#[derive(Deserialize)]
-struct ToolCall {
-    /// The tool being called. Documented and live-verified in HARNESS-BEHAVIORS.md: the UI labels
-    /// the shell tool "Bash" but the payload says `run_command`, and agy's matcher keys on this.
-    /// Optional, so an envelope without it still parses.
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    args: Option<ToolArgs>,
-}
-
-#[derive(Deserialize)]
-struct AntigravityEnvelope {
-    #[serde(rename = "toolCall")]
-    tool_call: Option<ToolCall>,
-    #[serde(default, rename = "workspacePaths", deserialize_with = "string_list_field")]
-    workspace_paths: Vec<String>,
-    #[serde(default, deserialize_with = "string_field")]
-    cwd: Option<String>,
-    #[serde(default, rename = "conversationId", deserialize_with = "string_field")]
-    conversation_id: Option<String>,
-}
-
-fn string_field<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Ok(match Option::<Value>::deserialize(deserializer)? {
-        Some(Value::String(text)) => Some(text),
-        _ => None,
-    })
-}
-
-fn string_list_field<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let Some(Value::Array(items)) = Option::<Value>::deserialize(deserializer)? else {
-        return Ok(Vec::new());
-    };
-    let mut paths = Vec::with_capacity(items.len());
-    for item in items {
-        let Value::String(text) = item else {
-            return Ok(Vec::new());
-        };
-        paths.push(text);
+pub fn unreadable_response(format: &dyn HookFormat) -> HookResponse {
+    match format.gated_policy() {
+        GatedPolicy::Deny => format.render_deny(UNREADABLE_REASON),
+        _ => format.render_ask(UNREADABLE_REASON),
     }
-    Ok(paths)
 }
 
 fn canonical_session(id: Option<String>) -> Option<String> {
@@ -188,32 +149,21 @@ fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&
 
 impl HookFormat for AntigravityHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
-        let conversation_id = canonical_session(env.conversation_id);
-        let tool_call = env.tool_call;
-        // Self-filter on the tool. agy is ASK-capable, so deciding on a foreign call escalates a
-        // tool that was never analysed to a human prompt. Absent name still passes.
-        if let Some(name) = tool_call.as_ref().and_then(|t| t.name.as_deref())
-            && name != "run_command"
-        {
-            return Err(ParseError { message: format!("not a shell tool: {name}") });
+        match judge_envelope(stdin) {
+            EnvelopeJudgment::Ready(ready) => Ok(input_from(ready)),
+            // A named tool this hook does not judge says nothing. So does empty input.
+            EnvelopeJudgment::Silent => Err(ParseError { message: "not a shell tool".into() }),
+            EnvelopeJudgment::Unreadable => Err(ParseError { message: UNREADABLE_REASON.into() }),
         }
-        let args = tool_call
-            .and_then(|t| t.args)
-            .ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
-        let command = args.command_line.ok_or_else(|| ParseError { message: "no toolCall.args.CommandLine".into() })?;
-        let dirs = env_dirs(env.cwd, env.workspace_paths, args.cwd.as_deref());
-        Ok(HookInput::new(command, dirs, conversation_id, None))
     }
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
-        let conversation_id = canonical_session(env.conversation_id);
-        let is_run_command = env.tool_call.as_ref().and_then(|t| t.name.as_deref()).is_none_or(|n| n == "run_command");
-        let arg_cwd =
-            if is_run_command { env.tool_call.as_ref().and_then(|t| t.args.as_ref()).and_then(|a| a.cwd.as_deref()) } else { None };
-        let dirs = env_dirs(env.cwd, env.workspace_paths, arg_cwd);
-        Ok(HookInput::new(String::new(), dirs, conversation_id, None))
+        let Some(dirs) = envelope::read_dirs(stdin) else {
+            return Err(ParseError { message: UNREADABLE_REASON.into() });
+        };
+        let session = canonical_session(dirs.conversation_id);
+        let parsed = env_dirs(dirs.cwd, dirs.workspace_paths, dirs.arg_cwd.as_deref());
+        Ok(HookInput::new(String::new(), parsed, session, None))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -405,9 +355,9 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_typed_optional_field_is_absent_and_the_command_still_parses() {
+    fn a_wrong_typed_field_does_not_parse_as_a_command() {
         let uuid = "ec33ebf9-0cba-4100-8142-c61503f6c587";
-        let wrong = [json!(1), json!({"value": uuid}), json!([1, {"value": uuid}, true]), json!(true)];
+        let wrong = [json!(1), json!(true), json!(null), json!({"value": uuid}), json!([1])];
         for value in wrong {
             for field in ["conversationId", "cwd", "workspacePaths"] {
                 let mut env = json!({
@@ -418,29 +368,39 @@ mod tests {
                 });
                 env[field] = value.clone();
                 let raw = env.to_string();
-                let parsed = AGY_ASK.parse_input(&raw).unwrap_or_else(|err| panic!("{field} {value} failed to parse: {err}"));
-                let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap_or_else(|err| panic!("{field} {value} dirs failed: {err}"));
-                assert_eq!(parsed.command, "ls", "{field} {value}");
-                if field == "conversationId" {
-                    assert_eq!(parsed.session_id, None, "{field} {value}");
-                    assert_eq!(dirs.session_id, None, "{field} {value}");
-                } else {
-                    assert_eq!(parsed.session_id.as_deref(), Some(uuid), "{field} {value}");
-                }
-                if field == "cwd" {
-                    assert_eq!(parsed.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "{field} {value}");
-                    assert_eq!(dirs.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "{field} {value}");
-                } else {
-                    assert_eq!(parsed.raw_cwd(), Some("/w"), "{field} {value}");
-                }
-                if field == "workspacePaths" {
-                    assert_eq!(parsed.raw_root(), None, "{field} {value}");
-                    assert_eq!(dirs.raw_root(), None, "{field} {value}");
-                } else {
-                    assert_eq!(parsed.raw_root(), Some("/w"), "{field} {value}");
-                }
+                assert!(matches!(judge_envelope(&raw), EnvelopeJudgment::Unreadable), "{field} {value}");
+                assert!(AGY_ASK.parse_input(&raw).is_err(), "{field} {value}");
             }
         }
+    }
+
+    /// serde_json keeps the last copy of a repeated key. A key this hook reads is malformed on the
+    /// second copy, so neither value is the command. A repeated key it does not read is ignored.
+    #[test]
+    fn a_repeated_read_key_is_unreadable_and_serde_json_keeps_the_last_copy() {
+        let collapsed: Value = serde_json::from_str(r#"{"CommandLine":"frobnicate","CommandLine":"ls"}"#).unwrap();
+        assert_eq!(collapsed["CommandLine"], "ls");
+        for raw in [
+            r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls","CommandLine":"frobnicate --wizz"}}}"#,
+            r#"{"cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"frobnicate --wizz","CommandLine":"ls"}}}"#,
+        ] {
+            assert!(matches!(judge_envelope(raw), EnvelopeJudgment::Unreadable), "{raw}");
+        }
+        let unread = r#"{"modelName":"a","modelName":"b","cwd":"/w","workspacePaths":["/w"],"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#;
+        assert!(matches!(judge_envelope(unread), EnvelopeJudgment::Ready(_)));
+    }
+
+    /// Empty input is not an envelope. 0.246.2 writes nothing, because the empty string is not JSON.
+    #[test]
+    fn empty_input_is_silent_and_other_non_objects_are_unreadable() {
+        for input in ["", " ", "\n\t"] {
+            assert!(matches!(judge_envelope(input), EnvelopeJudgment::Silent), "{input:?}");
+        }
+        for input in ["{", "null", "[]", "\"ls\""] {
+            assert!(matches!(judge_envelope(input), EnvelopeJudgment::Unreadable), "{input}");
+        }
+        let foreign = r#"{"toolCall":{"name":"edit_file","args":{"Cwd":1}},"cwd":1,"workspacePaths":1}"#;
+        assert!(matches!(judge_envelope(foreign), EnvelopeJudgment::Silent));
     }
 
     #[test]

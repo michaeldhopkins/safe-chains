@@ -75,7 +75,9 @@ loosened, no rung invented — an existing rung got its first occupant.
 
 ## 5. Implementation
 
-- `HookInput.session_id` (`src/targets/mod.rs`) — parsed from Claude's `session_id`. Every other
+- `HookInput.session_id` (`src/targets/mod.rs`) — parsed from Claude's `session_id`. Antigravity
+  parses `conversationId` only when it is a canonical UUID (8-4-4-4-12 hex). Any other string is
+  well typed and grants nothing. Antigravity's temp-folder layout is not confirmed. Every other
   target passes `None` until its scratchpad layout is researched (§7).
 - `PathCtx.session_id` + `pathctx::in_session_scratchpad()` — the recognition rule. Carried through
   `enter_cwd` so an intra-line `cd` cannot drop recognition mid-chain.
@@ -114,6 +116,7 @@ is **not** the mechanism (it is harness-agnostic) but the research question:
 | harness | session field | scratchpad layout |
 |---|---|---|
 | Claude | `session_id` | ✅ researched — id is a path component |
+| Antigravity | `conversationId` (canonical UUID only; any other string grants nothing) | temp-folder layout is not confirmed |
 | Codex, Cursor, Gemini, Qwen, Droid, Grok | present in envelope | ⬜ not yet researched |
 | opencode | none | n/a — config grant only |
 
