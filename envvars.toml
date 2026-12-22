@@ -259,9 +259,11 @@ because = "zsh's spelling-correction prompt, expanded like PROMPT"
 measured = false
 [env."BASH_FUNC_*"]
 shape = "opaque"
+empty = "judged"
 because = "bash imports BASH_FUNC_<name>%% as a function definition, so the command it names runs the value's body instead (measured: executes)"
 [env."__BASH_FUNC*"]
 shape = "opaque"
+empty = "judged"
 because = "the macOS /bin/bash spelling of BASH_FUNC_ (__BASH_FUNC<name>%%)"
 measured = false
 

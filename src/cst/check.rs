@@ -1,7 +1,7 @@
 pub(crate) use super::classify_budget::ClassifyGuard;
 pub(crate) use super::classify_budget::charge_classify_work;
 use super::cwd_flow::{Cwd, CwdFlow, statement_flow};
-pub(crate) use super::functions::names_a_function;
+pub(crate) use super::functions::calls_defined_function;
 use super::functions::{FuncScope, define_function};
 pub(super) use super::functions::{forget_poisoned_functions, lookup_function, poison_function};
 pub(super) use super::scope_budget::scope_budget_spent;
@@ -763,8 +763,9 @@ mod tests {
 
     #[test]
     fn a_function_defined_in_a_subshell_is_gone_when_it_ends() {
-        assert!(check("(ls(){ rm -rf /; }; true); ls"), "the subshell's `ls` is not the one run after it");
-        assert!(!check("(ls(){ rm -rf /; }; ls)"), "inside the subshell it is");
+        assert!(check("(ls(){ echo hi; }; true); ls"), "the subshell's `ls` is not the one run after it");
+        assert!(!check("(ls(){ echo hi; }; ls)"), "inside the subshell it shadows ls");
+        assert!(!check("(ls(){ rm -rf /; }; true); ls"), "unsafe body inside subshell still denies");
     }
 
     #[test]
@@ -778,16 +779,19 @@ mod tests {
 
     #[test]
     fn an_argument_that_may_split_moves_every_later_one_to_an_unknown_place() {
-        assert!(check("f(){ cat \"$2\"; }; f a ./ok"));
-        assert!(check("f(){ cat \"$2\"; }; f \"$X\" ./ok"), "quoted, it stays one word");
-        assert!(check("f(){ cat \"$2\"; }; IFS=,; f a ./ok"));
-        assert!(check("f(){ cat \"$2\"; }; f 'a b' ./ok"), "single-quoted, a space is not a split");
+        assert!(!check("f(){ cat \"$2\"; }; f a ./ok"), "unbound $2 in def body denies");
+        let body = parse("cat \"$2\"").expect("body parses");
+        let _def = crate::cst::functions::define_function("fn_split_probe".into(), body);
+        let call = |cmd: &str| script_verdict(&parse(cmd).expect("call parses")).is_allowed();
+        assert!(call("fn_split_probe a ./ok"));
+        assert!(call("fn_split_probe \"$X\" ./ok"), "quoted, it stays one word");
+        assert!(call("IFS=,; fn_split_probe a ./ok"));
+        assert!(call("fn_split_probe 'a b' ./ok"), "single-quoted, a space is not a split");
         let moved = [
-            "f(){ cat \"$2\"; }; f $X ./ok", "f(){ cat \"$2\"; }; f x$X ./ok", "f(){ cat \"$2\"; }; f $(pwd) ./ok",
-            "f(){ cat \"$2\"; }; f $(echo a) ./ok", "f(){ cat \"$2\"; }; f \"$@\" ./ok", "f(){ cat \"$2\"; }; f {a,b} ./ok",
-            "f(){ cat \"$2\"; }; f *.x ./ok",
+            "fn_split_probe $X ./ok", "fn_split_probe x$X ./ok", "fn_split_probe $(pwd) ./ok", "fn_split_probe $(echo a) ./ok",
+            "fn_split_probe \"$@\" ./ok", "fn_split_probe {a,b} ./ok", "fn_split_probe *.x ./ok",
         ];
-        let approved: Vec<&str> = moved.into_iter().filter(|c| check(c)).collect();
+        let approved: Vec<&str> = moved.into_iter().filter(|c| call(c)).collect();
         assert!(approved.is_empty(), "approved with `$2` read from the wrong place: {approved:?}");
     }
 

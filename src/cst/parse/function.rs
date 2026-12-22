@@ -1,9 +1,12 @@
 //! Function definitions: `name() { … }`, `name() ( … )` and `function name [()] { … }`.
 
 use super::super::{Cmd, Pipeline, Script, Stmt};
-use super::{backtrack, blank, brace_group, eat_keyword, run, subshell, ws};
+use super::{
+    backtrack, blank, brace_group, case_cmd, double_bracket_cmd, eat_keyword, for_cmd, if_cmd, run, simple_cmd, subshell, until_cmd,
+    while_cmd, ws,
+};
 use winnow::ModalResult;
-use winnow::combinator::opt;
+use winnow::combinator::{alt, opt};
 use winnow::prelude::*;
 
 /// `name() { body }` / `name() ( body )` (POSIX form) or `function name [()] { body }` (bash form).
@@ -17,8 +20,6 @@ pub(super) fn function_def(input: &mut &str) -> ModalResult<Cmd> {
     if !had_keyword && !has_parens {
         return backtrack();
     }
-    // The body may sit on the next line (`foo()\n{ … }`); consume ws/newlines but not `;`.
-    blank(input)?;
     let body = function_body(input)?;
     Ok(Cmd::FunctionDef { name, body })
 }
@@ -50,21 +51,34 @@ fn opt_paren_pair(input: &mut &str) -> bool {
 }
 
 fn function_name(input: &mut &str) -> ModalResult<String> {
-    run(input, |c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ':' | '+')).map(String::from)
+    run(input, |c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ':' | '+' | '/')).map(String::from)
 }
 
-/// The compound body of a function — `{ …; }` or `( … )`. A redirect written after it applies on
-/// every call (`f() { echo hi; } > ~/.bashrc; f` truncates the file), so a body carrying one keeps
+/// The compound or single-command body of a function. A redirect written after a compound applies
+/// on every call (`f() { echo hi; } > ~/.bashrc; f` truncates the file), so a body carrying one keeps
 /// the compound whole, redirect included, as a body of one statement.
 fn function_body(input: &mut &str) -> ModalResult<Script> {
-    let compound = match opt(brace_group).parse_next(input)? {
-        Some(cmd) => cmd,
-        None => match opt(subshell).parse_next(input)? {
-            Some(cmd) => cmd,
-            None => return backtrack(),
-        },
+    let mut after_ws = *input;
+    ws.parse_next(&mut after_ws)?;
+    let mut after_blank = *input;
+    blank(&mut after_blank)?;
+    let compound =
+        alt((brace_group, subshell, for_cmd, while_cmd, until_cmd, if_cmd, case_cmd, double_bracket_cmd)).parse_next(&mut after_blank);
+    let parsed = match compound {
+        Ok(cmd) => {
+            *input = after_blank;
+            cmd
+        }
+        Err(_) if !super::super::reserved::opens_compound(after_ws) && !after_ws.starts_with('(') => {
+            let cmd = opt(simple_cmd.map(Cmd::Simple))
+                .parse_next(&mut after_ws)?
+                .ok_or_else(|| winnow::error::ErrMode::Backtrack(winnow::error::ContextError::new()))?;
+            *input = after_ws;
+            cmd
+        }
+        Err(err) => return Err(err),
     };
-    match compound {
+    match parsed {
         Cmd::BraceGroup { body, redirs } | Cmd::Subshell { body, redirs } if redirs.is_empty() => Ok(body),
         cmd => Ok(Script(vec![Stmt { pipeline: Pipeline { bang: false, commands: vec![cmd] }, op: None }])),
     }

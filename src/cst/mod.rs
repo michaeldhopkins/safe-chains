@@ -38,6 +38,7 @@ mod proptests;
 mod reserved;
 mod scope_budget;
 mod search_quote;
+mod shadow;
 pub(crate) mod stdin_fed;
 mod sub_close;
 

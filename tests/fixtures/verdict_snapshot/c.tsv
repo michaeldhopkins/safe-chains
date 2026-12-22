@@ -1463,79 +1463,138 @@ cargo msrv verify --target x	safe-read
 cargo msrv verify -h	safe-read
 cargo msrv verify x	denied
 cargo msrv x	denied
-cargo mutants	safe-read
-cargo mutants --all-features	safe-read
-cargo mutants --all-features --all-logs	safe-read
-cargo mutants --all-features --annotations x	safe-read
+cargo mutants	denied
+cargo mutants --all-features	denied
+cargo mutants --all-features --all-logs	denied
+cargo mutants --all-features --annotations x	denied
 cargo mutants --all-features x	denied
-cargo mutants --all-logs	safe-read
-cargo mutants --annotations x	safe-read
-cargo mutants --baseline x	safe-read
-cargo mutants --build-timeout x	safe-read
-cargo mutants --build-timeout-multiplier x	safe-read
-cargo mutants --cap-lints	safe-read
+cargo mutants --all-logs	denied
+cargo mutants --annotations x	denied
+cargo mutants --baseline x	denied
+cargo mutants --build-timeout x	denied
+cargo mutants --build-timeout-multiplier x	denied
+cargo mutants --cap-lints	denied
 cargo mutants --cargo-test-args -- rm -rf /	denied
-cargo mutants --caught	safe-read
-cargo mutants --check	safe-read
-cargo mutants --colors x	safe-read
-cargo mutants --completions x	safe-read
-cargo mutants --copy-target	safe-read
-cargo mutants --copy-vcs	safe-read
-cargo mutants --emit-schema x	safe-read
+cargo mutants --caught	denied
+cargo mutants --check	denied
+cargo mutants --colors x	denied
+cargo mutants --completions x	denied
+cargo mutants --copy-target	denied
+cargo mutants --copy-vcs	denied
+cargo mutants --emit-schema x	denied
 cargo mutants --error unlink	denied
-cargo mutants --exclude x	safe-read
-cargo mutants --exclude-re x	safe-read
-cargo mutants --features x	safe-read
-cargo mutants --file x	safe-read
-cargo mutants --gitignore	safe-read
-cargo mutants --help	safe-read
+cargo mutants --exclude x	denied
+cargo mutants --exclude-re x	denied
+cargo mutants --features x	denied
+cargo mutants --file x	denied
+cargo mutants --gitignore	denied
+cargo mutants --help	inert
 cargo mutants --in-place	denied
-cargo mutants --iterate	safe-read
-cargo mutants --jobs x	safe-read
-cargo mutants --jobserver	safe-read
-cargo mutants --jobserver-tasks x	safe-read
-cargo mutants --json	safe-read
-cargo mutants --leak-dirs	safe-read
-cargo mutants --level x	safe-read
-cargo mutants --line-col x	safe-read
+cargo mutants --iterate	denied
+cargo mutants --jobs x	denied
+cargo mutants --jobserver	denied
+cargo mutants --jobserver-tasks x	denied
+cargo mutants --json	denied
+cargo mutants --leak-dirs	denied
+cargo mutants --level x	denied
+cargo mutants --line-col x	denied
 cargo mutants --list	safe-read
+cargo mutants --list --all-features	safe-read
+cargo mutants --list --all-logs	safe-read
+cargo mutants --list --annotations x	safe-read
+cargo mutants --list --baseline x	safe-read
+cargo mutants --list --build-timeout x	safe-read
+cargo mutants --list --build-timeout-multiplier x	safe-read
+cargo mutants --list --cap-lints	safe-read
+cargo mutants --list --caught	safe-read
+cargo mutants --list --check	safe-read
+cargo mutants --list --colors x	safe-read
+cargo mutants --list --completions x	safe-read
+cargo mutants --list --copy-target	safe-read
+cargo mutants --list --copy-vcs	safe-read
+cargo mutants --list --emit-schema x	safe-read
+cargo mutants --list --exclude x	safe-read
+cargo mutants --list --exclude-re x	safe-read
+cargo mutants --list --features x	safe-read
+cargo mutants --list --file x	safe-read
+cargo mutants --list --gitignore	safe-read
+cargo mutants --list --help	safe-read
+cargo mutants --list --iterate	safe-read
+cargo mutants --list --jobs x	safe-read
+cargo mutants --list --jobserver	safe-read
+cargo mutants --list --jobserver-tasks x	safe-read
 cargo mutants --list --json	safe-read
-cargo mutants --list-files	safe-read
-cargo mutants --minimum-test-timeout x	safe-read
-cargo mutants --no-config	safe-read
-cargo mutants --no-default-features	safe-read
-cargo mutants --no-shuffle	safe-read
-cargo mutants --no-times	safe-read
-cargo mutants --package x	safe-read
-cargo mutants --profile x	safe-read
-cargo mutants --re x	safe-read
-cargo mutants --shard x	safe-read
-cargo mutants --shuffle	safe-read
-cargo mutants --skip-calls x	safe-read
-cargo mutants --skip-calls-defaults	safe-read
-cargo mutants --test-package x	safe-read
-cargo mutants --test-workspace	safe-read
-cargo mutants --timeout x	safe-read
-cargo mutants --timeout-multiplier x	safe-read
-cargo mutants --unviable	safe-read
+cargo mutants --list --leak-dirs	safe-read
+cargo mutants --list --level x	safe-read
+cargo mutants --list --line-col x	safe-read
+cargo mutants --list --list	safe-read
+cargo mutants --list --list-files	safe-read
+cargo mutants --list --minimum-test-timeout x	safe-read
+cargo mutants --list --no-config	safe-read
+cargo mutants --list --no-default-features	safe-read
+cargo mutants --list --no-shuffle	safe-read
+cargo mutants --list --no-times	safe-read
+cargo mutants --list --package x	safe-read
+cargo mutants --list --profile x	safe-read
+cargo mutants --list --re x	safe-read
+cargo mutants --list --shard x	safe-read
+cargo mutants --list --shuffle	safe-read
+cargo mutants --list --skip-calls x	safe-read
+cargo mutants --list --skip-calls-defaults	safe-read
+cargo mutants --list --test-package x	safe-read
+cargo mutants --list --test-workspace	safe-read
+cargo mutants --list --timeout x	safe-read
+cargo mutants --list --timeout-multiplier x	safe-read
+cargo mutants --list --unviable	safe-read
+cargo mutants --list --version	safe-read
+cargo mutants --list --workspace	safe-read
+cargo mutants --list -E x	safe-read
+cargo mutants --list -F x	safe-read
+cargo mutants --list -L x	safe-read
+cargo mutants --list -V	safe-read
+cargo mutants --list -e x	safe-read
+cargo mutants --list -f x	safe-read
+cargo mutants --list -h	safe-read
+cargo mutants --list -j x	safe-read
+cargo mutants --list -p x	safe-read
+cargo mutants --list -t x	safe-read
+cargo mutants --list -v	safe-read
+cargo mutants --list-files	denied
+cargo mutants --minimum-test-timeout x	denied
+cargo mutants --no-config	denied
+cargo mutants --no-default-features	denied
+cargo mutants --no-shuffle	denied
+cargo mutants --no-times	denied
+cargo mutants --package x	denied
+cargo mutants --profile x	denied
+cargo mutants --re x	denied
+cargo mutants --shard x	denied
+cargo mutants --shuffle	denied
+cargo mutants --skip-calls x	denied
+cargo mutants --skip-calls-defaults	denied
+cargo mutants --test-package x	denied
+cargo mutants --test-workspace	denied
+cargo mutants --timeout x	denied
+cargo mutants --timeout-multiplier x	denied
+cargo mutants --unviable	denied
 cargo mutants --version	safe-read
-cargo mutants --workspace	safe-read
+cargo mutants --workspace	denied
 cargo mutants -C --target-dir=/tmp/x	denied
-cargo mutants -E x	safe-read
-cargo mutants -F x	safe-read
-cargo mutants -L x	safe-read
-cargo mutants -V	safe-read
+cargo mutants -E x	denied
+cargo mutants -F x	denied
+cargo mutants -L x	denied
+cargo mutants -V	denied
 cargo mutants -d /etc	denied
-cargo mutants -e x	safe-read
-cargo mutants -f src/lib.rs --check	safe-read
-cargo mutants -f x	safe-read
-cargo mutants -h	safe-read
-cargo mutants -j 4 --shard 1/4	safe-read
-cargo mutants -j x	safe-read
+cargo mutants -e x	denied
+cargo mutants -f src/lib.rs --check	denied
+cargo mutants -f x	denied
+cargo mutants -h	inert
+cargo mutants -j 4 --shard 1/4	denied
+cargo mutants -j x	denied
 cargo mutants -o /etc	denied
-cargo mutants -p x	safe-read
-cargo mutants -t x	safe-read
-cargo mutants -v	safe-read
+cargo mutants -p x	denied
+cargo mutants -t x	denied
+cargo mutants -v	denied
 cargo mutants x	denied
 cargo new	denied
 cargo new --bin	safe-write

@@ -10,11 +10,10 @@ examples_safe = [
   "cargo +nightly test",
   "cargo +1.90.0 check",
   "cargo +nightly-2026-01-01 build",
-  "cargo mutants",
   "cargo mutants --list",
   "cargo mutants --list --json",
-  "cargo mutants -j 4 --shard 1/4",
-  "cargo mutants -f src/lib.rs --check",
+  "cargo mutants --version",
+  "cargo mutants --help",
   "cargo sweep --time 5",
   "cargo sweep -r --installed",
   "cargo sweep --dry-run --maxsize 500",
@@ -71,6 +70,9 @@ examples_denied = [
   # cargo-mutants: the escape hatches, one per mechanism. -C/--cargo-test-args feed arbitrary args
   # to cargo, --error injects a Rust expression that gets compiled and run, --in-place mutates the
   # real source tree, and -o/-d relocate the write or the project.
+  "cargo mutants",
+  "cargo mutants -j 4 --shard 1/4",
+  "cargo mutants -f src/lib.rs --check",
   "cargo mutants -C --target-dir=/tmp/x",
   "cargo mutants --cargo-test-args -- rm -rf /",
   "cargo mutants --error unlink",
@@ -540,6 +542,7 @@ name = "mutants"
 writes_cwd = "code"
 level = "SafeRead"
 max_positional = 0
+require_any = ["--list", "--version", "--help", "-h"]
 standalone = [
     "--all-features", "--all-logs", "--caught", "--check", "--help",
     "--iterate", "--json", "--leak-dirs", "--list", "--list-files",

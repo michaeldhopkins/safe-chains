@@ -3242,10 +3242,13 @@ fn optional_valued_admits_the_bare_and_glued_spellings() {
     // meaningful: with no positional allowed, a token the bare flag wrongly swallowed would
     // vanish from the count and the invocation would pass. On a command that tolerates a
     // positional the same probe proves nothing — it passes either way.
-    assert!(crate::is_safe_command("cargo mutants --gitignore"), "bare spelling");
-    assert!(crate::is_safe_command("cargo mutants --gitignore=false"), "glued spelling");
-    assert!(crate::is_safe_command("cargo mutants --cap-lints=warn"), "glued, non-boolean value");
-    assert!(!crate::is_safe_command("cargo mutants --gitignore somefile"), "the bare form must not consume the next token as its value");
+    assert!(crate::is_safe_command("cargo mutants --list --gitignore"), "bare spelling");
+    assert!(crate::is_safe_command("cargo mutants --list --gitignore=false"), "glued spelling");
+    assert!(crate::is_safe_command("cargo mutants --list --cap-lints=warn"), "glued, non-boolean value");
+    assert!(
+        !crate::is_safe_command("cargo mutants --list --gitignore somefile"),
+        "the bare form must not consume the next token as its value"
+    );
 
     // And the same grammar reached through a sub rather than a command.
     assert!(crate::is_safe_command("ghostty +list-fonts --bold"), "bare, on a sub");

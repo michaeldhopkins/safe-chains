@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 60ca55703cf2b46039d4cb3e73fa0507c70e3298f8c73eded6cb470992d5ca76 # shrinks to base = "helper() { echo ok; }", exp = "export -fn helper", before = false
+cc 90d9b9a9899f6eb8038b81f9ecba724159e4fe24eed3fe5d6f67991598a3ba98 # shrinks to extra = [], inert_flag = ""

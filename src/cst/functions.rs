@@ -2,7 +2,7 @@
 
 use super::classify_budget::charge_classify_work;
 use super::{Script, SimpleCmd};
-use crate::verdict::{SafetyLevel, Verdict};
+use crate::verdict::Verdict;
 
 thread_local! {
     /// Functions DEFINED so far in the current classification, so a later call resolves to its body
@@ -106,6 +106,9 @@ fn begin_resolving(name: &str) -> Option<ResolveScope> {
 /// So does a `hash` that binds a name to a path (`hash -p /bin/rm ls`, zsh's `hash ls=/bin/rm`):
 /// the shell then runs that file for the name, ahead of PATH.
 pub(super) fn call_verdict(cmd: &SimpleCmd, name: &str) -> Option<Verdict> {
+    if super::shadow::time_target_defined(cmd, name) {
+        return Some(Verdict::Denied);
+    }
     if cmd.words[0].expand().iter().any(|alt| alt != name && ever_defined(alt)) {
         return Some(Verdict::Denied);
     }
@@ -113,6 +116,9 @@ pub(super) fn call_verdict(cmd: &SimpleCmd, name: &str) -> Option<Verdict> {
         return Some(Verdict::Denied);
     }
     let body = lookup_function(name)?;
+    if super::shadow::shadows_callable(cmd, name) {
+        return Some(Verdict::Denied);
+    }
     let Some(_resolving) = begin_resolving(name) else {
         return Some(Verdict::Denied);
     };
@@ -135,30 +141,18 @@ pub(crate) fn names_a_function(name: &str) -> bool {
     body_unknown(name) || FUNCTIONS.with(|f| f.borrow().iter().any(|(n, _)| n == name))
 }
 
-/// Defining a function has NO effect, so a definition is Inert regardless of its body, which is
-/// judged only when the function is CALLED (`call_verdict`). A name the shell itself calls is the
-/// exception: its definition is judged as a call, since nothing else in the line need name it.
-pub(super) fn definition_verdict(name: &str, body: &Script) -> Verdict {
-    if runs_unnamed(name) { super::check::script_verdict(body) } else { Verdict::Allowed(SafetyLevel::Inert) }
+/// Whether `cmd` calls a defined function directly (including brace alternatives) or via `time`.
+pub(crate) fn calls_defined_function(cmd: &SimpleCmd) -> bool {
+    let Some(first) = cmd.words.first() else {
+        return false;
+    };
+    let name = first.eval();
+    first.expand().iter().any(|alt| names_a_function(alt)) || super::shadow::time_target_defined(cmd, &name)
 }
 
-/// A function the shell runs by its name alone: zsh's signal and exit traps (`TRAPEXIT`,
-/// `TRAPZERR`, `TRAPDEBUG` after every command), its hook functions, and both shells'
-/// command-not-found handlers.
-fn runs_unnamed(name: &str) -> bool {
-    name.starts_with("TRAP")
-        || matches!(
-            name,
-            "command_not_found_handler"
-                | "command_not_found_handle"
-                | "chpwd"
-                | "precmd"
-                | "preexec"
-                | "periodic"
-                | "zshexit"
-                | "zshaddhistory"
-                | "zsh_directory_name"
-        )
+/// Judges a function definition as the commands its body runs.
+pub(super) fn definition_verdict(_name: &str, body: &Script) -> Verdict {
+    super::check::script_verdict(body)
 }
 
 /// Whether an `alias` or `hash` call binds a name: an argument holding `=`, one we cannot read, or

@@ -14,6 +14,7 @@ pub(crate) fn exported_verdict<'a>(operands: impl Iterator<Item = &'a str>) -> V
         let judged = match operand.split_once('=') {
             Some((name, value)) => super::statement_assignment_verdict(name, value, true),
             None if hides_an_assignment(operand) => Verdict::Denied,
+            None if super::judges_presence(operand) => super::statement_assignment_verdict(operand, "", true),
             None => Verdict::Allowed(SafetyLevel::Inert),
         };
         verdict = verdict.combine(judged);

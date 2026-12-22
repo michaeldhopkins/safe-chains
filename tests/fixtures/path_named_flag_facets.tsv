@@ -181,8 +181,6 @@ cargo doc	--profile	untriaged	-	-	-
 cargo fetch	--lockfile-path	untriaged	-	-	-	
 cargo llvm-cov	--ignore-filename-regex	untriaged	-	-	-	
 cargo llvm-cov	--profile	untriaged	-	-	-	
-cargo mutants	--file	untriaged	-	-	-	
-cargo mutants	--profile	untriaged	-	-	-	
 cargo nextest archive	--archive-file	untriaged	-	-	-	
 cargo nextest archive	--cargo-profile	untriaged	-	-	-	
 cargo nextest list	--profile	untriaged	-	-	-	

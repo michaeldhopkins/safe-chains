@@ -287,6 +287,10 @@ pub(crate) fn shape_of(name: &str) -> Option<Shape> {
     rule_of(name).map(|r| r.shape)
 }
 
+pub(crate) fn judges_presence(name: &str) -> bool {
+    rule_of(name).is_some_and(|r| r.presence)
+}
+
 /// The verdict for an assignment that may outlive one command: a bare `NAME=value` statement or
 /// `export`/`declare` (`lasting`), or a prefix to one command. `RIPGREP_CONFIG_PATH` can make rg
 /// follow links, which is judged only for the command it prefixes, so a lasting one is refused.

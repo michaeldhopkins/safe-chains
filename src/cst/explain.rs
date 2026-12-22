@@ -160,9 +160,7 @@ fn first_denied_label(pipeline: &Pipeline) -> Option<String> {
 fn command_label(cmd: &Cmd) -> Option<String> {
     match cmd {
         Cmd::Simple(s) => simple_cmd_name(s),
-        // A function DEFINITION is inert — its body only matters when called, and naming the body's
-        // commands here would report a culprit for a command that did nothing.
-        Cmd::FunctionDef { .. } => None,
+        Cmd::FunctionDef { body, .. } => denied_label_in(body),
         Cmd::Subshell { body, .. } | Cmd::BraceGroup { body, .. } => denied_label_in(body),
         Cmd::For { body, .. } => denied_label_in(body),
         Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => denied_label_in(cond).or_else(|| denied_label_in(body)),
@@ -210,7 +208,8 @@ fn first_denied_simple(cmd: &Cmd) -> Option<Vec<String>> {
 fn first_denied_leaf<T>(cmd: &Cmd, extract: fn(&SimpleCmd) -> T) -> Option<T> {
     match cmd {
         Cmd::Simple(s) => Some(extract(s)),
-        Cmd::FunctionDef { .. } | Cmd::DoubleBracket { .. } => None,
+        Cmd::FunctionDef { body, .. } => first_denied_leaf_in(body, extract),
+        Cmd::DoubleBracket { .. } => None,
         Cmd::Subshell { body, .. } | Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => first_denied_leaf_in(body, extract),
         Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => {
             first_denied_leaf_in(cond, extract).or_else(|| first_denied_leaf_in(body, extract))

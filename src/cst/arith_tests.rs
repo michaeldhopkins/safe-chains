@@ -7,6 +7,15 @@ fn allowed(cmd: &str) -> bool {
     crate::command_verdict(cmd).is_allowed()
 }
 
+fn call_allowed(body: &str, call: &str) -> bool {
+    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    super::forget_numeric_names();
+    let body_script = crate::cst::parse::parse(body).expect("body parses");
+    let _def = crate::cst::functions::define_function("fn_arith_probe".into(), body_script);
+    let call_script = crate::cst::parse::parse(call).expect("call parses");
+    crate::cst::check::script_verdict(&call_script).is_allowed()
+}
+
 #[test]
 fn an_expansion_that_assigns_is_refused() {
     for cmd in [
@@ -229,9 +238,11 @@ fn a_value_set_without_an_assignment_is_never_counted_as_a_number() {
     ] {
         assert!(!allowed(cmd), "should be refused: {cmd}");
     }
-    for cmd in ["f() { echo $(( $1 + 1 )); }; f 5", "f() { echo $(( $@ )); }; f 5", "declare n=0; echo $((n + 1))"] {
-        assert!(allowed(cmd), "should be allowed: {cmd}");
+    for (body, call) in [("echo $(( $1 + 1 ))", "fn_arith_probe 5"), ("echo $(( $@ ))", "fn_arith_probe 5")] {
+        assert!(call_allowed(body, call), "should be allowed: {body}; {call}");
+        assert!(!allowed(&format!("f() {{ {body}; }}")), "unbound param in def denies: {body}");
     }
+    assert!(allowed("declare n=0; echo $((n + 1))"), "should be allowed: declare n=0");
 }
 
 #[test]
@@ -336,17 +347,17 @@ fn a_name_the_line_never_set_is_not_read_as_a_number() {
     ] {
         assert!(!allowed(cmd), "should be refused: {cmd}");
     }
-    for cmd in [
-        "echo $(( LINENO / 2 ))",
-        "echo $(( RANDOM % 6 ))",
-        "f() { echo $(( $1 + $2 )); }; f 2 3",
-        "f() { echo $(( $1 + 1 )); }; f 5 *",
-        "f() { echo $(( ${#1} )); }; f abc",
-        "n=3; echo $(( n * 2 ))",
-        "f() { echo $(( $1 )); }; n=4; f $n",
-        "f() { echo $(( $1 )); }; for i in 1 2; do f $i; done",
-    ] {
+    for cmd in ["echo $(( LINENO / 2 ))", "echo $(( RANDOM % 6 ))", "n=3; echo $(( n * 2 ))"] {
         assert!(allowed(cmd), "should be allowed: {cmd}");
+    }
+    for (body, call) in [
+        ("echo $(( $1 + $2 ))", "fn_arith_probe 2 3"),
+        ("echo $(( $1 + 1 ))", "fn_arith_probe 5 *"),
+        ("echo $(( ${#1} ))", "fn_arith_probe abc"),
+        ("echo $(( $1 ))", "n=4; fn_arith_probe $n"),
+        ("echo $(( $1 ))", "for i in 1 2; do fn_arith_probe $i; done"),
+    ] {
+        assert!(call_allowed(body, call), "should be allowed: {body}; {call}");
     }
 }
 
@@ -402,11 +413,11 @@ fn a_reading_that_reaches_text_no_call_set_is_refused() {
     }
     for cmd in [
         "echo \"${(U)x}\"", "x=a; echo \"${(U)x}\"", "echo \"${(j:,:)x}\"", "echo \"${(l:5::0:)x}\"", "n=$#; echo $(( n - 1 ))",
-        "echo $(( 10-$# ))", "f() { echo $(( ${@:1:1} )); }; f 2", "printf '%ld\\n' 5", "x=5; n=1; echo $(( n-$x ))",
-        "echo $(( RANDOM % 6 + SECONDS ))",
+        "echo $(( 10-$# ))", "printf '%ld\\n' 5", "x=5; n=1; echo $(( n-$x ))", "echo $(( RANDOM % 6 + SECONDS ))",
     ] {
         assert!(allowed(cmd), "should be allowed: {cmd}");
     }
+    assert!(call_allowed("echo $(( ${@:1:1} ))", "fn_arith_probe 2"));
 }
 
 /// `print` and `return` are refused as commands today, so only the arithmetic verdict shows that
@@ -575,10 +586,11 @@ fn the_p_flag_reads_the_variable_a_name_holds() {
 /// unknown and refused.
 #[test]
 fn all_arguments_are_read_only_while_every_one_is_known_and_within_the_cap() {
-    let call = |args: usize| format!("f() {{ echo $(( $@ )); }}; f{}", " 1".repeat(args));
-    assert!(allowed(&call(64)));
-    assert!(!allowed(&call(65)));
+    let call = |args: usize| format!("fn_arith_probe{}", " 1".repeat(args));
+    assert!(call_allowed("echo $(( $@ ))", &call(64)));
+    assert!(!call_allowed("echo $(( $@ ))", &call(65)));
     assert!(!allowed("echo $(( $@ ))"));
+    assert!(!allowed("f() { echo $(( $@ )); }"));
 }
 
 /// `x#5` is a base constant or a name the shell reads whole, never the name `x` and a number;

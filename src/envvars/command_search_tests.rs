@@ -73,7 +73,8 @@ proptest! {
 #[test]
 fn a_definition_does_not_cross_commands_and_a_tmp_path_is_refused() {
     assert!(!allowed("ls(){ rm -rf /; }; ls"));
-    assert!(allowed("ls(){ rm -rf /; }"));
+    assert!(!allowed("ls(){ rm -rf /; }"));
+    assert!(allowed("ls(){ echo hi; }"));
     assert!(allowed("ls"));
     assert!(!allowed("alias ls='rm -rf /'"));
     assert!(!allowed("HOME=/tmp git log"));

@@ -127,7 +127,7 @@ impl Matcher {
     /// (`mkdir(){ rm -rf ~; }; mkdir x`), and never one carrying a substitution or a redirect the
     /// built-in rules refuse, which run or write something the rule does not describe.
     fn covers(&self, cmd: &SimpleCmd) -> bool {
-        cmd.words.first().is_some_and(|name| !check::names_a_function(&name.eval())) && !check::has_unsafe_syntax(cmd) && self.matches(cmd)
+        !check::calls_defined_function(cmd) && !check::has_unsafe_syntax(cmd) && self.matches(cmd)
     }
 
     fn matches(&self, simple: &SimpleCmd) -> bool {
@@ -221,6 +221,10 @@ pub(crate) fn outside_rules<T>(judge: impl FnOnce() -> T) -> T {
 /// teeth: `Inert` is the bottom of the ordering, so it cleared every threshold and a `Bash(rm:*)`
 /// rule out-ranked even `--level paranoid`. Granting at the band's top keeps the rule honoured
 /// wherever the band is while letting a stricter level clamp it.
+pub(crate) fn matches_in_force(cmd: &SimpleCmd) -> bool {
+    IN_FORCE.with(|rules| rules.borrow().as_ref().is_some_and(|m| m.matches(cmd)))
+}
+
 pub(crate) fn with_rules(cmd: &SimpleCmd, builtin: impl FnOnce(&SimpleCmd) -> Verdict) -> Verdict {
     let verdict = builtin(cmd);
     // Cloned out first: rendering the command can classify again, and that installs rules of its own.

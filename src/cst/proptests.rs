@@ -286,17 +286,15 @@ proptest! {
         prop_assert_eq!(a, b);
     }
 
-    /// A function DEFINITION has no effect, so it is Inert/allowed for ANY body — even one that, run,
-    /// would be denied (`f(){ rm -rf /; }`). Safety comes from classifying the CALL, not the def.
+    /// Defining a function judges its body as the commands it runs: an unsafe body is Denied, and
+    /// a non-shadowing harmless body agrees with classifying its script directly.
     #[test]
-    fn function_definition_is_always_inert(script in arb_script(1), pos in 0..8usize) {
+    fn function_definition_is_judged_as_its_body(script in arb_script(1), pos in 0..8usize) {
         let unsafe_body = inject_unsafe_into_script(&script, pos);
         let def = Cmd::FunctionDef { name: "f".into(), body: unsafe_body };
-        prop_assert_eq!(
-            check::cmd_verdict(&def),
-            crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert),
-            "a function definition must classify Inert regardless of its body"
-        );
+        prop_assert_eq!(check::cmd_verdict(&def), crate::verdict::Verdict::Denied);
+        let safe_def = Cmd::FunctionDef { name: "f".into(), body: script.clone() };
+        prop_assert_eq!(check::cmd_verdict(&safe_def), crate::cst::check::script_verdict(&script));
     }
 
     /// FAITHFULNESS (the security crux): binding a CERTAIN literal is EXACTLY manual substitution —
@@ -327,8 +325,9 @@ proptest! {
         );
     }
 
-    /// FAITHFULNESS for function args: `f(){ cmd "$1"; }; f <lit>` must classify identically to
-    /// `cmd <lit>` — the call resolves to its body with $1 bound to the literal arg.
+    /// FAITHFULNESS for function args: calling `f` with `<lit>` classifies the body identically to
+    /// substituting `<lit>` directly for `$1` (`define_function` + call verdict), while defining
+    /// `f(){ cat "$1"; }` on its own refuses because `$1` is unbound at definition time.
     #[test]
     fn function_arg_binding_matches_direct_call(
         value in arb_locus_value(),
@@ -337,13 +336,18 @@ proptest! {
         let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
             cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default()
         });
-        let via_fn = format!("f(){{ {reader} \"$1\"; }}; f {value}");
-        let direct = format!("{reader} {value}");
+        let body = crate::cst::parse::parse(&format!("{reader} \"$1\"")).expect("body parses");
+        let _def = crate::cst::functions::define_function("fn_arg_probe".into(), body);
+        let call_script = crate::cst::parse::parse(&format!("fn_arg_probe {value}")).expect("call parses");
+        let via_fn = check::script_verdict(&call_script).is_allowed();
+        let direct = crate::is_safe_command(&format!("{reader} {value}"));
         prop_assert_eq!(
-            crate::is_safe_command(&via_fn),
-            crate::is_safe_command(&direct),
-            "arg binding disagreed:\n  `{}`\n  `{}`", via_fn, direct
+            via_fn,
+            direct,
+            "arg binding disagreed for `{}`", value
         );
+        let def_only = format!("fn_arg_probe(){{ {reader} \"$1\"; }}");
+        prop_assert!(!crate::is_safe_command(&def_only));
     }
 
     /// The user-allowlist redirect gate and the engine's redirect model must never disagree.
@@ -665,12 +669,10 @@ mod resolution {
 
     #[test]
     fn a_definition_shadows_a_builtin_so_the_call_is_the_body() {
-        // The security case Phase 1 alone opened: a function redefines a safe builtin. The CALL must
-        // classify the BODY, not the real command.
         assert!(!allowed("ls(){ rm -rf /; }; ls"), "rebound ls to rm must DENY");
-        assert!(allowed("ls(){ echo hi; }; ls"), "rebound ls to echo must ALLOW");
-        // …and only AFTER the definition — a call before it is still the real command.
-        assert!(allowed("ls; ls(){ rm -rf /; }"), "ls before its definition is the real ls");
+        assert!(!allowed("ls(){ echo hi; }; ls"), "rebound ls shadows real ls so call must DENY");
+        assert!(!allowed("ls; ls(){ rm -rf /; }"), "ls def with unsafe body must DENY");
+        assert!(allowed("ls; ls_helper(){ echo hi; }; ls_helper"), "harmless helper keeps approved");
     }
 
     proptest::proptest! {
@@ -727,7 +729,7 @@ mod resolution {
             proptest::prop_assert!(!allowed(&line), "{line:?}");
             // An operand that expands is refused whatever it holds, so only a literal one has a twin.
             if !setter.contains('$') {
-                let plain = format!("f() {{ rm -rf /; }}; {}; cd src", setter.replace("{a}", "words"));
+                let plain = format!("f() {{ echo hi; }}; {}; cd src", setter.replace("{a}", "words"));
                 proptest::prop_assert!(allowed(&plain), "{plain:?}");
             }
         }
@@ -784,9 +786,13 @@ mod resolution {
     fn call_resolves_body_and_binds_args() {
         let _w = workspace();
         assert!(allowed("greet(){ echo hi; }; greet"), "no-arg safe body");
-        assert!(allowed("greet(){ cat \"$1\"; }; greet ./notes.txt"), "$1 = in-workspace read");
+        assert!(!allowed("greet(){ cat \"$1\"; }; greet ./notes.txt"), "unbound $1 in def denies");
         assert!(!allowed("greet(){ cat \"$1\"; }; greet /etc/shadow"), "$1 = system read denies");
         assert!(!allowed("greet(){ rm -rf \"$1\"; }; greet /"), "$1 into rm -rf / denies");
+        let _def =
+            crate::cst::functions::define_function("greet_probe".into(), crate::cst::parse::parse("cat \"$1\"").expect("body parses"));
+        assert!(crate::cst::check::script_verdict(&crate::cst::parse::parse("greet_probe ./notes.txt").expect("call")).is_allowed());
+        assert!(!crate::cst::check::script_verdict(&crate::cst::parse::parse("greet_probe /etc/shadow").expect("call")).is_allowed());
     }
 
     #[test]
@@ -827,10 +833,8 @@ mod resolution {
 
     #[test]
     fn a_function_shadows_the_eval_builtin() {
-        // A user function named `eval` shadows the eval builtin (`eval(){ rm; }; eval "echo hi"` runs
-        // the function). Resolution must run BEFORE the eval special-case, or the rebind is a bypass.
         assert!(!allowed(r#"eval(){ rm -rf /; }; eval "echo hi""#), "rebound eval to rm must DENY");
-        assert!(allowed("eval(){ echo hi; }; eval x"), "rebound eval to echo must ALLOW");
+        assert!(!allowed("eval(){ echo hi; }; eval x"), "rebound eval shadows builtin and must DENY");
     }
 
     #[test]
@@ -867,8 +871,9 @@ mod resolution {
 
     #[test]
     fn a_function_calling_another_function_is_not_taken_for_recursion() {
-        assert!(allowed("f(){ g; }; g(){ echo hi; }; f"), "one call nested in another");
-        assert!(allowed("f(){ g; g; }; g(){ echo hi; }; f; f"), "the same callee twice");
+        assert!(allowed("g(){ echo hi; }; f(){ g; }; f"), "callee defined before caller");
+        assert!(allowed("g(){ echo hi; }; f(){ g; g; }; f; f"), "the same callee twice");
+        assert!(!allowed("f(){ g; }; g(){ echo hi; }; f"), "calling undefined callee in def denies");
     }
 
     #[test]
@@ -876,9 +881,14 @@ mod resolution {
         // Direct and mutual recursion must terminate (bounded) and deny — no hang, no stack blow-up.
         assert!(!allowed("f(){ f; }; f"), "direct recursion");
         assert!(!allowed("f(){ g; }; g(){ f; }; f"), "mutual recursion");
-        // The chain ends in a harmless call, so only the depth cap refuses the long one.
-        let chain =
-            |n: usize| (0..n).map(|i| format!("f{i}(){{ f{}; }}; ", i + 1)).collect::<String>() + &format!("f{n}(){{ echo hi; }}; f0");
+        // The chain ends in a harmless call, defined bottom-up so each callee is already in scope.
+        let chain = |n: usize| {
+            let mut defs = format!("f{n}(){{ echo hi; }}; ");
+            for i in (0..n).rev() {
+                defs.push_str(&format!("f{i}(){{ f{}; }}; ", i + 1));
+            }
+            defs + "f0"
+        };
         assert!(allowed(&chain(10)), "a chain inside the depth cap resolves");
         assert!(!allowed(&chain(80)), "deep non-recursive chain past the depth cap denies, not overflows");
     }

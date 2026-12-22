@@ -1727,7 +1727,7 @@ export --help	denied
 export --version	denied
 export -f	denied
 export -f -n	denied
-export -f x	inert
+export -f x	denied
 export -n	denied
 export -n FOO	inert
 export -p	denied
