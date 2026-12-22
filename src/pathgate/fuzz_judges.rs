@@ -17,17 +17,7 @@ pub fn judge_for_flag(cmd: &str, flag: &str, value: &str) -> Option<Verdict> {
         .get(cmd)
         .and_then(|spec| spec.role_of(flag))
         .or_else(|| crate::registry::command_path_gate(cmd)?.role_of(flag))?;
-    Some(match role {
-        Role::Ignore => return None,
-        Role::Read => crate::engine::resolve::read_content_verdict(value),
-        Role::ReadTree => crate::engine::resolve::read_tree_verdict(value),
-        Role::Write => crate::engine::resolve::write_target_verdict(value),
-        Role::Exec => crate::engine::resolve::execute_file_verdict(value),
-        Role::Plugin => super::plugin_verdict(value),
-        Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value),
-        Role::GoLdflags => super::go_ldflags_verdict(value),
-        Role::Refused => Verdict::Denied,
-    })
+    (role != Role::Ignore).then(|| super::judge(role, value))
 }
 
 /// What the POSITIONAL role's judge says about `value` for `cmd`, or `None` when the command
@@ -43,17 +33,7 @@ pub fn judge_for_positional(cmd: &str, value: &str) -> Option<Verdict> {
         .get(cmd)
         .map(|spec| spec.positional)
         .or_else(|| crate::registry::command_path_gate(cmd).map(|spec| spec.positional))?;
-    match role {
-        Role::Ignore => None,
-        Role::Read => Some(crate::engine::resolve::read_content_verdict(value)),
-        Role::ReadTree => Some(crate::engine::resolve::read_tree_verdict(value)),
-        Role::Write => Some(crate::engine::resolve::write_target_verdict(value)),
-        Role::Exec => Some(crate::engine::resolve::execute_file_verdict(value)),
-        Role::Plugin => Some(super::plugin_verdict(value)),
-        Role::RemoteShell => Some(crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value)),
-        Role::GoLdflags => Some(super::go_ldflags_verdict(value)),
-        Role::Refused => Some(Verdict::Denied),
-    }
+    (role != Role::Ignore).then(|| super::judge(role, value))
 }
 
 #[cfg(test)]

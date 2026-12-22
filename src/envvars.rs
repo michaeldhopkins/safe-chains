@@ -29,6 +29,8 @@ use serde::Deserialize;
 
 use crate::verdict::{SafetyLevel, Verdict};
 
+mod apple_dev;
+pub(crate) use apple_dev::apple_dev_path_verdict;
 mod command_search;
 pub(crate) use command_search::names_command_search;
 mod config_dir;
@@ -50,6 +52,10 @@ pub(crate) enum Shape {
     /// `--manifest-path` is. Deliberately not the read rule: reading `/tmp/x.so` is fine, while
     /// loading it into the process is not.
     ExecPath,
+    /// Apple developer-toolchain paths (`SDKROOT`, `DEVELOPER_DIR`, `TOOLCHAINS`): judged as
+    /// `ExecPath`, while also keeping paths inside an installed Xcode (`/Applications/Xcode*.app`)
+    /// or Command Line Tools (`/Library/Developer/CommandLineTools`) approved.
+    AppleDevPath,
     /// The value names a path read or written as data — ordinary locus rules.
     DataPath,
     /// The value names a file the process WRITES (a trace or log) — the write locus, so a path
@@ -326,6 +332,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
     match rule.shape {
         Shape::Command => crate::command_verdict(value),
         Shape::ExecPath => exec_path_verdict(value, !rule.single_value),
+        Shape::AppleDevPath => apple_dev::apple_dev_path_verdict(value),
         Shape::DataPath => data_path_verdict(value, !rule.single_value),
         Shape::DataWrite => worst_element(value, crate::engine::resolve::write_target_verdict, !rule.single_value),
         Shape::Opaque => Verdict::Denied,
@@ -577,6 +584,230 @@ mod tests {
             ] {
                 let cmd = spelling.replace("{v}", path);
                 assert!(!crate::is_safe_command(&cmd), "{cmd}");
+            }
+        }
+    }
+
+    mod p2828_apple_dev_settings_tests {
+        use proptest::prelude::*;
+
+        #[test]
+        fn sdkroot_judges_outside_paths_plain_names_and_xcode_paths_across_commands_and_spellings() {
+            let bases = [
+                "xcodebuild build", "xcrun --find clang", "xcrun swift-format lint Sources/", "swift --version", "clang --version",
+                "cc --version", "cargo check", "make -n",
+            ];
+            for base in bases {
+                assert!(crate::is_safe_command(base), "sanity: base should allow: {base}");
+                for evil in ["../evil", "/tmp/evil", "~/evil", "/etc/evil", "/Applications/XcodeEvil.app/Contents/Developer", "$HOME/evil"]
+                {
+                    for cmd in [
+                        format!("SDKROOT={evil} {base}"),
+                        format!("export SDKROOT={evil}; {base}"),
+                        format!("env SDKROOT={evil} {base}"),
+                        format!("declare -x SDKROOT={evil}; {base}"),
+                    ] {
+                        assert!(!crate::is_safe_command(&cmd), "outside SDKROOT was allowed: {cmd}");
+                    }
+                }
+                for ok in [
+                    "macosx",
+                    "iphoneos",
+                    "iphonesimulator",
+                    "macosx27.3",
+                    "iphoneos18.2",
+                    "iphonesimulator18.0",
+                    "./Local.sdk",
+                    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+                    "/Applications/Xcode-16.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk",
+                    "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+                    "/Library/Developer/CommandLineTools/SDKs/MacOSX27.2.sdk",
+                ] {
+                    for cmd in [format!("SDKROOT={ok} {base}"), format!("export SDKROOT={ok}; {base}"), format!("env SDKROOT={ok} {base}")]
+                    {
+                        assert!(crate::is_safe_command(&cmd), "valid SDKROOT was denied: {cmd}");
+                    }
+                }
+            }
+            assert!(!crate::is_safe_command("SDKROOT=../evil swiftc --version"));
+            assert!(!crate::is_safe_command("export SDKROOT=/tmp/evil; swiftc --version"));
+            assert!(!super::assignment_verdict("SDKROOT", "../evil").is_allowed());
+            assert!(!super::assignment_verdict("SDKROOT", "/tmp/evil").is_allowed());
+            assert!(super::assignment_verdict("SDKROOT", "macosx").is_allowed());
+            assert!(
+                super::assignment_verdict(
+                    "SDKROOT",
+                    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+                )
+                .is_allowed()
+            );
+            assert!(super::assignment_verdict("SDKROOT", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk").is_allowed());
+        }
+
+        #[test]
+        fn developer_dir_and_toolchains_admit_installed_xcode_and_clt_while_denying_outside() {
+            for var in ["DEVELOPER_DIR", "TOOLCHAINS"] {
+                for evil in ["../evil", "/tmp/evil", "~/evil", "/Applications/XcodeEvil.app/Contents/Developer", "/Library/Developer/Evil"]
+                {
+                    for cmd in [
+                        format!("{var}={evil} xcrun --find clang"),
+                        format!("{var}={evil} xcodebuild build"),
+                        format!("env {var}={evil} clang --version"),
+                    ] {
+                        assert!(!crate::is_safe_command(&cmd), "outside {var} was allowed: {cmd}");
+                    }
+                }
+                for ok in [
+                    "default",
+                    "swift",
+                    "./Developer",
+                    "/Applications/Xcode.app",
+                    "/Applications/Xcode.app/Contents/Developer",
+                    "/Applications/Xcode-beta.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain",
+                    "/Library/Developer/CommandLineTools",
+                    "/Library/Developer/CommandLineTools/usr/bin",
+                ] {
+                    for cmd in [format!("{var}={ok} xcrun --find clang"), format!("{var}={ok} xcodebuild build")] {
+                        assert!(crate::is_safe_command(&cmd), "valid {var} was denied: {cmd}");
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn xcodebuild_and_xcrun_arguments_match_env_verdicts() {
+            let allowed_sdks = [
+                "",
+                "macosx",
+                "iphoneos",
+                "iphonesimulator",
+                "macosx27.3",
+                "./Local.sdk",
+                "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+                "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+            ];
+            let denied_sdks = [
+                "../evil",
+                "/tmp/evil",
+                "~/evil",
+                "/Applications/XcodeEvil.app/Contents/Developer",
+                "/Applications/Xcode.app/../Evil.app/Contents/Developer",
+                "/Applications/Xcode.app/Contents/../../../tmp/evil",
+                "/Library/Developer/CommandLineTools/../Evil",
+            ];
+
+            for v in allowed_sdks {
+                let forms = [
+                    format!("SDKROOT='{v}' xcodebuild build"),
+                    format!("xcodebuild build SDKROOT='{v}'"),
+                    format!("xcodebuild build 'SDKROOT[sdk=macosx*]={v}'"),
+                    format!("xcodebuild -sdk '{v}' build"),
+                    format!("SDKROOT='{v}' xcrun --find clang"),
+                    format!("xcrun --sdk '{v}' --find clang"),
+                    format!("xcrun --sdk='{v}' --find clang"),
+                ];
+                for cmd in forms {
+                    assert!(crate::is_safe_command(&cmd), "valid SDK form was denied: {cmd}");
+                }
+            }
+
+            for v in denied_sdks {
+                let forms = [
+                    format!("SDKROOT='{v}' xcodebuild build"),
+                    format!("xcodebuild build SDKROOT='{v}'"),
+                    format!("xcodebuild build 'SDKROOT[sdk=iphoneos*]={v}'"),
+                    format!("xcodebuild -sdk '{v}' build"),
+                    format!("SDKROOT='{v}' xcrun --find clang"),
+                    format!("xcrun --sdk '{v}' --find clang"),
+                    format!("xcrun --sdk='{v}' --find clang"),
+                    format!("xcrun --sdk '{v}' swift-format lint Sources/"),
+                ];
+                for cmd in forms {
+                    assert!(!crate::is_safe_command(&cmd), "outside SDK form was allowed: {cmd}");
+                }
+            }
+
+            for v in
+                ["default", "./XcodeDefault.xctoolchain", "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain"]
+            {
+                for cmd in [
+                    format!("TOOLCHAINS='{v}' xcodebuild build"),
+                    format!("xcodebuild build TOOLCHAINS='{v}'"),
+                    format!("xcodebuild -toolchain '{v}' build"),
+                    format!("TOOLCHAINS='{v}' xcrun --find clang"),
+                    format!("xcrun --toolchain '{v}' --find clang"),
+                ] {
+                    assert!(crate::is_safe_command(&cmd), "valid toolchain form was denied: {cmd}");
+                }
+            }
+
+            for v in ["../evil", "/tmp/evil", "/Applications/XcodeEvil.app/Contents/Developer/Toolchains/X.xctoolchain"] {
+                for cmd in [
+                    format!("TOOLCHAINS='{v}' xcodebuild build"),
+                    format!("xcodebuild build TOOLCHAINS='{v}'"),
+                    format!("xcodebuild -toolchain '{v}' build"),
+                    format!("TOOLCHAINS='{v}' xcrun --find clang"),
+                    format!("xcrun --toolchain '{v}' --find clang"),
+                ] {
+                    assert!(!crate::is_safe_command(&cmd), "outside toolchain form was allowed: {cmd}");
+                }
+            }
+
+            assert!(crate::is_safe_command("xcodebuild build DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer"));
+            assert!(crate::is_safe_command("xcodebuild build DEVELOPER_DIR=/Library/Developer/CommandLineTools"));
+            assert!(!crate::is_safe_command("xcodebuild build DEVELOPER_DIR=../evil"));
+            assert!(!crate::is_safe_command("xcodebuild build DEVELOPER_DIR=/tmp/evil"));
+        }
+
+        proptest! {
+            #[test]
+            fn equivalent_spellings_of_xcode_and_clt_paths_keep_the_same_verdict(
+                use_clt in any::<bool>(),
+                use_data_volume in any::<bool>(),
+                lowercase in any::<bool>(),
+                extra_slashes in 1usize..=3,
+                dot_insert in any::<bool>(),
+                inner_hop in any::<bool>(),
+                trailing_slash in any::<bool>(),
+            ) {
+                let s = "/".repeat(extra_slashes);
+                let dot = if dot_insert { "/." } else { "" };
+                let tail = if trailing_slash { "/" } else { "" };
+                let is_macos = crate::engine::resolve::regions::current_os() == "macos";
+                let vol = if use_data_volume && is_macos { "/System/Volumes/Data" } else { "" };
+                let mut path = if use_clt {
+                    let hop = if inner_hop { "/usr/../SDKs" } else { "/SDKs" };
+                    format!("{vol}{s}Library{dot}{s}Developer{s}CommandLineTools{hop}/MacOSX.sdk{tail}")
+                } else {
+                    let hop = if inner_hop { "/Contents/Developer/../Developer" } else { "/Contents/Developer" };
+                    format!("{vol}{s}Applications{dot}{s}Xcode.app{hop}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk{tail}")
+                };
+                if lowercase && is_macos {
+                    path = path.to_ascii_lowercase();
+                }
+                prop_assert!(crate::is_safe_command(&format!("SDKROOT='{path}' xcodebuild build")), "env SDKROOT={path}");
+                prop_assert!(crate::is_safe_command(&format!("xcodebuild build SDKROOT='{path}'")), "arg SDKROOT={path}");
+                prop_assert!(crate::is_safe_command(&format!("xcodebuild -sdk '{path}' build")), "-sdk {path}");
+                prop_assert!(crate::is_safe_command(&format!("xcrun --sdk '{path}' --find clang")), "xcrun --sdk {path}");
+            }
+
+            #[test]
+            fn parent_escape_spellings_from_xcode_or_clt_are_always_denied(
+                use_clt in any::<bool>(),
+                extra_hops in 1usize..=4,
+                leaf in "(evil|Other\\.app|tmp/evil|etc/passwd)",
+            ) {
+                let prefix = if use_clt {
+                    "/Library/Developer/CommandLineTools"
+                } else {
+                    "/Applications/Xcode.app"
+                };
+                let ups = "../".repeat(extra_hops);
+                let path = format!("{prefix}/{ups}{leaf}");
+                prop_assert!(!crate::is_safe_command(&format!("SDKROOT='{path}' xcodebuild build")), "env SDKROOT={path}");
+                prop_assert!(!crate::is_safe_command(&format!("xcodebuild build SDKROOT='{path}'")), "arg SDKROOT={path}");
+                prop_assert!(!crate::is_safe_command(&format!("xcodebuild -sdk '{path}' build")), "-sdk {path}");
+                prop_assert!(!crate::is_safe_command(&format!("xcrun --sdk '{path}' --find clang")), "xcrun --sdk {path}");
             }
         }
     }
@@ -1933,6 +2164,38 @@ mod integration_tests {
         assert!(!crate::is_safe_command("RUSTFLAGS='-Clinker=/tmp/evil' cargo build"));
         assert!(crate::is_safe_command("RUSTFLAGS='-C opt-level=3' cargo build"));
         assert!(crate::is_safe_command("RUSTFLAGS='-Copt-level=3' cargo build"));
+    }
+
+    /// SWIFT_EXEC and the Maven installation and project-base paths supply code. A value inside
+    /// the project stays, and one outside the project, unknown, or walking out with `..` asks.
+    #[test]
+    fn a_compiler_or_maven_install_path_is_judged_by_where_it_lands() {
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
+            cwd: Some("/work/u/proj".into()),
+            root: Some("/work/u/proj".into()),
+            ..Default::default()
+        });
+        let cases = [
+            ("SWIFT_EXEC", "swift build", "./swiftc"),
+            ("M2_HOME", "mvn test", "./maven"),
+            ("MAVEN_HOME", "mvn test", "./maven"),
+            ("MAVEN_BASEDIR", "mvn test", "./maven"),
+        ];
+        for (name, base, inside) in cases {
+            assert!(crate::is_safe_command(base), "{base}");
+            for cmd in [
+                format!("{name}=/tmp/y/{name} {base}"),
+                format!("export {name}=/tmp/y/{name}; {base}"),
+                format!("env {name}=/tmp/y/{name} {base}"),
+                format!("{name}=../outside {base}"),
+                format!("{name}='$OTHER' {base}"),
+            ] {
+                assert!(!crate::command_verdict(&cmd).is_allowed(), "a foreign value was allowed: {cmd}");
+            }
+            for cmd in [format!("{name}={inside} {base}"), format!("{name}= {base}")] {
+                assert!(crate::command_verdict(&cmd).is_allowed(), "a benign value was refused: {cmd}");
+            }
+        }
     }
 
     /// The exec-path rule is NOT the read rule, and the distinction is load-bearing: reading

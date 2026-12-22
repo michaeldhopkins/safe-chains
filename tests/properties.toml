@@ -269,6 +269,10 @@ owed = [
   "src/envvars/rebind_tests.rs::reading_into_a_listed_variable_is_always_refused",
   "src/cst/proptests.rs::a_hook_array_filled_by_a_command_is_refused",
 ]
+"src/envvars/apple_dev.rs" = [
+  "src/envvars/apple_dev_tests.rs::equivalent_spellings_of_xcode_and_clt_keep_same_verdict",
+  "src/envvars/apple_dev_tests.rs::escaping_xcode_or_clt_is_never_allowed",
+]
 "src/envvars/shell_words.rs" = [
   "src/envvars/shell_words_tests.rs::only_a_named_shell_in_a_standard_bin_is_allowed",
   "src/envvars/shell_words_tests.rs::every_standard_shell_is_allowed",
@@ -592,6 +596,7 @@ owed = [
   "src/pathgate/handlers/plist.rs::plist_readers_are_never_laxer_than_cat",
 ]
 "src/pathgate/role.rs" = ["roles_parse_by_name_and_rank_along_the_ladder"]
+"src/pathgate/handlers/xcodebuild.rs" = ["build_settings_for_apple_dev_paths_match_apple_dev_path_verdict"]
 "src/pathgate/handlers/git_mv.rs" = ["git_flags_never_change_where_the_operands_land", "fewer_than_two_operands_is_never_judged_as_a_move"]
 "src/pathgate/handlers/jj.rs" = ["the_repository_is_read_only_with_the_flag_and_an_observing_sub"]
 "src/pathgate/handlers/jq.rs" = [
@@ -787,6 +792,7 @@ owed = [
 "src/envvars/description_twins_tests.rs" = "the description variable-twin guard (#[cfg(test)] mod in envvars.rs)"
 "src/envvars/exported_tests.rs" = "the export operand suite (#[cfg(test)] mod in envvars/exported.rs)"
 "src/envvars/rebind_tests.rs" = "the loop and read rebinding suite (#[cfg(test)] mod in envvars/rebind.rs)"
+"src/envvars/apple_dev_tests.rs" = "the Apple developer-path property and symlink suite (#[cfg(test)] mod in envvars/apple_dev.rs)"
 "src/envvars/shell_words_tests.rs" = "the shell program and shell text suite (#[cfg(test)] mod in envvars/shell_words.rs)"
 "src/pathctx/folder_tests.rs" = "the unknown-folder suite (#[cfg(test)] mod in pathctx/folder.rs)"
 "src/pathctx/folder_soundness_tests.rs" = "the anchor-soundness property (#[cfg(test)] mod in pathctx/folder.rs)"

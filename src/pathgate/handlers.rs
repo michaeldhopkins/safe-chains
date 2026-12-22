@@ -419,65 +419,12 @@ const XCODEBUILD_VALUED: &[&str] = &[
 
 /// `xcodebuild` takes actions and `KEY=VALUE` build settings as bare words. Every bare word is
 /// judged by its shape: a setting that names a tool runs it, `install` / `installsrc` write the
+mod xcodebuild;
+
 /// product to `$DSTROOT`, and a word that reaches outside the project points the build at files
 /// nobody has seen. A default package registry is a remote whose packages the build runs.
 fn xcodebuild_settings(tokens: &[Token]) -> bool {
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            return tokens[i + 1..].iter().any(|token| xcodebuild_word_refused(token.as_str()));
-        }
-        if t.strip_prefix("-defaultPackageRegistryURL")
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
-        {
-            return true;
-        }
-        if let Some(glued) = valued_assignment(t, XCODEBUILD_VALUED) {
-            i += if glued { 1 } else { 2 };
-            continue;
-        }
-        if t.starts_with('-') && t != "-" {
-            if t.split_once('=').is_some_and(|(_, value)| leaves_the_project(value)) {
-                return true;
-            }
-            i += 1;
-            continue;
-        }
-        if xcodebuild_word_refused(t) {
-            return true;
-        }
-        i += 1;
-    }
-    false
-}
-
-fn xcodebuild_word_refused(word: &str) -> bool {
-    matches!(word, "install" | "installsrc") || setting_key(word).is_some_and(names_a_tool_or_install_root) || leaves_the_project(word)
-}
-
-/// The key of a `KEY=VALUE` or `KEY[cond=…]…=VALUE` build setting.
-fn setting_key(word: &str) -> Option<&str> {
-    let end = word.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(word.len());
-    let key = &word[..end];
-    if key.is_empty() || key.starts_with(|c: char| c.is_ascii_digit()) {
-        return None;
-    }
-    let mut rest = &word[end..];
-    while let Some(inner) = rest.strip_prefix('[') {
-        rest = &inner[inner.find(']')? + 1..];
-    }
-    rest.starts_with('=').then_some(key)
-}
-
-fn names_a_tool_or_install_root(key: &str) -> bool {
-    matches!(key, "CC" | "CXX" | "CPLUSPLUS" | "LD" | "LDPLUSPLUS" | "LIBTOOL" | "DSTROOT") || key.ends_with("_EXEC")
-}
-
-/// A path, a home or variable reference, or a parent step: the build would reach outside the
-/// project through it, and its target is not known from the text.
-fn leaves_the_project(text: &str) -> bool {
-    text.contains(['/', '~', '$', '`']) || text.contains("..")
+    xcodebuild::xcodebuild_settings(tokens)
 }
 
 /// `Some(true)` when `token` is `flag=value`; `Some(false)` when it is a valued flag whose

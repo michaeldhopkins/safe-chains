@@ -1337,6 +1337,21 @@ allowed = [
 path_flags = [{ flag = "-XX:HeapDumpPath", role = "write" }]
 because = "passed to the JVM running Maven"
 measured = false
+[env.M2_HOME]
+shape = "exec-path"
+single_value = true
+because = "the Maven installation the mvnw script keeps when it is set and passes as -Dmaven.home, the directory whose lib/ext Maven loads. Apache Maven 3.5.0 removed this variable from bin/mvn"
+measured = false
+[env.MAVEN_HOME]
+shape = "exec-path"
+single_value = true
+because = "the Maven installation directory the launcher passes as -Dmaven.home, from which Maven loads lib/ext and, since 3.10, conf/extensions.xml. Current bin/mvn assigns it from the script's own directory"
+measured = false
+[env.MAVEN_BASEDIR]
+shape = "exec-path"
+single_value = true
+because = "Maven 3.9 and 3.10 use this as the project base when it is set, prepend that directory's .mvn/jvm.config to the JVM options, and load .mvn/extensions.xml from the project base"
+measured = false
 [env.JDK_JAVA_OPTIONS]
 shape = "option-string"
 allowed = [
@@ -1896,15 +1911,28 @@ twin_flag = "rsync -e {v} ./src/ ./dst/"
 twin_base = "rsync ./src/ ./dst/"
 because = "the remote shell rsync executes (the --rsh/-e twin)"
 [env.DEVELOPER_DIR]
-shape = "exec-path"
+shape = "apple-dev-path"
 single_value = true
 because = "retargets the developer directory xcrun and the /usr/bin/git, clang and swift stubs dispatch into"
+
+[env.SDKROOT]
+shape = "apple-dev-path"
+single_value = true
+twin_flag = "xcrun --sdk {v} swift-format lint Sources/"
+twin_base = "xcrun swift-format lint Sources/"
+because = "selects the Apple SDK whose settings, headers, libraries, and tools xcrun, xcodebuild, swift, swiftc, clang, cc, cargo, and make resolve (the --sdk twin)"
+
 [env.TOOLCHAINS]
-shape = "exec-path"
+shape = "apple-dev-path"
 single_value = true
 twin_flag = "xcrun --toolchain {v} swift-format lint Sources/"
 twin_base = "xcrun swift-format lint Sources/"
 because = "selects the xctoolchain xcrun dispatches tools from (the --toolchain twin)"
+[env.SWIFT_EXEC]
+shape = "exec-path"
+single_value = true
+because = "the swiftc Swift Package Manager runs when this is set: it looks up SWIFT_EXEC and uses that path as the compiler, and the Swift FAQ invokes it as SWIFT_EXEC=/path/to/swiftc swift build"
+measured = false
 [env.RSYNC_PARTIAL_DIR]
 shape = "data-write"
 single_value = true

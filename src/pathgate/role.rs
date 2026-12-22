@@ -27,6 +27,10 @@ pub(crate) enum Role {
     /// (the execution-origin band), where `write` would allow `/tmp`. See
     /// docs/design/behavioral-taxonomy-execution-origin.md.
     Exec,
+    /// Apple developer-toolchain paths (`SDKROOT`, `-sdk`, `-toolchain`): `Exec` rules plus paths
+    /// inside an installed Xcode bundle or Command Line Tools.
+    #[serde(rename = "apple_dev_path")]
+    AppleDevPath,
     /// An executor path that rollup will also accept as inline JavaScript. `--plugin` / `-p`
     /// values containing `{`, `=`, or `,` are evaluated as a function body (`commandPlugins.ts`);
     /// a package name or a project file has none of those, and is judged as `exec`.
@@ -60,9 +64,10 @@ impl Role {
             Role::Read => 1,
             Role::ReadTree => 2,
             Role::Write => 3,
-            Role::Exec | Role::RemoteShell | Role::GoLdflags => 4,
-            Role::Refused => 6,
-            Role::Plugin => 5,
+            Role::AppleDevPath => 4,
+            Role::Exec | Role::RemoteShell | Role::GoLdflags => 5,
+            Role::Plugin => 6,
+            Role::Refused => 7,
         }
     }
 }
@@ -74,6 +79,7 @@ pub(super) fn judge(role: Role, path: &str) -> Verdict {
         Role::Read => crate::engine::resolve::read_content_verdict(path),
         Role::ReadTree => crate::engine::resolve::read_tree_verdict(path),
         Role::Write => crate::engine::resolve::write_target_verdict(path),
+        Role::AppleDevPath => crate::envvars::apple_dev_path_verdict(path),
         Role::Exec => crate::engine::resolve::execute_file_verdict(path),
         Role::Plugin => plugin_verdict(path),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
@@ -118,11 +124,12 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 9] = [
+    const ALL: [(Role, &str); 10] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
         (Role::Write, "write"),
+        (Role::AppleDevPath, "apple_dev_path"),
         (Role::Exec, "exec"),
         (Role::RemoteShell, "remote_shell"),
         (Role::GoLdflags, "go_ldflags"),
@@ -133,17 +140,18 @@ mod tests {
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
     fn rung(index: usize) -> usize {
         match index {
-            7 => 6,
-            8 => 5,
-            i => i.min(4),
+            8 => 7,
+            9 => 6,
+            i => i.min(5),
         }
     }
 
     proptest! {
         /// Every role parses from the name the TOML uses, and a role later on the ladder ignore,
-        /// read, read_tree, write, the two executor roles, then plugin never withholds less.
+        /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
+        /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..9, b in 0usize..9) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..10, b in 0usize..10) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

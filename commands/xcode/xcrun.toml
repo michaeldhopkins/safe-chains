@@ -19,7 +19,7 @@ examples_denied = [
 ]
 
 [command.path_gate]
-flags = { "--toolchain" = "exec" }
+flags = { "--sdk" = "apple_dev_path", "--toolchain" = "apple_dev_path" }
 
 [command.wrapper]
 standalone = ["-l", "-n", "-v", "--log", "--no-cache", "--verbose"]
