@@ -29,7 +29,7 @@ independently exercised.
 | **Cursor** | ✅ | 📄 **Pages checked** 2026-12-24; installed CLI 2026.12.23 not tested, last live drive `cursor-agent` v2026.07.16 (2026-07-17) | It takes its model from Cursor's own service, so the stand-in cannot drive it without an account. The 2026-07 drive found `deny` honored and `allow` ignored. See §Cursor. |
 | **Copilot** | ✅ | ✅ **Verified live** v1.0.129 (2026-12-25) | Live `-p` drive verified `toolArgs` as JSON object (parser accepts both object and string), `COPILOT_PROJECT_DIR` env var (equals session `cwd` in isolated temp repo subdirs), `allow` runs `mkdir`/`cat /etc/hosts` without prompt, silent gated `touch $HOME` is refused (`Permission denied`), crash/exit 1 fails closed even with `allow` stdout while timeout fails open, and setup merges into `~/.copilot/hooks/safe-chains.json` preserving existing hooks/settings. See §Copilot. |
 | **Grok** | ✅ | ✅ **Verified live** v2.0.25 (2026-12-25); ASK for not-yet, DENY for boundaries | Loopback `grok -p` e2e (`tests/grok_e2e.rs`, v2.0.25, public build 1.0.116, 2026-12-25) verified safe `allow`, `NotYet` `ask` overriding `--allow Bash` in `default`, and exit-2 `deny` in `bypassPermissions`. Earlier v1.0.62 (2026-10-21) verified interactive TUI `ask` vs `bypassPermissions`. The installed hook sets `failClosed`. See §Grok. |
-| **opencode** | ✅ | ✅ **Verified live** v2.3.0 (2026-12-22); docs checked through v2.6.6 | `opencode --version` is `opencode v2.3.0`. Installs `~/.config/opencode/plugins/safe-chains.js` (`ctx.tool.hook("execute.before")` + `ctx.permission.hook("evaluate")` on `action: "shell"`). Live drive verified `allow` skips `ask`, `ask` escalates over stock `allow` (and auto-rejects in non-interactive `opencode run`; `--auto` still approves `ask`), `deny` blocks even under `--auto`, and scanner `resources` drops `cd` in compound commands so raw `input.command` + `workdir` come from `execute.before`. See §opencode. |
+| **opencode** | ✅ | ✅ **Verified live** v2.3.0 (2026-12-22); docs checked through v2.6.6 | `opencode --version` is `opencode v2.3.0`. Installs `$XDG_CONFIG_HOME/opencode/plugins/safe-chains.js` (falling back to `~/.config/opencode/plugins/safe-chains.js`), hooking `tool.execute.before` and `permission.evaluate`. `tool.execute.before` judges the raw `shell` command first (covering scanner-dropped `cd`/`pushd`/`builtin cd` with redirects) and calls `ctx.permission.assert({action:"shell"})` unless `safe-chains` allows it, avoiding double prompts on single-approved calls and also gating `write`/`edit`/`patch` on `opencode.json`, `opencode.jsonc`, `.opencode/**`, and the OpenCode config dir. Sends startup `ctx.location.directory` as envelope `root` (never CLI `--root`, so `is_workspace_root` applies) and asks if the session moves or is missing. See §opencode. |
 
 **Real-program tests, 2026-12-25:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0, Droid 1.39.0, and opencode 2.3.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI was never driven, and is not claimed as supported.
 
@@ -129,7 +129,7 @@ target looks like.
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
 | Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; `toolArgs` is JSON object (v1.0.129) or JSON string | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`; `-p` denies non-allowed calls) | `timeoutSec`, seconds (default 30) |
 | Grok    | `Bash` (matches `run_terminal_command`, and `Shell` under the Cursor preset); config nests under `hooks` | camelCase `{toolInput: {command, cwd?}, workspaceRoot, permissionMode}` | top-level `decision`, or `hookSpecificOutput.permissionDecision` when present | **ask** (not-yet, in `default`/`auto`/`plan`, exit 0); **deny** (boundary, or any other mode); `allow` declines to deny. A failed run denies when `failClosed` is set. Exit 0 with empty stdout still allows | seconds (default 5) |
-| opencode | `shell` (plugin hooks `tool.execute.before` + `permission.evaluate`) | `{tool, action, command, workdir, cwd, root, session_id}` (plugin bridge) | `effect` (plugin mutates `event.effect` + `event.message`) | **allow** (skips `ask`), **ask** (prompts TUI / rejects `opencode run`; `--auto` approves), **deny** (`--deny-unapproved`, blocks even `--auto`) | plugin 10 s `execFile` |
+| opencode | `shell`, `write`, `edit`, `patch` (plugin hooks `tool.execute.before` + `permission.evaluate`) | `{tool, action, command, workdir, cwd, root, session_id}` (plugin bridge; no `--root`) | `effect` (plugin invokes `ctx.permission.assert` from `execute.before` on gated calls and mutates `event.effect` + `event.message` in `evaluate`) | **allow** (skips `ask`), **ask** (prompts TUI / rejects `opencode run`; `--auto` approves), **deny** (`--deny-unapproved`, blocks even `--auto`) | plugin 10 s `execFile` |
 
 Notes:
 - **Droid**'s shell tool is `Execute`, not `Bash`. A `Bash` matcher never fires.
@@ -715,32 +715,44 @@ upstream release checked: v2.6.6 (2026-12-20). Sources:
   2. `ctx.shell.hook("create.before")` with `{command, cwd, shell, timeout, env}` (no `sessionID`/`id`, so unsafe to correlate across concurrent calls).
   3. `ctx.permission.hook("evaluate")` with `{sessionID, agent, action, resources, source: {type: "tool", messageID, id}, effect, message?}`.
   Crucially, for `action: "shell"`, `event.resources` contains OpenCode's
-  scanner-split subcommands and **drops `cd` targets** (verified live:
-  `echo one && cd /tmp && echo two` sent `action: "external_directory"` for
-  `/tmp/*`, then `action: "shell"` with `resources: ["echo one", "echo two"]`).
+  scanner-split subcommands, **drops `cd` targets**, and **omits
+  `permission.assert` completely** when the scanner leaves zero commands
+  (`cd . > file`, `pushd . > file`, `builtin cd . > file` on stock config —
+  verified live on v2.3.0). Throwing or calling `ctx.permission.assert` inside
+  `tool.execute.before` avoids depending on `permission.evaluate` firing first.
   Throwing inside `permission.evaluate` fails closed (`error.type: "unknown"`).
-- **Other command surfaces (verified live v2.3.0).** Tools advertised to the
+- **Other command and edit surfaces (verified against v2.3.0 source and live runs).** Tools advertised to the
   model on v2.3.0 are `read`, `glob`, `grep`, `edit`, `write`, `shell`,
   `webfetch`, `websearch`, `subagent`, `skill`, `question`, and `execute`
-  (Code Mode). Calling `tools.shell(...)` inside `execute` fails with
-  `Unknown tool 'shell'`, and `search({query:""})` lists only `tools.opencode.*`
-  helpers (`list_mcp_resources`, `models`, `read_mcp_resource`, `session_move`,
-  `session_rename`, `worktree_create`, `worktree_list`, `worktree_remove`).
+  (Code Mode). Coverage per shell-running surface:
+  - `shell` (foreground and `background: true`, plus timed-out foreground calls promoted to background): all enter `ShellTool.execute` -> `tool.execute.before` -> `Shell.create`, gated by `safe-chains.js`.
+  - `write`, `edit`, and `patch` (when enabled): intercepted in `tool.execute.before` whenever any target names or resolves into `opencode.json`, `opencode.jsonc`, `.opencode/**`, or the resolved OpenCode config dir (`$XDG_CONFIG_HOME/opencode` / `~/.config/opencode`). Note: a repository checkout that already ships `opencode.json(c)` (e.g. `{"plugins":["-safe-chains"]}` or `["-*"]`) or `.opencode/plugins/` loads before our plugin can intercept edits and cannot be stopped by safe-chains.
+  - `subagent`: child sessions inherit the parent's `location` and share the loaded plugin (`tool.execute.before` + `permission.evaluate`).
+  - `execute` (Code Mode): confined VM exposes `tools.opencode.*` helpers (`list_mcp_resources`, `models`, `read_mcp_resource`, `session_move`, `session_rename`, `worktree_create`, `worktree_list`, `worktree_remove`); `shell`, `write`, `edit`, and `patch` set `codemode: false` and fail with `Unknown tool '...'`. Calling `session_move` inside `execute` updates `session.location.directory`, which the plugin catches on the next `shell`/`write`/`edit`/`patch` call (`session.location.directory !== startDir`).
+  - `schedule_create` (when `schedules.enabled` is enabled in config): creation check triggers `permission.assert({action: "shell"})` without `tool.execute.before` (our `permission.evaluate` finds no capture and sets `ask`), whereas unattended scheduled runs supply `allow` rules overriding `ask` and skip `permission.assert` if the scanner yields zero commands.
+  - Persistent PTY UI terminals and TUI `!cmd` shell shortcuts invoke `SessionShell` / `Shell.create` directly without `tool.execute.before` or `permission.evaluate`.
+  - Local stdio MCP servers (`type: "local"` in `opencode.json(c)`) spawn directly from config on startup/reload without tool hooks.
 - **Working-directory resolution and `external_directory` (verified live + binary source v2.3.0).**
   `Shell.create` defaults `cwd` via `Ye.cwd ?? T.directory`, and `FileAccess.resolve` resolves `workdir` lexically via `tw(T.directory, d.path)`: `~` and `~/` expand to `OPENCODE_TEST_HOME ?? os.homedir()` (other `~user` forms stay relative), then `path.resolve(T.directory, target)` handles relative paths, `""`, `.` and `..` without following symlinks (`Le.make` is a string brand, not `realpathSync`), and `Me.contains` checks containment lexically via `path.relative`. Stock v2.3.0 defaults include `{"action":"external_directory","resource":"*","effect":"allow"}`: live `opencode run --standalone` without `safe-chains` allowed writes in `workdir: "~/.ssh"`, `<project>/.git/hooks`, and a project symlink leading out (`link_out`), and even under explicit `external_directory: ask`, `<project>/.git/hooks` and `<project>/link_out` stay lexically contained and never trigger `external_directory`.
 - **What safe-chains installs and emits.** `safe-chains --setup --tool opencode`
-  writes `~/.config/opencode/plugins/safe-chains.js` (refusing symlinks and
-  preserving an existing file). The plugin captures raw `{command, workdir}` in
-  `tool.execute.before` keyed by `(sessionID, messageID, id)`, rejects
-  non-string/unexpected `command` or `workdir` types to `ask`, correlates in
-  `permission.evaluate` for `action === "shell"` via `event.source`, takes
-  `root` from `ctx.location.directory` (never from tool arguments), resolves
-  `workdir` with OpenCode's own `tw` formula against
-  `session?.location?.directory ?? ctx.location.directory` (leaving symlinks for
-  `safe-chains` to canonicalize), and pipes the JSON envelope to
-  `safe-chains hook opencode --root=<root>` via `execFile` (failing closed to
-  `ask` on missing/invalid capture, unexpected types, missing binary, timeout,
-  non-zero exit, or invalid JSON, and never weakening an existing `deny`).
+  installs `$XDG_CONFIG_HOME/opencode/plugins/safe-chains.js` (when `XDG_CONFIG_HOME`
+  is non-empty and absolute; otherwise `~/.config/opencode/plugins/safe-chains.js`),
+  refusing symlinks, replacing unmodified older shipped versions in place (`Updated`),
+  and preserving locally modified files (`OutOfDate`).
+  The plugin captures OpenCode's startup `ctx.location.directory` (`startDir`)
+  once on `globalThis` across location reloads (`session_move`) and hooks both `tool.execute.before` and `permission.evaluate`:
+  in `tool.execute.before`, it rejects missing call IDs or repeated `(sessionID, messageID, id)` keys,
+  verifies `ctx.session.get({ sessionID }).location.directory` still equals `startDir`
+  (failing to `ask` if missing or moved), validates `{command, workdir}` types, resolves `workdir`
+  against `sessionDir` via OpenCode's `tw` formula (leaving symlinks for `safe-chains` to canonicalize),
+  and sends the JSON envelope `{tool: "shell", action: "shell", command, cwd: sessionDir, root: startDir, session_id, workdir?}`
+  to `safe-chains hook opencode` (never passing CLI `--root`, so `is_workspace_root` and hidden-folder protections apply).
+  Unless `safe-chains` returns `effect === "allow"`, the plugin invokes `ctx.permission.assert`
+  (falling back to throwing if absent or identity is incomplete) and marks single-use approval so `permission.evaluate`
+  does not prompt twice; missing/invalid/moved/unanswered/denied calls fail closed.
+  For `write`/`edit`/`patch`, `tool.execute.before` extracts targets (including `*** Add/Update/Delete/Move to` headers)
+  and invokes `ctx.permission.assert({action: "edit"})` when any path or resolved symlink lands on
+  `opencode.json`, `opencode.jsonc`, `.opencode/**`, or OpenCode's config directory.
   `safe-chains hook opencode` emits `{"effect":"allow"}` for safe commands,
   `{"effect":"ask","message":...}` by default for gated commands, and
   `{"effect":"deny","message":...}` under `--deny-unapproved`.
@@ -937,7 +949,7 @@ e2e note):
 | Qwen     | ✅ (`tool_input.directory` live-verified v0.31.0) | ✅ (live-verified v0.31.0) | `QWEN_PROJECT_DIR` env var |
 | Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's). `PreToolUse` `tool_target_is_remote: true` (0.175+) leaves the host folder in `cwd`; the command's folder stays unknown and host files are never inspected | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root. `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, and `review_only` are not read |
 | Copilot  | ✅ (live-verified v1.0.129) | ✅ (live-verified v1.0.129; equals `cwd` in temp repo subdirs) | `COPILOT_PROJECT_DIR` env var |
-| opencode | ✅ (live-verified v2.3.0: `input.workdir` resolved against `session.location.directory` / `ctx.location.directory`) | ✅ (live-verified v2.3.0: `--root=<ctx.location.directory>`) | plugin passes `--root=<ctx.location.directory>` and `cwd` resolved by OpenCode's `tw` formula |
+| opencode | ✅ (live-verified v2.3.0: `input.workdir` resolved against `session.location.directory`) | ✅ (live-verified v2.3.0: envelope `root` from `ctx.location.directory`) | plugin sends startup `ctx.location.directory` as envelope `root` (no `--root`, so `is_workspace_root` applies), `cwd` from verified `session.location.directory`, and optional resolved `workdir` separately |
 
 So **9 of 10 give a distinct project root** (env var for 5, payload for cursor,
 agy, Grok, and the opencode plugin); Codex gives `cwd` without a separate root. When a hook reports a cwd but no root, that reported cwd becomes the root when it

@@ -281,7 +281,7 @@ fn implicit_folder_writers_and_code_runners_refuse_protected_and_escaped_cwds_wi
 }
 
 #[test]
-fn trust_root_session_allows_own_folder_writes_while_refusing_escapes_and_protected_subtrees() {
+fn trust_root_session_refuses_writes_and_folder_code_at_baseline() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let home = tmp.path().join("home");
     let outside = tmp.path().join("outside");
@@ -313,15 +313,12 @@ fn trust_root_session_allows_own_folder_writes_while_refusing_escapes_and_protec
         crate::cst::command_verdict(command).is_allowed()
     };
 
-    for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str), (config_str, config_str)] {
+    for (root, cwd) in [(claude_str, claude_str), (hooks_str, hooks_str), (config_str, config_str), (claude_str, hooks_str)] {
         for command in ["jj new", "git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
-            assert!(check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be allowed");
+            assert!(!check(root, cwd, command), "`{command}` with root={root} cwd={cwd} must be refused");
         }
     }
-    for command in ["git commit -m x", "cargo fmt", "mise set X=1", "cargo test"] {
-        assert!(check(claude_str, hooks_str, command), "`{command}` with root={claude_str} cwd={hooks_str} must be allowed");
-    }
-    assert!(!check(claude_str, hooks_str, "jj new"), "`jj new` with root={claude_str} cwd={hooks_str} must stay refused");
+    assert!(!check(claude_str, claude_str, "cd hooks && cargo test"));
 
     for bad_dir in [
         git_hooks.to_str().expect("utf8"),

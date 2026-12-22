@@ -60,7 +60,9 @@ pub(crate) fn json_kind(v: &serde_json::Value) -> &'static str {
 
 pub enum InstallOutcome {
     Installed { path: PathBuf },
+    Updated { path: PathBuf },
     AlreadyConfigured { path: PathBuf },
+    OutOfDate { path: PathBuf },
     Skipped { reason: String },
 }
 
@@ -68,7 +70,11 @@ impl InstallOutcome {
     pub fn message(&self, target_display: &str) -> String {
         match self {
             InstallOutcome::Installed { path } => format!("{target_display}: installed → {}", path.display()),
+            InstallOutcome::Updated { path } => format!("{target_display}: out of date, updated → {}", path.display()),
             InstallOutcome::AlreadyConfigured { path } => format!("{target_display}: already configured at {}", path.display()),
+            InstallOutcome::OutOfDate { path } => {
+                format!("{target_display}: out of date at {} (modified locally; left unchanged)", path.display())
+            }
             InstallOutcome::Skipped { reason } => format!("{target_display}: skipped, {reason}"),
         }
     }

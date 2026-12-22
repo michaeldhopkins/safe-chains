@@ -1,7 +1,10 @@
+use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 
 use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
@@ -27,35 +30,13 @@ impl Target for OpenCodeTarget {
     }
 
     fn detect_paths(&self, home: &Path) -> Vec<PathBuf> {
-        vec![home.join(".config").join("opencode")]
+        let xdg = std::env::var_os("XDG_CONFIG_HOME");
+        vec![config_dir(home, xdg.as_deref())]
     }
 
     fn install(&self, home: &Path) -> Result<InstallOutcome, String> {
-        let dir = home.join(".config").join("opencode");
-        if !dir.exists() {
-            return Ok(InstallOutcome::Skipped {
-                reason: format!("~/.config/opencode not found at {} (OpenCode not installed)", dir.display()),
-            });
-        }
-
-        let plugins_dir = dir.join("plugins");
-        if let Ok(meta) = std::fs::symlink_metadata(&plugins_dir)
-            && (meta.file_type().is_symlink() || !meta.is_dir())
-        {
-            return Err(format!("refusing to write through non-directory {}", plugins_dir.display()));
-        }
-        std::fs::create_dir_all(&plugins_dir).map_err(|e| format!("Could not create {}: {e}", plugins_dir.display()))?;
-
-        let path = plugins_dir.join("safe-chains.js");
-        if let Ok(meta) = std::fs::symlink_metadata(&path) {
-            if meta.file_type().is_symlink() || !meta.is_file() {
-                return Err(format!("refusing to overwrite non-regular file {}", path.display()));
-            }
-            return Ok(InstallOutcome::AlreadyConfigured { path });
-        }
-
-        std::fs::write(&path, PLUGIN_SOURCE).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
-        Ok(InstallOutcome::Installed { path })
+        let xdg = std::env::var_os("XDG_CONFIG_HOME");
+        self.install_with_xdg(home, xdg.as_deref())
     }
 
     fn hook_format(&self) -> Option<&dyn HookFormat> {
@@ -72,6 +53,76 @@ impl Target for OpenCodeTarget {
 }
 
 const PLUGIN_SOURCE: &str = include_str!("../../opencode-plugin.js");
+
+const LEGACY_PLUGIN_SHA256: &[&str] = &[
+    "8c52bd5f3859dca6c9ba9ddf5e0c68f0e70492f8e1b6fde09ca59c9aedc48b1f",
+    "5bf6476f3778aa232bccb627af17bb0bfffffe36729c03396eea968911b421c7",
+    "c65b2f6b34d060de99c295d89c34808ba5308342dbe8cb2426a415bc617691d2",
+    "7fa6f39055fb30a81376a42ac7f8da6fb223b491cf80503608b2045f77539411",
+];
+
+fn config_dir(home: &Path, xdg_config_home: Option<&OsStr>) -> PathBuf {
+    match xdg_config_home {
+        Some(xdg) if !xdg.is_empty() && Path::new(xdg).is_absolute() => PathBuf::from(xdg).join("opencode"),
+        _ => home.join(".config").join("opencode"),
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+fn is_known_previous_plugin(bytes: &[u8]) -> bool {
+    let hash = sha256_hex(bytes);
+    LEGACY_PLUGIN_SHA256.contains(&hash.as_str())
+}
+
+impl OpenCodeTarget {
+    fn install_with_xdg(&self, home: &Path, xdg_config_home: Option<&OsStr>) -> Result<InstallOutcome, String> {
+        let default_dir = home.join(".config").join("opencode");
+        let dir = config_dir(home, xdg_config_home);
+        if !dir.exists() {
+            let reason = if dir == default_dir {
+                format!("~/.config/opencode not found at {} (OpenCode not installed)", dir.display())
+            } else {
+                format!("{} not found (OpenCode not installed)", dir.display())
+            };
+            return Ok(InstallOutcome::Skipped { reason });
+        }
+
+        let plugins_dir = dir.join("plugins");
+        if let Ok(meta) = std::fs::symlink_metadata(&plugins_dir)
+            && (meta.file_type().is_symlink() || !meta.is_dir())
+        {
+            return Err(format!("refusing to write through non-directory {}", plugins_dir.display()));
+        }
+        std::fs::create_dir_all(&plugins_dir).map_err(|e| format!("Could not create {}: {e}", plugins_dir.display()))?;
+
+        let path = plugins_dir.join("safe-chains.js");
+        if let Ok(meta) = std::fs::symlink_metadata(&path) {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(format!("refusing to overwrite non-regular file {}", path.display()));
+            }
+            let existing = std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+            if existing == PLUGIN_SOURCE.as_bytes() {
+                return Ok(InstallOutcome::AlreadyConfigured { path });
+            }
+            if is_known_previous_plugin(&existing) {
+                std::fs::write(&path, PLUGIN_SOURCE).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+                return Ok(InstallOutcome::Updated { path });
+            }
+            return Ok(InstallOutcome::OutOfDate { path });
+        }
+
+        std::fs::write(&path, PLUGIN_SOURCE).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+        Ok(InstallOutcome::Installed { path })
+    }
+}
 
 static OPENCODE_ASK: OpenCodeHookFormat = OpenCodeHookFormat { deny_unapproved: false };
 static OPENCODE_DENY: OpenCodeHookFormat = OpenCodeHookFormat { deny_unapproved: true };
@@ -196,10 +247,10 @@ mod tests {
     }
 
     #[test]
-    fn install_writes_plugin_and_is_idempotent() {
+    fn install_writes_plugin_updates_unmodified_old_versions_and_preserves_custom_edits() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".config/opencode")).unwrap();
-        let outcome = target().install(dir.path()).unwrap();
+        let outcome = target().install_with_xdg(dir.path(), None).unwrap();
         let InstallOutcome::Installed { path } = outcome else {
             panic!("expected Installed");
         };
@@ -208,11 +259,41 @@ mod tests {
         assert!(body.contains("safe-chains"), "plugin must identify safe-chains");
         assert!(body.contains("hook"), "plugin must invoke safe-chains hook opencode");
 
+        let same = target().install_with_xdg(dir.path(), None).unwrap();
+        assert!(matches!(same, InstallOutcome::AlreadyConfigured { .. }));
+
         let custom = "// user edited\n";
         std::fs::write(&path, custom).unwrap();
-        let again = target().install(dir.path()).unwrap();
-        assert!(matches!(again, InstallOutcome::AlreadyConfigured { .. }));
+        let out_of_date = target().install_with_xdg(dir.path(), None).unwrap();
+        assert!(matches!(out_of_date, InstallOutcome::OutOfDate { .. }));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), custom);
+
+        let previous = b"import { execFileSync } from \"node:child_process\";\n\nexport const SafeChains = async () => ({\n  \"tool.execute.before\": async (input, output) => {\n    if (input.tool === \"bash\") {\n      try {\n        execFileSync(\"safe-chains\", [output.args.command]);\n      } catch {\n        throw new Error(\"Command not in safe-chains allowlist\");\n      }\n    }\n  }\n})\n";
+        assert!(is_known_previous_plugin(previous));
+        std::fs::write(&path, previous).unwrap();
+        let updated = target().install_with_xdg(dir.path(), None).unwrap();
+        assert!(matches!(updated, InstallOutcome::Updated { .. }));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), PLUGIN_SOURCE);
+    }
+
+    #[test]
+    fn install_honors_xdg_config_home_and_ignores_empty_or_relative() {
+        let dir = tempfile::tempdir().unwrap();
+        let xdg = dir.path().join("custom-xdg");
+        std::fs::create_dir_all(xdg.join("opencode")).unwrap();
+        let outcome = target().install_with_xdg(dir.path(), Some(xdg.as_os_str())).unwrap();
+        let InstallOutcome::Installed { path } = outcome else {
+            panic!("expected Installed under XDG_CONFIG_HOME");
+        };
+        assert_eq!(path, xdg.join("opencode/plugins/safe-chains.js"));
+
+        std::fs::create_dir_all(dir.path().join(".config/opencode")).unwrap();
+        let rel = std::ffi::OsString::from("relative-xdg");
+        let fallback = target().install_with_xdg(dir.path(), Some(rel.as_os_str())).unwrap();
+        let InstallOutcome::Installed { path: default_path } = fallback else {
+            panic!("expected fallback Installed when XDG_CONFIG_HOME is relative");
+        };
+        assert_eq!(default_path, dir.path().join(".config/opencode/plugins/safe-chains.js"));
     }
 
     #[cfg(unix)]
@@ -225,7 +306,7 @@ mod tests {
         let victim = dir.path().join("victim.js");
         std::fs::write(&victim, "keep").unwrap();
         std::os::unix::fs::symlink(&victim, plugins.join("safe-chains.js")).unwrap();
-        assert!(target().install(dir.path()).is_err());
+        assert!(target().install_with_xdg(dir.path(), None).is_err());
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
     }
 

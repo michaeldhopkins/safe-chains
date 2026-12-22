@@ -82,9 +82,14 @@ pub(crate) fn component_may_name(component: &str, name: &str, fold: bool) -> boo
         return glob_may_match(&pattern, name);
     }
     if component.contains(['*', '?', '[']) {
-        return glob_may_match(component, name);
+        return glob_may_match(component, name) && (name.starts_with('.') || ascii_glob_names_stem(component));
     }
     if fold { component.eq_ignore_ascii_case(name) } else { component == name }
+}
+
+fn ascii_glob_names_stem(pattern: &str) -> bool {
+    let stem = pattern.split('.').next().unwrap_or(pattern);
+    collapse_brackets(stem).into_iter().filter(|c| c.is_ascii_alphanumeric()).count() >= 2
 }
 
 pub(crate) fn glob_may_match(pattern: &str, name: &str) -> bool {
@@ -349,5 +354,30 @@ mod tests {
         let own = frozen_metadata_wins(path, stricter);
         assert!(own.reads_secret);
         assert_eq!(own.write_locus, LocalLocus::SystemIntegrity);
+    }
+
+    #[test]
+    fn opencode_configs_and_plugin_dirs_are_write_frozen_everywhere_while_globs_stay_narrow() {
+        for path in [
+            "opencode.json", "opencode.jsonc", "sub/opencode.json", "sub/opencode.jsonc", "/tmp/r/opencode.json",
+            "/tmp/r/sub/opencode.jsonc", "opencode.*", "opencode.jso?", "[o]pencode.json", "open*code.jsonc", ".opencode",
+            ".opencode/plugins/p.js", ".opencode/plugin/p.ts", "packages/a/.opencode/plugins/p.js", "/tmp/r/.opencode/plugins/p.js",
+            ".opencod?/plugins/p.js",
+        ] {
+            let role = classify_text(path);
+            assert_eq!(role.write_locus, LocalLocus::WorktreeTrusted, "{path}");
+            assert_eq!(role.rebind_locus, LocalLocus::WorktreeTrusted, "{path}");
+            assert!(role.read_locus <= LocalLocus::WorktreeTrusted, "{path} stays readable");
+        }
+        super::super::with_os("macos", || {
+            for path in
+                ["OPENCODE.JSON", "Opencode.Jsonc", ".OPENCODE/plugins/p.js", "opencode.j\u{17F}on", ".\u{FF4F}pencode/plugins/p.js"]
+            {
+                assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "macos: {path}");
+            }
+        });
+        for ordinary in ["target/*", "dist/*.json", "build/?", "other.json", "sub/config.jsonc"] {
+            assert_eq!(classify_text(ordinary).write_locus, LocalLocus::Worktree, "{ordinary}");
+        }
     }
 }

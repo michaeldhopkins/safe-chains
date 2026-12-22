@@ -280,8 +280,15 @@ As of v1.0.71, Copilot honors both `permissionDecision: "allow"` and `"deny"`. C
 
 ## OpenCode
 
-Run `safe-chains --setup --tool=opencode` to install `~/.config/opencode/plugins/safe-chains.js` (requires OpenCode v2, which discovers plugins under `~/.config/opencode/plugins/`). The plugin captures raw shell calls in `tool.execute.before`, correlates them by call ID in `permission.evaluate`, and delegates `shell` decisions to `safe-chains hook opencode`:
+Run `safe-chains --setup --tool=opencode` to install the OpenCode v2 plugin into `$XDG_CONFIG_HOME/opencode/plugins/safe-chains.js` (when `XDG_CONFIG_HOME` is a non-empty absolute path) or `~/.config/opencode/plugins/safe-chains.js`. Re-running `--setup --tool=opencode` replaces an unmodified older version of the shipped plugin in place; if you customized the plugin locally, setup leaves it untouched and reports it as out of date. OpenCode v2 discovers `.js` files under that `plugins/` directory automatically.
 
-- Safe commands set `effect = "allow"` (auto-approved even when your OpenCode `permissions` default `shell` to `ask`).
-- Unapproved commands set `effect = "ask"` with safe-chains' explanation (prompting in interactive mode and auto-rejecting in non-interactive `opencode run`; pass `--deny-unapproved` in a custom invocation to emit `deny` instead).
-- Errors, timeouts, or missing command captures fail closed to `ask`.
+The plugin hooks `tool.execute.before` and `permission.evaluate`, sending the raw command and directories to `safe-chains hook opencode`:
+
+- Allowed shell commands proceed without prompting (even when your OpenCode permissions default `shell` to `ask`).
+- Unapproved shell commands trigger an OpenCode permission ask prompt from `tool.execute.before` (using OpenCode's explanation; prompting interactively and auto-rejecting in non-interactive `opencode run`, or approving under `--auto`; pass `--deny-unapproved` in a custom invocation to emit `deny` instead). Judging the raw command in `tool.execute.before` covers commands where OpenCode's built-in scanner omits `cd`, `pushd`, or `builtin cd` together with redirects.
+- Session directory changes after startup (`session_move`), missing session metadata, repeated call IDs, errors, and timeouts ask rather than falling back to allow.
+- `write`, `edit`, and `patch` calls targeting `opencode.json`, `opencode.jsonc`, `.opencode/**`, or OpenCode's config directory (including symlinks pointing there) ask for confirmation.
+
+**Pre-existing repository config:** safe-chains prompts on edits to `opencode.json`, `opencode.jsonc`, and `.opencode/**` during a session, but a repository checkout that already ships `opencode.json` / `opencode.jsonc` (for example `{"plugins": ["-safe-chains"]}` or `["-*"]`) or a plugin under `.opencode/plugins/` loads before safe-chains can intercept edits and cannot be stopped by us. Inspect untrusted checkouts before running OpenCode inside them.
+
+**Removing:** delete `~/.config/opencode/plugins/safe-chains.js` (or `$XDG_CONFIG_HOME/opencode/plugins/safe-chains.js` if `XDG_CONFIG_HOME` is set to an absolute path).

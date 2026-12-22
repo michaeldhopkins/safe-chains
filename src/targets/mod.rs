@@ -436,7 +436,9 @@ mod install_mode_tests {
         let path = PathBuf::from("/tmp/settings.json");
         let cases = [
             (InstallOutcome::Installed { path: path.clone() }, "installed", path.display().to_string()),
+            (InstallOutcome::Updated { path: path.clone() }, "updated", path.display().to_string()),
             (InstallOutcome::AlreadyConfigured { path: path.clone() }, "already configured", path.display().to_string()),
+            (InstallOutcome::OutOfDate { path: path.clone() }, "out of date", path.display().to_string()),
             (InstallOutcome::Skipped { reason: "Claude Code not installed".into() }, "skipped", "Claude Code not installed".into()),
         ];
         let mut seen = Vec::new();
@@ -447,8 +449,10 @@ mod install_mode_tests {
             assert!(message.contains(&detail), "{message}");
             seen.push(message);
         }
-        assert_ne!(seen[0], seen[1]);
-        assert_ne!(seen[0], seen[2]);
-        assert_ne!(seen[1], seen[2]);
+        for i in 0..seen.len() {
+            for j in (i + 1)..seen.len() {
+                assert_ne!(seen[i], seen[j]);
+            }
+        }
     }
 }

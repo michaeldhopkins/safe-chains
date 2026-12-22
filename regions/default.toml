@@ -146,6 +146,21 @@ path = ".envrc"
 role = "worktree-trusted"
 note = "direnv auto-executes .envrc on cd into its directory; a write plants code that runs on the next shell entry."
 researched = "2026-07-12"
+[[region]]
+path = ".opencode"
+role = "worktree-trusted"
+note = "OpenCode project config and local plugins (.opencode/plugins/, .opencode/plugin/, .opencode/opencode.json(c)); plugins execute arbitrary JS/TS on startup and config controls permissions/plugins. Nests at any depth."
+researched = "2026-12-22"
+[[region]]
+path = "opencode.json"
+role = "worktree-trusted"
+note = "OpenCode project config; plugins entries (`\"-safe-chains\"`, `\"-*\"`) disable or override safe-chains, and local plugins/MCP config run code. Nests at any depth."
+researched = "2026-12-22"
+[[region]]
+path = "opencode.jsonc"
+role = "worktree-trusted"
+note = "JSONC form of OpenCode project config (`opencode.json`); same plugin-disabling and code-execution surface. Nests at any depth."
+researched = "2026-12-22"
 
 # ── Scratch + standard streams: read/write ─────────────────────────────────────────────────
 [[region]]
