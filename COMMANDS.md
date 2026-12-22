@@ -6340,18 +6340,18 @@ Aliases: `gnatls`, `gnatchop`, `gnatpp`, `gnatkr`, `gnatxref`, `gnatfind`, `gnat
 ### `go`
 <p class="cmd-url"><a href="https://pkg.go.dev/cmd/go">https://pkg.go.dev/cmd/go</a></p>
 
-- **build**: Flags: --help, -a, -asan, -cover, -h, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -ldflags, -mod, -modfile, -o, -overlay, -p, -pgo, -pkgdir, -tags
+- **build**: Flags: --help, -a, -asan, -cover, -h, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -mod, -modfile, -o, -overlay, -p, -pgo, -pkgdir, -tags
 - **doc**: Flags: --help, -all, -c, -cmd, -h, -short, -src, -u
 - **env**: Flags: --help, -h, -json
 - **help**: Positional args accepted
-- **list**: Flags: --help, -a, -asan, -compiled, -cover, -deps, -e, -export, -find, -h, -linkshared, -m, -modcacherw, -msan, -n, -race, -retract, -test, -trimpath, -u, -v, -versions, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -f, -gccgoflags, -gcflags, -installsuffix, -json, -ldflags, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -reuse, -tags
+- **list**: Flags: --help, -a, -asan, -compiled, -cover, -deps, -e, -export, -find, -h, -linkshared, -m, -modcacherw, -msan, -n, -race, -retract, -test, -trimpath, -u, -v, -versions, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -f, -gccgoflags, -gcflags, -installsuffix, -json, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -reuse, -tags
 - **mod graph**: Flags: --help, -h
 - **mod verify**: Flags: --help, -h
 - **mod why**: Flags: --help, --m, --vendor, -h. Positional args accepted
-- **run**: Runs a workspace-local script/package (the first positional). Flags: --help, -a, -asan, -cover, -h, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -ldflags, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -tags
-- **test**: Flags: --help, -a, -asan, -benchmem, -cover, -failfast, -h, -json, -linkshared, -modcacherw, -msan, -n, -race, -short, -trimpath, -v, -work, -x. Valued: -asmflags, -bench, -benchtime, -blockprofile, -blockprofilerate, -buildmode, -buildvcs, -compiler, -count, -covermode, -coverpkg, -coverprofile, -cpu, -cpuprofile, -fuzz, -fuzzminimizetime, -fuzztime, -gccgoflags, -gcflags, -installsuffix, -ldflags, -list, -memprofile, -memprofilerate, -mod, -modfile, -mutexprofile, -mutexprofilefraction, -o, -outputdir, -overlay, -p, -parallel, -pgo, -pkgdir, -run, -shuffle, -skip, -tags, -timeout, -trace
+- **run**: Runs a workspace-local script/package (the first positional). Flags: --help, -a, -asan, -cover, -h, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -tags
+- **test**: Flags: --help, -a, -asan, -benchmem, -cover, -failfast, -h, -json, -linkshared, -modcacherw, -msan, -n, -race, -short, -trimpath, -v, -work, -x. Valued: -asmflags, -bench, -benchtime, -blockprofile, -blockprofilerate, -buildmode, -buildvcs, -compiler, -count, -covermode, -coverpkg, -coverprofile, -cpu, -cpuprofile, -fuzz, -fuzzminimizetime, -fuzztime, -gccgoflags, -gcflags, -installsuffix, -list, -memprofile, -memprofilerate, -mod, -modfile, -mutexprofile, -mutexprofilefraction, -o, -outputdir, -overlay, -p, -parallel, -pgo, -pkgdir, -run, -shuffle, -skip, -tags, -timeout, -trace
 - **version**: Flags: --help, -h, -m, -v
-- **vet**: Flags: --help, -a, -asan, -cover, -h, -json, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -c, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -ldflags, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -tags
+- **vet**: Flags: --help, -a, -asan, -cover, -h, -json, -linkshared, -modcacherw, -msan, -n, -race, -trimpath, -v, -work, -x. Valued: -asmflags, -buildmode, -buildvcs, -c, -compiler, -covermode, -coverpkg, -gccgoflags, -gcflags, -installsuffix, -mod, -modfile, -overlay, -p, -pgo, -pkgdir, -tags
 - Allowed standalone flags: --help, --version, -V, -h
 
 **Examples:**
@@ -12869,7 +12869,7 @@ Aliases: `gpwd`
 <p class="cmd-url"><a href="https://docs.pytest.org/">https://docs.pytest.org/</a></p>
 
 - Allowed standalone flags: --cache-clear, --cache-show, --co, --collect-only, --doctest-modules, --help, --last-failed, --lf, --markers, --new-first, --nf, --no-header, --quiet, --showlocals, --stepwise, --strict-markers, --verbose, --version, -h, -l, -q, -v, -x
-- Allowed valued flags: --basetemp, --color, --confcutdir, --deselect, --durations, --ignore, --import-mode, --junitxml, --log-cli-level, --maxfail, --rootdir, --timeout, -c, -k, -m, -p, -r, -W
+- Allowed valued flags: --basetemp, --color, --confcutdir, --deselect, --durations, --ignore, --import-mode, --junitxml, --log-cli-level, --maxfail, --rootdir, --timeout, -c, -k, -m, -r, -W
 - Bare invocation allowed
 
 **Examples:**
@@ -14835,7 +14835,7 @@ Aliases: `gsort`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>
 
 - Allowed standalone flags: --builders, --color, --exception-on-warning, --fail-on-warning, --fresh-env, --full-traceback, --help, --isolated, --keep-going, --nitpicky, --no-color, --pdb, --quiet, --really-quiet, --show-traceback, --silent, --verbose, --version, --write-all, -E, -I, -M, -N, -P, -Q, -T, -W, -a, -b, -h, -n, -q, -v
-- Allowed valued flags: --builder, --conf-dir, --define, --doctree-dir, --filenames, --html-define, --include, --jobs, --language, --name-suffix, --tag, --warning-file, -A, -D, -c, -d, -j, -t, -w
+- Allowed valued flags: --builder, --conf-dir, --doctree-dir, --filenames, --html-define, --include, --jobs, --language, --name-suffix, --tag, --warning-file, -A, -c, -d, -j, -t, -w
 
 ### `sphinx-quickstart`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/en/master/man/sphinx-quickstart.html">https://www.sphinx-doc.org/en/master/man/sphinx-quickstart.html</a></p>

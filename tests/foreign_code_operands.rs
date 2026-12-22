@@ -249,6 +249,83 @@ fn pytest_cannot_add_a_foreign_folder_to_its_import_path() {
 }
 
 #[test]
+fn pytest_cannot_load_plugins_with_p() {
+    for command in [
+        "pytest -p evil tests", "pytest -p /tmp/evil tests", "pytest -p=evil tests", "pytest -pevil tests", "pytest -vp evil tests",
+        "pytest tests -p evil",
+    ] {
+        assert!(!approved_in_project(command), "{command}");
+    }
+}
+
+#[test]
+fn sphinx_build_cannot_override_conf_with_define() {
+    for command in [
+        "sphinx-build -D extensions=evil docs out",
+        "sphinx-build -Dextensions=evil docs out",
+        "sphinx-build --define extensions=evil docs out",
+        "sphinx-build --define=extensions=evil docs out",
+        "sphinx-build -W -D extensions=sphinx.ext.autodoc docs out",
+    ] {
+        assert!(!approved_in_project(command), "{command}");
+    }
+}
+
+#[test]
+fn go_cannot_pass_arbitrary_ldflags() {
+    for command in [
+        "go build -ldflags=-extld=/tmp/evil ./...", "go build -ldflags -extld=/tmp/evil ./...",
+        "go build --ldflags=-extld=/tmp/evil ./...", "go list -ldflags=-extld=/tmp/evil ./...", "go run -ldflags=-extld=/tmp/evil .",
+        "go test -ldflags=-extld=/tmp/evil ./...", "go vet -ldflags=-extld=/tmp/evil ./...",
+    ] {
+        assert!(!approved_in_project(command), "{command}");
+    }
+}
+
+proptest! {
+    #[test]
+    fn pytest_p_refuses_any_plugin_name(name in "[a-z][a-z0-9_.:/-]{0,12}") {
+        for command in [
+            format!("pytest -p {name} tests"),
+            format!("pytest -p={name} tests"),
+            format!("pytest -p{name} tests"),
+        ] {
+            prop_assert!(!approved_in_project(&command), "{command}");
+        }
+    }
+
+    #[test]
+    fn sphinx_define_refuses_any_setting_override(
+        setting in "[a-z_]{1,12}",
+        value in "[a-zA-Z0-9_./,-]{1,12}",
+    ) {
+        for command in [
+            format!("sphinx-build -D {setting}={value} docs out"),
+            format!("sphinx-build -D{setting}={value} docs out"),
+            format!("sphinx-build --define {setting}={value} docs out"),
+            format!("sphinx-build --define={setting}={value} docs out"),
+        ] {
+            prop_assert!(!approved_in_project(&command), "{command}");
+        }
+    }
+
+    #[test]
+    fn go_ldflags_refuses_any_subcommand_and_flag(
+        sub in prop::sample::select(&["build", "list", "run", "test", "vet"][..]),
+        flag in "[a-zA-Z0-9_./=-]{1,12}",
+    ) {
+        let target = if sub == "run" { "." } else { "./..." };
+        for command in [
+            format!("go {sub} -ldflags={flag} {target}"),
+            format!("go {sub} -ldflags 'a {flag}' {target}"),
+            format!("go {sub} --ldflags={flag} {target}"),
+        ] {
+            prop_assert!(!approved_in_project(&command), "{command}");
+        }
+    }
+}
+
+#[test]
 fn a_test_runner_cannot_pass_its_interpreter_options_that_load_code() {
     for command in [
         "mocha -n require=/tmp/y/x.js",

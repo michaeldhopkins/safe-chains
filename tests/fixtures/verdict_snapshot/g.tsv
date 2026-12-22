@@ -11614,7 +11614,6 @@ go build -gccgoflags x	safe-write
 go build -gcflags x	safe-write
 go build -h	safe-write
 go build -installsuffix x	safe-write
-go build -ldflags x	safe-write
 go build -linkshared	safe-write
 go build -mod x	safe-write
 go build -modcacherw	safe-write
@@ -11680,7 +11679,6 @@ go list -gcflags x	inert
 go list -h	inert
 go list -installsuffix x	inert
 go list -json x	inert
-go list -ldflags x	inert
 go list -linkshared	inert
 go list -m	inert
 go list -mod x	inert
@@ -11744,7 +11742,6 @@ go run -gccgoflags x	inert
 go run -gcflags x	inert
 go run -h	inert
 go run -installsuffix x	inert
-go run -ldflags x	inert
 go run -linkshared	inert
 go run -mod x	inert
 go run -modcacherw	inert
@@ -11803,7 +11800,6 @@ go test -gcflags x	safe-read
 go test -h	safe-read
 go test -installsuffix x	safe-read
 go test -json	safe-read
-go test -ldflags x	safe-read
 go test -linkshared	safe-read
 go test -list x	safe-read
 go test -memprofile x	safe-read
@@ -11864,7 +11860,6 @@ go vet -gcflags x	safe-read
 go vet -h	safe-read
 go vet -installsuffix x	safe-read
 go vet -json	safe-read
-go vet -ldflags x	safe-read
 go vet -linkshared	safe-read
 go vet -mod x	safe-read
 go vet -modcacherw	safe-read

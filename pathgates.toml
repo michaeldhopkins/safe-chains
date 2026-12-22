@@ -973,7 +973,7 @@ shape = "last_write"
 [roles."sphinx-build"]
 positional = "exec"
 shape = "last_write"
-flags = { "--conf-dir" = "exec", "-c" = "exec", "--doctree-dir" = "write", "-d" = "write", "--warning-file" = "write", "-w" = "write", "--filenames" = "read", "--builder" = "ignore", "--define" = "ignore", "-D" = "ignore", "--html-define" = "ignore", "-A" = "ignore", "--include" = "ignore", "--jobs" = "ignore", "-j" = "ignore", "--language" = "ignore", "--name-suffix" = "ignore", "--tag" = "ignore", "-t" = "ignore" }
+flags = { "--conf-dir" = "exec", "-c" = "exec", "--doctree-dir" = "write", "-d" = "write", "--warning-file" = "write", "-w" = "write", "--filenames" = "read", "--builder" = "ignore", "--html-define" = "ignore", "-A" = "ignore", "--include" = "ignore", "--jobs" = "ignore", "-j" = "ignore", "--language" = "ignore", "--name-suffix" = "ignore", "--tag" = "ignore", "-t" = "ignore" }
 
 [roles."pdfcrop"]
 shape = "last_write"
@@ -1362,7 +1362,7 @@ flags = { "--config-file" = "read" }
 # preload, an rc file, a go.mod or overlay, a package source, a test adapter.
 [roles."go test"]
 positional = "exec"
-flags = { "-o" = "write", "-outputdir" = "write", "-coverprofile" = "write", "-cpuprofile" = "write", "-memprofile" = "write", "-blockprofile" = "write", "-mutexprofile" = "write", "-trace" = "write", "-pkgdir" = "write", "-modfile" = "exec", "-overlay" = "exec", "-pgo" = "read", "-asmflags" = "ignore", "-bench" = "ignore", "-benchtime" = "ignore", "-blockprofilerate" = "ignore", "-buildmode" = "ignore", "-buildvcs" = "ignore", "-compiler" = "ignore", "-count" = "ignore", "-covermode" = "ignore", "-coverpkg" = "ignore", "-cpu" = "ignore", "-fuzz" = "ignore", "-fuzzminimizetime" = "ignore", "-fuzztime" = "ignore", "-gccgoflags" = "ignore", "-gcflags" = "ignore", "-installsuffix" = "ignore", "-ldflags" = "ignore", "-list" = "ignore", "-memprofilerate" = "ignore", "-mod" = "ignore", "-mutexprofilefraction" = "ignore", "-p" = "ignore", "-parallel" = "ignore", "-run" = "ignore", "-shuffle" = "ignore", "-skip" = "ignore", "-tags" = "ignore", "-timeout" = "ignore" }
+flags = { "-o" = "write", "-outputdir" = "write", "-coverprofile" = "write", "-cpuprofile" = "write", "-memprofile" = "write", "-blockprofile" = "write", "-mutexprofile" = "write", "-trace" = "write", "-pkgdir" = "write", "-modfile" = "exec", "-overlay" = "exec", "-pgo" = "read", "-asmflags" = "ignore", "-bench" = "ignore", "-benchtime" = "ignore", "-blockprofilerate" = "ignore", "-buildmode" = "ignore", "-buildvcs" = "ignore", "-compiler" = "ignore", "-count" = "ignore", "-covermode" = "ignore", "-coverpkg" = "ignore", "-cpu" = "ignore", "-fuzz" = "ignore", "-fuzzminimizetime" = "ignore", "-fuzztime" = "ignore", "-gccgoflags" = "ignore", "-gcflags" = "ignore", "-installsuffix" = "ignore", "-list" = "ignore", "-memprofilerate" = "ignore", "-mod" = "ignore", "-mutexprofilefraction" = "ignore", "-p" = "ignore", "-parallel" = "ignore", "-run" = "ignore", "-shuffle" = "ignore", "-skip" = "ignore", "-tags" = "ignore", "-timeout" = "ignore" }
 
 [roles."bun test"]
 positional = "exec"

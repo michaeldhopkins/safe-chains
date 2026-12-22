@@ -5528,7 +5528,6 @@ sphinx-build --builders --color	safe-write
 sphinx-build --builders x	safe-write
 sphinx-build --color	safe-write
 sphinx-build --conf-dir x	safe-write
-sphinx-build --define x	safe-write
 sphinx-build --doctree-dir x	safe-write
 sphinx-build --exception-on-warning	safe-write
 sphinx-build --fail-on-warning	safe-write
@@ -5556,7 +5555,6 @@ sphinx-build --version	safe-write
 sphinx-build --warning-file x	safe-write
 sphinx-build --write-all	safe-write
 sphinx-build -A x	safe-write
-sphinx-build -D x	safe-write
 sphinx-build -E	safe-write
 sphinx-build -I	safe-write
 sphinx-build -M	safe-write

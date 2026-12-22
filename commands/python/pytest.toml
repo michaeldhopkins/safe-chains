@@ -17,12 +17,13 @@ valued = [
     "--durations", "--ignore", "--import-mode", "--junitxml",
     "--log-cli-level", "--maxfail",
     "--rootdir", "--timeout",
-    "-c", "-k", "-m", "-p", "-r", "-W",
+    "-c", "-k", "-m", "-r", "-W",
 ]
 
 # Test paths are imported and run with their conftest.py files; `--rootdir` and `-c` choose the
-# ini whose settings (pythonpath, plugins) decide what else is imported. `-o`/`--override-ini` are
-# left out: `-o pythonpath=DIR` puts DIR on the import path, as PYTHONPATH=DIR would.
+# ini whose settings (pythonpath, plugins) decide what else is imported. `-o`/`--override-ini` and
+# `-p` are left out: `-o pythonpath=DIR` puts DIR on the import path, as PYTHONPATH=DIR would, and
+# `-p NAME` early-loads and executes an arbitrary plugin module.
 [command.path_gate]
 positional = "exec"
-flags = { "--rootdir" = "exec", "-c" = "exec", "--basetemp" = "write", "--junitxml" = "write", "--confcutdir" = "read", "--color" = "ignore", "--deselect" = "ignore", "--durations" = "ignore", "--ignore" = "ignore", "--import-mode" = "ignore", "--log-cli-level" = "ignore", "--maxfail" = "ignore", "--timeout" = "ignore", "-k" = "ignore", "-m" = "ignore", "-p" = "ignore", "-r" = "ignore", "-W" = "ignore" }
+flags = { "--rootdir" = "exec", "-c" = "exec", "--basetemp" = "write", "--junitxml" = "write", "--confcutdir" = "read", "--color" = "ignore", "--deselect" = "ignore", "--durations" = "ignore", "--ignore" = "ignore", "--import-mode" = "ignore", "--log-cli-level" = "ignore", "--maxfail" = "ignore", "--timeout" = "ignore", "-k" = "ignore", "-m" = "ignore", "-r" = "ignore", "-W" = "ignore" }

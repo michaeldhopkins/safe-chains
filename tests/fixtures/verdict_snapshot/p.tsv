@@ -10875,7 +10875,6 @@ pytest -h	safe-read
 pytest -k x	safe-read
 pytest -l	safe-read
 pytest -m x	safe-read
-pytest -p x	safe-read
 pytest -q	safe-read
 pytest -r x	safe-read
 pytest -v	safe-read
