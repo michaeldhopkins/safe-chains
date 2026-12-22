@@ -48,6 +48,10 @@ pub(super) fn route_wrapper(
     if i >= tokens.len() {
         return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
     }
+    let _rails_env = tokens
+        .first()
+        .is_some_and(|token| token.command_name() == "dotenv")
+        .then(crate::pathctx::rails_env::enter_opaque);
     let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
     crate::argv_verdict(&inner)
 }

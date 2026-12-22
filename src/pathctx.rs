@@ -28,6 +28,7 @@ mod home;
 pub mod item_shape;
 mod lexical;
 mod place;
+pub(crate) mod rails_env;
 mod vars;
 pub use item_shape::{Binding, Facts, ItemShape, ItemShapeGuard, binding, enter_loop_shape, enter_stdin_shape, loop_shape, stdin_shape};
 pub(crate) use lexical::home_dir;

@@ -398,7 +398,7 @@ fn rake_unknown_tasks_denied() {
     assert!(!check("rake my_custom_task"));
     assert!(!check("rake foo:bar"));
     assert!(!check("rake -e 'system(\"rm -rf /\")'"));
-    assert!(!check("rake -T"));
+    assert!(!check("rake -f /tmp/Rakefile -T"));
 }
 
 // ── sfltool: macOS SharedFileList / btm inspector ─────────────────────

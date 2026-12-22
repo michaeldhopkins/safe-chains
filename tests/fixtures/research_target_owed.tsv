@@ -1109,7 +1109,7 @@ raco	examples,no-tolerance,profiled
 railroady	description,examples
 rails	description,no-tolerance,profiled,version
 railway	description,profiled
-rake	description,no-tolerance,profiled
+rake	profiled
 raw2tiff	description,examples
 rbenv	description
 rbs	description,no-tolerance,profiled

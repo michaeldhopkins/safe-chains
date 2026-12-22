@@ -1301,88 +1301,105 @@ railway whoami x	inert
 railway x	denied
 rake	denied
 rake --help	inert
-rake --help --version	denied
-rake --help x	denied
+rake --tasks db	inert
 rake --version	inert
-rake -V	inert
-rake -h	inert
+rake -P	inert
+rake -T	inert
+rake -T db	inert
+rake -W db	inert
+rake -e 'puts 1'	denied
+rake -f /tmp/Rakefile -T	denied
 rake about	inert
 rake about --help	inert
 rake about --help --quiet	inert
-rake about --help x	inert
+rake about --help x	denied
 rake about --quiet	inert
 rake about --silent	inert
 rake about --trace	inert
+rake about --verbose	inert
 rake about -h	inert
 rake about -q	inert
 rake about -s	inert
-rake about x	inert
+rake about -v	inert
+rake about x	denied
 rake assets:clean	safe-write
 rake assets:clean --help	safe-write
 rake assets:clean --help --quiet	safe-write
-rake assets:clean --help x	safe-write
+rake assets:clean --help x	denied
 rake assets:clean --quiet	safe-write
 rake assets:clean --silent	safe-write
 rake assets:clean --trace	safe-write
+rake assets:clean --verbose	safe-write
 rake assets:clean -h	safe-write
 rake assets:clean -q	safe-write
 rake assets:clean -s	safe-write
-rake assets:clean x	safe-write
+rake assets:clean -v	safe-write
+rake assets:clean x	denied
 rake assets:clobber	safe-write
 rake assets:clobber --help	safe-write
 rake assets:clobber --help --quiet	safe-write
-rake assets:clobber --help x	safe-write
+rake assets:clobber --help x	denied
 rake assets:clobber --quiet	safe-write
 rake assets:clobber --silent	safe-write
 rake assets:clobber --trace	safe-write
+rake assets:clobber --verbose	safe-write
 rake assets:clobber -h	safe-write
 rake assets:clobber -q	safe-write
 rake assets:clobber -s	safe-write
-rake assets:clobber x	safe-write
+rake assets:clobber -v	safe-write
+rake assets:clobber x	denied
 rake assets:precompile	safe-write
 rake assets:precompile --help	safe-write
 rake assets:precompile --help --quiet	safe-write
-rake assets:precompile --help x	safe-write
+rake assets:precompile --help x	denied
 rake assets:precompile --quiet	safe-write
 rake assets:precompile --silent	safe-write
 rake assets:precompile --trace	safe-write
+rake assets:precompile --verbose	safe-write
 rake assets:precompile -h	safe-write
 rake assets:precompile -q	safe-write
 rake assets:precompile -s	safe-write
-rake assets:precompile x	safe-write
+rake assets:precompile -v	safe-write
+rake assets:precompile x	denied
 rake assets:reveal	inert
 rake assets:reveal --help	inert
 rake assets:reveal --help --quiet	inert
-rake assets:reveal --help x	inert
+rake assets:reveal --help x	denied
 rake assets:reveal --quiet	inert
 rake assets:reveal --silent	inert
 rake assets:reveal --trace	inert
+rake assets:reveal --verbose	inert
 rake assets:reveal -h	inert
 rake assets:reveal -q	inert
 rake assets:reveal -s	inert
-rake assets:reveal x	inert
+rake assets:reveal -v	inert
+rake assets:reveal x	denied
 rake assets:reveal:full	inert
 rake assets:reveal:full --help	inert
 rake assets:reveal:full --help --quiet	inert
-rake assets:reveal:full --help x	inert
+rake assets:reveal:full --help x	denied
 rake assets:reveal:full --quiet	inert
 rake assets:reveal:full --silent	inert
 rake assets:reveal:full --trace	inert
+rake assets:reveal:full --verbose	inert
 rake assets:reveal:full -h	inert
 rake assets:reveal:full -q	inert
 rake assets:reveal:full -s	inert
-rake assets:reveal:full x	inert
+rake assets:reveal:full -v	inert
+rake assets:reveal:full x	denied
 rake cache:clear	safe-write
 rake cache:clear --help	safe-write
 rake cache:clear --help --quiet	safe-write
-rake cache:clear --help x	safe-write
+rake cache:clear --help x	denied
 rake cache:clear --quiet	safe-write
 rake cache:clear --silent	safe-write
 rake cache:clear --trace	safe-write
+rake cache:clear --verbose	safe-write
 rake cache:clear -h	safe-write
 rake cache:clear -q	safe-write
 rake cache:clear -s	safe-write
-rake cache:clear x	safe-write
+rake cache:clear -v	safe-write
+rake cache:clear x	denied
 rake compile	safe-write
 rake compile -- --with-foo-dir=/opt	denied
 rake compile --help	safe-write
@@ -1391,46 +1408,54 @@ rake compile --help x	denied
 rake compile --quiet	safe-write
 rake compile --silent	safe-write
 rake compile --trace	safe-write
+rake compile --verbose	safe-write
 rake compile -h	safe-write
 rake compile -q	safe-write
 rake compile -s	safe-write
+rake compile -v	safe-write
 rake compile x	denied
 rake compile:hello_world	denied
 rake db:create	safe-write
 rake db:create --help	safe-write
 rake db:create --help --quiet	safe-write
-rake db:create --help x	safe-write
+rake db:create --help x	denied
 rake db:create --quiet	safe-write
 rake db:create --silent	safe-write
 rake db:create --trace	safe-write
+rake db:create --verbose	safe-write
 rake db:create -h	safe-write
 rake db:create -q	safe-write
 rake db:create -s	safe-write
-rake db:create x	safe-write
+rake db:create -v	safe-write
+rake db:create x	denied
 rake db:drop	denied
 rake db:drop x	denied
 rake db:fixtures:load	safe-write
 rake db:fixtures:load --help	safe-write
 rake db:fixtures:load --help --quiet	safe-write
-rake db:fixtures:load --help x	safe-write
+rake db:fixtures:load --help x	denied
 rake db:fixtures:load --quiet	safe-write
 rake db:fixtures:load --silent	safe-write
 rake db:fixtures:load --trace	safe-write
+rake db:fixtures:load --verbose	safe-write
 rake db:fixtures:load -h	safe-write
 rake db:fixtures:load -q	safe-write
 rake db:fixtures:load -s	safe-write
-rake db:fixtures:load x	safe-write
+rake db:fixtures:load -v	safe-write
+rake db:fixtures:load x	denied
 rake db:migrate	safe-write
 rake db:migrate --help	safe-write
 rake db:migrate --help --quiet	safe-write
-rake db:migrate --help x	safe-write
+rake db:migrate --help x	denied
 rake db:migrate --quiet	safe-write
 rake db:migrate --silent	safe-write
 rake db:migrate --trace	safe-write
+rake db:migrate --verbose	safe-write
 rake db:migrate -h	safe-write
 rake db:migrate -q	safe-write
 rake db:migrate -s	safe-write
-rake db:migrate x	safe-write
+rake db:migrate -v	safe-write
+rake db:migrate x	denied
 rake db:migrate:redo	denied
 rake db:migrate:redo x	denied
 rake db:migrate:reset	denied
@@ -1438,25 +1463,29 @@ rake db:migrate:reset x	denied
 rake db:migrate:status	inert
 rake db:migrate:status --help	inert
 rake db:migrate:status --help --quiet	inert
-rake db:migrate:status --help x	inert
+rake db:migrate:status --help x	denied
 rake db:migrate:status --quiet	inert
 rake db:migrate:status --silent	inert
 rake db:migrate:status --trace	inert
+rake db:migrate:status --verbose	inert
 rake db:migrate:status -h	inert
 rake db:migrate:status -q	inert
 rake db:migrate:status -s	inert
-rake db:migrate:status x	inert
+rake db:migrate:status -v	inert
+rake db:migrate:status x	denied
 rake db:prepare	safe-write
 rake db:prepare --help	safe-write
 rake db:prepare --help --quiet	safe-write
-rake db:prepare --help x	safe-write
+rake db:prepare --help x	denied
 rake db:prepare --quiet	safe-write
 rake db:prepare --silent	safe-write
 rake db:prepare --trace	safe-write
+rake db:prepare --verbose	safe-write
 rake db:prepare -h	safe-write
 rake db:prepare -q	safe-write
 rake db:prepare -s	safe-write
-rake db:prepare x	safe-write
+rake db:prepare -v	safe-write
+rake db:prepare x	denied
 rake db:purge	denied
 rake db:purge x	denied
 rake db:reset	denied
@@ -1466,269 +1495,356 @@ rake db:rollback x	denied
 rake db:schema:dump	safe-write
 rake db:schema:dump --help	safe-write
 rake db:schema:dump --help --quiet	safe-write
-rake db:schema:dump --help x	safe-write
+rake db:schema:dump --help x	denied
 rake db:schema:dump --quiet	safe-write
 rake db:schema:dump --silent	safe-write
 rake db:schema:dump --trace	safe-write
+rake db:schema:dump --verbose	safe-write
 rake db:schema:dump -h	safe-write
 rake db:schema:dump -q	safe-write
 rake db:schema:dump -s	safe-write
-rake db:schema:dump x	safe-write
+rake db:schema:dump -v	safe-write
+rake db:schema:dump x	denied
 rake db:schema:load	safe-write
 rake db:schema:load --help	safe-write
 rake db:schema:load --help --quiet	safe-write
-rake db:schema:load --help x	safe-write
+rake db:schema:load --help x	denied
 rake db:schema:load --quiet	safe-write
 rake db:schema:load --silent	safe-write
 rake db:schema:load --trace	safe-write
+rake db:schema:load --verbose	safe-write
 rake db:schema:load -h	safe-write
 rake db:schema:load -q	safe-write
 rake db:schema:load -s	safe-write
-rake db:schema:load x	safe-write
+rake db:schema:load -v	safe-write
+rake db:schema:load x	denied
 rake db:seed	safe-write
 rake db:seed --help	safe-write
 rake db:seed --help --quiet	safe-write
-rake db:seed --help x	safe-write
+rake db:seed --help x	denied
 rake db:seed --quiet	safe-write
 rake db:seed --silent	safe-write
 rake db:seed --trace	safe-write
+rake db:seed --verbose	safe-write
 rake db:seed -h	safe-write
 rake db:seed -q	safe-write
 rake db:seed -s	safe-write
-rake db:seed x	safe-write
+rake db:seed -v	safe-write
+rake db:seed x	denied
 rake db:setup	safe-write
 rake db:setup --help	safe-write
 rake db:setup --help --quiet	safe-write
-rake db:setup --help x	safe-write
+rake db:setup --help x	denied
 rake db:setup --quiet	safe-write
 rake db:setup --silent	safe-write
 rake db:setup --trace	safe-write
+rake db:setup --verbose	safe-write
 rake db:setup -h	safe-write
 rake db:setup -q	safe-write
 rake db:setup -s	safe-write
-rake db:setup x	safe-write
+rake db:setup -v	safe-write
+rake db:setup x	denied
 rake db:structure:dump	safe-write
 rake db:structure:dump --help	safe-write
 rake db:structure:dump --help --quiet	safe-write
-rake db:structure:dump --help x	safe-write
+rake db:structure:dump --help x	denied
 rake db:structure:dump --quiet	safe-write
 rake db:structure:dump --silent	safe-write
 rake db:structure:dump --trace	safe-write
+rake db:structure:dump --verbose	safe-write
 rake db:structure:dump -h	safe-write
 rake db:structure:dump -q	safe-write
 rake db:structure:dump -s	safe-write
-rake db:structure:dump x	safe-write
+rake db:structure:dump -v	safe-write
+rake db:structure:dump x	denied
 rake db:structure:load	safe-write
 rake db:structure:load --help	safe-write
 rake db:structure:load --help --quiet	safe-write
-rake db:structure:load --help x	safe-write
+rake db:structure:load --help x	denied
 rake db:structure:load --quiet	safe-write
 rake db:structure:load --silent	safe-write
 rake db:structure:load --trace	safe-write
+rake db:structure:load --verbose	safe-write
 rake db:structure:load -h	safe-write
 rake db:structure:load -q	safe-write
 rake db:structure:load -s	safe-write
-rake db:structure:load x	safe-write
+rake db:structure:load -v	safe-write
+rake db:structure:load x	denied
+rake db:test:prepare	safe-read
+rake db:test:prepare --help	safe-read
+rake db:test:prepare --help --quiet	safe-read
+rake db:test:prepare --help x	denied
+rake db:test:prepare --quiet	safe-read
+rake db:test:prepare --silent	safe-read
+rake db:test:prepare --trace	safe-read
+rake db:test:prepare --verbose	safe-read
+rake db:test:prepare -h	safe-read
+rake db:test:prepare -q	safe-read
+rake db:test:prepare -s	safe-read
+rake db:test:prepare -v	safe-read
+rake db:test:prepare x	denied
 rake db:version	inert
 rake db:version --help	inert
 rake db:version --help --quiet	inert
-rake db:version --help x	inert
+rake db:version --help x	denied
 rake db:version --quiet	inert
 rake db:version --silent	inert
 rake db:version --trace	inert
+rake db:version --verbose	inert
 rake db:version -h	inert
 rake db:version -q	inert
 rake db:version -s	inert
-rake db:version x	inert
+rake db:version -v	inert
+rake db:version x	denied
 rake initializers	inert
 rake initializers --help	inert
 rake initializers --help --quiet	inert
-rake initializers --help x	inert
+rake initializers --help x	denied
 rake initializers --quiet	inert
 rake initializers --silent	inert
 rake initializers --trace	inert
+rake initializers --verbose	inert
 rake initializers -h	inert
 rake initializers -q	inert
 rake initializers -s	inert
-rake initializers x	inert
+rake initializers -v	inert
+rake initializers x	denied
 rake log:clear	safe-write
 rake log:clear --help	safe-write
 rake log:clear --help --quiet	safe-write
-rake log:clear --help x	safe-write
+rake log:clear --help x	denied
 rake log:clear --quiet	safe-write
 rake log:clear --silent	safe-write
 rake log:clear --trace	safe-write
+rake log:clear --verbose	safe-write
 rake log:clear -h	safe-write
 rake log:clear -q	safe-write
 rake log:clear -s	safe-write
-rake log:clear x	safe-write
+rake log:clear -v	safe-write
+rake log:clear x	denied
 rake middleware	inert
 rake middleware --help	inert
 rake middleware --help --quiet	inert
-rake middleware --help x	inert
+rake middleware --help x	denied
 rake middleware --quiet	inert
 rake middleware --silent	inert
 rake middleware --trace	inert
+rake middleware --verbose	inert
 rake middleware -h	inert
 rake middleware -q	inert
 rake middleware -s	inert
-rake middleware x	inert
+rake middleware -v	inert
+rake middleware x	denied
 rake notes	inert
 rake notes --help	inert
 rake notes --help --quiet	inert
-rake notes --help x	inert
+rake notes --help x	denied
 rake notes --quiet	inert
 rake notes --silent	inert
 rake notes --trace	inert
+rake notes --verbose	inert
 rake notes -h	inert
 rake notes -q	inert
 rake notes -s	inert
-rake notes x	inert
+rake notes -v	inert
+rake notes x	denied
 rake routes	inert
 rake routes --help	inert
 rake routes --help --quiet	inert
-rake routes --help x	inert
+rake routes --help x	denied
 rake routes --quiet	inert
 rake routes --silent	inert
 rake routes --trace	inert
+rake routes --verbose	inert
 rake routes -h	inert
 rake routes -q	inert
 rake routes -s	inert
-rake routes x	inert
+rake routes -v	inert
+rake routes x	denied
 rake runner:help	inert
 rake runner:help --help	inert
 rake runner:help --help --quiet	inert
-rake runner:help --help x	inert
+rake runner:help --help x	denied
 rake runner:help --quiet	inert
 rake runner:help --silent	inert
 rake runner:help --trace	inert
+rake runner:help --verbose	inert
 rake runner:help -h	inert
 rake runner:help -q	inert
 rake runner:help -s	inert
-rake runner:help x	inert
+rake runner:help -v	inert
+rake runner:help x	denied
 rake secret	inert
 rake secret --help	inert
 rake secret --help --quiet	inert
-rake secret --help x	inert
+rake secret --help x	denied
 rake secret --quiet	inert
 rake secret --silent	inert
 rake secret --trace	inert
+rake secret --verbose	inert
 rake secret -h	inert
 rake secret -q	inert
 rake secret -s	inert
-rake secret x	inert
+rake secret -v	inert
+rake secret x	denied
+rake spec	safe-read
+rake spec --help	safe-read
+rake spec --help --quiet	safe-read
+rake spec --help x	denied
+rake spec --quiet	safe-read
+rake spec --silent	safe-read
+rake spec --trace	safe-read
+rake spec --verbose	safe-read
+rake spec -h	safe-read
+rake spec -q	safe-read
+rake spec -s	safe-read
+rake spec -v	safe-read
+rake spec x	denied
 rake stats	inert
 rake stats --help	inert
 rake stats --help --quiet	inert
-rake stats --help x	inert
+rake stats --help x	denied
 rake stats --quiet	inert
 rake stats --silent	inert
 rake stats --trace	inert
+rake stats --verbose	inert
 rake stats -h	inert
 rake stats -q	inert
 rake stats -s	inert
-rake stats x	inert
+rake stats -v	inert
+rake stats x	denied
 rake test	safe-read
-rake test x	safe-read
+rake test --help	safe-read
+rake test --help --quiet	safe-read
+rake test --help x	denied
+rake test --quiet	safe-read
+rake test --silent	safe-read
+rake test --trace	safe-read
+rake test --verbose	safe-read
+rake test -h	safe-read
+rake test -q	safe-read
+rake test -s	safe-read
+rake test -v	safe-read
+rake test db:drop	denied
+rake test x	denied
 rake test:functionals	safe-read
 rake test:functionals --help	safe-read
 rake test:functionals --help --quiet	safe-read
-rake test:functionals --help x	safe-read
+rake test:functionals --help x	denied
 rake test:functionals --quiet	safe-read
 rake test:functionals --silent	safe-read
 rake test:functionals --trace	safe-read
+rake test:functionals --verbose	safe-read
 rake test:functionals -h	safe-read
 rake test:functionals -q	safe-read
 rake test:functionals -s	safe-read
-rake test:functionals x	safe-read
+rake test:functionals -v	safe-read
+rake test:functionals x	denied
 rake test:integration	safe-read
 rake test:integration --help	safe-read
 rake test:integration --help --quiet	safe-read
-rake test:integration --help x	safe-read
+rake test:integration --help x	denied
 rake test:integration --quiet	safe-read
 rake test:integration --silent	safe-read
 rake test:integration --trace	safe-read
+rake test:integration --verbose	safe-read
 rake test:integration -h	safe-read
 rake test:integration -q	safe-read
 rake test:integration -s	safe-read
-rake test:integration x	safe-read
+rake test:integration -v	safe-read
+rake test:integration x	denied
+rake test:models	safe-read
 rake test:system	safe-read
 rake test:system --help	safe-read
 rake test:system --help --quiet	safe-read
-rake test:system --help x	safe-read
+rake test:system --help x	denied
 rake test:system --quiet	safe-read
 rake test:system --silent	safe-read
 rake test:system --trace	safe-read
+rake test:system --verbose	safe-read
 rake test:system -h	safe-read
 rake test:system -q	safe-read
 rake test:system -s	safe-read
-rake test:system x	safe-read
+rake test:system -v	safe-read
+rake test:system x	denied
 rake test:units	safe-read
 rake test:units --help	safe-read
 rake test:units --help --quiet	safe-read
-rake test:units --help x	safe-read
+rake test:units --help x	denied
 rake test:units --quiet	safe-read
 rake test:units --silent	safe-read
 rake test:units --trace	safe-read
+rake test:units --verbose	safe-read
 rake test:units -h	safe-read
 rake test:units -q	safe-read
 rake test:units -s	safe-read
-rake test:units x	safe-read
+rake test:units -v	safe-read
+rake test:units x	denied
 rake time:zones:all	inert
 rake time:zones:all --help	inert
 rake time:zones:all --help --quiet	inert
-rake time:zones:all --help x	inert
+rake time:zones:all --help x	denied
 rake time:zones:all --quiet	inert
 rake time:zones:all --silent	inert
 rake time:zones:all --trace	inert
+rake time:zones:all --verbose	inert
 rake time:zones:all -h	inert
 rake time:zones:all -q	inert
 rake time:zones:all -s	inert
-rake time:zones:all x	inert
+rake time:zones:all -v	inert
+rake time:zones:all x	denied
 rake time:zones:local	inert
 rake time:zones:local --help	inert
 rake time:zones:local --help --quiet	inert
-rake time:zones:local --help x	inert
+rake time:zones:local --help x	denied
 rake time:zones:local --quiet	inert
 rake time:zones:local --silent	inert
 rake time:zones:local --trace	inert
+rake time:zones:local --verbose	inert
 rake time:zones:local -h	inert
 rake time:zones:local -q	inert
 rake time:zones:local -s	inert
-rake time:zones:local x	inert
+rake time:zones:local -v	inert
+rake time:zones:local x	denied
 rake tmp:cache:clear	safe-write
 rake tmp:cache:clear --help	safe-write
 rake tmp:cache:clear --help --quiet	safe-write
-rake tmp:cache:clear --help x	safe-write
+rake tmp:cache:clear --help x	denied
 rake tmp:cache:clear --quiet	safe-write
 rake tmp:cache:clear --silent	safe-write
 rake tmp:cache:clear --trace	safe-write
+rake tmp:cache:clear --verbose	safe-write
 rake tmp:cache:clear -h	safe-write
 rake tmp:cache:clear -q	safe-write
 rake tmp:cache:clear -s	safe-write
-rake tmp:cache:clear x	safe-write
+rake tmp:cache:clear -v	safe-write
+rake tmp:cache:clear x	denied
 rake tmp:clear	safe-write
 rake tmp:clear --help	safe-write
 rake tmp:clear --help --quiet	safe-write
-rake tmp:clear --help x	safe-write
+rake tmp:clear --help x	denied
 rake tmp:clear --quiet	safe-write
 rake tmp:clear --silent	safe-write
 rake tmp:clear --trace	safe-write
+rake tmp:clear --verbose	safe-write
 rake tmp:clear -h	safe-write
 rake tmp:clear -q	safe-write
 rake tmp:clear -s	safe-write
-rake tmp:clear x	safe-write
+rake tmp:clear -v	safe-write
+rake tmp:clear x	denied
 rake tmp:create	safe-write
 rake tmp:create --help	safe-write
 rake tmp:create --help --quiet	safe-write
-rake tmp:create --help x	safe-write
+rake tmp:create --help x	denied
 rake tmp:create --quiet	safe-write
 rake tmp:create --silent	safe-write
 rake tmp:create --trace	safe-write
+rake tmp:create --verbose	safe-write
 rake tmp:create -h	safe-write
 rake tmp:create -q	safe-write
 rake tmp:create -s	safe-write
-rake tmp:create x	safe-write
+rake tmp:create -v	safe-write
+rake tmp:create x	denied
 rake x	denied
 raw2tiff	denied
 raw2tiff --help	denied

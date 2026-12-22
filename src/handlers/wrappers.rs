@@ -59,6 +59,7 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
         unset.extend(crate::cst::opaque::SESSION_VARS.iter().filter(|name| **name != "PWD").map(ToString::to_string));
     }
     let _unset = crate::cst::enter_unset(unset);
+    let _rails_env = crate::pathctx::rails_env::enter_assignments(pairs.iter().copied());
     let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
     let inner_v = crate::argv_verdict(&inner);
     let reading_git = crate::envvars::is_reading_git_invocation(&tokens[i..], inner_v);

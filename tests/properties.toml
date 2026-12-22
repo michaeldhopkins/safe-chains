@@ -530,6 +530,18 @@ owed = [
   "unsafe_or_unknown_pytest_override_always_asks",
 ]
 "src/handlers/ruby/bundle.rs" = []
+"src/handlers/ruby/rake.rs" = [
+  "any_plain_test_subtask_is_safe_read_and_invalid_ones_deny",
+  "pattern_inspection_flags_accept_at_most_one_plain_pattern",
+  "code_loading_flags_and_joined_spellings_always_deny",
+  "db_test_prepare_only_approves_with_test_or_unset_env_and_no_database_url",
+]
+"src/pathctx/rails_env.rs" = [
+  "database_url_always_denies_test_only_regardless_of_other_assignments",
+  "rails_env_approves_only_when_unset_or_exact_test",
+  "non_test_rails_env_is_sticky_even_if_followed_by_test",
+  "nested_guards_restore_outer_state_on_drop",
+]
 "src/handlers/safe_chains.rs" = ["no_rule_change_is_ever_approved", "no_rule_change_is_approved_through_cargo_run"]
 "src/handlers/shell.rs" = [
   "loop_control_bare_or_single_digit_is_inert",

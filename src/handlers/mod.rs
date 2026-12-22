@@ -95,6 +95,7 @@ pub fn custom_cmd_handlers() -> HashMap<&'static str, HandlerFn> {
         ("screen", system::screen::check_screen as HandlerFn),
         ("printf", printf::check_printf as HandlerFn),
         ("pytest", python::check_pytest as HandlerFn),
+        ("rake", ruby::rake::check_rake as HandlerFn),
         ("ssh", system::ssh::check_ssh as HandlerFn),
         ("sysctl", system::sysctl::is_safe_sysctl as HandlerFn),
         ("safe_chains", safe_chains::check_safe_chains as HandlerFn),

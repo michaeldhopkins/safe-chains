@@ -161,6 +161,9 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
     let _config = crate::pathctx::bind_ripgrep_config(ripgrep_config(cmd));
     let extended_words = collect_extended_globs(cmd, words);
     let _extended = glob::enter_extended_globs(extended_words);
+    let rails_env_values: Vec<(&str, String)> =
+        cmd.env.iter().map(|(name, value)| (name.as_str(), super::check::certain_value(value))).collect();
+    let _rails_env = crate::pathctx::rails_env::enter_assignments(rails_env_values.iter().map(|(name, value)| (*name, value.as_str())));
     let (tokens, expanded, harvest) = shell_tokens(cmd, words);
     let _expanded = glob::replace_expanded(expanded);
     let mut verdict = classify(&tokens);

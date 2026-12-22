@@ -15,7 +15,12 @@ use crate::parse::Token;
 pub(crate) fn declared_names(cmd: &SimpleCmd) -> Vec<String> {
     named(cmd).unwrap_or_else(|| {
         let mut names = crate::pathctx::item_shape::bound_names();
-        names.extend(TRUSTED_VARS.iter().chain(&["IFS", "CDPATH", "cdpath"]).map(|s| (*s).to_string()));
+        names.extend(
+            TRUSTED_VARS
+                .iter()
+                .chain(&["IFS", "CDPATH", "cdpath", "RAILS_ENV", "RACK_ENV", "DATABASE_URL"])
+                .map(|s| (*s).to_string()),
+        );
         names
     })
 }
