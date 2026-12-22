@@ -332,7 +332,7 @@ pub(super) fn smuggles_a_flag(cmd: &SimpleCmd) -> bool {
         // A top-level `Lit` is the unquoted case; a `DQuote` part is not split by the shell.
         w.0.iter().any(|part| {
             let WordPart::Lit(raw) = part else { return false };
-            if !raw.contains('$') {
+            if !raw.contains('$') || (raw.starts_with("${") && raw.contains([' ', '\t'])) {
                 return false;
             }
             let expanded = crate::pathctx::expand_vars(raw, false);

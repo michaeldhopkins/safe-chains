@@ -1,3 +1,4 @@
+mod dollar_lit;
 mod function;
 
 use super::budget::{self, DepthGuard};
@@ -5,6 +6,7 @@ use super::escape::{self, dq_escape, escaped, fd_target, join_continuation, only
 use super::sub_close::find_sub_close;
 use super::{Branch, CaseArm, Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, WriteMode};
 use super::{dollar, double_paren, heredoc_place, heredocs};
+use dollar_lit::dollar_lit;
 use function::function_def;
 use winnow::ModalResult;
 use winnow::combinator::{alt, delimited, not, opt, preceded, repeat, separated, terminated};
@@ -731,16 +733,6 @@ fn lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart>
     move |input: &mut &str| {
         let s: &str = consumed(input, |i| take_while(1.., pred).parse_next(i))?;
         Ok(WordPart::Lit(s.to_string()))
-    }
-}
-
-fn dollar_lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart> {
-    move |input: &mut &str| {
-        not(escape::opens_function_substitution).parse_next(input)?;
-        // Quoted text takes a single quote as an ordinary character.
-        let token = dollar::token(input, pred('\''))?;
-        let rest: &str = consumed(input, |i| take_while(0.., pred).parse_next(i))?;
-        Ok(WordPart::Lit(format!("{token}{rest}")))
     }
 }
 

@@ -75,12 +75,30 @@ fn has_dangerous_getline(code: &str) -> bool {
     false
 }
 
+fn reads_the_environment(program: &str) -> bool {
+    let name_byte = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = program.as_bytes();
+    program.match_indices("ENVIRON").any(|(at, word)| {
+        let end = at + word.len();
+        if (at > 0 && name_byte(bytes[at - 1])) || bytes.get(end).copied().is_some_and(name_byte) {
+            return false;
+        }
+        let Some(name) = program[end..].strip_prefix("[\"").and_then(|rest| rest.split_once("\"]")).map(|(name, _)| name) else {
+            return true;
+        };
+        name.is_empty()
+            || !name.bytes().all(name_byte)
+            || name.as_bytes()[0].is_ascii_digit()
+            || crate::cst::secret_vars::is_secret_in_scope(name)
+    })
+}
+
 fn awk_has_dangerous_construct(token: &Token) -> bool {
     let code = token.content_outside_double_quotes();
     if code.contains("system") {
         return true;
     }
-    if has_dangerous_getline(&code) {
+    if has_dangerous_getline(&code) || reads_the_environment(token.as_str()) {
         return true;
     }
     let stripped = strip_regex_literals(&code);

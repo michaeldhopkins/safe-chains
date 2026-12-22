@@ -37,7 +37,7 @@ pub(super) fn script_verdict(script: &Script) -> Verdict {
 /// fallback (which uses the explainer) would re-allow the very thing the whole-command verdict denied.
 pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt) -> T, merge: impl Fn(T, T) -> T) -> Vec<T> {
     let (_walk, _dot_names) = (ScopeWalk::enter(), super::opaque::glob::enter_dot_names(script));
-    let _pager = super::pager_set::enter_pager_set(script);
+    let (_pager, _taint) = (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script));
     let _globs = super::opaque::glob::enter_dropped_patterns(script);
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
     let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
@@ -453,7 +453,7 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     let redir_v = redirect_verdict(&cmd.redirs);
-    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
+    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) || super::secret_vars::simple_reveals(cmd) {
         return Verdict::Denied;
     }
     if super::rebinding::changes_a_value_in_front(cmd) || super::new_process::starts_a_shell_with_a_startup_file(cmd) {
@@ -684,6 +684,9 @@ fn read_face(target: &Word) -> Verdict {
 }
 
 pub(crate) fn redirect_verdict(redirs: &[Redir]) -> Verdict {
+    if super::secret_vars::redirs_reveal(redirs) {
+        return Verdict::Denied;
+    }
     let mut level = Verdict::Allowed(SafetyLevel::Inert);
     for r in redirs {
         match r {
@@ -703,15 +706,11 @@ pub(crate) fn redirect_verdict(redirs: &[Redir]) -> Verdict {
                 level = level.combine(write_face(target));
                 level = level.combine(read_face(target));
             }
-            Redir::HereStr(word) => {
-                level = level.combine(word_sub_verdict(word));
-            }
+            Redir::HereStr(word) => level = level.combine(word_sub_verdict(word)),
             // A heredoc body is inert ONLY behind a quoted delimiter. With a bare `<<EOF` the shell
             // expands the body, so a substitution in it runs and is classified exactly like one in
             // any other word. `body` is empty for the quoted spellings, so this is a no-op there.
-            Redir::HereDoc { body, .. } => {
-                level = level.combine(word_sub_verdict(body));
-            }
+            Redir::HereDoc { body, .. } => level = level.combine(word_sub_verdict(body)),
             Redir::DupFd { .. } => {}
         }
     }

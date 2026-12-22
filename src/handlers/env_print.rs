@@ -78,6 +78,33 @@ fn ps_shows_the_environment(arguments: &[Token]) -> bool {
     false
 }
 
+pub(crate) fn envsubst_substitutes_a_secret(arguments: &[Token]) -> bool {
+    let mut formats = Vec::new();
+    let mut after_separator = false;
+    for word in arguments.iter().map(Token::as_str) {
+        if !after_separator && matches!(word, "-v" | "--variables" | "-h" | "--help" | "-V" | "--version") {
+            return false;
+        }
+        if !after_separator && word == "--" {
+            after_separator = true;
+        } else if after_separator || !word.starts_with('-') {
+            formats.push(word);
+        }
+    }
+    if formats.is_empty() {
+        return true;
+    }
+    formats.iter().any(|format| {
+        crate::parse::has_unknown_content(format)
+            || format.contains(crate::cst::eval::TAGGED_PREFIX)
+            || format.split('$').skip(1).any(|after| {
+                let after = after.strip_prefix('{').unwrap_or(after);
+                let length = after.bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'_').count();
+                crate::cst::secret_vars::is_secret_in_scope(&after[..length])
+            })
+    })
+}
+
 fn lists_variables(arguments: &[Token], a_bare_name_prints: bool) -> bool {
     let mut letters = String::new();
     let mut named = false;
@@ -173,6 +200,43 @@ mod tests {
             "typeset -Z2 X=5", "typeset -F3 X=1", "typeset -i16 X=255", "typeset -gx FOO=bar", "mise set --file ./mise.toml FOO=bar",
             "mise set -E staging FOO=bar", "mise set -f ./mise.toml FOO=bar", "mise set --env=staging FOO=bar",
         ] {
+            assert!(is_safe_command(cmd), "{cmd} should be approved");
+        }
+    }
+
+    #[test]
+    fn a_filter_that_prints_any_variable_is_refused() {
+        for cmd in [
+            "echo '$OPENAI_API_KEY' | envsubst",
+            "envsubst <<< '$GITHUB_TOKEN'",
+            "envsubst < t.txt",
+            "DATABASE_URL=x envsubst",
+            "envsubst '$OPENAI_API_KEY' < t.txt",
+            "envsubst '${GITHUB_TOKEN}' < t.txt",
+            "envsubst '$HOME $GITHUB_TOKEN' < t.txt",
+            "X=$GITHUB_TOKEN envsubst '$X' < t.txt",
+            "envsubst -- < t.txt",
+            "FMT='$OPENAI_API_KEY'; envsubst \"$FMT\" < t.txt",
+        ] {
+            assert!(!is_safe_command(cmd), "{cmd} must not be approved");
+        }
+        for cmd in [
+            "envsubst '$HOME' < t.txt", "envsubst '${HOME} $LANG' < t.txt", "envsubst '$DATABASE_URL' < t.txt",
+            "envsubst -v '$OPENAI_API_KEY'", "envsubst --variables '$GITHUB_TOKEN'", "envsubst --help", "envsubst --version",
+        ] {
+            assert!(is_safe_command(cmd), "{cmd} should be approved");
+        }
+    }
+
+    #[test]
+    fn make_printing_its_database_is_refused() {
+        for cmd in [
+            "make -pn -f /dev/null", "make -p -n", "make -n -p", "make --print-data-base -n", "make -n --print-data-base", "make -np",
+            "make -pn", "make -p", "make --print-data-base",
+        ] {
+            assert!(!is_safe_command(cmd), "{cmd} must not be approved");
+        }
+        for cmd in ["make -n", "make --dry-run -C sub", "make -n -f Makefile", "make --recon"] {
             assert!(is_safe_command(cmd), "{cmd} should be approved");
         }
     }

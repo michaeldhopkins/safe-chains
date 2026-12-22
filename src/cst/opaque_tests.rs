@@ -8,8 +8,10 @@ use proptest::prelude::*;
 
 /// Spellings of a word whose value is not known statically. `{F}` is not one of them: it stands
 /// for the flag itself, ANSI-C quoted, which bash decodes back to the flag.
-const OPAQUE: &[&str] =
-    &["$X", "\"$X\"", "${X}", "\"${X:-x}\"", "$(cat ./x)", "\"$(cat ./x)\"", "`cat ./x`", "*", "?", "[ab]", "$X-x", "\"$@\"", "$1"];
+const OPAQUE: &[&str] = &[
+    "$X", "\"$X\"", "${X}", "\"${X:-x}\"", "$(cat ./x)", "\"$(cat ./x)\"", "`cat ./x`", "*", "?", "[ab]", "$X-x", "\"$@\"", "$1",
+    "${X:-a b}", "${X: 1}",
+];
 
 const GLOBS: &[&str] = &["*", "?", "[ab]"];
 

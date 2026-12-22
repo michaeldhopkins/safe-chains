@@ -697,7 +697,7 @@ envoy --version	inert
 envoy -?	inert
 envoy -h	inert
 envoy x	denied
-envsubst	inert
+envsubst	denied
 envsubst --help	inert
 envsubst --help --variables	inert
 envsubst --help x	inert

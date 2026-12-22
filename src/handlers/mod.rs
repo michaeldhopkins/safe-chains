@@ -211,6 +211,7 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
                 || func_export::defines_a_function_from_a_file(tokens)
         }
         "ps" => env_print::prints_the_environment(tokens),
+        "envsubst" => env_print::envsubst_substitutes_a_secret(&tokens[1..]),
         "pax" => coreutils::archive_extract::extracts(tokens) || coreutils::stdin_names::reads_names_it_cannot_check(tokens),
         "cpio" => {
             coreutils::archive_extract::extracts(tokens)

@@ -151,6 +151,7 @@ fn check_sigil_var(bytes: &[u8], sigil: u8, mut i: usize) -> Option<usize> {
         let start = i + 1;
         let end = start + bytes[start..].iter().take_while(|b| **b == b'_' || b.is_ascii_alphanumeric()).count();
         if end == start
+            || &bytes[start..end] == b"ENV"
             || bytes.get(end) != Some(&b'}')
             || (&bytes[start..end] == b"ARGV" && mutates_argv(bytes, start, end))
             || subscript_calls_code(bytes, end + 1)
@@ -162,6 +163,7 @@ fn check_sigil_var(bytes: &[u8], sigil: u8, mut i: usize) -> Option<usize> {
     let start = i;
     i += bytes[start..].iter().take_while(|b| **b == b'_' || b.is_ascii_alphanumeric()).count();
     if (sigil != b'%' && i == start)
+        || &bytes[start..i] == b"ENV"
         || (&bytes[start..i] == b"ARGV" && mutates_argv(bytes, start, i))
         || (i > start && subscript_calls_code(bytes, i))
     {

@@ -51,6 +51,7 @@ pub(crate) mod rebinding;
 mod reserved;
 mod scope_budget;
 mod search_quote;
+pub(crate) mod secret_vars;
 mod shadow;
 #[cfg(test)]
 mod split_tests;

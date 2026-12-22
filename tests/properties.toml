@@ -35,6 +35,14 @@ owed = [
   "explicit_root_rejects_any_non_directory_or_out_of_root_cwd_to_unknown",
 ]
 "src/cst/cd.rs" = ["cdpath_redirects_only_an_unanchored_name"]
+"src/cst/secret_vars.rs" = [
+  "src/cst/secret_vars_tests.rs::no_revealing_form_of_a_secret_name_is_approved",
+  "src/cst/secret_vars_tests.rs::a_quiet_form_stays_approved_for_any_secret_name",
+]
+"src/cst/secret_vars/tied.rs" = [
+  "src/cst/secret_vars_tests.rs::no_revealing_form_of_a_secret_name_is_approved",
+  "src/cst/secret_vars_tests.rs::a_quiet_form_stays_approved_for_any_secret_name",
+]
 "src/cst/cwd_flow.rs" = ["a_union_keeps_every_folder_or_collapses_to_unknown", "a_flow_after_an_or_starts_only_from_failures", "exactly_the_cap_of_distinct_folders_is_kept_and_one_more_collapses", "an_or_keeps_the_successes_of_both_sides_and_the_failures_of_the_last"]
 "src/cst/check.rs" = [
   "src/cst/proptests.rs::safe_redirects_always_pass",
@@ -105,6 +113,7 @@ owed = [
   "src/cst/netargs_tests.rs::a_quoted_dollar_never_trips_the_mark",
   "src/cst/netargs_tests.rs::a_request_item_reads_a_file_only_through_an_at_separator",
 ]
+"src/cst/parse/dollar.rs" = ["src/cst/proptests.rs::roundtrip", "src/cst/proptests.rs::parse_never_panics"]
 "src/cst/parse/function.rs" = ["src/cst/proptests.rs::roundtrip", "src/cst/proptests.rs::a_redirect_written_on_a_function_body_applies_to_each_call"]
 "src/cst/parse.rs" = [
   "a_random_unclosed_nest_parses_in_linear_work",
@@ -855,6 +864,7 @@ owed = [
 "src/cst/echoed_tests.rs" = "the printed-item suite (#[cfg(test)] mod in cst/echoed.rs)"
 "src/cst/arith_tests.rs" = "the arithmetic-assignment suite (#[cfg(test)] mod in cst/arith.rs)"
 "src/cst/proptests.rs" = "the CST property suite (#[cfg(test)] mod in cst/mod.rs)"
+"src/cst/secret_vars_tests.rs" = "the secret-named variable suite (#[cfg(test)] mod in cst/secret_vars.rs)"
 "src/cst/normalize_tests.rs" = "the CST normalization properties (#[cfg(test)] mod in cst/mod.rs)"
 "src/handlers/system/tmux_keys_tests.rs" = "the tmux send-keys suite (#[cfg(test)] mod in tmux_keys.rs)"
 "src/cst/netargs_tests.rs" = "the network-argument suite (#[cfg(test)] mod in cst/netargs.rs)"

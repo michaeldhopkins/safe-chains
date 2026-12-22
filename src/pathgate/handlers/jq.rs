@@ -20,8 +20,9 @@
 //!
 //! - `--rawfile NAME FILE` and `--slurpfile NAME FILE` read FILE, which the read walk gates as an
 //!   operand, so a credential file there is refused like `jq . FILE`.
-//! - `env`, `$ENV` and `getpath` over them read the process environment, which `printenv`
-//!   already shows and safe-chains already approves.
+//! - `env.NAME`, `$ENV.NAME`, and yq's `env(NAME)` and `strenv(NAME)` read one variable, which
+//!   passes when its name does not look like a secret. Any other use of `env` or `$ENV` hands the
+//!   filter the whole environment, credentials included, and refuses.
 //! - `input_filename`, `$__loc__` and `@sh` name the current file, the program's position, and
 //!   quote a string for a shell. None of them reads or runs anything.
 //!
@@ -224,7 +225,8 @@ fn option_values(word: &str, arities: &Arities) -> usize {
 /// Whether a jq invocation lets the filter read a file no operand names: a program file or a
 /// module path among `args`, or a module directive in any of `filters`.
 pub(crate) fn jq_reads_beyond_operands(args: &[&str], filters: &[&str]) -> bool {
-    args.iter().any(|w| names_program_file(w) || names_module_path(w)) || filters.iter().any(|w| loads_module(w))
+    args.iter().any(|w| names_program_file(w) || names_module_path(w))
+        || filters.iter().any(|w| loads_module(w) || reads_the_environment(w))
 }
 
 /// Whether a yq invocation reads its expression from a file or uses an operator that reads a file
@@ -338,3 +340,40 @@ fn is_single_dot_before(bytes: &[u8], at: usize) -> bool {
 #[cfg(test)]
 #[path = "jq_tests.rs"]
 mod tests;
+
+const ENV_READERS: &[&str] = &["env", "$ENV", "strenv"];
+
+/// Whether `word` reads the process environment other than one named variable that does not look
+/// like a secret: `env.HOME`, `$ENV.LANG` and yq's `env(HOME)` and `strenv(HOME)` pass, while
+/// `env`, `$ENV`, `env | keys` and `env.GITHUB_TOKEN` do not.
+fn reads_the_environment(word: &str) -> bool {
+    ENV_READERS.iter().any(|reader| {
+        occurrences(word, reader).any(|at| {
+            let whole = if reader.starts_with('$') {
+                !word.as_bytes().get(at + reader.len()).copied().is_some_and(is_name_byte)
+            } else {
+                name_could_start(word, at, reader.len()) || (*reader == "env" && word[..at].ends_with("str"))
+            };
+            whole && !names_one_plain_variable(&word[at + reader.len()..])
+        })
+    })
+}
+
+fn names_one_plain_variable(after: &str) -> bool {
+    let (name, close) = if let Some(rest) = after.strip_prefix('.') {
+        (rest, None)
+    } else if let Some(rest) = after.strip_prefix('(') {
+        (rest, Some(')'))
+    } else {
+        return false;
+    };
+    let len = name.bytes().take_while(|b| is_name_byte(*b)).count();
+    let (name, rest) = name.split_at(len);
+    if name.is_empty() || name.as_bytes()[0].is_ascii_digit() || crate::cst::secret_vars::is_secret_in_scope(name) {
+        return false;
+    }
+    match close {
+        Some(c) => rest.starts_with(c),
+        None => true,
+    }
+}

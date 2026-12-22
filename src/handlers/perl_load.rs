@@ -26,6 +26,7 @@ pub(crate) fn load_flag(tokens: &[Token], i: usize, load_paths: &mut Vec<String>
     if crate::parse::has_unknown_content(value)
         || !is_module_name(name)
         || matches!(name, "re" | "blib" | "O" | "if")
+        || name.eq_ignore_ascii_case("Env")
         || args.contains(['{', '}', '\\'])
     {
         return None;

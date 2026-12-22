@@ -155,7 +155,6 @@ Aliases: `gdircolors`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/envsubst-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/envsubst-Invocation.html</a></p>
 
 - Allowed standalone flags: --help, --variables, --version, -V, -h, -v
-- Bare invocation allowed
 
 ### `expand`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#expand-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#expand-invocation</a></p>

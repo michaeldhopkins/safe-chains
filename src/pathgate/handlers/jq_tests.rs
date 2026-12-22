@@ -210,9 +210,9 @@ fn ordinary_filters_still_approve() {
         "jq -c '.items[] | select(.ok)' ./data.json",
         "jq . ./include/a.json",
         "jq . ./my-include.json",
-        "jq -n env",
         "jq -n 'env.HOME'",
-        "jq -n 'env | getpath([\"HOME\"])'",
+        "jq '.env' ./a.json",
+        "jq '.a.env' ./a.json",
         "jq input_filename ./d.json",
         "jq -r '@sh' ./d.json",
         "jq -n 'get_search_list'",
@@ -433,5 +433,29 @@ proptest! {
         let refs: Vec<&str> = words.iter().map(String::as_str).collect();
         let _ = jq(&refs);
         let _ = yq(&refs);
+    }
+}
+
+#[test]
+fn the_whole_environment_or_a_secret_from_it_is_refused() {
+    for tool in JQ_FAMILY {
+        for filter in [
+            "env", "$ENV", "env | keys", "[env[]]", "env | getpath([\"HOME\"])", "env.GITHUB_TOKEN", "$ENV.OPENAI_API_KEY",
+            "env[\"HOME\"]", "env.\"HOME\"", "env.HOME, env", "env(OPENAI_API_KEY)", "strenv(GH_TOKEN)", "strenv(HOME",
+        ] {
+            let line = if *tool == "yq" { format!("yq '{filter}' ./a.yml") } else { format!("{tool} -n '{filter}'") };
+            assert!(!is_safe_command(&line), "{line} must be refused");
+        }
+    }
+}
+
+#[test]
+fn one_plain_variable_from_the_environment_passes() {
+    for filter in ["env.HOME", "$ENV.LANG", "env.TERM | ascii_downcase", ".env", ".a.env", "$env"] {
+        assert!(!jq(&["-n", filter]), "{filter} must pass the gate");
+    }
+    for filter in ["env(HOME)", "strenv(HOME)", ".env"] {
+        assert!(!yq(&["-n", filter]) && !jq(&["-n", filter]), "{filter} must pass the yq gate");
+        assert!(is_safe_command(&format!("yq '{filter}' ./a.yml")), "yq '{filter}' ./a.yml must pass");
     }
 }
