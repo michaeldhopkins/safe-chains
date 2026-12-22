@@ -133,7 +133,7 @@ fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
 
         let agy_payload = serde_json::json!({
             "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
-            "workspacePaths": ["/tmp/proj"],
+            "workspacePaths": [std::env::current_dir().expect("cwd")],
         })
         .to_string();
         let agy_out = hook_stdout(&["hook", "antigravity"], &agy_payload);

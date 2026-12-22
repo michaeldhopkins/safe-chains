@@ -71,8 +71,9 @@ fn grok_hook(command: &str, mode: Option<&str>) -> (serde_json::Value, i32) {
 }
 
 fn agy_reason(command: &str) -> String {
+    let root = std::env::current_dir().expect("cwd");
     let envelope =
-        serde_json::json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command } }, "workspacePaths": ["/w"] });
+        serde_json::json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command } }, "workspacePaths": [root] });
     let (stdout, _stderr, _code) = plain_hook::run_hook(&["hook", "antigravity"], &envelope.to_string());
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
     v.pointer("/reason").and_then(serde_json::Value::as_str).unwrap_or_default().to_string()

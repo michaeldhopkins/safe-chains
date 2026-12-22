@@ -3,7 +3,7 @@
 safe-chains ships definitions for hundreds of tools. To add an in-house CLI or disallow a built-in command, write a TOML file in one of two places:
 
 - **`~/.config/safe-chains.toml`**: applies everywhere, trusted automatically.
-- **`.safe-chains.toml`** in a repo (or any parent directory): applies to that project, once you trust the directory. The `safe-chains` command finds it by walking up from the current directory. The Antigravity hook walks up from `workspacePaths[0]` in the hook envelope, not from the directory the hook process was started in, and not from the envelope's `cwd` or `args.Cwd`. A missing, relative, or unreadable workspace root means no project file is found. A file that is found still applies only when your user config pins that directory and the file's sha256.
+- **`.safe-chains.toml`** in a repo (or any parent directory): applies to that project, once you trust the directory. The `safe-chains` command finds it by walking up from the current directory. The Antigravity hook walks up from the first `workspacePaths` entry in the hook envelope, not from the directory the hook process was started in, and not from the envelope's `cwd` or `args.Cwd`. When several workspace folders are named, only the first one's file counts. When none is named, no project file is read. A named root that is relative, missing, not a folder, or not listable is not used: the hook asks instead of approving the command. A file that is found still applies only when your user config pins that directory and the file's sha256.
 
 When a command is defined in both, a trusted project definition overrides the user-level one.
 
@@ -114,7 +114,7 @@ Set `SAFE_CHAINS_NO_LOCAL=1` to skip the project-local walk and the user-level l
 SAFE_CHAINS_NO_LOCAL=1 safe-chains "your command"
 ```
 
-**Slow filesystems.** Each invocation makes a few `stat()` calls walking up from the current directory. The Antigravity hook starts that walk at `workspacePaths[0]` instead of the hook process's directory. On a local SSD this is microseconds. On network mounts (NFS, corporate file shares), WSL1 with files on the Windows side, or under aggressive antivirus, each `stat()` can cost tens of milliseconds. If you don't use custom commands and you're on one of those filesystems, export the variable in your shell init:
+**Slow filesystems.** Each invocation makes a few `stat()` calls walking up from the current directory. The Antigravity hook starts that walk at the first workspace folder instead of the hook process's directory, and skips it when no folder is named. On a local SSD this is microseconds. On network mounts (NFS, corporate file shares), WSL1 with files on the Windows side, or under aggressive antivirus, each `stat()` can cost tens of milliseconds. If you don't use custom commands and you're on one of those filesystems, export the variable in your shell init:
 
 ```sh
 export SAFE_CHAINS_NO_LOCAL=1

@@ -57,6 +57,9 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
         eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
         process::exit(1);
     }
+    if target_name == "antigravity" {
+        run_antigravity(target.as_ref(), &opts);
+    }
     let buf = read_stdin_or_abstain();
     let Some(format) = target.hook_format_for_mode(&buf, opts.deny_unapproved) else {
         eprintln!("{}: this hook event does not support --deny-unapproved.", target.display_name());
@@ -65,18 +68,21 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     run_hook_on(format, target_name, &buf, &opts);
 }
 
-fn read_hook_input(target_name: &str, format: &dyn HookFormat, buf: &str) -> targets::HookInput {
-    if target_name == "antigravity" {
-        return match safe_chains::targets::agy::judge_envelope(buf) {
-            safe_chains::targets::agy::EnvelopeJudgment::Silent => process::exit(0),
-            safe_chains::targets::agy::EnvelopeJudgment::Unreadable => {
-                let response = safe_chains::targets::agy::unreadable_response(format);
-                let _ = io::stdout().write_all(response.stdout.as_bytes());
-                process::exit(response.exit_code);
-            }
-            safe_chains::targets::agy::EnvelopeJudgment::Ready(ready) => safe_chains::targets::agy::input_from(ready),
-        };
+fn run_antigravity(target: &dyn targets::Target, opts: &HookOptions) -> ! {
+    use safe_chains::targets::agy::EnvelopeJudgment;
+    let format = target.hook_format_for_mode("", opts.deny_unapproved).expect("antigravity hook format");
+    let mut bytes = Vec::new();
+    match safe_chains::targets::agy::judge_envelope(io::stdin().read_to_end(&mut bytes).map(|_| bytes.as_slice())) {
+        EnvelopeJudgment::Silent => process::exit(0),
+        EnvelopeJudgment::Unreadable => antigravity_exit(safe_chains::targets::agy::unreadable_response(format)),
+        EnvelopeJudgment::Ready(ready) => classify_hook(format, "antigravity", safe_chains::targets::agy::input_from(ready), opts),
     }
+}
+fn antigravity_exit(response: targets::HookResponse) -> ! {
+    let _ = io::stdout().write_all(response.stdout.as_bytes());
+    process::exit(response.exit_code);
+}
+fn read_hook_input(format: &dyn HookFormat, buf: &str) -> targets::HookInput {
     match format.parse_input(buf) {
         Ok(input) => input,
         Err(_) => process::exit(0),
@@ -110,18 +116,21 @@ pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: saf
 }
 
 fn run_hook_on(format: &dyn HookFormat, target_name: &str, buf: &str, opts: &HookOptions) -> ! {
+    classify_hook(format, target_name, read_hook_input(format, buf), opts)
+}
+
+fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::HookInput, opts: &HookOptions) -> ! {
     // Claude's own permission files are trust ONLY when Claude is the harness being served.
     // Every other target gets safe-chains' own classification and nothing borrowed.
     if target_name == "claude" {
         safe_chains::trust_claude_config();
     }
-
-    let input = read_hook_input(target_name, format, buf);
-    // The project-file registry is filled on the first classification and keeps that start.
-    // Antigravity installs the envelope root here, including no root, so a missing or unreadable
-    // one does not fall back to this process's directory.
-    if target_name == "antigravity" {
-        safe_chains::registry::install_project_search(input.named_root());
+    // Antigravity installs the named workspace root only. None named reads no project file.
+    // A named root that cannot be used asks, and does not fall back to this process's directory.
+    if target_name == "antigravity"
+        && safe_chains::registry::install_project_search(input.named_root()) == safe_chains::registry::ProjectRoot::Unusable
+    {
+        antigravity_exit(safe_chains::targets::agy::unreadable_response(format));
     }
 
     // HP-19: decide the harness cwd/root once via `hook_dirs` so PathCtx, note_reported_cwd,

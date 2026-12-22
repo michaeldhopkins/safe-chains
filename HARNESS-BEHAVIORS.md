@@ -430,16 +430,17 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     `rootConversationId` in v1.5.22. Captured `transcriptPath` ends in `transcript_full.jsonl`
     (the docs example writes `transcript.jsonl`).
   - No `permissionMode`, `toolPermission`, or `agentMode` field is sent in `PreToolUse` stdin.
-  - The envelope is read once. Each field the hook reads is absent, valid, or malformed, and one
-    judgment follows. A JSON object whose `toolCall.name` is a string naming a tool other than
-    `run_command` is silent, as in 0.246.2. Anything else malformed where the hook reads is
-    `force_ask`, or `deny` under `--deny-unapproved`, with the reason that the request could not
-    be read. It is never auto-approved and never silent, whatever the command is. That includes
-    text that is not JSON, a value that is not an object, a missing or wrong-typed `toolCall`,
-    `name`, or `CommandLine`, and a wrong-typed `cwd`, `args.Cwd`, `workspacePaths` (or any
-    entry), or `conversationId`. A present field that is well typed is judged as before. An
-    absent `cwd`, `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning: unknown
-    folder, no override, no project root, no session.
+  - The envelope is read once, as bytes. A failed read, bytes that are not UTF-8, and anything
+    else malformed is `force_ask`, or `deny` under `--deny-unapproved`, with the reason that the
+    request could not be read. It is never auto-approved and never silent, whatever the command
+    is. Each field the hook reads is absent, valid, or malformed, and one judgment follows. A
+    JSON object whose `toolCall.name` is a string naming a tool other than `run_command` is
+    silent, as in 0.246.2. That includes a failed read, bytes that are not UTF-8, text that is
+    not JSON, a value that is not an object, a missing or wrong-typed `toolCall`, `name`, or
+    `CommandLine`, and a wrong-typed `cwd`, `args.Cwd`, `workspacePaths` (or any entry), or
+    `conversationId`. A present field that is well typed is judged as before. An absent `cwd`,
+    `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning: unknown folder, no
+    override, no project root, no session.
   - A JSON `null` is a present value of the wrong type, not an omitted key. A string
     `conversationId` that is not a canonical UUID (8-4-4-4-12 hex) is well typed and grants
     nothing; it does not make the envelope malformed. A non-string `conversationId` is malformed.
@@ -451,9 +452,12 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     hook reads is malformed when it appears twice, so neither copy is used and the command is
     not approved because one of them was well typed. A repeated key the hook does not read does
     not by itself make the envelope unreadable.
-  - A project `.safe-chains.toml` is sought from `workspacePaths[0]`, not from the hook process's
-    `pwd`, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no project
-    file. The user's `[[trusted]]` pin (directory and sha256) still decides whether a found file applies.
+  - A project `.safe-chains.toml` is sought from the first `workspacePaths` entry, not from the
+    hook process's `pwd`, top-level `cwd`, or `args.Cwd`. When several workspace folders are
+    named, only the first one's file counts. When none is named, no project file is read. A named
+    root that is relative, missing, not a folder, or not listable asks instead of approving the
+    command. The user's `[[trusted]]` pin (directory and sha256) still decides whether a found
+    file applies.
 - **Output & failure semantics.**
   - `decision` is optional since v1.5.30: exiting 0 with `{}` (or omitting `decision`, or empty
     stdout) defaults to `"allow"` (delegates to remaining hooks and normal permission checks).
@@ -482,8 +486,10 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     available, with `default` (`request-review`) elsewhere.
 - **What safe-chains emits.** `decision: "auto_approve"` for a safe command (verified grant on
   v1.6.0) and `decision: "force_ask"` for a gated command. The working directory is decided once
-  in `targets::hook_dirs`. `workspacePaths[0]` is the project root and the place the project
-  `.safe-chains.toml` walk starts. Top-level `cwd` is the agent's working directory, model-declared,
+  in `targets::hook_dirs`. The first `workspacePaths` entry is the project root and the place the
+  project `.safe-chains.toml` walk starts. When several folders are named, only that first file
+  counts. When none is named, no project file is read. Top-level `cwd` is the agent's working
+  directory, model-declared,
   and judged by the same stricter rule as the other hooks. An absolute `toolCall.args.Cwd`, when
   the envelope still has one, overrides that working directory and does not become the project
   root or the project-file start. v1.6.0 `run_command` envelopes do not send `Cwd`. With neither

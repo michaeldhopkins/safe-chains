@@ -66,9 +66,10 @@ fn grok_payload(command: &str) -> String {
 }
 
 fn agy_payload(command: &str) -> String {
+    let root = std::env::current_dir().expect("cwd");
     json!({
         "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
-        "workspacePaths": ["/tmp/proj"],
+        "workspacePaths": [root],
     })
     .to_string()
 }

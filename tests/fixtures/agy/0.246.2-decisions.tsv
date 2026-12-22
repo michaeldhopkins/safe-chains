@@ -1,0 +1,22 @@
+# Decisions of safe-chains 0.246.2 for `safe-chains hook antigravity`.
+# Captured from the installed 0.246.2 binary, one envelope at a time, the same fourteen
+# envelopes as `release_cases`. HOME was an isolated directory with the attest project file
+# pinned. XDG_CONFIG_HOME and SAFE_CHAINS_NO_LOCAL were unset. Empty stdout is `silent`.
+# The process directory was the checkout. 0.246.2 walks upward from there and does not see
+# the pinned file, which lives under that checkout. This test reads the file and writes nothing.
+# 2 of 14 differ from this tree: "uuid scratchpad script" (0.246.2 force_ask, this tree
+# auto_approve) and "pinned project file" (0.246.2 force_ask, this tree auto_approve).
+ls in the workspace	auto_approve
+unknown command	force_ask
+touch outside the workspace	force_ask
+rm inside the workspace	auto_approve
+missing cwd	auto_approve
+missing workspacePaths	auto_approve
+missing conversationId	auto_approve
+non-uuid id with ls	auto_approve
+non-uuid id with its temp script	force_ask
+uuid scratchpad script	force_ask
+args.Cwd outside	force_ask
+foreign tool	silent
+blank command	silent
+pinned project file	force_ask

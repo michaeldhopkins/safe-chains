@@ -2,7 +2,7 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 pub mod folder_config;
-pub use custom::{fuzz_load_config, install_project_search};
+pub use custom::{ProjectRoot, fuzz_load_config, install_project_search};
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
 pub(crate) use cwd_writes::declared_writers;

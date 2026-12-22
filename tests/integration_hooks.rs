@@ -246,9 +246,11 @@ fn codex_hook_gated_non_overreach_uses_generic_reason() {
 #[test]
 fn antigravity_hook_safe_command_allows() {
     let home = hooks::canonical_tempdir();
+    let proj = home.path().join("projects/proj");
+    std::fs::create_dir_all(&proj).expect("workspace");
+    let proj = proj.display().to_string();
     let payload = format!(
-        r#"{{"toolCall":{{"name":"run_command","args":{{"CommandLine":"git status"}}}},"workspacePaths":["{}/projects/proj"]}}"#,
-        home.path().display()
+        r#"{{"cwd":"{proj}","toolCall":{{"name":"run_command","args":{{"CommandLine":"git status"}}}},"workspacePaths":["{proj}"]}}"#
     );
     let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], &payload, None, Some(home.path()));
     assert_eq!(code, 0);
@@ -260,8 +262,11 @@ fn antigravity_hook_safe_command_allows() {
 fn antigravity_hook_gated_command_force_asks() {
     // Gated, non-overreach: escalate with `force_ask` (bypasses agy's Always-Allow cache) and the
     // generic "stops flagging it" reason.
-    let payload = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"frobnicate --wizz"}},"workspacePaths":["/tmp/proj"]}"#;
-    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], payload);
+    let payload = format!(
+        r#"{{"toolCall":{{"name":"run_command","args":{{"CommandLine":"frobnicate --wizz"}}}},"workspacePaths":["{}"]}}"#,
+        std::env::current_dir().expect("cwd").display()
+    );
+    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
     assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("force_ask"));
@@ -275,8 +280,11 @@ fn antigravity_hook_gated_command_force_asks() {
 
 #[test]
 fn antigravity_hook_gated_overreach_force_asks_with_path() {
-    let payload = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"grep -r x /etc"}},"workspacePaths":["/tmp/proj"]}"#;
-    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], payload);
+    let payload = format!(
+        r#"{{"toolCall":{{"name":"run_command","args":{{"CommandLine":"grep -r x /etc"}}}},"workspacePaths":["{}"]}}"#,
+        std::env::current_dir().expect("cwd").display()
+    );
+    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
     assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("force_ask"));
@@ -287,8 +295,11 @@ fn antigravity_hook_gated_overreach_force_asks_with_path() {
 
 #[test]
 fn antigravity_hook_credential_reach_names_credential_store() {
-    let payload = r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"cat ~/.ssh/id_rsa"}},"workspacePaths":["/tmp/proj"]}"#;
-    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], payload);
+    let payload = format!(
+        r#"{{"toolCall":{{"name":"run_command","args":{{"CommandLine":"cat ~/.ssh/id_rsa"}}}},"workspacePaths":["{}"]}}"#,
+        std::env::current_dir().expect("cwd").display()
+    );
+    let (stdout, _stderr, code) = run_hook(&["hook", "antigravity"], &payload);
     assert_eq!(code, 0);
     let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
     assert_eq!(v.get("decision").and_then(|d| d.as_str()), Some("force_ask"));
@@ -1011,15 +1022,17 @@ fn no_target_approves_a_blank_command() {
         ("qwen", r#"{"tool_name":"Bash","tool_input":{"command":"{CMD}"}}"#),
         ("droid", r#"{"tool_name":"Bash","tool_input":{"command":"{CMD}"}}"#),
         ("copilot", r#"{"toolName":"Bash","toolArgs":"{\"command\":\"{CMD}\"}"}"#),
-        ("antigravity", r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}},"workspacePaths":["/w"]}"#),
+        ("antigravity", r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}},"workspacePaths":["{WS}"]}"#),
         ("cursor", r#"{"command":"{CMD}","cwd":"/w","workspace_roots":["/w"]}"#),
         ("grok", r#"{"tool_input":{"command":"{CMD}"},"cwd":"/w"}"#),
     ];
 
     let mut failures = Vec::new();
+    let ws = std::env::current_dir().expect("cwd");
+    let ws = ws.to_str().expect("utf8");
     for (name, template) in ENVELOPES {
         for blank in ["", "   "] {
-            let envelope = template.replace("{CMD}", blank);
+            let envelope = template.replace("{CMD}", blank).replace("{WS}", ws);
             let (stdout, _stderr, code) = run_hook(&["hook", name], &envelope);
             if code != 0 {
                 failures.push(format!("{name}: blank command exited {code} (a crash fails OPEN)"));
@@ -1032,7 +1045,7 @@ fn no_target_approves_a_blank_command() {
         }
         // Non-vacuity: the same envelope with a REAL safe command must still reach a verdict, or
         // the rows above would pass simply because the envelope never parsed.
-        let (stdout, _, _) = run_hook(&["hook", name], &template.replace("{CMD}", "ls"));
+        let (stdout, _, _) = run_hook(&["hook", name], &template.replace("{CMD}", "ls").replace("{WS}", ws));
         let grants_on_safe = matches!(*name, "claude" | "qwen" | "cursor" | "antigravity") || template.contains("\"PermissionRequest\"");
         if stdout.trim().is_empty() && grants_on_safe {
             failures.push(format!("{name}: envelope no longer parses; the blank check is vacuous"));

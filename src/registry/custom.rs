@@ -62,20 +62,32 @@ fn climbs() -> bool {
 #[cfg(not(test))]
 static PROJECT_SEARCH: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
 
+/// Where the project-file walk starts. `Unnamed` reads no file and does not fall back to the
+/// process directory. `Unusable` was named and cannot be used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectRoot {
+    Unnamed,
+    Ready,
+    Unusable,
+}
+
 /// Install the directory the project-file walk starts from.
 ///
-/// `None`, a relative path, or a directory that cannot be read finds no project file and does
-/// not fall back to the process directory. The first call wins. Unit tests ignore this and keep
-/// the harness root: a process-wide start cannot be cleared between tests.
-pub fn install_project_search(root: Option<&str>) {
+/// The first call wins. Unit tests ignore the installed path and keep the harness root: a
+/// process-wide start cannot be cleared between tests.
+#[must_use]
+pub fn install_project_search(root: Option<&str>) -> ProjectRoot {
+    let found = readable_dir(root);
+    let status = match (root.is_some(), found.is_some()) {
+        (false, _) => ProjectRoot::Unnamed,
+        (true, true) => ProjectRoot::Ready,
+        (true, false) => ProjectRoot::Unusable,
+    };
     #[cfg(not(test))]
     {
-        let _ = PROJECT_SEARCH.set(readable_dir(root));
+        let _ = PROJECT_SEARCH.set(found);
     }
-    #[cfg(test)]
-    {
-        let _ = root;
-    }
+    status
 }
 
 /// An absolute directory this process can list, or nothing. A relative path, a missing path, a
@@ -632,6 +644,20 @@ tolerate_unknown_long = true
         );
         assert!(!crate::is_safe_command("attest"), "the project fixture leaked");
         assert!(project_config().is_none(), "a project file survived the fixture");
+    }
+
+    #[test]
+    fn a_named_unusable_root_is_not_an_absent_one() {
+        assert_eq!(install_project_search(None), ProjectRoot::Unnamed);
+        assert_eq!(install_project_search(Some("project")), ProjectRoot::Unusable);
+        assert_eq!(install_project_search(Some("")), ProjectRoot::Unusable);
+        let dir = tempfile::tempdir().expect("tempdir");
+        let real = fs::canonicalize(dir.path()).expect("canon");
+        assert_eq!(install_project_search(real.to_str()), ProjectRoot::Ready);
+        let note = real.join("note");
+        fs::write(&note, b"x").expect("write");
+        assert_eq!(install_project_search(note.to_str()), ProjectRoot::Unusable);
+        assert_eq!(install_project_search(real.join("missing").to_str()), ProjectRoot::Unusable);
     }
 
     #[test]

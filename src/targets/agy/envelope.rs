@@ -1,9 +1,9 @@
 //! One read of an Antigravity envelope, then one judgment.
 //!
-//! Each field the hook reads is absent, valid, or malformed. Empty input, including whitespace, is
-//! not an envelope: release 0.246.2 rejects it in `parse_input` and the hook exits 0 with no
-//! stdout. That silence stays. Any other text that is not a JSON object is malformed. A JSON
-//! `null` is a present value of the wrong type, not an omitted key.
+//! The hook passes the bytes it read. Empty input, including whitespace, is not an envelope:
+//! release 0.246.2 rejects it in `parse_input` and the hook exits 0 with no stdout. That silence
+//! stays. A read that fails, bytes that are not UTF-8, and any other text that is not a JSON
+//! object are malformed. A JSON `null` is a present value of the wrong type, not an omitted key.
 //!
 //! serde_json keeps the last value of a repeated key and drops the earlier ones. A key this hook
 //! reads is malformed when it appears twice, so neither copy is used and the command is not
@@ -75,12 +75,33 @@ pub enum EnvelopeJudgment {
     Ready(ReadyEnvelope),
 }
 
-pub fn judge_envelope(stdin: &str) -> EnvelopeJudgment {
+/// What the hook read. Empty bytes are not an envelope. A failed read is malformed.
+pub enum Stdin<'a> {
+    Bytes(&'a [u8]),
+    ReadFailed,
+}
+
+impl<'a, T: AsRef<[u8]> + ?Sized> From<&'a T> for Stdin<'a> {
+    fn from(value: &'a T) -> Self {
+        Self::Bytes(value.as_ref())
+    }
+}
+
+impl<'a> From<std::io::Result<&'a [u8]>> for Stdin<'a> {
+    fn from(read: std::io::Result<&'a [u8]>) -> Self {
+        match read {
+            Ok(bytes) => Self::Bytes(bytes),
+            Err(_) => Self::ReadFailed,
+        }
+    }
+}
+
+pub fn judge_envelope<'a>(stdin: impl Into<Stdin<'a>>) -> EnvelopeJudgment {
     judge_envelope_checking(stdin, FieldChecks::ALL)
 }
 
-pub fn judge_envelope_checking(stdin: &str, checks: FieldChecks) -> EnvelopeJudgment {
-    match read(stdin) {
+pub fn judge_envelope_checking<'a>(stdin: impl Into<Stdin<'a>>, checks: FieldChecks) -> EnvelopeJudgment {
+    match read(stdin.into()) {
         Read::Empty => EnvelopeJudgment::Silent,
         Read::Garbage => EnvelopeJudgment::Unreadable,
         Read::Object(fields) => judge_fields(&fields, checks),
@@ -88,7 +109,7 @@ pub fn judge_envelope_checking(stdin: &str, checks: FieldChecks) -> EnvelopeJudg
 }
 
 pub fn read_dirs(stdin: &str) -> Option<DirRead> {
-    let Read::Object(fields) = read(stdin) else { return None };
+    let Read::Object(fields) = read(stdin.into()) else { return None };
     if !dirs_readable(&fields) {
         return None;
     }
@@ -125,11 +146,17 @@ enum Read {
     Object(Fields),
 }
 
-fn read(stdin: &str) -> Read {
-    if stdin.trim().is_empty() {
+fn read(stdin: Stdin<'_>) -> Read {
+    let Stdin::Bytes(bytes) = stdin else {
+        return Read::Garbage;
+    };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Read::Garbage;
+    };
+    if text.trim().is_empty() {
         return Read::Empty;
     }
-    match serde_json::from_str::<Json>(stdin) {
+    match serde_json::from_str::<Json>(text) {
         Ok(Json::Object(pairs)) => Read::Object(fields_of(&pairs)),
         _ => Read::Garbage,
     }

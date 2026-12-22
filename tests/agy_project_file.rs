@@ -1,8 +1,10 @@
 //! The Antigravity hook loads a project file from the envelope workspace root.
 //!
 //! A global agy hook runs in the directory that holds `hooks.json`, not in the project. The walk
-//! starts at `workspacePaths[0]`. The process directory, top-level `cwd`, and `toolCall.args.Cwd`
-//! are not that start. A root the agent names still only reaches a file the owner pinned.
+//! starts at the first `workspacePaths` entry. When several folders are named, only that first
+//! file counts. When none is named, no project file is read. A named root that cannot be used
+//! asks. The process directory, top-level `cwd`, and `toolCall.args.Cwd` are not that start. A
+//! root the agent names still only reaches a file the owner pinned.
 //!
 //! The command runs inside the workspace. A write outside it is refused on its own, which would
 //! hide whether the project file was found.
@@ -96,6 +98,15 @@ fn judged(dir: &Path, home: &Path, args: &[&str], payload: &str) -> String {
 
 fn decide(dir: &Path, home: &Path, payload: &str) -> String {
     judged(dir, home, &["--log-everything", "hook", "antigravity"], payload)
+}
+
+fn decision_reason(dir: &Path, home: &Path, payload: &str) -> (String, String) {
+    let (stdout, stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], payload, Some(dir), Some(home));
+    assert_eq!(code, 0, "stderr: {stderr}\nstdout: {stdout}");
+    let value: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|err| panic!("stdout is not JSON ({err}): {stdout}"));
+    let decision = value.get("decision").and_then(|item| item.as_str()).unwrap_or("").to_string();
+    let reason = value.get("reason").and_then(|item| item.as_str()).unwrap_or("").to_string();
+    (decision, reason)
 }
 
 fn command_payload(command: &str, cwd: &str, paths: &[&str]) -> serde_json::Value {
@@ -227,6 +238,88 @@ fn a_missing_relative_or_unreadable_root_finds_no_project_file() {
         let mut perms = fs::metadata(&locked).unwrap().permissions();
         perms.set_mode(0o755);
         fs::set_permissions(&locked, perms).unwrap();
+    }
+}
+
+const DENY_LS: &str = "[[command]]\nname = \"ls\"\ndeny = true\n";
+
+/// `deny = true` on `ls` replaces the built-in allow. A usable first root applies that deny.
+/// A named root that cannot be used asks because the envelope could not be read, so the deny is
+/// not skipped. No named root, and a file that lives only on a later root, leave `ls` approved.
+#[test]
+fn a_pinned_deny_applies_from_a_usable_first_root_and_an_unusable_one_asks() {
+    let world = world();
+    write_project(&world.project, DENY_LS);
+    pin(&world.home, &world.project, DENY_LS);
+    let project = world.project.to_str().unwrap().to_string();
+    let outside = world.outside.to_str().unwrap().to_string();
+
+    let usable = command_payload("ls", &project, &[&project]).to_string();
+    let (decision, reason) = decision_reason(&world.outside, &world.home, &usable);
+    assert_eq!(decision, "force_ask", "a pinned deny in the first workspace folder did not ask");
+    assert!(!reason.is_empty(), "a pinned deny asked with an empty reason");
+    assert_ne!(reason, UNREADABLE_REASON, "a usable root was treated as unreadable: {reason}");
+
+    let mut absent = command_payload("ls", &project, &[&project]);
+    absent.as_object_mut().unwrap().remove("workspacePaths");
+    assert_eq!(
+        decide(&world.project, &world.home, &absent.to_string()),
+        "auto_approve",
+        "absent workspacePaths read the process directory"
+    );
+
+    let empty = command_payload("ls", &project, &[]).to_string();
+    assert_eq!(decide(&world.project, &world.home, &empty), "auto_approve", "an empty workspacePaths read the process directory");
+
+    let second = command_payload("ls", &outside, &[&outside, &project]).to_string();
+    assert_eq!(decide(&world.outside, &world.home, &second), "auto_approve", "the file in the second workspace folder applied");
+
+    let missing = world.project.join("missing");
+    let note = world.project.join("note");
+    fs::write(&note, b"x").unwrap();
+    let locked = world.project.join("locked-deny");
+    fs::create_dir(&locked).unwrap();
+    let _restore = ModeRestore(&locked);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&locked).unwrap().permissions();
+        perms.set_mode(0o000);
+        fs::set_permissions(&locked, perms).unwrap();
+    }
+    let mut named =
+        vec![String::new(), ".".into(), "project".into(), missing.to_str().unwrap().to_string(), note.to_str().unwrap().to_string()];
+    if fs::read_dir(&locked).is_err() {
+        named.push(locked.to_str().unwrap().to_string());
+    }
+    for root in &named {
+        let payload = command_payload("ls", &project, &[root]).to_string();
+        let (decision, reason) = decision_reason(&world.project, &world.home, &payload);
+        assert_eq!(decision, "force_ask", "{root} approved ls");
+        assert_eq!(reason, UNREADABLE_REASON, "{root}: {reason}");
+    }
+    let relative = command_payload("ls", &project, &["project"]).to_string();
+    let (stdout, stderr, code) =
+        hooks::run_hook_in(&["hook", "antigravity", "--deny-unapproved"], &relative, Some(&world.project), Some(&world.home));
+    assert_eq!(code, 0, "{stderr} {stdout}");
+    let value: serde_json::Value = serde_json::from_str(stdout.trim()).expect("json");
+    assert_eq!(value["decision"], "deny", "{stdout}");
+    assert_eq!(value["reason"], UNREADABLE_REASON, "{stdout}");
+}
+
+struct ModeRestore<'a>(&'a Path);
+
+impl Drop for ModeRestore<'_> {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Ok(meta) = fs::metadata(self.0) {
+                let mut perms = meta.permissions();
+                perms.set_mode(0o755);
+                let _ = fs::set_permissions(self.0, perms);
+            }
+        }
     }
 }
 
@@ -633,6 +726,65 @@ fn non_empty_garbage_asks_or_denies() {
     }
 }
 
+fn run_bytes(args: &[&str], bytes: &[u8], dir: &Path, home: &Path) -> (String, String, i32) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(hooks::binary())
+        .args(args)
+        .current_dir(dir)
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn safe-chains");
+    child.stdin.as_mut().expect("stdin").write_all(bytes).expect("write stdin");
+    let out = child.wait_with_output().expect("wait");
+    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code().unwrap_or(-1))
+}
+
+fn assert_unreadable_output(stdout: &str, stderr: &str, code: i32, deny: bool) {
+    assert_eq!(code, 0, "{stderr} {stdout}");
+    let value: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|err| panic!("{err}: {stdout}"));
+    let expect = if deny { "deny" } else { "force_ask" };
+    assert_eq!(value["decision"], expect, "{stdout}");
+    assert_eq!(value["reason"], UNREADABLE_REASON, "{stdout}");
+}
+
+#[test]
+fn non_utf8_bytes_ask_or_deny() {
+    let world = world();
+    let bytes = [0xff, 0xfe];
+    for deny in [false, true] {
+        let args: &[&str] = if deny { &["hook", "antigravity", "--deny-unapproved"] } else { &["hook", "antigravity"] };
+        let (stdout, stderr, code) = run_bytes(args, &bytes, &world.project, &world.home);
+        assert_unreadable_output(&stdout, &stderr, code, deny);
+    }
+}
+
+#[test]
+fn a_failed_stdin_read_asks_or_denies() {
+    let world = world();
+    for deny in [false, true] {
+        let args: &[&str] = if deny { &["hook", "antigravity", "--deny-unapproved"] } else { &["hook", "antigravity"] };
+        let file = fs::File::open(&world.project).expect("a directory opens");
+        let out = std::process::Command::new(hooks::binary())
+            .args(args)
+            .current_dir(&world.project)
+            .env("HOME", &world.home)
+            .env_remove("XDG_CONFIG_HOME")
+            .stdin(file)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .expect("spawn safe-chains");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_unreadable_output(&stdout, &stderr, out.status.code().unwrap_or(-1), deny);
+    }
+}
+
 fn quoted_path(path: &str) -> String {
     serde_json::to_string(path).expect("path")
 }
@@ -708,11 +860,10 @@ struct ReleaseCase {
     label: &'static str,
     payload: String,
     dir: PathBuf,
-    same: bool,
 }
 
-fn release_case(label: &'static str, payload: serde_json::Value, dir: &Path, same: bool) -> ReleaseCase {
-    ReleaseCase { label, payload: payload.to_string(), dir: dir.to_path_buf(), same }
+fn release_case(label: &'static str, payload: serde_json::Value, dir: &Path) -> ReleaseCase {
+    ReleaseCase { label, payload: payload.to_string(), dir: dir.to_path_buf() }
 }
 
 fn release_cases(world: &World, project: &str, outside: &str) -> Vec<ReleaseCase> {
@@ -734,60 +885,27 @@ fn release_cases(world: &World, project: &str, outside: &str) -> Vec<ReleaseCase
     let mut foreign = command_payload("ls", project, &paths);
     foreign["toolCall"]["name"] = serde_json::json!("edit_file");
     vec![
-        release_case("ls in the workspace", ls, &world.project, true),
-        release_case("unknown command", command_payload("frobnicate --wizz", project, &paths), &world.project, true),
-        release_case("touch outside the workspace", command_payload("touch sub/x", outside, &paths), &world.outside, true),
-        release_case("rm inside the workspace", command_payload("rm -rf sub", project, &paths), &world.project, true),
-        release_case("missing cwd", missing_cwd, &world.project, true),
-        release_case("missing workspacePaths", missing_root, &world.project, true),
-        release_case("missing conversationId", missing_id, &world.project, true),
-        release_case("non-uuid id with ls", short_id, &world.project, true),
-        release_case("non-uuid id with its temp script", short_script, &world.project, true),
-        release_case("uuid scratchpad script", uuid_script, &world.project, false),
-        release_case("args.Cwd outside", overridden, &world.project, true),
-        release_case("foreign tool", foreign, &world.project, true),
-        release_case("blank command", command_payload("", project, &paths), &world.project, true),
-        release_case("pinned project file", command_payload("attest", project, &paths), &world.outside, false),
+        release_case("ls in the workspace", ls, &world.project),
+        release_case("unknown command", command_payload("frobnicate --wizz", project, &paths), &world.project),
+        release_case("touch outside the workspace", command_payload("touch sub/x", outside, &paths), &world.outside),
+        release_case("rm inside the workspace", command_payload("rm -rf sub", project, &paths), &world.project),
+        release_case("missing cwd", missing_cwd, &world.project),
+        release_case("missing workspacePaths", missing_root, &world.project),
+        release_case("missing conversationId", missing_id, &world.project),
+        release_case("non-uuid id with ls", short_id, &world.project),
+        release_case("non-uuid id with its temp script", short_script, &world.project),
+        release_case("uuid scratchpad script", uuid_script, &world.project),
+        release_case("args.Cwd outside", overridden, &world.project),
+        release_case("foreign tool", foreign, &world.project),
+        release_case("blank command", command_payload("", project, &paths), &world.project),
+        release_case("pinned project file", command_payload("attest", project, &paths), &world.outside),
     ]
-}
-
-fn installed_release() -> PathBuf {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    for dir in std::env::split_paths(&path) {
-        let candidate = dir.join("safe-chains");
-        if candidate.is_file() {
-            return candidate;
-        }
-    }
-    panic!("installed safe-chains is not on PATH");
-}
-
-fn spawn_hook(bin: &str, payload: &str, dir: &Path, home: &Path) -> (String, String, i32) {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(bin)
-        .args(["hook", "antigravity"])
-        .current_dir(dir)
-        .env("HOME", home)
-        .env_remove("XDG_CONFIG_HOME")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|err| panic!("spawn {bin}: {err}"));
-    match child.stdin.as_mut().expect("stdin").write_all(payload.as_bytes()) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => {}
-        Err(err) => panic!("write stdin: {err}"),
-    }
-    let out = child.wait_with_output().expect("wait");
-    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code().unwrap_or(-1))
 }
 
 fn decision_text(stdout: &str) -> String {
     let trimmed = stdout.trim();
     if trimmed.is_empty() {
-        return String::new();
+        return "silent".to_string();
     }
     serde_json::from_str::<serde_json::Value>(trimmed)
         .ok()
@@ -795,43 +913,44 @@ fn decision_text(stdout: &str) -> String {
         .unwrap_or_else(|| trimmed.to_string())
 }
 
+fn recorded_release(label: &str) -> &'static str {
+    for line in include_str!("fixtures/agy/0.246.2-decisions.tsv").lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (name, decision) = line.split_once('\t').unwrap_or_else(|| panic!("fixture row {line}"));
+        if name == label {
+            return decision;
+        }
+    }
+    panic!("fixture has no row for {label}")
+}
+
+/// Two of the fourteen well-typed envelopes differ from release 0.246.2. The fixture records that
+/// release's decisions. This test runs only the binary under test and writes nothing.
 #[test]
-fn well_typed_envelopes_match_the_installed_release_except_session_and_project_file() {
-    let release = installed_release();
-    let version = std::process::Command::new(&release).arg("--version").output().expect("version");
-    let version_text = String::from_utf8_lossy(&version.stdout);
-    assert!(version_text.contains("0.246.2"), "installed safe-chains is {version_text} {}", String::from_utf8_lossy(&version.stderr));
+fn well_typed_envelopes_match_0_246_2_except_session_and_project_file() {
     let world = world();
     write_project(&world.project, PROJECT);
     pin(&world.home, &world.project, PROJECT);
     let project = world.project.to_str().expect("utf8");
     let outside = world.outside.to_str().expect("utf8");
-    let ours = hooks::binary();
-    let release_bin = release.to_str().expect("utf8");
-    let mut notes = vec![format!("installed: {}", version_text.trim())];
-    let mut failures = Vec::new();
+    let mut differed = Vec::new();
     for case in release_cases(&world, project, outside) {
-        record_release_case(&case, ours, release_bin, &world.home, &mut notes, &mut failures);
+        let (stdout, stderr, code) = hooks::run_hook_in(&["hook", "antigravity"], &case.payload, Some(&case.dir), Some(&world.home));
+        assert_eq!(code, 0, "{} stderr {stderr}", case.label);
+        let ours = decision_text(&stdout);
+        let recorded = recorded_release(case.label);
+        if ours != recorded {
+            differed.push(format!("{}: ours `{ours}` 0.246.2 `{recorded}`", case.label));
+        }
     }
-    std::fs::create_dir_all(".scratch").expect("scratch");
-    std::fs::write(".scratch/release-diff.txt", notes.join("\n")).expect("notes");
-    assert!(failures.is_empty(), "well-typed decisions differed:\n{}", failures.join("\n"));
-}
-
-fn record_release_case(case: &ReleaseCase, ours: &str, release: &str, home: &Path, notes: &mut Vec<String>, failures: &mut Vec<String>) {
-    let (ours_out, ours_err, ours_code) = spawn_hook(ours, &case.payload, &case.dir, home);
-    let (rel_out, rel_err, rel_code) = spawn_hook(release, &case.payload, &case.dir, home);
-    assert_eq!(ours_code, 0, "{} ours stderr {ours_err}", case.label);
-    assert_eq!(rel_code, 0, "{} release stderr {rel_err}", case.label);
-    let ours_decision = decision_text(&ours_out);
-    let rel_decision = decision_text(&rel_out);
-    if ours_decision == rel_decision {
-        notes.push(format!("{}: same `{ours_decision}`", case.label));
-        return;
-    }
-    let line = format!("{}: ours `{ours_decision}` release `{rel_decision}`", case.label);
-    notes.push(line.clone());
-    if case.same {
-        failures.push(line);
-    }
+    assert_eq!(
+        differed,
+        vec![
+            "uuid scratchpad script: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+            "pinned project file: ours `auto_approve` 0.246.2 `force_ask`".to_string(),
+        ],
+        "the envelopes that differ from 0.246.2 changed"
+    );
 }

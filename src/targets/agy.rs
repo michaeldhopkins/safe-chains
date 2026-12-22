@@ -18,18 +18,22 @@
 //! `conversationId` reaches the scratchpad rule only when it is a canonical UUID (8-4-4-4-12
 //! hex). A string that is not a UUID is well typed and grants nothing.
 //!
-//! The envelope is read once (`envelope`). Each field is absent, valid, or malformed, and one
-//! function judges it. A JSON object whose `toolCall.name` is a string naming some other tool is
-//! silent, as in 0.246.2. Anything else malformed where the hook reads is `force_ask`, or `deny`
-//! under `--deny-unapproved`, because the request could not be read. It is never approved and
-//! never silent. Present fields that are well typed are judged as before. An absent `cwd`,
-//! `args.Cwd`, `workspacePaths`, or `conversationId` keeps that meaning.
+//! The envelope is read once, as bytes (`envelope`). A failed read and bytes that are not UTF-8
+//! are malformed. Each field is absent, valid, or malformed, and one function judges it. A JSON
+//! object whose `toolCall.name` is a string naming some other tool is silent, as in 0.246.2.
+//! Anything else malformed is `force_ask`, or `deny` under `--deny-unapproved`, because the
+//! request could not be read. It is never approved and never silent. Present fields that are well
+//! typed are judged as before. An absent `cwd`, `args.Cwd`, `workspacePaths`, or `conversationId`
+//! keeps that meaning.
 //!
-//! Empty input is not an envelope. 0.246.2 writes nothing and exits 0, and so does this hook.
+//! Empty input, including whitespace, is not an envelope. 0.246.2 writes nothing and exits 0,
+//! and so does this hook.
 //!
-//! The project `.safe-chains.toml` walk starts at `workspacePaths[0]`, not the hook process's
-//! directory, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no
-//! project file. The `[[trusted]]` pin still decides whether a file that is found applies.
+//! The project `.safe-chains.toml` walk starts at the first `workspacePaths` entry, not the hook
+//! process's directory, top-level `cwd`, or `args.Cwd`. When several workspace folders are named,
+//! only the first one's file counts. When none is named, no project file is read. A named root
+//! that is relative, missing, not a folder, or not listable is malformed and asks. The
+//! `[[trusted]]` pin still decides whether a file that is found applies.
 
 use std::path::{Path, PathBuf};
 
@@ -401,6 +405,15 @@ mod tests {
         }
         let foreign = r#"{"toolCall":{"name":"edit_file","args":{"Cwd":1}},"cwd":1,"workspacePaths":1}"#;
         assert!(matches!(judge_envelope(foreign), EnvelopeJudgment::Silent));
+    }
+
+    #[test]
+    fn a_failed_read_or_non_utf8_bytes_are_unreadable() {
+        assert!(matches!(judge_envelope(&b"\xff\xfe"[..]), EnvelopeJudgment::Unreadable));
+        let failed: std::io::Result<&[u8]> = Err(std::io::Error::other("stdin"));
+        assert!(matches!(judge_envelope(failed), EnvelopeJudgment::Unreadable));
+        assert!(matches!(judge_envelope(&b""[..]), EnvelopeJudgment::Silent));
+        assert!(matches!(judge_envelope(&b" \n"[..]), EnvelopeJudgment::Silent));
     }
 
     #[test]
