@@ -952,4 +952,26 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn macos_system_links_do_not_match_explicit_root_on_linux() {
+        let _home = crate::pathctx::enter_home("/home/u".to_string());
+        let check = |root: &str, cwd: &str| {
+            let canon_root = CanonPath(crate::pathctx::system_spelling(root.to_string()));
+            let canon_cwd = CanonPath(crate::pathctx::system_spelling(cwd.to_string()));
+            explicit_cwd_in_root(cwd, &canon_cwd, root, &canon_root, false)
+        };
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert!(check("/home/u/projects/app", "/System/Volumes/Data/home/u/projects/app"));
+            assert!(check("/tmp/app", "/private/tmp/app"));
+        });
+        crate::engine::resolve::regions::with_os("linux", || {
+            assert!(!check("/home/u/projects/app", "/System/Volumes/Data/home/u/projects/app"));
+            assert!(!check("/tmp/app", "/private/tmp/app"));
+            assert!(check("/home/u/projects/app", "/home/u/projects/app"));
+            assert!(check("/System/Volumes/Data/home/u/projects/app", "/System/Volumes/Data/home/u/projects/app"));
+            assert!(check("/tmp/app", "/tmp/app"));
+            assert!(check("/private/tmp/app", "/private/tmp/app"));
+        });
+    }
 }

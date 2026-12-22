@@ -17,11 +17,11 @@ thread_local! {
 /// The longest listed root that covers `path`, and the remainder below it.
 /// An empty remainder means `path` is the root itself.
 fn best_cover(path: &str, home: Option<&str>, roots: &[String]) -> Option<(String, String)> {
-    let path = fold_private(path.trim_end_matches('/'));
+    let path = crate::pathctx::macos_links::fold(path.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink);
     let mut best: Option<(String, String)> = None;
     for root in roots {
         let Some(root) = expand(root, home) else { continue };
-        let rest = if path == root {
+        let rest = if path.as_ref() == root {
             String::new()
         } else {
             let Some(rest) = path.strip_prefix(&root).filter(|r| r.starts_with('/')) else { continue };
@@ -52,12 +52,13 @@ fn disqualified(path: &str, home: Option<&str>, roots: &[String]) -> Option<bool
 /// A dot in the listed root disqualifies the root itself. A dot above it, such as a temporary
 /// directory the home sits in, does not: that dot is not part of the root.
 fn root_has_dot(root_abs: &str, home: Option<&str>) -> bool {
-    let rel = match home.map(|h| fold_private(h.trim_end_matches('/'))) {
-        Some(home) if root_abs == home || root_abs.starts_with(&format!("{home}/")) => {
-            root_abs.strip_prefix(&home).and_then(|r| r.strip_prefix('/')).unwrap_or("")
-        }
-        _ => root_abs.trim_start_matches('/'),
-    };
+    let rel =
+        match home.map(|h| crate::pathctx::macos_links::fold(h.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink)) {
+            Some(home) if root_abs == home.as_ref() || root_abs.starts_with(&format!("{home}/")) => {
+                root_abs.strip_prefix(home.as_ref()).and_then(|r| r.strip_prefix('/')).unwrap_or("")
+            }
+            _ => root_abs.trim_start_matches('/'),
+        };
     has_dot(rel)
 }
 
@@ -143,22 +144,12 @@ fn expand(root: &str, home: Option<&str>) -> Option<String> {
     } else {
         return None;
     };
-    let abs = fold_private(abs.trim_end_matches('/'));
+    let abs = crate::pathctx::macos_links::fold(abs.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink).into_owned();
     (!too_broad(&abs, home)).then_some(abs)
 }
 
 fn too_broad(abs: &str, home: Option<&str>) -> bool {
     super::holds_a_home(&super::comparable(abs), home)
-}
-
-fn fold_private(path: &str) -> String {
-    for firm in ["/etc", "/var", "/tmp"] {
-        let private = format!("/private{firm}");
-        if path == private || path.starts_with(&format!("{private}/")) {
-            return path["/private".len()..].to_string();
-        }
-    }
-    path.to_string()
 }
 
 #[cfg(not(test))]
@@ -274,14 +265,18 @@ mod tests {
     #[test]
     fn a_data_volume_spelling_of_a_broad_root_covers_nothing() {
         let home = "/srv/accounts/dev";
-        let mut accepted = Vec::new();
-        for root in ["/System/Volumes/Data", "/System/Volumes/Data/Users", &format!("/System/Volumes/Data{home}")] {
-            let path = format!("{root}/agent-workspaces/agent-1");
-            if covers(&path, Some(home), &[root.to_string()]).is_some() {
-                accepted.push(root.to_string());
-            }
+        for os in ["macos", "linux"] {
+            crate::engine::resolve::regions::with_os(os, || {
+                let mut accepted = Vec::new();
+                for root in ["/System/Volumes/Data", "/System/Volumes/Data/Users", &format!("/System/Volumes/Data{home}")] {
+                    let path = format!("{root}/agent-workspaces/agent-1");
+                    if covers(&path, Some(home), &[root.to_string()]).is_some() {
+                        accepted.push(root.to_string());
+                    }
+                }
+                assert!(accepted.is_empty(), "{os}: accepted {accepted:?}");
+            });
         }
-        assert!(accepted.is_empty(), "accepted {accepted:?}");
     }
 
     /// APFS treats a name and its decomposed spelling as one directory. A root that is `$HOME`
@@ -309,9 +304,25 @@ mod tests {
     #[test]
     fn an_absolute_root_covers_its_descendants_on_either_spelling_of_a_firmlink() {
         let roots = vec!["/tmp/agent-workspaces".to_string()];
-        assert_eq!(covers("/tmp/agent-workspaces/agent-1", None, &roots).as_deref(), Some("agent-1"));
-        assert_eq!(covers("/private/tmp/agent-workspaces/agent-1", None, &roots).as_deref(), Some("agent-1"));
-        assert!(covers("/tmp/agent-workspaces-evil/agent-1", None, &roots).is_none());
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert_eq!(covers("/tmp/agent-workspaces/agent-1", None, &roots).as_deref(), Some("agent-1"));
+            assert_eq!(covers("/private/tmp/agent-workspaces/agent-1", None, &roots).as_deref(), Some("agent-1"));
+            assert!(covers("/tmp/agent-workspaces-evil/agent-1", None, &roots).is_none());
+        });
+    }
+
+    #[test]
+    fn macos_system_links_workspace_roots_fold_only_on_macos() {
+        let roots = vec!["/tmp/app".to_string()];
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert_eq!(covers("/tmp/app/sub", None, &roots).as_deref(), Some("sub"));
+            assert_eq!(covers("/private/tmp/app/sub", None, &roots).as_deref(), Some("sub"));
+        });
+        crate::engine::resolve::regions::with_os("linux", || {
+            assert_eq!(covers("/tmp/app/sub", None, &roots).as_deref(), Some("sub"));
+            assert!(covers("/private/tmp/app/sub", None, &roots).is_none());
+            assert!(covers("/tmp/app/sub", None, &["/private/tmp/app".to_string()]).is_none());
+        });
     }
 
     #[test]

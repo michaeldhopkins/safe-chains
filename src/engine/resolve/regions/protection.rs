@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use super::{Frozen, Matcher, REGIONS, Role, absolute_other_home, current_os, secret_node};
 use crate::engine::facet::LocalLocus;
+use crate::pathctx::macos_links::{FoldKind, fold, fold_for_protection};
 
 #[path = "workspace_roots.rs"]
 mod workspace_roots;
@@ -49,6 +50,19 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
         return true;
     }
     let path = comparable(&literal_dir(abs));
+    if has_fixed_protection(&root_cmp, &path, home.as_deref()) {
+        return true;
+    }
+    let root_folded = fold_for_protection(&root_cmp, FoldKind::SystemLinks);
+    let path_folded = fold_for_protection(&path, FoldKind::SystemLinks);
+    if root_folded.as_ref() == root_cmp && path_folded.as_ref() == path {
+        return false;
+    }
+    let home_folded = home.as_deref().map(|h| fold_for_protection(h, FoldKind::SystemLinks).into_owned());
+    has_fixed_protection(&root_folded, &path_folded, home_folded.as_deref())
+}
+
+fn has_fixed_protection(root_cmp: &str, path: &str, home: Option<&str>) -> bool {
     REGIONS
         .nodes
         .iter()
@@ -58,13 +72,12 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
             Some((place, sub || n.role.frozen == Frozen::Rebind))
         })
         .any(|(place, subtree)| {
-            let place = match (place.strip_prefix('~'), home.as_deref()) {
+            let place = match (place.strip_prefix('~'), home) {
                 (Some(rest), Some(h)) => comparable(&format!("{h}{rest}")),
                 (Some(_), None) => return true,
                 (None, _) => comparable(&place),
             };
-            (under(&place, &root_cmp) || (subtree && under(&root_cmp, &place)))
-                && ((subtree && under(&path, &place)) || under(&place, &path))
+            (under(&place, root_cmp) || (subtree && under(root_cmp, &place))) && ((subtree && under(path, &place)) || under(&place, path))
         })
 }
 
@@ -202,10 +215,10 @@ fn in_known_workspace(path: &str, home: Option<&str>) -> bool {
         return true;
     }
     (granted_in_user_config(path) && granted_for_writing(path))
-        || path
-            .strip_prefix("/private")
-            .filter(|rest| rest.starts_with("/var/") || rest.starts_with("/tmp/") || rest.starts_with("/etc/"))
-            .is_some_and(|rest| granted_in_user_config(rest) && granted_for_writing(rest))
+        || matches!(
+            fold(path, FoldKind::Firmlink),
+            std::borrow::Cow::Owned(rest) if granted_in_user_config(&rest) && granted_for_writing(&rest)
+        )
 }
 
 fn granted_in_user_config(path: &str) -> bool {
@@ -241,7 +254,12 @@ pub(crate) fn comparable_under(inner: &str, outer: &str) -> bool {
 }
 
 pub(super) fn holds_a_home(root: &str, home: Option<&str>) -> bool {
-    ["/Users", "/home", "/private"].into_iter().chain(home).map(comparable).any(|h| under(&h, root))
+    let homes: Vec<String> = ["/Users", "/home", "/private"].into_iter().chain(home).map(comparable).collect();
+    if homes.iter().any(|h| under(h, root)) {
+        return true;
+    }
+    let folded_root = fold_for_protection(root, FoldKind::SystemLinks);
+    homes.iter().any(|h| under(&fold_for_protection(h, FoldKind::SystemLinks), &folded_root))
 }
 
 /// Whether a grant hands `path` over for writing: the user named the folder as one they work in,
@@ -285,28 +303,7 @@ pub(super) fn comparable(path: &str) -> String {
     if current_os() == "macos" {
         out = out.to_ascii_lowercase();
     }
-    out = strip_data_volume(out);
-    for firm in ["/etc", "/var", "/tmp"] {
-        let private = format!("/private{firm}");
-        if out == private || out.starts_with(&format!("{private}/")) {
-            out = out["/private".len()..].to_string();
-        }
-    }
-    out
-}
-
-/// Remove a leading `/System/Volumes/Data`. On macOS the path is already lowercased, so every
-/// ASCII case of the prefix goes; elsewhere only the exact spelling does.
-fn strip_data_volume(path: String) -> String {
-    let prefix = if current_os() == "macos" { "/system/volumes/data" } else { "/System/Volumes/Data" };
-    let mut rest = path.as_str();
-    while rest == prefix || rest.strip_prefix(prefix).is_some_and(|tail| tail.starts_with('/')) {
-        rest = &rest[prefix.len()..];
-        if rest.is_empty() {
-            return "/".to_string();
-        }
-    }
-    if rest.len() == path.len() { path } else { rest.to_string() }
+    fold(&out, FoldKind::SystemLinksIgnoreCase).into_owned()
 }
 
 /// The literal directory or file a node is anchored at, and whether it covers what is below it
@@ -683,6 +680,76 @@ mod tests {
                 });
             }
         });
+    }
+
+    #[test]
+    fn macos_system_links_do_not_equate_folders_on_linux_and_never_loosen() {
+        let home = "/home/u";
+        let _home = crate::pathctx::enter_home(home.to_string());
+        let plain_proj = "/home/u/projects/app";
+        let data_proj = "/System/Volumes/Data/home/u/projects/app";
+        let plain_tmp = "/tmp/app";
+        let priv_tmp = "/private/tmp/app";
+        let placed_data = crate::pathctx::place(&format!("{data_proj}/x"), None);
+        let placed_priv = crate::pathctx::place(&format!("{priv_tmp}/x"), None);
+        let srv_proj = "/srv/projects/app";
+        let data_srv_proj = "/System/Volumes/Data/srv/projects/app";
+
+        with_os("macos", || {
+            assert_eq!(comparable(plain_proj), comparable(data_proj));
+            assert_eq!(comparable(plain_tmp), comparable(priv_tmp));
+            assert!(lies_in_root(&placed_data, plain_proj));
+            assert!(lies_in_root(&placed_priv, plain_tmp));
+            let ctx_proj = crate::pathctx::PathCtx::new(Some(plain_proj.into()), crate::pathctx::Root::Known(plain_proj.into()), None);
+            assert!(crate::command_verdict_in(&format!("git -C {data_proj} status"), ctx_proj).is_allowed());
+            let ctx_tmp = crate::pathctx::PathCtx::new(Some(plain_tmp.into()), crate::pathctx::Root::Known(plain_tmp.into()), None);
+            assert!(crate::command_verdict_in(&format!("git -C {priv_tmp} status"), ctx_tmp).is_allowed());
+        });
+
+        with_os("linux", || {
+            assert_ne!(comparable(plain_proj), comparable(data_proj));
+            assert_ne!(comparable(plain_tmp), comparable(priv_tmp));
+            assert!(!lies_in_root(&placed_data, plain_proj));
+            assert!(!lies_in_root(&placed_priv, plain_tmp));
+            let ctx_srv = crate::pathctx::PathCtx::new(Some(srv_proj.into()), crate::pathctx::Root::Known(srv_proj.into()), None);
+            assert!(!crate::command_verdict_in(&format!("git -C {data_srv_proj} status"), ctx_srv).is_allowed());
+        });
+
+        super::super::with_grants(&[(plain_tmp, true, true)], || {
+            with_os("macos", || {
+                assert!(in_known_workspace("/tmp/app/sub", Some(home)));
+                assert!(in_known_workspace("/private/tmp/app/sub", Some(home)));
+            });
+            with_os("linux", || {
+                assert!(in_known_workspace("/tmp/app/sub", Some(home)));
+                assert!(!in_known_workspace("/private/tmp/app/sub", Some(home)));
+            });
+        });
+
+        for os in ["macos", "linux"] {
+            with_os(os, || {
+                for broad in [
+                    "/System/Volumes/Data", "/System/Volumes/Data/Users", "/System/Volumes/Data/home", "/System/Volumes/Data/private",
+                    "/private",
+                ] {
+                    assert!(holds_a_home(&comparable(broad), Some(home)), "{os}: {broad}");
+                    assert!(!is_explicit_workspace_root(broad), "{os}: {broad}");
+                    assert!(!is_workspace_root(broad), "{os}: {broad}");
+                }
+                assert!(holds_a_home(&comparable("/System/Volumes/Data/home/u"), Some(home)), "{os}: /System/Volumes/Data/home/u");
+                if let Ok(proc_home) = crate::process_home::var() {
+                    let data_proc_home = format!("/System/Volumes/Data{proc_home}");
+                    assert!(!is_explicit_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
+                    assert!(!is_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
+                }
+                assert!(!holds_a_home(&comparable(data_proj), Some(home)), "{os}: {data_proj}");
+                assert!(keeps_absolute("/private/etc/shadow", "/private/etc"), "{os}: /private/etc/shadow");
+                assert!(keeps_absolute("/System/Volumes/Data/etc/shadow", "/System/Volumes/Data/etc"), "{os}: data /etc/shadow");
+                assert!(!keeps_absolute("/tmp/app/x", plain_tmp), "{os}: /tmp/app/x");
+                assert!(!keeps_absolute("/private/tmp/app/x", priv_tmp), "{os}: /private/tmp/app/x");
+                assert!(!keeps_absolute(&format!("{data_proj}/x"), data_proj), "{os}: {data_proj}/x");
+            });
+        }
     }
 }
 

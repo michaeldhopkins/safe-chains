@@ -18,6 +18,7 @@ use std::cell::RefCell;
 pub mod anchor;
 pub mod consumer;
 pub mod folder;
+pub(crate) mod macos_links;
 mod root;
 mod temp_root;
 pub(crate) use folder::judging;
@@ -525,6 +526,22 @@ mod tests {
         assert!(under_temp_root("/tmp/y"));
         assert!(!under_temp("/etc/y"));
         assert!(!under_temp("/tmpfile/y"));
+    }
+
+    #[test]
+    fn macos_system_links_temp_recognition_never_loosens_on_linux() {
+        for os in ["macos", "linux"] {
+            crate::engine::resolve::regions::with_os(os, || {
+                for path in [
+                    "/private/tmp/app",
+                    "/System/Volumes/Data/tmp/x",
+                    "/System/Volumes/Data/private/tmp/app",
+                    "/System/Volumes/Data/private/var/folders/xx/yy/C/cache",
+                ] {
+                    assert!(under_temp(path), "{os}: {path}");
+                }
+            });
+        }
     }
 
     /// `C/`, `0/` and `X/` hold caches and state. Only the per-user temporary directory is a temp

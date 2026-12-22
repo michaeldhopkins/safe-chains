@@ -23,7 +23,9 @@ pub(super) fn shield_spellings(path: &str) -> Vec<String> {
             out.push(p);
         }
     };
-    let on_data_volume = (current_os() == "macos").then(|| strip_prefix_could_be(path, "/System/Volumes/Data")).flatten();
+    let on_data_volume = (current_os() == "macos")
+        .then(|| strip_prefix_could_be(path, crate::pathctx::macos_links::DATA_VOLUME))
+        .flatten();
     for spelling in std::iter::once(path).chain(on_data_volume) {
         offer(spelling.to_string());
         if let Some(folded) = crate::engine::resolve::locus::firmlink_fold_case_insensitive(spelling) {
@@ -80,7 +82,7 @@ pub(crate) fn absolute_other_home(path: &str) -> bool {
     // path handed to a macOS run must not come back with a different answer. The parent matches in
     // any case and below the data volume, as the default macOS volume does (`/users/someone` is
     // `/Users/someone`); the user's own name stays exact, so a case variant of ours is not ours.
-    let path = strip_prefix_could_be(path, "/System/Volumes/Data").unwrap_or(path);
+    let path = strip_prefix_could_be(path, crate::pathctx::macos_links::DATA_VOLUME).unwrap_or(path);
     ["/Users", "/home"].iter().any(|parent| {
         strip_prefix_could_be(path, parent)
             .and_then(|r| r.strip_prefix('/'))

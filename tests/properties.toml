@@ -196,6 +196,10 @@ owed = [
   "src/pathctx/anchor_tests.rs::a_hidden_segment_is_never_plain",
 ]
 "src/pathctx/folder.rs" = ["src/pathctx/folder_soundness_tests.rs::an_approved_write_lands_nowhere_protected_in_any_covered_folder"]
+"src/pathctx/macos_links.rs" = [
+  "non_macos_fold_is_identity",
+  "macos_fold_only_strips_at_component_boundaries_and_is_idempotent",
+]
 "src/pathctx/temp_root.rs" = ["a_user_temporary_directory_is_exactly_two_segments_then_t"]
 "src/engine/resolve/backup.rs" = ["a_backup_is_the_file_renamed_by_its_suffix"]
 "src/engine/resolve/sed.rs" = ["a_bare_l_takes_the_next_word_only_when_it_is_a_number"]

@@ -21,16 +21,12 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 
+use crate::pathctx::macos_links::FIRMLINKS as SYSTEM_LINKS;
+
 const MAX_LINKS: usize = 40;
 const MAX_ENTRIES: usize = 4096;
 const MAX_MATCHES: usize = 256;
 const MAX_STEPS: usize = 8192;
-
-/// macOS keeps `/etc`, `/tmp` and `/var` as links into `/private`, and `/home` as a link into the
-/// data volume, whose root is the same tree as `/`. The region table names the short spellings, so
-/// a physical path is written back with them.
-const SYSTEM_LINKS: [&str; 3] = ["/private/etc", "/private/tmp", "/private/var"];
-const DATA_VOLUME: &str = "/System/Volumes/Data";
 
 /// What one `lstat` found. A link whose target cannot be read as text carries `None`.
 #[derive(Clone)]
@@ -175,15 +171,7 @@ fn is_system_link(candidate: &str, target: &str) -> bool {
 }
 
 pub(crate) fn system_spelling(path: String) -> String {
-    if let Some(rest) = path.strip_prefix(DATA_VOLUME).filter(|rest| rest.starts_with('/')) {
-        return system_spelling(rest.to_string());
-    }
-    for long in SYSTEM_LINKS {
-        if path == long || path.starts_with(&format!("{long}/")) {
-            return path["/private".len()..].to_string();
-        }
-    }
-    path
+    crate::pathctx::macos_links::fold(&path, crate::pathctx::macos_links::FoldKind::SystemLinks).into_owned()
 }
 
 fn step_parent(state: &mut WalkState) -> bool {

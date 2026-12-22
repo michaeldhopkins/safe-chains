@@ -142,6 +142,18 @@ mod tests {
         ] {
             assert!(!spelling_ok(path, Some("/home/runner")), "{path}");
         }
+        for os in ["macos", "linux"] {
+            crate::engine::resolve::regions::with_os(os, || {
+                for path in [
+                    "/private/tmp/app",
+                    "/System/Volumes/Data/tmp/x",
+                    "/System/Volumes/Data/private/tmp/app",
+                    "/System/Volumes/Data/private/var/folders/xx/yy/C/cache",
+                ] {
+                    assert!(!spelling_ok(path, Some("/home/runner")), "{os}: {path}");
+                }
+            });
+        }
     }
 
     fn home_user() -> String {

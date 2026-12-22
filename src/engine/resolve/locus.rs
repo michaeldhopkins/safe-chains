@@ -217,23 +217,10 @@ pub(crate) fn canonicalize(path: &str) -> Cow<'_, str> {
     if let Some(stripped) = lookup_prefix::strip_lookup_prefixes(path) {
         return Cow::Owned(canonicalize(&stripped).into_owned());
     }
-    match firmlink_fold(path) {
-        Some(folded) => Cow::Owned(fold_spellings(&folded).into_owned()),
-        None => fold_spellings(path),
+    match crate::pathctx::macos_links::fold(path, crate::pathctx::macos_links::FoldKind::Firmlink) {
+        Cow::Owned(folded) => Cow::Owned(fold_spellings(&folded).into_owned()),
+        Cow::Borrowed(_) => fold_spellings(path),
     }
-}
-
-/// macOS serves `/etc`, `/var` and `/tmp` as firmlinks to `/private/…`, so both spellings name the
-/// SAME file. Only one of them can be written in a region node, and the other was walking straight
-/// past it: `/etc/shadow` was shielded while `/private/etc/shadow` read out clean.
-///
-/// macOS only, where the firmlinks are. Folding everywhere is tempting — one answer per string —
-/// but it is not uniformly stricter, which is the only thing that would justify it: `/private/etc/
-/// shadow` folds toward a shield, and `/private/tmp/x` folds toward the permissive temp rung. On
-/// Linux those are ordinary unknown paths that already deny, so leaving them unfolded is both
-/// correct and safe. Region nodes are `os`-scoped for the same reason.
-fn firmlink_fold(path: &str) -> Option<String> {
-    firmlink_fold_impl(path, false)
 }
 
 /// The same fold, matching the `/private` prefix case-INSENSITIVELY — offered to the credential
@@ -249,21 +236,10 @@ fn firmlink_fold(path: &str) -> Option<String> {
 /// `/private` exactly, so `/PRIVATE/etc/shadow` skipped the fold, never became `/etc/shadow`, and
 /// read out clean while `/etc/SHADOW` was correctly refused.
 pub(crate) fn firmlink_fold_case_insensitive(path: &str) -> Option<String> {
-    firmlink_fold_impl(path, true)
-}
-
-fn firmlink_fold_impl(path: &str, fold_case: bool) -> Option<String> {
-    const FIRMLINKS: &[&str] = &["/private/etc", "/private/var", "/private/tmp"];
-    if super::regions::current_os() != "macos" {
-        return None;
+    match crate::pathctx::macos_links::fold(path, crate::pathctx::macos_links::FoldKind::FirmlinkIgnoreCase) {
+        Cow::Owned(folded) => Some(folded),
+        Cow::Borrowed(_) => None,
     }
-    let matched = FIRMLINKS.iter().any(|p| {
-        let Some(head) = path.get(..p.len()) else { return false };
-        let same = if fold_case { head.eq_ignore_ascii_case(p) } else { head == *p };
-        // `get` keeps this UTF-8-safe; the boundary check stops `/private/etcetera` matching.
-        same && matches!(path[p.len()..].chars().next(), None | Some('/'))
-    });
-    matched.then(|| path["/private".len()..].to_string())
 }
 
 fn fold_spellings(path: &str) -> Cow<'_, str> {
@@ -656,6 +632,24 @@ mod tests {
     fn a_dollar_path_that_may_name_dev_is_device() {
         assert_eq!(read_locus("/d\u{a1}/\t$"), LocalLocus::Device);
         assert_eq!(write_locus("/d\u{a1}/\t$"), LocalLocus::Device);
+    }
+
+    #[test]
+    fn macos_system_links_canonicalize_folds_only_on_macos() {
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert_eq!(canonicalize("/private/tmp/app"), "/tmp/app");
+            assert_eq!(read_locus("/private/tmp/app"), LocalLocus::Temp);
+            assert_eq!(write_locus("/private/tmp/app"), LocalLocus::Temp);
+        });
+        crate::engine::resolve::regions::with_os("linux", || {
+            assert_eq!(canonicalize("/private/tmp/app"), "/private/tmp/app");
+            let plain = crate::engine::resolve::regions::classify_text("/tmp/app");
+            let priv_tmp = crate::engine::resolve::regions::classify_text("/private/tmp/app");
+            assert_eq!((plain.read_locus, plain.write_locus), (LocalLocus::Temp, LocalLocus::Temp));
+            assert_eq!((priv_tmp.read_locus, priv_tmp.write_locus), (LocalLocus::Machine, LocalLocus::Machine));
+            assert_eq!(read_locus("/private/tmp/app"), LocalLocus::Machine);
+            assert_eq!(write_locus("/private/tmp/app"), LocalLocus::Machine);
+        });
     }
 
     proptest! {

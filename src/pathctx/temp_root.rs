@@ -1,3 +1,5 @@
+use super::macos_links;
+
 const TEMP_ROOTS: &[&str] = &["/tmp/", "/var/tmp/"];
 const MACOS_TEMP_ROOTS: &[&str] = &["/private/tmp/", "/private/var/tmp/"];
 const TEMP_ROOTS_ANY_CASE: &[&str] =
@@ -34,24 +36,9 @@ pub(super) fn below_temp_roots(path: &str) -> Vec<&str> {
 /// config-dir and locus checks. This recognizes a place to refuse; it does not admit the path
 /// as scratch storage. A case variant of `/tmp` stays `machine` for writes on a case-sensitive volume.
 pub fn under_temp(path: &str) -> bool {
-    let folded = strip_data_volume(path).to_ascii_lowercase();
+    let folded = macos_links::fold_for_protection(path, macos_links::FoldKind::DataVolumeIgnoreCase).to_ascii_lowercase();
     let dir = if folded.ends_with('/') { folded } else { format!("{folded}/") };
     TEMP_ROOTS_ANY_CASE.iter().any(|root| dir.starts_with(root)) || tmpdir_spellings().iter().any(|root| dir.starts_with(root))
-}
-
-fn strip_data_volume(path: &str) -> String {
-    let mut rest = path;
-    const PREFIX: &str = "/system/volumes/data";
-    // `get`, not a slice: a multi-byte character can straddle the prefix length.
-    while rest.get(..PREFIX.len()).is_some_and(|head| head.eq_ignore_ascii_case(PREFIX)) {
-        let after = &rest[PREFIX.len()..];
-        if after.is_empty() || after.starts_with('/') {
-            rest = after;
-            continue;
-        }
-        break;
-    }
-    rest.to_string()
 }
 
 fn tmpdir_spellings() -> Vec<String> {
@@ -61,8 +48,8 @@ fn tmpdir_spellings() -> Vec<String> {
         return Vec::new();
     }
     let mut out = vec![format!("{dir}/")];
-    if let Some(rest) = dir.strip_prefix("/private/") {
-        out.push(format!("/{rest}/"));
+    if let std::borrow::Cow::Owned(folded) = macos_links::fold_for_protection(&dir, macos_links::FoldKind::Firmlink) {
+        out.push(format!("{folded}/"));
     } else if dir == "/tmp" || dir.starts_with("/tmp/") || dir == "/var" || dir.starts_with("/var/") {
         out.push(format!("/private{dir}/"));
     }

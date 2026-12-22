@@ -114,10 +114,10 @@ fn classifier_spelling(path: PathBuf) -> PathBuf {
     let Some(text) = path.to_str() else {
         return path;
     };
-    let Some(rest) = text.strip_prefix("/private") else {
-        return path;
-    };
-    if rest.starts_with("/var/") || rest.starts_with("/tmp/") || rest.starts_with("/etc/") { PathBuf::from(rest) } else { path }
+    match crate::pathctx::macos_links::fold(text, crate::pathctx::macos_links::FoldKind::Firmlink) {
+        std::borrow::Cow::Owned(folded) => PathBuf::from(folded),
+        std::borrow::Cow::Borrowed(_) => path,
+    }
 }
 
 #[cfg(feature = "test-home")]
@@ -181,14 +181,30 @@ mod tests {
 
     #[test]
     fn a_private_firmlink_is_stored_as_the_spelling_classification_folds_to() {
-        assert_eq!(
-            super::classifier_spelling(PathBuf::from("/private/var/folders/ab/cd/T/home")),
-            PathBuf::from("/var/folders/ab/cd/T/home")
-        );
-        assert_eq!(super::classifier_spelling(PathBuf::from("/private/tmp/home")), PathBuf::from("/tmp/home"));
-        let users = PathBuf::from("/Users/me");
-        assert_eq!(super::classifier_spelling(users.clone()), users);
-        let other = PathBuf::from("/private/Users/me");
-        assert_eq!(super::classifier_spelling(other.clone()), other);
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert_eq!(
+                super::classifier_spelling(PathBuf::from("/private/var/folders/ab/cd/T/home")),
+                PathBuf::from("/var/folders/ab/cd/T/home")
+            );
+            assert_eq!(super::classifier_spelling(PathBuf::from("/private/tmp/home")), PathBuf::from("/tmp/home"));
+            let users = PathBuf::from("/Users/me");
+            assert_eq!(super::classifier_spelling(users.clone()), users);
+            let other = PathBuf::from("/private/Users/me");
+            assert_eq!(super::classifier_spelling(other.clone()), other);
+        });
+    }
+
+    #[test]
+    fn macos_system_links_classifier_spelling_folds_only_on_macos() {
+        let var_home = PathBuf::from("/private/var/folders/ab/cd/T/home");
+        let tmp_app = PathBuf::from("/private/tmp/app");
+        crate::engine::resolve::regions::with_os("macos", || {
+            assert_eq!(super::classifier_spelling(var_home.clone()), PathBuf::from("/var/folders/ab/cd/T/home"));
+            assert_eq!(super::classifier_spelling(tmp_app.clone()), PathBuf::from("/tmp/app"));
+        });
+        crate::engine::resolve::regions::with_os("linux", || {
+            assert_eq!(super::classifier_spelling(var_home.clone()), var_home);
+            assert_eq!(super::classifier_spelling(tmp_app.clone()), tmp_app);
+        });
     }
 }

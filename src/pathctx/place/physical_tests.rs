@@ -1,4 +1,5 @@
-use super::{SYSTEM_LINKS, resolve, resolve_chdir};
+use super::{resolve, resolve_chdir};
+use crate::pathctx::macos_links::FIRMLINKS as SYSTEM_LINKS;
 use std::os::unix::fs::symlink;
 
 fn tree() -> (tempfile::TempDir, String) {
@@ -93,13 +94,30 @@ fn a_link_target_and_dir_listing_are_never_expanded_as_patterns() {
 
 #[test]
 fn the_macos_system_links_are_written_back_short() {
-    for long in SYSTEM_LINKS {
-        assert_eq!(super::system_spelling(format!("{long}/x")), format!("{}/x", &long["/private".len()..]));
-    }
-    assert_eq!(super::system_spelling("/private/etcetera".into()), "/private/etcetera");
-    assert_eq!(super::system_spelling("/System/Volumes/Data/home/u".into()), "/home/u");
-    assert_eq!(super::system_spelling("/System/Volumes/Data/private/tmp/x".into()), "/tmp/x");
-    assert_eq!(super::system_spelling("/System/Volumes/Dataless".into()), "/System/Volumes/Dataless");
+    crate::engine::resolve::regions::with_os("macos", || {
+        for long in SYSTEM_LINKS {
+            assert_eq!(super::system_spelling(format!("{long}/x")), format!("{}/x", &long["/private".len()..]));
+        }
+        assert_eq!(super::system_spelling("/private/etcetera".into()), "/private/etcetera");
+        assert_eq!(super::system_spelling("/System/Volumes/Data/home/u".into()), "/home/u");
+        assert_eq!(super::system_spelling("/System/Volumes/Data/private/tmp/x".into()), "/tmp/x");
+        assert_eq!(super::system_spelling("/System/Volumes/Dataless".into()), "/System/Volumes/Dataless");
+    });
+}
+
+#[test]
+fn macos_system_links_system_spelling_folds_only_on_macos() {
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert_eq!(super::system_spelling("/System/Volumes/Data/home/u/projects/app".into()), "/home/u/projects/app");
+        assert_eq!(super::system_spelling("/private/tmp/app".into()), "/tmp/app");
+    });
+    crate::engine::resolve::regions::with_os("linux", || {
+        assert_eq!(super::system_spelling("/System/Volumes/Data/home/u/projects/app".into()), "/System/Volumes/Data/home/u/projects/app");
+        assert_eq!(super::system_spelling("/private/tmp/app".into()), "/private/tmp/app");
+        assert_eq!(super::system_spelling("/System/Volumes/Data/private/tmp/x".into()), "/System/Volumes/Data/private/tmp/x");
+        assert_eq!(super::system_spelling("/private/etc/passwd".into()), "/private/etc/passwd");
+        assert_eq!(super::system_spelling("/private/var/log/x".into()), "/private/var/log/x");
+    });
 }
 
 #[test]
