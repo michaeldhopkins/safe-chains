@@ -8,7 +8,7 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
-use safe_chains::pathctx::{PathCtx, enter};
+use safe_chains::pathctx::{PathCtx, Root, enter};
 
 fn approved(command: &str) -> bool {
     let root = env!("CARGO_MANIFEST_DIR").to_string();
@@ -141,7 +141,7 @@ fn make_and_exec_flags_refuse_stdin_and_symlinked_equals_values() {
     std::os::unix::fs::symlink(outside_root.join("evil.sb"), project.path().join("=profile.sb")).expect("link =profile.sb");
     std::os::unix::fs::symlink(outside_root.join("pom.xml"), project.path().join("=pom.xml")).expect("link =pom.xml");
 
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), Root::Known(root), None));
 
     for command in [
         "make -n -f=-", "make -nf=-", "make -n -f=Makefile", "make -nf=Makefile", "make -n -C=sub", "make -nC=sub", "sandbox-exec -f=- ls",

@@ -1383,6 +1383,28 @@ flags = { "--preload" = "exec", "--timeout" = "ignore", "-t" = "ignore" }
 positional = "exec"
 flags = { "--rcfile" = "exec", "--data-file" = "write", "--context" = "ignore", "--include" = "ignore", "--omit" = "ignore", "--source" = "ignore" }
 
+# .NET CLI (`https://learn.microsoft.com/en-us/dotnet/core/tools/`):
+# - build/publish/pack/clean/restore/test (`dotnet-build`, `dotnet-publish`, `dotnet-pack`,
+#   `dotnet-clean`, `dotnet-restore`, `dotnet-test`) evaluate and run MSBuild targets/tasks on the
+#   project or solution operand, so every operand is gated as `exec`.
+# - list (`dotnet-package-list`, `dotnet-reference-list`) evaluates the project or solution via
+#   MSBuild (and `list package` runs an implicit restore in .NET 10+ unless `--no-restore`), so its
+#   operand is `exec` and `--config`/`--source` are `exec`.
+# - format (`dotnet-format`) loads an MSBuild workspace, restores, compiles, and executes analyzers
+#   across `format` and `whitespace`/`style`/`analyzers` (`exec` on the operand). `--binarylog`
+#   writes a `.binlog` file (`write`), `--report` writes a JSON report (`write`), and `--include`
+#   selects paths to rewrite (`write`). The standalone `--folder` switch treats the operand as a
+#   plain directory of files rather than loading a project/solution, so it writes files in place
+#   (`when` -> `write`).
+# - sln (`dotnet-sln`) inspects/edits `.sln`/`.slnx` files and `sln add` loads target projects via
+#   MSBuild to read project metadata and references (`exec`; `--solution-folder`/`-s` is a virtual
+#   solution folder name, `ignore`).
+# - new (`dotnet-new`) takes a template short name as its positional (`ignore`); `--project`
+#   evaluates the target MSBuild project for template context (`exec`), and `-o`/`--output` writes
+#   generated files (`write`).
+# - nuget list/verify (`dotnet-nuget-list-source`, `dotnet-nuget-verify`), tool list
+#   (`dotnet-tool-list`), workload list (`dotnet-workload-list`), and help do not load a project or
+#   solution; msbuild, watch, run, vstest, store, ef, dev-certs, and unlisted add/remove stay denied.
 [roles."dotnet build"]
 positional = "exec"
 flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "--source" = "exec", "-s" = "exec", "--arch" = "ignore", "-a" = "ignore", "--configuration" = "ignore", "-c" = "ignore", "--framework" = "ignore", "-f" = "ignore", "--os" = "ignore", "--runtime" = "ignore", "-r" = "ignore", "--verbosity" = "ignore", "-v" = "ignore", "--version-suffix" = "ignore" }
@@ -1406,6 +1428,26 @@ flags = { "--artifacts-path" = "write", "--lock-file-path" = "write", "--package
 [roles."dotnet test"]
 positional = "exec"
 flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "--results-directory" = "write", "--diag" = "write", "-d" = "write", "--settings" = "exec", "-s" = "exec", "--test-adapter-path" = "exec", "--arch" = "ignore", "-a" = "ignore", "--blame-crash-collect-always" = "ignore", "--blame-crash-dump-type" = "ignore", "--blame-hang-dump-type" = "ignore", "--blame-hang-timeout" = "ignore", "--collect" = "ignore", "--configuration" = "ignore", "-c" = "ignore", "--filter" = "ignore", "--framework" = "ignore", "-f" = "ignore", "--logger" = "ignore", "-l" = "ignore", "--os" = "ignore", "--runtime" = "ignore", "-r" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
+
+[roles."dotnet list"]
+positional = "exec"
+flags = { "--config" = "exec", "--source" = "exec", "--format" = "ignore", "--framework" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
+
+[roles."dotnet format"]
+positional = "exec"
+flags = { "--binarylog" = "write", "--report" = "write", "--include" = "write", "--exclude" = "ignore", "--diagnostics" = "ignore", "--exclude-diagnostics" = "ignore", "--severity" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
+
+[[roles."dotnet format".when]]
+flag = ["--folder"]
+positional = "write"
+
+[roles."dotnet sln"]
+positional = "exec"
+flags = { "--solution-folder" = "ignore", "-s" = "ignore" }
+
+[roles."dotnet new"]
+positional = "ignore"
+flags = { "--project" = "exec", "--output" = "write", "-o" = "write" }
 
 # `deno test` runs each named file. `deno check` reads each named file. Config and import maps
 # select more code. The other deno subcommands keep their operands (a fmt path is not a program).

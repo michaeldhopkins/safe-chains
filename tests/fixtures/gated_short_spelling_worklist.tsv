@@ -116,8 +116,10 @@ ava	-c	--config
 prettier	-c	--config
 pytest	-r	--rootdir
 dotnet	-a	--artifacts-path
+dotnet	-c	--config
 dotnet	-c	--configfile
 dotnet	-l	--lock-file-path
+dotnet	-r	--report
 dotnet	-r	--results-directory
 mocha	-s	--spec
 zip	-l	--logfile-path

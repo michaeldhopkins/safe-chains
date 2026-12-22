@@ -7,8 +7,6 @@ mod wrapper;
 use super::policy::{check_owned, flag_given};
 use super::types::{CommandSpec, DispatchKind, ExecutorKind, FallbackSpec, NameMatch, OwnedPolicy, SubSpec, VerbChainSpec};
 use super::{CMD_HANDLERS, SUB_HANDLERS};
-use pre_flags::skip_pre_flags;
-use wrapper::route_wrapper;
 
 type HandlerMap = std::collections::HashMap<&'static str, super::HandlerFn>;
 
@@ -94,14 +92,14 @@ fn dispatch_branching(
     glob: &GlobArm<'_>,
 ) -> Verdict {
     let (pre_standalone, pre_valued) = pre_flags;
-    let start = skip_pre_flags(tokens, pre_standalone, pre_valued, toolchain_selector, 1);
+    let start = pre_flags::skip_pre_flags(tokens, pre_standalone, pre_valued, toolchain_selector, 1);
     if start >= tokens.len() {
         return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
     }
     let arg = tokens[start].as_str();
     let is_bare_flag = bare_flags.iter().any(|f| f == arg) || (bare_flags.is_empty() && matches!(arg, "--help" | "-h"));
     if is_bare_flag {
-        let after = skip_pre_flags(tokens, pre_standalone, pre_valued, toolchain_selector, start + 1);
+        let after = pre_flags::skip_pre_flags(tokens, pre_standalone, pre_valued, toolchain_selector, start + 1);
         if after >= tokens.len() {
             return Verdict::Allowed(SafetyLevel::Inert);
         }
@@ -193,7 +191,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             crate::argv_verdict(&inner)
         }
         DispatchKind::Wrapper { standalone, valued, positional_skip, separator, bare_ok, bare_flags } => {
-            route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok, bare_flags)
+            wrapper::route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok, bare_flags)
         }
         DispatchKind::VerbChain(spec) => dispatch_verb_chain(tokens, spec),
         DispatchKind::Executor { policy, level, kind, redirect_flag, shape, passes_argv } => {
@@ -207,8 +205,10 @@ pub fn dispatch_spec(tokens: &[Token], spec: &CommandSpec) -> Verdict {
     if spec.hooks.refuses(tokens) {
         return Verdict::Denied;
     }
-    spec.line_checks
-        .judge(tokens, || spec.hooks.classify_exports(tokens, dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)))
+    crate::handlers::dotnet::dispatch_prepared(&spec.name, tokens, |tokens| {
+        spec.line_checks
+            .judge(tokens, || spec.hooks.classify_exports(tokens, dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)))
+    })
 }
 
 /// A sub, dispatched for `registry::try_sub_dispatch` (a handler consulting its TOML subs) and for a branching command.

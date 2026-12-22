@@ -2,7 +2,11 @@
 name = "pytest"
 description = "Python testing framework that discovers and executes arbitrary user-authored test code. Tests can perform any operation the Python process has access to, including filesystem writes, network requests, and subprocess spawning. --collect-only and --co perform test discovery without execution. conftest.py and plugin code loaded via --override-ini or -p runs arbitrary Python. --junitxml writes a report file. --basetemp controls the location of temporary test directories. Mature, stable project with regular releases."
 url = "https://docs.pytest.org/"
+handler = "pytest"
+doc_body = "Allowed `-o` / `--override-ini` options: console_output_style, empty_parameter_set_mark, junit_duration_report, junit_family, junit_log_passing_tests, junit_logging, log_cli, log_cli_level, log_level, strict_markers, strict_xfail, tmp_path_retention_policy, verbosity_assertions, verbosity_test_cases, xfail_strict."
 examples_safe = ["pytest tests", "pytest -c ./pytest.ini --junitxml ./junit.xml tests"]
+
+[command.fallback]
 level = "SafeRead"
 standalone = [
     "--cache-clear", "--cache-show", "--co", "--collect-only",
@@ -21,9 +25,9 @@ valued = [
 ]
 
 # Test paths are imported and run with their conftest.py files; `--rootdir` and `-c` choose the
-# ini whose settings (pythonpath, plugins) decide what else is imported. `-o`/`--override-ini` and
-# `-p` are left out: `-o pythonpath=DIR` puts DIR on the import path, as PYTHONPATH=DIR would, and
-# `-p NAME` early-loads and executes an arbitrary plugin module.
+# ini whose settings (pythonpath, plugins) decide what else is imported. `src/handlers/python.rs`
+# admits only plain boolean/enum `-o`/`--override-ini` options (`pythonpath`, `addopts`, etc. ask),
+# and `-p` is left out (`-p NAME` early-loads and executes an arbitrary plugin module).
 [command.path_gate]
 positional = "exec"
 flags = { "--rootdir" = "exec", "-c" = "exec", "--basetemp" = "write", "--junitxml" = "write", "--confcutdir" = "read", "--color" = "ignore", "--deselect" = "ignore", "--durations" = "ignore", "--ignore" = "ignore", "--import-mode" = "ignore", "--log-cli-level" = "ignore", "--maxfail" = "ignore", "--timeout" = "ignore", "-k" = "ignore", "-m" = "ignore", "-r" = "ignore", "-W" = "ignore" }

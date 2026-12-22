@@ -5,8 +5,8 @@ url = "https://learn.microsoft.com/en-us/dotnet/core/tools/"
 bare_flags = ["--help", "--info", "--list-runtimes", "--list-sdks", "--version", "-V", "-h"]
 examples_safe = ["dotnet build --output ./bin/out", "dotnet publish -o ./publish"]
 
-# `--property`/`-p` and `dotnet test --environment`/`-e` are left out: an MSBuild property can
-# import a targets file from anywhere, and an environment variable can load a startup hook.
+# `src/handlers/dotnet.rs` validates `-p`/`--property`/`/p` against a closed set of plain
+# properties on `build`/`test`/`publish`/`pack`. `dotnet test --environment`/`-e` stays omitted.
 [command.path_gate]
 flags = { "--output" = "write", "-o" = "write" }
 

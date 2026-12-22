@@ -286,7 +286,7 @@ static SUB_SCOPED: LazyLock<HashSet<&'static str>> =
 /// path arguments reads/writes a sensitive locus. Returns `false` for commands in no gate.
 pub fn should_deny(cmd: &str, tokens: &[Token]) -> bool {
     chdir::should_deny(GATES.chdir.get(cmd), tokens, || {
-        folder_code::denies(cmd) || folder_code::denies_read(cmd, tokens) || deny_in_place(cmd, tokens)
+        folder_code::denies(cmd) || folder_code::denies_read(cmd, tokens) || deny_in_place(cmd, &role::gate_tokens(cmd, tokens))
     })
 }
 
@@ -329,7 +329,7 @@ fn deny_in_place(cmd: &str, tokens: &[Token]) -> bool {
     // that a positional whose text happens to equal a sub name engages that sub's gate, which can
     // only ever add a denial.
     let sub = SUB_SCOPED.contains(cmd)
-        && tokens.iter().enumerate().skip(1).any(|(i, t)| {
+        && tokens[..role::sub_scoped_end(tokens)].iter().enumerate().skip(1).any(|(i, t)| {
             let scoped = (!t.as_str().starts_with('-')).then(|| GATES.roles.get(&format!("{cmd} {}", t.as_str()))).flatten();
             scoped.is_some_and(|spec| apply_for(spec, &tokens[i..], &standalone))
         });

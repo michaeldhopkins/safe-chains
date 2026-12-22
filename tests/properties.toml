@@ -401,6 +401,10 @@ owed = [
   "any_unlisted_libxo_token_is_denied",
 ]
 "src/handlers/direct_script.rs" = ["a_direct_path_is_refused_on_every_level_and_target", "a_decorated_identity_name_still_spells_that_name", "an_extension_is_dropped_only_for_an_identity_name"]
+"src/handlers/dotnet.rs" = [
+  "every_safe_property_spelling_is_approved_only_on_build_test_publish_pack",
+  "unsafe_property_names_or_non_plain_values_always_ask",
+]
 "src/handlers/fd.rs" = [
   "fd_exec_follows_the_inner_command_locus",
   "fd_batch_without_placeholder_gates_the_base",
@@ -495,6 +499,10 @@ owed = [
   "check_laravel_cache_clear_denies_two_positionals",
   "check_laravel_cache_clear_safe_write_survives_inert_flag_insertion",
   "a_script_outside_the_project_is_not_run_under_its_basename",
+]
+"src/handlers/python.rs" = [
+  "every_safe_pytest_override_spelling_is_approved",
+  "unsafe_or_unknown_pytest_override_always_asks",
 ]
 "src/handlers/ruby/bundle.rs" = []
 "src/handlers/safe_chains.rs" = ["no_rule_change_is_ever_approved", "no_rule_change_is_approved_through_cargo_run"]

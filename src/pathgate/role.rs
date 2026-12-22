@@ -1,7 +1,10 @@
 //! The role a path argument plays, out of `pathgate.rs`.
 
+use std::borrow::Cow;
+
 use serde::Deserialize;
 
+use crate::parse::Token;
 use crate::verdict::Verdict;
 
 /// What to do with a path found in a given argument slot.
@@ -228,6 +231,23 @@ pub(super) struct WhenClause {
     pub(super) flags: std::collections::HashMap<String, Role>,
 }
 
+/// Normalizes command tokens before the central path gate walks them (currently stripping
+/// verified-safe MSBuild property arguments on `dotnet build`/`test`/`publish`/`pack` so `/p:`
+/// is not misjudged as an absolute path).
+pub(super) fn gate_tokens<'a>(cmd: &str, tokens: &'a [Token]) -> Cow<'a, [Token]> {
+    if cmd == "dotnet" { crate::handlers::dotnet::strip_safe_msbuild_properties_for_gate(tokens) } else { Cow::Borrowed(tokens) }
+}
+
+/// Exclusive upper bound on token indices eligible to select a sub-scoped gate.
+/// When `tokens[1]` already names a subcommand (does not begin with `-` or `+`),
+/// scanning past `tokens[1]` would mistake nested subcommands (`dotnet tool list`)
+/// or operands (`dotnet new sln`) for a different top-level subcommand.
+pub(super) fn sub_scoped_end(tokens: &[Token]) -> usize {
+    match tokens.get(1) {
+        Some(first) if !first.as_str().starts_with(['-', '+']) => 2,
+        _ => tokens.len(),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::Role;

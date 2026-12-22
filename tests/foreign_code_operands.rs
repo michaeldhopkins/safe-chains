@@ -349,8 +349,50 @@ fn a_test_runner_cannot_pass_its_interpreter_options_that_load_code() {
         "dotnet build /p:CustomBeforeMicrosoftCommonTargets=/tmp/y/x.targets",
         "dotnet test -e DOTNET_STARTUP_HOOKS=/tmp/y/x.dll",
         "dotnet test --environment DOTNET_STARTUP_HOOKS=/tmp/y/x.dll",
+        "dotnet build -p:CustomBeforeMicrosoftCommonTargets=/tmp/y/x.targets",
+        "dotnet build --property:CustomBeforeMicrosoftCommonTargets=/tmp/y/x.targets",
+        "dotnet build -p:OutputPath=/tmp/y/out",
+        "dotnet build -p:Configuration=/tmp/y",
+        "dotnet build -p:Configuration=../evil",
+        "dotnet build -p:Version='$(id)'",
+        "dotnet build -p:TreatWarningsAsErrors=maybe",
+        "dotnet build '-p:Configuration=Release;CustomAfterMicrosoftCommonTargets=/tmp/y/x.targets'",
+        "dotnet build '-p:Configuration=Release;'",
+        "dotnet build '-p:;'",
+        "dotnet restore -p:Configuration=Release",
+        "dotnet clean -p:Configuration=Release",
+        "pytest -o addopts='-p evil'",
+        "pytest -o cache_dir=/tmp/y",
+        "pytest -o log_cli=/tmp/y",
+        "pytest -o foo=bar",
     ] {
         assert!(!approved_in_project(command), "{command}");
+    }
+}
+
+#[test]
+fn plain_msbuild_properties_and_pytest_ini_options_are_approved() {
+    for command in [
+        "dotnet build -p:Configuration=Release",
+        "dotnet build -p=Configuration=Release",
+        "dotnet build -p Configuration=Release",
+        "dotnet build --property:Configuration=Release",
+        "dotnet build --property=Configuration=Release",
+        "dotnet build --property Configuration=Release",
+        "dotnet build /p:Configuration=Release",
+        "dotnet build /property:Configuration=Release",
+        "dotnet test '-p:Configuration=Release;TreatWarningsAsErrors=true'",
+        "dotnet publish '-p:Version=1.2.3;VersionPrefix=1.2.3;VersionSuffix=rc.1+build.4'",
+        "dotnet pack '--property:VersionSuffix=beta.2;Deterministic=true;ContinuousIntegrationBuild=true'",
+        "dotnet build '/p:Configuration=Release;Platform=x64;Nullable=enable;DebugType=portable'",
+        "pytest -o log_cli=true",
+        "pytest -o log_cli_level=INFO",
+        "pytest -o xfail_strict=true",
+        "pytest --override-ini=strict_markers=true",
+        "pytest --override-ini console_output_style=classic",
+        "pytest -o junit_family=xunit2 -o junit_logging=system-out tests",
+    ] {
+        assert!(approved_in_project(command), "{command}");
     }
 }
 
