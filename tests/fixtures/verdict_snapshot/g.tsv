@@ -7935,7 +7935,16 @@ git rev-parse --all	inert
 git rev-parse --before x	inert
 git rev-parse --branches	inert
 git rev-parse --default x	inert
+git rev-parse --disambiguate x	inert
+git rev-parse --end-of-options	inert
 git rev-parse --exclude x	inert
+git rev-parse --exclude-hidden fetch --all	denied
+git rev-parse --exclude-hidden=fetch	inert
+git rev-parse --exclude-hidden=fetch --all	inert
+git rev-parse --exclude-hidden=push --all	denied
+git rev-parse --exclude-hidden=receive	inert
+git rev-parse --exclude-hidden=uploadpack	inert
+git rev-parse --flags	inert
 git rev-parse --git-common-dir	inert
 git rev-parse --git-dir	inert
 git rev-parse --git-path	inert
@@ -7946,22 +7955,53 @@ git rev-parse --is-inside-git-dir	inert
 git rev-parse --is-inside-work-tree	inert
 git rev-parse --is-shallow-repository	inert
 git rev-parse --local-env-vars	inert
+git rev-parse --no-flags	inert
+git rev-parse --no-revs	inert
+git rev-parse --not	inert
+git rev-parse --output-object-format sha1 HEAD	denied
+git rev-parse --output-object-format=md5 HEAD	denied
+git rev-parse --output-object-format=sha1	inert
+git rev-parse --output-object-format=sha1 HEAD	inert
+git rev-parse --output-object-format=sha256	inert
+git rev-parse --output-object-format=storage	inert
+git rev-parse --path-format --show-toplevel	denied
+git rev-parse --path-format relative --show-toplevel	denied
+git rev-parse --path-format= --show-toplevel	denied
+git rev-parse --path-format=absolute	inert
+git rev-parse --path-format=absolute --git-common-dir	inert
+git rev-parse --path-format=absolute --git-dir --show-toplevel	inert
+git rev-parse --path-format=canonical --show-toplevel	denied
+git rev-parse --path-format=relative	inert
+git rev-parse --path-format=relative --show-toplevel	inert
 git rev-parse --prefix x	inert
 git rev-parse --quiet	inert
 git rev-parse --remotes	inert
 git rev-parse --resolve-git-dir x	inert
+git rev-parse --revs-only	inert
+git rev-parse --revs-only --no-revs --flags --no-flags --sq --not HEAD	inert
 git rev-parse --shared-index-path	inert
 git rev-parse --short x	inert
 git rev-parse --show-cdup	inert
+git rev-parse --show-object-format	inert
+git rev-parse --show-object-format=compat	inert
+git rev-parse --show-object-format=input	inert
+git rev-parse --show-object-format=output	inert
+git rev-parse --show-object-format=sha1	denied
+git rev-parse --show-object-format=storage	inert
 git rev-parse --show-prefix	inert
+git rev-parse --show-ref-format	inert
 git rev-parse --show-superproject-working-tree	inert
 git rev-parse --show-toplevel	inert
+git rev-parse --show-toplevel --path-format	denied
 git rev-parse --since x	inert
+git rev-parse --sq	inert
+git rev-parse --sq-quote	inert
 git rev-parse --symbolic	inert
 git rev-parse --symbolic-full-name	inert
 git rev-parse --tags	inert
 git rev-parse --until x	inert
 git rev-parse --verify	inert
+git rev-parse --verify --end-of-options HEAD	inert
 git rev-parse -h	inert
 git rev-parse -q	inert
 git rev-parse HEAD	inert

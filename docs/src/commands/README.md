@@ -1,6 +1,6 @@
 # Command Reference
 
-safe-chains knows 1622 commands across 75 categories.
+safe-chains knows 1623 commands across 75 categories.
 
 ## Glossary
 
@@ -87,7 +87,7 @@ Unlisted flags, subcommands, and commands are not allowed.
 - [System](system.md) (112 commands)
 - [TeX / LaTeX](tex.md) (3 commands)
 - [Text Processing](text.md) (96 commands)
-- [Developer Tools](tools.md) (236 commands)
+- [Developer Tools](tools.md) (237 commands)
 - [Version Control](vcs.md) (11 commands)
 - [WebAssembly](wasm.md) (10 commands)
 - [Shell Wrappers](wrappers.md) (7 commands)

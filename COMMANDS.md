@@ -6194,7 +6194,7 @@ Aliases: `g++`, `cc`, `c++`
 - **remote get-url**: Flags: --push, --all, -h, --help
 - **remote show**: Flags: -n, -h, --help
 - **remote**: Flags: -v, --verbose, -h, --help
-- **rev-parse**: Flags: --absolute-git-dir, --all, --branches, --git-common-dir, --git-dir, --git-path, --help, --is-bare-repository, --is-inside-git-dir, --is-inside-work-tree, --is-shallow-repository, --local-env-vars, --quiet, --remotes, --shared-index-path, --show-cdup, --show-prefix, --show-superproject-working-tree, --show-toplevel, --symbolic, --symbolic-full-name, --tags, --verify, -h, -q. Valued: --abbrev-ref, --after, --before, --default, --exclude, --glob, --prefix, --resolve-git-dir, --short, --since, --until. Positional args accepted
+- **rev-parse**: Flags: --absolute-git-dir, --all, --branches, --end-of-options, --exclude-hidden=fetch, --exclude-hidden=receive, --exclude-hidden=uploadpack, --flags, --git-common-dir, --git-dir, --git-path, --help, --is-bare-repository, --is-inside-git-dir, --is-inside-work-tree, --is-shallow-repository, --local-env-vars, --no-flags, --no-revs, --not, --output-object-format=sha1, --output-object-format=sha256, --output-object-format=storage, --path-format=absolute, --path-format=relative, --quiet, --remotes, --revs-only, --shared-index-path, --show-cdup, --show-object-format, --show-object-format=compat, --show-object-format=input, --show-object-format=output, --show-object-format=storage, --show-prefix, --show-ref-format, --show-superproject-working-tree, --show-toplevel, --sq, --sq-quote, --symbolic, --symbolic-full-name, --tags, --verify, -h, -q. Valued: --abbrev-ref, --after, --before, --default, --disambiguate, --exclude, --glob, --prefix, --resolve-git-dir, --short, --since, --until. Positional args accepted
 - **shortlog**: Flags: --committer, --email, --help, --numbered, --summary, -c, -e, -h, -n, -s. Valued: --format, --group
 - **show**: Flags: --abbrev-commit, --cc, --color-words, --combined-all-paths, --compact-summary, --cumulative, --expand-tabs, --find-copies, --find-renames, --full-index, --help, --histogram, --ignore-all-space, --ignore-blank-lines, --ignore-space-at-eol, --ignore-space-change, --mailmap, --minimal, --name-only, --name-status, --no-color, --no-ext-diff, --no-notes, --no-patch, --no-prefix, --no-renames, --no-textconv, --numstat, --oneline, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --shortstat, --show-notes, --show-signature, --source, --stat, --summary, --text, --textconv, --use-mailmap, -h, -p, -q, -s, -u, -w. Valued: --abbrev, --color, --color-moved, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --format, --notes, --pretty, --stat-count, --stat-graph-width, --stat-name-width, --submodule, --word-diff, --word-diff-regex, -G, -O, -S
 - **stash --help**: Positional args accepted
@@ -6279,18 +6279,26 @@ Aliases: `g++`, `cc`, `c++`
 - Allowed standalone flags: --help, --version, -h, -v
 
 - **Subcommands by action verb:**
-- **ci, cluster, deploy-key, gpg-key, incident, issue, iteration, label, milestone, mr, release, repo, schedule, snippet, ssh-key, stack, variable** (Inert)
-  - **diff**: Flags: --help, --raw, -h. Valued: --color, --repo, -R
+- **ci, cluster, deploy-key, gpg-key, incident, issue, iteration, label, milestone, mr, release, schedule, snippet, ssh-key, stack, variable** (Inert)
+  - **diff**: see `diff` below
   - **issues**: see `list` below
   - **list**: see `list` below
   - **status**: see `simple` below
-  - **view**: Flags: --comments, --help, --resolved, --system-logs, --unresolved, -c, -h, -p, -s. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
+  - **view**: see `view` below
+- **repo** (Inert)
+  - **diff**: see `diff` below
+  - **issues**: see `list` below
+  - **list**: Flags: --all, --help, -a, -h, -m. Valued: --group, --order, --output, --page, --per-page, --sort, -F, -P, -g, -o, -p, -s
+  - **status**: see `simple` below
+  - **view**: see `view` below
 - **auth** (Inert)
   - **status**: see `simple` below
 
 - **Shared flag sets:**
-- **list**: Flags: --all, --closed, --draft, --help, --merged, -A, -M, -a, -c, -d, -g, -h, -q. Valued: --assignee, --author, --group, --label, --milestone, --not-label, --order, --output, --page, --per-page, --repo, --reviewer, --search, --sort, --source-branch, --state, --target-branch, -F, -P, -R, -S, -a, -g, -l, -m, -o, -p, -r, -s, -t
+- **diff**: Flags: --help, --raw, -h. Valued: --color, --repo, -R
+- **list**: Flags: --all, --closed, --draft, --help, --merged, -A, -M, -c, -d, -h, -q. Valued: --assignee, --author, --group, --label, --milestone, --not-label, --order, --output, --page, --per-page, --repo, --reviewer, --search, --sort, --source-branch, --state, --target-branch, -F, -P, -R, -S, -a, -g, -l, -m, -o, -p, -r, -s, -t
 - **simple**: Flags: --help, -h, -q. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
+- **view**: Flags: --comments, --help, --resolved, --system-logs, --unresolved, -c, -h, -s. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
 
 ### `glances`
 <p class="cmd-url"><a href="https://glances.readthedocs.io/en/latest/">https://glances.readthedocs.io/en/latest/</a></p>
@@ -7668,6 +7676,13 @@ Aliases: `iperf`
 <p class="cmd-url"><a href="https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html">https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html</a></p>
 
 - Allowed standalone flags: --help, --version, -h, -version
+- Bare invocation allowed
+
+**Examples:**
+
+- `java`
+- `java --version`
+- `java -version`
 
 ### `javap`
 <p class="cmd-url"><a href="https://docs.oracle.com/en/java/javase/21/docs/specs/man/javap.html">https://docs.oracle.com/en/java/javase/21/docs/specs/man/javap.html</a></p>
@@ -7836,6 +7851,8 @@ Aliases: `iperf`
 - `jj op show`
 - `jj op show @`
 - `jj squash -m x`
+- `jj --config ui.color=never log`
+- `jj --config ui.paginate=never status`
 
 ### `jjpr`
 <p class="cmd-url"><a href="https://github.com/michaeldhopkins/jjpr">https://github.com/michaeldhopkins/jjpr</a></p>
@@ -10702,7 +10719,7 @@ Aliases: `gnohup`
 - **root**: Flags: --help, --json, -h
 - **run**: Allowed arguments: test, test:*
 - **run-script**: Allowed arguments: test, test:*
-- **test**: Flags: --help, -h
+- **test**: Flags: --help, -h. Valued: --script-shell
 - **view**: Flags: --help, --json, -h
 - **why**: Flags: --help, --json, -h
 - Allowed standalone flags: --help, --version, -V, -h
@@ -10712,6 +10729,11 @@ Aliases: `gnohup`
 - `npm ci --ignore-scripts`
 - `npm ls`
 - `npm view react`
+- `npm run test`
+- `npm run test --script-shell=cat`
+- `npm run test --script-shell cat`
+- `npm test --script-shell=cat`
+- `npm run-script test --script-shell=cat`
 
 ### `npm-run-all`
 <p class="cmd-url"><a href="https://github.com/mysticatea/npm-run-all">https://github.com/mysticatea/npm-run-all</a></p>
@@ -13485,6 +13507,11 @@ Aliases: `grealpath`
 - Allowed standalone flags: --binary, --block-buffered, --byte-offset, --case-sensitive, --column, --count, --count-matches, --crlf, --debug, --files, --files-with-matches, --files-without-match, --fixed-strings, --follow, --glob-case-insensitive, --heading, --help, --hidden, --ignore-case, --ignore-file-case-insensitive, --include-zero, --invert-match, --json, --line-buffered, --line-number, --line-regexp, --max-columns-preview, --mmap, --multiline, --multiline-dotall, --no-config, --no-filename, --no-heading, --no-ignore, --no-ignore-dot, --no-ignore-exclude, --no-ignore-files, --no-ignore-global, --no-ignore-messages, --no-ignore-parent, --no-ignore-vcs, --no-line-number, --no-messages, --no-mmap, --no-pcre2-unicode, --no-require-git, --no-unicode, --null, --null-data, --one-file-system, --only-matching, --passthru, --pcre2, --pcre2-version, --pretty, --quiet, --search-zip, --smart-case, --sort-files, --stats, --text, --trim, --type-list, --unicode, --unrestricted, --version, --vimgrep, --with-filename, --word-regexp, -F, -H, -I, -L, -N, -P, -S, -U, -V, -a, -b, -c, -h, -i, -l, -n, -o, -p, -q, -s, -u, -v, -w, -x, -z
 - Allowed valued flags: --after-context, --before-context, --color, --colors, --context, --context-separator, --dfa-size-limit, --encoding, --engine, --field-context-separator, --field-match-separator, --file, --glob, --iglob, --ignore-file, --max-columns, --max-count, --max-depth, --max-filesize, --path-separator, --regex-size-limit, --regexp, --replace, --sort, --sortr, --threads, --type, --type-add, --type-clear, --type-not, -A, -B, -C, -E, -M, -T, -e, -f, -g, -j, -m, -r, -t
 
+**Examples:**
+
+- `rg foo ./src`
+- `rg --files ./src`
+
 ### `rgb2ycbcr`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html">https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html</a></p>
 
@@ -15409,6 +15436,17 @@ Aliases: `gsum`
 - `xcrun swift-format lint --lines 10:25 --offsets 0:120 --assume-filename Main.swift`
 - `swift-format lint -r Sources/`
 - `swift-format --version`
+
+### `swiftc`
+<p class="cmd-url"><a href="https://www.swift.org/documentation/swift-compiler/">https://www.swift.org/documentation/swift-compiler/</a></p>
+
+- Allowed standalone flags: --help, --version, -h, -version
+- Bare invocation allowed
+
+**Examples:**
+
+- `swiftc`
+- `swiftc --version`
 
 ### `swiftformat`
 <p class="cmd-url"><a href="https://github.com/nicklockwood/SwiftFormat">https://github.com/nicklockwood/SwiftFormat</a></p>
@@ -17479,6 +17517,12 @@ Aliases: `gwhoami`
 - `xcodebuild -project Foo.xcodeproj -scheme Foo clean`
 - `xcodebuild -project Foo.xcodeproj -scheme Foo analyze`
 - `xcodebuild -project Foo.xcodeproj -scheme Foo docbuild`
+- `xcodebuild build`
+- `SDKROOT=macosx xcodebuild build`
+- `SDKROOT=iphoneos xcodebuild build`
+- `SWIFT_EXEC=swiftc xcodebuild build`
+- `XCODE_TOOLCHAIN=Local.xctoolchain xcodebuild build`
+- `TOOLCHAINS=default xcodebuild build`
 
 ### `xcodegen`
 <p class="cmd-url"><a href="https://github.com/yonaskolb/XcodeGen">https://github.com/yonaskolb/XcodeGen</a></p>

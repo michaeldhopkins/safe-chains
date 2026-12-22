@@ -68,7 +68,7 @@
 - **remote get-url**: Flags: --push, --all, -h, --help
 - **remote show**: Flags: -n, -h, --help
 - **remote**: Flags: -v, --verbose, -h, --help
-- **rev-parse**: Flags: --absolute-git-dir, --all, --branches, --git-common-dir, --git-dir, --git-path, --help, --is-bare-repository, --is-inside-git-dir, --is-inside-work-tree, --is-shallow-repository, --local-env-vars, --quiet, --remotes, --shared-index-path, --show-cdup, --show-prefix, --show-superproject-working-tree, --show-toplevel, --symbolic, --symbolic-full-name, --tags, --verify, -h, -q. Valued: --abbrev-ref, --after, --before, --default, --exclude, --glob, --prefix, --resolve-git-dir, --short, --since, --until. Positional args accepted
+- **rev-parse**: Flags: --absolute-git-dir, --all, --branches, --end-of-options, --exclude-hidden=fetch, --exclude-hidden=receive, --exclude-hidden=uploadpack, --flags, --git-common-dir, --git-dir, --git-path, --help, --is-bare-repository, --is-inside-git-dir, --is-inside-work-tree, --is-shallow-repository, --local-env-vars, --no-flags, --no-revs, --not, --output-object-format=sha1, --output-object-format=sha256, --output-object-format=storage, --path-format=absolute, --path-format=relative, --quiet, --remotes, --revs-only, --shared-index-path, --show-cdup, --show-object-format, --show-object-format=compat, --show-object-format=input, --show-object-format=output, --show-object-format=storage, --show-prefix, --show-ref-format, --show-superproject-working-tree, --show-toplevel, --sq, --sq-quote, --symbolic, --symbolic-full-name, --tags, --verify, -h, -q. Valued: --abbrev-ref, --after, --before, --default, --disambiguate, --exclude, --glob, --prefix, --resolve-git-dir, --short, --since, --until. Positional args accepted
 - **shortlog**: Flags: --committer, --email, --help, --numbered, --summary, -c, -e, -h, -n, -s. Valued: --format, --group
 - **show**: Flags: --abbrev-commit, --cc, --color-words, --combined-all-paths, --compact-summary, --cumulative, --expand-tabs, --find-copies, --find-renames, --full-index, --help, --histogram, --ignore-all-space, --ignore-blank-lines, --ignore-space-at-eol, --ignore-space-change, --mailmap, --minimal, --name-only, --name-status, --no-color, --no-ext-diff, --no-notes, --no-patch, --no-prefix, --no-renames, --no-textconv, --numstat, --oneline, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --shortstat, --show-notes, --show-signature, --source, --stat, --summary, --text, --textconv, --use-mailmap, -h, -p, -q, -s, -u, -w. Valued: --abbrev, --color, --color-moved, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --format, --notes, --pretty, --stat-count, --stat-graph-width, --stat-name-width, --submodule, --word-diff, --word-diff-regex, -G, -O, -S
 - **stash --help**: Positional args accepted
@@ -252,6 +252,8 @@
 - `jj op show`
 - `jj op show @`
 - `jj squash -m x`
+- `jj --config ui.color=never log`
+- `jj --config ui.paginate=never status`
 
 ### `lore`
 <p class="cmd-url"><a href="https://epicgames.github.io/lore/">https://epicgames.github.io/lore/</a></p>

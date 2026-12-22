@@ -241,6 +241,16 @@ mod tests {
         git_grep_flags: "git grep -n -i --count pattern",
         git_rev_parse: "git rev-parse HEAD",
         git_rev_parse_toplevel: "git rev-parse --show-toplevel",
+        git_rev_parse_path_format_absolute_common_dir: "git rev-parse --path-format=absolute --git-common-dir",
+        git_rev_parse_path_format_absolute_dir_toplevel: "git rev-parse --path-format=absolute --git-dir --show-toplevel",
+        git_rev_parse_path_format_relative_toplevel: "git rev-parse --path-format=relative --show-toplevel",
+        git_rev_parse_end_of_options: "git rev-parse --verify --end-of-options HEAD",
+        git_rev_parse_filtering: "git rev-parse --revs-only --no-revs --flags --no-flags --sq --not HEAD",
+        git_rev_parse_output_object_format: "git rev-parse --output-object-format=sha1 HEAD",
+        git_rev_parse_exclude_hidden: "git rev-parse --exclude-hidden=fetch --all",
+        git_rev_parse_show_object_format: "git rev-parse --show-object-format",
+        git_rev_parse_show_object_format_storage: "git rev-parse --show-object-format=storage",
+        git_rev_parse_show_ref_format: "git rev-parse --show-ref-format",
         git_merge_base: "git merge-base master HEAD",
         git_merge_tree: "git merge-tree HEAD~1 HEAD master",
         git_version: "git --version",
@@ -404,6 +414,16 @@ mod tests {
         git_config_sslverify_false_denied: "git -c http.sslVerify=false fetch origin",
         git_config_parameters_env_denied: "GIT_CONFIG_PARAMETERS=\"'safe.directory'='*'\" git log",
         git_help_bypass_denied: "git push -- --help",
+        git_rev_parse_path_format_space_denied: "git rev-parse --path-format relative --show-toplevel",
+        git_rev_parse_path_format_wrong_value_denied: "git rev-parse --path-format=canonical --show-toplevel",
+        git_rev_parse_path_format_empty_value_denied: "git rev-parse --path-format= --show-toplevel",
+        git_rev_parse_path_format_last_no_value_denied: "git rev-parse --show-toplevel --path-format",
+        git_rev_parse_path_format_before_word_denied: "git rev-parse --path-format --show-toplevel",
+        git_rev_parse_output_object_format_space_denied: "git rev-parse --output-object-format sha1 HEAD",
+        git_rev_parse_output_object_format_wrong_denied: "git rev-parse --output-object-format=md5 HEAD",
+        git_rev_parse_exclude_hidden_space_denied: "git rev-parse --exclude-hidden fetch --all",
+        git_rev_parse_exclude_hidden_wrong_denied: "git rev-parse --exclude-hidden=push --all",
+        git_rev_parse_show_object_format_wrong_denied: "git rev-parse --show-object-format=sha1",
     }
 }
 
@@ -515,6 +535,40 @@ mod properties {
         }
         for (key, _) in SAFETY_SWITCHES {
             assert!(!is_allowed_git_c(&format!("{key}=x")), "`{key}` is allowed for any value");
+        }
+    }
+
+    #[test]
+    fn rev_parse_equals_only_enum_flags_reject_space_empty_and_unknown_values() {
+        let required_specs: &[(&str, &[&str])] = &[
+            ("--path-format", &["absolute", "relative"]),
+            ("--output-object-format", &["sha1", "sha256", "storage"]),
+            ("--exclude-hidden", &["fetch", "receive", "uploadpack"]),
+        ];
+        for (flag, valid) in required_specs {
+            for value in *valid {
+                assert!(is_safe_command(&format!("git rev-parse {flag}={value} --show-toplevel")), "{flag}={value}");
+                assert!(!is_safe_command(&format!("git rev-parse {flag} {value} --show-toplevel")), "{flag} {value}");
+            }
+            for bad in [
+                format!("git rev-parse {flag}= --show-toplevel"),
+                format!("git rev-parse {flag}=bogus --show-toplevel"),
+                format!("git rev-parse --show-toplevel {flag}"),
+                format!("git rev-parse {flag} --show-toplevel"),
+                format!("git rev-parse {flag} --evil"),
+            ] {
+                assert!(!is_safe_command(&bad), "{bad}");
+            }
+        }
+        for value in ["storage", "input", "output", "compat"] {
+            assert!(is_safe_command(&format!("git rev-parse --show-object-format={value} --show-toplevel")));
+        }
+        for bad in [
+            "git rev-parse --show-object-format= --show-toplevel",
+            "git rev-parse --show-object-format=bogus --show-toplevel",
+            "git rev-parse --show-object-format --evil",
+        ] {
+            assert!(!is_safe_command(bad), "{bad}");
         }
     }
 }

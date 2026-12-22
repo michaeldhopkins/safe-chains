@@ -604,7 +604,7 @@ jar	entry
 jarsigner	examples,version
 jasmine	description,examples
 jasper	description,examples
-java	examples,version
+java	version
 javap	examples,version
 jbig2dec	description,examples
 jc	examples,no-tolerance,version
@@ -1149,7 +1149,7 @@ restic	examples,no-tolerance,profiled
 rev	description,examples,version
 revive	description,examples
 rex	description,examples,no-tolerance
-rg	description,examples,version
+rg	description,version
 rgb2ycbcr	description,examples
 ri	description,examples,version
 rm	examples
@@ -1499,7 +1499,7 @@ xcbeautify	examples,version
 xccov	examples
 xclip	description,examples,no-overlap,no-tolerance
 xcode-select	examples,version
-xcodebuild	description,examples,no-tolerance
+xcodebuild	description,no-tolerance
 xcresulttool	examples,profiled
 xcrun	description,no-tolerance,profiled
 xctest	description,examples

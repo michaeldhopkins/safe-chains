@@ -86,18 +86,26 @@
 - Allowed standalone flags: --help, --version, -h, -v
 
 - **Subcommands by action verb:**
-- **ci, cluster, deploy-key, gpg-key, incident, issue, iteration, label, milestone, mr, release, repo, schedule, snippet, ssh-key, stack, variable** (Inert)
-  - **diff**: Flags: --help, --raw, -h. Valued: --color, --repo, -R
+- **ci, cluster, deploy-key, gpg-key, incident, issue, iteration, label, milestone, mr, release, schedule, snippet, ssh-key, stack, variable** (Inert)
+  - **diff**: see `diff` below
   - **issues**: see `list` below
   - **list**: see `list` below
   - **status**: see `simple` below
-  - **view**: Flags: --comments, --help, --resolved, --system-logs, --unresolved, -c, -h, -p, -s. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
+  - **view**: see `view` below
+- **repo** (Inert)
+  - **diff**: see `diff` below
+  - **issues**: see `list` below
+  - **list**: Flags: --all, --help, -a, -h, -m. Valued: --group, --order, --output, --page, --per-page, --sort, -F, -P, -g, -o, -p, -s
+  - **status**: see `simple` below
+  - **view**: see `view` below
 - **auth** (Inert)
   - **status**: see `simple` below
 
 - **Shared flag sets:**
-- **list**: Flags: --all, --closed, --draft, --help, --merged, -A, -M, -a, -c, -d, -g, -h, -q. Valued: --assignee, --author, --group, --label, --milestone, --not-label, --order, --output, --page, --per-page, --repo, --reviewer, --search, --sort, --source-branch, --state, --target-branch, -F, -P, -R, -S, -a, -g, -l, -m, -o, -p, -r, -s, -t
+- **diff**: Flags: --help, --raw, -h. Valued: --color, --repo, -R
+- **list**: Flags: --all, --closed, --draft, --help, --merged, -A, -M, -c, -d, -h, -q. Valued: --assignee, --author, --group, --label, --milestone, --not-label, --order, --output, --page, --per-page, --repo, --reviewer, --search, --sort, --source-branch, --state, --target-branch, -F, -P, -R, -S, -a, -g, -l, -m, -o, -p, -r, -s, -t
 - **simple**: Flags: --help, -h, -q. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
+- **view**: Flags: --comments, --help, --resolved, --system-logs, --unresolved, -c, -h, -s. Valued: --output, --page, --per-page, --repo, -F, -P, -R, -p
 
 ### `jjpr`
 <p class="cmd-url"><a href="https://github.com/michaeldhopkins/jjpr">https://github.com/michaeldhopkins/jjpr</a></p>

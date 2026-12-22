@@ -408,6 +408,12 @@
 - `xcodebuild -project Foo.xcodeproj -scheme Foo clean`
 - `xcodebuild -project Foo.xcodeproj -scheme Foo analyze`
 - `xcodebuild -project Foo.xcodeproj -scheme Foo docbuild`
+- `xcodebuild build`
+- `SDKROOT=macosx xcodebuild build`
+- `SDKROOT=iphoneos xcodebuild build`
+- `SWIFT_EXEC=swiftc xcodebuild build`
+- `XCODE_TOOLCHAIN=Local.xctoolchain xcodebuild build`
+- `TOOLCHAINS=default xcodebuild build`
 
 ### `xcodegen`
 <p class="cmd-url"><a href="https://github.com/yonaskolb/XcodeGen">https://github.com/yonaskolb/XcodeGen</a></p>

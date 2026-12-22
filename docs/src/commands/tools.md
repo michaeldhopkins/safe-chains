@@ -906,6 +906,13 @@ Aliases: `g++`, `cc`, `c++`
 <p class="cmd-url"><a href="https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html">https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html</a></p>
 
 - Allowed standalone flags: --help, --version, -h, -version
+- Bare invocation allowed
+
+**Examples:**
+
+- `java`
+- `java --version`
+- `java -version`
 
 ### `jc`
 <p class="cmd-url"><a href="https://kellyjonbrazil.github.io/jc/">https://kellyjonbrazil.github.io/jc/</a></p>
@@ -1869,6 +1876,17 @@ Aliases: `python`
 
 - Allowed standalone flags: --copy-files, --delete-dir-on-start, --help, --ignore-dir, --include-dotfiles, --no-swcrc, --only, --quiet, --source-maps, --source-maps-inline, --strip-leading-paths, --sync, --version, --watch, -D, -d, -h, -q, -w
 - Allowed valued flags: --config, --config-file, --env-name, --extensions, --filename, --ignore, --out-dir, --out-file, --source-file-name, --source-map-target, --source-root, -C, -o
+
+### `swiftc`
+<p class="cmd-url"><a href="https://www.swift.org/documentation/swift-compiler/">https://www.swift.org/documentation/swift-compiler/</a></p>
+
+- Allowed standalone flags: --help, --version, -h, -version
+- Bare invocation allowed
+
+**Examples:**
+
+- `swiftc`
+- `swiftc --version`
 
 ### `syft`
 <p class="cmd-url"><a href="https://github.com/anchore/syft">https://github.com/anchore/syft</a></p>

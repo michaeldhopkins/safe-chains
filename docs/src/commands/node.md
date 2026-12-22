@@ -164,7 +164,7 @@
 - **root**: Flags: --help, --json, -h
 - **run**: Allowed arguments: test, test:*
 - **run-script**: Allowed arguments: test, test:*
-- **test**: Flags: --help, -h
+- **test**: Flags: --help, -h. Valued: --script-shell
 - **view**: Flags: --help, --json, -h
 - **why**: Flags: --help, --json, -h
 - Allowed standalone flags: --help, --version, -V, -h
@@ -174,6 +174,11 @@
 - `npm ci --ignore-scripts`
 - `npm ls`
 - `npm view react`
+- `npm run test`
+- `npm run test --script-shell=cat`
+- `npm run test --script-shell cat`
+- `npm test --script-shell=cat`
+- `npm run-script test --script-shell=cat`
 
 ### `npx`
 <p class="cmd-url"><a href="https://docs.npmjs.com/cli/commands/npx">https://docs.npmjs.com/cli/commands/npx</a></p>
