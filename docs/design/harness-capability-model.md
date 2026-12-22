@@ -108,7 +108,7 @@ confirm one harness at a time.
 | cursor | ? | ? | ? | ? | ? | ? | ? | unverified |
 | copilot | ❌ (honors only deny) | ✅ | ? | ? | ? | ? | ? | doc-only; probe pending |
 | droid | ? | ? | ? | ? | ? | ? | ? | unverified |
-| opencode | ? | ? | ? | ? | ? | ? | ? | unverified |
+| **opencode** | ✅ | ✅ (`effect: "deny"` blocks even under `--auto`) | ✅ (`effect: "ask"`) | ❌ (stock base policy is `allow`) | ❌ | `allow` | **`ask`** (`deny` via `--deny-unapproved`) | probe 2026-12-22, v2.3.0 (live) |
 
 **Codex evidence (v0.144.3, probed 2026-07-13):** supports `allow`/`deny` only; `ask`, legacy
 `approve`, `continue:false`, `stopReason`, `suppressOutput` are *parsed but not supported*. An

@@ -280,4 +280,8 @@ As of v1.0.71, Copilot honors both `permissionDecision: "allow"` and `"deny"`. C
 
 ## OpenCode
 
-We'd love to support OpenCode, but it currently has no way to run this kind of hook. You could hand-build a static `permission.bash` allowlist from safe-chains' command list, but we don't recommend it: a fixed list is brittle, inflexible, and by now impractically long. If OpenCode's hook situation changes, please [open an issue](https://github.com/michaeldhopkins/safe-chains/issues/new) and we'll take a look.
+Run `safe-chains --setup --tool=opencode` to install `~/.config/opencode/plugins/safe-chains.js` (requires OpenCode v2, which discovers plugins under `~/.config/opencode/plugins/`). The plugin captures raw shell calls in `tool.execute.before`, correlates them by call ID in `permission.evaluate`, and delegates `shell` decisions to `safe-chains hook opencode`:
+
+- Safe commands set `effect = "allow"` (auto-approved even when your OpenCode `permissions` default `shell` to `ask`).
+- Unapproved commands set `effect = "ask"` with safe-chains' explanation (prompting in interactive mode and auto-rejecting in non-interactive `opencode run`; pass `--deny-unapproved` in a custom invocation to emit `deny` instead).
+- Errors, timeouts, or missing command captures fail closed to `ask`.

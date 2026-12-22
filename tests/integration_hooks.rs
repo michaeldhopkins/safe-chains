@@ -650,6 +650,38 @@ fn list_tools_includes_every_supported_target() {
     }
 }
 
+#[test]
+fn opencode_hook_allows_asks_denies_and_filters_foreign_calls() {
+    let allow_payload = r#"{"tool":"shell","action":"shell","command":"ls -la","cwd":"/tmp/proj","root":"/tmp/proj"}"#;
+    let (stdout, _stderr, code) = run_hook(&["hook", "opencode"], allow_payload);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+    assert_eq!(v.get("effect").and_then(|s| s.as_str()), Some("allow"));
+    assert!(v.get("permissionDecision").is_none());
+    assert!(v.get("decision").is_none());
+
+    let gated_payload = r#"{"tool":"shell","action":"shell","command":"rm -rf /etc","cwd":"/tmp/proj","root":"/tmp/proj"}"#;
+    let (stdout, _stderr, code) = run_hook(&["hook", "opencode"], gated_payload);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+    assert_eq!(v.get("effect").and_then(|s| s.as_str()), Some("ask"));
+    assert!(v.get("message").and_then(|s| s.as_str()).is_some_and(|m| m.contains("safe-chains")));
+
+    let (stdout, _stderr, code) = run_hook(&["hook", "opencode", "--deny-unapproved"], gated_payload);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+    assert_eq!(v.get("effect").and_then(|s| s.as_str()), Some("deny"));
+    assert!(v.get("message").and_then(|s| s.as_str()).is_some_and(|m| m.contains("did not run")));
+
+    for foreign in
+        [r#"{"tool":"read","action":"shell","command":"ls"}"#, r#"{"tool":"shell","action":"external_directory","command":"ls"}"#]
+    {
+        let (stdout, _stderr, code) = run_hook(&["hook", "opencode"], foreign);
+        assert_eq!(code, 0);
+        assert_eq!(stdout, "");
+    }
+}
+
 // ---------------------------------------------------------------
 // Cursor format — top-level `command`, `permission` key
 // ---------------------------------------------------------------
@@ -1160,6 +1192,7 @@ fn no_target_approves_a_blank_command() {
         ("antigravity", r#"{"toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}},"workspacePaths":["{WS}"]}"#),
         ("cursor", r#"{"command":"{CMD}","cwd":"/w","workspace_roots":["/w"]}"#),
         ("grok", r#"{"toolName":"run_terminal_command","toolInput":{"command":"{CMD}"},"cwd":"/w"}"#),
+        ("opencode", r#"{"tool":"shell","action":"shell","command":"{CMD}","cwd":"/w","root":"/w"}"#),
     ];
 
     let mut failures = Vec::new();
@@ -1183,7 +1216,8 @@ fn no_target_approves_a_blank_command() {
         // Non-vacuity: the same envelope with a REAL safe command must still reach a verdict, or
         // the rows above would pass simply because the envelope never parsed.
         let (stdout, _, _) = run_hook(&["hook", name], &template.replace("{CMD}", "ls").replace("{WS}", ws));
-        let grants_on_safe = matches!(*name, "claude" | "qwen" | "cursor" | "antigravity") || template.contains("\"PermissionRequest\"");
+        let grants_on_safe =
+            matches!(*name, "claude" | "qwen" | "cursor" | "antigravity" | "opencode") || template.contains("\"PermissionRequest\"");
         if stdout.trim().is_empty() && grants_on_safe {
             failures.push(format!("{name}: envelope no longer parses; the blank check is vacuous"));
         }

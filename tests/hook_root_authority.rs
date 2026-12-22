@@ -122,6 +122,16 @@ const ENVELOPE_CASES: &[EnvelopeCase] = &[
         target: "antigravity",
         template: r#"{"hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":"{CMD}"}}}"#,
     },
+    EnvelopeCase {
+        label: "opencode",
+        target: "opencode",
+        template: r#"{"tool":"shell","action":"shell","command":"{CMD}","cwd":"{HOSTILE}","root":"{HOSTILE}"}"#,
+    },
+    EnvelopeCase {
+        label: "opencode-workdir",
+        target: "opencode",
+        template: r#"{"tool":"shell","action":"shell","command":"{CMD}","cwd":"{WS}","workdir":"{HOSTILE}","root":"{WS}"}"#,
+    },
 ];
 
 #[test]

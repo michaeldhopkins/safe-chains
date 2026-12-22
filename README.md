@@ -1,6 +1,6 @@
 # `safe-chains`
 
-safe-chains approves safe shell commands so an agent doesn't ask you each time. It runs as a hook for Claude Code, Codex, Cursor, Copilot, Grok, Antigravity, Qwen Code and Factory Droid, as an MCP server, or from the command line.
+safe-chains approves safe shell commands so an agent doesn't ask you each time. It runs as a hook for Claude Code, Codex, Cursor, Copilot, Grok, Antigravity, Qwen Code, Factory Droid and OpenCode, as an MCP server, or from the command line.
 
 It knows more than 1,600 commands and checks each subcommand, flag and file path: `git log` is approved and `git push` is not. Commands joined by `&&`, `|` or `;` are checked one by one, and so are the bodies of `for`, `while` and `if`. Add your own commands in `~/.config/safe-chains.toml`.
 

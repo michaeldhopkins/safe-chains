@@ -1,8 +1,8 @@
 //! When a chain has several refused segments, every hook that shows a refusal names each one, in
 //! order, with its own Fix line. One refused segment stays byte for byte what it is today.
 //!
-//! Copilot, Gemini, and OpenCode do not render refusal text: Copilot and Gemini defer with an
-//! empty body, and OpenCode has no runtime hook. They are checked only to stay silent.
+//! Copilot and Gemini do not render refusal text: they defer with an empty body.
+//! They are checked only to stay silent.
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
@@ -43,6 +43,7 @@ fn targets() -> Vec<Target> {
         Target { name: "droid", renders: true, payload: droid_payload, lone: DID_NOT_RUN, one_in_a_chain: DID_NOT_RUN },
         Target { name: "copilot", renders: false, payload: copilot_payload, lone: "", one_in_a_chain: "" },
         Target { name: "gemini", renders: false, payload: gemini_payload, lone: "", one_in_a_chain: "" },
+        Target { name: "opencode", renders: true, payload: opencode_payload, lone: GOES_TO_HUMAN, one_in_a_chain: GOES_TO_HUMAN },
     ]
 }
 
@@ -98,6 +99,10 @@ fn gemini_payload(command: &str, root: &std::path::Path) -> String {
     json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
+fn opencode_payload(command: &str) -> String {
+    json!({"tool": "shell", "action": "shell", "command": command, "cwd": "/tmp/proj", "root": "/tmp/proj"}).to_string()
+}
+
 fn prose_of(stdout: &str) -> String {
     let trimmed = stdout.trim();
     if trimmed.is_empty() {
@@ -106,7 +111,7 @@ fn prose_of(stdout: &str) -> String {
     let value: Value = serde_json::from_str(trimmed).unwrap_or_else(|err| panic!("hook stdout is not JSON: {err}\n{trimmed}"));
     const PATHS: &[&str] = &[
         "/hookSpecificOutput/additionalContext", "/hookSpecificOutput/permissionDecisionReason", "/reason", "/user_message",
-        "/agent_message",
+        "/agent_message", "/message",
     ];
     let mut texts = Vec::new();
     for path in PATHS {

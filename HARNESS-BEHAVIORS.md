@@ -29,9 +29,9 @@ independently exercised.
 | **Cursor** | ✅ | 📄 **Pages checked** 2026-12-24; installed CLI 2026.12.23 not tested, last live drive `cursor-agent` v2026.07.16 (2026-07-17) | It takes its model from Cursor's own service, so the stand-in cannot drive it without an account. The 2026-07 drive found `deny` honored and `allow` ignored. See §Cursor. |
 | **Copilot** | ✅ | ✅ **Verified live** v1.0.129 (2026-12-25) | Live `-p` drive verified `toolArgs` as JSON object (parser accepts both object and string), `COPILOT_PROJECT_DIR` env var (equals session `cwd` in isolated temp repo subdirs), `allow` runs `mkdir`/`cat /etc/hosts` without prompt, silent gated `touch $HOME` is refused (`Permission denied`), crash/exit 1 fails closed even with `allow` stdout while timeout fails open, and setup merges into `~/.copilot/hooks/safe-chains.json` preserving existing hooks/settings. See §Copilot. |
 | **Grok** | ✅ | ✅ **Verified live** v2.0.25 (2026-12-25); ASK for not-yet, DENY for boundaries | Loopback `grok -p` e2e (`tests/grok_e2e.rs`, v2.0.25, public build 1.0.116, 2026-12-25) verified safe `allow`, `NotYet` `ask` overriding `--allow Bash` in `default`, and exit-2 `deny` in `bypassPermissions`. Earlier v1.0.62 (2026-10-21) verified interactive TUI `ask` vs `bypassPermissions`. The installed hook sets `failClosed`. See §Grok. |
-| **opencode** | ❌ | 📄 **Docs-checked** v2.0.26 (2026-10-21); **Tested:** never | `opencode --version` is v2.0.26. v1 `permission.ask` does not fire ([#7006](https://github.com/anomalyco/opencode/issues/7006)). v2 documents `ctx.permission.hook("evaluate")`. safe-chains does not install a plugin; never driven. See §opencode. |
+| **opencode** | ✅ | ✅ **Verified live** v2.3.0 (2026-12-22); docs checked through v2.6.6 | `opencode --version` is `opencode v2.3.0`. Installs `~/.config/opencode/plugins/safe-chains.js` (`ctx.tool.hook("execute.before")` + `ctx.permission.hook("evaluate")` on `action: "shell"`). Live drive verified `allow` skips `ask`, `ask` escalates over stock `allow` (and auto-rejects in non-interactive `opencode run`; `--auto` still approves `ask`), `deny` blocks even under `--auto`, and scanner `resources` drops `cd` in compound commands so raw `input.command` + `workdir` come from `execute.before`. See §opencode. |
 
-**Real-program tests, 2026-12-25:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0 and Droid 1.39.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI and opencode were never driven, and neither is claimed as supported.
+**Real-program tests, 2026-12-25:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0, Droid 1.39.0, and opencode 2.3.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI was never driven, and is not claimed as supported.
 
 ## The model we rely on
 
@@ -129,6 +129,7 @@ target looks like.
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
 | Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; `toolArgs` is JSON object (v1.0.129) or JSON string | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`; `-p` denies non-allowed calls) | `timeoutSec`, seconds (default 30) |
 | Grok    | `Bash` (matches `run_terminal_command`, and `Shell` under the Cursor preset); config nests under `hooks` | camelCase `{toolInput: {command, cwd?}, workspaceRoot, permissionMode}` | top-level `decision`, or `hookSpecificOutput.permissionDecision` when present | **ask** (not-yet, in `default`/`auto`/`plan`, exit 0); **deny** (boundary, or any other mode); `allow` declines to deny. A failed run denies when `failClosed` is set. Exit 0 with empty stdout still allows | seconds (default 5) |
+| opencode | `shell` (plugin hooks `tool.execute.before` + `permission.evaluate`) | `{tool, action, command, workdir, cwd, root, session_id}` (plugin bridge) | `effect` (plugin mutates `event.effect` + `event.message`) | **allow** (skips `ask`), **ask** (prompts TUI / rejects `opencode run`; `--auto` approves), **deny** (`--deny-unapproved`, blocks even `--auto`) | plugin 10 s `execFile` |
 
 Notes:
 - **Droid**'s shell tool is `Execute`, not `Bash`. A `Bash` matcher never fires.
@@ -681,34 +682,65 @@ with your Factory account to continue."; `droid acp` also starts over stdio adve
 
 Tested: droid 1.39.0 2026-12-25
 
-### opencode — docs-checked v2.0.26, 2026-10-21
+### opencode — verified live v2.3.0, 2026-12-22; docs-checked through v2.6.6
 
-`opencode --version` is v2.0.26. Not driven live. Sources:
-[permissions](https://opencode.ai/v2/docs/permissions/),
-[plugin migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/),
-[plugin hooks](https://opencode.ai/v2/docs/build/plugins/).
+`opencode --version` is `opencode v2.3.0` (installed; driven live 2026-12-22 in an
+isolated scratch directory with a local mock OpenAI-compatible server). Latest
+upstream release checked: v2.6.6 (2026-12-20). Sources:
+[permissions](https://opencode.ai/docs/permissions.md),
+[plugins](https://opencode.ai/docs/plugins.md),
+[plugin server API](https://opencode.ai/docs/build/plugins/server.md),
+[plugin migration](https://opencode.ai/docs/build/plugins/migrate-v1.md),
+[tools](https://opencode.ai/docs/tools.md),
+[releases](https://github.com/anomalyco/opencode/releases).
 
-- **v1 `permission.ask`.** The plugin hook is defined and does not fire
-  ([#7006](https://github.com/anomalyco/opencode/issues/7006)). The 2026-07 check
-  removed `--opencode-config`, which rendered an empty `permission.bash` map.
-- **v2 permissions.** Rules are ordered `{action, resource, effect}` entries.
-  `effect` is `allow`, `ask`, or `deny`. The last match wins. The shell action's
-  resource is the scanner's command string, matched with `*` and `?` wildcards.
-  A glob such as `git *` covers `git status` and `git push` together. `--auto`
-  approves a request that is not an explicit deny. An explicit configured deny
-  is final.
-- **v2 plugin hook.** The migration table maps v1 `permission.ask` to
-  `ctx.permission.hook("evaluate")`. The hook runs for `allow` and `ask`
-  decisions and does not run for an explicit deny. It may set `effect` to
-  `allow`, `ask`, or `deny`, and `message` is the prompt text or the denial
-  reason. `ctx.shell.hook("create.before")` sees `command`, `cwd`, `timeout`,
-  `shell`, and `env` before the command runs. This was not driven on v2.0.26.
-- **What safe-chains does.** `install()` returns Skip. The skip text still says
-  there is no runtime hook because `permission.ask` does not fire. It does not
-  register `permission.evaluate`.
+- **v1 `permission.ask` (historical).** V1 plugin hooks returned by string key do
+  not run in V2 (`migrate-v1.md`), and v1 `permission.ask` did not fire
+  ([#7006](https://github.com/anomalyco/opencode/issues/7006)).
+- **v2 permissions.** Rules are ordered `{action, resource, effect}` entries
+  (`effect` is `allow`, `ask`, or `deny`; last match wins). The default base
+  policy for every agent starts with `{"action":"*","resource":"*","effect":"allow"}`
+  plus `.env` `read` asks (`permissions.md` §Defaults), so silence in a hook
+  allows shell commands unprompted on stock config (verified live on v2.3.0).
+  An explicit configured `deny` is final and does not invoke `permission.evaluate`
+  (verified live: `rm *` -> `deny` never entered the evaluate hook, and `"*"`
+  removes `shell` from the tool list). `--auto` approves `ask` requests that are
+  not explicitly denied, while `effect = "deny"` in `permission.evaluate` still
+  blocks under `--auto` (verified live). Non-interactive `opencode run` without
+  `--auto` auto-rejects `ask`.
+- **v2 plugin hooks (verified live v2.3.0).** Direct `.js`/`.ts` files under
+  `~/.config/opencode/plugins/` load automatically without editing
+  `opencode.json(c)`. When the `shell` tool runs, OpenCode invokes:
+  1. `ctx.tool.hook("execute.before")` with `{tool: "shell", sessionID, messageID, id, input: {command, workdir?}}` (the raw, unsplit command string and explicit `workdir`).
+  2. `ctx.shell.hook("create.before")` with `{command, cwd, shell, timeout, env}` (no `sessionID`/`id`, so unsafe to correlate across concurrent calls).
+  3. `ctx.permission.hook("evaluate")` with `{sessionID, agent, action, resources, source: {type: "tool", messageID, id}, effect, message?}`.
+  Crucially, for `action: "shell"`, `event.resources` contains OpenCode's
+  scanner-split subcommands and **drops `cd` targets** (verified live:
+  `echo one && cd /tmp && echo two` sent `action: "external_directory"` for
+  `/tmp/*`, then `action: "shell"` with `resources: ["echo one", "echo two"]`).
+  Throwing inside `permission.evaluate` fails closed (`error.type: "unknown"`).
+- **Other command surfaces (verified live v2.3.0).** Tools advertised to the
+  model on v2.3.0 are `read`, `glob`, `grep`, `edit`, `write`, `shell`,
+  `webfetch`, `websearch`, `subagent`, `skill`, `question`, and `execute`
+  (Code Mode). Calling `tools.shell(...)` inside `execute` fails with
+  `Unknown tool 'shell'`, and `search({query:""})` lists only `tools.opencode.*`
+  helpers (`list_mcp_resources`, `models`, `read_mcp_resource`, `session_move`,
+  `session_rename`, `worktree_create`, `worktree_list`, `worktree_remove`).
+- **What safe-chains installs and emits.** `safe-chains --setup --tool opencode`
+  writes `~/.config/opencode/plugins/safe-chains.js` (refusing symlinks and
+  preserving an existing file). The plugin captures raw `{command, workdir}` in
+  `tool.execute.before` keyed by `(sessionID, messageID, id)`, correlates it in
+  `permission.evaluate` for `action === "shell"` via `event.source`, resolves
+  `cwd` via `ctx.session.get({ sessionID })?.location?.directory` (falling back
+  to `ctx.location.directory`) and `root` via `ctx.location.directory`, and pipes
+  the JSON envelope to `safe-chains hook opencode` (failing closed to `ask` on
+  missing capture, timeout, non-zero exit, or invalid JSON, and never weakening
+  an existing `deny`). `safe-chains hook opencode` emits `{"effect":"allow"}` for
+  safe commands, `{"effect":"ask","message":...}` by default for gated commands,
+  and `{"effect":"deny","message":...}` under `--deny-unapproved`.
 
-Verified: opencode 2.0.26 2026-10-21
-Tested: opencode never
+Verified: opencode 2.3.0 2026-12-22; docs checked through 2.6.6
+Tested: opencode 2.3.0 2026-12-22
 
 ### GitHub Copilot CLI — Verified live v1.0.129, 2026-12-22
 
@@ -836,6 +868,7 @@ flow is untouched.
 | Gemini  | Not a `BeforeTool` field ([hooks reference](https://geminicli.com/docs/hooks/reference/) puts `additionalContext` on `BeforeAgent`) | n/a |
 | agy     | No context field ([Hooks](https://antigravity.google/docs/hooks): `decision`, `reason`, `overwrite`, `permissionOverrides`) | n/a |
 | Copilot | Not a `preToolUse` field (v1.0.129 `copilot help hooks`: `postToolUse`, `userPromptSubmitted`) | default abstain |
+| opencode | No context-only field on `permission.evaluate` (`event.message` is only shown on `ask`/`deny`) | default abstain |
 
 Targets without verified support keep `HookFormat::render_context`'s default,
 which emits an empty body — i.e. exactly the prior abstain behavior, no
@@ -898,11 +931,10 @@ e2e note):
 | Qwen     | ✅ (`tool_input.directory` live-verified v0.31.0) | ✅ (live-verified v0.31.0) | `QWEN_PROJECT_DIR` env var |
 | Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's). `PreToolUse` `tool_target_is_remote: true` (0.175+) leaves the host folder in `cwd`; the command's folder stays unknown and host files are never inspected | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root. `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, and `review_only` are not read |
 | Copilot  | ✅ (live-verified v1.0.129) | ✅ (live-verified v1.0.129; equals `cwd` in temp repo subdirs) | `COPILOT_PROJECT_DIR` env var |
-| opencode | ❌ in safe-chains | ❌ in safe-chains | v2 `permission.evaluate` receives the shell command as a resource; safe-chains installs no plugin |
+| opencode | ✅ (live-verified v2.3.0: `ctx.session.get` / `ctx.location.directory`, plus `input.workdir`) | ✅ (live-verified v2.3.0: `ctx.location.directory`) | plugin reads `ctx.location.directory` (`session.location.directory` as `cwd`; `input.workdir` as declared dir) |
 
-So **8 of 10 give a distinct project root** (env var for 5, payload for cursor,
-agy, and Grok); Codex gives `cwd` without a separate root; opencode's evaluate hook
-can see the command, and safe-chains installs no plugin so nothing arrives. When a hook reports a cwd but no root, that reported cwd becomes the root when it
+So **9 of 10 give a distinct project root** (env var for 5, payload for cursor,
+agy, Grok, and the opencode plugin); Codex gives `cwd` without a separate root. When a hook reports a cwd but no root, that reported cwd becomes the root when it
 lies inside a known workspace. A directory the model names in place of that cwd
 (`Cwd`, `dir_path`, `directory`, `toolInput.cwd`) — and a model-written or unknown-origin
 top-level `cwd` when a project root is named (`Antigravity`, `Cursor`, `Grok`, `Droid`, `Codex`, `Copilot`) —
@@ -919,10 +951,10 @@ Kept as a menu for *future* safe-chains features, with the plausible use:
 | Field (varies in name/casing) | Harnesses | Possible safe-chains use |
 |---|---|---|
 | `command` / `tool_input.command` | all | the thing we classify (why we exist) |
-| `tool_name` | Claude, Gemini, Codex, Droid, Copilot, Qwen | scope the hook to the shell tool; skip non-shell tools |
-| `cwd` | all but opencode | cwd-aware classification (HP-19 #1) |
-| project root (env / `workspace_roots`) | Claude, Cursor, Gemini, Droid, Qwen, Copilot | the root HP-19 needs |
-| `session_id` / `conversation_id` | all but opencode | **unforgeable session key for HP-17** session grants |
+| `tool_name` | Claude, Gemini, Codex, Droid, Copilot, Qwen, opencode | scope the hook to the shell tool; skip non-shell tools |
+| `cwd` | all | cwd-aware classification (HP-19 #1) |
+| project root (env / `workspace_roots`) | Claude, Cursor, Gemini, Droid, Qwen, Copilot, agy, Grok, opencode | the root HP-19 needs |
+| `session_id` / `conversation_id` | all | **unforgeable session key for HP-17** session grants |
 | `transcript_path` | Claude, Gemini, Codex, Droid, Qwen | richer context; audit trail |
 | `hook_event_name` | most | confirm we're on the pre-exec event |
 | `tool_use_id` / `turn_id` / `generation_id` | Claude, Codex, Cursor, Copilot (`toolCallId`), Qwen | correlate a decision to a specific call |

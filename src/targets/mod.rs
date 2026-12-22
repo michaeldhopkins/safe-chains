@@ -407,6 +407,8 @@ mod install_mode_tests {
             (&codex::CodexTarget, true, true, GatedPolicy::Deny, false, "/hookSpecificOutput/permissionDecision"),
             (&grok::GrokTarget, false, true, GatedPolicy::Deny, true, "/decision"),
             (&grok::GrokTarget, true, false, GatedPolicy::Deny, true, "/decision"),
+            (&opencode::OpenCodeTarget, false, true, GatedPolicy::Ask, false, "/effect"),
+            (&opencode::OpenCodeTarget, true, true, GatedPolicy::Deny, false, "/effect"),
         ];
         for (target, deny_unapproved, present, policy, splits, pointer) in cases {
             let name = target.name();
