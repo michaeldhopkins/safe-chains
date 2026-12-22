@@ -1,7 +1,13 @@
+M2_HOME=../evil mvn test	denied
+M2_HOME=./maven mvn test	safe-write
 M4	denied
 M4 --help	denied
 M4 --version	denied
 M4 x	denied
+MAVEN_BASEDIR=../evil mvn test	denied
+MAVEN_BASEDIR=./ mvn test	safe-write
+MAVEN_HOME=./maven mvn test	safe-write
+MAVEN_HOME=/tmp/m mvn test	denied
 m	denied
 m --help	inert
 m --help --version	inert

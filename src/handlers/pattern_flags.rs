@@ -16,6 +16,52 @@ fn is_pattern_flag(token: &str) -> bool {
         .is_some_and(|cluster| cluster.bytes().take_while(u8::is_ascii_alphabetic).any(|b| b == b'e' || b == b'f'))
 }
 
+/// How many leading positionals name the pattern. The words after them are what the search reads.
+///
+/// A pattern taken from `-e`/`-f` or a prefix of `--regexp`/`--regex`/`--file`/`--match` leaves
+/// none, and so does `rg --files`, which lists paths and takes no pattern. `ag -f` and `ag --follow`
+/// only follow links, so the pattern stays.
+pub(crate) fn leading_pattern_words(tokens: &[Token]) -> usize {
+    let cmd = tokens.first().map(Token::command_name).unwrap_or("");
+    let supplied = if cmd == "ag" {
+        tokens
+            .iter()
+            .skip(1)
+            .take_while(|token| token.as_str() != "--")
+            .any(|token| supplies_pattern_word(cmd, token.as_str()))
+    } else {
+        supplies_pattern(tokens)
+            || tokens
+                .iter()
+                .skip(1)
+                .take_while(|token| token.as_str() != "--")
+                .any(|token| removes_pattern(cmd, token.as_str()))
+    };
+    usize::from(!supplied)
+}
+
+fn removes_pattern(cmd: &str, token: &str) -> bool {
+    cmd == "rg" && token == "--files"
+}
+
+fn supplies_pattern_word(cmd: &str, token: &str) -> bool {
+    if cmd == "ag" && ag_follow_not_pattern(token) {
+        return false;
+    }
+    is_pattern_flag(token)
+}
+
+fn ag_follow_not_pattern(token: &str) -> bool {
+    if token == "--follow" || token.starts_with("--follow=") {
+        return true;
+    }
+    let Some(cluster) = token.strip_prefix('-').filter(|cluster| !cluster.is_empty() && !cluster.starts_with('-')) else {
+        return false;
+    };
+    let letters: Vec<u8> = cluster.bytes().take_while(u8::is_ascii_alphabetic).collect();
+    letters.contains(&b'f') && !letters.contains(&b'e')
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PatternWord {
     Pattern,
@@ -47,7 +93,12 @@ pub(crate) enum PatternStep {
 }
 
 pub(crate) fn step_over(tokens: &[Token], i: usize, read_denied: impl Fn(&str) -> bool) -> Option<PatternStep> {
-    let word = takes_next_word(tokens.get(i)?.as_str())?;
+    let token = tokens.get(i)?.as_str();
+    // `ag -f` follows links. The next word is the pattern, so it stays for the path walk.
+    if tokens.first().is_some_and(|cmd| cmd.command_name() == "ag") && ag_follow_not_pattern(token) {
+        return None;
+    }
+    let word = takes_next_word(token)?;
     if word == PatternWord::Read && tokens.get(i + 1).is_some_and(|t| read_denied(t.as_str())) {
         return Some(PatternStep::Deny);
     }
@@ -58,7 +109,10 @@ pub(crate) fn step_over(tokens: &[Token], i: usize, read_denied: impl Fn(&str) -
 mod tests {
     use proptest::prelude::*;
 
-    use super::{PatternStep, PatternWord, is_pattern_flag, step_over, supplies_pattern, takes_next_word};
+    use super::{
+        PatternStep, PatternWord, ag_follow_not_pattern, is_pattern_flag, leading_pattern_words, step_over, supplies_pattern,
+        takes_next_word,
+    };
     use crate::parse::Token;
 
     fn toks(words: &[&str]) -> Vec<Token> {
@@ -156,5 +210,62 @@ mod tests {
             let tokens: Vec<Token> = all.into_iter().map(Token::from_raw).collect();
             prop_assert!(!supplies_pattern(&tokens));
         }
+
+        /// Every spelling of a flag that supplies or removes the pattern agrees with the others,
+        /// and a different flag does not inherit that answer. Long prefixes, joined values and
+        /// clusters are the spellings these tools share; `rg` takes `--files` only in full.
+        #[test]
+        fn no_spelling_of_a_pattern_flag_changes_how_many_leading_words_are_the_pattern(
+            cmd in prop::sample::select(vec!["rg", "ag", "ack", "ugrep", "pt", "pdfgrep", "pcre2grep", "sift"]),
+            before in "[a-zA-Z]{0,3}",
+            letter in prop::sample::select(vec!['e', 'f']),
+            glued in "[a-z0-9.]{0,5}",
+            flag in prop::sample::select(vec!["regexp", "regex", "file", "match"]),
+            cut in 1usize..8,
+            value in "[a-z0-9./~]{0,6}",
+        ) {
+            let cluster = format!("-{before}{letter}{glued}");
+            let name = &flag[..cut.min(flag.len())];
+            let long = format!("--{name}");
+            let joined = format!("--{name}={value}");
+            let bare = leading_pattern_words(&toks(&[cmd, "needle", "src"]));
+            for token in [&cluster, &long, &joined] {
+                let got = leading_pattern_words(&toks(&[cmd, token, "needle", "src"]));
+                let supplies = is_pattern_flag(token) && !(cmd == "ag" && ag_follow_not_pattern(token));
+                let want = if supplies { 0 } else { bare };
+                prop_assert_eq!(got, want, "{} {}", cmd, token);
+            }
+            if cmd == "rg" {
+                prop_assert_eq!(leading_pattern_words(&toks(&["rg", "--files", "src"])), 0);
+                prop_assert_eq!(leading_pattern_words(&toks(&["rg", "--files-with-matches", "needle", "src"])), bare);
+                let files_joined = format!("--files={value}");
+                prop_assert_eq!(leading_pattern_words(&toks(&["rg", &files_joined, "needle"])), bare, "{}", files_joined);
+                prop_assert_eq!(leading_pattern_words(&toks(&["rg", "--file", "pats", "src"])), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn files_and_follow_spellings_keep_their_own_leading_count() {
+        let count = |words: &[&str]| leading_pattern_words(&toks(words));
+        assert_eq!(count(&["rg", "--files", "~/.ssh"]), 0);
+        assert_eq!(count(&["rg", "--files", "/etc/shadow"]), 0);
+        assert_eq!(count(&["rg", "foo", "./src"]), 1);
+        assert_eq!(count(&["rg", "--files-with-matches", "foo", "./src"]), 1);
+        assert_eq!(count(&["rg", "--file", "pats", "./src"]), 0);
+        assert_eq!(count(&["rg", "--files=./src"]), 1);
+        assert_eq!(count(&["rg", "-e", "foo", "./src"]), 0);
+        assert_eq!(count(&["rg", "--regexp=foo", "./src"]), 0);
+        assert_eq!(count(&["ag", "-f", "foo", "./src"]), 1);
+        assert_eq!(step_over(&toks(&["ag", "-f", "needle", "/etc/shadow"]), 1, |_| false), None);
+        assert_eq!(step_over(&toks(&["ag", "-if", "needle", "/etc/shadow"]), 1, |_| false), None);
+        assert_eq!(step_over(&toks(&["rg", "-f", "pats", "./src"]), 1, |_| false), Some(PatternStep::Next(3)));
+        assert_eq!(count(&["ag", "--follow", "foo", "./src"]), 1);
+        assert_eq!(count(&["ag", "-if", "foo", "./src"]), 1);
+        assert_eq!(count(&["ag", "-ef", "foo", "./src"]), 0);
+        assert_eq!(count(&["ack", "-f", "./src"]), 0);
+        assert_eq!(count(&["ack", "-xf", "./src"]), 0);
+        assert_eq!(count(&["ack", "--match", "foo", "./src"]), 0);
+        assert_eq!(count(&["ack", "--mat", "foo", "./src"]), 0);
     }
 }

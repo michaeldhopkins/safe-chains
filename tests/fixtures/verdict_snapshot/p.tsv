@@ -7877,6 +7877,8 @@ pnpm list --no-optional	inert
 pnpm list --parseable	inert
 pnpm list --production	inert
 pnpm list --recursive	inert
+pnpm list --script-shell=/tmp/y/evil.sh	denied
+pnpm list --script-shell=cat	denied
 pnpm list -P	inert
 pnpm list -h	inert
 pnpm list -r	inert

@@ -81,6 +81,11 @@
 # and leaving the other open is a complete bypass that reads as a closed gate — which is exactly how
 # `borg --rsh /tmp/evil` came to deny while `BORG_RSH=/tmp/evil borg` was approved.
 #
+# `project_path = true` belongs on a `command` entry whose value is one program. A value that names
+# a path (it contains `/`, or it starts with `.` or `~`) is judged by the exec-path rule, so a file
+# in the project passes and a file outside it does not. Any other value is judged as a command, so
+# `JAVACMD=java` passes because `java` does and `JAVACMD=java2` does not.
+#
 # `target_spellings = true` gives the entry's rule to the four other names the build crates (`cc`,
 # `pkg-config`, `cmake`) look it up under before the plain one: `NAME_<target>`,
 # `NAME_<target_with_underscores>`, `HOST_NAME` and `TARGET_NAME`. `CC_aarch64_apple_darwin=/tmp/evil`
@@ -1888,6 +1893,12 @@ shape = "exec-path"
 single_value = true
 because = "selects the JDK directory whose bin/java the wrapper and build tools execute"
 measured = false
+[env.JAVACMD]
+shape = "command"
+single_value = true
+project_path = true
+because = "the java program maven runs. A usual name is java; a path is the program file in the project"
+measured = false
 [env.GRADLE_USER_HOME]
 shape = "config-dir"
 single_value = true
@@ -2150,10 +2161,18 @@ single_value = true
 twin_flag = "xcrun --toolchain {v} swift-format lint Sources/"
 twin_base = "xcrun swift-format lint Sources/"
 because = "selects the xctoolchain xcrun dispatches tools from (the --toolchain twin)"
-[env.SWIFT_EXEC]
+[env.XCODE_TOOLCHAIN]
 shape = "exec-path"
 single_value = true
-because = "the swiftc Swift Package Manager runs when this is set: it looks up SWIFT_EXEC and uses that path as the compiler, and the Swift FAQ invokes it as SWIFT_EXEC=/path/to/swiftc swift build"
+twin_flag = "xcodebuild -toolchain {v} build"
+twin_base = "xcodebuild build"
+because = "the toolchain directory xcodebuild compiles with, the environment spelling of -toolchain"
+measured = false
+[env.SWIFT_EXEC]
+shape = "command"
+single_value = true
+project_path = true
+because = "the swiftc program xcodebuild runs. A usual name is swiftc; a path is that program in the project"
 measured = false
 [env.RSYNC_PARTIAL_DIR]
 shape = "data-write"

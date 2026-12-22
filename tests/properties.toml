@@ -147,6 +147,7 @@ owed = [
   "a_cluster_carrying_e_or_f_supplies_a_pattern",
   "every_prefix_of_a_pattern_long_flag_supplies_a_pattern",
   "a_bare_word_never_supplies_a_pattern",
+  "no_spelling_of_a_pattern_flag_changes_how_many_leading_words_are_the_pattern",
 ]
 "src/handlers/env_print.rs" = [
   "a_p_flag_lists_and_assignments_alone_do_not",
@@ -602,6 +603,7 @@ owed = [
   "ar_write_never_more_permissive_than_read",
   "ar_ops_classify_regardless_of_modifiers",
   "textutil_convert_never_more_permissive_than_info",
+  "no_spelling_of_script_shell_changes_the_verdict",
 ]
 "src/pathgate/chdir.rs" = ["a_move_and_an_operand_judge_as_their_join"]
 "src/pathgate/folder_code.rs" = [

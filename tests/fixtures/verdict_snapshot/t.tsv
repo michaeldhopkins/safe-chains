@@ -1,3 +1,6 @@
+TOOLCHAINS=../evil xcodebuild build	denied
+TOOLCHAINS=/tmp/y/Evil.xctoolchain xcodebuild build	denied
+TOOLCHAINS=default xcodebuild build	safe-write
 tab2space	denied
 tab2space --help	denied
 tab2space --version	denied

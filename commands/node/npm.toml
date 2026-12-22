@@ -8,6 +8,11 @@ examples_safe = [
     "npm ci --ignore-scripts",
     "npm ls",
     "npm view react",
+    "npm run test",
+    "npm run test --script-shell=cat",
+    "npm run test --script-shell cat",
+    "npm test --script-shell=cat",
+    "npm run-script test --script-shell=cat",
 ]
 # Above the auto-approve band: `npm ci` (runs lifecycle scripts) and `npm install`/`i` (floating +
 # scripts) are the supply-chain surface — classified `supply-chain-build` (yolo), denied at default.
@@ -16,11 +21,17 @@ examples_denied = [
     "npm install",
     "npm install left-pad",
     "npm i react",
+    "npm run test --script-shell=/tmp/y/evil.sh",
+    "npm run test --script-shell /tmp/y/evil.sh",
+    "npm test --script-shell=/tmp/y/evil.sh",
+    "npm run-script test --script-shell=/tmp/y/evil.sh",
+    "npm run test --script-shell=sh",
 ]
 
 # `--prefix` / `-C` select the package directory whose scripts and config npm runs.
+# `--script-shell` names the shell those scripts run with, judged as `npm_config_script_shell`.
 [command.path_gate]
-flags = { "--prefix" = "exec", "-C" = "exec" }
+flags = { "--prefix" = "exec", "-C" = "exec", "--script-shell" = "exec" }
 
 [[command.sub]]
 name = "list"
@@ -62,6 +73,7 @@ valued = ["--audit-level"]
 name = "test"
 level = "SafeRead"
 standalone = ["--help", "-h"]
+valued = ["--script-shell"]
 
 [[command.sub]]
 name = "doctor"
@@ -109,9 +121,10 @@ name = "list"
 level = "Inert"
 standalone = ["--help", "--json", "--long", "-h", "-l"]
 
-# A `first_arg` family with no flag list never looks at tokens after the script name, so
-# `--prefix` and `--script-shell` would be ignored. Only flags that cannot choose the package
-# directory or the shell are listed. Arguments for the script follow `--`.
+# A `first_arg` family with no flag list never looks at tokens after the script name.
+# `--prefix` stays unlisted, so a package directory after the script name is not a script argument.
+# `--script-shell` names the shell scripts run with, in the separate and joined spelling, and is
+# judged as `npm_config_script_shell`. Arguments for the script follow `--`.
 [[command.sub]]
 name = "run"
 first_arg = ["test", "test:*"]
@@ -120,6 +133,7 @@ first_arg_standalone = [
     "--include-workspace-root", "--json", "--silent", "--workspaces",
     "-h", "-s",
 ]
+first_arg_valued = ["--script-shell"]
 level = "SafeRead"
 
 [[command.sub]]
@@ -130,6 +144,7 @@ first_arg_standalone = [
     "--include-workspace-root", "--json", "--silent", "--workspaces",
     "-h", "-s",
 ]
+first_arg_valued = ["--script-shell"]
 level = "SafeRead"
 
 # `npm ci` is the PINNED, reproducible install (installs exactly package-lock.json, fails if it

@@ -67,12 +67,14 @@ read = [
 #    matches what these tools did before local reads opened up, and `grep` (engine-modelled, so
 #    its recursion is actually known) reads that file fine. See TODO.md.
 #
-#    The first positional is the pattern only when no flag supplied one. `rg -ex FILE` and
-#    `rg --regexp=x FILE` take the pattern from the flag, so FILE is the first positional; the walk
-#    therefore stops skipping it whenever a token spells `-e`/`-f` (alone or in a cluster) or a
-#    prefix of `--regexp`/`--regex`/`--file`/`--match` (`handlers/pattern_flags.rs`). A tool whose
-#    `-e`/`-f` is a boolean (`pt -e`, `ag -f`) then gates its pattern as well, which can only add a
-#    denial, and only for a pattern spelled like a sensitive path.
+#    The first positional is the pattern only when the command still takes one and no flag supplied
+#    it. `rg -ex FILE` and `rg --regexp=x FILE` take the pattern from the flag, and `rg --files DIR`
+#    lists files and takes no pattern, so FILE and DIR are the first positional. The walk stops
+#    skipping it whenever a token spells `-e`/`-f` (alone or in a cluster) or a prefix of
+#    `--regexp`/`--regex`/`--file`/`--match`, or when the command is `rg` and a token is exactly
+#    `--files` (`handlers/pattern_flags.rs`). `ag -f` and `ag --follow` follow links and still take
+#    a pattern. A tool whose `-e` is a boolean (`pt -e`) then gates its pattern as well, which can
+#    only add a denial, and only for a pattern spelled like a sensitive path.
 read_tree_after_first = ["rg", "ag", "ack", "ugrep", "sift", "pt", "pcre2grep", "pdfgrep"]
 
 # ── Commands that WRITE / modify / destroy their file operands → gated by write locus ──────

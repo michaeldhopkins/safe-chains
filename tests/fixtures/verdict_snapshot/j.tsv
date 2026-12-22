@@ -1,3 +1,8 @@
+JAVACMD=../evil mvn test	denied
+JAVACMD=./bin/java mvn test	safe-write
+JAVACMD=/tmp/y/java mvn test	denied
+JAVACMD=java mvn test	safe-read
+JAVACMD=java2 mvn test	denied
 JJ_CONFIG=/tmp/x jj log	denied
 JJ_EDITOR=/tmp/x jj describe	denied
 jai	denied
@@ -120,13 +125,15 @@ jasper -h	safe-write
 jasper -t x	safe-write
 jasper -x x	safe-write
 jasper x	safe-write
-java	denied
+java	inert
 java --help	inert
 java --help --version	inert
 java --help x	denied
 java --version	inert
 java -h	inert
+java -jar app.jar	denied
 java -version	inert
+java SomeClass	denied
 java x	denied
 javap	denied
 javap --help	inert

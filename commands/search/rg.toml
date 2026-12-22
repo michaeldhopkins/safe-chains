@@ -4,9 +4,15 @@ description = "Ripgrep, a fast recursive regex search tool; full flag support fo
 url = "https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md"
 level = "Inert"
 bare = false
+examples_safe = [
+    "rg foo ./src",
+    "rg --files ./src",
+]
 examples_denied = [
     "rg --ignore-file ~/.ssh/id_rsa foo",
     "rg --ignore-file /etc/shadow foo",
+    "rg --files ~/.ssh",
+    "rg --files /etc/shadow",
 ]
 standalone = [
     "--binary", "--block-buffered", "--byte-offset", "--case-sensitive",

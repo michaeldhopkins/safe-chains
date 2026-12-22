@@ -516,7 +516,7 @@ fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool
             //
             // The pre-filter still guards POSITIONALS below, where it earns its place: there the
             // question really is whether a bare token is an operand at all.
-            if value.is_some_and(|value| judge(role, value) == Verdict::Denied) {
+            if value.is_some_and(|value| role::flag_value_denied(t, role, value)) {
                 return true;
             }
             i += consumed;
@@ -581,9 +581,9 @@ fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool
     }
     let last_write = matches!(spec.shape, Shape::LastWrite | Shape::Remote);
     let links = crate::engine::resolve::link_mode::Links::of(tokens);
-    let skip_first = role::skip_first_adding_its_folder(spec, positional_role, tokens, &mut positionals);
+    let skip = role::skip_first_adding_its_folder(spec, positional_role, tokens, &mut positionals);
     positionals.iter().enumerate().any(|(idx, &p)| {
-        if skip_first && idx == 0 {
+        if idx < skip {
             return false;
         }
         if spec.shape == Shape::FirstOnly && idx != 0 {
@@ -1170,6 +1170,17 @@ mod tests {
         assert!(should_deny("rg", &toks(&["rg", "secret", "~/.ssh/id_rsa"])));
         assert!(!should_deny("rg", &toks(&["rg", "/etc/passwd", "./code.rs"])));
         assert!(!should_deny("rg", &toks(&["rg", "TODO", "./src"])));
+        assert!(should_deny("rg", &toks(&["rg", "--files", "~/.ssh"])));
+        assert!(should_deny("rg", &toks(&["rg", "--files", "/etc/shadow"])));
+        assert!(!should_deny("rg", &toks(&["rg", "--files", "./src"])));
+        assert!(!should_deny("rg", &toks(&["rg", "foo", "./src"])));
+        assert!(should_deny("ack", &toks(&["ack", "-f", "/etc/shadow"])));
+        assert!(!should_deny("ag", &toks(&["ag", "-f", "/etc/passwd", "./src"])));
+        assert!(should_deny("ag", &toks(&["ag", "-f", "needle", "/etc/shadow"])));
+        assert!(should_deny("npm", &toks(&["npm", "run", "test", "--script-shell", "/tmp/y/evil.sh"])));
+        assert!(should_deny("npm", &toks(&["npm", "run", "test", "--script-shell=/tmp/y/evil.sh"])));
+        assert!(!should_deny("npm", &toks(&["npm", "run", "test", "--script-shell", "cat"])));
+        assert!(!should_deny("npm", &toks(&["npm", "run", "test", "--script-shell=cat"])));
     }
 
     #[test]
@@ -1322,6 +1333,22 @@ mod tests {
                 !info_denies || convert_denies,
                 "info denies but convert ALLOWS for {} — a write can never be more permissive", path,
             );
+        }
+
+        /// npm takes `--script-shell` only in full, separate or joined. A shorter name is another flag.
+        #[test]
+        fn no_spelling_of_script_shell_changes_the_verdict(
+            runner in proptest::sample::select(vec!["npm run test", "npm run-script test", "npm test"]),
+            value in proptest::sample::select(vec!["cat", "/tmp/y/evil.sh"]),
+        ) {
+            let joined = format!("{runner} --script-shell={value}");
+            let separate = format!("{runner} --script-shell {value}");
+            let by_joined = crate::is_safe_command(&joined);
+            let by_separate = crate::is_safe_command(&separate);
+            proptest::prop_assert_eq!(by_joined, by_separate, "{} vs {}", joined, separate);
+            proptest::prop_assert_eq!(by_joined, value == "cat", "{}", joined);
+            let shortened = format!("{runner} --script-sh={value}");
+            proptest::prop_assert!(!crate::is_safe_command(&shortened));
         }
     }
 }

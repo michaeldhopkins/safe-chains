@@ -4584,6 +4584,9 @@ rg --field-match-separator x	inert
 rg --file x	inert
 rg --file ~/.ssh/id_rsa src	denied
 rg --files	inert
+rg --files ./src	inert
+rg --files /etc/shadow	denied
+rg --files ~/.ssh	denied
 rg --files-with-matches	inert
 rg --files-without-match	inert
 rg --fixed-strings	inert
@@ -4714,6 +4717,7 @@ rg -w	inert
 rg -x	inert
 rg -z	inert
 rg /etc/passwd ./code.rs	inert
+rg foo ./src	inert
 rg secret ~/.ssh/id_rsa	denied
 rg x	inert
 rg x -Te /etc/shadow	denied

@@ -1,0 +1,11 @@
+[[command]]
+name = "swiftc"
+description = "Compiles Swift source into an executable or library, invoking the Clang C driver and linker; compilation plugins and macros can execute arbitrary code during builds. Compilation is offline unless build plugins or imported module tooling fetch resources. With no source file or only --help/--version/-h/-version it exits after local diagnostic or version output. Follows Swift's annual major release cadence with frequent point releases; top-level driver help and version flags have stayed stable."
+url = "https://www.swift.org/documentation/swift-compiler/"
+researched_version = "6.4.4"
+level = "Inert"
+bare = true
+max_positional = 0
+standalone = ["--help", "--version", "-h", "-version"]
+examples_safe = ["swiftc", "swiftc --version"]
+examples_denied = ["swiftc main.swift"]

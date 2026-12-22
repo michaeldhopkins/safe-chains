@@ -24,6 +24,8 @@ examples_denied = [
     "yarn add left-pad",
     "yarn dlx cowsay",
     "yarn jest --outputFile /etc/cron.d/x",
+    "yarn test --script-shell=/tmp/y/evil.sh",
+    "yarn test --script-shell=cat",
 ]
 
 [[command.sub]]

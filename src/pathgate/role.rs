@@ -103,20 +103,29 @@ pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
     }
 }
 
-/// Whether the first positional is the pattern rather than a path. A search given no path searches
+/// How many leading positionals are the pattern rather than a path. A search given no path searches
 /// the folder it runs in, as `rg pattern` does, so that folder is added as the path it reads.
 pub(super) fn skip_first_adding_its_folder(
     spec: &super::RoleSpec,
     role: Role,
     tokens: &[crate::parse::Token],
     positionals: &mut Vec<&str>,
-) -> bool {
-    let skip_first = spec.shape == super::Shape::SkipFirst && !crate::handlers::pattern_flags::supplies_pattern(tokens);
-    if spec.shape == super::Shape::SkipFirst && role == Role::ReadTree && positionals.len() <= usize::from(skip_first) {
-        positionals.resize(usize::from(skip_first), crate::engine::resolve::locus::UNKNOWABLE_ITEM);
+) -> usize {
+    let skip = if spec.shape == super::Shape::SkipFirst { crate::handlers::pattern_flags::leading_pattern_words(tokens) } else { 0 };
+    if spec.shape == super::Shape::SkipFirst && role == Role::ReadTree && positionals.len() <= skip {
+        positionals.resize(skip, crate::engine::resolve::locus::UNKNOWABLE_ITEM);
         positionals.push(".");
     }
-    skip_first
+    skip
+}
+
+/// `--script-shell` names the shell scripts run with. Its value is a command, the same rule as
+/// `npm_config_script_shell`, in the separate spelling and the joined one.
+pub(super) fn flag_value_denied(token: &str, role: Role, value: &str) -> bool {
+    if token == "--script-shell" || token.starts_with("--script-shell=") {
+        return !crate::command_verdict(value).is_allowed();
+    }
+    super::judge(role, value) == crate::verdict::Verdict::Denied
 }
 
 #[cfg(test)]

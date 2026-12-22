@@ -134,6 +134,23 @@ examples_safe = [
     "xcodebuild -project Foo.xcodeproj -scheme Foo clean",
     "xcodebuild -project Foo.xcodeproj -scheme Foo analyze",
     "xcodebuild -project Foo.xcodeproj -scheme Foo docbuild",
+    "xcodebuild build",
+    "SDKROOT=macosx xcodebuild build",
+    "SDKROOT=iphoneos xcodebuild build",
+    "SWIFT_EXEC=swiftc xcodebuild build",
+    "XCODE_TOOLCHAIN=Local.xctoolchain xcodebuild build",
+    "TOOLCHAINS=default xcodebuild build",
+]
+examples_denied = [
+    "SDKROOT=../evil xcodebuild build",
+    "SDKROOT=/tmp/y/evil.sdk xcodebuild build",
+    "SWIFT_EXEC=../evil xcodebuild build",
+    "SWIFT_EXEC=notswift xcodebuild build",
+    "SWIFT_EXEC=/tmp/y/evil xcodebuild build",
+    "XCODE_TOOLCHAIN=../evil xcodebuild build",
+    "XCODE_TOOLCHAIN=/tmp/y/Evil.xctoolchain xcodebuild build",
+    "TOOLCHAINS=../evil xcodebuild build",
+    "TOOLCHAINS=/tmp/y/Evil.xctoolchain xcodebuild build",
 ]
 
 [command.path_gate]

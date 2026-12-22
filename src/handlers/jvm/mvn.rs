@@ -192,6 +192,11 @@ mod tests {
         mvn_define_space: "mvn test -D skipTests",
         mvn_define_long_equals: "mvn test --define=test=FooTest",
         mvn_profiles_threads: "mvn verify -P ci -T 4 --projects core",
+        mvn_javacmd_java: "JAVACMD=java mvn test",
+        mvn_javacmd_project: "JAVACMD=./bin/java mvn test",
+        mvn_m2_home_project: "M2_HOME=./maven mvn test",
+        mvn_maven_home_project: "MAVEN_HOME=./maven mvn test",
+        mvn_basedir_project: "MAVEN_BASEDIR=./ mvn test",
     }
 
     denied! {
@@ -242,6 +247,16 @@ mod tests {
         mvn_define_space_denied: "mvn test -D exec.executable=/tmp/evil",
         mvn_define_long_denied: "mvn test --define exec.executable=/tmp/evil",
         mvn_define_long_equals_denied: "mvn test --define=maven.repo.local=/tmp/repo",
+        mvn_javacmd_other_name_denied: "JAVACMD=java2 mvn test",
+        mvn_javacmd_foreign_denied: "JAVACMD=/tmp/y/java mvn test",
+        mvn_javacmd_parent_denied: "JAVACMD=../evil mvn test",
+        mvn_m2_home_parent_denied: "M2_HOME=../evil mvn test",
+        mvn_maven_home_foreign_denied: "MAVEN_HOME=/tmp/m mvn test",
+        mvn_basedir_parent_denied: "MAVEN_BASEDIR=../evil mvn test",
+        mvn_javacmd_env_denied: "env JAVACMD=java2 mvn test",
+        mvn_javacmd_export_denied: "export JAVACMD=java2; mvn test",
+        mvn_javacmd_pipe_denied: "echo ok | JAVACMD=java2 mvn test",
+        mvn_javacmd_sh_denied: "sh -c 'JAVACMD=java2 mvn test'",
     }
 
     mod proptests {

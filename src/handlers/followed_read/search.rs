@@ -6,35 +6,19 @@ use crate::policy::consumes_next_value;
 
 struct Kind {
     follow_shorts: &'static [char],
-    pattern_shorts: &'static [char],
     follow: &'static [&'static str],
     nofollow: &'static [&'static str],
-    pattern: &'static [&'static str],
-    files: &'static [&'static str],
     optional_number: &'static [&'static str],
     config: bool,
     rc_files: bool,
 }
 
-const RG: Kind = Kind {
-    follow_shorts: &['L'],
-    pattern_shorts: &['e', 'f'],
-    follow: &["follow"],
-    nofollow: &[],
-    pattern: &["regexp", "file"],
-    files: &["files"],
-    optional_number: &[],
-    config: true,
-    rc_files: false,
-};
+const RG: Kind = Kind { follow_shorts: &['L'], follow: &["follow"], nofollow: &[], optional_number: &[], config: true, rc_files: false };
 
 const AG: Kind = Kind {
     follow_shorts: &['f'],
-    pattern_shorts: &[],
     follow: &["follow"],
     nofollow: &["nofollow", "no-follow"],
-    pattern: &[],
-    files: &[],
     optional_number: &["A", "B", "C", "after", "before", "context"],
     config: false,
     rc_files: false,
@@ -42,11 +26,8 @@ const AG: Kind = Kind {
 
 const ACK: Kind = Kind {
     follow_shorts: &[],
-    pattern_shorts: &[],
     follow: &["follow"],
     nofollow: &["nofollow", "no-follow"],
-    pattern: &[],
-    files: &[],
     optional_number: &[],
     config: false,
     rc_files: true,
@@ -55,15 +36,8 @@ const ACK: Kind = Kind {
 struct Scan {
     positionals: Vec<String>,
     follow: Option<bool>,
-    leading: Leading,
     closed: bool,
     ignore_config: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Leading {
-    DropFirst,
-    Keep,
 }
 
 pub(super) fn rg(tokens: &[Token]) -> Option<Vec<String>> {
@@ -80,7 +54,7 @@ pub(super) fn ack(tokens: &[Token]) -> Option<Vec<String>> {
 
 fn walked(tokens: &[Token], cmd: &str, kind: &Kind) -> Option<Vec<String>> {
     let (standalone, valued) = crate::registry::command_flag_sets(cmd).unwrap_or((&[], &[]));
-    let mut scan = Scan { positionals: Vec::new(), follow: None, leading: Leading::DropFirst, closed: false, ignore_config: false };
+    let mut scan = Scan { positionals: Vec::new(), follow: None, closed: false, ignore_config: false };
     let mut i = 1;
     while i < tokens.len() {
         let word = tokens[i].as_str();
@@ -107,19 +81,18 @@ fn walked(tokens: &[Token], cmd: &str, kind: &Kind) -> Option<Vec<String>> {
         }
         i += 1;
     }
-    paths(scan, kind)
+    paths(scan, kind, tokens)
 }
 
-fn paths(scan: Scan, kind: &Kind) -> Option<Vec<String>> {
+fn paths(scan: Scan, kind: &Kind, tokens: &[Token]) -> Option<Vec<String>> {
     let configured =
         !scan.ignore_config && ((kind.config && crate::pathctx::ripgrep_config_follows()) || (kind.rc_files && super::ackrc::follows()));
     if !scan.follow.unwrap_or(configured) {
         return None;
     }
     let mut paths = scan.positionals;
-    if scan.leading == Leading::DropFirst && !paths.is_empty() {
-        paths.remove(0);
-    }
+    let skip = crate::handlers::pattern_flags::leading_pattern_words(tokens);
+    paths.drain(..skip.min(paths.len()));
     if scan.closed || paths.is_empty() {
         paths.push(".".to_string());
     }
@@ -182,9 +155,6 @@ fn note(flag: &str, kind: &Kind, scan: &mut Scan) {
     } else if kind.follow.contains(&name) {
         scan.follow = Some(true);
     }
-    if kind.pattern.contains(&name) || kind.files.contains(&name) {
-        scan.leading = Leading::Keep;
-    }
     if name == "no-config" || name == "noenv" {
         scan.ignore_config = true;
     }
@@ -195,9 +165,6 @@ fn scan_cluster(cluster: &str, kind: &Kind, standalone: &[String], valued: &[Str
     for (idx, ch) in chars.iter().enumerate() {
         if kind.follow_shorts.contains(ch) {
             scan.follow = Some(true);
-        }
-        if kind.pattern_shorts.contains(ch) {
-            scan.leading = Leading::Keep;
         }
         let short = format!("-{ch}");
         let takes_value = valued.iter().any(|flag| flag == &short);
@@ -310,5 +277,23 @@ mod tests {
     fn a_number_after_a_context_option_is_not_a_path() {
         let tokens = ["ag", "-f", "-A", "3", "sub"].map(|word| Token::from_raw(word.to_string()));
         assert_eq!(ag(&tokens), Some(vec![".".to_string()]));
+    }
+
+    #[test]
+    fn files_keeps_the_directory_when_ripgrep_follows() {
+        let tokens = ["rg", "-L", "--files", "~/.ssh"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(rg(&tokens), Some(vec!["~/.ssh".to_string()]));
+    }
+
+    #[test]
+    fn follow_on_ag_still_drops_the_pattern() {
+        let tokens = ["ag", "-f", "needle", "src"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(ag(&tokens), Some(vec!["src".to_string()]));
+    }
+
+    #[test]
+    fn listing_files_on_ack_keeps_the_directory() {
+        let tokens = ["ack", "--follow", "-f", "~/.ssh"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(ack(&tokens), Some(vec!["~/.ssh".to_string()]));
     }
 }

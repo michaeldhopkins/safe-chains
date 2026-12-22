@@ -1,3 +1,6 @@
+XCODE_TOOLCHAIN=../evil xcodebuild build	denied
+XCODE_TOOLCHAIN=/tmp/y/Evil.xctoolchain xcodebuild build	denied
+XCODE_TOOLCHAIN=Local.xctoolchain xcodebuild build	safe-write
 x=	inert
 x="$(rm -rf /)"	denied
 x="foo bar"	inert
@@ -338,6 +341,7 @@ xcodebuild -workspace Foo.xcworkspace -scheme Foo -configuration Release archive
 xcodebuild -workspace x	safe-write
 xcodebuild -xcconfig x	safe-write
 xcodebuild -xctestrun x	safe-write
+xcodebuild build	safe-write
 xcodebuild x	safe-write
 xcodegen	denied
 xcodegen --help	inert
