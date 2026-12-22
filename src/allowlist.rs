@@ -151,6 +151,15 @@ impl Matcher {
         self.exact.is_empty() && self.globs.is_empty()
     }
 
+    /// A matcher for the patterns a person could write, so a boundary can be checked against them.
+    pub(crate) fn covering(patterns: &[&str]) -> Self {
+        let mut m = Matcher { exact: HashSet::new(), globs: Vec::new(), home: crate::process_home::var().unwrap_or_default() };
+        for pattern in patterns {
+            m.add_pattern(&format!("Bash({pattern})"));
+        }
+        m
+    }
+
     #[cfg(test)]
     pub(crate) fn from_allow_patterns(patterns: &[&str]) -> Self {
         let mut m = Matcher { exact: HashSet::new(), globs: Vec::new(), home: TEST_HOME.to_string() };

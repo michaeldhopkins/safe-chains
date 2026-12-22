@@ -14,7 +14,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ),
     ("src/engine/resolve/regions.rs", 1, "not an adjacent peer, so no grant"),
     ("src/envvars/config_dir.rs", 1, "no extra spelling of the project's parent"),
-    ("src/explain_fix/gate.rs", 1, "a link met in the folder counts as leading out"),
+    ("src/explain_fix/gate/command_text.rs", 1, "a link met in the folder counts as leading out"),
     ("src/handlers/ruby/gemfile.rs", 1, "a bundle command is refused"),
     ("src/handlers/vcs/git.rs", 1, "a directory counts as outside the project unless granted for writing"),
     ("src/pathctx.rs", 1, "nothing lies in the root"),

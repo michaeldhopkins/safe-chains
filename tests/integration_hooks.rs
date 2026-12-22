@@ -1089,7 +1089,7 @@ fn every_target_hook_contract_is_fail_safe() {
         use safe_chains::explain_fix::gate::GateKind;
         use safe_chains::targets::GatedPolicy;
         let modes = [None, Some("default"), Some("auto"), Some("plan"), Some("bypassPermissions"), Some("dontAsk"), Some("zz")];
-        let policies: Vec<GatedPolicy> = [GateKind::NotYet, GateKind::Boundary]
+        let policies: Vec<GatedPolicy> = [GateKind::NotYet, GateKind::TooLarge, GateKind::Opaque, GateKind::Boundary]
             .into_iter()
             .flat_map(|kind| modes.iter().map(move |mode| fmt.gated_policy_for(kind, *mode)))
             .chain([fmt.gated_policy()])

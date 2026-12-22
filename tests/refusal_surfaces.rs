@@ -104,6 +104,17 @@ fn every_why_surface_names_the_path_and_the_remedy() {
                 "`{surface}` on `{command}` never names the path it refused over \
                  (`{reached}`):\n{text}"
             );
+            if surface == "hook" && !grantable {
+                assert!(
+                    !text.contains("~/.config/safe-chains.toml"),
+                    "`hook` on `{command}` suggests a config change for a boundary:\n{text}"
+                );
+                assert!(!text.contains("--explain"), "`hook` on `{command}` offers --explain for a boundary:\n{text}");
+                assert!(!text.contains(HOW_IT_WORKS), "`hook` on `{command}` links a page for a boundary:\n{text}");
+                assert!(text.contains("This boundary is deliberate"), "`hook` on `{command}`:\n{text}");
+                assert!(text.contains("Stop and tell the user"), "`hook` on `{command}`:\n{text}");
+                continue;
+            }
             assert_eq!(
                 text.contains("~/.config/safe-chains.toml"),
                 *grantable,

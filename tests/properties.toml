@@ -545,7 +545,8 @@ owed = [
 "src/explain_fix/gate.rs" = [
   "src/explain_fix/gate/tests.rs::one_boundary_segment_makes_the_whole_chain_a_boundary",
   "src/explain_fix/gate/tests.rs::a_write_to_a_runs_later_place_is_a_boundary_whatever_the_command_or_spelling",
-  "src/explain_fix/gate/tests.rs::an_agent_is_a_boundary_however_its_name_is_quoted",
+  "src/explain_fix/gate/tests.rs::an_agent_a_person_may_allow_is_never_a_boundary",
+  "src/explain_fix/gate/tests.rs::a_boundary_is_what_no_config_lifts_and_a_lift_is_never_a_boundary",
 ]
 "src/lib.rs" = [
   "src/handler_property_tests.rs::arbitrary_command_strings_never_panic",
@@ -723,7 +724,9 @@ owed = [
 "src/handlers/ruby/mod.rs" = "module declaration only"
 "src/handlers/system/mod.rs" = "module wiring: declarations and name-to-handler dispatch"
 "src/handlers/vcs/mod.rs" = "module wiring: declarations and name-to-handler dispatch"
+"src/explain_fix/gate/command_text.rs" = "reads links on disk and HOME to see what a command's words name"
 "src/hook_cli.rs" = "reads the hook envelope from stdin and writes the decision to stdout"
+"src/hook_cli/gated.rs" = "writes the gated decision to stdout and exits"
 "src/hook_fail.rs" = "reads hook stdin on a failure and writes the refusal, exiting the process"
 "src/main.rs" = "the binary: arguments, files, stdin and stdout"
 "src/mcp/mod.rs" = "the MCP server loop on stdin and stdout"

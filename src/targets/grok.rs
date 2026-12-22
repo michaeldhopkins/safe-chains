@@ -526,8 +526,9 @@ mod tests {
         assert!(GrokHookFormat.parse_input("{}").is_err());
     }
 
-    /// An exhausted work budget means the filesystem checks did not run. That is a boundary, so grok
-    /// refuses it in every mode, including the ones where a not-yet command would be asked.
+    /// An exhausted work budget means the filesystem checks did not run. That cannot be judged, so
+    /// it is opaque, and grok refuses it in every mode, including the ones where a not-yet command
+    /// would be asked.
     #[test]
     fn a_spent_classification_budget_is_refused_in_every_mode() {
         use super::super::GatedPolicy;
@@ -555,6 +556,7 @@ mod tests {
             let expected = if asks { GatedPolicy::Ask } else { GatedPolicy::Deny };
             assert_eq!(GrokHookFormat.gated_policy_for(GateKind::NotYet, mode), expected, "{mode:?}");
             assert_eq!(GrokHookFormat.gated_policy_for(GateKind::TooLarge, mode), expected, "{mode:?}");
+            assert_eq!(GrokHookFormat.gated_policy_for(GateKind::Opaque, mode), GatedPolicy::Deny, "{mode:?}");
             assert_eq!(GrokHookFormat.gated_policy_for(GateKind::Boundary, mode), GatedPolicy::Deny, "{mode:?}");
         }
     }

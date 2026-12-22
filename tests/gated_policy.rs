@@ -17,8 +17,10 @@ const SPLIT_TARGETS: &[&str] = &["grok"];
 
 proptest! {
     #[test]
-    fn every_other_target_is_unchanged_for_both_kinds(mode in proptest::option::of(".{0,24}"), not_yet in any::<bool>()) {
-        let kind = if not_yet { GateKind::NotYet } else { GateKind::Boundary };
+    fn every_other_target_is_unchanged_for_every_kind(
+        mode in proptest::option::of(".{0,24}"),
+        kind in prop::sample::select(&[GateKind::NotYet, GateKind::TooLarge, GateKind::Opaque, GateKind::Boundary][..]),
+    ) {
         for (name, format) in every_hook_format() {
             if SPLIT_TARGETS.contains(&name) {
                 continue;
@@ -42,6 +44,66 @@ fn the_split_list_names_real_targets() {
 fn only_the_split_targets_work_out_the_kind() {
     for (name, format) in every_hook_format() {
         assert_eq!(format.splits_by_kind(), SPLIT_TARGETS.contains(&name), "{name}");
+    }
+}
+
+/// The decision and the exit code each harness gave a gated command before `Opaque` existed.
+///
+/// Grok asked only for `NotYet` and `TooLarge` in `default`, `auto` or `plan`, and refused every
+/// other kind, `Opaque` included, at exit 2. Every other harness ignored the kind.
+#[test]
+fn every_harness_keeps_the_decision_and_exit_it_had_for_every_kind() {
+    use safe_chains::targets::GatedPolicy;
+    let kinds = [GateKind::NotYet, GateKind::TooLarge, GateKind::Opaque, GateKind::Boundary];
+    let modes = [None, Some("default"), Some("auto"), Some("plan"), Some("bypassPermissions"), Some("dontAsk"), Some("unknown")];
+    assert!(!every_hook_format().iter().any(|(name, _)| *name == "opencode"));
+    for (name, format) in every_hook_format() {
+        for kind in kinds {
+            for mode in modes {
+                let policy = format.gated_policy_for(kind, mode);
+                let response = match policy {
+                    GatedPolicy::Deny => format.render_deny("reason"),
+                    GatedPolicy::Ask => format.render_ask("reason"),
+                    GatedPolicy::Defer => format.render_context("reason"),
+                };
+                let decision = match policy {
+                    GatedPolicy::Defer => {
+                        assert!(
+                            !response.stdout.contains("\"permissionDecision\"") && !response.stdout.contains("\"force_ask\""),
+                            "{name} {kind:?} {mode:?} defer body decides: {}",
+                            response.stdout
+                        );
+                        "silent"
+                    }
+                    GatedPolicy::Ask => {
+                        assert!(
+                            response.stdout.contains("\"ask\"") || response.stdout.contains("\"force_ask\""),
+                            "{name} {kind:?} {mode:?} ask body: {}",
+                            response.stdout
+                        );
+                        "ask"
+                    }
+                    GatedPolicy::Deny => {
+                        assert!(response.stdout.contains("\"deny\""), "{name} {kind:?} {mode:?} deny body: {}", response.stdout);
+                        "refuse"
+                    }
+                };
+                let expected = expected_before(name, format.gated_policy(), kind, mode);
+                assert_eq!((decision, response.exit_code), expected, "{name} {} {kind:?} {mode:?}", format.decision_pointer());
+            }
+        }
+    }
+}
+
+fn expected_before(name: &str, baseline: safe_chains::targets::GatedPolicy, kind: GateKind, mode: Option<&str>) -> (&'static str, i32) {
+    if name == "grok" {
+        let asks = matches!(kind, GateKind::NotYet | GateKind::TooLarge) && matches!(mode, Some("default" | "auto" | "plan"));
+        return if asks { ("ask", 0) } else { ("refuse", 2) };
+    }
+    match baseline {
+        safe_chains::targets::GatedPolicy::Deny => ("refuse", 0),
+        safe_chains::targets::GatedPolicy::Ask => ("ask", 0),
+        safe_chains::targets::GatedPolicy::Defer => ("silent", 0),
     }
 }
 

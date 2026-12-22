@@ -167,6 +167,41 @@ impl ReachReason {
             },
         }
     }
+
+    /// The same reason, as a boundary note may show it. A reason whose ordinary text suggests a
+    /// config change drops that suggestion. The others stay word for word.
+    pub fn for_boundary(self, path: &str) -> String {
+        let path = sanitize_display(path);
+        match self {
+            ReachReason::Credential => format!(
+                "it reaches `{path}`, a credential store. The agent has no ordinary reason to touch \
+                 one. If that was not intended, stop it"
+            ),
+            ReachReason::OtherUsersHome => format!(
+                "it reaches `{path}`, inside another user's home folder. safe-chains treats \
+                 everything there as that user's private files"
+            ),
+            ReachReason::RawDevice => format!(
+                "it reaches `{path}`, a raw device. Reading one is not reading a file. A disk \
+                 device hands over every file on it and memory hands over every secret in it. \
+                 Writing one goes underneath the filesystem entirely"
+            ),
+            ReachReason::OutsideWorkspace => match pathctx::display_cwd().map(|c| sanitize_display(&c)) {
+                Some(cwd) => format!("it reaches `{path}`, outside the working directory `{cwd}`"),
+                None => format!("it reaches `{path}`, outside the working directory"),
+            },
+            ReachReason::ForeignTemp => format!(
+                "it runs code from `{path}`, a temporary directory that is not this session's \
+                 scratchpad. Reading and writing temp files is fine. Running code from there is \
+                 not, because a downloaded script lands in the same place"
+            ),
+            ReachReason::RepositoryFolder => format!(
+                "it opens the repository in `{path}`, a folder safe-chains does not know as a project. \
+                 A repository carries its own configuration and git and jj run the programs it names"
+            ),
+            other => other.message(&path),
+        }
+    }
 }
 
 /// What a path's leading `~word` stands for.
@@ -308,6 +343,35 @@ pub(crate) mod tests {
         assert_eq!(git_chdir_values(&words("git -C one status -C two")), ["one"]);
         assert!(git_chdir_values(&words("git status -C two")).is_empty());
         assert_eq!(git_chdir_values(&words("git --no-pager -C one status")), ["one"]);
+    }
+
+    #[test]
+    fn a_reason_shown_with_a_boundary_does_not_suggest_a_config_change() {
+        for reason in [
+            ReachReason::Credential,
+            ReachReason::OtherUsersHome,
+            ReachReason::RawDevice,
+            ReachReason::OutsideWorkspace,
+            ReachReason::ForeignTemp,
+            ReachReason::RepositoryFolder,
+            ReachReason::FrozenTrustFile,
+            ReachReason::FrozenTrustRoot,
+            ReachReason::FrozenSystemIntegrity,
+            ReachReason::Unconfined,
+            ReachReason::RepositorySnapshot,
+        ] {
+            let shown = reason.for_boundary("/etc/sudoers");
+            assert!(!shown.contains("safe-chains.toml"), "{reason:?} suggests a config file: {shown}");
+            assert!(!shown.contains("To allow"), "{reason:?} offers a grant: {shown}");
+            assert!(!shown.contains("If you do want"), "{reason:?} offers a grant: {shown}");
+            assert!(!shown.contains(';'), "{reason:?} has a semicolon: {shown}");
+            assert!(!shown.contains('—'), "{reason:?} has an em dash: {shown}");
+        }
+        let frozen = ReachReason::FrozenTrustFile.for_boundary("~/.config/safe-chains.toml");
+        assert_eq!(frozen, ReachReason::FrozenTrustFile.message("~/.config/safe-chains.toml"));
+        let device = ReachReason::RawDevice.message("/dev/mem");
+        assert!(device.contains("safe-chains.toml"), "the ordinary device reason still names the grant");
+        assert!(!ReachReason::RawDevice.for_boundary("/dev/mem").contains("safe-chains.toml"));
     }
 
     pub(crate) const ALL: &[ReachReason] = &[

@@ -22,6 +22,9 @@ pub enum Outcome {
     /// Vague about CONSEQUENCE, exact about CAUSE. A confident "this was blocked" that turns out
     /// false costs the reader's trust in the cause as well, which is the part they can act on.
     Unknown,
+    /// A limit no config lifts. The command did not run. Nothing the agent can rewrite or put in
+    /// config changes that, so the note tells it to stop and tell the user.
+    Boundary,
 }
 
 /// Why safe-chains did not approve the command.
@@ -161,6 +164,9 @@ impl Refusal {
     }
 
     fn render_neutralized(&self) -> String {
+        if let Some(boundary) = self.boundary_text() {
+            return boundary;
+        }
         let mut out = String::new();
         match &self.cause {
             Cause::KnownCommand { command } => {
@@ -176,6 +182,7 @@ impl Refusal {
                         "safe-chains did not approve this use of `{command}`. The tool that ran safe-chains decides \
                          what happens next."
                     ),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 };
                 return format!(
                     "{lead} Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` \
@@ -196,6 +203,7 @@ impl Refusal {
                         "safe-chains has no entry for the command `{command}`, so it did not \
                          approve it."
                     ),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 });
                 out.push(' ');
                 out.push_str(self.not_a_rating());
@@ -209,6 +217,7 @@ impl Refusal {
                         format!("safe-chains did not auto-approve this, so please confirm. {why}.")
                     }
                     Outcome::Unknown => format!("safe-chains did not approve this. {why}."),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 });
             }
         }
@@ -241,6 +250,7 @@ impl Refusal {
 /// the one-segment hook snapshots pin.
 pub fn render_many(outcome: Outcome, fixes: &str) -> String {
     let lead = match outcome {
+        Outcome::Boundary => return boundary_sentence_for_the_command(),
         Outcome::DidNotRun => "safe-chains did not approve this, and the command did not run.",
         Outcome::GoesToHuman => "safe-chains did not auto-approve this, so you will be asked as usual.",
         Outcome::Unknown => "safe-chains did not approve this. The tool that ran safe-chains decides what happens next.",
@@ -253,7 +263,29 @@ pub fn render_many(outcome: Outcome, fixes: &str) -> String {
     out
 }
 
+const BOUNDARY_SENTENCE: &str =
+    "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
+
+fn boundary_sentence_for_the_command() -> String {
+    format!("safe-chains stopped this command, and it did not run. {BOUNDARY_SENTENCE}")
+}
+
 impl Refusal {
+    fn boundary_text(&self) -> Option<String> {
+        if self.outcome != Outcome::Boundary {
+            return None;
+        }
+        Some(match &self.cause {
+            Cause::KnownCommand { command } => {
+                format!("safe-chains stopped this use of `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+            }
+            Cause::NoEntry { command, .. } => {
+                format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+            }
+            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
+        })
+    }
+
     /// Said once, plainly. An agent that reads a refusal as a verdict goes looking for a spelling
     /// that passes, so the copy has to close that path rather than leave it open.
     fn not_a_rating(&self) -> &'static str {
@@ -321,9 +353,29 @@ mod tests {
     /// The resolved name is the single most useful fact, and it was absent from every message.
     #[test]
     fn the_resolved_command_name_is_always_named() {
-        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown] {
+        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             let text = no_entry(outcome).render();
             assert!(text.contains("`warnings`"), "{outcome:?} did not name the command: {text}");
+        }
+    }
+
+    #[test]
+    fn a_boundary_refusal_tells_the_agent_to_stop_without_a_way_round() {
+        let stopped =
+            "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
+        let no_entry = no_entry(Outcome::Boundary).render();
+        assert_eq!(no_entry, format!("safe-chains stopped `warnings`, and the command did not run. {stopped}"));
+        let reach = Refusal { outcome: Outcome::Boundary, cause: Cause::Reach("it reaches `/etc/sudoers`".into()) }.render();
+        assert_eq!(reach, format!("safe-chains stopped this command, and it did not run. it reaches `/etc/sudoers`. {stopped}"));
+        let many = render_many(Outcome::Boundary, "Fix: grant read access to `/etc/sudoers`.\n");
+        assert_eq!(many, format!("safe-chains stopped this command, and it did not run. {stopped}"));
+        for text in [no_entry, reach, many] {
+            assert!(!text.contains("--explain"), "{text}");
+            assert!(!text.contains("github.com"), "{text}");
+            assert!(!text.contains("safe-chains.toml"), "{text}");
+            assert!(!text.contains("Rewriting the command"), "{text}");
+            assert!(!text.contains(';'), "{text}");
+            assert!(!text.contains('—'), "{text}");
         }
     }
 
@@ -345,6 +397,10 @@ mod tests {
         assert_eq!(
             known(Outcome::Unknown),
             format!("safe-chains did not approve this use of `git`. The tool that ran safe-chains decides what happens next. {TAIL}")
+        );
+        assert_eq!(
+            known(Outcome::Boundary),
+            "safe-chains stopped this use of `git`, and the command did not run. This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user."
         );
     }
 
@@ -400,10 +456,15 @@ mod tests {
 
     #[test]
     fn no_message_characterises_the_command() {
-        let mut texts =
-            vec![no_entry(Outcome::DidNotRun).render(), no_entry(Outcome::GoesToHuman).render(), no_entry(Outcome::Unknown).render()];
+        let mut texts = vec![
+            no_entry(Outcome::DidNotRun).render(),
+            no_entry(Outcome::GoesToHuman).render(),
+            no_entry(Outcome::Unknown).render(),
+            no_entry(Outcome::Boundary).render(),
+        ];
         texts.push(Refusal { outcome: Outcome::GoesToHuman, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
-        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown] {
+        texts.push(Refusal { outcome: Outcome::Boundary, cause: Cause::Reach("it reaches `/etc/sudoers`".into()) }.render());
+        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
         }
         for text in &texts {
@@ -430,7 +491,7 @@ mod tests {
         let mut texts: Vec<String> = Vec::new();
 
         // Producer 1: the builder, in all three outcomes and both causes.
-        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown] {
+        for outcome in [Outcome::DidNotRun, Outcome::GoesToHuman, Outcome::Unknown, Outcome::Boundary] {
             texts.push(no_entry(outcome).render());
             texts.push(Refusal { outcome, cause: Cause::Reach("it reads `~/.ssh/id_rsa`".into()) }.render());
             texts.push(render_many(outcome, "For `tool`:\nFix: add an entry for `tool`.\n"));
@@ -568,6 +629,7 @@ mod tests {
                 Outcome::DidNotRun,
                 Outcome::GoesToHuman,
                 Outcome::Unknown,
+                Outcome::Boundary,
             ]),
         ) {
             // The `Reach` arm is exercised by a separate cause so the property covers BOTH branches
@@ -601,6 +663,20 @@ mod tests {
                             "we cannot know that: {text}");
                         proptest::prop_assert!(!text.contains("approval prompt follows"),
                             "we cannot know that either: {text}");
+                    }
+                    Outcome::Boundary => {
+                        proptest::prop_assert!(text.contains("did not run"),
+                            "{outcome:?} output must say the command did not run: {text}");
+                        proptest::prop_assert!(text.contains("Stop and tell the user"),
+                            "{outcome:?} output must tell the agent to stop: {text}");
+                        proptest::prop_assert!(!text.contains("approval prompt follows"),
+                            "a boundary does not offer a prompt: {text}");
+                        proptest::prop_assert!(!from_no_entry.contains("--explain"),
+                            "a boundary names no explain hint: {from_no_entry}");
+                        proptest::prop_assert!(!from_no_entry.contains("github.com"),
+                            "a boundary names no issue link: {from_no_entry}");
+                        proptest::prop_assert!(!from_no_entry.contains("safe-chains.toml"),
+                            "a boundary names no grant: {from_no_entry}");
                     }
                 }
             }
