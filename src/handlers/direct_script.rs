@@ -14,7 +14,10 @@ fn is_untrusted_command_path(word: &str) -> bool {
 }
 
 pub(crate) fn judged(tokens: &[Token], judge: impl Fn(&[Token]) -> Verdict) -> Verdict {
-    if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str())) && !crate::handlers::judges_its_own_path(tokens) {
+    if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str()))
+        && !crate::handlers::judges_its_own_path(tokens)
+        && crate::registry::custom_dispatch(tokens).is_none()
+    {
         return Verdict::Denied;
     }
     let Some(first) = tokens.first().filter(|t| is_relative_command_path(t.as_str())) else {

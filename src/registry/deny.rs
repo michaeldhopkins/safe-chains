@@ -281,8 +281,8 @@ pub(crate) fn is_custom_denied_in(
         return false;
     };
     let cmd = crate::engine::resolve::invocation_name(first);
-    let canon = custom_specs.get(cmd).or_else(|| super::lookup::spec_by_name(cmd)).map_or(cmd, |s| s.name.as_str());
-    let custom_spec = custom_specs.get(cmd);
+    let custom_spec = super::custom::spec_for(custom_specs, cmd, first.as_str());
+    let canon = custom_spec.or_else(|| super::lookup::spec_by_name(cmd)).map_or(cmd, |s| s.name.as_str());
     let toml_spec = super::lookup::spec_by_name(canon).or_else(|| super::lookup::spec_by_name(cmd));
     denies.iter().any(|rule| rule.matches(tokens, cmd, canon, custom_spec, toml_spec))
 }

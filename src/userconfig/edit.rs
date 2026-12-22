@@ -127,12 +127,7 @@ pub(super) fn add_entry(existing: &str, command: &str, level: &str) -> Result<(S
         "safe-chains approves them from the next command on."
     });
     if !also_recognized.is_empty() {
-        message.push_str(&format!(
-            " The command also runs {}, which safe-chains already knows. If it is still not approved, \
-             run {} to see why.",
-            also_recognized.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", "),
-            step(Step::Explain)
-        ));
+        message.push_str(&also_recognized_note(&also_recognized));
     }
     for entry in &entries {
         message.push_str(&format!("\nTo undo it: {}", step(Step::RemoveCommand(&entry.name))));
@@ -141,7 +136,7 @@ pub(super) fn add_entry(existing: &str, command: &str, level: &str) -> Result<(S
 }
 
 /// What an entry approves, in words.
-fn describe(entry: &GeneratedEntry) -> String {
+pub(super) fn describe(entry: &GeneratedEntry) -> String {
     let shape = |flags: &[String], max: usize| {
         let flags = match flags {
             [] => "no flags".to_string(),
@@ -164,6 +159,15 @@ fn describe(entry: &GeneratedEntry) -> String {
         .map(|s| format!("`{} {}` with {}", entry.name, s.name, shape(&s.standalone, s.max_positional)))
         .collect();
     format!("It approves {}.", subs.join(", and "))
+}
+
+pub(super) fn also_recognized_note(names: &[String]) -> String {
+    format!(
+        " The command also runs {}, which safe-chains already knows. If it is still not approved, \
+         run {} to see why.",
+        names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", "),
+        step(Step::Explain)
+    )
 }
 
 pub(super) fn remove_command(existing: &str, name: &str) -> Result<(String, String), EditError> {

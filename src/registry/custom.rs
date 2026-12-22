@@ -3,12 +3,18 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest, Sha256};
-
 use super::deny::DenyRule;
 use super::insert::SpecRegistry;
 use super::types::CommandSpec;
 use super::user_schema::{TrustedEntry, load_custom_entries, validate_user_config};
+
+#[path = "custom_pins.rs"]
+mod pins;
+
+use pins::repo_is_trusted;
+#[cfg(test)]
+use pins::sha256_hex;
+pub(crate) use pins::{PinMatch, pin_match, project_file_from, project_root_from};
 
 const REPO_FILENAME: &str = ".safe-chains.toml";
 const USER_FILENAME: &str = "safe-chains.toml";
@@ -141,26 +147,40 @@ pub(crate) fn user_config_level() -> Option<String> {
     parse_level(&source)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+/// The file `spelled` names, once `.` and `..` are collapsed and links are followed.
+/// A bare name is not a path. The working directory is the one the command is judged in.
+pub(crate) fn canonical_program(spelled: &str) -> Option<PathBuf> {
+    if crate::pathctx::target_is_remote()
+        || spelled.is_empty()
+        || spelled.contains('\0')
+        || spelled.contains('$')
+        || spelled.starts_with('~')
+        || !spelled.contains('/')
+    {
+        return None;
+    }
+    let path = if spelled.starts_with('/') {
+        PathBuf::from(spelled)
+    } else {
+        let cwd = crate::pathctx::cwd()
+            .filter(|cwd| cwd.starts_with('/') && !cwd.contains('\0'))
+            .map(PathBuf::from)
+            .or_else(|| env::current_dir().ok())?;
+        cwd.join(spelled)
+    };
+    let canon = fs::canonicalize(path).ok()?;
+    canon.is_file().then_some(canon)
 }
 
-/// A repo `.safe-chains.toml` is honored only when the user has pinned its
-/// directory in the user config and the file's hash matches the pin. The
-/// directory the agent works in is otherwise untrusted — it can write the file
-/// freely, so reading it on sight would let an agent approve any command by
-/// editing the file first. See `docs/design/trusted-customization.md`.
-fn repo_is_trusted(repo_file: &Path, bytes: &[u8], trusted: &[TrustedEntry]) -> bool {
-    let Some(parent) = repo_file.parent() else {
-        return false;
-    };
-    let Ok(dir) = fs::canonicalize(parent) else {
-        return false;
-    };
-    let hash = sha256_hex(bytes);
-    trusted
-        .iter()
-        .any(|t| t.sha256.trim().eq_ignore_ascii_case(&hash) && fs::canonicalize(&t.path).map(|p| p == dir).unwrap_or(false))
+/// The custom spec for this invocation. The name as written wins, so a project entry someone
+/// spelled as a relative path still matches that spelling. A path that names no such entry is
+/// then the canonical file, and only an entry stored under that exact path matches it.
+pub(crate) fn spec_for<'a>(map: &'a HashMap<String, CommandSpec>, invocation: &str, spelled: &str) -> Option<&'a CommandSpec> {
+    if let Some(spec) = map.get(invocation) {
+        return Some(spec);
+    }
+    let canon = canonical_program(spelled)?;
+    map.get(canon.to_str()?)
 }
 
 /// Load a USER-SUPPLIED custom TOML without letting a bad one take the process down.
@@ -298,7 +318,11 @@ impl Drop for TestCommandGuard {
 
 #[cfg(test)]
 fn dispatch_test_command(tokens: &[crate::parse::Token], cmd: &str) -> Option<crate::verdict::Verdict> {
-    TEST_COMMANDS.with(|slot| slot.borrow().get(cmd).map(|spec| super::dispatch_spec(tokens, spec)))
+    TEST_COMMANDS.with(|slot| {
+        let map = slot.borrow();
+        let spelled = tokens.first().map(crate::parse::Token::as_str).unwrap_or(cmd);
+        spec_for(&map, cmd, spelled).map(|spec| super::dispatch_spec(tokens, spec))
+    })
 }
 
 pub fn custom_dispatch(tokens: &[crate::parse::Token]) -> Option<crate::verdict::Verdict> {
@@ -310,7 +334,7 @@ pub fn custom_dispatch(tokens: &[crate::parse::Token]) -> Option<crate::verdict:
     if let Some(verdict) = dispatch_test_command(tokens, cmd) {
         return Some(verdict);
     }
-    CUSTOM_REGISTRY.get(cmd).map(|spec| super::dispatch_spec(tokens, spec))
+    spec_for(&CUSTOM_REGISTRY, cmd, tokens[0].as_str()).map(|spec| super::dispatch_spec(tokens, spec))
 }
 
 pub(crate) fn is_custom_denied(tokens: &[crate::parse::Token]) -> bool {
@@ -422,7 +446,7 @@ fn overlay_command(_: &str) -> Option<ListedCommand> {
 mod harness;
 
 #[cfg(test)]
-pub(crate) use harness::{build_dir, config_home};
+pub(crate) use harness::{build_dir, config_home, with_root};
 
 #[cfg(test)]
 mod tests {

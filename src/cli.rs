@@ -171,7 +171,9 @@ pub enum ConfigAction {
     /// List every rule safe-chains reads from a file, under the file it came from.
     List,
     /// Add an entry for a command safe-chains has no entry for, approving it used the way it is
-    /// here: the same subcommand and flags, and up to as many other arguments.
+    /// here: the same subcommand and flags, and up to as many other arguments. A program named
+    /// by a path inside this project is written into the project's .safe-chains.toml, with the
+    /// pin that trusts that file, after you confirm at a terminal.
     Add {
         /// The command, as one quoted string or as separate words.
         #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]

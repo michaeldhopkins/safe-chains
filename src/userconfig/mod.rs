@@ -1,5 +1,9 @@
 //! `safe-chains config`: read and change `~/.config/safe-chains.toml` without opening it.
 //!
+//! A program named by a path inside the current project is written into that project's
+//! `.safe-chains.toml`, with the pin that trusts the file, and only after a person at a
+//! terminal confirms.
+//!
 //! The file decides what safe-chains approves, so changing it by hand is where things go wrong: a
 //! hand-written grant has let `head ~/.ssh/id_rsa` through. These operations change
 //! one rule at a time, keep the rest of the file exactly as it was, refuse anything a built-in rule
@@ -16,6 +20,7 @@
 mod edit;
 mod guard;
 mod list;
+mod project;
 mod surgery;
 
 use std::fs;
@@ -54,10 +59,21 @@ pub enum EditError {
     PathSpelled(String),
     SubAfterFlags(String, String),
     LevelInCommand,
+    Declined,
+    NeedsPerson(String),
+    LinkLeaves(String),
+    StalePin { dir: String, shown: String },
+    ProjectDoesNotLoad { shown: String, why: String },
+    ProjectHasEntry { shown: String, name: String },
+    ProjectUnreadable { shown: String, why: String },
+    ProjectWriteFailed { shown: String, why: String },
 }
 
 impl std::fmt::Display for EditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(text) = project::message(self) {
+            return write!(f, "{text}");
+        }
         let unchanged = "Nothing was changed.";
         match self {
             EditError::NoHome => write!(f, "HOME is not set, so safe-chains cannot find {SHOWN_PATH}. {unchanged}"),
@@ -133,6 +149,17 @@ impl std::fmt::Display for EditError {
                 "`--level` came after the command, so it would be read as one of the command's own flags. Put it \
                  first: safe-chains config add --level inert \"…\". {unchanged}"
             ),
+            EditError::Declined
+            | EditError::NeedsPerson(_)
+            | EditError::LinkLeaves(_)
+            | EditError::StalePin { .. }
+            | EditError::ProjectDoesNotLoad { .. }
+            | EditError::ProjectHasEntry { .. }
+            | EditError::ProjectUnreadable { .. }
+            | EditError::ProjectWriteFailed { .. } => match project::message(self) {
+                Some(text) => write!(f, "{text}"),
+                None => write!(f, "{unchanged}"),
+            },
             EditError::CannotEditCleanly => write!(
                 f,
                 "safe-chains could not make this change without rewriting other parts of {SHOWN_PATH}, so it \
@@ -275,7 +302,16 @@ fn update(change: impl FnOnce(&str) -> Result<(String, String), EditError>) -> R
 /// `safe-write`). Returns what to tell the person.
 pub fn add_entry(command: &str, level: &str) -> Result<String, EditError> {
     let level = entry_level(level)?;
+    if let Some(message) = project::add_project_entry(command, level)? {
+        return Ok(message);
+    }
     update(|existing| edit::add_entry(existing, command, level))
+}
+
+/// The project `.safe-chains.toml` a run starting at `start` would use. The same file `--suggest`
+/// names: the nearest one inside the project, never above its root.
+pub fn project_file_from(start: &Path) -> PathBuf {
+    crate::registry::custom::project_file_from(start)
 }
 
 /// Remove the command entry named `name`.

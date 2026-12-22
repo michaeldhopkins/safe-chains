@@ -22,7 +22,7 @@ safe-chains honors the project file only while its contents match `sha256`. A ch
 
 Home directory level config (`~/.config/safe-chains.toml` and `~/.claude/settings.json`) is trusted without pinning. Be careful granting access to these directories.
 
-Granting trust requires a manual edit for now.
+Granting trust for a file you edited by hand still means editing `~/.config/safe-chains.toml` yourself. `safe-chains config add`, for a program named by a path inside the project, writes the entry and the pin together, and only after you confirm at a terminal.
 
 ## Add a tool safe-chains doesn't know
 
@@ -67,7 +67,7 @@ safe-chains --suggest "acmedeploy --env prod ./service"
 
 It prints three things: a scoped `[[command]]` block — allowing exactly the flags and positional count you ran, nothing more — the path the `.safe-chains.toml` belongs at, and the `[[trusted]]` pin to paste into `~/.config/safe-chains.toml`.
 
-**It writes nothing.** Copy the block into the file yourself, then add the pin. `--suggest` edits neither file, so nothing takes effect until you have done both by hand. For an entry that applies everywhere, `safe-chains config add` writes it into `~/.config/safe-chains.toml` for you (see [Your Rules](rules.md)).
+**It writes nothing.** Copy the block into the file yourself, then add the pin. `--suggest` edits neither file, so nothing takes effect until you have done both by hand. For an entry that applies everywhere, `safe-chains config add` writes it into `~/.config/safe-chains.toml` for you (see [Your Rules](rules.md)). For a program named by a path inside the project, `safe-chains config add` writes the project entry and the pin after showing both and asking.
 
 The hash in the pin is for that file with exactly the printed block added. If you change either, recompute it with `shasum -a 256 .safe-chains.toml`.
 
@@ -85,6 +85,8 @@ max_positional = 0
 ```
 
 Names match the command's basename. `./generate-docs.sh`, `bin/generate-docs.sh`, and `generate-docs.sh` all look up the same entry.
+
+An entry `config add` writes for a path inside the project matches that file by its canonical path, not every program of the same name.
 
 ## Disallow a built-in command for this project
 

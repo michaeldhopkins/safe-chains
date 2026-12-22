@@ -800,6 +800,7 @@ owed = [
 "src/pathctx/place/physical.rs" = "reads the filesystem: lstat, readlink and directory listings along a path"
 "src/pathctx/place.rs" = "reads the thread-local directory context and, through place/physical, the filesystem"
 "src/registry/custom.rs" = "reads .safe-chains.toml and ~/.config/safe-chains.toml"
+"src/registry/custom_pins.rs" = "resolves project roots and verifies .safe-chains.toml SHA-256 trust pins"
 "src/registry/lookup.rs" = "owns the process-wide built-in command cache, filled from the compiled command index"
 "src/registry/mod.rs" = "the process-wide registries, including the one loaded from the user's config"
 "src/registry/flag_sets.rs" = "reads the process-wide registries in registry/mod.rs"
@@ -824,6 +825,7 @@ owed = [
 "src/targets/qwen.rs" = "reads and writes the harness's settings file"
 "src/userconfig/list.rs" = "reads the config files it lists"
 "src/userconfig/mod.rs" = "reads and writes ~/.config/safe-chains.toml"
+"src/userconfig/project.rs" = "writes a project .safe-chains.toml entry and its pin"
 
 [test_only]
 "src/cst/known_word_tests.rs" = "the one-known-word property against real shells (#[cfg(test)] mod in cst/mod.rs)"

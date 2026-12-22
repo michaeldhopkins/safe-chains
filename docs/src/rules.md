@@ -48,6 +48,8 @@ safe-chains config remove grant ~/notes
 
 `config add` writes an entry for a command safe-chains has no entry for. The entry covers the command used the way you wrote it: the same subcommand and flags, and up to as many other arguments. `deploytool status --env prod` approves `deploytool status --env staging`, but not `deploytool destroy`. `--level inert`, `safe-read` or `safe-write` (the default) sets how much the command may do.
 
+A program written as a path inside this project, such as `bin/dev`, is written into the project's `.safe-chains.toml`, together with the pin in `~/.config/safe-chains.toml` that trusts that file. safe-chains shows both and asks before writing. With no terminal it writes neither and prints the command to run. The entry matches that file alone.
+
 `config grant` adds a `[[grant]]` with `--read`, `--write`, or both. Granting a path that already has a grant adds to it.
 
 Each change keeps the rest of the file as it was, comments included, and takes effect from the next command.
@@ -60,7 +62,7 @@ These commands will not:
 - grant a credential store such as `~/.ssh`, safe-chains' own config, the files that decide who may log in, or a device;
 - grant a place whose contents run later without anyone asking: a coding agent's settings, a shell or login startup file, `~/.gitconfig`, a launch agent folder, or a folder on PATH, or a folder above one of those;
 - grant `/`, your home folder, or a path with a wildcard;
-- add an entry for a program named by its path, or for a command whose subcommand comes after a flag, since either would approve more than you wrote;
+- add an entry for a program named by a path outside this project, or for a command whose subcommand comes after a flag, since either would approve more than you wrote;
 - write a file safe-chains could not load.
 
 A grant on a credential store can still be written into `~/.config/safe-chains.toml` by hand.
