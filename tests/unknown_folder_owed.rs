@@ -57,6 +57,15 @@ fn key(command: &str) -> String {
     }
 }
 
+/// Whether the line sets a variable for its command. An unknown folder refuses such a line even when the
+/// command says what it writes, because the variable can change what it runs.
+fn sets_a_variable(invocation: &str) -> bool {
+    invocation.split_whitespace().next().is_some_and(|word| {
+        word.split_once('=')
+            .is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+    })
+}
+
 fn unaccounted(invocation: &str) -> Vec<String> {
     let _ctx = pathctx::enter(PathCtx::new(
         Some(safe_chains::targets::UNKNOWN_WORKDIR.to_string()),
@@ -68,6 +77,7 @@ fn unaccounted(invocation: &str) -> Vec<String> {
     folder::notes()
         .into_iter()
         .filter_map(|n| match n {
+            Note::Leaf { anchor: Some(_), admitted: false, .. } if sets_a_variable(invocation) => None,
             Note::Leaf { command, admitted: false, .. } => Some(key(&command)),
             _ => None,
         })
