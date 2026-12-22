@@ -5,8 +5,9 @@
 //! `./tc/bin/cargo`; `cargo build` there reads `.cargo/config.toml`, whose `rustc-wrapper` runs; and
 //! `npm test` runs the folder's `package.json`. From a folder outside this project whose code
 //! would not be executed — a temporary directory, a system directory, or another user's folder —
-//! that is foreign code, so these ask just as `sh ./x.sh` there does. The project root, any folder
-//! inside it, and a folder the user granted are unaffected.
+//! that is foreign code, so these ask just as `sh ./x.sh` there does. A frozen folder or a folder
+//! of installed packages inside the project is foreign too: the tool would run code no commit of
+//! the project shows. The rest of the project, and a folder the user granted, are unaffected.
 
 #[derive(serde::Deserialize)]
 struct Lists {
@@ -59,9 +60,10 @@ fn unscoped_verdict(tokens: &[crate::parse::Token]) -> crate::verdict::Verdict {
 }
 
 /// Whether the ambient folder's code would not be run. A directory inside the physically resolved
-/// project root is the project. Anywhere else is foreign when executing a file there would be
-/// refused, and a temporary directory is foreign even when its spelling is not the exact temp
-/// prefix, except this session's scratchpad. A `cd` to a place nobody can pin counts as foreign.
+/// project root is the project, unless it is a frozen folder or installed packages. Anywhere else
+/// is foreign when executing a file there would be refused, and a temporary directory is foreign
+/// even when its spelling is not the exact temp prefix, except this session's scratchpad. A `cd`
+/// to a place nobody can pin counts as foreign.
 fn is_foreign() -> bool {
     if matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) {
         return true;
@@ -87,7 +89,7 @@ fn is_foreign() -> bool {
         && let crate::pathctx::Root::Known(root) = crate::pathctx::root()
         && inside(&cwd, &crate::pathctx::physical_directory(&root))
     {
-        return false;
+        return crate::engine::resolve::frozen_reach::is_unreviewed_folder(".");
     }
     let dir = format!("{}/", cwd.trim_end_matches('/'));
     if crate::engine::resolve::locus::under_temp(&dir) && !crate::pathctx::in_session_scratchpad(&cwd) {
@@ -400,6 +402,42 @@ mod tests {
                 prop_assert!(judged_from(&format!("{}/{dir}", project()), &probe), "inside the project: {probe}");
             }
         }
+
+        #[test]
+        fn a_folder_code_tool_asks_from_an_unreviewed_folder_inside_the_project(
+            pick in any::<prop::sample::Index>(),
+            folder in prop::sample::select(vec![
+                ".git", "node_modules", ".git/objects", "node_modules/leftpad", ".hg", ".jj", ".envrc",
+            ]),
+        ) {
+            let names = super::super::folder_code_names();
+            let name = pick.get(&names);
+            if let Some(probe) = approved_probe(name) {
+                let root = project();
+                prop_assert!(!judged_from(&format!("{root}/{folder}"), &probe), "ambient {folder}: {probe}");
+                prop_assert!(!judged_from(&root, &format!("cd {folder} && {probe}")), "cd {folder}: {probe}");
+                prop_assert!(judged_from(&root, &probe));
+                prop_assert!(judged_from(&format!("{root}/src"), &probe), "src: {probe}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_frozen_folder_or_installed_packages_inside_the_project_are_foreign_for_folder_code() {
+        let root = project();
+        for command in [
+            "cargo metadata", "cargo tree", "rails --version", "npm test", "pytest", "yarn test", "bun test", "rspec", "jest",
+            "just --evaluate", "bazel query //...", "eslint .", "prettier --check .", "rubocop", "phpstan analyse", "phpunit --list-tests",
+            "mypy .", "vitest --run",
+        ] {
+            assert!(judged_from(&root, command), "in the project: {command}");
+            assert!(!judged_from(&root, &format!("cd .git && {command}")), "cd .git: {command}");
+            assert!(!judged_from(&format!("{root}/.git"), command), "ambient .git: {command}");
+            assert!(!judged_from(&root, &format!("cd node_modules && {command}")), "cd node_modules: {command}");
+        }
+        assert!(judged_from(&root, "cd .git && true"));
+        assert!(judged_from(&root, "cd node_modules && echo hi"));
+        assert!(judged_from(&format!("{root}/src"), "cargo metadata"));
     }
 
     #[test]

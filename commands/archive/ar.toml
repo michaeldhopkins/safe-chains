@@ -11,6 +11,6 @@ standalone = [
     "--thin", "--version",
 ]
 valued = ["--plugin", "--target"]
-
+# --plugin names a shared library GNU ar opens.
 [command.path_gate]
 flags = { "--plugin" = "exec" }

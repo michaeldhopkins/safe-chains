@@ -1665,10 +1665,13 @@ opj_dump x	inert
 opt	denied
 opt --help	safe-write
 opt --help --version	safe-write
+opt --help -load x	safe-write
 opt --help x	safe-write
 opt --version	safe-write
 opt -?	safe-write
 opt -h	safe-write
+opt -load x	safe-write
+opt -load-pass-plugin x	safe-write
 opt -v	safe-write
 opt x	safe-write
 optipng	denied

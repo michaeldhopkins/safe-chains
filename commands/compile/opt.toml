@@ -7,3 +7,8 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h", "-v"]
+valued = ["-load", "-load-pass-plugin"]
+
+# -load and -load-pass-plugin name a shared library opt opens.
+[command.path_gate]
+flags = { "-load" = "exec", "-load-pass-plugin" = "exec" }

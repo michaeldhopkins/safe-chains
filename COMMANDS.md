@@ -11505,6 +11505,7 @@ Aliases: `god`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/opt.html">https://llvm.org/docs/CommandGuide/opt.html</a></p>
 
 - Allowed standalone flags: --help, --version, -?, -h, -v
+- Allowed valued flags: -load, -load-pass-plugin
 - Hyphen-prefixed positional arguments accepted
 
 ### `optipng`

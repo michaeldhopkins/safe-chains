@@ -664,6 +664,7 @@ owed = [
 "src/pathgate/folder_code.rs" = [
   "a_folder_code_tool_asks_from_a_foreign_temp_folder_and_not_from_the_project",
   "a_folder_code_tool_asks_from_a_directory_outside_the_project",
+  "a_folder_code_tool_asks_from_an_unreviewed_folder_inside_the_project",
 ]
 "src/pathgate/flag_match.rs" = ["every_spelling_of_a_mapped_flag_yields_the_same_value"]
 "src/pathgate/handlers.rs" = [
@@ -798,6 +799,7 @@ owed = [
 "src/allowlist.rs" = "reads Claude Code's settings files for permissions.allow patterns"
 "src/bin/gen_fuzz_corpus.rs" = "writes the fuzz dictionary and seed files"
 "src/cli.rs" = "clap argument declarations only"
+"src/handlers/ancestor_code.rs" = "reads the folders above the working directory for the cargo config and the rails binstub those tools load"
 "src/handlers/cargo_runs_this.rs" = "reads the nearest Cargo.toml to learn which package cargo run starts"
 "src/handlers/ruby/gemfile.rs" = "reads the folders above the working directory for the Gemfile Bundler loads"
 "src/handlers/system/open.rs" = "looks for an http: or https: folder where open runs, which would make a web address a file path"

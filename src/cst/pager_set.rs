@@ -13,8 +13,9 @@ const PREFIXES: &[&str] = &["builtin", "command", "time", "-p", "--", "exec", "n
 
 /// While held, the line counts as setting `PAGER`. Its text naming `PAGER` anywhere counts, and so
 /// does a word that is not plain text given to a command that sets variables, since quotes and
-/// escapes spell a name the text does not show (`declare -x P"AGER"=more`). Entering never clears
-/// the mark an outer guard set.
+/// escapes spell a name the text does not show (`declare -x P"AGER"=more`). A `PAGER` already in
+/// the environment counts as well, except `less` and an empty value, which is the pager these
+/// wrappers use when the variable is unset. Entering never clears the mark an outer guard set.
 pub(crate) struct PagerSetGuard(bool);
 
 impl Drop for PagerSetGuard {
@@ -24,8 +25,27 @@ impl Drop for PagerSetGuard {
 }
 
 pub(crate) fn enter_pager_set(script: &Script) -> PagerSetGuard {
-    let on = script.to_string().contains("PAGER") || script_sets(script);
+    let on = line_may_set_pager(script) || pager_from_the_environment();
     PAGER_SET.with(|cell| PagerSetGuard(cell.replace(cell.get() || on)))
+}
+
+fn pager_from_the_environment() -> bool {
+    if cfg!(test) || cfg!(feature = "test-home") {
+        return false;
+    }
+    another_pager(std::env::var("PAGER").ok().as_deref())
+}
+
+fn line_may_set_pager(script: &Script) -> bool {
+    script.to_string().contains("PAGER") || script_sets(script)
+}
+
+fn another_pager(value: Option<&str>) -> bool {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    let program = value.split_whitespace().next().unwrap_or(value);
+    program.rsplit('/').next().unwrap_or(program) != "less"
 }
 
 pub(crate) fn pager_may_be_set() -> bool {
@@ -75,8 +95,20 @@ mod tests {
 
     fn sets(line: &str) -> bool {
         let script = crate::cst::parse(line).expect("parses");
+        let from_line = line_may_set_pager(&script);
         let _guard = enter_pager_set(&script);
-        pager_may_be_set()
+        assert_eq!(pager_may_be_set(), from_line || pager_from_the_environment());
+        from_line
+    }
+
+    #[test]
+    fn less_and_an_empty_pager_are_the_unset_pager_and_any_other_program_is_not() {
+        for value in [None, Some(""), Some("   "), Some("less"), Some("  less  "), Some("/usr/bin/less"), Some("less -R")] {
+            assert!(!another_pager(value), "{value:?}");
+        }
+        for value in [Some("more"), Some("/usr/bin/more"), Some("more -s"), Some("pax"), Some("bat")] {
+            assert!(another_pager(value), "{value:?}");
+        }
     }
 
     #[test]

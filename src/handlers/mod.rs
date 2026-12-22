@@ -21,6 +21,7 @@ macro_rules! handler_module {
     };
 }
 
+mod ancestor_code;
 pub mod android;
 mod cargo_doc_config;
 mod cargo_runs_this;
@@ -197,7 +198,12 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         return false;
     };
     let specific = match crate::registry::canonical_name(first.command_name()) {
-        "cargo" => safe_chains::cargo_run_reaches_a_rule_change(tokens) || cargo_doc_config::sets_unvetted_config(tokens),
+        "cargo" => {
+            safe_chains::cargo_run_reaches_a_rule_change(tokens)
+                || cargo_doc_config::sets_unvetted_config(tokens)
+                || ancestor_code::cargo_loads_config_out_of_sight()
+        }
+        "rails" => ancestor_code::rails_loads_a_binstub_out_of_sight(),
         "chmod" => coreutils::chmod_mode::sets_an_id_bit(tokens),
         "mkdir" => coreutils::chmod_mode::mkdir_mode_sets_an_id_bit(tokens),
         "rsync" => {

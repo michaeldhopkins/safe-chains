@@ -624,7 +624,7 @@ julia	description,examples
 jupyter	examples,profiled
 jupyter-nbconvert	description,examples,no-overlap
 jupytext	description,examples,no-overlap
-just	description,examples,version
+just	examples,version
 k6	description,examples,no-tolerance,profiled
 kafka-console-consumer	examples,version
 kafka-consumer-groups	examples,version

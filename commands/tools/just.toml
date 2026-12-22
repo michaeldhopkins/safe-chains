@@ -1,6 +1,6 @@
 [[command]]
 name = "just"
-description = "A command runner that reads recipes from a Justfile and executes them as shell commands. Running a recipe can execute arbitrary code with full user permissions. Inspection subcommands (--list, --dump, --evaluate, --summary, --variables) only parse and display the Justfile without executing anything. Releases are frequent (roughly every 1-2 weeks, now at v1.49.x), with new flags added regularly."
+description = "A command runner that reads recipes from a justfile and runs them as shell commands. A recipe runs arbitrary code with the user's permissions. A backtick assignment is shell too, and just runs it when evaluating variables: --evaluate prints those values, so it runs the shell rather than only displaying the file. -f and --justfile name the justfile that is read, including one outside this directory and standard input. just does not use the network. Releases are frequent, roughly every one to two weeks and now at v1.49.x, with new flags added regularly."
 url = "https://just.systems/man/en/"
 level = "Inert"
 bare = false
@@ -15,3 +15,7 @@ valued = [
     "--list-prefix", "--list-submodules",
     "-f",
 ]
+
+# -f and --justfile select the justfile just evaluates, backticks included.
+[command.path_gate]
+flags = { "-f" = "exec", "--justfile" = "exec" }

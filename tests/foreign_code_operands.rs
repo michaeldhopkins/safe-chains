@@ -182,6 +182,17 @@ const CASES: &[&str] = &[
     "uv pip list --project {d}",
     "uv pip list --project={d}",
     "uv --project {d} pip list",
+    "just -f {d}/x --evaluate",
+    "just --justfile {d}/x --evaluate",
+    "just --justfile={d}/x --evaluate",
+    "just -f={d}/x --evaluate",
+    "opt -load {d}/x.so",
+    "opt -load={d}/x.so",
+    "opt -load-pass-plugin {d}/x.so a.bc",
+    "opt -load-pass-plugin={d}/x.so a.bc",
+    "ar --plugin {d}/x.so t a.a",
+    "ar --plugin={d}/x.so t a.a",
+    "ldd {d}/x",
 ];
 
 #[test]
@@ -216,6 +227,15 @@ fn a_named_entry_is_the_path_after_the_equals_when_that_comes_first() {
     assert!(!approved_in_project("webpack --entry main=*.js"));
     assert!(approved_in_project("webpack --entry name=src/index.js"));
     assert!(approved_in_project("tsup --entry name=src/index.ts"));
+}
+
+#[test]
+fn a_justfile_named_on_the_command_is_the_code_just_evaluates() {
+    assert!(!approved_in_project("just -f /dev/stdin --evaluate"));
+    assert!(!approved_in_project("just -f ~/x --evaluate"));
+    assert!(!approved_in_project("just --justfile ~/x --evaluate"));
+    assert!(approved_in_project("just -f ./justfile --evaluate"));
+    assert!(approved_in_project("just --justfile ./justfile --evaluate"));
 }
 
 #[test]
@@ -439,6 +459,15 @@ fn ordinary_in_project_tool_invocations_stay_approved() {
     for command in [
         "cargo build",
         "cargo test",
+        "just --evaluate",
+        "just --list",
+        "opt -S a.bc",
+        "opt --version",
+        "opt -load ./plugin.so a.bc",
+        "ar t a.a",
+        "ar --plugin ./x.so t a.a",
+        "ldd --version",
+        "ldd ./a",
         "cargo msrv find --path .",
         "npm test",
         "npm run test",

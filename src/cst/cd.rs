@@ -89,7 +89,7 @@ pub(super) fn cd_target(pipeline: &Pipeline) -> Option<(String, bool)> {
     if plain_literal(cmd).as_deref() != Some("cd") {
         return None;
     }
-    let target = plain_literal(target)?;
+    let target = pwd_spelling(target).or_else(|| plain_literal(target))?;
     if target.starts_with('-') || (target.starts_with('~') && target != "~" && !target.starts_with("~/")) {
         return None;
     }
@@ -187,6 +187,42 @@ pub(super) fn cwd_effect(simple: &super::SimpleCmd) -> CwdEffect {
         }
     }
     CwdEffect::Stay
+}
+
+fn pwd_spelling(word: &Word) -> Option<String> {
+    let text = expandable_text(word)?;
+    let mapped = map_pwd(&text)?;
+    (crate::pathctx::expand_vars(&text, false).as_ref() == text).then_some(mapped)
+}
+
+fn expandable_text(word: &Word) -> Option<String> {
+    let mut out = String::new();
+    expandable_into(word, &mut out)?;
+    Some(out)
+}
+
+fn expandable_into(word: &Word, out: &mut String) -> Option<()> {
+    for part in &word.0 {
+        match part {
+            WordPart::Lit(s) => out.push_str(s),
+            WordPart::DQuote(inner) => expandable_into(inner, out)?,
+            _ => return None,
+        }
+    }
+    Some(())
+}
+
+fn map_pwd(dir: &str) -> Option<String> {
+    for (var, as_path) in [("$PWD", "."), ("${PWD}", ".")] {
+        if let Some(rest) = dir.strip_prefix(var)
+            && (rest.is_empty() || rest.starts_with('/'))
+            && !rest.contains(['$', '*', '?', '[', ']', '{', '}', '`', '\\'])
+            && !rest.contains("__SAFE_CHAINS_")
+        {
+            return Some(format!("{as_path}{rest}"));
+        }
+    }
+    None
 }
 
 fn cdpath_in_scope() -> bool {
