@@ -15,8 +15,12 @@
 //! User and workspace `PreToolUse` hooks fail open on execution errors since v1.5.25 and default
 //! an omitted `decision` to `allow` since v1.5.30. See docs/design/harness-capability-model.md.
 //!
-//! `conversationId` is the session id, kept as untrusted text. It is checked with the same
-//! scratchpad rule as other harnesses; a short, odd, or path-like id grants nothing.
+//! `conversationId` reaches the scratchpad rule only when it is a canonical UUID (8-4-4-4-12
+//! hex). Anything else grants nothing.
+//!
+//! A `conversationId`, `cwd`, or `workspacePaths` of the wrong JSON type counts as absent. The
+//! command is still judged. A wrong-typed `cwd` is the unknown folder, the same answer as a
+//! missing one.
 //!
 //! The project `.safe-chains.toml` walk starts at `workspacePaths[0]`, not the hook process's
 //! directory, top-level `cwd`, or `args.Cwd`. A missing, relative, or unreadable root finds no
@@ -125,12 +129,54 @@ struct ToolCall {
 struct AntigravityEnvelope {
     #[serde(rename = "toolCall")]
     tool_call: Option<ToolCall>,
-    #[serde(rename = "workspacePaths", default)]
+    #[serde(default, rename = "workspacePaths", deserialize_with = "string_list_field")]
     workspace_paths: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "string_field")]
     cwd: Option<String>,
-    #[serde(default, rename = "conversationId")]
+    #[serde(default, rename = "conversationId", deserialize_with = "string_field")]
     conversation_id: Option<String>,
+}
+
+fn string_field<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(match Option::<Value>::deserialize(deserializer)? {
+        Some(Value::String(text)) => Some(text),
+        _ => None,
+    })
+}
+
+fn string_list_field<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let Some(Value::Array(items)) = Option::<Value>::deserialize(deserializer)? else {
+        return Ok(Vec::new());
+    };
+    let mut paths = Vec::with_capacity(items.len());
+    for item in items {
+        let Value::String(text) = item else {
+            return Ok(Vec::new());
+        };
+        paths.push(text);
+    }
+    Ok(paths)
+}
+
+fn canonical_session(id: Option<String>) -> Option<String> {
+    id.filter(|text| canonical_uuid(text))
+}
+
+fn canonical_uuid(id: &str) -> bool {
+    let bytes = id.as_bytes();
+    if bytes.len() != 36 || bytes[8] != b'-' || bytes[13] != b'-' || bytes[18] != b'-' || bytes[23] != b'-' {
+        return false;
+    }
+    bytes
+        .iter()
+        .enumerate()
+        .all(|(index, byte)| matches!(index, 8 | 13 | 18 | 23) || byte.is_ascii_hexdigit())
 }
 
 fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&str>) -> HookEnvelopeDirs {
@@ -143,7 +189,7 @@ fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&
 impl HookFormat for AntigravityHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
-        let conversation_id = env.conversation_id;
+        let conversation_id = canonical_session(env.conversation_id);
         let tool_call = env.tool_call;
         // Self-filter on the tool. agy is ASK-capable, so deciding on a foreign call escalates a
         // tool that was never analysed to a human prompt. Absent name still passes.
@@ -162,7 +208,7 @@ impl HookFormat for AntigravityHookFormat {
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         let env: AntigravityEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
-        let conversation_id = env.conversation_id;
+        let conversation_id = canonical_session(env.conversation_id);
         let is_run_command = env.tool_call.as_ref().and_then(|t| t.name.as_deref()).is_none_or(|n| n == "run_command");
         let arg_cwd =
             if is_run_command { env.tool_call.as_ref().and_then(|t| t.args.as_ref()).and_then(|a| a.cwd.as_deref()) } else { None };
@@ -359,6 +405,65 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_typed_optional_field_is_absent_and_the_command_still_parses() {
+        let uuid = "ec33ebf9-0cba-4100-8142-c61503f6c587";
+        let wrong = [json!(1), json!({"value": uuid}), json!([1, {"value": uuid}, true]), json!(true)];
+        for value in wrong {
+            for field in ["conversationId", "cwd", "workspacePaths"] {
+                let mut env = json!({
+                    "conversationId": uuid,
+                    "cwd": "/w",
+                    "workspacePaths": ["/w"],
+                    "toolCall": { "name": "run_command", "args": { "CommandLine": "ls" } }
+                });
+                env[field] = value.clone();
+                let raw = env.to_string();
+                let parsed = AGY_ASK.parse_input(&raw).unwrap_or_else(|err| panic!("{field} {value} failed to parse: {err}"));
+                let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap_or_else(|err| panic!("{field} {value} dirs failed: {err}"));
+                assert_eq!(parsed.command, "ls", "{field} {value}");
+                if field == "conversationId" {
+                    assert_eq!(parsed.session_id, None, "{field} {value}");
+                    assert_eq!(dirs.session_id, None, "{field} {value}");
+                } else {
+                    assert_eq!(parsed.session_id.as_deref(), Some(uuid), "{field} {value}");
+                }
+                if field == "cwd" {
+                    assert_eq!(parsed.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "{field} {value}");
+                    assert_eq!(dirs.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR), "{field} {value}");
+                } else {
+                    assert_eq!(parsed.raw_cwd(), Some("/w"), "{field} {value}");
+                }
+                if field == "workspacePaths" {
+                    assert_eq!(parsed.raw_root(), None, "{field} {value}");
+                    assert_eq!(dirs.raw_root(), None, "{field} {value}");
+                } else {
+                    assert_eq!(parsed.raw_root(), Some("/w"), "{field} {value}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_canonical_uuid_is_kept_as_the_session_id() {
+        let uuid = "ec33ebf9-0cba-4100-8142-c61503f6c587";
+        let upper = "EC33EBF9-0CBA-4100-8142-C61503F6C587";
+        for id in [uuid, upper] {
+            assert!(canonical_uuid(id), "{id}");
+        }
+        for id in ["", "abc", "scratchpad", "foo/bar", "notes.txt", "ec33ebf9-0cba-4100-8142-c61503f6c58", &format!("{uuid} ")] {
+            assert!(!canonical_uuid(id), "{id}");
+            let env = json!({
+                "conversationId": id,
+                "cwd": "/w",
+                "workspacePaths": ["/w"],
+                "toolCall": { "name": "run_command", "args": { "CommandLine": "ls" } }
+            });
+            let parsed = AGY_ASK.parse_input(&env.to_string()).unwrap();
+            assert_eq!(parsed.session_id, None, "{id}");
+        }
+    }
+
+    #[test]
     fn safe_emits_auto_approve_gated_asks_never_silent() {
         let safe = AGY_ASK.render_response(Verdict::Allowed(SafetyLevel::Inert));
         let v: Value = serde_json::from_str(&safe.stdout).unwrap();
@@ -431,8 +536,8 @@ mod tests {
             proptest::prop_assert_eq!(parsed.raw_cwd_declared(), expected_declared);
         }
 
-        /// `conversationId` is the session id, as untrusted text. The scratchpad rule in
-        /// `pathctx` is the only thing it grants: a short, odd, or path-like id recognizes nothing.
+        /// `conversationId` reaches the scratchpad rule only as a canonical UUID (8-4-4-4-12 hex).
+        /// Any other text is not a session id and grants nothing.
         #[test]
         fn conversation_id_is_the_session_id_and_an_unusable_one_grants_no_scratchpad(
             id in proptest::option::of(".{0,48}"),
@@ -461,35 +566,59 @@ mod tests {
             let raw = env.to_string();
             let parsed = AGY_ASK.parse_input(&raw).unwrap();
             let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap();
-            proptest::prop_assert_eq!(parsed.session_id.as_deref(), id.as_deref());
-            proptest::prop_assert_eq!(dirs.session_id.as_deref(), id.as_deref());
+            let expected = id.as_deref().filter(|text| canonical_uuid(text));
+            proptest::prop_assert_eq!(parsed.session_id.as_deref(), expected);
+            proptest::prop_assert_eq!(dirs.session_id.as_deref(), expected);
             let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
                 cwd: Some("/w".into()),
                 root: Some("/w".into()),
                 session_id: parsed.session_id.clone(),
             });
-            let usable = |text: &str| {
-                text.len() >= 8 && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-            };
-            match id.as_deref() {
-                Some(text) if usable(text) => {
+            match expected {
+                Some(text) => {
                     let scratch = format!("/tmp/{text}/x.sh");
                     proptest::prop_assert!(crate::pathctx::in_session_scratchpad(&scratch));
                     proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/tmp/other-session/x.sh"));
                     proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
                 }
-                Some(text) => {
-                    let scratch = format!("/tmp/{text}/x.sh");
-                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(&scratch));
-                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(text));
-                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
-                }
                 None => {
+                    if let Some(text) = id.as_deref() {
+                        let scratch = format!("/tmp/{text}/x.sh");
+                        proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(&scratch));
+                        proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(text));
+                    }
                     proptest::prop_assert!(!crate::pathctx::in_session_scratchpad(
                         "/tmp/ec33ebf9-0cba-4100-8142-c61503f6c587/x.sh"
                     ));
+                    proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
                 }
             }
+        }
+
+        #[test]
+        fn a_canonical_uuid_conversation_id_is_the_session_scratchpad(
+            id in "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        ) {
+            let env = json!({
+                "conversationId": id,
+                "cwd": "/w",
+                "workspacePaths": ["/w"],
+                "toolCall": { "name": "run_command", "args": { "CommandLine": "ls" } }
+            });
+            let raw = env.to_string();
+            let parsed = AGY_ASK.parse_input(&raw).unwrap();
+            let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap();
+            proptest::prop_assert_eq!(parsed.session_id.as_deref(), Some(id.as_str()));
+            proptest::prop_assert_eq!(dirs.session_id.as_deref(), Some(id.as_str()));
+            let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
+                cwd: Some("/w".into()),
+                root: Some("/w".into()),
+                session_id: parsed.session_id.clone(),
+            });
+            let scratch = format!("/tmp/{id}/x.sh");
+            proptest::prop_assert!(crate::pathctx::in_session_scratchpad(&scratch));
+            proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/tmp/other-session/x.sh"));
+            proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/etc/passwd"));
         }
     }
 }

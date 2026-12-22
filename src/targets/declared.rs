@@ -148,7 +148,8 @@ impl HookDirs {
 }
 
 /// Decide the working directory, project root, reported cwd, and log directories once for a hook
-/// invocation. Every hook consumer reads its result; nothing else reads `HookInput`'s raw dirs.
+/// invocation. Every hook consumer reads its result. The exception is the project-file search,
+/// which reads the envelope's root.
 pub fn hook_dirs(format: &dyn HookFormat, input: &HookInput, explicit_root: Option<&str>) -> HookDirs {
     match explicit_root {
         Some(raw_root) => explicit_hook_dirs(format, input, raw_root),
@@ -477,6 +478,7 @@ mod tests {
             std::fs::set_permissions(&unreadable, perms).expect("chmod 755");
         }
 
+        let _home = fold_away_other_home(ws_str);
         let dirs = hook_dirs(fmt, &make(Some(ws_sub_str), Some(other_str)), Some(ws_str));
         let expected_ws = CanonPath::resolve_dir(ws_str).expect("canon ws");
         let expected_sub = CanonPath::resolve_dir(ws_sub_str).expect("canon sub");

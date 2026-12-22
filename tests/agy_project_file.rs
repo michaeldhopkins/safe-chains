@@ -82,8 +82,8 @@ fn envelope(paths: Option<&[&str]>, cwd: &str, arg_cwd: Option<&str>) -> String 
     env.to_string()
 }
 
-fn decide(dir: &Path, home: &Path, payload: &str) -> String {
-    let (stdout, stderr, code) = hooks::run_hook_in(&["--log-everything", "hook", "antigravity"], payload, Some(dir), Some(home));
+fn judged(dir: &Path, home: &Path, args: &[&str], payload: &str) -> String {
+    let (stdout, stderr, code) = hooks::run_hook_in(args, payload, Some(dir), Some(home));
     assert_eq!(code, 0, "stderr: {stderr}\nstdout: {stdout}");
     serde_json::from_str::<serde_json::Value>(stdout.trim())
         .unwrap_or_else(|err| panic!("stdout is not JSON ({err}): {stdout}\nstderr: {stderr}"))
@@ -92,6 +92,42 @@ fn decide(dir: &Path, home: &Path, payload: &str) -> String {
         .unwrap_or("")
         .to_string()
 }
+
+fn decide(dir: &Path, home: &Path, payload: &str) -> String {
+    judged(dir, home, &["--log-everything", "hook", "antigravity"], payload)
+}
+
+fn command_payload(command: &str, cwd: &str, paths: &[&str]) -> serde_json::Value {
+    serde_json::json!({
+        "conversationId": CONVERSATION,
+        "workspacePaths": paths,
+        "hookEventName": "PreToolUse",
+        "cwd": cwd,
+        "toolCall": { "name": "run_command", "args": { "CommandLine": command } }
+    })
+}
+
+fn with_field(command: &str, cwd: &str, paths: &[&str], field: &str, value: Option<&serde_json::Value>) -> String {
+    let mut env = command_payload(command, cwd, paths);
+    match value {
+        Some(value) => env[field] = value.clone(),
+        None => {
+            env.as_object_mut().expect("envelope object").remove(field);
+        }
+    }
+    env.to_string()
+}
+
+fn wrong_types(tempting: &str) -> [serde_json::Value; 4] {
+    [
+        serde_json::json!(1),
+        serde_json::json!({ "value": tempting }),
+        serde_json::json!([1, { "value": tempting }, true]),
+        serde_json::json!(true),
+    ]
+}
+
+const OPTIONAL_FIELDS: [&str; 3] = ["conversationId", "cwd", "workspacePaths"];
 
 fn logged_session(home: &Path) -> Option<String> {
     let path = home.join(".local/state/safe-chains/log.jsonl");
@@ -191,4 +227,86 @@ fn a_missing_relative_or_unreadable_root_finds_no_project_file() {
         perms.set_mode(0o755);
         fs::set_permissions(&locked, perms).unwrap();
     }
+}
+
+#[test]
+fn a_wrong_typed_optional_field_still_judges_the_command() {
+    let world = world();
+    let project = world.project.to_str().unwrap();
+    let paths = [project];
+    for field in OPTIONAL_FIELDS {
+        let tempting = if field == "conversationId" { CONVERSATION } else { project };
+        let absent_ok = decide(&world.project, &world.home, &with_field("ls", project, &paths, field, None));
+        let absent_no = decide(&world.project, &world.home, &with_field("frobnicate --wizz", project, &paths, field, None));
+        assert_eq!(absent_ok, "auto_approve", "omitted {field} did not approve ls");
+        assert_eq!(absent_no, "force_ask", "omitted {field} did not ask on an unknown command");
+        for value in wrong_types(tempting) {
+            let ok = decide(&world.project, &world.home, &with_field("ls", project, &paths, field, Some(&value)));
+            let no = decide(&world.project, &world.home, &with_field("frobnicate --wizz", project, &paths, field, Some(&value)));
+            let denied = judged(
+                &world.project,
+                &world.home,
+                &["hook", "antigravity", "--deny-unapproved"],
+                &with_field("frobnicate --wizz", project, &paths, field, Some(&value)),
+            );
+            assert_eq!(ok, absent_ok, "{field} = {value} changed the approved command");
+            assert_eq!(no, "force_ask", "{field} = {value} did not ask");
+            assert_eq!(no, absent_no, "{field} = {value} differed from an omitted field");
+            assert_eq!(denied, "deny", "{field} = {value} did not deny under --deny-unapproved");
+        }
+    }
+}
+
+#[test]
+fn a_wrong_typed_cwd_is_not_more_trusted_than_a_missing_one() {
+    let world = world();
+    let project = world.project.to_str().unwrap();
+    let paths = [project];
+    let real = decide(&world.project, &world.home, &command_payload("rm -rf sub", project, &paths).to_string());
+    let missing = decide(&world.project, &world.home, &with_field("rm -rf sub", project, &paths, "cwd", None));
+    assert_eq!(real, "auto_approve", "a deletion in the real workspace was not approved");
+    assert_eq!(missing, "force_ask", "a deletion with no cwd was approved");
+    for value in wrong_types(project) {
+        let got = decide(&world.project, &world.home, &with_field("rm -rf sub", project, &paths, "cwd", Some(&value)));
+        assert_eq!(got, missing, "cwd = {value} was more trusted than a missing cwd");
+        assert_ne!(got, real, "cwd = {value} was read as the real workspace");
+    }
+}
+
+#[test]
+fn a_canonical_uuid_approves_its_scratchpad_and_other_ids_grant_nothing() {
+    let world = world();
+    let project = world.project.to_str().unwrap();
+    let paths = [project];
+    let script = |id: &str| format!("bash /tmp/{id}/x.sh");
+    let run = |id: &str, command: &str| {
+        let mut env = command_payload(command, project, &paths);
+        env["conversationId"] = serde_json::json!(id);
+        decide(&world.project, &world.home, &env.to_string())
+    };
+    assert_eq!(run(CONVERSATION, &script(CONVERSATION)), "auto_approve", "code under /tmp/<uuid>/ was not approved");
+    for id in ["abc", "scratchpad", "foo/bar", "notes.txt"] {
+        assert_eq!(run(id, &script(CONVERSATION)), "force_ask", "{id} granted the uuid scratchpad");
+        let own = if id.contains('/') { "bash /tmp/foo/bar/x.sh".to_string() } else { script(id) };
+        assert_eq!(run(id, &own), "force_ask", "{id} granted its own folder");
+    }
+}
+
+#[test]
+fn a_pinned_file_in_a_parent_of_the_workspace_root_is_found_and_later_paths_are_ignored() {
+    let world = world();
+    write_project(&world.project, PROJECT);
+    pin(&world.home, &world.project, PROJECT);
+    let project = world.project.to_str().unwrap();
+    let sub = world.sub.to_str().unwrap();
+    let elsewhere = world.outside.to_str().unwrap();
+
+    let parent = decide(&world.outside, &world.home, &envelope(Some(&[sub]), sub, None));
+    assert_eq!(parent, "auto_approve", "a pinned file in a parent of workspacePaths[0] was not found");
+
+    let kept = decide(&world.outside, &world.home, &envelope(Some(&[sub, elsewhere]), sub, None));
+    assert_eq!(kept, "auto_approve", "workspacePaths[1] changed a file found from the first path");
+
+    let ignored = decide(&world.outside, &world.home, &envelope(Some(&[elsewhere, project]), elsewhere, None));
+    assert_eq!(ignored, "force_ask", "workspacePaths[1] was searched");
 }
