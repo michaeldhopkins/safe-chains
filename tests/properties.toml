@@ -289,6 +289,10 @@ owed = [
   "rubyopt_short_clusters_reject_any_unlisted_switch",
   "perl_and_pytest_wildcards_reject_non_alnum_option_smuggling",
 ]
+"src/envvars/prefix.rs" = [
+  "prefix_assignment_matches_assignment_unless_reading_git_disable",
+  "unset_verdict_refuses_every_protective_variable_and_invalid_name",
+]
 "src/ghc_rts.rs" = ["a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/registry/types/hooks.rs" = ["src/ghc_rts.rs::a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/envvars/config_dir.rs" = [

@@ -34,7 +34,11 @@ pub(crate) use command_search::names_command_search;
 mod config_dir;
 mod exported;
 mod option_string;
+mod prefix;
 pub(crate) use exported::exported_verdict;
+pub(crate) use prefix::{
+    deferred_env, eager_env, is_plain_assignment_name, is_reading_git_invocation, prefix_assignment_verdict, unset_verdict,
+};
 mod rebind;
 use option_string::option_string_verdict;
 mod bus_address;
@@ -44,7 +48,7 @@ mod table;
 pub(crate) use rebind::{loop_var_verdict, rebinding_verdict};
 #[cfg(test)]
 pub(crate) use table::declared_twins;
-use table::{OptionSyntax, PathFlagEntry, PathRole, ProjectPath, Sep, rule_of};
+use table::{OptionSyntax, PathFlagEntry, PathRole, ProjectPath, Sep, Unset, rule_of};
 #[cfg(test)]
 use table::{Rule, TABLE, Table};
 

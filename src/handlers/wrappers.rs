@@ -4,31 +4,43 @@ use crate::verdict::{SafetyLevel, Verdict};
 pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     let mut cleared = false;
     let mut unset = Vec::new();
+    let mut assigned = Verdict::Allowed(SafetyLevel::Inert);
     let mut i = 1;
     while i < tokens.len() && tokens[i].starts_with("-") {
         if tokens[i] == "-i" || tokens[i] == "--ignore-environment" {
             cleared = true;
             i += 1;
         } else if tokens[i] == "-u" || tokens[i] == "--unset" {
-            unset.extend(tokens.get(i + 1).map(|name| name.as_str().to_string()));
+            let Some(name) = tokens.get(i + 1) else {
+                return Verdict::Denied;
+            };
+            unset.push(name.as_str().to_string());
+            assigned = assigned.combine(crate::envvars::unset_verdict(name.as_str()));
             i += 2;
+        } else if let Some(name) = tokens[i].as_str().strip_prefix("--unset=") {
+            unset.push(name.to_string());
+            assigned = assigned.combine(crate::envvars::unset_verdict(name));
+            i += 1;
         } else {
             return Verdict::Denied;
         }
     }
-    // The assignments `env` places in the child's environment are the `VAR=value cmd` prefix in
-    // another syntax, so they are classified identically — skipping them let `env
-    // LD_PRELOAD=/tmp/evil.so ls` through while the prefix spelling denied.
-    let mut assigned = Verdict::Allowed(SafetyLevel::Inert);
+    let mut pairs: Vec<(&str, &str)> = Vec::new();
     let mut config = None;
     let mut expands = false;
     while i < tokens.len() && !tokens[i].starts_with("-") && tokens[i].contains("=") {
         if let Some((name, value)) = tokens[i].as_str().split_once('=') {
             let after = tokens[i + 1..].iter().map(|t| t.as_str());
-            if crate::cst::rebinding::resets_a_value(name, value) || crate::envvars::runs_a_shell_with_a_startup_file(name, value, after) {
+            if crate::cst::rebinding::resets_a_value(name, value)
+                || crate::cst::functions::variable_the_shell_runs(name)
+                || crate::envvars::runs_a_shell_with_a_startup_file(name, value, after)
+            {
                 return Verdict::Denied;
             }
-            assigned = assigned.combine(crate::envvars::assignment_verdict(name, value));
+            if !crate::envvars::is_plain_assignment_name(name) {
+                return Verdict::Denied;
+            }
+            pairs.push((name, value));
             expands |= value.contains(['$', '`']) || value.contains(crate::cst::eval::TAGGED_PREFIX);
             if name == crate::pathctx::RIPGREP_CONFIG_PATH {
                 config = Some(!value.is_empty());
@@ -37,6 +49,9 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
         i += 1;
     }
     if i >= tokens.len() {
+        for (name, value) in pairs {
+            assigned = assigned.combine(crate::envvars::prefix_assignment_verdict(name, value, false));
+        }
         return if cleared && !expands { assigned } else { Verdict::Denied };
     }
     let _config = crate::pathctx::bind_ripgrep_config(config);
@@ -45,7 +60,12 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     }
     let _unset = crate::cst::enter_unset(unset);
     let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
-    assigned.combine(crate::argv_verdict(&inner))
+    let inner_v = crate::argv_verdict(&inner);
+    let reading_git = crate::envvars::is_reading_git_invocation(&tokens[i..], inner_v);
+    for (name, value) in pairs {
+        assigned = assigned.combine(crate::envvars::prefix_assignment_verdict(name, value, reading_git));
+    }
+    assigned.combine(inner_v)
 }
 
 static HYPERFINE_INERT_VALUE_FLAGS: WordSet = WordSet::new(&[
@@ -309,7 +329,7 @@ pub fn command_docs() -> Vec<crate::docs::CommandDoc> {
         CommandDoc::handler(
             "env",
             "https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation",
-            "Strips flags (-i, -u) and KEY=VALUE pairs, then recursively validates the inner command. Bare invocation allowed.",
+            "Strips flags (-i, --ignore-environment, -u, --unset) and KEY=VALUE pairs, then recursively validates the inner command.",
             "wrappers",
         ),
         CommandDoc::handler(

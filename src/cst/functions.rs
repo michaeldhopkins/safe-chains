@@ -290,7 +290,7 @@ pub(super) fn shell_runs_by_itself(name: &str) -> bool {
 
 /// Whether the shell runs what the variable `name` holds: bash's `PROMPT_COMMAND` text, or the
 /// functions a zsh hook array names. A plain variable that only shares a hook's name runs nothing.
-pub(super) fn variable_the_shell_runs(name: &str) -> bool {
+pub(crate) fn variable_the_shell_runs(name: &str) -> bool {
     name == "PROMPT_COMMAND" || name.strip_suffix("_functions").is_some_and(|hook| ZSH_HOOKS.contains(&hook))
 }
 

@@ -113,6 +113,8 @@ pub(super) struct Entry {
     /// `GIT_SSL_NO_VERIFY=1`.
     #[serde(default)]
     empty: Empty,
+    #[serde(default)]
+    unset: Unset,
     /// On `command`: a value that names a path is judged as a file the project runs, and a bare
     /// name is judged as a command.
     #[serde(default)]
@@ -146,6 +148,14 @@ enum Empty {
     Judged,
 }
 
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Unset {
+    #[default]
+    Inert,
+    Refused,
+}
+
 /// Declared (env-name, flag-template, base-command) triples, for the pairing guard. Re-parses the
 /// embedded TOML because the compiled table keeps only what classification needs.
 #[cfg(test)]
@@ -171,6 +181,7 @@ pub(crate) struct Rule {
     pub(super) value_flags: Vec<String>,
     pub(super) syntax: OptionSyntax,
     pub(super) presence: bool,
+    pub(crate) unset: Unset,
     pub(super) project_path: ProjectPath,
     pub(super) usual: Vec<String>,
 }
@@ -200,6 +211,7 @@ pub(super) static TABLE: LazyLock<Compiled> = LazyLock::new(|| {
             value_flags: entry.value_flags,
             syntax: entry.syntax,
             presence: entry.empty == Empty::Judged,
+            unset: entry.unset,
             project_path: entry.project_path,
             usual: entry.usual,
         };

@@ -19,7 +19,7 @@ pub(crate) mod eval;
 mod explain;
 #[cfg(test)]
 mod function_reach_tests;
-mod functions;
+pub(crate) mod functions;
 #[cfg(test)]
 mod funsub_tests;
 #[cfg(test)]

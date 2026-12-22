@@ -96,7 +96,9 @@
 # `NAME_` prefix keeps it (`LD_*` refuses every value); `HOST_LD` and `TARGET_LD` still take the rule.
 #
 # An empty value is inert, since it usually un-sets the behaviour. `empty = "judged"` marks a variable
-# a program acts on merely being set (`GIT_SSL_NO_VERIFY=`), whose empty value is judged like any other.
+# a program acts on merely being set (`GIT_SSL_NO_VERIFY=`, `GIT_CONFIG_GLOBAL=`), whose empty value
+# is judged like any other. `unset = "refused"` marks a variable that turns on or enforces a security
+# check, so unsetting it (`env -u`, `env --unset`, `unset`) is refused as setting it to off is.
 
 # Every entry's `because` is the measured behaviour where one was taken; see
 # docs/design/env-prefix-classification.md for the probes. Entries marked `measured = false` are
@@ -330,9 +332,11 @@ measured = false
 # the `path` array to PATH, so `path+=/tmp/evil` appends a folder in the same way.
 [env.PATH]
 shape = "command-search"
+unset = "refused"
 because = "the shell finds every bare command name in these folders, in order (measured: PATH=<dir> and an empty PATH both ran a planted program named after a safe tool)"
 [env.path]
 shape = "command-search"
+unset = "refused"
 because = "zsh ties the path array to PATH, so assigning or appending to it changes where bare names are found (measured: path+=(.) ran a planted program)"
 
 # ── Terminal multiplexers ────────────────────────────────────────────────────
@@ -357,6 +361,11 @@ measured = false
 # prompt; MISE_CONFIG_FILE, MISE_GLOBAL_CONFIG_FILE, MISE_SYSTEM_CONFIG_FILE, MISE_CONFIG_DIR,
 # MISE_OVERRIDE_CONFIG_FILENAMES and MISE_ENV pick the files; MISE_DATA_DIR picks the plugins that
 # run. A trusted config runs its hooks, tasks and [env] scripts, so the whole prefix is refused.
+[env.MISE_PARANOID]
+shape = "opaque"
+unset = "refused"
+because = "enables mise's paranoid security checks (strict config trust and integrity verification); turning it off or unsetting it weakens them"
+measured = false
 [env."MISE_*"]
 shape = "opaque"
 because = "every mise setting, including which config files load and whether they are trusted (measured: MISE_TRUSTED_CONFIG_PATHS made mise env run an untrusted config's _.source script)"
@@ -795,10 +804,16 @@ because = "pandoc's user data directory is $XDG_DATA_HOME/pandoc when --data-dir
 measured = false
 [env.GIT_CONFIG_GLOBAL]
 shape = "config-file"
-because = "git config can define aliases and core.pager, so a caller-controlled config file is code execution"
+empty = "judged"
+because = "git config can define aliases and core.pager, so a caller-controlled config file is code execution; an empty value or /dev/null skips global config (switching off hooks, signing or fsck)"
 [env.GIT_CONFIG_SYSTEM]
 shape = "config-file"
-because = "as GIT_CONFIG_GLOBAL"
+empty = "judged"
+because = "as GIT_CONFIG_GLOBAL, for the system-wide config file"
+[env.GIT_CONFIG_NOSYSTEM]
+shape = "opaque"
+because = "skips reading the system-wide /etc/gitconfig when set to a truthy boolean, which can switch off hooks, signing or fsck checks"
+measured = false
 [env.ANSIBLE_CONFIG]
 shape = "config-file"
 because = "ansible.cfg can name a vault password file, which ansible runs when it is executable, and plugin and module folders it loads code from"
@@ -981,6 +996,7 @@ measured = false
 [env.npm_config_strict_ssl]
 shape = "allowed-values"
 allowed = ["true", "TRUE", "1"]
+unset = "refused"
 because = "false/0 turns off certificate checks on every npm/pnpm registry fetch; true/1 and empty keep strict SSL on"
 measured = false
 [env.npm_config_cafile]
@@ -1079,6 +1095,7 @@ shape = "data-path"
 because = "additional object directories to read"
 [env.GIT_ALLOW_PROTOCOL]
 shape = "opaque"
+unset = "refused"
 because = "the transports git may use; listing ext lets a remote URL name a command git runs"
 measured = false
 [env."GIT_TRACE*"]
@@ -1699,10 +1716,12 @@ because = "http.proxy-cainfo: the CA bundle cargo trusts for the proxy's own TLS
 measured = false
 [env.CARGO_HTTP_SSL_VERSION]
 shape = "opaque"
+unset = "refused"
 because = "http.ssl-version: the TLS versions cargo accepts, so an old one lets a proxy downgrade and alter downloads"
 measured = false
 [env.CARGO_HTTP_SSL_VERSION_MIN]
 shape = "opaque"
+unset = "refused"
 because = "http.ssl-version.min, the lowest TLS version cargo accepts"
 measured = false
 [env.CARGO_HTTP_SSL_VERSION_MAX]
@@ -1712,6 +1731,7 @@ measured = false
 [env.CARGO_HTTP_CHECK_REVOKE]
 shape = "allowed-values"
 allowed = ["true"]
+unset = "refused"
 because = "http.check-revoke: false makes cargo accept a revoked certificate; true and empty keep revocation checks on"
 measured = false
 # git reads these for every https transport, including the git cargo runs under
@@ -1732,10 +1752,12 @@ because = "as GIT_SSL_CAINFO, a colon-separated list of directories of CA certif
 measured = false
 [env.GIT_SSL_VERSION]
 shape = "opaque"
+unset = "refused"
 because = "the TLS version git asks curl for, so an old one allows a downgrade"
 measured = false
 [env.GIT_SSL_CIPHER_LIST]
 shape = "opaque"
+unset = "refused"
 because = "the ciphers git lets curl use, so a weak list allows a downgrade"
 measured = false
 [env."CARGO_CREDENTIAL_ALIAS_*"]
@@ -2224,6 +2246,7 @@ because = "kubectl reads aliases and per-command default flags from this file (t
 measured = false
 [env.KUBECTL_KUBERC]
 shape = "opaque"
+unset = "refused"
 because = "switches kubectl's reading of a kuberc file on or off"
 measured = false
 [env.KUBECACHEDIR]

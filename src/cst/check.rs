@@ -481,11 +481,9 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     // invocation is a write even when the command word is inert. Propagating only `Denied` here
     // meant `RUSTFLAGS='-Cincremental=./x' echo hi` passed at `paranoid`, while the same write
     // spelled `touch ./x` did not.
-    let env_name_v = cmd
-        .env
-        .iter()
-        .map(|(name, value)| crate::envvars::statement_assignment_verdict(name, &value.eval(), cmd.words.is_empty()))
-        .fold(crate::envvars::rebinding_verdict(&cmd.words).combine(super::arith::command_verdict(cmd)), Verdict::combine);
+    let env_name_v = crate::envvars::eager_env(&cmd.env, cmd.words.is_empty())
+        .combine(crate::envvars::rebinding_verdict(&cmd.words))
+        .combine(super::arith::command_verdict(cmd));
     let sub_v = env_sub_v.combine(word_sub_v).combine(env_name_v).combine(super::search_quote::verdict(cmd));
 
     if let Verdict::Denied = sub_v {
@@ -500,21 +498,22 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     }
 
     let name = cmd.words[0].eval();
+    let deferred = crate::envvars::deferred_env(&cmd.env, None, Verdict::Denied);
 
     // A function shadows everything it names, builtins like `eval` included, so it resolves first.
     if let Some(call) = super::functions::call_verdict(cmd, &name) {
-        return sub_v.combine(call).combine(redir_v);
+        return sub_v.combine(deferred).combine(call).combine(redir_v);
     }
 
     if name == "eval" {
-        return eval_verdict(cmd).combine(sub_v).combine(redir_v);
+        return eval_verdict(cmd).combine(sub_v).combine(deferred).combine(redir_v);
     }
 
     // Brace-expand each word (`cat {/etc/shadow,x}` → two operands) so every alternative bash
     // would run is classified — a braced word must not hide a system path from the gate.
     let words: Vec<Vec<Token>> = cmd.words.iter().map(|w| w.expand().into_iter().map(Token::from_raw).collect()).collect();
     if words.iter().all(Vec::is_empty) {
-        return Verdict::Allowed(SafetyLevel::Inert);
+        return deferred;
     }
     if super::opaque::smuggles_a_flag(cmd) {
         return Verdict::Denied;
@@ -522,7 +521,8 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 
     let cmd_v =
         super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), super::leaf::verdict)));
-    sub_v.combine(cmd_v).combine(redir_v)
+    let env_v = crate::envvars::deferred_env(&cmd.env, Some(&words), cmd_v);
+    sub_v.combine(env_v).combine(cmd_v).combine(redir_v)
 }
 
 fn eval_verdict(cmd: &SimpleCmd) -> Verdict {
