@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct CopilotTarget;
@@ -131,7 +131,7 @@ impl HookFormat for CopilotHookFormat {
         let inner = parse_tool_args(envelope.tool_args)?;
         Ok(HookInput::new(
             inner.command,
-            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("COPILOT_PROJECT_DIR") },
+            super::envelope_dirs(super::env_root("COPILOT_PROJECT_DIR"), envelope.cwd, super::CwdSource::Model, None),
             None,
             None,
         ))

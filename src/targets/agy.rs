@@ -44,7 +44,7 @@ pub use envelope::{
     EnvelopeField, EnvelopeJudgment, FieldChecks, ReadyEnvelope, UNREADABLE_REASON, judge_envelope, judge_envelope_checking,
 };
 
-use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
+use super::{GatedPolicy, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
 use crate::verdict::Verdict;
 
 pub struct AntigravityTarget;
@@ -118,7 +118,7 @@ struct AntigravityHookFormat {
 
 pub fn input_from(ready: envelope::ReadyEnvelope) -> HookInput {
     let session = canonical_session(ready.conversation_id);
-    let dirs = env_dirs(ready.cwd, ready.workspace_paths, ready.arg_cwd.as_deref());
+    let dirs = super::envelope_dirs(ready.workspace_paths.into_iter().next(), ready.cwd, super::CwdSource::Model, ready.arg_cwd.as_deref());
     HookInput::new(ready.command, dirs, session, None)
 }
 
@@ -144,26 +144,6 @@ fn canonical_uuid(id: &str) -> bool {
         .all(|(index, byte)| matches!(index, 8 | 13 | 18 | 23) || byte.is_ascii_hexdigit())
 }
 
-fn env_dirs(cwd: Option<String>, workspace_paths: Vec<String>, arg_cwd: Option<&str>) -> HookEnvelopeDirs {
-    let root = workspace_paths.into_iter().next();
-    let top_level = cwd.filter(|folder| !folder.is_empty());
-    let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
-    let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, arg_cwd);
-    // A relative or empty name is a folder the model chose and this hook cannot place. It may be
-    // outside the project, so the project does not stay the root.
-    cwd_declared |= arg_cwd.is_some_and(|dir| !dir.starts_with('/'));
-    // The envelope's top-level cwd is the model's. When a root is named and that cwd is another
-    // folder, it is declared, as Codex does with `is_the_root`. A cwd that is the root is not,
-    // and an absent cwd stays absent. A directory inside a usable root still keeps that root.
-    if let (Some(root), Some(folder)) = (root.as_deref(), top_level.as_deref())
-        && folder.starts_with('/')
-        && !super::codex::is_the_root(root, folder)
-    {
-        cwd_declared = true;
-    }
-    HookEnvelopeDirs { cwd, cwd_declared, root }
-}
-
 impl HookFormat for AntigravityHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         match judge_envelope(stdin) {
@@ -179,7 +159,8 @@ impl HookFormat for AntigravityHookFormat {
             return Err(ParseError::unparseable(UNREADABLE_REASON));
         };
         let session = canonical_session(dirs.conversation_id);
-        let parsed = env_dirs(dirs.cwd, dirs.workspace_paths, dirs.arg_cwd.as_deref());
+        let parsed =
+            super::envelope_dirs(dirs.workspace_paths.into_iter().next(), dirs.cwd, super::CwdSource::Model, dirs.arg_cwd.as_deref());
         Ok(HookInput::new(String::new(), parsed, session, None))
     }
 

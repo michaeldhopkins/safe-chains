@@ -32,6 +32,7 @@ owed = [
 "src/registry/passthrough_gate.rs" = ["src/registry/tests.rs::a_passthrough_beside_any_non_policy_modifier_is_never_accepted"]
 "src/targets/declared.rs" = [
   "a_named_directory_is_used_only_when_absolute_and_otherwise_unknown",
+  "envelope_dirs_separates_model_and_harness_folders",
   "explicit_root_rejects_any_non_directory_or_out_of_root_cwd_to_unknown",
 ]
 "src/targets/install.rs" = ["append_hook_entry_preserves_existing_hooks_and_rejects_wrong_types"]

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct CursorTarget;
@@ -91,16 +91,8 @@ impl HookFormat for CursorHookFormat {
             Some(_) => return Err(ParseError::unparseable("invalid type for `command`, expected a string")),
             None => return Err(ParseError::unparseable("missing field `command`")),
         };
-        Ok(HookInput::new(
-            command,
-            HookEnvelopeDirs {
-                cwd: envelope.cwd,
-                cwd_declared: false,
-                root: (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0)),
-            },
-            None,
-            None,
-        ))
+        let root = (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0));
+        Ok(HookInput::new(command, super::envelope_dirs(root, envelope.cwd, super::CwdSource::Model, None), None, None))
     }
 
     fn decision_pointer(&self) -> &'static str {

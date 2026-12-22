@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
 
 pub struct CodexTarget;
@@ -173,18 +173,16 @@ impl CodexHookFormat {
         // `workspace_roots`, `workspace_cwd`, `parent_tool_use_id` and `review_only` are ignored:
         // the root stays this process's folder, and a recorded review gets the same decision.
         let remote = envelope.tool_target_is_remote == Some(true);
-        let (cwd, cwd_declared) = if remote {
-            (Some(super::UNKNOWN_WORKDIR.to_string()), false)
+        let (reported, declared) = if remote {
+            (None, None)
+        } else if root.is_some() {
+            (envelope.cwd.clone(), None)
         } else {
-            let cwd_declared = envelope
-                .cwd
-                .as_deref()
-                .is_some_and(|folder| folder.starts_with('/') && !root.as_deref().is_some_and(|r| is_the_root(r, folder)));
-            (envelope.cwd, cwd_declared)
+            (None, envelope.cwd.as_deref())
         };
         Ok(HookInput::new(
             tool_input.command,
-            HookEnvelopeDirs { cwd, cwd_declared, root },
+            super::envelope_dirs(root, reported, super::CwdSource::Model, declared),
             // No scratchpad layout researched for this harness yet (see docs/design/agent-scratchpad.md).
             None,
             None,
@@ -300,12 +298,8 @@ impl CodexPermissionRequestFormat {
         // command's folder stays unknown, so writes are judged at the folder level. Any other
         // folder is model-declared: `declared_cwd` marks it so, and one outside the root drops the
         // root to the unknown folder instead of adopting it.
-        let (cwd, cwd_declared) = if is_the_root(&root, &envelope_cwd) {
-            (Some(super::UNKNOWN_WORKDIR.to_string()), false)
-        } else {
-            super::declared_cwd(Some(super::UNKNOWN_WORKDIR.to_string()), Some(&envelope_cwd))
-        };
-        Ok(HookInput::new(tool_input.command, HookEnvelopeDirs { cwd, cwd_declared, root: Some(root) }, None, None))
+        let declared = (!is_the_root(&root, &envelope_cwd)).then_some(envelope_cwd.as_str());
+        Ok(HookInput::new(tool_input.command, super::envelope_dirs(Some(root), None, super::CwdSource::Model, declared), None, None))
     }
 }
 

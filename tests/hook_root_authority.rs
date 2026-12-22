@@ -72,9 +72,19 @@ const ENVELOPE_CASES: &[EnvelopeCase] = &[
         template: r#"{"tool_name":"run_shell_command","tool_input":{"command":"{CMD}"},"cwd":"{HOSTILE}"}"#,
     },
     EnvelopeCase {
+        label: "gemini-arg",
+        target: "gemini",
+        template: r#"{"tool_name":"run_shell_command","tool_input":{"command":"{CMD}","dir_path":"{HOSTILE}"},"cwd":"{WS}"}"#,
+    },
+    EnvelopeCase {
         label: "grok",
         target: "grok",
         template: r#"{"toolName":"run_terminal_command","toolInput":{"command":"{CMD}"},"cwd":"{HOSTILE}","workspaceRoot":"{HOSTILE}"}"#,
+    },
+    EnvelopeCase {
+        label: "grok-arg",
+        target: "grok",
+        template: r#"{"toolName":"run_terminal_command","toolInput":{"command":"{CMD}","cwd":"{HOSTILE}"},"cwd":"{WS}","workspaceRoot":"{WS}"}"#,
     },
     EnvelopeCase {
         label: "copilot",
@@ -82,6 +92,11 @@ const ENVELOPE_CASES: &[EnvelopeCase] = &[
         template: r#"{"toolName":"bash","toolArgs":"{\"command\":\"{CMD}\"}","cwd":"{HOSTILE}"}"#,
     },
     EnvelopeCase { label: "qwen", target: "qwen", template: r#"{"tool_name":"Bash","tool_input":{"command":"{CMD}"},"cwd":"{HOSTILE}"}"# },
+    EnvelopeCase {
+        label: "qwen-arg",
+        target: "qwen",
+        template: r#"{"tool_name":"run_shell_command","tool_input":{"command":"{CMD}","directory":"{HOSTILE}"},"cwd":"{WS}"}"#,
+    },
     EnvelopeCase {
         label: "droid",
         target: "droid",
@@ -350,4 +365,41 @@ fn no_source_outside_declared_reads_raw_hook_dirs_or_old_evaluation_dirs() {
     }
 
     assert!(violations.is_empty(), "directory-decision bypasses:\n  {}", violations.join("\n  "));
+}
+
+#[test]
+fn every_hook_target_builds_dirs_through_shared_declared_helper() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    collect_rs_files(&root.join("src/targets"), &mut files);
+    files.sort();
+
+    let mut violations = Vec::new();
+    for file in files {
+        let rel = file.strip_prefix(root).expect("under crate").to_string_lossy().replace('\\', "/");
+        if matches!(rel.as_str(), "src/targets/declared.rs" | "src/targets/mod.rs") || rel.ends_with("/tests.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).expect("read target");
+        let joined = text
+            .lines()
+            .take_while(|line| !line.starts_with("#[cfg(test)]"))
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        if joined.contains("HookEnvelopeDirs {") || joined.contains("HookEnvelopeDirs{") {
+            violations.push(format!("{rel}: constructs HookEnvelopeDirs directly"));
+        }
+        if joined.contains("HookInput::for_command") {
+            violations.push(format!("{rel}: calls HookInput::for_command without declared::envelope_dirs"));
+        }
+        if joined.contains("HookInput::new") && !joined.contains("envelope_dirs(") {
+            violations.push(format!("{rel}: calls HookInput::new without declared::envelope_dirs"));
+        }
+        if joined.matches("HookInput::new").count() > joined.matches("envelope_dirs(").count() {
+            violations.push(format!("{rel}: has a HookInput::new call without declared::envelope_dirs"));
+        }
+    }
+
+    assert!(violations.is_empty(), "hook target directory bypasses:\n  {}", violations.join("\n  "));
 }

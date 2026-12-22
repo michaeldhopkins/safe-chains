@@ -6,8 +6,9 @@ pub mod agy;
 mod declared;
 mod install;
 mod parse_error;
-use declared::HookEnvelopeDirs;
+#[cfg(test)]
 pub(crate) use declared::declared_cwd;
+use declared::{CwdSource, envelope_dirs};
 pub use install::InstallOutcome;
 pub(crate) use install::{append_hook_entry, json_kind};
 pub use parse_error::{ParseError, ParseFault};

@@ -44,9 +44,15 @@ impl CanonPath {
 }
 
 pub(super) struct HookEnvelopeDirs {
-    pub(super) cwd: Option<String>,
-    pub(super) cwd_declared: bool,
-    pub(super) root: Option<String>,
+    cwd: Option<String>,
+    cwd_declared: bool,
+    root: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CwdSource {
+    Harness,
+    Model,
 }
 
 pub struct HookInput {
@@ -346,8 +352,37 @@ pub(crate) fn declared_cwd(reported: Option<String>, declared: Option<&str>) -> 
     match declared {
         None => (reported, false),
         Some(dir) if dir.starts_with('/') => (Some(dir.to_string()), reported.as_deref() != Some(dir)),
-        Some(_) => (Some(UNKNOWN_WORKDIR.to_string()), false),
+        Some(_) => (Some(UNKNOWN_WORKDIR.to_string()), true),
     }
+}
+
+pub(super) fn envelope_dirs(
+    root: Option<String>,
+    reported: Option<String>,
+    reported_source: CwdSource,
+    declared: Option<&str>,
+) -> HookEnvelopeDirs {
+    let top_level = reported.filter(|folder| !folder.is_empty());
+    let reported_cwd = top_level.clone().or_else(|| Some(UNKNOWN_WORKDIR.to_string()));
+    let (cwd, mut cwd_declared) = declared_cwd(reported_cwd, declared);
+    if let Some(dir) = declared {
+        if let Some(root_dir) = root.as_deref()
+            && dir.starts_with('/')
+            && !super::codex::is_the_root(root_dir, dir)
+        {
+            cwd_declared = true;
+        }
+        return HookEnvelopeDirs { cwd, cwd_declared, root };
+    }
+    if reported_source == CwdSource::Model
+        && let (Some(root_dir), Some(folder)) = (root.as_deref(), top_level.as_deref())
+        && folder.starts_with('/')
+        && folder != UNKNOWN_WORKDIR
+        && !super::codex::is_the_root(root_dir, folder)
+    {
+        cwd_declared = true;
+    }
+    HookEnvelopeDirs { cwd, cwd_declared, root }
 }
 
 /// The project while a command runs in `cwd`. A directory the model named that is not inside the
@@ -387,8 +422,39 @@ mod tests {
             let absolute = dir.starts_with('/');
             let expected = if absolute { dir.clone() } else { UNKNOWN_WORKDIR.to_string() };
             proptest::prop_assert_eq!(got, Some(expected));
-            proptest::prop_assert_eq!(declared_it, absolute && dir != reported);
+            proptest::prop_assert_eq!(declared_it, !absolute || dir != reported);
             proptest::prop_assert_eq!(declared_cwd(Some(reported.clone()), None), (Some(reported), false));
+        }
+
+        #[test]
+        fn envelope_dirs_separates_model_and_harness_folders(
+            top in proptest::option::of(".{0,20}"),
+            arg in proptest::option::of(".{0,20}"),
+            from_model in proptest::bool::ANY,
+        ) {
+            let source = if from_model { CwdSource::Model } else { CwdSource::Harness };
+            let dirs = envelope_dirs(Some("/w".to_string()), top.clone(), source, arg.as_deref());
+            proptest::prop_assert_eq!(dirs.root.as_deref(), Some("/w"));
+            let top_clean = top.as_deref().filter(|folder| !folder.is_empty());
+            match arg.as_deref() {
+                Some(dir) if dir.starts_with('/') => {
+                    proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(dir));
+                    let expected_declared = top_clean.unwrap_or(UNKNOWN_WORKDIR) != dir || !super::super::codex::is_the_root("/w", dir);
+                    proptest::prop_assert_eq!(dirs.cwd_declared, expected_declared);
+                }
+                Some(_) => {
+                    proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(UNKNOWN_WORKDIR));
+                    proptest::prop_assert!(dirs.cwd_declared);
+                }
+                None => {
+                    proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(top_clean.unwrap_or(UNKNOWN_WORKDIR)));
+                    let expected_declared = from_model
+                        && top_clean.is_some_and(|folder| {
+                            folder.starts_with('/') && folder != UNKNOWN_WORKDIR && !super::super::codex::is_the_root("/w", folder)
+                        });
+                    proptest::prop_assert_eq!(dirs.cwd_declared, expected_declared);
+                }
+            }
         }
 
         #[test]

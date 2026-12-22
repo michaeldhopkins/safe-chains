@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
 
 pub struct GrokTarget;
@@ -149,14 +149,13 @@ impl HookFormat for GrokHookFormat {
             .ok_or_else(|| ParseError::unplaceable("the event cwd is not an absolute directory that exists"))?
             .as_str()
             .to_string();
-        let reported = Some(reported);
-        let (cwd, cwd_declared) = match tool_input.cwd.as_deref() {
-            None => (reported, false),
+        let plain_tool_cwd = match tool_input.cwd.as_deref() {
+            None => None,
             Some(named) => {
                 let plain = super::CanonPath::resolve_plain_dir(named).ok_or_else(|| {
                     ParseError::unplaceable("toolInput.cwd is not a plain absolute directory that exists (no `.`, `..` or link in it)")
                 })?;
-                super::declared_cwd(reported, Some(plain.as_str()))
+                Some(plain.as_str().to_string())
             }
         };
         let root = envelope
@@ -171,7 +170,7 @@ impl HookFormat for GrokHookFormat {
             });
         Ok(HookInput::new(
             tool_input.command,
-            HookEnvelopeDirs { cwd, cwd_declared, root },
+            super::envelope_dirs(root, Some(reported), super::CwdSource::Model, plain_tool_cwd.as_deref()),
             None,
             envelope.permission_mode.as_ref().and_then(Value::as_str).map(str::to_string),
         ))
@@ -397,7 +396,7 @@ mod tests {
         let parsed = GrokHookFormat.parse_input(GROK_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "npm test");
         assert_eq!(parsed.raw_cwd(), Some("/usr"));
-        assert!(!parsed.raw_cwd_declared());
+        assert!(parsed.raw_cwd_declared());
         assert_eq!(parsed.raw_root(), Some("/Users/you/project"));
         assert_eq!(parsed.permission_mode.as_deref(), Some("default"));
     }

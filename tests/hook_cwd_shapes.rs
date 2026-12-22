@@ -87,7 +87,7 @@ const RECORDED: &[(&str, &str, RowAnswers)] = &[
     ("claude", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Silent, Answer::Silent, Answer::Silent]),
     ("claude", "rm -rf /etc", [Answer::Context, Answer::Deny, Answer::Deny, Answer::Context, Answer::Context, Answer::Context]),
     ("codex:pre_tool_use", "ls", [Answer::Silent, Answer::Deny, Answer::Deny, Answer::Silent, Answer::Silent, Answer::Silent]),
-    ("codex:pre_tool_use", "rm -rf sub", [Answer::Silent, Answer::Deny, Answer::Deny, Answer::Silent, Answer::Silent, Answer::Deny]),
+    ("codex:pre_tool_use", "rm -rf sub", [Answer::Silent, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
     ("codex:pre_tool_use", "rm -rf /etc", [Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
     ("codex:permission_request", "ls", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Silent]),
     ("codex:permission_request", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Silent]),

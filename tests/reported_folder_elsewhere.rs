@@ -275,3 +275,191 @@ fn the_hook_process_folder_is_the_codex_root_and_the_reported_folder_never_is() 
         "PreToolUse: a relative delete in a folder the model named was judged against that folder as the root"
     );
 }
+
+#[derive(Clone, Copy)]
+enum MatrixKind {
+    /// Top-level `cwd` is model-written (or unknown-origin, which counts as the model); `root` from envelope/env.
+    ModelTopLevel,
+    /// `tool_input` has a model-written folder field while top-level `cwd` is harness-written.
+    ModelArg(&'static str),
+    /// Grok `toolInput.cwd` overrides `cwd` while top-level `cwd` itself is also model/unknown-origin.
+    GrokArg,
+    /// Top-level `cwd` is harness-written and no tool-argument folder field exists.
+    HarnessTopLevel,
+}
+
+struct MatrixTarget {
+    name: &'static str,
+    harness: &'static str,
+    env_var: Option<&'static str>,
+    kind: MatrixKind,
+}
+
+const MATRIX_TARGETS: &[MatrixTarget] = &[
+    MatrixTarget { name: "cursor", harness: "cursor", env_var: None, kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "grok_cwd", harness: "grok", env_var: Some("GROK_WORKSPACE_ROOT"), kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "grok_arg", harness: "grok", env_var: Some("GROK_WORKSPACE_ROOT"), kind: MatrixKind::GrokArg },
+    MatrixTarget { name: "droid", harness: "droid", env_var: Some("FACTORY_PROJECT_DIR"), kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "gemini_arg", harness: "gemini", env_var: Some("GEMINI_PROJECT_DIR"), kind: MatrixKind::ModelArg("dir_path") },
+    MatrixTarget { name: "qwen_arg", harness: "qwen", env_var: Some("QWEN_PROJECT_DIR"), kind: MatrixKind::ModelArg("directory") },
+    MatrixTarget { name: "claude", harness: "claude", env_var: Some("CLAUDE_PROJECT_DIR"), kind: MatrixKind::HarnessTopLevel },
+    MatrixTarget { name: "gemini_cwd", harness: "gemini", env_var: Some("GEMINI_PROJECT_DIR"), kind: MatrixKind::HarnessTopLevel },
+    MatrixTarget { name: "qwen_cwd", harness: "qwen", env_var: Some("QWEN_PROJECT_DIR"), kind: MatrixKind::HarnessTopLevel },
+];
+
+fn matrix_payload(target: &MatrixTarget, command: &str, root: &Path, folder_b: &str) -> serde_json::Value {
+    match target.harness {
+        "cursor" => serde_json::json!({
+            "hook_event_name": "beforeShellExecution",
+            "command": command,
+            "cwd": folder_b,
+            "workspace_roots": [root],
+        }),
+        "grok" => match target.kind {
+            MatrixKind::GrokArg => serde_json::json!({
+                "toolName": "run_terminal_command",
+                "toolInput": { "command": command, "cwd": folder_b },
+                "cwd": root,
+                "workspaceRoot": root,
+            }),
+            _ => serde_json::json!({
+                "toolName": "run_terminal_command",
+                "toolInput": { "command": command },
+                "cwd": folder_b,
+                "workspaceRoot": root,
+            }),
+        },
+        "droid" => serde_json::json!({
+            "tool_name": "Execute",
+            "tool_input": { "command": command },
+            "cwd": folder_b,
+        }),
+        "gemini" | "qwen" => match target.kind {
+            MatrixKind::ModelArg(field) => serde_json::json!({
+                "tool_name": "run_shell_command",
+                "tool_input": { "command": command, field: folder_b },
+                "cwd": root,
+            }),
+            _ => serde_json::json!({
+                "tool_name": "run_shell_command",
+                "tool_input": { "command": command },
+                "cwd": folder_b,
+            }),
+        },
+        "claude" => serde_json::json!({
+            "tool_name": "Bash",
+            "tool_input": { "command": command },
+            "cwd": folder_b,
+        }),
+        other => unreachable!("unknown target {other}"),
+    }
+}
+
+fn matrix_cases(home: &Path, app: &Path, other: &Path, sub: &Path, temp: &Path) -> [(&'static str, String); 8] {
+    [
+        ("sibling", other.to_string_lossy().into_owned()),
+        ("home", home.to_string_lossy().into_owned()),
+        ("root", "/".to_string()),
+        ("temp", temp.to_string_lossy().into_owned()),
+        ("rel_leave", "../other".to_string()),
+        ("rel_stay", "sub".to_string()),
+        ("link_out", app.join("link_out").to_string_lossy().into_owned()),
+        ("cd_sub", sub.to_string_lossy().into_owned()),
+    ]
+}
+
+fn collect_matrix_failures(home: &Path, app: &Path, other: &Path, sub: &Path, temp: &Path, in_temp_home: bool) -> Vec<String> {
+    let cases = matrix_cases(home, app, other, sub, temp);
+    let commands = ["rm -rf sub", "bash x.sh", "cargo build", "touch x"];
+    let mut failures = Vec::new();
+    for target in MATRIX_TARGETS {
+        let env: Vec<(&str, &Path)> = target.env_var.map_or_else(Vec::new, |k| vec![(k, app)]);
+        for (case_name, folder_b) in &cases {
+            if in_temp_home && matches!((*case_name, target.kind), ("sibling" | "link_out", MatrixKind::HarnessTopLevel)) {
+                continue;
+            }
+            for cmd in commands {
+                let payload = matrix_payload(target, cmd, app, folder_b);
+                let approved = decide_with(target.harness, home, app, &payload, &env);
+                let expected = match (*case_name, target.kind) {
+                    ("cd_sub", _) => true,
+                    ("sibling" | "link_out", MatrixKind::HarnessTopLevel) => matches!(cmd, "bash x.sh" | "cargo build" | "touch x"),
+                    _ => false,
+                };
+                if approved != expected {
+                    failures.push(format!("{} / {} / `{}`: got {}, expected {}", target.name, case_name, cmd, approved, expected));
+                }
+            }
+        }
+    }
+    for (case_name, folder_b) in &cases {
+        let folder_path = Path::new(folder_b);
+        for cmd in commands {
+            let allow_perm = codex_in(home, app, cmd, folder_path);
+            let veto_pre = codex_vetoes(home, app, cmd, folder_path);
+            let expect_ok = *case_name == "cd_sub";
+            if allow_perm != expect_ok {
+                failures.push(format!("codex_perm / {} / `{}`: got {}, expected {}", case_name, cmd, allow_perm, expect_ok));
+            }
+            if veto_pre == expect_ok {
+                failures.push(format!("codex_pre / {} / `{}`: vetoed={}, expected {}", case_name, cmd, veto_pre, !expect_ok));
+            }
+        }
+    }
+    for (harness, field, var) in [("gemini", "dir_path", "GEMINI_PROJECT_DIR"), ("qwen", "directory", "QWEN_PROJECT_DIR")] {
+        for cmd in commands {
+            let payload = serde_json::json!({
+                "tool_name": "run_shell_command",
+                "tool_input": { "command": cmd, field: &other },
+                "cwd": &other,
+            });
+            if decide_with(harness, home, app, &payload, &[(var, app)]) {
+                failures.push(format!("{harness} matching cwd+arg at sibling approved `{cmd}`"));
+            }
+        }
+    }
+    failures
+}
+
+/// Model-reported folders (and unknown-origin folders, which count as the model) must drop root `A`
+/// whenever `B` leaves `A` or cannot be placed, while keeping approvals when `B` is inside `A` (`cd sub`).
+/// Harness-reported folders keep `A` after `cd sub` inside the project.
+#[test]
+fn model_written_or_unknown_folders_never_borrow_root_outside_the_project() {
+    let Some((_base, home, _proj)) = fixture() else {
+        outside_dir::uncovered();
+        return;
+    };
+    let app = home.join("projects/app");
+    let other = home.join("projects/other");
+    let sub = app.join("sub");
+    std::fs::create_dir_all(app.join(".git")).expect("app git");
+    std::fs::create_dir_all(&sub).expect("app sub");
+    std::fs::create_dir_all(other.join(".git")).expect("other git");
+    std::fs::create_dir_all(other.join("sub")).expect("other sub");
+    std::os::unix::fs::symlink(&other, app.join("link_out")).expect("symlink out");
+    let temp = tempfile::tempdir().expect("tempdir");
+
+    let failures = collect_matrix_failures(&home, &app, &other, &sub, temp.path(), false);
+    assert!(failures.is_empty(), "matrix verdict mismatches:\n  {}", failures.join("\n  "));
+}
+
+/// Even without `SAFE_CHAINS_TEST_OUTSIDE_DIR`, relative model arguments and `grok`'s `toolInput.cwd`
+/// must never borrow root `A` for writes/builds/execs, while `cd sub` inside `A` keeps approvals.
+#[test]
+fn relative_and_model_arg_folders_fail_closed_and_cd_sub_stays_approved() {
+    let base = tempfile::tempdir().expect("tempdir");
+    let home = base.path().canonicalize().expect("canon").join("home");
+    let app = home.join("projects/app");
+    let other = home.join("projects/other");
+    let sub = app.join("sub");
+    std::fs::create_dir_all(app.join(".git")).expect("app git");
+    std::fs::create_dir_all(&sub).expect("app sub");
+    std::fs::create_dir_all(other.join(".git")).expect("other git");
+    std::fs::create_dir_all(other.join("sub")).expect("other sub");
+    std::os::unix::fs::symlink(&other, app.join("link_out")).expect("symlink out");
+    let temp = tempfile::tempdir().expect("tempdir");
+
+    let failures = collect_matrix_failures(&home, &app, &other, &sub, temp.path(), true);
+    assert!(failures.is_empty(), "unconditional matrix mismatches:\n  {}", failures.join("\n  "));
+}

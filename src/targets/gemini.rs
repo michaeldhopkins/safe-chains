@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct GeminiTarget;
@@ -98,10 +98,14 @@ impl HookFormat for GeminiHookFormat {
             return Err(ParseError::unparseable("missing field `tool_input`"));
         };
         let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
-        let (cwd, cwd_declared) = super::declared_cwd(envelope.cwd, tool_input.dir_path.as_deref());
         Ok(HookInput::new(
             tool_input.command,
-            HookEnvelopeDirs { cwd, cwd_declared, root: super::env_root("GEMINI_PROJECT_DIR") },
+            super::envelope_dirs(
+                super::env_root("GEMINI_PROJECT_DIR"),
+                envelope.cwd,
+                super::CwdSource::Harness,
+                tool_input.dir_path.as_deref(),
+            ),
             None,
             None,
         ))

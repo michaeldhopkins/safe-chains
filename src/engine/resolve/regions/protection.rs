@@ -175,13 +175,16 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> WorkspaceRoot {
         return WorkspaceRoot::LinkClimbed;
     }
     let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
-    let phys_home = home.as_deref().map(crate::pathctx::physical_directory);
+    let lex_home = home.as_deref().map(|h| crate::pathctx::system_spelling(h.to_string()));
+    let lex_spelled = crate::pathctx::system_spelling(lex);
+    let phys_spelled = crate::pathctx::system_spelling(phys);
+    let phys_home = home.as_deref().map(|h| crate::pathctx::system_spelling(crate::pathctx::physical_directory(h)));
     let clean = |p: &str, h: Option<&str>| {
         !holds_a_home(&comparable(p), h)
             && !protection_or_ancestor_covers(p)
             && (explicit || (!has_disallowed_dot_component(p, h) && in_known_workspace(p, h)))
     };
-    if clean(&lex, home.as_deref()) && clean(&phys, phys_home.as_deref().or(home.as_deref())) {
+    if clean(&lex_spelled, lex_home.as_deref()) && clean(&phys_spelled, phys_home.as_deref().or(lex_home.as_deref())) {
         WorkspaceRoot::Accepted
     } else {
         WorkspaceRoot::Rejected

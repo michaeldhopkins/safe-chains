@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
+use super::{HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target, allow_reason};
 use crate::verdict::Verdict;
 
 pub struct DroidTarget;
@@ -118,7 +118,7 @@ impl HookFormat for DroidHookFormat {
         let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         Ok(HookInput::new(
             tool_input.command,
-            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("FACTORY_PROJECT_DIR") },
+            super::envelope_dirs(super::env_root("FACTORY_PROJECT_DIR"), envelope.cwd, super::CwdSource::Model, None),
             None,
             None,
         ))
