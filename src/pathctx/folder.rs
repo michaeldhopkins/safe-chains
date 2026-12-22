@@ -192,17 +192,13 @@ fn cwd_write_verdict(declared: Option<Anchor>, named_write: bool) -> Verdict {
         return Verdict::Allowed(SafetyLevel::Inert);
     };
     let frozen = crate::engine::resolve::frozen_reach::is_in_frozen_folder(&cwd);
-    let elsewhere = super::moved_by_cd() || !within_root(&cwd);
-    if declared == Some(Anchor::Free) || (named_write && !in_folder) || !(frozen || elsewhere) {
+    if declared == Some(Anchor::Free) || (named_write && !in_folder) {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
-    let mut verdict = Verdict::Allowed(SafetyLevel::Inert);
+    let mut verdict = crate::engine::resolve::write_target_verdict(".");
     if frozen {
         verdict = verdict.combine(crate::engine::resolve::write_target_verdict(A_FILE_IN_THE_FOLDER));
-    }
-    if elsewhere {
-        verdict = verdict.combine(crate::engine::resolve::write_target_verdict("."));
     }
     frame.pop();
     verdict
@@ -230,23 +226,10 @@ fn folder_code_verdict(declared: Option<Anchor>) -> Verdict {
     if crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
         return Verdict::Denied;
     }
-    if !super::moved_by_cd() && has_workspace() {
-        return Verdict::Allowed(SafetyLevel::Inert);
-    }
     let frame = FrameGuard::push(None);
     let trusted = crate::engine::resolve::execute_file_verdict(".").is_allowed();
     frame.pop();
     if trusted { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
-}
-
-fn within_root(cwd: &str) -> bool {
-    if super::target_is_remote() {
-        return false;
-    }
-    match super::root() {
-        super::Root::Known(root) if !root.is_empty() => crate::engine::resolve::regions::holds(&root, cwd),
-        super::Root::Known(_) | super::Root::Unknown => false,
-    }
 }
 
 fn mark_parent_accounted() {

@@ -208,12 +208,6 @@ pub(crate) fn enter_cwd_with_glob(cwd: Option<String>, extended_glob: bool) -> G
     Guard(prev, place::swap_extended_glob_cwd(extended_glob), None)
 }
 
-/// Whether a `cd` earlier on the line moved the working directory away from the one the harness
-/// reported.
-pub(crate) fn moved_by_cd() -> bool {
-    REPORTED.with(|r| *r.borrow() != cwd())
-}
-
 /// The ambient working directory, if known.
 pub fn cwd() -> Option<String> {
     CURRENT.with(|c| c.borrow().cwd.clone())

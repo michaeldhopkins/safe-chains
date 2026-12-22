@@ -726,18 +726,24 @@ upstream release checked: v2.6.6 (2026-12-20). Sources:
   `Unknown tool 'shell'`, and `search({query:""})` lists only `tools.opencode.*`
   helpers (`list_mcp_resources`, `models`, `read_mcp_resource`, `session_move`,
   `session_rename`, `worktree_create`, `worktree_list`, `worktree_remove`).
+- **Working-directory resolution and `external_directory` (verified live + binary source v2.3.0).**
+  `Shell.create` defaults `cwd` via `Ye.cwd ?? T.directory`, and `FileAccess.resolve` resolves `workdir` lexically via `tw(T.directory, d.path)`: `~` and `~/` expand to `OPENCODE_TEST_HOME ?? os.homedir()` (other `~user` forms stay relative), then `path.resolve(T.directory, target)` handles relative paths, `""`, `.` and `..` without following symlinks (`Le.make` is a string brand, not `realpathSync`), and `Me.contains` checks containment lexically via `path.relative`. Stock v2.3.0 defaults include `{"action":"external_directory","resource":"*","effect":"allow"}`: live `opencode run --standalone` without `safe-chains` allowed writes in `workdir: "~/.ssh"`, `<project>/.git/hooks`, and a project symlink leading out (`link_out`), and even under explicit `external_directory: ask`, `<project>/.git/hooks` and `<project>/link_out` stay lexically contained and never trigger `external_directory`.
 - **What safe-chains installs and emits.** `safe-chains --setup --tool opencode`
   writes `~/.config/opencode/plugins/safe-chains.js` (refusing symlinks and
   preserving an existing file). The plugin captures raw `{command, workdir}` in
-  `tool.execute.before` keyed by `(sessionID, messageID, id)`, correlates it in
-  `permission.evaluate` for `action === "shell"` via `event.source`, resolves
-  `cwd` via `ctx.session.get({ sessionID })?.location?.directory` (falling back
-  to `ctx.location.directory`) and `root` via `ctx.location.directory`, and pipes
-  the JSON envelope to `safe-chains hook opencode` (failing closed to `ask` on
-  missing capture, timeout, non-zero exit, or invalid JSON, and never weakening
-  an existing `deny`). `safe-chains hook opencode` emits `{"effect":"allow"}` for
-  safe commands, `{"effect":"ask","message":...}` by default for gated commands,
-  and `{"effect":"deny","message":...}` under `--deny-unapproved`.
+  `tool.execute.before` keyed by `(sessionID, messageID, id)`, rejects
+  non-string/unexpected `command` or `workdir` types to `ask`, correlates in
+  `permission.evaluate` for `action === "shell"` via `event.source`, takes
+  `root` from `ctx.location.directory` (never from tool arguments), resolves
+  `workdir` with OpenCode's own `tw` formula against
+  `session?.location?.directory ?? ctx.location.directory` (leaving symlinks for
+  `safe-chains` to canonicalize), and pipes the JSON envelope to
+  `safe-chains hook opencode --root=<root>` via `execFile` (failing closed to
+  `ask` on missing/invalid capture, unexpected types, missing binary, timeout,
+  non-zero exit, or invalid JSON, and never weakening an existing `deny`).
+  `safe-chains hook opencode` emits `{"effect":"allow"}` for safe commands,
+  `{"effect":"ask","message":...}` by default for gated commands, and
+  `{"effect":"deny","message":...}` under `--deny-unapproved`.
 
 Verified: opencode 2.3.0 2026-12-22; docs checked through 2.6.6
 Tested: opencode 2.3.0 2026-12-22
@@ -931,7 +937,7 @@ e2e note):
 | Qwen     | ✅ (`tool_input.directory` live-verified v0.31.0) | ✅ (live-verified v0.31.0) | `QWEN_PROJECT_DIR` env var |
 | Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's). `PreToolUse` `tool_target_is_remote: true` (0.175+) leaves the host folder in `cwd`; the command's folder stays unknown and host files are never inspected | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root. `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, and `review_only` are not read |
 | Copilot  | ✅ (live-verified v1.0.129) | ✅ (live-verified v1.0.129; equals `cwd` in temp repo subdirs) | `COPILOT_PROJECT_DIR` env var |
-| opencode | ✅ (live-verified v2.3.0: `ctx.session.get` / `ctx.location.directory`, plus `input.workdir`) | ✅ (live-verified v2.3.0: `ctx.location.directory`) | plugin reads `ctx.location.directory` (`session.location.directory` as `cwd`; `input.workdir` as declared dir) |
+| opencode | ✅ (live-verified v2.3.0: `input.workdir` resolved against `session.location.directory` / `ctx.location.directory`) | ✅ (live-verified v2.3.0: `--root=<ctx.location.directory>`) | plugin passes `--root=<ctx.location.directory>` and `cwd` resolved by OpenCode's `tw` formula |
 
 So **9 of 10 give a distinct project root** (env var for 5, payload for cursor,
 agy, Grok, and the opencode plugin); Codex gives `cwd` without a separate root. When a hook reports a cwd but no root, that reported cwd becomes the root when it

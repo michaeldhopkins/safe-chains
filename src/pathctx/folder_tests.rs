@@ -228,7 +228,6 @@ fn with_no_known_root_folder_code_and_a_bundle_are_refused_on_their_own() {
     let tokens: Vec<crate::parse::Token> = ["bundle", "list"].iter().map(|w| crate::parse::Token::from_test(w)).collect();
     assert!(crate::handlers::ruby::gemfile::loads_a_gemfile_out_of_sight(&tokens));
 }
-
 #[test]
 fn delegating_find_inherits_nested_write_accounting_in_outside_folder() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -244,4 +243,39 @@ fn delegating_find_inherits_nested_write_accounting_in_outside_folder() {
     assert!(!crate::command_verdict_in("find . -exec touch local.txt \\;", ctx.clone()).is_allowed());
     assert!(!crate::command_verdict_in("find . -exec cargo fmt \\;", ctx.clone()).is_allowed());
     assert!(!crate::command_verdict_in("find . -delete", ctx).is_allowed());
+}
+
+#[test]
+fn implicit_folder_writers_and_code_runners_refuse_protected_and_escaped_cwds_without_cd() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path().join("projects/app");
+    let outside = tmp.path().join("outside");
+    let git_hooks = root.join(".git/hooks");
+    let jj_dir = root.join(".jj");
+    let sub = root.join("sub");
+    for dir in [&git_hooks, &jj_dir, &sub, &outside] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, root.join("link_out")).expect("symlink");
+
+    let root_str = root.to_str().expect("utf8");
+    let outside_str = outside.to_str().expect("utf8");
+    let sub_str = sub.to_str().expect("utf8");
+    let link_str = root.join("link_out").to_str().expect("utf8").to_string();
+    let escaped_str = format!("{root_str}/sub/../../outside");
+
+    let check = |cwd: &str, command: &str| -> bool {
+        let _ctx = crate::pathctx::enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root_str.to_string()), None));
+        crate::cst::command_verdict(command).is_allowed()
+    };
+
+    for bad_dir in [git_hooks.to_str().expect("utf8"), jj_dir.to_str().expect("utf8"), outside_str, &link_str, &escaped_str] {
+        for command in ["git commit -m x", "cargo fmt", "git add .", "mise set X=1", "cargo test"] {
+            assert!(!check(bad_dir, command), "`{command}` in {bad_dir} must be refused");
+        }
+    }
+    for command in ["git commit -m x", "cargo fmt", "echo x > out.txt"] {
+        assert!(check(sub_str, command), "`{command}` in normal subfolder {sub_str} must stay allowed");
+    }
 }

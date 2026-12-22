@@ -327,11 +327,22 @@ fn main() {
                 //
                 // A process cwd is always available in practice; if it somehow isn't, fall back to
                 // the old boundary-less behaviour rather than inventing a root.
-                let effective_cwd = cli.cwd.clone().or_else(|| std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned()));
+                let current_dir = std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned());
+                let resolve_dir = |raw: String, base: Option<&str>| {
+                    if raw.starts_with('/') {
+                        raw
+                    } else {
+                        safe_chains::pathctx::join_cwd(base, &raw)
+                            .filter(|p| p.starts_with('/'))
+                            .unwrap_or_else(|| targets::UNKNOWN_WORKDIR.to_string())
+                    }
+                };
+                let explicit_root = cli.root.map(|r| resolve_dir(r, current_dir.as_deref()));
+                let effective_cwd = cli.cwd.map(|c| resolve_dir(c, explicit_root.as_deref().or(current_dir.as_deref()))).or(current_dir);
                 let folder_level = cli.unknown_folder.as_deref().and_then(FolderLevel::parse);
                 // Captured before PathCtx::new normalizes `Unknown` into UNKNOWN_WORKDIR, so the log
                 // records only a genuine known root (`None` when the root is unknown).
-                let (ctx_root, log_root) = match cli.root {
+                let (ctx_root, log_root) = match explicit_root {
                     Some(root) => (safe_chains::pathctx::Root::Known(root.clone()), Some(root)),
                     None => match effective_cwd.as_deref().filter(|cwd| targets::is_workspace_root(cwd)) {
                         Some(root) => (safe_chains::pathctx::Root::Known(root.to_string()), Some(root.to_string())),

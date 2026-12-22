@@ -404,6 +404,213 @@ try {
 }
 "#;
 
+const WORKDIR_MATRIX_SCRIPT: &str = r#"import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import plugin from __PLUGIN_URL_JSON__;
+
+const scratchProj = __SCRATCH_JSON__;
+const projectsProj = __PROJECTS_JSON__;
+const fakeBin = __FAKE_BIN_JSON__;
+const sshDir = __SSH_JSON__;
+const outsideDir = __OUTSIDE_JSON__;
+
+const loadHooks = async (projDir, sessionDir = projDir) => {
+  const hooks = {};
+  const ctx = {
+    location: { directory: projDir, project: { id: "p1", directory: projDir, canonical: projDir } },
+    session: {
+      async get() { return { id: "s1", location: { directory: sessionDir } }; },
+    },
+    tool: {
+      async hook(name, cb) { hooks["tool." + name] = cb; },
+    },
+    permission: {
+      async hook(name, cb) { hooks["perm." + name] = cb; },
+    },
+  };
+  await plugin.setup(ctx);
+  return hooks;
+};
+
+const evalShell = async (hooks, input, id) => {
+  await hooks["tool.execute.before"]({
+    tool: "shell",
+    sessionID: "s1",
+    messageID: "m1",
+    id,
+    input,
+  });
+  const ev = {
+    sessionID: "s1",
+    action: "shell",
+    resources: [typeof input.command === "string" ? input.command : ""],
+    source: { type: "tool", messageID: "m1", id },
+    effect: "allow",
+  };
+  await hooks["perm.evaluate"](ev);
+  return ev;
+};
+
+const scratchHooks = await loadHooks(scratchProj);
+const projectsHooks = await loadHooks(projectsProj);
+
+assert.equal((await evalShell(scratchHooks, { command: "cp /tmp/c config", workdir: "~/.ssh" }, "w1")).effect, "ask");
+assert.equal((await evalShell(projectsHooks, { command: "echo x > config", workdir: "~/.ssh" }, "w2")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "cp /tmp/x pre-commit", workdir: path.join(scratchProj, ".git/hooks") }, "w3")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "cp /tmp/x config", workdir: path.join(scratchProj, ".jj") }, "w4")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "touch out", workdir: path.join(scratchProj, "link_out") }, "w5")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "touch safe_root.txt" }, "w6")).effect, "allow");
+assert.equal((await evalShell(scratchHooks, { command: "touch safe_rel.txt", workdir: "sub" }, "w7")).effect, "allow");
+assert.equal((await evalShell(scratchHooks, { command: "touch escaped.txt", workdir: "../outside" }, "w8")).effect, "ask");
+assert.equal((await evalShell(projectsHooks, { command: "echo x > config", workdir: "../../.ssh" }, "w9")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "touch safe_sub.txt", workdir: path.join(scratchProj, "sub") }, "w10")).effect, "allow");
+assert.equal((await evalShell(scratchHooks, { command: "echo ok", workdir: 123 }, "w11")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: 123 }, "w12")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "-v" }, "w13")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "--version" }, "w14")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "cp /tmp/c config", workdir: sshDir }, "w15")).effect, "ask");
+assert.equal((await evalShell(scratchHooks, { command: "touch out", workdir: outsideDir }, "w16")).effect, "ask");
+
+const savedPath = process.env.PATH;
+process.env.PATH = `${fakeBin}:/usr/bin:/bin`;
+assert.equal((await evalShell(scratchHooks, { command: "echo ok" }, "w17")).effect, "ask");
+process.env.PATH = "";
+assert.equal((await evalShell(scratchHooks, { command: "echo ok" }, "w18")).effect, "ask");
+process.env.PATH = savedPath;
+"#;
+
+const LIVE_WORKDIR_SCRIPT: &str = r#"import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+
+const base = process.env.OC_BASE;
+const work = path.join(base, "work");
+const home = path.join(base, "home");
+const configDir = path.join(home, ".config", "opencode");
+const data = path.join(base, "data");
+const state = path.join(base, "state");
+const cache = path.join(base, "cache");
+
+let nextToolArgs = { command: "echo ok" };
+let lastToolResult = null;
+
+const server = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    if (!req.url?.includes("/chat/completions")) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const parsed = JSON.parse(body);
+    const toolMsgs = parsed.messages?.filter((m) => m.role === "tool") || [];
+    if (parsed.stream !== true) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ id: "t", object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: "Title" }, finish_reason: "stop" }] }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+    if (toolMsgs.length === 0) {
+      send({ id: "c1", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "shell", arguments: "" } }] } }] });
+      send({ id: "c1", object: "chat.completion.chunk", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: JSON.stringify(nextToolArgs) } }] } }] });
+      send({ id: "c1", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+    } else {
+      lastToolResult = toolMsgs[0].content;
+      send({ id: "c2", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content: "done" } }] });
+      send({ id: "c2", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+    }
+    res.write("data: [DONE]\n\n");
+    res.end();
+  });
+});
+
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const { port } = server.address();
+
+const runCase = async (toolArgs, pathOverride) => {
+  nextToolArgs = toolArgs;
+  lastToolResult = null;
+  const cfg = {
+    $schema: "https://opencode.ai/config.json",
+    model: "fake/mock-1",
+    providers: {
+      fake: {
+        name: "Fake",
+        env: ["FAKE_API_KEY"],
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { baseURL: `http://127.0.0.1:${port}/v1` },
+        models: { "mock-1": { name: "Mock 1" } },
+      },
+    },
+    policies: [
+      { action: "provider.use", resource: "*", effect: "deny" },
+      { action: "provider.use", resource: "fake", effect: "allow" },
+    ],
+  };
+  fs.writeFileSync(path.join(configDir, "opencode.json"), JSON.stringify(cfg, null, 2));
+  const env = { ...process.env };
+  delete env.PWD;
+  Object.assign(env, {
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, ".config"),
+    XDG_DATA_HOME: data,
+    XDG_STATE_HOME: state,
+    XDG_CACHE_HOME: cache,
+    OPENCODE_DB: path.join(data, "opencode.db"),
+    FAKE_API_KEY: "sk-fake",
+  });
+  if (pathOverride !== undefined) env.PATH = pathOverride;
+  const child = spawn(process.env.OC_BIN, ["run", "--standalone", "--format", "json", "test"], {
+    cwd: work,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr.on("data", (d) => (stderr += d));
+  const timer = setTimeout(() => child.kill("SIGKILL"), 60000);
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  clearTimeout(timer);
+  assert.equal(code, 0, `opencode exited ${code}: ${stderr}`);
+  return { stderr, lastToolResult };
+};
+
+const isRejected = (r) => r.lastToolResult?.includes("permission.rejected") || r.stderr.includes("permission requested");
+
+try {
+  const ssh = await runCase({ command: `cp ${path.join(base, "c")} config`, workdir: "~/.ssh" });
+  assert.ok(isRejected(ssh), `~/.ssh must reject: ${ssh.lastToolResult}`);
+  assert.ok(!fs.existsSync(path.join(home, ".ssh", "config")));
+
+  const hooks = await runCase({ command: `cp ${path.join(base, "x")} pre-commit`, workdir: path.join(work, ".git", "hooks") });
+  assert.ok(isRejected(hooks), `.git/hooks must reject: ${hooks.lastToolResult}`);
+  assert.ok(!fs.existsSync(path.join(work, ".git", "hooks", "pre-commit")));
+
+  const linked = await runCase({ command: "touch out_via_link", workdir: path.join(work, "link_out") });
+  assert.ok(isRejected(linked), `link_out must reject: ${linked.lastToolResult}`);
+  assert.ok(!fs.existsSync(path.join(base, "outside", "out_via_link")));
+
+  await runCase({ command: "touch live_root.txt" });
+  assert.ok(fs.existsSync(path.join(work, "live_root.txt")));
+
+  await runCase({ command: "touch live_rel.txt", workdir: "sub" });
+  assert.ok(fs.existsSync(path.join(work, "sub", "live_rel.txt")));
+
+  await runCase({ command: "touch live_sub.txt", workdir: path.join(work, "sub") });
+  assert.ok(fs.existsSync(path.join(work, "sub", "live_sub.txt")));
+
+  const missing = await runCase({ command: "touch missing_bin.txt" }, "/usr/bin:/bin");
+  assert.ok(isRejected(missing), `missing binary must reject: ${missing.lastToolResult}`);
+  assert.ok(!fs.existsSync(path.join(work, "missing_bin.txt")));
+} finally {
+  server.close();
+}
+"#;
+
 #[test]
 fn opencode_plugin_handles_compound_cd_workdir_and_fail_closed_cases() {
     let Some(node) = find_in_path("node") else {
@@ -441,6 +648,69 @@ fn opencode_plugin_handles_compound_cd_workdir_and_fail_closed_cases() {
     assert!(
         out.status.success(),
         "node plugin test failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn opencode_plugin_resolves_workdir_with_root_and_blocks_escapes() {
+    let Some(node) = find_in_path("node") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().canonicalize().unwrap();
+    let scratch_proj = home.join("scratch-proj");
+    let projects_proj = home.join("projects/demo");
+    let outside = home.join("outside");
+    let ssh = home.join(".ssh");
+    let bin_dir = home.join("bin");
+    let fake_bin = home.join("fake-bin");
+    for d in [
+        scratch_proj.join("sub"),
+        scratch_proj.join(".git/hooks"),
+        scratch_proj.join(".jj"),
+        projects_proj.join("sub"),
+        outside.clone(),
+        ssh.clone(),
+        bin_dir.clone(),
+        fake_bin.clone(),
+    ] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, scratch_proj.join("link_out")).unwrap();
+        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).unwrap();
+        let crash = fake_bin.join("safe-chains");
+        std::fs::write(&crash, "#!/bin/sh\nexit 1\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&crash, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let plugin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js");
+    let runner_path = home.join("workdir-matrix.mjs");
+    let script = WORKDIR_MATRIX_SCRIPT
+        .replace("__PLUGIN_URL_JSON__", &serde_json::to_string(&format!("file://{}", plugin_path.display())).unwrap())
+        .replace("__SCRATCH_JSON__", &serde_json::to_string(&scratch_proj).unwrap())
+        .replace("__PROJECTS_JSON__", &serde_json::to_string(&projects_proj).unwrap())
+        .replace("__FAKE_BIN_JSON__", &serde_json::to_string(&fake_bin).unwrap())
+        .replace("__SSH_JSON__", &serde_json::to_string(&ssh).unwrap())
+        .replace("__OUTSIDE_JSON__", &serde_json::to_string(&outside).unwrap());
+    std::fs::write(&runner_path, script).unwrap();
+
+    let existing_path = std::env::var("PATH").unwrap_or_default();
+    let path_env = format!("{}:{existing_path}", bin_dir.display());
+    let out = Command::new(&node)
+        .arg(&runner_path)
+        .env("HOME", &home)
+        .env("PATH", &path_env)
+        .env_remove("XDG_CONFIG_HOME")
+        .output()
+        .expect("run node workdir matrix");
+    assert!(
+        out.status.success(),
+        "node workdir matrix failed:\nstdout: {}\nstderr: {}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
@@ -490,6 +760,69 @@ fn live_opencode_drives_installed_safe_chains_plugin() {
     assert!(
         out.status.success(),
         "live opencode e2e failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn live_opencode_enforces_workdir_rules_across_temp_config() {
+    let Some(opencode) = find_in_path("opencode") else {
+        return;
+    };
+    let Some(node) = find_in_path("node") else {
+        return;
+    };
+
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    let work = base.join("work");
+    let home = base.join("home");
+    let outside = base.join("outside");
+    let bin_dir = base.join("bin");
+    let data = base.join("data");
+    let state = base.join("state");
+    let cache = base.join("cache");
+    let config_dir = home.join(".config/opencode");
+    for d in [
+        work.join("sub"),
+        work.join(".git/hooks"),
+        home.join(".ssh"),
+        outside.clone(),
+        bin_dir.clone(),
+        data,
+        state,
+        cache,
+        config_dir.clone(),
+    ] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    std::fs::write(base.join("c"), "x").unwrap();
+    std::fs::write(base.join("x"), "x").unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, work.join("link_out")).unwrap();
+        std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).unwrap();
+    }
+
+    let (_out, err, code) = run_cli(&home, &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "setup failed: {err}");
+
+    let driver = base.join("live-workdir.mjs");
+    std::fs::write(&driver, LIVE_WORKDIR_SCRIPT).unwrap();
+
+    let existing_path = std::env::var("PATH").unwrap_or_default();
+    let path_env = format!("{}:{existing_path}", bin_dir.display());
+    let out = Command::new(&node)
+        .arg(&driver)
+        .env("OC_BASE", &base)
+        .env("OC_BIN", &opencode)
+        .env("PATH", &path_env)
+        .output()
+        .expect("run live opencode workdir driver");
+    assert!(
+        out.status.success(),
+        "live opencode workdir e2e failed:\nstdout: {}\nstderr: {}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );

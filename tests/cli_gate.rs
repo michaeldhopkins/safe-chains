@@ -461,3 +461,52 @@ fn list_commands_prints_the_command_reference() {
     assert!(out.lines().any(|l| l == "### `git`"), "--list-commands must document git:\n{out}");
     assert!(out.lines().filter(|l| l.starts_with("### ")).count() > 100, "--list-commands documented almost nothing");
 }
+
+#[test]
+fn cli_root_and_cwd_refuse_protected_escaped_and_tilde_dirs() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canon");
+    let root = home.join("projects/app");
+    let sub = root.join("sub");
+    let git_hooks = root.join(".git/hooks");
+    let jj_dir = root.join(".jj");
+    let ssh = home.join(".ssh");
+    let outside = home.join("outside");
+    for d in [&sub, &git_hooks, &jj_dir, &ssh, &outside] {
+        std::fs::create_dir_all(d).expect("mkdir");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, root.join("link_out")).expect("symlink");
+
+    let root_s = root.to_str().expect("utf8");
+    let run_cli = |cwd: &str, cmd: &str| -> bool {
+        spawn_in(&home)
+            .args(["--root", root_s, "--cwd", cwd, "--", cmd])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run safe-chains")
+            .code()
+            == Some(0)
+    };
+
+    for bad in [
+        git_hooks.to_str().expect("utf8"),
+        jj_dir.to_str().expect("utf8"),
+        ssh.to_str().expect("utf8"),
+        outside.to_str().expect("utf8"),
+        root.join("link_out").to_str().expect("utf8"),
+        "~/.ssh",
+        ".git/hooks",
+        ".jj",
+        "../../outside",
+    ] {
+        for cmd in ["echo x > out", "git commit -m x", "cargo fmt"] {
+            assert!(!run_cli(bad, cmd), "CLI --root {root_s} --cwd {bad} `{cmd}` must refuse");
+        }
+    }
+    for good in [root_s, sub.to_str().expect("utf8"), "sub"] {
+        assert!(run_cli(good, "echo x > out"), "CLI --root {root_s} --cwd {good} safe write must allow");
+    }
+}
