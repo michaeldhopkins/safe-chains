@@ -3,33 +3,15 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use super::build::load_toml;
+use super::deny::DenyRule;
 use super::insert::SpecRegistry;
 use super::types::CommandSpec;
+use super::user_schema::{TrustedEntry, load_custom_entries, validate_user_config};
 
 const REPO_FILENAME: &str = ".safe-chains.toml";
 const USER_FILENAME: &str = "safe-chains.toml";
-
-#[derive(Deserialize)]
-struct TrustedEntry {
-    path: String,
-    sha256: String,
-}
-
-#[derive(Deserialize)]
-struct TrustedConfig {
-    #[serde(default)]
-    trusted: Vec<TrustedEntry>,
-    /// The user's chosen auto-approve CEILING (`level = "network-admin"`). Read ONLY from the
-    /// write-protected user config (`~/.config/safe-chains.toml`) — never from a repo
-    /// `.safe-chains.toml`, which the agent can write (raising a ceiling from a checked-out repo is
-    /// exactly the self-escalation the config-write freeze prevents). Absent → the default band.
-    #[serde(default)]
-    level: Option<String>,
-}
 
 /// Walk up from the search start looking for a project-level custom TOML.
 /// The binary starts at the process directory unless a hook installed another folder. An
@@ -138,11 +120,11 @@ fn config_root() -> Option<PathBuf> {
 }
 
 fn parse_trusted(source: &str) -> Vec<TrustedEntry> {
-    toml::from_str::<TrustedConfig>(source).map(|c| c.trusted).unwrap_or_default()
+    validate_user_config(source).map(|c| c.trusted).unwrap_or_default()
 }
 
 fn parse_level(source: &str) -> Option<String> {
-    toml::from_str::<TrustedConfig>(source).ok()?.level
+    validate_user_config(source).ok()?.level
 }
 
 /// The `level = "…"` ceiling from the USER config (`~/.config/safe-chains.toml`) only — the
@@ -202,44 +184,29 @@ fn repo_is_trusted(repo_file: &Path, bytes: &[u8], trusted: &[TrustedEntry]) -> 
 /// means the harness proceeds, so an ordinary typo silently disabled safe-chains altogether. The
 /// filesystem path cannot be fuzzed because `CUSTOM_REGISTRY` is a `LazyLock` read once per
 /// process, so the seam takes the source directly.
+fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<(CommandSpec, bool)>, Vec<DenyRule>, Vec<TrustedEntry>) {
+    match load_custom_entries(source, category) {
+        Ok(loaded) => (loaded.specs, loaded.denies, loaded.trusted),
+        Err(why) => {
+            skip(path, &why);
+            (Vec::new(), Vec::new(), Vec::new())
+        }
+    }
+}
+
 #[doc(hidden)]
 pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
     let path = Path::new("<fuzz>");
     let category = if repo_scope { "custom-project" } else { "custom-user" };
-    let specs = load_custom_file(source, category, path);
+    let (specs, _, _) = load_custom_file(source, category, path);
+    let specs: Vec<CommandSpec> = specs.into_iter().map(|(s, _)| s).collect();
     if repo_scope {
-        // Mirrors what `apply_custom` does for a repo file: an output claim never survives from a
-        // config the agent can write.
         return specs.into_iter().map(repo_scoped).filter(|s| s.output.is_none()).count();
     }
     specs.len()
 }
 
-fn load_custom_file(source: &str, category: &str, path: &Path) -> Vec<CommandSpec> {
-    // One match, because `load_toml` now REPORTS every way a definition can be invalid instead of
-    // panicking on it. This used to be three layers: a syntax pre-check, a shape pre-check, and a
-    // `catch_unwind` around the ~40 content assertions — each added because the layer beneath it
-    // aborted the process. Panicking across a library boundary as control flow left marks the
-    // catching could not erase: the default hook printed a panic and a backtrace to stderr before
-    // anything could catch it, and under libFuzzer a caught panic is still an abort, which is what
-    // kept failing the `config_load` target.
-    match load_toml(source, category) {
-        Ok(specs) => specs,
-        Err(why) => skip(path, &why),
-    }
-}
-
-fn skip(path: &Path, why: &str) -> Vec<CommandSpec> {
-    // Silent under `cargo fuzz`. The message is for a person who mistyped their config, and the
-    // `config_load` target feeds mostly-invalid TOML at thousands of inputs a second — two lines of
-    // stderr each, twice per input. There is no human reading stderr in there.
-    //
-    // Measured locally: 9,488 exec/s with the message, 14,167 without. That 1.5x alone does not
-    // explain the nightly failure, and the failure was not a crash — the job has
-    // `timeout-minutes: 75` around 3600s of fuzzing, ran 80 minutes, and was killed. Its siblings
-    // finished in ~61. Log ingestion on a runner is far slower than the local pipe this was
-    // measured through, so the gap is consistent with the flooding without being proven by it.
-    // Silencing removes the one difference between this target and the ones that finish.
+fn skip(path: &Path, why: &str) {
     #[cfg(not(fuzzing))]
     eprintln!(
         "safe-chains: ignoring {} — {why}\n  Built-in commands are unaffected; fix the file to \
@@ -248,7 +215,6 @@ fn skip(path: &Path, why: &str) -> Vec<CommandSpec> {
     );
     #[cfg(fuzzing)]
     let _ = (path, why);
-    Vec::new()
 }
 
 /// Strip the fields a REPO-level custom TOML may not carry.
@@ -284,8 +250,88 @@ pub(crate) fn project_config() -> Option<(PathBuf, bool)> {
 /// so a trusted repo-level definition wins on conflicts. The user file
 /// (`~/.config/safe-chains.toml`) is trusted as-is and also carries the
 /// `[[trusted]]` list that pins repo files.
-pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
-    // Filled once per process. A fixture on the thread that first loads it must not stick.
+pub(super) static CUSTOM_STATE: std::sync::LazyLock<(HashMap<String, CommandSpec>, Vec<DenyRule>)> =
+    std::sync::LazyLock::new(load_custom_state);
+pub(super) static CUSTOM_REGISTRY: std::sync::LazyLock<&'static HashMap<String, CommandSpec>> =
+    std::sync::LazyLock::new(|| &CUSTOM_STATE.0);
+
+#[cfg(test)]
+thread_local! {
+    static TEST_COMMANDS: std::cell::RefCell<HashMap<String, CommandSpec>> = std::cell::RefCell::new(HashMap::new());
+    static TEST_DENIES: std::cell::RefCell<Vec<DenyRule>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+pub(crate) fn with_test_commands<R>(source: &str, body: impl FnOnce() -> R) -> R {
+    with_test_custom(&[(source, "test")], body)
+}
+
+#[cfg(test)]
+pub(crate) fn with_test_custom<R>(sources: &[(&str, &str)], body: impl FnOnce() -> R) -> R {
+    let mut registry = SpecRegistry::default();
+    let mut denies = Vec::new();
+    for &(source, category) in sources {
+        let loaded = super::user_schema::load_custom_entries(source, category).unwrap_or_else(|e| panic!("test commands: {e}"));
+        for (spec, deny_only) in loaded.specs {
+            if !deny_only {
+                registry.insert(spec);
+            }
+        }
+        denies.extend(loaded.denies);
+    }
+    TEST_COMMANDS.with(|slot| *slot.borrow_mut() = registry.into_map());
+    TEST_DENIES.with(|slot| *slot.borrow_mut() = denies);
+    let _guard = TestCommandGuard;
+    body()
+}
+
+#[cfg(test)]
+struct TestCommandGuard;
+
+#[cfg(test)]
+impl Drop for TestCommandGuard {
+    fn drop(&mut self) {
+        TEST_COMMANDS.with(|slot| slot.borrow_mut().clear());
+        TEST_DENIES.with(|slot| slot.borrow_mut().clear());
+    }
+}
+
+#[cfg(test)]
+fn dispatch_test_command(tokens: &[crate::parse::Token], cmd: &str) -> Option<crate::verdict::Verdict> {
+    TEST_COMMANDS.with(|slot| slot.borrow().get(cmd).map(|spec| super::dispatch_spec(tokens, spec)))
+}
+
+pub fn custom_dispatch(tokens: &[crate::parse::Token]) -> Option<crate::verdict::Verdict> {
+    if is_custom_denied(tokens) {
+        return Some(crate::verdict::Verdict::Denied);
+    }
+    let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
+    #[cfg(test)]
+    if let Some(verdict) = dispatch_test_command(tokens, cmd) {
+        return Some(verdict);
+    }
+    CUSTOM_REGISTRY.get(cmd).map(|spec| super::dispatch_spec(tokens, spec))
+}
+
+pub(crate) fn is_custom_denied(tokens: &[crate::parse::Token]) -> bool {
+    #[cfg(test)]
+    if TEST_DENIES.with(|d| {
+        let denies = d.borrow();
+        !denies.is_empty() && TEST_COMMANDS.with(|c| super::deny::is_custom_denied_in(&denies, tokens, &c.borrow()))
+    }) {
+        return true;
+    }
+    super::deny::is_custom_denied_in(&CUSTOM_STATE.1, tokens, &CUSTOM_STATE.0)
+}
+
+pub(super) fn load_custom_state() -> (HashMap<String, CommandSpec>, Vec<DenyRule>) {
+    let mut map = HashMap::new();
+    let mut denies = Vec::new();
+    apply_custom(&mut map, &mut denies);
+    (map, denies)
+}
+
+pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>, denies: &mut Vec<DenyRule>) {
     #[cfg(test)]
     let _isolate = harness::ForceEmpty::install();
     if env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
@@ -297,10 +343,14 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
     if let Some(path) = find_user_custom()
         && let Ok(source) = fs::read_to_string(&path)
     {
-        for spec in load_custom_file(&source, "custom-user", &path) {
-            registry.insert(spec);
+        let (specs, user_denies, user_trusted) = load_custom_file(&source, "custom-user", &path);
+        for (spec, deny_only) in specs {
+            if !deny_only {
+                registry.insert(spec);
+            }
         }
-        trusted = parse_trusted(&source);
+        denies.extend(user_denies);
+        trusted = user_trusted;
     }
 
     if let Some(repo_file) = find_repo_custom()
@@ -308,9 +358,13 @@ pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>) {
         && repo_is_trusted(&repo_file, &bytes, &trusted)
         && let Ok(source) = std::str::from_utf8(&bytes)
     {
-        for spec in load_custom_file(source, "custom-project", &repo_file) {
-            registry.insert(repo_scoped(spec));
+        let (specs, proj_denies, _) = load_custom_file(source, "custom-project", &repo_file);
+        for (spec, deny_only) in specs {
+            if !deny_only {
+                registry.insert(repo_scoped(spec));
+            }
         }
+        denies.extend(proj_denies);
     }
     *map = registry.into_map();
 }
@@ -355,7 +409,7 @@ fn push_leaves(prefix: &str, kind: &super::types::DispatchKind, out: &mut Vec<St
 
 #[cfg(test)]
 fn overlay_command(name: &str) -> Option<ListedCommand> {
-    super::TEST_COMMANDS.with(|slot| slot.borrow().get(name).map(listed_from))
+    TEST_COMMANDS.with(|slot| slot.borrow().get(name).map(listed_from))
 }
 
 #[cfg(not(test))]
@@ -416,21 +470,19 @@ mod tests {
     fn an_invalid_custom_config_is_skipped_not_fatal() {
         let path = Path::new("/tmp/does-not-matter.toml");
         // Bad SYNTAX — caught before any panic, so the message carries line/column.
-        let specs = load_custom_file("this is not valid toml [[[", "custom-user", path);
+        let (specs, _, _) = load_custom_file("this is not valid toml [[[", "custom-user", path);
         assert!(specs.is_empty(), "an unparseable file must contribute no commands");
 
-        // Valid syntax, invalid CONTENT — reaches `load_toml`'s assertions and is caught there.
         let bogus = "[[command]]\nname = \"zz\"\nlevel = \"Inert\"\n\n\
                      [command.behavior]\noperation = \"observe\"\npositionals = \"read\"\n\
                      hook = \"bogus\"\n";
-        let specs = load_custom_file(bogus, "custom-user", path);
+        let (specs, _, _) = load_custom_file(bogus, "custom-user", path);
         assert!(specs.is_empty(), "an unvalidatable file must contribute no commands");
 
-        // Non-vacuity: a GOOD file still loads, so "always returns empty" cannot pass this.
         let good = "[[command]]\nname = \"frobnicate\"\nlevel = \"Inert\"\nbare = true\n";
-        let specs = load_custom_file(good, "custom-user", path);
+        let (specs, _, _) = load_custom_file(good, "custom-user", path);
         assert_eq!(specs.len(), 1, "a valid custom file must still load");
-        assert_eq!(specs[0].name, "frobnicate");
+        assert_eq!(specs[0].0.name, "frobnicate");
     }
 
     /// A repo file cannot carry `[command.output]`. The field is a TRANSITIVE grant — it widens
@@ -450,7 +502,7 @@ bare = true
 [command.output]
 locus_from = "cwd"
 "#;
-        let user: Vec<_> = load_toml(source, "custom-user").expect("valid test definition").into_iter().collect();
+        let user: Vec<_> = super::super::load_toml(source, "custom-user").expect("valid test definition").into_iter().collect();
         assert!(
             user.iter().any(|s| s.output.is_some()),
             "the user config must still be able to declare an output locus, or this guard is \
@@ -459,7 +511,7 @@ locus_from = "cwd"
 
         // Calls the REAL rule `apply_custom` applies, not a copy of it — a copy would pass even
         // with the restriction deleted from the load path.
-        let stripped: Vec<_> = load_toml(source, "custom-project")
+        let stripped: Vec<_> = super::super::load_toml(source, "custom-project")
             .expect("valid test definition")
             .into_iter()
             .map(repo_scoped)
@@ -513,13 +565,16 @@ locus_from = "cwd"
         // A user config holding only [[trusted]] must parse to zero commands,
         // not panic on a missing `command` field.
         assert!(
-            load_toml("[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
+            super::super::load_toml("[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
                 .expect("a trusted-only config is valid, just empty")
                 .is_empty()
         );
         // command alongside trusted: command parsed, trusted ignored here.
-        let specs = load_toml("[[command]]\nname = \"myco\"\nbare = true\n\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
-            .expect("valid test definition");
+        let specs = super::super::load_toml(
+            "[[command]]\nname = \"myco\"\nbare = true\n\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n",
+            "custom-user",
+        )
+        .expect("valid test definition");
         assert_eq!(specs.len(), 1);
     }
 

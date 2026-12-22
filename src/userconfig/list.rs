@@ -19,13 +19,19 @@ pub fn list() -> String {
 
     if let Some((path, trusted)) = crate::registry::custom::project_config() {
         let shown = crate::sanitize_display(&tilde(&path.to_string_lossy(), &home));
-        let status = if trusted {
-            "trusted, so its rules apply here"
+        let proj_src = std::fs::read_to_string(&path).unwrap_or_default();
+        if trusted && let Err(why) = crate::registry::load_toml(&proj_src, "custom-project") {
+            let summary = crate::registry::user_schema::compact_toml_error(&why);
+            let _ = writeln!(out, "\n{shown} (does not load: {summary}, so safe-chains ignores every rule in it)");
         } else {
-            "not trusted, so safe-chains ignores it. A [[trusted]] pin in ~/.config/safe-chains.toml with its current hash would trust it"
-        };
-        let _ = writeln!(out, "\n{shown} ({status})");
-        out.push_str(&command_rules(&std::fs::read_to_string(&path).unwrap_or_default()));
+            let status = if trusted {
+                "trusted, so its rules apply here"
+            } else {
+                "not trusted, so safe-chains ignores it. A [[trusted]] pin in ~/.config/safe-chains.toml with its current hash would trust it"
+            };
+            let _ = writeln!(out, "\n{shown} ({status})");
+            out.push_str(&command_rules(&proj_src));
+        }
     }
 
     let claude = std::fs::read_to_string(Path::new(&home).join(".claude/settings.json")).unwrap_or_default();
@@ -62,12 +68,15 @@ fn tilde(path: &str, home: &str) -> String {
 }
 
 fn user_rules(source: &str) -> String {
+    if source.trim().is_empty() {
+        return "  (no file, so no rules)\n".to_string();
+    }
+    if let Err(why) = crate::registry::user_schema::validate_user_config(source) {
+        let summary = crate::registry::user_schema::compact_toml_error(&why);
+        return format!("  (does not load: {summary}, so safe-chains ignores every rule in it)\n");
+    }
     let Ok(doc) = toml::from_str::<toml::Value>(source) else {
-        return if source.trim().is_empty() {
-            "  (no file, so no rules)\n".to_string()
-        } else {
-            "  (does not load as TOML, so safe-chains ignores every rule in it)\n".to_string()
-        };
+        return "  (does not load as TOML, so safe-chains ignores every rule in it)\n".to_string();
     };
     let mut out = String::new();
     if let Some(level) = doc.get("level").and_then(toml::Value::as_str) {
@@ -112,8 +121,14 @@ fn command_rules(source: &str) -> String {
         }
         let level = command.get("level").and_then(toml::Value::as_str).unwrap_or("SafeRead");
         let subs: Vec<String> = tables(command, "sub")
-            .filter_map(|s| s.get("name").and_then(toml::Value::as_str))
-            .map(crate::sanitize_display)
+            .filter_map(|s| {
+                let sub_name = crate::sanitize_display(s.get("name").and_then(toml::Value::as_str)?);
+                if s.get("deny").and_then(toml::Value::as_bool) == Some(true) {
+                    Some(format!("{sub_name} (deny = true)"))
+                } else {
+                    Some(sub_name)
+                }
+            })
             .collect();
         match subs.as_slice() {
             [] => {

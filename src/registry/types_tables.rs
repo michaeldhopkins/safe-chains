@@ -13,6 +13,7 @@ pub(in crate::registry) enum ExecutorKind {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlHandlerPolicy {
     #[serde(default)]
     pub standalone: Vec<String>,
@@ -33,6 +34,7 @@ pub(in crate::registry) struct TomlHandlerPolicy {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlFallback {
     #[serde(default)]
     pub level: Option<TomlLevel>,
@@ -81,6 +83,7 @@ pub(in crate::registry) struct TomlFallback {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlWrapper {
     #[serde(default)]
     pub standalone: Vec<String>,
@@ -129,6 +132,7 @@ pub(in crate::registry) fn has_flat_flag_grammar(toml: &super::TomlCommand) -> b
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlPassthrough {
     #[serde(default)]
     pub level: Option<TomlLevel>,
@@ -161,6 +165,31 @@ pub struct PassthroughSpec {
     pub policy: super::OwnedPolicy,
     pub require_any: Vec<String>,
     pub level: crate::verdict::SafetyLevel,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::registry) struct TomlMatrix {
+    pub parents: Vec<String>,
+    pub level: TomlLevel,
+    pub actions: std::collections::HashMap<String, TomlMatrixAction>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub(in crate::registry) enum TomlMatrixAction {
+    Policy(String),
+    Detailed(TomlMatrixActionDetailed),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::registry) struct TomlMatrixActionDetailed {
+    pub policy: String,
+    #[serde(default)]
+    pub guard: Option<String>,
+    #[serde(default)]
+    pub guard_short: Option<String>,
 }
 
 #[derive(Debug, Clone)]

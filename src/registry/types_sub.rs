@@ -7,6 +7,7 @@ use super::{DispatchKind, OutputSpec, TomlLevel, TomlOutput, TomlPassthrough};
 
 /// One `[[command.sub.flag]]`: a flag that escalates its sub's classification when present.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlSubFlag {
     pub name: String,
     /// The archetype (`archetypes.toml`) this flag's presence ADDS to the profile — or
@@ -33,8 +34,11 @@ pub(in crate::registry) struct TomlSubFlag {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(in crate::registry) struct TomlSub {
     pub name: String,
+    #[serde(default)]
+    pub deny: Option<bool>,
     /// This sub also matches with ONE arbitrary trailing `:segment`, which inherits this sub's
     /// classification unchanged.
     ///

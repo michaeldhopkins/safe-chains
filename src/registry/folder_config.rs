@@ -4,21 +4,7 @@
 
 use std::{env, fs};
 
-use serde::Deserialize;
-
 use crate::pathctx::anchor::FolderLevel;
-
-#[derive(Deserialize)]
-struct File {
-    #[serde(default)]
-    unknown_folder: Option<Section>,
-}
-
-#[derive(Deserialize)]
-struct Section {
-    #[serde(default)]
-    writes: Option<String>,
-}
 
 /// What the user config says about writes in an unknown folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,9 +43,9 @@ pub fn user_setting() -> Setting {
 }
 
 pub(crate) fn parse(source: &str) -> Setting {
-    let file: File = match toml::from_str(source) {
+    let file = match super::user_schema::validate_user_config(source) {
         Ok(f) => f,
-        Err(e) => return Setting::Unreadable(e.message().to_string()),
+        Err(why) => return Setting::Unreadable(why),
     };
     match file.unknown_folder.and_then(|s| s.writes) {
         None => Setting::Unset,

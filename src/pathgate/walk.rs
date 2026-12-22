@@ -1,5 +1,5 @@
 use super::{
-    HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, WhenClause, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
+    HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
     pattern_flags, role,
 };
 use crate::engine::resolve::locus::WordPosition;
@@ -29,7 +29,7 @@ fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token]) -> (Role, Option<HashMa
     // rewriting its operands and steps DOWN to `read` under `-o show`, which no promote-only
     // mechanism can express. Where several clauses match, the most restrictive wins, so an entry
     // that overlaps itself fails safe rather than depending on the order it was written in.
-    let holding: Vec<&WhenClause> = spec.when.iter().filter(|clause| clause_holds(clause, tokens)).collect();
+    let holding: Vec<&role::WhenClause> = spec.when.iter().filter(|clause| clause_holds(clause, tokens)).collect();
     let positional_role = holding
         .iter()
         .filter_map(|clause| clause.positional)
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn clauses_that_disagree_about_a_flag_keep_the_stricter_role_in_either_order() {
-        let clause = |role| super::WhenClause {
+        let clause = |role| super::role::WhenClause {
             flag: vec!["-w".to_string()],
             value: Vec::new(),
             positional: None,

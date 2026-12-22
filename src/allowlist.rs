@@ -19,7 +19,7 @@ pub struct Matcher {
 /// Rewrite a leading `~/` in every word to the absolute home path, so the two spellings of one
 /// file compare equal.
 ///
-/// A grant names a FILE. `Bash(~/runner-scripts/x.sh:*)` and `/Users/me/runner-scripts/x.sh` are
+/// A grant names a FILE. `Bash(~/tools/x.sh:*)` and `/Users/me/tools/x.sh` are
 /// the same script, and matching raw strings made the second fall through to a prompt while the
 /// first auto-approved — the calling-convention rule ("apply safety to the operation, not the
 /// syntax") applied to the user's own allowlist. Both sides go through this, so a rule written
@@ -242,10 +242,15 @@ pub(crate) fn with_rules(cmd: &SimpleCmd, builtin: impl FnOnce(&SimpleCmd) -> Ve
     }
     // A rule names a command. It does not name a place: a path gate (a foreign folder included)
     // still asks, and so does a run that has local config switched off.
-    if local_config_off() || path_gate_denies(cmd) {
+    if local_config_off() || path_gate_denies(cmd) || custom_denied(cmd) {
         return verdict;
     }
     Verdict::Allowed(SafetyLevel::SafeWrite)
+}
+
+fn custom_denied(cmd: &SimpleCmd) -> bool {
+    let tokens: Vec<Token> = cmd.words.iter().flat_map(|word| word.expand().into_iter().map(Token::from_raw)).collect();
+    crate::registry::is_custom_denied(&tokens)
 }
 
 fn local_config_off() -> bool {
@@ -269,8 +274,8 @@ fn path_gate_denies(cmd: &SimpleCmd) -> bool {
 /// A command rendered for comparison against the user's own `Bash(...)` allow-rules.
 ///
 /// Includes the LEADING ENV ASSIGNMENTS. Dropping them meant a rule written for one command
-/// silently covered a different one: `Bash(~/runner-scripts/x.sh:*)` matched
-/// `WRITE=1 ~/runner-scripts/x.sh`, so a rule intended for a dry run pre-approved the mutating run.
+/// silently covered a different one: `Bash(~/tools/x.sh:*)` matched
+/// `WRITE=1 ~/tools/x.sh`, so a rule intended for a dry run pre-approved the mutating run.
 /// The user had even written separate `Bash(WRITE=1 …)` entries — necessary at the harness's own
 /// matcher, and quietly redundant here.
 ///
@@ -472,7 +477,7 @@ mod tests {
     /// REVERSED (2026-07-26). This previously asserted that the env prefix was STRIPPED, so
     /// `Bash(bundle install)` also covered `RACK_ENV=test bundle install`. Convenient, but it means
     /// a rule cannot distinguish forms the user needs distinguished: the same stripping made
-    /// `Bash(~/runner-scripts/x.sh:*)` cover `WRITE=1 ~/runner-scripts/x.sh`, pre-approving a
+    /// `Bash(~/tools/x.sh:*)` cover `WRITE=1 ~/tools/x.sh`, pre-approving a
     /// mutating run from a rule written for a dry one — and safe-chains answered `allow`, so the
     /// harness never got to ask.
     ///
@@ -783,7 +788,7 @@ mod tests {
 /// An allow-rule must cover the command AS TYPED, including any leading `VAR=value`.
 ///
 /// Dropping the assignments meant a rule written for one command silently covered a different one:
-/// `Bash(~/runner-scripts/x.sh:*)` matched `WRITE=1 ~/runner-scripts/x.sh`, so a rule intended for a
+/// `Bash(~/tools/x.sh:*)` matched `WRITE=1 ~/tools/x.sh`, so a rule intended for a
 /// dry run pre-approved the mutating run — and safe-chains emitted `permissionDecision: "allow"`,
 /// so the harness never got the chance to ask.
 ///
@@ -807,21 +812,21 @@ mod env_prefix_matching_tests {
 
     #[test]
     fn a_plain_command_still_matches_its_rule() {
-        let m = matcher(&["~/runner-scripts/x.sh:*"]);
-        assert!(m.matches_cmd(&cmd("~/runner-scripts/x.sh")));
-        assert!(m.matches_cmd(&cmd("~/runner-scripts/x.sh --dry-run")));
+        let m = matcher(&["~/tools/x.sh:*"]);
+        assert!(m.matches_cmd(&cmd("~/tools/x.sh")));
+        assert!(m.matches_cmd(&cmd("~/tools/x.sh --dry-run")));
     }
 
     /// A grant names a FILE, so the two spellings of that file are one grant. Matching raw strings
-    /// meant `~/runner-scripts/x.sh` auto-approved while the byte-identical script spelled
+    /// meant `~/tools/x.sh` auto-approved while the byte-identical script spelled
     /// absolutely fell through to a prompt.
     #[test]
     fn a_home_grant_covers_both_spellings_of_the_same_file() {
-        for rule in ["~/runner-scripts/x.sh:*", "/home/tester/runner-scripts/x.sh:*"] {
+        for rule in ["~/tools/x.sh:*", "/home/tester/tools/x.sh:*"] {
             let m = matcher(&[rule]);
             for c in [
-                "~/runner-scripts/x.sh", "/home/tester/runner-scripts/x.sh", "~/runner-scripts/x.sh --dry-run",
-                "/home/tester/runner-scripts/x.sh --dry-run",
+                "~/tools/x.sh", "/home/tester/tools/x.sh", "~/tools/x.sh --dry-run",
+                "/home/tester/tools/x.sh --dry-run",
             ] {
                 assert!(m.matches_cmd(&cmd(c)), "rule `{rule}` missed: {c}");
             }
@@ -829,37 +834,37 @@ mod env_prefix_matching_tests {
     }
 
     /// Canonicalization applies to EVERY word, not just the command name — the granted script is an
-    /// argument in the interpreter forms (`osascript -l JavaScript ~/runner-scripts/x.js`).
+    /// argument in the interpreter forms (`osascript -l JavaScript ~/tools/x.js`).
     #[test]
     fn a_home_grant_covers_both_spellings_in_an_argument() {
-        let m = matcher(&["osascript -l JavaScript ~/runner-scripts/x.js:*"]);
-        assert!(m.matches_cmd(&cmd("osascript -l JavaScript ~/runner-scripts/x.js --p safe-chains")));
-        assert!(m.matches_cmd(&cmd("osascript -l JavaScript /home/tester/runner-scripts/x.js --p safe-chains")));
+        let m = matcher(&["osascript -l JavaScript ~/tools/x.js:*"]);
+        assert!(m.matches_cmd(&cmd("osascript -l JavaScript ~/tools/x.js --p safe-chains")));
+        assert!(m.matches_cmd(&cmd("osascript -l JavaScript /home/tester/tools/x.js --p safe-chains")));
     }
 
     /// `~user/` is somebody ELSE's home. Expanding it would let a rule for the agent's own file
     /// cover a path it never named.
     #[test]
     fn another_users_home_is_not_expanded() {
-        let m = matcher(&["~/runner-scripts/x.sh:*"]);
-        assert!(!m.matches_cmd(&cmd("~root/runner-scripts/x.sh")));
-        assert!(!m.matches_cmd(&cmd("~other/runner-scripts/x.sh")));
+        let m = matcher(&["~/tools/x.sh:*"]);
+        assert!(!m.matches_cmd(&cmd("~root/tools/x.sh")));
+        assert!(!m.matches_cmd(&cmd("~other/tools/x.sh")));
     }
 
     /// `$HOME/` is a variable, not a spelling of `~`. The matcher's posture toward a value it
     /// cannot pin is to match nothing rather than assume.
     #[test]
     fn a_home_variable_is_not_expanded() {
-        let m = matcher(&["~/runner-scripts/x.sh:*"]);
-        assert!(!m.matches_cmd(&cmd("$HOME/runner-scripts/x.sh")));
+        let m = matcher(&["~/tools/x.sh:*"]);
+        assert!(!m.matches_cmd(&cmd("$HOME/tools/x.sh")));
     }
 
     #[test]
     fn an_env_prefix_does_not_match_a_rule_without_one() {
-        let m = matcher(&["~/runner-scripts/x.sh:*"]);
+        let m = matcher(&["~/tools/x.sh:*"]);
         for c in [
-            "WRITE=1 ~/runner-scripts/x.sh", "WRITE=1 ~/runner-scripts/x.sh --project p", "PROJECT=p ~/runner-scripts/x.sh",
-            "LD_PRELOAD=/tmp/evil.so ~/runner-scripts/x.sh",
+            "WRITE=1 ~/tools/x.sh", "WRITE=1 ~/tools/x.sh --project p", "PROJECT=p ~/tools/x.sh",
+            "LD_PRELOAD=/tmp/evil.so ~/tools/x.sh",
         ] {
             assert!(!m.matches_cmd(&cmd(c)), "rule without env matched: {c}");
         }
@@ -868,13 +873,13 @@ mod env_prefix_matching_tests {
     #[test]
     fn a_rule_that_declares_the_env_prefix_matches_it() {
         // The form already in the user's settings for deliberately-approved mutations.
-        let m = matcher(&["WRITE=1 ~/runner-scripts/x.sh:*", "~/runner-scripts/x.sh:*"]);
-        assert!(m.matches_cmd(&cmd("WRITE=1 ~/runner-scripts/x.sh")));
-        assert!(m.matches_cmd(&cmd("WRITE=1 ~/runner-scripts/x.sh --force")));
-        assert!(m.matches_cmd(&cmd("~/runner-scripts/x.sh")));
+        let m = matcher(&["WRITE=1 ~/tools/x.sh:*", "~/tools/x.sh:*"]);
+        assert!(m.matches_cmd(&cmd("WRITE=1 ~/tools/x.sh")));
+        assert!(m.matches_cmd(&cmd("WRITE=1 ~/tools/x.sh --force")));
+        assert!(m.matches_cmd(&cmd("~/tools/x.sh")));
         // ...but only THAT assignment; a different one is a different command.
-        assert!(!m.matches_cmd(&cmd("WRITE=0 ~/runner-scripts/x.sh")));
-        assert!(!m.matches_cmd(&cmd("DEBUG=1 ~/runner-scripts/x.sh")));
+        assert!(!m.matches_cmd(&cmd("WRITE=0 ~/tools/x.sh")));
+        assert!(!m.matches_cmd(&cmd("DEBUG=1 ~/tools/x.sh")));
     }
 
     #[test]
@@ -896,14 +901,14 @@ mod env_prefix_matching_tests {
     /// An env VALUE containing whitespace has no unambiguous flat rendering, and assignments sit
     /// BEFORE the program name — so a value that swallows the rest of a pattern would let a rule
     /// for one program match a different one. This was live for a few minutes during development:
-    /// `Bash(WRITE=1 ~/runner-scripts/x.sh:*)` matched `WRITE='1 ~/runner-scripts/x.sh' rm -rf /`,
+    /// `Bash(WRITE=1 ~/tools/x.sh:*)` matched `WRITE='1 ~/tools/x.sh' rm -rf /`,
     /// which runs `rm`. Such a command now matches nothing.
     #[test]
     fn a_value_containing_whitespace_matches_no_rule() {
-        let m = matcher(&["WRITE=1 ~/runner-scripts/x.sh:*"]);
-        assert!(m.matches_cmd(&cmd("WRITE=1 ~/runner-scripts/x.sh --force")));
+        let m = matcher(&["WRITE=1 ~/tools/x.sh:*"]);
+        assert!(m.matches_cmd(&cmd("WRITE=1 ~/tools/x.sh --force")));
         assert!(
-            !m.matches_cmd(&cmd("WRITE='1 ~/runner-scripts/x.sh' rm -rf /")),
+            !m.matches_cmd(&cmd("WRITE='1 ~/tools/x.sh' rm -rf /")),
             "a spaced value smuggled the pattern and matched a different program",
         );
 
@@ -927,8 +932,8 @@ mod env_prefix_matching_tests {
     /// Stated generally so a future pattern form cannot reintroduce the hole for one spelling.
     #[test]
     fn prepending_any_assignment_breaks_a_match_the_rule_does_not_declare() {
-        let rules = ["tool", "tool:*", "tool sub", "tool sub:*", "~/runner-scripts/x.sh:*"];
-        let commands = ["tool", "tool sub", "tool sub --flag", "~/runner-scripts/x.sh --flag"];
+        let rules = ["tool", "tool:*", "tool sub", "tool sub:*", "~/tools/x.sh:*"];
+        let commands = ["tool", "tool sub", "tool sub --flag", "~/tools/x.sh --flag"];
         let assignments = ["WRITE=1", "PROJECT=p", "LD_PRELOAD=/tmp/e.so", "A=1"];
 
         let mut checked = 0;

@@ -256,6 +256,23 @@ fn opened(word: &Word) -> Result<Vec<String>, ()> {
     if words.iter().any(|word| word.contains(UNRESOLVED_BRACE)) { Err(()) } else { Ok(words) }
 }
 
+pub(super) fn word_is_plain_literal(word: &Word) -> bool {
+    word.0.iter().all(part_is_plain_literal)
+}
+
+fn part_is_plain_literal(part: &WordPart) -> bool {
+    match part {
+        WordPart::Lit(s) | WordPart::SQuote(s) => s.chars().all(is_bare_literal_char),
+        WordPart::Escape(c) => is_bare_literal_char(*c),
+        WordPart::DQuote(inner) => word_is_plain_literal(inner),
+        WordPart::CmdSub(_) | WordPart::ProcSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) | WordPart::AnsiC(_) => false,
+    }
+}
+
+fn is_bare_literal_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | '=')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

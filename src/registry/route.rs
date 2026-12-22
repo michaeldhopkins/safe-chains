@@ -2,7 +2,7 @@ use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 mod credential_args;
 pub(super) mod delegate;
-mod pre_flags;
+pub(super) mod pre_flags;
 mod wrapper;
 use super::policy::{check_owned, flag_given};
 use super::types::{CommandSpec, DispatchKind, ExecutorKind, FallbackSpec, NameMatch, OwnedPolicy, SubSpec, VerbChainSpec};

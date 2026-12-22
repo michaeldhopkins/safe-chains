@@ -5,17 +5,17 @@ check_baseline_lints = true
 fuzz_min_targets = 8
 
 [rust_pinned]
-"src/cst/check.rs" = 735
+"src/cst/check.rs" = 732
 "src/cst/parse.rs" = 1008
 "src/engine/facet.rs" = 686
 "src/engine/resolve/locus.rs" = 437
-"src/engine/resolve/regions.rs" = 866
+"src/engine/resolve/regions.rs" = 845
 "src/engine/resolve.rs" = 1632
 "src/pathgate/handlers.rs" = 430
-"src/registry/build.rs" = 789
+"src/registry/build.rs" = 785
 "src/registry/route.rs" = 412
-"src/registry/mod.rs" = 660
-"src/registry/types.rs" = 575
+"src/registry/mod.rs" = 650
+"src/registry/types.rs" = 551
 
 [pinned_thresholds]
 "cognitive-complexity-threshold" = 30

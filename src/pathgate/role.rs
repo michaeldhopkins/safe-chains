@@ -215,6 +215,19 @@ pub(super) fn flag_value_denied(pos: crate::engine::resolve::locus::WordPosition
     judge_at(pos, role, value) == crate::verdict::Verdict::Denied
 }
 
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub(super) struct WhenClause {
+    #[serde(default)]
+    pub(super) flag: Vec<String>,
+    #[serde(default)]
+    pub(super) value: Vec<String>,
+    #[serde(default)]
+    pub(super) positional: Option<Role>,
+    #[serde(default)]
+    pub(super) flags: std::collections::HashMap<String, Role>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::Role;

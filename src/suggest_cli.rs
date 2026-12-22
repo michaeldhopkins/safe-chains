@@ -140,6 +140,25 @@ fn parse_failure(source: &str, error: &toml::de::Error) -> String {
     format!("line {line}: {}", safe_chains::sanitize_display(&reason))
 }
 
+/// Why safe-chains could not load this file with a block added, or `None` when it could. The
+/// loader's reason can repeat a value from the file, so only where it failed is passed on.
+fn load_failure(existing: &str) -> Option<String> {
+    if existing.trim().is_empty() {
+        return None;
+    }
+    if let Err(e) = toml::from_str::<toml::Value>(existing) {
+        return Some(format!("isn't valid TOML ({})", parse_failure(existing, &e)));
+    }
+    let error = safe_chains::registry::load_toml(existing, "custom-project").err()?;
+    let summary = safe_chains::registry::compact_toml_error(&error);
+    let place = match summary.split_once(": ") {
+        Some((header, _)) if header.contains("at line ") => header.to_string(),
+        _ if summary.contains("at line ") => summary,
+        _ => "its entries are not ones safe-chains accepts".to_string(),
+    };
+    Some(format!("does not load ({})", safe_chains::sanitize_display(&place)))
+}
+
 /// Print the entry a command would need, where it goes, and the pin that activates it. Writes
 /// NOTHING.
 ///
@@ -185,12 +204,9 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     // and safe-chains cannot load one, so the block would never take effect. Reporting "Added
     // this to …" and handing over a pin for it sends the reader off to approve something that
     // cannot work, and the hash pins the broken content. Refuse and say what is wrong instead.
-    if !existing.trim().is_empty()
-        && let Err(e) = toml::from_str::<toml::Value>(&existing)
-    {
-        let why = parse_failure(&existing, &e);
+    if let Some(problem) = load_failure(&existing) {
         eprintln!(
-            "{shown} isn't valid TOML ({why}), so adding to it would leave a file safe-chains can't \
+            "{shown} {problem}, so adding to it would leave a file safe-chains can't \
              load. Fix or move that file, then re-run. The block to add is:\n\n{block}"
         );
         process::exit(1);

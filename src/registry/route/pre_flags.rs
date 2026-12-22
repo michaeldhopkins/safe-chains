@@ -43,7 +43,7 @@ pub(super) fn dispatch_policy(
     }
 }
 
-pub(super) fn skip_pre_flags(
+pub(in crate::registry) fn skip_pre_flags(
     tokens: &[Token],
     pre_standalone: &[String],
     pre_valued: &[String],

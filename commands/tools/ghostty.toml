@@ -96,19 +96,19 @@ standalone = ["--help"]
 [[command.sub]]
 name = "+edit-config"
 candidate = true
-description = "Opens the configuration in $EDITOR, executing whatever program the environment names."
+# Opens the configuration in $EDITOR, executing whatever program the environment names.
 
 [[command.sub]]
 name = "+new-window"
 candidate = true
-description = "Drives an already-running Ghostty instance to open a window; reports itself unsupported on macOS."
+# Drives an already-running Ghostty instance to open a window; reports itself unsupported on macOS.
 
 [[command.sub]]
 name = "+ssh-cache"
 candidate = true
-description = "Maintains the record of remote hosts Ghostty has uploaded its terminfo to; --add/--remove/--clear mutate it, and upstream warns that combining them is unsafe."
+# Maintains the record of remote hosts Ghostty has uploaded its terminfo to; --add/--remove/--clear mutate it, and upstream warns that combining them is unsafe.
 
 [[command.sub]]
 name = "+boo"
 candidate = true
-description = "Displays the Ghostty website's animation in the terminal. Left uncovered because its termination and output behaviour were never established, not because an animation is itself a hazard — this project allows plenty of commands that run until interrupted (tail -f, top, log stream)."
+# Displays the Ghostty website's animation in the terminal. Left uncovered because its termination and output behaviour were never established, not because an animation is itself a hazard — this project allows plenty of commands that run until interrupted (tail -f, top, log stream).

@@ -1311,6 +1311,19 @@
 #
 # Equivalent to writing a spec with bare = false, max_positional = 0,
 # and no flags or subs — just shorter.
+#
+# `deny = true` also works on `[[command.sub]]` (or nested
+# `[[command.sub.sub]]`) to refuse one subcommand while keeping the
+# command's other rules (or built-in rules for sibling subcommands).
+# A `deny = true` rule in either custom file wins over approvals in
+# either file and over built-in rules for that command or subcommand:
+#
+# [[command]]
+# name = "mytool"
+# bare = true
+# [[command.sub]]
+# name = "delete"
+# deny = true
 
 # ─────────────────────────────────────────────────────────────────────
 # CANDIDATE — record that a command was considered but not approved

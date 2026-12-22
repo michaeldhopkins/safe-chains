@@ -8,14 +8,6 @@ use std::cell::RefCell;
 #[cfg(not(test))]
 use std::sync::LazyLock;
 
-#[derive(serde::Deserialize)]
-struct File {
-    #[serde(default)]
-    workspace_roots: Vec<String>,
-    #[serde(default)]
-    repository_roots: Vec<String>,
-}
-
 #[cfg(test)]
 thread_local! {
     static TEST_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -184,11 +176,15 @@ fn load() -> (Vec<String>, Vec<String>) {
 }
 
 pub(super) fn parse(source: &str) -> Vec<String> {
-    toml::from_str::<File>(source).map(|file| file.workspace_roots).unwrap_or_default()
+    crate::registry::user_schema::validate_user_config(source)
+        .map(|file| file.workspace_roots)
+        .unwrap_or_default()
 }
 
 pub(super) fn parse_repository_roots(source: &str) -> Vec<String> {
-    toml::from_str::<File>(source).map(|file| file.repository_roots).unwrap_or_default()
+    crate::registry::user_schema::validate_user_config(source)
+        .map(|file| file.repository_roots)
+        .unwrap_or_default()
 }
 
 #[cfg(not(test))]

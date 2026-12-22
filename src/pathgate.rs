@@ -50,6 +50,7 @@ pub(crate) enum Shape {
 /// `pathgates.toml` (`[roles.X]`) or, preferably, co-located in the command's own TOML
 /// (`[command.path_gate]`) so a path-bearing flag can't ship ungated by forgetting the other file.
 #[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct RoleSpec {
     #[serde(default)]
     positional: Role,
@@ -98,34 +99,7 @@ pub(crate) struct RoleSpec {
     /// several clauses match, the most restrictive of them wins, so an entry that overlaps itself
     /// fails safe instead of depending on declaration order.
     #[serde(default)]
-    when: Vec<WhenClause>,
-}
-
-/// One value-aware mode clause on a `[roles.X]` gate. See `RoleSpec::when`.
-#[derive(Deserialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct WhenClause {
-    /// Flag spellings that select this clause — every spelling of one flag, since a tool that
-    /// accepts `-o` and `--output` must not behave differently by which the caller typed.
-    #[serde(default)]
-    flag: Vec<String>,
-    /// Values the flag must carry for the clause to hold. Empty means PRESENCE alone selects it,
-    /// which is `write_when`'s semantics expressed in the general form.
-    #[serde(default)]
-    value: Vec<String>,
-    /// The positional role while this clause holds. Omitted when the clause only re-roles flags.
-    #[serde(default)]
-    positional: Option<Role>,
-    /// Flag roles while this clause holds, overriding the gate's own `flags` map.
-    ///
-    /// The positional payload above covers a tool whose OPERANDS change role with the mode. This
-    /// covers the other half: a tool where one flag's VALUE changes role because of another flag.
-    /// `gomodifytags -file X` prints the modified source to stdout, and `-w` makes it rewrite X in
-    /// place — so `-file` is a read or a write depending on `-w`, which no map keyed on the flag
-    /// alone can say. It was authored `write` unconditionally as the fail-closed choice, at the
-    /// cost of denying every read-only run.
-    #[serde(default)]
-    flags: HashMap<String, Role>,
+    when: Vec<role::WhenClause>,
 }
 
 impl RoleSpec {
@@ -397,7 +371,7 @@ fn apply_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> boo
 /// matters: `dart format -o something-new` keeps the declared default (`write`) rather than
 /// stepping down to `read`, so a value this entry has never heard of cannot talk the gate into
 /// treating a rewrite as a read.
-fn clause_holds(clause: &WhenClause, tokens: &[Token]) -> bool {
+fn clause_holds(clause: &role::WhenClause, tokens: &[Token]) -> bool {
     let mut found = None;
     let mut i = 1;
     while i < tokens.len() {

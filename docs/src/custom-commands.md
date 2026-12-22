@@ -96,6 +96,18 @@ deny = true
 
 Three lines and `gh` is denied in this project: bare invocation, subcommands, and every flag.
 
+You can also set `deny = true` on a single `[[command.sub]]` (or nested `[[command.sub.sub]]`) to keep `mytool` or sibling subcommands approved while `mytool delete` always asks. It wins over approvals in either `~/.config/safe-chains.toml` or `.safe-chains.toml` and over built-in rules for that subcommand:
+
+```toml
+[[command]]
+name = "mytool"
+bare = true
+
+[[command.sub]]
+name = "delete"
+deny = true
+```
+
 ## Generate one with an AI
 
 Paste your tool's `--help` output and this prompt into Claude or another LLM:

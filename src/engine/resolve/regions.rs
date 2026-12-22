@@ -345,24 +345,6 @@ pub(super) struct Grant {
     pub(super) source: GrantSource,
 }
 
-// Grants are read from the user config in the real binary; tests inject them via `with_grants`.
-#[cfg(not(test))]
-#[derive(Deserialize)]
-struct GrantEntry {
-    path: String,
-    #[serde(default)]
-    read: bool,
-    #[serde(default)]
-    write: bool,
-}
-
-#[cfg(not(test))]
-#[derive(Deserialize)]
-struct GrantFile {
-    #[serde(default)]
-    grant: Vec<GrantEntry>,
-}
-
 #[cfg(not(test))]
 fn load_user_grants() -> Vec<Grant> {
     if std::env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
@@ -372,25 +354,22 @@ fn load_user_grants() -> Vec<Grant> {
         return Vec::new();
     };
     let mut grants = Vec::new();
-    // ~/.config/safe-chains.toml — safe-chains' own grant list (read and/or write). XDG is
-    // deliberately not honored so a redirected env var can't point the trust root at an
-    // agent-writable dir (see custom.rs).
     if let Ok(src) = std::fs::read_to_string(home.join(".config/safe-chains.toml")) {
-        grants.extend(toml::from_str::<GrantFile>(&src).map(|f| f.grant).unwrap_or_default().into_iter().flat_map(|g| {
-            grant_matchers(&g.path).into_iter().map(move |m| Grant {
-                matcher: m,
-                read: g.read,
-                write: g.write,
-                source: GrantSource::UserConfig,
-            })
-        }));
+        grants.extend(
+            crate::registry::user_schema::validate_user_config(&src)
+                .map(|f| f.grant)
+                .unwrap_or_default()
+                .into_iter()
+                .flat_map(|g| {
+                    grant_matchers(&g.path).into_iter().map(move |m| Grant {
+                        matcher: m,
+                        read: g.read,
+                        write: g.write,
+                        source: GrantSource::UserConfig,
+                    })
+                }),
+        );
     }
-    // ~/.claude/settings.json Read(...) rules — the harness's own read approvals, honored
-    // read-only (an Edit()/Write() rule never becomes a write grant). The command-grant
-    // analogue lives in `allowlist.rs`.
-    // Same scoping as the command bridge: these are Claude's own `Read(...)` approvals, so they
-    // count only when Claude is the harness. Unconditionally, a Claude file was widening path
-    // grants under Codex and every other target (`crate::trust_claude_config`).
     if crate::claude_config_trusted() {
         grants.extend(claude_settings_read_grants(&home));
     }

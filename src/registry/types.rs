@@ -23,21 +23,22 @@ mod hooks;
 pub(super) use hooks::SpecHooks;
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct TomlFile {
-    // Defaulted so a user config that contains only `[[trusted]]` (the repo-pin
-    // list, parsed separately) is valid. Unknown tables like `[[trusted]]` are
-    // ignored here.
     #[serde(default)]
     pub command: Vec<TomlCommand>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct TomlCommand {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
     pub candidate: Option<bool>,
+    #[serde(default)]
+    pub profile: Option<String>,
     #[serde(default)]
     pub aliases: Vec<String>,
     #[serde(default)]
@@ -334,36 +335,6 @@ pub(super) struct TomlVerbChain {
     /// The allowlist of verb names permitted in every `then`-segment.
     #[serde(default)]
     pub verbs: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TomlMatrix {
-    pub parents: Vec<String>,
-    pub level: TomlLevel,
-    pub actions: std::collections::HashMap<String, TomlMatrixAction>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-pub(super) enum TomlMatrixAction {
-    /// Shorthand: `list = "policy_name"` — references handler_policy by
-    /// name; no guard required.
-    Policy(String),
-    /// Detailed form: `download = { policy = "release_download", guard
-    /// = "--output", guard_short = "-O" }`. The guard flag must be
-    /// present in the action's args for the dispatch to succeed.
-    Detailed(TomlMatrixActionDetailed),
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TomlMatrixActionDetailed {
-    pub policy: String,
-    #[serde(default)]
-    pub guard: Option<String>,
-    #[serde(default)]
-    pub guard_short: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

@@ -1,9 +1,11 @@
 mod build;
 pub(crate) mod custom;
 mod cwd_writes;
+mod deny;
 pub mod folder_config;
 mod insert;
 mod lookup;
+pub(crate) mod user_schema;
 pub use custom::{ProjectRoot, fuzz_load_config, install_project_search};
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
@@ -18,10 +20,14 @@ mod passthrough_gate;
 pub(crate) mod policy;
 pub(crate) mod types;
 
+use custom::CUSTOM_REGISTRY;
+pub use custom::custom_dispatch;
+pub(crate) use custom::is_custom_denied;
 #[cfg(test)]
-use std::cell::RefCell;
+pub(crate) use custom::{with_test_commands, with_test_custom};
 use std::collections::HashMap;
 use std::sync::LazyLock;
+pub use user_schema::compact_toml_error;
 
 use crate::parse::Token;
 use crate::verdict::Verdict;
@@ -43,66 +49,13 @@ static CMD_HANDLERS: LazyLock<HashMap<&'static str, HandlerFn>> = LazyLock::new(
 
 static SUB_HANDLERS: LazyLock<HashMap<&'static str, HandlerFn>> = LazyLock::new(crate::handlers::custom_sub_handlers);
 
-static CUSTOM_REGISTRY: LazyLock<HashMap<String, CommandSpec>> = LazyLock::new(|| {
-    let mut map = HashMap::new();
-    custom::apply_custom(&mut map);
-    map
-});
-
 pub fn toml_dispatch(tokens: &[Token]) -> Option<Verdict> {
+    if is_custom_denied(tokens) {
+        return Some(Verdict::Denied);
+    }
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
     // Built-ins only: custom_dispatch already ran, and a second look would skip the Rust handlers.
     spec_by_name(cmd).map(|spec| dispatch_spec(tokens, spec))
-}
-
-/// Looks up the command in the runtime custom registry (project-local
-/// `.safe-chains.toml`, then user-level `~/.config/safe-chains.toml`).
-/// A match here wins over the built-in hardcoded handlers, which is how
-/// an override of `gh` takes effect.
-pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
-    let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
-    #[cfg(test)]
-    if let Some(verdict) = dispatch_test_command(tokens, cmd) {
-        return Some(verdict);
-    }
-    CUSTOM_REGISTRY.get(cmd).map(|spec| dispatch_spec(tokens, spec))
-}
-
-#[cfg(test)]
-thread_local! {
-    static TEST_COMMANDS: RefCell<HashMap<String, CommandSpec>> = RefCell::new(HashMap::new());
-}
-
-#[cfg(test)]
-pub(crate) fn with_test_commands<R>(source: &str, body: impl FnOnce() -> R) -> R {
-    let specs = load_toml(source, "test").unwrap_or_else(|e| panic!("test commands: {e}"));
-    TEST_COMMANDS.with(|slot| {
-        let mut map = slot.borrow_mut();
-        map.clear();
-        for spec in specs {
-            map.insert(spec.name.clone(), spec);
-        }
-    });
-    let _guard = TestCommandGuard;
-    body()
-}
-
-#[cfg(test)]
-struct TestCommandGuard;
-
-#[cfg(test)]
-impl Drop for TestCommandGuard {
-    fn drop(&mut self) {
-        TEST_COMMANDS.with(|slot| slot.borrow_mut().clear());
-    }
-}
-
-#[cfg(test)]
-fn dispatch_test_command(tokens: &[Token], cmd: &str) -> Option<Verdict> {
-    TEST_COMMANDS.with(|slot| {
-        let map = slot.borrow();
-        map.get(cmd).map(|spec| dispatch_spec(tokens, spec))
-    })
 }
 
 /// The canonical command name `cmd` resolves to via the registry's alias map (`gcat` → `cat`,
@@ -628,7 +581,7 @@ fn handler_spec(cmd_name: &str) -> Option<&'static CommandSpec> {
 /// function does not validate that `tokens` is syntactically allowed —
 /// callers must have already passed it through the regular dispatcher.
 pub fn is_eval_safe_invocation(tokens: &[Token]) -> bool {
-    if tokens.is_empty() {
+    if tokens.is_empty() || is_custom_denied(tokens) {
         return false;
     }
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);

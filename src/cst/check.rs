@@ -523,6 +523,9 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 }
 
 fn leaf_verdict(tokens: &[Token]) -> Verdict {
+    if crate::registry::is_custom_denied(tokens) {
+        return Verdict::Denied;
+    }
     crate::handlers::direct_script::judged(tokens, |tokens| {
         let legacy = handlers::dispatch(tokens);
         super::netargs::with_egress(tokens, crate::engine::bridge::gated_engine_verdict(tokens).unwrap_or(legacy))
@@ -635,25 +638,7 @@ fn script_yields_eval_safe(script: &Script) -> bool {
 /// invocation static across parse-time and runtime — what you see in
 /// the source is what the tool receives.
 fn word_is_plain_literal(word: &Word) -> bool {
-    word.0.iter().all(part_is_plain_literal)
-}
-
-fn part_is_plain_literal(part: &WordPart) -> bool {
-    match part {
-        WordPart::Lit(s) | WordPart::SQuote(s) => s.chars().all(is_bare_literal_char),
-        WordPart::Escape(c) => is_bare_literal_char(*c),
-        WordPart::DQuote(inner) => word_is_plain_literal(inner),
-        WordPart::CmdSub(_) | WordPart::ProcSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) | WordPart::AnsiC(_) => false,
-    }
-}
-
-/// Bare-literal alphabet: ASCII alphanumerics plus a tight punctuation
-/// set covering identifiers (`_`, `-`), versions / paths (`.`, `/`),
-/// and the long-flag value form (`=`). New chars require an explicit
-/// eval-safe use case — add by extending this match, never by
-/// excluding individual hostile chars.
-fn is_bare_literal_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | '=')
+    super::eval::word_is_plain_literal(word)
 }
 
 /// Whether a command's redirects are acceptable on the USER-ALLOWLIST path — the one taken when the
@@ -664,9 +649,9 @@ fn is_bare_literal_char(c: char) -> bool {
 /// that second copy was wrong in BOTH directions:
 ///
 /// - Too strict on writes. A granted runner script could not redirect anywhere, not even into the
-///   session scratchpad: `~/runner-scripts/x.sh > $SCRATCH/out.txt` fell through to a prompt while
+///   session scratchpad: `~/tools/x.sh > $SCRATCH/out.txt` fell through to a prompt while
 ///   the byte-identical `cat f > $SCRATCH/out.txt` auto-approved through the engine path.
-/// - Too lax on reads. `Redir::Read` was unconditionally true, so `~/runner-scripts/x.sh <
+/// - Too lax on reads. `Redir::Read` was unconditionally true, so `~/tools/x.sh <
 ///   /etc/shadow` fed a credential to a granted command without ever consulting the read locus.
 ///
 /// One model, one answer. A grant covers the command; the redirect is still gated by where it

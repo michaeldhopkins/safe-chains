@@ -141,34 +141,33 @@ fn write_user(root: &Path, user_toml: &str) {
 fn run_with<R>(dir: tempfile::TempDir, user: &str, project: Option<PathBuf>, body: impl FnOnce() -> R) -> R {
     let root = dir.path().to_path_buf();
     let guard = FixtureGuard::install(root, Some(dir));
-    let result = match overlay_source(user, project.as_deref()) {
-        Some(source) => crate::registry::with_test_commands(&source, body),
-        None => body(),
+    let sources = overlay_sources(user, project.as_deref());
+    let result = if sources.is_empty() {
+        body()
+    } else {
+        let refs: Vec<(&str, &str)> = sources.iter().map(|(s, c)| (s.as_str(), *c)).collect();
+        crate::registry::with_test_custom(&refs, body)
     };
     drop(guard);
     result
 }
 
-/// Command text for the test overlay. A project file is included only when the user text pins it.
-/// A source that does not load is left out, the way the real loader skips a file it cannot read.
-/// Project text is concatenated as written: `[command.output]` is not stripped here. The loader's
-/// `repo_scoped` does that, and the test of the restriction calls `repo_scoped` itself.
-fn overlay_source(user: &str, project: Option<&Path>) -> Option<String> {
+fn overlay_sources(user: &str, project: Option<&Path>) -> Vec<(String, &'static str)> {
     let mut parts = Vec::new();
-    if has_commands(user) {
-        parts.push(user.to_string());
+    let mut trusted = Vec::new();
+    if let Ok(loaded) = super::super::user_schema::validate_user_config(user) {
+        trusted = loaded.trusted;
+        if !loaded.command.is_empty() {
+            parts.push((user.to_string(), "custom-user"));
+        }
     }
     if let Some(path) = project
         && let Ok(bytes) = std::fs::read(path)
-        && super::repo_is_trusted(path, &bytes, &super::parse_trusted(user))
+        && super::repo_is_trusted(path, &bytes, &trusted)
         && let Ok(text) = std::str::from_utf8(&bytes)
-        && has_commands(text)
+        && super::super::user_schema::load_custom_entries(text, "custom-project").is_ok_and(|l| !l.specs.is_empty())
     {
-        parts.push(text.to_string());
+        parts.push((text.to_string(), "custom-project"));
     }
-    if parts.is_empty() { None } else { Some(parts.join("\n")) }
-}
-
-fn has_commands(source: &str) -> bool {
-    super::load_toml(source, "fixture").is_ok_and(|specs| !specs.is_empty())
+    parts
 }

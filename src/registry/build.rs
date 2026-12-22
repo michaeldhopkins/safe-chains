@@ -380,6 +380,9 @@ fn build_policy_sub_kind(
 #[allow(clippy::too_many_lines)]
 pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<CommandSpec, String> {
     validate::assert_flat_or_structured(&toml)?;
+    if toml.profile.is_some() {
+        fail!("command '{}' sets `profile` without `candidate = true`", toml.name);
+    }
     validate::assert_fallback_requires_handler(&toml)?;
     validate::assert_matrix_policy_keys_exist(&toml)?;
     assert_no_candidate_shadowed_by_glob(&toml.name, &toml.sub, &toml.first_arg)?;
@@ -756,14 +759,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
 /// the top of this module. A broken built-in is denied by lookup instead of panicking there, so a
 /// bad `commands/*.toml` cannot take the hook down and let the harness proceed.
 pub fn load_toml(source: &str, category: &str) -> Result<Vec<CommandSpec>, String> {
-    let file: types::TomlFile = match toml::from_str(source) {
-        Ok(f) => f,
-        Err(e) => {
-            let preview: String = source.chars().take(80).collect();
-            fail!("invalid TOML command definition: {e}\n  source begins: {preview}");
-        }
-    };
-    file.command
+    super::user_schema::parse_commands(source, category)?
         .into_iter()
         .filter(|cmd| !cmd.candidate.unwrap_or(false))
         .map(|cmd| build_command(cmd, category))

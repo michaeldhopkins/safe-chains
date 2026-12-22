@@ -149,12 +149,59 @@ fn assert_loopback_localizes_is_coherent(parent: &str, name: &str, toml: &TomlSu
     Ok(())
 }
 
+fn build_denied_sub(parent: &str, toml: &TomlSub) -> Result<SubSpec, String> {
+    let name = &toml.name;
+    ensure!(
+        toml.eval_safe != Some(true),
+        "command '{parent}' sub `{name}` sets both `deny = true` and `eval_safe = true`. \
+         These are contradictory — deny silently dominates. Drop one.",
+    );
+    ensure!(toml.candidate != Some(true), "command '{parent}' sub `{name}` sets both `deny = true` and `candidate = true`. Drop one.",);
+    ensure!(toml.profile.is_none(), "command '{parent}' sub `{name}` sets both `deny = true` and `profile`. Drop one.",);
+    ensure!(
+        toml.sub.is_empty(),
+        "command '{parent}' sub `{name}` sets `deny = true` and has nested subcommands — \
+         drop the nested subcommands, or drop `deny = true`.",
+    );
+    Ok(SubSpec {
+        name: name.clone(),
+        output: None,
+        writes_cwd: None,
+        name_match: if toml.per_database { NameMatch::WithDatabaseSuffix } else { NameMatch::Exact },
+        kind: super::super::types::DispatchKind::Policy {
+            policy: OwnedPolicy::deny_all(),
+            level: crate::verdict::SafetyLevel::Inert,
+            shape: None,
+        },
+        policy_ref: None,
+        profile: None,
+        flags: Vec::new(),
+        allowed_standalone: Vec::new(),
+        allowed_valued: Vec::new(),
+        allowed_unknown: UnknownTolerance::Strict,
+        eval_safe: false,
+        eval_safe_flags: Vec::new(),
+        eval_safe_flag_values: std::collections::HashMap::new(),
+        eval_safe_required_flags: Vec::new(),
+        network_destination: false,
+        destination_flag: None,
+        loopback_valued: Vec::new(),
+        loopback_effect: LoopbackEffect::AdmitOnly,
+        refuse_operands: Vec::new(),
+        output_path_flags: Vec::new(),
+        flag_values: Vec::new(),
+    })
+}
+
 pub(super) fn build_sub(
     parent: &str,
     mut toml: TomlSub,
     handler_policies: &std::collections::HashMap<String, OwnedPolicy>,
 ) -> Result<SubSpec, String> {
     check_no_legacy_positional_style(&toml.name, toml.positional_style)?;
+    if toml.deny.unwrap_or(false) {
+        return build_denied_sub(parent, &toml);
+    }
     let name = toml.name.clone();
     let policy_ref = toml.policy.clone();
     let profile = toml.profile.clone();

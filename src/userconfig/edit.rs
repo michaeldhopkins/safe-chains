@@ -76,20 +76,8 @@ pub fn check_loads(source: &str) -> Result<(), EditError> {
     if source.trim().is_empty() {
         return Ok(());
     }
-    let parsed: toml::Value = toml::from_str(source).map_err(|e| EditError::DoesNotLoad(first_line(&e.to_string())))?;
-    crate::registry::load_toml(source, "custom-user").map_err(|e| EditError::DoesNotLoad(first_line(&e)))?;
-    let grants = match parsed.get("grant") {
-        None => return Ok(()),
-        Some(toml::Value::Array(grants)) => grants,
-        Some(_) => return Err(EditError::DoesNotLoad("`grant` must be a list of [[grant]] tables".into())),
-    };
-    for grant in grants {
-        let has_path = grant.get("path").is_some_and(toml::Value::is_str);
-        let flags_ok = ["read", "write"].iter().all(|k| grant.get(k).is_none_or(toml::Value::is_bool));
-        if !has_path || !flags_ok {
-            return Err(EditError::DoesNotLoad("every [[grant]] needs a path, and read and write must be true or false".into()));
-        }
-    }
+    crate::registry::user_schema::validate_user_config(source)
+        .map_err(|e| EditError::DoesNotLoad(crate::registry::user_schema::compact_toml_error(&e)))?;
     Ok(())
 }
 

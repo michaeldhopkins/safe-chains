@@ -296,7 +296,7 @@ desdp	description,examples
 detekt	examples,version
 devbox	description,examples,version
 devenv	examples,no-tolerance,profiled
-devicectl	description,examples,no-tolerance,profiled
+devicectl	description,no-tolerance,profiled
 dict	description,examples,no-tolerance
 diesel	description,examples,no-tolerance,profiled
 diff	examples,version

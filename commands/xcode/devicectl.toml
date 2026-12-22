@@ -4,7 +4,7 @@ description = "Apple CoreDevice CLI (normally invoked as `xcrun devicectl`) for 
 url = "https://theapplewiki.com/wiki/Devicectl"
 researched_version = "Xcode 16 / CoreDevice (devicectl)"
 bare_flags = ["--help", "--version", "-h"]
-examples = [
+examples_safe = [
     "devicectl list devices",
     "devicectl list preferredDDI",
     "devicectl device info details --device 00008132-0001",

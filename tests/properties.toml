@@ -663,6 +663,8 @@ owed = [
 "src/registry/build_eval_safe.rs" = ["bare_literal_eval_safe_values_are_accepted", "a_non_literal_eval_safe_value_is_rejected"]
 "src/registry/build_sub.rs" = ["aliases_inherit_the_canonical_declaration"]
 "src/registry/build_validate.rs" = ["mixing_flat_fields_with_subs_names_every_conflicting_field"]
+"src/registry/deny.rs" = ["subcommand_deny_matches_across_arbitrary_pre_flags_and_never_matches_other_subs"]
+"src/registry/user_schema.rs" = ["unknown_top_level_key_is_rejected_with_key_and_line", "unknown_section_key_is_rejected_with_key_and_line"]
 "src/registry/route/wrapper.rs" = [
   "bare_flags_approve_only_when_every_arg_is_listed",
   "valued_equals_flags_advance_to_the_inner_command",
