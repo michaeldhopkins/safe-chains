@@ -2564,7 +2564,7 @@ mod tests {
     fn a_pwd_outside_the_worktree_does_not_stand_in_for_a_file_there() {
         let home = crate::process_home::var().expect("HOME");
         let root = format!("{}/projects/app", home.trim_end_matches('/'));
-        let _guard = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+        let _guard = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
         for command in
             ["cd /etc && cat $(pwd)/shadow", "cd /var/log && cat $(pwd)/auth.log", "cd ~/Library && cat $(pwd)/Keychains/login.keychain-db"]
         {
@@ -2981,7 +2981,7 @@ bare = true
         );
 
         // Context says the shell is in /etc → relative operands are /etc/* → machine → deny.
-        let _g = crate::pathctx::enter(PathCtx { cwd: Some("/etc".into()), root: Some("/home/u/proj".into()), ..Default::default() });
+        let _g = crate::pathctx::enter(PathCtx::new(Some("/etc".into()), crate::pathctx::Root::Known("/home/u/proj".into()), None));
         for p in ["*", "hosts", "config", "cron.d"] {
             assert_eq!(classify_locus(p), LocalLocus::Machine, "{p}: cwd=/etc → machine");
         }

@@ -7,7 +7,7 @@ use proptest::prelude::*;
 const ROOT: &str = "/nonexistent/safe-chains-test-work";
 
 fn workspace() -> crate::pathctx::PathCtx {
-    crate::pathctx::PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), ..Default::default() }
+    crate::pathctx::PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None)
 }
 
 fn is_safe_command(cmd: &str) -> bool {

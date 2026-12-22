@@ -10,7 +10,7 @@ const PLUS_COMMANDS: &[&str] = &[
 const STDIN_COMMANDS: &[&str] = &["vim", "vi", "view", "rvim", "vimdiff", "rview", "ex", "nvim", "nano", "pico", "rnano"];
 
 fn allowed(cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     crate::command_verdict(cmd).is_allowed()
 }
 

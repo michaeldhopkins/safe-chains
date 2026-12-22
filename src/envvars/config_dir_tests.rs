@@ -14,7 +14,7 @@ fn in_project(cmd: &str) -> bool {
 }
 
 fn in_folder(cwd: &str, root: &str, cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(cwd.into()), root: Some(root.into()), session_id: Some(SID.into()) });
+    let _g = enter(PathCtx::new(Some(cwd.into()), crate::pathctx::Root::Known(root.into()), Some(SID.into())));
     crate::command_verdict(cmd).is_allowed()
 }
 
@@ -172,7 +172,7 @@ fn a_relative_location_is_refused_since_the_program_may_resolve_it_elsewhere() {
         let moved = cmd.replacen(" git ", &format!(" git -C {s} "), 1).replacen(" jj ", &format!(" jj -R {s} "), 1);
         assert!(!in_project(&moved), "should be refused: {moved}");
     }
-    let _g = enter(PathCtx::default());
+    let _g = enter(PathCtx::new(None, crate::pathctx::Root::Unknown, None));
     assert!(!crate::command_verdict("HOME=x git log").is_allowed());
     assert!(crate::command_verdict("HOME=~ git log").is_allowed());
 }

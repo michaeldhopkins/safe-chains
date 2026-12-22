@@ -172,7 +172,7 @@ fn approved_in_project(command: &str) -> bool {
     use safe_chains::pathctx::{PathCtx, enter};
     let home = isolate_home::home().to_str().expect("utf-8 home").to_string();
     let project = format!("{home}/projects/jjprobe");
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), safe_chains::pathctx::Root::Known(project), None));
     approved(command)
 }
 

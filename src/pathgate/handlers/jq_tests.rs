@@ -237,7 +237,7 @@ fn jq_filters_with_brackets_approve_in_a_populated_working_directory() {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
     let root = dir.path().to_string_lossy().into_owned();
-    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
 
     for line in [
         "jq -r '.items[]'",
@@ -298,7 +298,7 @@ fn jq_toml_examples_safe_approve_in_a_populated_working_directory() {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
     let root = dir.path().to_string_lossy().into_owned();
-    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
 
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands/data/jq.toml");
     let doc: toml::Value = toml::from_str(&std::fs::read_to_string(&path).expect("read jq.toml")).expect("parse jq.toml");
@@ -407,7 +407,11 @@ proptest! {
         let dir = tempfile::tempdir().expect("tempdir");
         std::fs::write(dir.path().join("data.json"), "{}\n").expect("write fixture");
         let root = dir.path().to_string_lossy().into_owned();
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+        Some(root.clone()),
+        crate::pathctx::Root::Known(root),
+        None,
+    ));
 
         let prefix = if options.is_empty() { String::new() } else { format!("{} ", options.join(" ")) };
         let tail = if with_file { " ./data.json" } else { "" };

@@ -14,9 +14,9 @@ pub enum Root {
     Unknown,
 }
 
-/// The workspace ROOT (project dir), falling back to `cwd` (the hook defaults root to cwd), or
-/// [`Root::Unknown`] when the context names a folder that is not a usable one: the unknown-folder
-/// sentinel, or a `cd` that could not be resolved.
+/// The workspace ROOT (project dir), or [`Root::Unknown`] when the context names a folder that is
+/// not a usable one: an unknown root, the unknown-folder sentinel, or a `cd` that could not be
+/// resolved.
 ///
 /// An evaluation that was handed no context at all (a library caller, not a harness) has no
 /// workspace boundary to be wrong about, so its root is the empty `Known("")`: not an absolute
@@ -28,7 +28,7 @@ pub fn root() -> Root {
         if b.cwd.is_none() && b.root.is_none() {
             return Root::Known(String::new());
         }
-        match b.root.as_ref().or(b.cwd.as_ref()).filter(|r| !folder::is_unknown(r) && *r != UNRESOLVED_CWD) {
+        match b.root.as_ref().filter(|r| !folder::is_unknown(r) && *r != UNRESOLVED_CWD) {
             Some(root) => Root::Known(root.clone()),
             None => Root::Unknown,
         }

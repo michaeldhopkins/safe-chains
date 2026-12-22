@@ -10,9 +10,11 @@ use crate::verdict::{SafetyLevel, Verdict};
 /// variables carry the loader/debugger/permission flags — `--require`, `-C linker=`, `--inspect` —
 /// and the accepted sets are large enough that a denylist would rot.
 ///
-/// `-C key=value` is accepted in both spellings: rust and friends allow `-C linker=x` and
-/// `-Clinker=x`, so a lone one-or-two-character flag is joined to the token after it before
-/// matching. Without that, allowing a bare `-C` would admit `-C linker=/tmp/evil`.
+/// `-C key=value` is accepted in both spellings, so a declared value-taking short flag is joined
+/// to the token after it when that glued spelling matches an allowed entry (`-C opt-level=3` and
+/// `-Copt-level=3`). Non-value flags (`-O`, `-g`, `-W` in Ruby) never absorb the next token, so
+/// `CFLAGS='-O /tmp/evil.o'` cannot hide an input file behind `-O*`. A token containing `@` is
+/// refused: it names a response file.
 ///
 /// An entry matches a WHOLE FLAG unless it ends in `*`. Plain `starts_with` matching silently
 /// admitted every longer flag that happened to share a listed one's spelling: `-mod` let
@@ -20,7 +22,7 @@ use crate::verdict::{SafetyLevel, Verdict};
 /// admitted by an accident of naming. No mechanical rule can tell those apart from the legitimate
 /// glued values, since rustc's `-D warnings` glues a letter exactly as `-modfile` does, so the
 /// author states it: `-Xmx*` is a prefix, `-mod` is a whole flag that may carry `=value`.
-pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags: &[PathFlagEntry]) -> Verdict {
+pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags: &[PathFlagEntry], value_flags: &[String]) -> Verdict {
     if value.contains(['\'', '"', '\\']) || value.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r' | '\x1f')) {
         return Verdict::Denied;
     }
@@ -33,40 +35,46 @@ pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags:
         // spelling of that path would get. Checked before `allowed` so a flag cannot be listed in
         // both and reach the ungated branch.
         if let Some((role, path, used)) = path_flag_match(raw[i], raw.get(i + 1).copied(), path_flags) {
-            if path.is_empty() {
+            if path.is_empty() || path.contains('@') {
                 return Verdict::Denied;
             }
             verdict = verdict.combine(gate_path(role, path));
             i += used;
             continue;
         }
-        // A bare short flag that takes a separate value (`-C opt-level=3`, `-I lib`) is glued to the
-        // next token so the pair is matched as one unit.
         let joined;
         let was_joined;
-        let unit =
-            if raw[i].len() == 2 && raw[i].starts_with('-') && raw[i] != "--" && i + 1 < raw.len() && !raw[i + 1].starts_with(['-', '@']) {
-                joined = format!("{}{}", raw[i], raw[i + 1]);
-                was_joined = true;
-                i += 2;
-                joined.as_str()
-            } else {
-                was_joined = false;
-                i += 1;
-                raw[i - 1]
-            };
+        let unit = if let Some(glued) = value_join(raw[i], raw.get(i + 1).copied(), allowed, value_flags) {
+            joined = glued;
+            was_joined = true;
+            i += 2;
+            joined.as_str()
+        } else {
+            was_joined = false;
+            i += 1;
+            raw[i - 1]
+        };
         if was_joined && let Some((role, path, _)) = path_flag_match(unit, None, path_flags) {
-            if path.is_empty() {
+            if path.is_empty() || path.contains('@') {
                 return Verdict::Denied;
             }
             verdict = verdict.combine(gate_path(role, path));
             continue;
         }
-        if !allowed.iter().any(|a| flag_matches(unit, a)) {
+        if unit.contains('@') || !allowed.iter().any(|a| flag_matches(unit, a)) {
             return Verdict::Denied;
         }
     }
     verdict
+}
+
+/// The glued spelling of a declared value-taking short flag and the token after it, when that
+/// spelling is one an allowed entry accepts. A response file is not a value, and a flag whose
+/// glued form matches nothing is left as its own token.
+fn value_join(flag: &str, next: Option<&str>, allowed: &[String], value_flags: &[String]) -> Option<String> {
+    let next = next.filter(|next| value_flags.iter().any(|vf| vf == flag) && !next.starts_with('-') && !next.contains('@'))?;
+    let glued = format!("{flag}{next}");
+    allowed.iter().any(|entry| flag_matches(&glued, entry)).then_some(glued)
 }
 
 /// `(role, value, tokens consumed)` when `tok` is a declared path flag. A space-separated flag with
@@ -106,7 +114,6 @@ pub(super) fn flag_matches(token: &str, entry: &str) -> bool {
         None => token == entry || token.strip_prefix(entry).is_some_and(|r| r.starts_with('=')),
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,26 +181,24 @@ mod tests {
         next: Option<&str>,
         allowed: &[String],
         path_flags: &[PathFlagEntry],
+        value_flags: &[String],
     ) -> Option<(usize, Verdict)> {
         if let Some((role, path, used)) = path_flag_match(tok, next, path_flags) {
-            if path.is_empty() {
+            if path.is_empty() || path.contains('@') {
                 return None;
             }
             return Some((used, gate_path(role, path)));
         }
-        if tok.len() == 2 && tok.starts_with('-') && next.is_some_and(|n| !n.starts_with(['-', '@'])) {
-            let joined = format!("{tok}{}", next.unwrap_or_default());
+        if let Some(joined) = value_join(tok, next, allowed, value_flags) {
             if let Some((role, path, _)) = path_flag_match(&joined, None, path_flags) {
-                if path.is_empty() {
+                if path.is_empty() || path.contains('@') {
                     return None;
                 }
                 return Some((2, gate_path(role, path)));
             }
-            if allowed.iter().any(|a| flag_matches(&joined, a)) {
-                return Some((2, Verdict::Allowed(SafetyLevel::Inert)));
-            }
+            return Some((2, Verdict::Allowed(SafetyLevel::Inert)));
         }
-        allowed.iter().any(|a| flag_matches(tok, a)).then_some((1, Verdict::Allowed(SafetyLevel::Inert)))
+        (!tok.contains('@') && allowed.iter().any(|a| flag_matches(tok, a))).then_some((1, Verdict::Allowed(SafetyLevel::Inert)))
     }
 
     proptest! {
@@ -244,7 +249,7 @@ mod tests {
                 _ => format!("{good_flag}{sep}{bad}"),
             };
 
-            let verdict = option_string_verdict(&candidate, &rule.allowed, &rule.path_flags);
+            let verdict = option_string_verdict(&candidate, &rule.allowed, &rule.path_flags, &rule.value_flags);
             if let Verdict::Allowed(level) = verdict {
                 // Every token produced by splitting on whitespace/\x1f and stripping quotes/escapes
                 // must independently be approved at <= level.
@@ -254,7 +259,7 @@ mod tests {
                 while idx < unquoted.len() {
                     let tok = &unquoted[idx];
                     let next = unquoted.get(idx + 1).map(String::as_str);
-                    let res = check_single_option_allowed(tok, next, &rule.allowed, &rule.path_flags);
+                    let res = check_single_option_allowed(tok, next, &rule.allowed, &rule.path_flags, &rule.value_flags);
                     prop_assert!(
                         res.is_some(),
                         "accepted {candidate:?} but parsed option {tok:?} (next={next:?}) is disallowed"
@@ -288,16 +293,16 @@ mod tests {
             let (_, rule) = &rules[rule_idx % rules.len()];
             // Clean allowed option works.
             let clean = concrete_allowed(&rule.allowed[0]);
-            prop_assert!(option_string_verdict(&clean, &rule.allowed, &rule.path_flags).is_allowed());
+            prop_assert!(option_string_verdict(&clean, &rule.allowed, &rule.path_flags, &rule.value_flags).is_allowed());
 
             // \x1f separator never hides an unlisted flag behind a starred prefix.
             let with_us = format!("{clean}\x1f--unlisted-evil=/tmp/evil");
-            prop_assert_eq!(option_string_verdict(&with_us, &rule.allowed, &rule.path_flags), Verdict::Denied);
+            prop_assert_eq!(option_string_verdict(&with_us, &rule.allowed, &rule.path_flags, &rule.value_flags), Verdict::Denied);
 
             // Lone `-` never joins with the next word to match an allowed flag.
             if let Some(stem) = clean.strip_prefix('-') {
                 let lone_dash = format!("- {stem}");
-                prop_assert_eq!(option_string_verdict(&lone_dash, &rule.allowed, &rule.path_flags), Verdict::Denied);
+                prop_assert_eq!(option_string_verdict(&lone_dash, &rule.allowed, &rule.path_flags, &rule.value_flags), Verdict::Denied);
             }
 
             // Quoting or backslash-escaping a path_flag target never hides an out-of-worktree or empty path.
@@ -307,11 +312,38 @@ mod tests {
                     Sep::Space => format!("{} {quote}{bad_path}{quote}", pf.flag),
                 };
                 prop_assert_eq!(
-                    option_string_verdict(&quoted, &rule.allowed, &rule.path_flags),
+                    option_string_verdict(&quoted, &rule.allowed, &rule.path_flags, &rule.value_flags),
                     Verdict::Denied,
                     "quoted path_flag was accepted: {:?}",
                     quoted
                 );
+            }
+        }
+
+        #[test]
+        fn non_value_flags_never_absorb_a_following_token(
+            flag in prop::sample::select(vec!["-O", "-g", "-W", "-C", "-T", "-D"]),
+            next in "[A-Za-z0-9_./@-]{1,16}".prop_filter("non-flag token", |s| !s.starts_with('-')),
+        ) {
+            let allowed = vec!["-O*".into(), "-g*".into(), "-W*".into(), "-C*".into(), "-T*".into(), "-D*".into()];
+            let line = format!("{flag} {next}");
+            prop_assert_eq!(option_string_verdict(&line, &allowed, &[], &[]), Verdict::Denied);
+        }
+
+        #[test]
+        fn response_file_tokens_are_always_refused(
+            flag in prop::sample::select(vec!["-O", "-D", "-C", "-I"]),
+            target in "[A-Za-z0-9_./-]{1,12}",
+        ) {
+            let allowed = vec!["-O*".into(), "-D*".into(), "-Copt-level".into()];
+            let value_flags = vec!["-D".into(), "-C".into()];
+            let path_flags = vec![PathFlagEntry { flag: "-I".into(), role: PathRole::Exec, sep: Sep::Space }];
+            for line in [
+                format!("@{target}"),
+                format!("{flag}@{target}"),
+                format!("{flag} @{target}"),
+            ] {
+                prop_assert_eq!(option_string_verdict(&line, &allowed, &path_flags, &value_flags), Verdict::Denied);
             }
         }
     }

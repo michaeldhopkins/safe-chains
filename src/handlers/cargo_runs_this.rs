@@ -265,7 +265,12 @@ mod tests {
             None => "[workspace]\nmembers = [\"crates/*\"]\n".to_string(),
         };
         std::fs::write(dir.join("Cargo.toml"), manifest).expect("manifest");
-        let _cwd = crate::pathctx::enter_cwd(Some(dir.join("src").to_string_lossy().into_owned()));
+        let dir_str = dir.to_string_lossy().into_owned();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some(dir.join("src").to_string_lossy().into_owned()),
+            crate::pathctx::Root::Known(dir_str),
+            None,
+        ));
         is_safe_command(cmd)
     }
 
@@ -377,7 +382,12 @@ mod tests {
         let dir = scratch.path().to_path_buf();
         std::fs::create_dir_all(dir.join("src")).expect("project dir");
         std::fs::write(dir.join("Cargo.toml"), manifest).expect("manifest");
-        let _cwd = crate::pathctx::enter_cwd(Some(dir.join("src").to_string_lossy().into_owned()));
+        let dir_str = dir.to_string_lossy().into_owned();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some(dir.join("src").to_string_lossy().into_owned()),
+            crate::pathctx::Root::Known(dir_str),
+            None,
+        ));
         is_safe_command(cmd)
     }
 
@@ -411,7 +421,8 @@ mod tests {
         }
         std::fs::create_dir_all(dir.join("crates")).expect("crates dir");
         std::fs::write(dir.join("crates/README.md"), "notes\n").expect("file");
-        let _cwd = crate::pathctx::enter_cwd(Some(dir.to_string_lossy().into_owned()));
+        let dir_str = dir.to_string_lossy().into_owned();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(dir_str.clone()), crate::pathctx::Root::Known(dir_str), None));
         is_safe_command(cmd)
     }
 
@@ -522,8 +533,13 @@ mod tests {
         if !link.exists() {
             std::os::unix::fs::symlink(this.join("src"), &link).expect("link");
         }
+        let other_str = other.to_string_lossy().into_owned();
         let runs_from = |dir: &str| {
-            let _cwd = crate::pathctx::enter_cwd(Some(other.join(dir).to_string_lossy().into_owned()));
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some(other.join(dir).to_string_lossy().into_owned()),
+                crate::pathctx::Root::Known(other_str.clone()),
+                None,
+            ));
             is_safe_command("cargo run -- mcp")
         };
         assert!(runs_from("."));
@@ -531,7 +547,8 @@ mod tests {
         assert!(!runs_from("link"));
         assert!(!runs_from("link/../src"));
         assert!(!runs_from("missing"));
-        let _cwd = crate::pathctx::enter_cwd(Some(other.to_string_lossy().into_owned()));
+        let _ctx =
+            crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(other_str.clone()), crate::pathctx::Root::Known(other_str), None));
         assert!(!is_safe_command("cargo run --manifest-path link/../Cargo.toml -- mcp"));
         assert!(!is_safe_command("cargo run --manifest-path missing/Cargo.toml -- mcp"));
     }

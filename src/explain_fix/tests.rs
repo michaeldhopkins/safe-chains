@@ -10,7 +10,7 @@ fn home() -> String {
 /// The fix for `command` run from a project under the home directory, at the default level.
 fn fix(command: &str) -> Fix {
     let project = format!("{}/projects/fixprobe", home());
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     fix_for(command, &|c| crate::is_safe_command(c), false)
 }
 
@@ -76,7 +76,7 @@ fn a_stricter_level_is_named_rather_than_blamed_on_a_rule() {
 fn every_offered_grant_changes_the_verdict() {
     let h = home();
     let project = format!("{h}/projects/fixprobe");
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     let mut offered = 0;
     for command in [
         format!("tee {h}/fixnotes/a.md"),
@@ -155,7 +155,7 @@ proptest! {
     #[test]
     fn an_offered_grant_always_works(folder in "zz[a-z]{2,8}", file in "[a-z]{1,8}\\.(txt|md|rs)", verb in prop::sample::select(vec!["tee", "touch", "rm", "mkdir"])) {
         let command = format!("{verb} /opt/{folder}/{file}");
-        let _ctx = enter(PathCtx { cwd: Some("/work/app".into()), root: Some("/work/app".into()), session_id: None });
+        let _ctx = enter(PathCtx::new(Some("/work/app".into()), crate::pathctx::Root::Known("/work/app".into()), None));
         if let Fix::Grant { path, access } = fix_for(&command, &|c| crate::is_safe_command(c), false) {
             let (read, write) = (matches!(access, Access::Read | Access::ReadWrite), matches!(access, Access::Write | Access::ReadWrite));
             prop_assert!(with_hypothetical_grant(&path, read, write, || crate::is_safe_command(&command)), "{} on {}", command, path);
@@ -181,7 +181,7 @@ fn the_snapshot_fix_names_the_flag_only_when_the_flag_is_approved() {
     assert_eq!(crate::engine::resolve::regions::with_grants(&[(repo.as_str(), true, true)], || fix(&command)), snapshot);
     assert!(snapshot.render().contains("--ignore-working-copy"));
     let project = format!("{}/projects/fixprobe", home());
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     let stricter = fix_for(&command, &|_| false, false);
     assert_eq!(
         stricter,
@@ -223,7 +223,7 @@ fn a_pipeline_or_chain_fix_targets_the_first_refused_stage() {
         Fix::AddEntry { names: vec!["my-script.sh".into()], command: "./my-script.sh".into() }
     );
     let project = format!("{}/projects/fixprobe", home());
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     let with_script_allowed = |c: &str| c == "./my-script.sh" || crate::is_safe_command(c);
     assert_eq!(
         fix_for("./my-script.sh | curl -X POST https://example.com", &with_script_allowed, false),

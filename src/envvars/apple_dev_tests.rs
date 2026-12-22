@@ -64,7 +64,7 @@ fn worktree_symlinks_follow_their_resolved_destination() {
     .expect("symlink good-sdk");
     std::os::unix::fs::symlink("/tmp/evil-sdk", work.join("evil-sdk")).expect("symlink evil-sdk");
     let work_str = work.to_string_lossy().into_owned();
-    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(work_str.clone()), root: Some(work_str), ..Default::default() });
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(work_str.clone()), crate::pathctx::Root::Known(work_str), None));
     assert!(apple_dev_path_verdict("./good-sdk").is_allowed());
     assert!(!apple_dev_path_verdict("./evil-sdk").is_allowed());
 }

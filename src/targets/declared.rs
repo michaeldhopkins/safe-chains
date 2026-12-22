@@ -121,16 +121,16 @@ pub enum HookDirs {
 
 impl HookDirs {
     pub fn path_ctx(&self, session_id: Option<String>) -> crate::pathctx::PathCtx {
+        let to_root = |raw: Option<&str>| {
+            raw.filter(|r| !crate::pathctx::folder::is_unknown(r))
+                .map_or(crate::pathctx::Root::Unknown, |r| crate::pathctx::Root::Known(r.to_string()))
+        };
         match self {
-            HookDirs::Known { cwd, root, .. } => crate::pathctx::PathCtx {
-                cwd: Some(cwd.as_str().to_string()),
-                root: root.as_ref().map(|r| r.as_str().to_string()),
-                session_id,
-            },
-            HookDirs::Unknown => {
-                crate::pathctx::PathCtx { cwd: Some(UNKNOWN_WORKDIR.to_string()), root: Some(UNKNOWN_WORKDIR.to_string()), session_id }
+            HookDirs::Known { cwd, root, .. } => {
+                crate::pathctx::PathCtx::new(Some(cwd.as_str().to_string()), to_root(root.as_ref().map(CanonPath::as_str)), session_id)
             }
-            HookDirs::Unrooted { cwd, root, .. } => crate::pathctx::PathCtx { cwd: cwd.clone(), root: root.clone(), session_id },
+            HookDirs::Unknown => crate::pathctx::PathCtx::new(Some(UNKNOWN_WORKDIR.to_string()), crate::pathctx::Root::Unknown, session_id),
+            HookDirs::Unrooted { cwd, root, .. } => crate::pathctx::PathCtx::new(cwd.clone(), to_root(root.as_deref()), session_id),
         }
     }
 
@@ -794,13 +794,11 @@ mod tests {
         };
         for raw in kept {
             let ctx = ctx_of(raw);
-            assert_eq!(ctx.cwd.as_deref(), Some(raw), "kept {raw}");
-            assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "kept {raw}");
+            assert_eq!(ctx.test_dirs(), (Some(raw), Some(UNKNOWN_WORKDIR)), "kept {raw}");
         }
         for raw in rejected {
             let ctx = ctx_of(raw);
-            assert_eq!(ctx.cwd.as_deref(), Some(UNKNOWN_WORKDIR), "rejected {raw}");
-            assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "rejected {raw}");
+            assert_eq!(ctx.test_dirs(), (Some(UNKNOWN_WORKDIR), Some(UNKNOWN_WORKDIR)), "rejected {raw}");
         }
     }
 

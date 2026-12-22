@@ -36,7 +36,7 @@ fn project() -> Project {
 }
 
 fn at(p: &Project, cmd: &str) -> Verdict {
-    command_verdict_in(cmd, PathCtx { cwd: Some(p.root.clone()), root: Some(p.root.clone()), session_id: None })
+    command_verdict_in(cmd, PathCtx::new(Some(p.root.clone()), safe_chains::pathctx::Root::Known(p.root.clone()), None))
 }
 
 fn relative_from(dir: &Path, target: &str) -> String {

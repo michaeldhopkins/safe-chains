@@ -54,6 +54,10 @@
 #                relative one, searches the working directory, which can change, so it is refused.
 #   bare-word    the value is a word of letters, digits, _ and -, naming at most a file in the
 #                folder the command runs in, which is the project's own. Refused in front of a shell.
+#   library-name  a C++ library or boolean token emitted into Cargo build-script directives
+#                 (CXXSTDLIB, CXXSTDLIB_STATIC) -> allowed only as ASCII alphanumeric characters,
+#                 `.`, `_`, `-` and `+`, starting with a letter or digit, refusing newlines,
+#                 flags, whitespace and paths.
 #   shell-text   the value is pasted into a shell command line the program evaluates (macOS man is a
 #                shell script that evaluates page paths and the output of `locale`) → refused when it
 #                holds a backtick, $, a double quote, a backslash, ; | & ( ) < > or a line break;
@@ -1209,6 +1213,7 @@ because = "as ZIPINFO, read by Info-ZIP zipinfo"
 shape = "option-string"
 allowed = ["-w", "-W*", "-v", "--verbose", "--debug", "-E*", "-U", "-T*", "--jit", "--yjit",
            "--enable=*", "--disable=*"]
+value_flags = ["-E"]
 because = "ruby flag string; -r and -I load code (measured: -r executes)"
 
 # Perl refuses -e/-E itself. -I is the lever that makes -M/-m/-d: load attacker code, so it is
@@ -1248,6 +1253,7 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "rustc flag string; -C linker= runs an arbitrary binary (measured). The --config build.rustflags spelling is already denied"
 [env.CARGO_BUILD_RUSTFLAGS]
 shape = "option-string"
@@ -1255,6 +1261,7 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "the CARGO_* config-mirror spelling of RUSTFLAGS"
 [env.CARGO_ENCODED_RUSTFLAGS]
 shape = "option-string"
@@ -1262,20 +1269,24 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "cargo reads this ahead of RUSTFLAGS and build.rustflags"
 measured = false
 [env.RUSTDOCFLAGS]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "rustdoc flag string, same family as RUSTFLAGS"
 [env.CARGO_BUILD_RUSTDOCFLAGS]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "the CARGO_* config-mirror spelling of RUSTDOCFLAGS"
 measured = false
 [env.CARGO_ENCODED_RUSTDOCFLAGS]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "cargo reads this ahead of RUSTDOCFLAGS and build.rustdocflags"
 measured = false
 [env."CARGO_TARGET_*_RUSTFLAGS"]
@@ -1284,11 +1295,13 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "the per-target spelling of RUSTFLAGS (target.<triple>.rustflags); -C linker= runs an arbitrary binary"
 measured = false
 [env."CARGO_TARGET_*_RUSTDOCFLAGS"]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "the per-target spelling of RUSTDOCFLAGS (target.<triple>.rustdocflags); --test-runtool runs an arbitrary binary"
 measured = false
 # Nightly settings with an environment spelling. `profile.<name>.rustflags` (-Zprofile-rustflags)
@@ -1300,6 +1313,7 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "the per-profile spelling of RUSTFLAGS (profile.<name>.rustflags, -Zprofile-rustflags); -C linker= runs an arbitrary binary"
 measured = false
 [env."CARGO_PROFILE_*_CODEGEN_BACKEND"]
@@ -1334,6 +1348,7 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "host.rustflags, RUSTFLAGS for build scripts and proc macros (-Zhost-config); -C linker= runs an arbitrary binary"
 measured = false
 [env."CARGO_HOST_*_RUSTFLAGS"]
@@ -1342,16 +1357,19 @@ allowed = ["-Copt-level", "-Cdebuginfo", "-Cdebug-assertions", "-Coverflow-check
            "-Ctarget-cpu", "-Ctarget-feature", "-Ccodegen-units", "-Cpanic", "-Cstrip",
            "-Clto", "-D*", "-W*", "-A*", "-F*", "--cfg"]
 path_flags = [{ flag = "-Cincremental", role = "write" }]
+value_flags = ["-C", "-D", "-W", "-A", "-F"]
 because = "host.<triple>.rustflags, the per-triple spelling of host.rustflags"
 measured = false
 [env.CARGO_HOST_RUSTDOCFLAGS]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "host.rustdocflags (-Zhost-config); --test-runtool runs an arbitrary binary"
 measured = false
 [env."CARGO_HOST_*_RUSTDOCFLAGS"]
 shape = "option-string"
 allowed = ["-D*", "-W*", "-A*", "-F*", "--cfg", "--document-private-items"]
+value_flags = ["-D", "-W", "-A", "-F"]
 because = "host.<triple>.rustdocflags, the per-triple spelling of host.rustdocflags"
 measured = false
 [env.CFLAGS]
@@ -1360,6 +1378,7 @@ allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic",
            "-Wformat*", "-Wunused*", "-w", "-std=*", "-pedantic", "-pipe", "-fPIC", "-fPIE", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-pthread"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }, { flag = "-L", role = "exec", sep = "space" }]
+value_flags = ["-D", "-U"]
 because = "C compiler flags read by make and cargo build scripts; -fplugin, -B, --specs and -Wl, load code or invoke a linker"
 measured = false
 target_spellings = true
@@ -1369,6 +1388,7 @@ allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic",
            "-Wformat*", "-Wunused*", "-w", "-std=*", "-pedantic", "-pipe", "-fPIC", "-fPIE", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-pthread"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }, { flag = "-L", role = "exec", sep = "space" }]
+value_flags = ["-D", "-U"]
 because = "as CFLAGS, for C++"
 measured = false
 target_spellings = true
@@ -1377,6 +1397,7 @@ shape = "option-string"
 allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-w", "-std=*", "-pedantic", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-x", "-xc", "-xc++", "--target=*"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }]
+value_flags = ["-D", "-U", "-x"]
 because = "bindgen hands these to libclang; -fplugin, -load and -Xclang load code into the build script"
 measured = false
 target_spellings = true
@@ -1396,6 +1417,7 @@ target_spellings = true
 shape = "option-string"
 allowed = ["-Wall", "-Wextra", "-Werror*", "-Wno-*", "-w", "-D*", "-U*"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }]
+value_flags = ["-D", "-U"]
 because = "as CFLAGS, for the C preprocessor"
 measured = false
 target_spellings = true
@@ -1409,6 +1431,7 @@ target_spellings = true
 [env.PYTEST_ADDOPTS]
 shape = "option-string"
 allowed = ["-v", "-q", "-s", "-x", "--tb=*", "-k", "-m", "--maxfail", "--durations", "--strict-markers", "--no-header", "-r*"]
+value_flags = ["-r"]
 because = "pytest prepends these options to its command line; -p loads a plugin module and -c/--rootdir read a foreign conftest.py"
 measured = false
 
@@ -2323,4 +2346,55 @@ measured = false
 [env.LADSPA_PATH]
 shape = "exec-path"
 because = "ffmpeg and other audio tools load LADSPA plugin libraries from these folders"
+measured = false
+[env.CCC_OVERRIDE_OPTIONS]
+shape = "opaque"
+because = "clang driver edit script applied to compiler arguments; can inject -fplugin=, -Xclang or @responsefile"
+measured = false
+[env.CXXSTDLIB]
+shape = "library-name"
+target_spellings = true
+because = "cc-rs emits this into cargo:rustc-link-lib=; a newline injects arbitrary cargo directives"
+measured = false
+[env.CXXSTDLIB_STATIC]
+shape = "library-name"
+target_spellings = true
+because = "cc-rs reads this alongside CXXSTDLIB; restricting to plain identifier tokens blocks directive injection"
+measured = false
+[env.CC_MASM_ASM]
+shape = "exec-path"
+single_value = true
+target_spellings = true
+because = "masm assembler executable cc-rs runs on Windows targets (also read via HOST_CC_MASM_ASM and TARGET_CC_MASM_ASM)"
+measured = false
+[env.EMCMAKE]
+shape = "exec-path"
+single_value = true
+because = "Emscripten cmake wrapper executable invoked by build scripts"
+measured = false
+[env.EMMAKE]
+shape = "exec-path"
+single_value = true
+because = "Emscripten make wrapper executable invoked by build scripts"
+measured = false
+[env.WASI_SDK_PATH]
+shape = "exec-path"
+single_value = true
+because = "WASI SDK directory whose compilers, linkers and sysroot build scripts invoke"
+measured = false
+[env.WASI_SYSROOT]
+shape = "exec-path"
+single_value = true
+because = "WASI sysroot directory supplying startup objects, headers and libraries"
+measured = false
+[env."DEP_*_ROOT"]
+shape = "exec-path"
+single_value = true
+because = "Cargo links-crate root path passed to dependent build scripts for finding libraries, headers and tools"
+measured = false
+[env.SYSROOT]
+shape = "exec-path"
+single_value = true
+target_spellings = true
+because = "sysroot directory used by cross-compilation pkg-config wrappers and build scripts"
 measured = false

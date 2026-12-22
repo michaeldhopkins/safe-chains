@@ -22,7 +22,7 @@ use crate::pathctx::PathCtx;
 use crate::{command_verdict, command_verdict_in, is_safe_command};
 
 pub(crate) fn workspace() -> PathCtx {
-    PathCtx { cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default() }
+    PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None)
 }
 
 /// EVERY command the classifier knows — handler-backed AND the full TOML registry (~1200+). New
@@ -836,7 +836,7 @@ fn no_abstraction_is_more_permissive_than_a_path_it_could_denote() {
     ] {
         std::fs::write(file, "").expect("write");
     }
-    let ctx = || PathCtx { cwd: Some(work.clone()), root: Some(work.clone()), ..Default::default() };
+    let ctx = || PathCtx::new(Some(work.clone()), crate::pathctx::Root::Known(work.clone()), None);
     let roots: Vec<&str> = ABSTRACTION_ROOTS.iter().map(|&r| if r == "/work" { work.as_str() } else { r }).collect();
 
     let mut violations = Vec::new();
@@ -1314,7 +1314,7 @@ proptest! {
 #[test]
 fn the_reported_loop_idiom_approves() {
     let ws = "/tmp/sc-atom-ws";
-    let _g = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(ws.to_string()), root: Some(ws.to_string()), ..Default::default() });
+    let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(ws.to_string()), crate::pathctx::Root::Known(ws.to_string()), None));
     assert!(
         is_safe_command("for i in $(seq 1 4); do echo hi > ./out/dx_$i.txt; done"),
         "the loop idiom this feature exists for is still refused"
@@ -1339,7 +1339,7 @@ fn an_unconfined_interpolation_is_explained_as_such() {
         return;
     }
     let ws = format!("{home}/scproj");
-    let _g = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+    let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
 
     assert_eq!(crate::engine::resolve::anchoring_of("out/$i"), Anchoring::Opaque);
     // `anchoring_of` reads an EVALUATED path, which is the only form that can be anchored: a raw
@@ -1445,7 +1445,7 @@ fn an_interpolated_credential_path_still_warns_as_one() {
         return;
     }
     let ws = format!("{home}/projects/scproj");
-    let _g = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+    let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
     let credential = ["cat ~/.ssh/id_rsa", "cat ~/.ssh/$(id)", "cat ~/.aws/$(id)", "cat ~/.ssh/dx_$(seq 1 1).txt", "cat ~/.ssh/$UNKNOWN"];
     for cmd in credential {
         let (_, reason) = crate::workspace_overreach(cmd).unwrap_or_else(|| panic!("{cmd}: expected a reach"));
@@ -1525,7 +1525,7 @@ fn find_delete_matches_the_exec_rm_spelling_at_every_base() {
     let _home = crate::pathctx::enter_home(home);
     let ws_dir = tempfile::tempdir().expect("workspace");
     let ws = ws_dir.path().to_str().expect("utf-8").to_string();
-    let _g = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+    let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
     let mut approved = 0;
     let mut refused = 0;
     for base in [".", "./src", "sub/dir", "/", "/etc", "~", "~/.ssh", "/tmp"] {
@@ -1581,11 +1581,11 @@ proptest! {
         let home = crate::process_home::var().unwrap_or_default();
         prop_assume!(home.starts_with('/'));
         let ws = format!("{home}/scproj");
-        let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some(ws.clone()),
-            root: Some(ws),
-            ..Default::default()
-        });
+        let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some(ws.clone()),
+            crate::pathctx::Root::Known(ws),
+            None,
+        ));
         if !is_safe_command(&format!("echo hi > {prefix}/{lead}$(seq 1 1){trail}")) {
             return Ok(()); // refusing is always sound; only an ADMIT carries an obligation.
         }
@@ -1605,11 +1605,11 @@ proptest! {
         prefix in proptest::sample::select(vec!["./out", "sub/dir", ".", "out/deep"]),
     ) {
         let ws = "/tmp/sc-atom-ws";
-        let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some(ws.to_string()),
-            root: Some(ws.to_string()),
-            ..Default::default()
-        });
+        let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some(ws.to_string()),
+            crate::pathctx::Root::Known(ws.to_string()),
+            None,
+        ));
         prop_assert!(
             !is_safe_command(&format!("echo hi > {prefix}/$(seq 1 1)")),
             "an unflanked atom was admitted under `{}`",
@@ -1639,11 +1639,11 @@ proptest! {
             return Ok(());
         }
         let ws = format!("{home}/projects/scproj");
-        let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some(ws.clone()),
-            root: Some(ws),
-            ..Default::default()
-        });
+        let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some(ws.clone()),
+            crate::pathctx::Root::Known(ws),
+            None,
+        ));
         let mid = "sub/".repeat(depth);
         let path = format!("{home}/projects/peer/{mid}{name}/secret");
         prop_assert!(

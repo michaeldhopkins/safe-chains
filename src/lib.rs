@@ -270,7 +270,7 @@ pub fn configured_hook_ceiling() -> (SafetyLevel, Option<&'static engine::level:
 
 /// Classify `command` with the harness-supplied directory context installed (HP-19), so
 /// relative paths resolve against the real `cwd`/`root`. `command_verdict(cmd)` is the
-/// no-context form (`PathCtx::default()`), preserving every existing caller.
+/// no-context form, preserving every existing caller.
 pub fn command_verdict_in(command: &str, ctx: pathctx::PathCtx) -> Verdict {
     let _guard = pathctx::enter(ctx);
     cst::command_verdict(command)

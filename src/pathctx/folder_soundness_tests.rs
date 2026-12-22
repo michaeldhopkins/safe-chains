@@ -30,7 +30,7 @@ const SPELLINGS: &[&str] = &[
 
 fn approved(level: FolderLevel, command: &str) -> bool {
     let _ctx =
-        crate::pathctx::enter(PathCtx { cwd: Some(crate::targets::UNKNOWN_WORKDIR.to_string()), root: Some(root()), session_id: None });
+        crate::pathctx::enter(PathCtx::new(Some(crate::targets::UNKNOWN_WORKDIR.to_string()), crate::pathctx::Root::Known(root()), None));
     let _folder = enter(level);
     crate::cst::command_verdict(command).is_allowed()
 }
@@ -38,7 +38,7 @@ fn approved(level: FolderLevel, command: &str) -> bool {
 /// Where `target` lands when the command runs in `anchor`, and the worst face a write or a rebind
 /// of it reaches.
 fn landing(anchor: &str, target: &str) -> LocalLocus {
-    let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(anchor.to_string()), root: Some(root()), session_id: None });
+    let _ctx = crate::pathctx::enter(PathCtx::new(Some(anchor.to_string()), crate::pathctx::Root::Known(root()), None));
     let resolved = crate::pathctx::place(target, None).into_judged();
     if crate::engine::resolve::is_unpinnable(&resolved) {
         return LocalLocus::Machine;
@@ -92,7 +92,7 @@ proptest! {
         }
         if level == FolderLevel::Developer {
             let home = crate::process_home::var().unwrap_or_default();
-            let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(home.clone()), root: Some(root()), session_id: None });
+            let _ctx = crate::pathctx::enter(PathCtx::new(Some(home.clone()), crate::pathctx::Root::Known(root()), None));
             let at_home = crate::pathctx::place(&target, None).into_judged();
             prop_assert!(!home.is_empty(), "HOME is unset, so the home check cannot run");
             prop_assert!(!crate::engine::resolve::regions::names_a_region(&at_home), "`{command}` is approved at developer and run in ~ it writes `{at_home}`, a named place");
@@ -114,17 +114,17 @@ static ALL_SPELLINGS: std::sync::LazyLock<Vec<&str>> =
     std::sync::LazyLock::new(|| SPELLINGS.iter().copied().chain(["cat {t}", "cp {t} b.txt", "grep -r x {t}", "ls {t}"]).collect());
 
 fn at_root(root: &str, command: &str) -> bool {
-    let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None });
+    let _ctx = crate::pathctx::enter(PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
     crate::cst::command_verdict(command).is_allowed()
 }
 
 /// At `reads` the hook adds the read ceiling; the verdict alone is what the other levels grant.
 fn granted(root: &str, level: FolderLevel, command: &str) -> bool {
-    let _ctx = crate::pathctx::enter(PathCtx {
-        cwd: Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
-        root: Some(root.to_string()),
-        session_id: None,
-    });
+    let _ctx = crate::pathctx::enter(PathCtx::new(
+        Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
+        crate::pathctx::Root::Known(root.to_string()),
+        None,
+    ));
     let _folder = enter(level);
     match crate::cst::command_verdict(command) {
         Verdict::Allowed(l) => level > FolderLevel::Reads || l <= SafetyLevel::SafeRead,

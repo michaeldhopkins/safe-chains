@@ -20,7 +20,7 @@ fn searches() -> Vec<String> {
 }
 
 fn at(root: &str, cwd: &str, command: &str) -> Verdict {
-    command_verdict_in(command, PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None })
+    command_verdict_in(command, PathCtx::new(Some(cwd.to_string()), safe_chains::pathctx::Root::Known(root.to_string()), None))
 }
 
 #[test]

@@ -10,7 +10,7 @@ use safe_chains::pathctx::{PathCtx, enter};
 
 fn approved(command: &str) -> bool {
     let root = env!("CARGO_MANIFEST_DIR").to_string();
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), safe_chains::pathctx::Root::Known(root), None));
     safe_chains::is_safe_command(command)
 }
 

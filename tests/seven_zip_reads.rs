@@ -8,7 +8,7 @@ use safe_chains::pathctx::PathCtx;
 use safe_chains::{Verdict, command_verdict_in};
 
 fn at(root: &str, cmd: &str) -> Verdict {
-    command_verdict_in(cmd, PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None })
+    command_verdict_in(cmd, PathCtx::new(Some(root.to_string()), safe_chains::pathctx::Root::Known(root.to_string()), None))
 }
 
 #[test]

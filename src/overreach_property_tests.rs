@@ -30,11 +30,11 @@ proptest! {
         verb in proptest::sample::select(vec!["cat", "bash", "head", "rm"]),
     ) {
         const SID: &str = "7676dbc5-a265-43b3-a0f8-49666792bd9b";
-        let _g = crate::pathctx::enter(PathCtx {
-            cwd: Some("/work".into()),
-            root: Some("/work".into()),
-            session_id: Some(SID.into()),
-        });
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            Some(SID.into()),
+        ));
         let foreign = format!("{root}/{dir}/{file}");
         let reach = workspace_overreach(&format!("{verb} {foreign}"));
         prop_assert_eq!(reach, Some((foreign.clone(), ReachReason::ForeignTemp)), "{}", foreign);
@@ -57,11 +57,11 @@ proptest! {
         verb in proptest::sample::select(vec!["cat", "bash", "head", "rm", "touch"]),
         join in proptest::sample::select(vec!["; ", " && ", "; ls; "]),
     ) {
-        let _g = crate::pathctx::enter(PathCtx {
-            cwd: Some("/work".into()),
-            root: Some("/work".into()),
-            session_id: None,
-        });
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
         let place = format!("{root}/{dir}");
         let path = format!("{place}/{file}");
         let literal = workspace_overreach(&format!("{verb} {path}"));
@@ -99,11 +99,11 @@ proptest! {
         file in "[a-z]{1,8}\\.(sh|txt|py)",
         verb in proptest::sample::select(vec!["cat", "bash", "head", "rm"]),
     ) {
-        let _g = crate::pathctx::enter(PathCtx {
-            cwd: Some("/work".into()),
-            root: Some("/work".into()),
-            session_id: None,
-        });
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
         let _v = crate::pathctx::enter_loop_var(
             "f".into(),
             "__SAFE_CHAINS_CMDSUB__".into(),

@@ -414,7 +414,7 @@ mod tests {
     #[test]
     fn a_spawned_command_runs_in_the_directory_dash_c_names() {
         let _ws =
-            crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default() });
+            crate::pathctx::enter(crate::pathctx::PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None));
         assert!(check("tmux new-session -d -c . 'rm hosts'"));
         assert!(!check("tmux new-session -d -c /etc 'rm hosts'"));
         assert!(!check("tmux split-window -c/etc 'rm hosts'"));

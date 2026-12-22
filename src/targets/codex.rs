@@ -754,13 +754,12 @@ mod tests {
         assert!(CodexPermissionRequestFormat.cwd_is_the_commands(), "the format trusts a folder it is given");
         let old = parse_permission(&permission_request("Bash", "ls")).unwrap();
         let old_ctx = super::super::hook_dirs(&CodexPermissionRequestFormat, &old, None).path_ctx(None);
-        assert_eq!(old_ctx.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        assert_eq!(old_ctx.root.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+        assert_eq!(old_ctx.test_dirs(), (Some(super::super::UNKNOWN_WORKDIR), Some(super::super::UNKNOWN_WORKDIR)));
         let granted_ctx = crate::engine::resolve::regions::with_grants(&[("/w", true, true)], || {
             super::super::hook_dirs(&CodexPermissionRequestFormat, &old, None).path_ctx(None)
         });
-        assert_eq!(granted_ctx.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
-        assert_eq!(granted_ctx.root.as_deref(), Some("/w"), "a granted session cwd stays the workspace root");
+        assert_eq!(granted_ctx.test_dirs().0, Some(super::super::UNKNOWN_WORKDIR));
+        assert_eq!(granted_ctx.test_dirs().1, Some("/w"), "a granted session cwd stays the workspace root");
     }
 
     /// The root is the session's own folder, never the one the payload reports for the command:
@@ -774,7 +773,8 @@ mod tests {
                 crate::engine::resolve::regions::with_grants(&[("/w", true, true), ("/w/sub", true, true), ("/other", true, true)], || {
                     super::super::hook_dirs(&CodexPermissionRequestFormat, &input, None).path_ctx(None)
                 });
-            (ctx.cwd, ctx.root)
+            let (cwd, root) = ctx.test_dirs();
+            (cwd.map(str::to_string), root.map(str::to_string))
         };
         let (cwd, root) = evaluated("/w/sub");
         assert_eq!((cwd.as_deref(), root.as_deref()), (Some("/w/sub"), Some("/w")), "a folder inside the session keeps the root");
@@ -840,11 +840,11 @@ mod tests {
         // `respond`'s ceiling reads the folder from the evaluation's directory context, as the
         // hook installs it — not from the format alone, which now trusts a folder it is given.
         let grants = |cwd: &str, level| {
-            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-                cwd: Some(cwd.to_string()),
-                root: Some("/w".to_string()),
-                session_id: None,
-            });
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some(cwd.to_string()),
+                crate::pathctx::Root::Known("/w".to_string()),
+                None,
+            ));
             respond(&CodexPermissionRequestFormat, "x", Verdict::Allowed(level)).is_some_and(|r| !r.stdout.is_empty())
         };
         let unknown = super::super::UNKNOWN_WORKDIR;
@@ -945,9 +945,8 @@ mod tests {
                 &[("/w", true, true), (granted.as_str(), true, true)],
                 || super::super::hook_dirs(&CodexPermissionRequestFormat, &input, None).path_ctx(None),
             );
-            proptest::prop_assert_eq!(ctx.cwd.as_deref(), Some(folder.as_str()));
             let expected = if inside { "/w" } else { super::super::UNKNOWN_WORKDIR };
-            proptest::prop_assert_eq!(ctx.root.as_deref(), Some(expected));
+            proptest::prop_assert_eq!(ctx.test_dirs(), (Some(folder.as_str()), Some(expected)));
         }
 
         #[test]

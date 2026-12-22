@@ -26,7 +26,7 @@ fn project_in(parent: &str) -> Project {
 }
 
 fn at(p: &Project, cmd: &str) -> Verdict {
-    command_verdict_in(cmd, PathCtx { cwd: Some(p.root.clone()), root: Some(p.root.clone()), session_id: None })
+    command_verdict_in(cmd, PathCtx::new(Some(p.root.clone()), safe_chains::pathctx::Root::Known(p.root.clone()), None))
 }
 
 const FOLLOWING_READS: [&str; 8] =

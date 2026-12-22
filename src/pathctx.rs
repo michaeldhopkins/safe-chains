@@ -23,6 +23,7 @@ mod temp_root;
 pub(crate) use folder::judging;
 pub(crate) use root::folder_on_disk;
 pub use root::{Root, root};
+pub use temp_root::{under_temp, under_temp_root};
 mod home;
 pub mod item_shape;
 mod lexical;
@@ -39,20 +40,46 @@ pub(crate) use place::{
 pub use place::{join_cwd, join_cwd_mode};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};
 
-/// The working directory and project root for the command under evaluation. Both optional:
-/// a harness may supply neither (e.g. opencode), and classification falls back to the
-/// relative-is-worktree assumption.
-#[derive(Clone, Default)]
+/// The working directory and project root for the command under evaluation.
+///
+/// Built with [`PathCtx::new`], taking the project root as a [`Root`] so a caller cannot omit
+/// an unknown root into a fallback on `cwd`.
+#[derive(Clone)]
 pub struct PathCtx {
-    pub cwd: Option<String>,
-    pub root: Option<String>,
+    cwd: Option<String>,
+    root: Option<String>,
     /// The harness's session id, when it supplies one. Only used to recognize this session's
     /// SCRATCHPAD — see [`in_session_scratchpad`].
-    pub session_id: Option<String>,
+    session_id: Option<String>,
+}
+
+impl PathCtx {
+    /// Build an evaluation directory context with an explicit [`Root`].
+    ///
+    /// [`Root::Unknown`] (or a blank/unknown-marker `Root::Known`) records the unknown-folder
+    /// sentinel so `folder_code` tools ask instead of trusting `cwd`.
+    #[must_use]
+    pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
+        let root_str = match root {
+            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && r != UNRESOLVED_CWD => r,
+            Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
+        };
+        Self { cwd, root: Some(root_str), session_id }
+    }
+
+    const fn no_context() -> Self {
+        Self { cwd: None, root: None, session_id: None }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_dirs(&self) -> (Option<&str>, Option<&str>) {
+        let Self { cwd, root, session_id: _ } = self;
+        (cwd.as_deref(), root.as_deref())
+    }
 }
 
 thread_local! {
-    static CURRENT: RefCell<PathCtx> = RefCell::new(PathCtx::default());
+    static CURRENT: RefCell<PathCtx> = const { RefCell::new(PathCtx::no_context()) };
     static REPORTED: RefCell<Option<String>> = const { RefCell::new(None) };
     static REPORTED_RAW: RefCell<Option<String>> = const { RefCell::new(None) };
 }
@@ -92,7 +119,7 @@ pub struct Guard(PathCtx, Option<Saved>);
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        CURRENT.with(|c| *c.borrow_mut() = std::mem::take(&mut self.0));
+        CURRENT.with(|c| *c.borrow_mut() = std::mem::replace(&mut self.0, PathCtx::no_context()));
         if let Some((reported, raw, here)) = self.1.take() {
             REPORTED.with(|r| *r.borrow_mut() = reported);
             REPORTED_RAW.with(|r| *r.borrow_mut() = raw);
@@ -148,73 +175,6 @@ pub fn in_session_scratchpad(path: &str) -> bool {
         return false;
     }
     path.split('/').any(|seg| seg == id)
-}
-
-const TEMP_ROOTS: &[&str] = &["/tmp/", "/var/tmp/"];
-const MACOS_TEMP_ROOTS: &[&str] = &["/private/tmp/", "/private/var/tmp/"];
-const TEMP_ROOTS_ANY_CASE: &[&str] =
-    &["/tmp/", "/private/tmp/", "/var/tmp/", "/private/var/tmp/", "/var/folders/", "/private/var/folders/"];
-
-/// Whether `path` is under a temporary-filesystem root. `/tmp` and `/var/tmp` count on every
-/// platform. On macOS, so do `/private/tmp`, `/private/var/tmp`, and
-/// `/var/folders/<segment>/<segment>/T` with its `/private` spelling. `$TMPDIR` counts too.
-///
-/// The match is exact, including case. Scratchpad recognition uses this and not [`under_temp`]:
-/// folding `/TMP` into the scratchpad on a case-sensitive volume would treat a different directory
-/// as this session's.
-pub fn under_temp_root(path: &str) -> bool {
-    if TEMP_ROOTS.iter().any(|r| path.starts_with(r)) {
-        return true;
-    }
-    if crate::engine::resolve::regions::current_os() == "macos"
-        && (MACOS_TEMP_ROOTS.iter().any(|r| path.starts_with(r)) || temp_root::macos_user_temporary(path))
-    {
-        return true;
-    }
-    std::env::var("TMPDIR").ok().is_some_and(|t| {
-        let t = t.trim_end_matches('/');
-        !t.is_empty() && t.starts_with('/') && path.starts_with(&format!("{t}/"))
-    })
-}
-
-/// Whether `path` names a temporary directory, including a case variant, the macOS data-volume
-/// firmlink spelling (`/System/Volumes/Data/tmp`), and `/var/folders`. Shared by folder-code,
-/// config-dir and locus checks. This recognizes a place to refuse; it does not admit the path
-/// as scratch storage. A case variant of `/tmp` stays `machine` for writes on a case-sensitive volume.
-pub fn under_temp(path: &str) -> bool {
-    let folded = strip_data_volume(path).to_ascii_lowercase();
-    let dir = if folded.ends_with('/') { folded } else { format!("{folded}/") };
-    TEMP_ROOTS_ANY_CASE.iter().any(|root| dir.starts_with(root)) || tmpdir_spellings().iter().any(|root| dir.starts_with(root))
-}
-
-fn strip_data_volume(path: &str) -> String {
-    let mut rest = path;
-    const PREFIX: &str = "/system/volumes/data";
-    // `get`, not a slice: a multi-byte character can straddle the prefix length.
-    while rest.get(..PREFIX.len()).is_some_and(|head| head.eq_ignore_ascii_case(PREFIX)) {
-        let after = &rest[PREFIX.len()..];
-        if after.is_empty() || after.starts_with('/') {
-            rest = after;
-            continue;
-        }
-        break;
-    }
-    rest.to_string()
-}
-
-fn tmpdir_spellings() -> Vec<String> {
-    let Ok(raw) = std::env::var("TMPDIR") else { return Vec::new() };
-    let dir = raw.trim_end_matches('/').to_ascii_lowercase();
-    if dir.len() <= 1 || !dir.starts_with('/') {
-        return Vec::new();
-    }
-    let mut out = vec![format!("{dir}/")];
-    if let Some(rest) = dir.strip_prefix("/private/") {
-        out.push(format!("/{rest}/"));
-    } else if dir == "/tmp" || dir.starts_with("/tmp/") || dir == "/var" || dir.starts_with("/var/") {
-        out.push(format!("/private{dir}/"));
-    }
-    out
 }
 
 thread_local! {
@@ -368,7 +328,7 @@ mod tests {
     const SID: &str = "7676dbc5-a265-43b3-a0f8-49666792bd9b";
 
     fn with_session<T>(id: Option<&str>, f: impl FnOnce() -> T) -> T {
-        let _g = enter(PathCtx { cwd: Some("/home/u/proj".into()), root: Some("/home/u/proj".into()), session_id: id.map(str::to_string) });
+        let _g = enter(PathCtx::new(Some("/home/u/proj".into()), Root::Known("/home/u/proj".into()), id.map(str::to_string)));
         f()
     }
 
@@ -527,7 +487,7 @@ mod tests {
 
     #[test]
     fn relative_inside_the_project_stays_worktree_relative() {
-        let _g = enter(PathCtx { cwd: Some("/home/u/proj/sub".into()), root: Some("/home/u/proj".into()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some("/home/u/proj/sub".into()), Root::Known("/home/u/proj".into()), None));
         assert_eq!(resolve("x"), "sub/x", "cwd under root → root-relative");
         assert_eq!(resolve("./y"), "sub/y");
         assert_eq!(resolve("../z"), "z", ".. that stays inside root");
@@ -535,7 +495,7 @@ mod tests {
 
     #[test]
     fn relative_outside_the_project_becomes_absolute() {
-        let _g = enter(PathCtx { cwd: Some("/etc".into()), root: Some("/home/u/proj".into()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some("/etc".into()), Root::Known("/home/u/proj".into()), None));
         assert_eq!(resolve("x"), "/etc/x", "cd /etc → the real target");
         assert_eq!(resolve("passwd"), "/etc/passwd");
         assert_eq!(resolve("no-such-dir/*"), "/etc/no-such-dir/*");
@@ -543,13 +503,13 @@ mod tests {
 
     #[test]
     fn dotdot_escaping_the_project_becomes_absolute() {
-        let _g = enter(PathCtx { cwd: Some("/home/u/proj".into()), root: Some("/home/u/proj".into()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some("/home/u/proj".into()), Root::Known("/home/u/proj".into()), None));
         assert_eq!(resolve("../../../etc/x"), "/etc/x");
     }
 
     #[test]
     fn absolute_in_root_becomes_root_relative_outside_stays_absolute() {
-        let _g = enter(PathCtx { cwd: Some("/home/u/proj/sub".into()), root: Some("/home/u/proj".into()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some("/home/u/proj/sub".into()), Root::Known("/home/u/proj".into()), None));
         // absolute INSIDE root → root-relative (worktree), matching the relative spelling
         assert_eq!(resolve("/home/u/proj/main.rs"), "main.rs");
         assert_eq!(resolve("/home/u/proj/sub/x"), "sub/x");
@@ -575,7 +535,7 @@ mod tests {
             return;
         };
         let root = format!("{home}/projects/app");
-        let _g = enter(PathCtx { cwd: Some(format!("{root}/sub")), root: Some(root), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(format!("{root}/sub")), Root::Known(root), None));
         assert_eq!(resolve("~/projects/app/src/main.rs"), "src/main.rs");
         assert_eq!(resolve("~/projects/app"), ".");
         assert_eq!(resolve("~/projects/app/"), ".");
@@ -592,10 +552,10 @@ mod tests {
 
     #[test]
     fn a_home_spelled_path_needs_an_absolute_root() {
-        let _none = enter(PathCtx { cwd: Some("/w".into()), root: None, ..Default::default() });
+        let _none = enter(PathCtx::new(Some("/w".into()), Root::Unknown, None));
         assert_eq!(resolve("~/x"), "~/x");
         drop(_none);
-        let _rel = enter(PathCtx { cwd: Some("/w".into()), root: Some("w".into()), ..Default::default() });
+        let _rel = enter(PathCtx::new(Some("/w".into()), Root::Known("w".into()), None));
         assert_eq!(resolve("~/x"), "~/x");
     }
 
@@ -604,7 +564,7 @@ mod tests {
         let Some(home) = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1) else {
             return;
         };
-        let _g = enter(PathCtx { cwd: Some(home.clone()), root: Some(home.clone()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(home.clone()), Root::Known(home.clone()), None));
         assert_eq!(resolve("~"), "~");
         assert_eq!(resolve("~/notes.txt"), "~/notes.txt");
         assert_eq!(resolve("notes.txt"), format!("{home}/notes.txt"));
@@ -617,10 +577,10 @@ mod tests {
             return;
         };
         let root = format!("{home}/projects/app");
-        let outside = enter(PathCtx { cwd: Some("/etc".into()), root: Some(root.clone()), ..Default::default() });
+        let outside = enter(PathCtx::new(Some("/etc".into()), Root::Known(root.clone()), None));
         assert_eq!(resolve("~/projects/app/x"), "~/projects/app/x", "a quoted `~` would name a directory under the cwd");
         drop(outside);
-        let _g = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(root.clone()), Root::Known(root), None));
         for glob in ["app/.ss?/id_rsa", "app/*"].map(|rest| format!("~/projects/{rest}")) {
             assert_eq!(resolve(&glob), glob);
         }
@@ -632,25 +592,25 @@ mod tests {
             return;
         };
         let root = format!("{home}/.ssh");
-        let _g = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(root.clone()), Root::Known(root), None));
         assert_eq!(resolve("~/.ssh/id_rsa"), "~/.ssh/id_rsa");
     }
 
     #[test]
     fn a_root_holding_a_protected_place_keeps_every_path_absolute() {
-        let _g = enter(PathCtx { cwd: Some("/".into()), root: Some("/".into()), ..Default::default() });
+        let _g = enter(PathCtx::new(Some("/".into()), Root::Known("/".into()), None));
         assert_eq!(resolve("/etc/shadow"), "/etc/shadow");
         assert_eq!(resolve("etc/sudoers"), "/etc/sudoers");
         assert_eq!(resolve("etc"), "/etc");
         assert_eq!(resolve("/srv/app/x"), "/srv/app/x");
         assert_eq!(resolve("."), "/");
         drop(_g);
-        let _etc = enter(PathCtx { cwd: Some("/etc".into()), root: Some("/etc".into()), ..Default::default() });
+        let _etc = enter(PathCtx::new(Some("/etc".into()), Root::Known("/etc".into()), None));
         assert_eq!(resolve("hosts"), "hosts", "an unprotected file in a root below every home is the worktree");
         assert_eq!(resolve("sudoers"), "/etc/sudoers");
         assert_eq!(resolve("."), "/etc", "the root itself is above a protected place");
         drop(_etc);
-        let _inside = enter(PathCtx { cwd: Some("/root/app".into()), root: Some("/root/app".into()), ..Default::default() });
+        let _inside = enter(PathCtx::new(Some("/root/app".into()), Root::Known("/root/app".into()), None));
         assert_eq!(resolve("/root/app/x"), "/root/app/x");
     }
 
@@ -684,7 +644,7 @@ mod tests {
     #[test]
     fn the_guard_restores_on_drop() {
         {
-            let _g = enter(PathCtx { cwd: Some("/etc".into()), root: Some("/r".into()), ..Default::default() });
+            let _g = enter(PathCtx::new(Some("/etc".into()), Root::Known("/r".into()), None));
             assert_eq!(resolve("x"), "/etc/x");
         }
         assert_eq!(resolve("x"), "x", "context cleared after the guard drops");

@@ -537,7 +537,7 @@ mod tests {
     fn a_spent_classification_budget_is_refused_in_every_mode() {
         use super::super::GatedPolicy;
         let project = crate::process_home::var().unwrap_or_else(|_| "/home/tester".into()) + "/projects/budgetprobe";
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
         let cmd = "zzbudgettool sync";
         let explanation = crate::explain_with_coverage_at_level(cmd, None);
         let _outer = crate::enter_classify_budget(cmd);

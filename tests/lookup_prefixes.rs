@@ -10,7 +10,7 @@ use safe_chains::pathctx::PathCtx;
 use safe_chains::{Verdict, command_verdict_in};
 
 fn at(cmd: &str) -> Verdict {
-    command_verdict_in(cmd, PathCtx { cwd: Some("/work/proj".into()), root: Some("/work/proj".into()), session_id: None })
+    command_verdict_in(cmd, PathCtx::new(Some("/work/proj".into()), safe_chains::pathctx::Root::Known("/work/proj".into()), None))
 }
 
 fn paths() -> Vec<String> {

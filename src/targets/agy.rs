@@ -576,11 +576,11 @@ mod tests {
             let expected = id.as_deref().filter(|text| canonical_uuid(text));
             proptest::prop_assert_eq!(parsed.session_id.as_deref(), expected);
             proptest::prop_assert_eq!(dirs.session_id.as_deref(), expected);
-            let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
-                cwd: Some("/w".into()),
-                root: Some("/w".into()),
-                session_id: parsed.session_id.clone(),
-            });
+            let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some("/w".into()),
+                crate::pathctx::Root::Known("/w".into()),
+                parsed.session_id.clone(),
+            ));
             match expected {
                 Some(text) => {
                     let scratch = format!("/tmp/{text}/x.sh");
@@ -617,11 +617,11 @@ mod tests {
             let dirs = AGY_ASK.parse_dirs_input(&raw).unwrap();
             proptest::prop_assert_eq!(parsed.session_id.as_deref(), Some(id.as_str()));
             proptest::prop_assert_eq!(dirs.session_id.as_deref(), Some(id.as_str()));
-            let _g = crate::pathctx::enter(crate::pathctx::PathCtx {
-                cwd: Some("/w".into()),
-                root: Some("/w".into()),
-                session_id: parsed.session_id.clone(),
-            });
+            let _g = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some("/w".into()),
+                crate::pathctx::Root::Known("/w".into()),
+                parsed.session_id.clone(),
+            ));
             let scratch = format!("/tmp/{id}/x.sh");
             proptest::prop_assert!(crate::pathctx::in_session_scratchpad(&scratch));
             proptest::prop_assert!(!crate::pathctx::in_session_scratchpad("/tmp/other-session/x.sh"));

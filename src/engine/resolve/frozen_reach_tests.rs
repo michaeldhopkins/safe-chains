@@ -21,7 +21,7 @@ fn outside_project(dirs: &[&str]) -> Option<(tempfile::TempDir, String)> {
 }
 
 fn within<T>(root: &str, f: impl FnOnce() -> T) -> T {
-    let _ctx = pathctx::enter(PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None });
+    let _ctx = pathctx::enter(PathCtx::new(Some(root.to_string()), pathctx::Root::Known(root.to_string()), None));
     f()
 }
 

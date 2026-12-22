@@ -28,7 +28,7 @@ fn project() -> Project {
 }
 
 fn at(p: &Project, cwd: &str, command: &str) -> Verdict {
-    command_verdict_in(command, PathCtx { cwd: Some(cwd.to_string()), root: Some(p.root.clone()), session_id: None })
+    command_verdict_in(command, PathCtx::new(Some(cwd.to_string()), safe_chains::pathctx::Root::Known(p.root.clone()), None))
 }
 
 fn refused(p: &Project, cwd: &str, commands: &[&str]) -> Vec<String> {

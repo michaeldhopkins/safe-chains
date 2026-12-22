@@ -145,7 +145,7 @@ mod tests {
         ensure_link(&script, &root.join("links/cat"));
         ensure_link(&script, &root.join("links/pest"));
         let spelled = root.to_str().expect("utf8").to_string();
-        PathCtx { cwd: Some(spelled.clone()), root: Some(spelled), ..Default::default() }
+        PathCtx::new(Some(spelled.clone()), crate::pathctx::Root::Known(spelled), None)
     }
 
     fn ensure_link(target: &std::path::Path, link: &std::path::Path) {
@@ -165,11 +165,11 @@ mod tests {
     }
 
     fn unknown_folder(command: &str) -> (Verdict, Vec<crate::pathctx::folder::Note>) {
-        let _ctx = crate::pathctx::enter(PathCtx {
-            cwd: Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
-            root: Some("/work/projects/app".to_string()),
-            session_id: None,
-        });
+        let _ctx = crate::pathctx::enter(PathCtx::new(
+            Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
+            crate::pathctx::Root::Known("/work/projects/app".to_string()),
+            None,
+        ));
         let _folder = crate::pathctx::folder::enter(crate::pathctx::anchor::FolderLevel::Developer);
         let verdict = crate::command_verdict(command);
         (verdict, crate::pathctx::folder::notes())

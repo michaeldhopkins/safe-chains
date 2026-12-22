@@ -63,6 +63,9 @@ fn unscoped_verdict(tokens: &[crate::parse::Token]) -> crate::verdict::Verdict {
 /// refused, and a temporary directory is foreign even when its spelling is not the exact temp
 /// prefix, except this session's scratchpad. A `cd` to a place nobody can pin counts as foreign.
 fn is_foreign() -> bool {
+    if matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) {
+        return true;
+    }
     let Some(cwd) = crate::pathctx::cwd() else { return false };
     if cwd == crate::pathctx::UNRESOLVED_CWD {
         return true;
@@ -71,7 +74,7 @@ fn is_foreign() -> bool {
     // force, a tool that runs the folder's own code asks. Developer and workspace treat the
     // sentinel as that folder. At reads a write stays a write, so the ceiling can explain it.
     if crate::pathctx::folder::is_unknown(&cwd) {
-        return matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) || crate::pathctx::folder::level().is_none();
+        return crate::pathctx::folder::level().is_none();
     }
     if !cwd.starts_with('/') {
         return false;
@@ -112,7 +115,7 @@ mod tests {
 
     fn judged_from(cwd: &str, command: &str) -> bool {
         let root = project();
-        let _g = enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(root), session_id: Some(SESSION.to_string()) });
+        let _g = enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root), Some(SESSION.to_string())));
         crate::is_safe_command(command)
     }
 
@@ -231,7 +234,7 @@ mod tests {
         let cwd = crate::targets::UNKNOWN_WORKDIR.to_string();
         let reads = ["pytest", "npm test", "cargo --version"];
         {
-            let _unknown = enter(PathCtx { cwd: Some(cwd.clone()), root: Some(root.clone()), session_id: None });
+            let _unknown = enter(PathCtx::new(Some(cwd.clone()), crate::pathctx::Root::Known(root.clone()), None));
             for command in reads {
                 assert!(!crate::is_safe_command(command), "no level: {command}");
             }
@@ -239,7 +242,7 @@ mod tests {
             assert!(crate::is_safe_command("cat notes.txt"));
         }
         {
-            let _unknown = enter(PathCtx { cwd: Some(cwd.clone()), root: Some(root.clone()), session_id: None });
+            let _unknown = enter(PathCtx::new(Some(cwd.clone()), crate::pathctx::Root::Known(root.clone()), None));
             let _reads = enter_folder(FolderLevel::Reads);
             for command in reads {
                 assert!(!crate::is_safe_command(command), "reads: {command}");
@@ -248,14 +251,14 @@ mod tests {
             assert!(crate::is_safe_command("cat notes.txt"));
         }
         {
-            let _unknown = enter(PathCtx { cwd: Some(cwd.clone()), root: Some(root.clone()), session_id: None });
+            let _unknown = enter(PathCtx::new(Some(cwd.clone()), crate::pathctx::Root::Known(root.clone()), None));
             let _developer = enter_folder(FolderLevel::Developer);
             for command in reads {
                 assert!(crate::is_safe_command(command), "developer: {command}");
             }
             assert!(crate::is_safe_command("cargo fmt"), "developer: cargo fmt");
         }
-        let _project = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+        let _project = enter(PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
         assert!(!crate::is_safe_command(&format!("cd {cwd} && cargo fmt")));
         assert!(crate::is_safe_command(&format!("cd {cwd} && cat notes.txt")));
         assert!(!crate::is_safe_command("cd /tmp/y && cargo fmt"));
@@ -269,7 +272,7 @@ mod tests {
         std::fs::create_dir_all(&target).expect("temp target");
         let _cleanup = RemoveDir(target.clone());
         std::os::unix::fs::symlink(&target, format!("{root}/tmp_link")).expect("tmp_link");
-        let _g = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: Some(SESSION.to_string()) });
+        let _g = enter(PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), Some(SESSION.to_string())));
         assert!(crate::is_safe_command("cargo build"), "the project itself stays the project");
         assert!(!crate::is_safe_command("cd ./tmp_link && cargo build"), "cd ./tmp_link && cargo build");
         assert!(!crate::is_safe_command("cd tmp_link && cargo test"), "cd tmp_link && cargo test");
@@ -341,7 +344,8 @@ mod tests {
         for command in [
             "vite build", "webpack", "rollup -c", "tsup", "mocha", "ava", "stylelint a.css", "pylint x.py", "flake8", "phpunit",
             "phpstan analyse", "rubocop", "mypy .", "next build", "astro build", "coverage run -m pytest", "cucumber", "php artisan test",
-            "pod install", "tuist build", "mvn test", "sphinx-build docs out", "mkdocs build", "ansible-lint",
+            "pod install", "tuist build", "mvn test", "sphinx-build docs out", "mkdocs build", "ansible-lint", "prove",
+            "golangci-lint run", "nix flake show", "nix search",
         ] {
             assert!(judged_from(&project(), command), "in the project: {command}");
             assert!(!judged_from("/tmp/y", command), "from /tmp/y: {command}");
@@ -351,7 +355,7 @@ mod tests {
     #[test]
     fn a_project_root_under_temp_is_still_the_project() {
         let root = "/tmp/ci/work/proj";
-        let _g = enter(PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None });
+        let _g = enter(PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
         assert!(crate::is_safe_command("cargo build"));
         assert!(crate::is_safe_command("cd sub && cargo build"));
         assert!(!crate::is_safe_command("cd /tmp/other && cargo build"));

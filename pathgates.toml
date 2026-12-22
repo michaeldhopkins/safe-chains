@@ -116,9 +116,9 @@ write = [
 folder_code = [
   "ansible-lint", "artisan", "astro", "ava", "bazel", "bun", "bundle", "cabal", "cargo", "cmake",
   "composer", "coverage", "cucumber", "cucumber-js", "deno", "dotnet", "dune", "eslint", "flake8", "go",
-  "gotestsum", "gradle", "hatch", "jasmine", "jest", "just", "karma", "lein", "make", "meson", "mise", "mix", "mkdocs", "mocha",
-  "mvn", "mvnw", "mypy", "next", "ninja", "nox", "npm", "npx", "pdm", "php", "phpstan", "phpunit", "please",
-  "pnpm", "pod", "poetry", "pre-commit", "prettier", "pylint", "pytest", "python", "python3",
+  "golangci-lint", "gotestsum", "gradle", "hatch", "jasmine", "jest", "just", "karma", "lein", "make", "meson", "mise", "mix",
+  "mkdocs", "mocha", "mvn", "mvnw", "mypy", "next", "ninja", "nix", "nox", "npm", "npx", "pdm", "php", "phpstan", "phpunit",
+  "please", "pnpm", "pod", "poetry", "pre-commit", "prettier", "prove", "pylint", "pytest", "python", "python3",
   "rails", "rake", "rollup", "rspec", "rubocop", "rustc", "rustup", "sbt", "sphinx-build",
   "stack", "stylelint", "swift", "task", "terraform", "tofu", "tox", "tsc", "tsup", "turbo", "tuist",
   "uv", "vite", "vitest", "webpack", "xcodebuild", "yarn", "zig",

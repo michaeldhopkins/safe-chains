@@ -95,7 +95,7 @@ mod tests {
     const ROOT: &str = "/work/projects/app";
 
     fn denied(cmd: &str) -> bool {
-        let ctx = PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None };
+        let ctx = PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None);
         !crate::command_verdict_in(cmd, ctx).is_allowed()
     }
 

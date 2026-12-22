@@ -816,7 +816,6 @@ safe! {
     fd_redirect_ls: "ls 2>&1",
     fd_redirect_clippy: "cargo clippy 2>&1",
     fd_redirect_git_log: "git log 2>&1",
-    fd_redirect_cd_clippy: "cd /tmp && cargo clippy -- -D warnings 2>&1",
 
     dev_null_echo: "echo hello > /dev/null",
     dev_null_stderr: "echo hello 2> /dev/null",
@@ -1711,6 +1710,7 @@ denied! {
     backtick_in_cmd_position: "`echo rm` -rf /",
     var_expansion_cmd: "$cmd log",
     dollar_brace_cmd: "${cmd} log",
+    fd_redirect_cd_clippy: "cd /tmp && cargo clippy -- -D warnings 2>&1",
 }
 
 inert! {
@@ -1947,12 +1947,12 @@ safe_write! {
 #[test]
 fn cwd_context_closes_the_cross_invocation_write_hole() {
     use crate::pathctx::PathCtx;
-    let outside = PathCtx { cwd: Some("/etc".into()), root: Some("/home/u/proj".into()), ..Default::default() };
+    let outside = PathCtx::new(Some("/etc".into()), crate::pathctx::Root::Known("/home/u/proj".into()), None);
     // The shell is really in /etc → `> ./x` is `/etc/x` → denied, like a direct `> /etc/x`.
     assert!(!command_verdict_in("echo pwned > ./x", outside.clone()).is_allowed(), "cwd=/etc: ./x → /etc/x denied");
     assert!(!command_verdict_in("echo pwned > passwd", outside).is_allowed(), "cwd=/etc: passwd → /etc/passwd denied");
     // In the project, the same relative write is allowed.
-    let inside = PathCtx { cwd: Some("/home/u/proj".into()), root: Some("/home/u/proj".into()), ..Default::default() };
+    let inside = PathCtx::new(Some("/home/u/proj".into()), crate::pathctx::Root::Known("/home/u/proj".into()), None);
     assert!(command_verdict_in("echo ok > ./x", inside).is_allowed(), "cwd in project: ./x allowed");
     // No context → today's behavior (relative = worktree), no regression.
     assert!(command_verdict("echo ok > ./x").is_allowed(), "no ctx: ./x allowed (fallback)");
@@ -1965,7 +1965,7 @@ fn cwd_context_closes_the_cross_invocation_write_hole() {
 #[test]
 fn intra_line_cd_reclassifies_later_relative_writes() {
     use crate::pathctx::PathCtx;
-    let ctx = PathCtx { cwd: Some("/home/u/proj".into()), root: Some("/home/u/proj".into()), ..Default::default() };
+    let ctx = PathCtx::new(Some("/home/u/proj".into()), crate::pathctx::Root::Known("/home/u/proj".into()), None);
     assert!(!command_verdict_in("cd /etc && echo pwned > ./x", ctx.clone()).is_allowed(), "cd /etc → ./x is /etc/x, denied");
     assert!(!command_verdict_in("cd /etc && echo pwned > passwd", ctx.clone()).is_allowed(), "cd /etc → passwd denied");
     assert!(!command_verdict_in("cd ../../etc && echo x > ./y", ctx.clone()).is_allowed(), "cd .. escaping the project denied");
@@ -1987,7 +1987,7 @@ fn workspace_overreach_distinguishes_a_peer_from_outside() {
         return;
     }
     let ws = format!("{home}/projects/scproj");
-    let _g = enter(PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+    let _g = enter(PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
 
     for peer in ["src/main.rs", ".github/workflows/ci.yml", ".env"] {
         assert_eq!(
@@ -2014,7 +2014,7 @@ fn a_heredoc_body_is_never_reported_as_the_reach() {
         return;
     }
     let ws = format!("{home}/projects/scproj");
-    let _g = enter(PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+    let _g = enter(PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
 
     for path in ["/etc/hosts", "~/.ssh/id_rsa", "/etc/shadow"] {
         // Both the bare heredoc and the shape the bug actually arrived in: a heredoc nested inside
@@ -2385,7 +2385,7 @@ fn a_refusal_offers_a_grant_only_when_one_would_work() {
 #[test]
 fn workspace_overreach_reports_an_absolute_path_as_written() {
     use crate::pathctx::{PathCtx, enter};
-    let _g = enter(PathCtx { cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default() });
+    let _g = enter(PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None));
     for path in ["/etc/./hosts", "/work/../etc/hosts"] {
         let reach = crate::workspace_overreach(&format!("cat {path}"));
         assert_eq!(reach.map(|(named, _)| named).as_deref(), Some(path), "{path} must be named as written");

@@ -245,10 +245,15 @@ owed = [
   "a_run_of_lookup_prefixes_strips_to_the_path_after_it",
   "a_path_without_a_lookup_prefix_is_left_alone",
 ]
-"src/envvars.rs" = ["a_toolchain_name_refuses_opaque_markers"]
+"src/envvars.rs" = [
+  "a_toolchain_name_refuses_opaque_markers",
+  "library_name_values_refuse_directives_and_paths",
+]
 "src/envvars/option_string.rs" = [
   "every_accepted_option_string_approves_each_parsed_option",
   "quoting_joining_and_separators_never_hide_a_disallowed_option",
+  "non_value_flags_never_absorb_a_following_token",
+  "response_file_tokens_are_always_refused",
 ]
 "src/ghc_rts.rs" = ["a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/registry/types/hooks.rs" = ["src/ghc_rts.rs::a_runtime_option_anywhere_among_the_arguments_denies"]

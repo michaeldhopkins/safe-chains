@@ -2654,7 +2654,7 @@ cd -V	inert
 cd -e	inert
 cd -h	inert
 cd ..	inert
-cd /tmp && cargo clippy -- -D warnings 2>&1	safe-read
+cd /tmp && cargo clippy -- -D warnings 2>&1	denied
 cd one two	denied
 cd src	inert
 cd x	inert

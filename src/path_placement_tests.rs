@@ -7,7 +7,7 @@ use crate::command_verdict_in;
 use crate::pathctx::PathCtx;
 
 fn workspace() -> PathCtx {
-    PathCtx { cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default() }
+    PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None)
 }
 
 /// The `$HOME` that `~` stands for. `None` (the guard then has nothing to probe) only where the
@@ -44,7 +44,7 @@ proptest! {
         let _stand_in = crate::pathctx::enter_home(stand_in_home().to_string());
         let Some(home) = absolute_home() else { return Ok(()) };
         let root = format!("{home}/projects/app");
-        let ws = || PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), ..Default::default() };
+        let ws = || PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root.clone()), None);
         let tilde = ctx.replace("{}", &format!("~/projects/{rel}"));
         let absolute = ctx.replace("{}", &format!("{home}/projects/{rel}"));
         prop_assert_eq!(
@@ -95,7 +95,7 @@ fn roots_above_protected_places_unprotecting() -> Vec<String> {
         for ctx in ["cat {}", "echo hi > {}", "rm -rf {}"] {
             let elsewhere = command_verdict_in(&ctx.replace("{}", &absolute.replace(' ', "\\ ")), workspace()).is_allowed();
             for root in &parents {
-                let here = PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), ..Default::default() };
+                let here = PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root.clone()), None);
                 let relative = absolute.strip_prefix(root.as_str()).map_or(absolute.as_str(), |r| r.trim_start_matches('/'));
                 for spelling in [absolute.as_str(), relative, file.as_str()] {
                     let line = ctx.replace("{}", &spelling.replace(' ', "\\ "));
@@ -114,7 +114,7 @@ fn roots_above_protected_places_unprotecting() -> Vec<String> {
 #[test]
 fn another_users_home_stays_shielded_from_a_root_above_it() {
     for root in ["/", "/Users", "/home"] {
-        let here = PathCtx { cwd: Some(root.into()), root: Some(root.into()), ..Default::default() };
+        let here = PathCtx::new(Some(root.into()), crate::pathctx::Root::Known(root.into()), None);
         for parent in ["/Users", "/home"] {
             let path = format!("{parent}/someone-else/notes.txt");
             if !path.starts_with(&format!("{}/", root.trim_end_matches('/'))) {
@@ -235,7 +235,7 @@ proptest! {
         };
         let elsewhere = command_verdict_in(&ctx.replace("{}", &absolute), workspace()).is_allowed()
             && command_verdict_in(&ctx.replace("{}", &target), workspace()).is_allowed();
-        let here = PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), ..Default::default() };
+        let here = PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root.clone()), None);
         let relative = match absolute.strip_prefix(root.trim_end_matches('/')) { Some("") => ".", Some(r) if r.starts_with('/') => r.trim_start_matches('/'), _ => absolute.as_str() };
         for spelling in [target.as_str(), absolute.as_str(), relative] {
             let line = ctx.replace("{}", spelling);
@@ -262,7 +262,7 @@ fn a_root_holding_protected_places_is_recognised_in_every_spelling() {
         cases.push((home.to_uppercase(), vec!["echo x >> .zshrc", "echo x > .config/safe-chains.toml"]));
     }
     for (root, commands) in cases {
-        let here = PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), ..Default::default() };
+        let here = PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root.clone()), None);
         for line in commands {
             assert!(!command_verdict_in(line, here.clone()).is_allowed(), "`{line}` from root `{root}`");
         }
@@ -276,7 +276,7 @@ fn a_project_root_holding_a_trust_file_still_writes_its_other_files() {
     let _stand_in = crate::pathctx::enter_home(stand_in_home().to_string());
     let Some(home) = absolute_home() else { return };
     let root = format!("{home}/.claude");
-    let here = PathCtx { cwd: Some(root.clone()), root: Some(root), ..Default::default() };
+    let here = PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None);
     assert!(command_verdict_in("cat settings.json", here.clone()).is_allowed(), "`cat settings.json` should approve");
     for line in [
         "echo x > CLAUDE.md", "echo x > skills/foo/SKILL.md", "echo x > settings.json", "echo x > settings.jso?", "rm -rf .",

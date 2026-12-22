@@ -12,7 +12,7 @@ fn home() -> String {
 fn kind(command: &str) -> GateKind {
     let _stand_in = stand_in_home();
     let project = format!("{}/projects/gateprobe", home());
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     let explanation = crate::explain_with_coverage_at_level(command, None);
     gate_kind(command, &explanation, &|c| crate::is_safe_command(c), &|_| false)
 }
@@ -172,7 +172,7 @@ proptest! {
 }
 
 fn in_project<T>(root: String, body: impl FnOnce() -> T) -> T {
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
     body()
 }
 
@@ -481,7 +481,8 @@ fn a_spent_classification_budget_is_a_boundary_when_the_text_names_nothing() {
 #[test]
 fn a_link_is_followed_out_when_the_project_root_is_unknown() {
     in_linked_workspace(|root| {
-        let _ctx = enter(PathCtx { cwd: Some(root.to_string()), root: Some(crate::pathctx::UNRESOLVED_CWD.to_string()), session_id: None });
+        let _ctx =
+            enter(PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(crate::pathctx::UNRESOLVED_CWD.to_string()), None));
         for word in ["key", "rc", "out/hosts"] {
             assert!(leads_out_through_a_link(word), "{word}");
         }
@@ -523,7 +524,7 @@ fn split_failure(command: &str) -> Option<&'static str> {
     let _stand_in = stand_in_home();
     let found = kind(command);
     let project = format!("{}/projects/gateprobe", home());
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
     let lifted = oracle_lifts(command);
     let judged = !text_is_opaque(command) && !crate::workspace_reaches(command).any(|(_, reason)| reason == ReachReason::Unconfined);
     if found == GateKind::Boundary && lifted {
@@ -654,7 +655,7 @@ fn remember_oracle(out: &mut Vec<String>, path: &str) {
 fn a_link_in_the_reported_folder_leads_out_from_an_unknown_one() {
     in_linked_workspace(|root| {
         let unknown = crate::targets::UNKNOWN_WORKDIR.to_string();
-        let _ctx = enter(PathCtx { cwd: Some(unknown.clone()), root: Some(unknown), session_id: None });
+        let _ctx = enter(PathCtx::new(Some(unknown.clone()), crate::pathctx::Root::Known(unknown), None));
         crate::pathctx::note_reported_cwd(Some(root.to_string()), true);
         for word in ["key", "rc", "out/hosts", "sub/../key"] {
             assert!(leads_out_through_a_link(word), "{word}");

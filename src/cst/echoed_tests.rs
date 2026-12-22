@@ -6,7 +6,7 @@ fn in_project<T>(run: impl FnOnce(&str) -> T) -> T {
     std::fs::create_dir_all(format!("{root}/.git/hooks")).expect("metadata");
     std::fs::create_dir_all(format!("{root}/sub/.git")).expect("nested metadata");
     std::fs::create_dir_all(format!("{root}/src")).expect("source");
-    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), session_id: None });
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root.clone()), None));
     run(&root)
 }
 

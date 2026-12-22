@@ -12,7 +12,7 @@ const FOREIGN: &[&str] = &[
 const COMMANDS: &[&str] = &["ls", "git status", "cat ./notes.md", "jq . ./a.json"];
 
 fn allowed(cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     crate::command_verdict(cmd).is_allowed()
 }
 

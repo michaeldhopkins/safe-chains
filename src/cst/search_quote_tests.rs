@@ -7,7 +7,7 @@ const KEPT: &[&str] = &["'$PATH'", "\\$PATH", "$'$PATH'", "'${PATH}'", "\"\\$PAT
 const STANDARD: &[&str] = &["/usr/bin", "/bin", "$PATH", "${PATH}", "\"$PATH\""];
 
 fn allowed(cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     crate::command_verdict(cmd).is_allowed()
 }
 

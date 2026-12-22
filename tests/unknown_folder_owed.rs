@@ -58,11 +58,11 @@ fn key(command: &str) -> String {
 }
 
 fn unaccounted(invocation: &str) -> Vec<String> {
-    let _ctx = pathctx::enter(PathCtx {
-        cwd: Some(safe_chains::targets::UNKNOWN_WORKDIR.to_string()),
-        root: Some("/work/projects/app".to_string()),
-        session_id: None,
-    });
+    let _ctx = pathctx::enter(PathCtx::new(
+        Some(safe_chains::targets::UNKNOWN_WORKDIR.to_string()),
+        pathctx::Root::Known("/work/projects/app".to_string()),
+        None,
+    ));
     let _folder = folder::enter(FolderLevel::Developer);
     let _ = safe_chains::command_verdict(invocation);
     folder::notes()

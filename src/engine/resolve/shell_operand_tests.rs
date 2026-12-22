@@ -19,7 +19,7 @@ fn project() -> (tempfile::TempDir, String) {
 }
 
 fn ctx(root: &str) -> PathCtx {
-    PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None }
+    PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(root.to_string()), None)
 }
 
 fn allows(root: &str, cmd: &str) -> bool {

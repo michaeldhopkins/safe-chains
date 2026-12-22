@@ -8,7 +8,7 @@ mod isolate_home;
 fn approved_in_project(command: &str) -> bool {
     use safe_chains::pathctx::{PathCtx, enter};
     let project = format!("{}/projects/cdpathprobe", isolate_home::home().to_str().expect("utf-8 home"));
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), safe_chains::pathctx::Root::Known(project), None));
     safe_chains::is_safe_command(command)
 }
 

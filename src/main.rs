@@ -268,16 +268,19 @@ fn main() {
                 // A process cwd is always available in practice; if it somehow isn't, fall back to
                 // the old boundary-less behaviour rather than inventing a root.
                 let effective_cwd = cli.cwd.clone().or_else(|| std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned()));
-                // Captured before the PathCtx consumes them, so a logged entry records the same
-                // directory context the classification ran under — the EFFECTIVE cwd, not the flag,
-                // or the log would disagree with the verdict beside it.
-                let (log_cwd, log_root) = (effective_cwd.clone(), cli.root.clone().or_else(|| effective_cwd.clone()));
                 let folder_level = cli.unknown_folder.as_deref().and_then(FolderLevel::parse);
-                let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx {
-                    cwd: if folder_level.is_some() { Some(targets::UNKNOWN_WORKDIR.to_string()) } else { effective_cwd.clone() },
-                    root: cli.root.or(effective_cwd),
-                    session_id: cli.session_id,
-                });
+                // Captured before PathCtx::new normalizes `Unknown` into UNKNOWN_WORKDIR, so the log
+                // records only a genuine known root (`None` when the root is unknown).
+                let (ctx_root, log_root) = match cli.root {
+                    Some(root) => (safe_chains::pathctx::Root::Known(root.clone()), Some(root)),
+                    None => match effective_cwd.as_deref().filter(|cwd| targets::is_workspace_root(cwd)) {
+                        Some(root) => (safe_chains::pathctx::Root::Known(root.to_string()), Some(root.to_string())),
+                        None => (safe_chains::pathctx::Root::Unknown, None),
+                    },
+                };
+                let log_cwd = effective_cwd.clone();
+                let ctx_cwd = if folder_level.is_some() { Some(targets::UNKNOWN_WORKDIR.to_string()) } else { effective_cwd };
+                let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(ctx_cwd, ctx_root, cli.session_id));
                 // Same reason as the root default above: this is the tool people run to ask why the
                 // HOOK decided something, so it has to decide it the same way. Scoping Claude's
                 // permission files to the Claude target left the CLI ignoring them, which meant

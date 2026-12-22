@@ -60,7 +60,11 @@ fn grant_the_trust_root(home: &std::path::Path) {
 }
 
 fn run(args: &[&str], home: &std::path::Path, stdin_payload: Option<&str>) -> String {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+    if stdin_payload.is_none() {
+        cmd.args(["--root", env!("CARGO_MANIFEST_DIR")]);
+    }
+    let mut child = cmd
         .args(args)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("HOME", home)

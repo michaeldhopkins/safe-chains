@@ -19,7 +19,7 @@ fn tree() -> (tempfile::TempDir, String) {
 
 fn inside(base: &str) -> super::Guard {
     let root = format!("{base}/proj");
-    enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None })
+    enter(PathCtx::new(Some(root.clone()), super::Root::Known(root), None))
 }
 
 #[test]
@@ -37,7 +37,6 @@ fn an_empty_path_places_as_empty() {
 
 #[test]
 fn with_no_context_a_relative_path_stays_as_written() {
-    let _ctx = enter(PathCtx::default());
     let placed = place("src/a.rs", Some(Use::Read));
     assert_eq!((placed.judged(), placed.spelled()), ("src/a.rs", "src/a.rs"));
 }
@@ -110,7 +109,7 @@ fn a_home_path_inside_the_project_root_is_the_projects_own() {
 fn the_reported_folder_is_placed_once_in_both_readings() {
     let (_dir, base) = tree();
     symlink(format!("{base}/out"), format!("{base}/proj/lnk")).unwrap();
-    let _ctx = enter(PathCtx::default());
+    let _ctx = enter(PathCtx::new(None, super::Root::Unknown, None));
     note_reported_cwd(Some(format!("{base}/proj/lnk")), true);
     assert_eq!(here(), Some(Here { logical: format!("{base}/proj/lnk"), physical: format!("{base}/out"), runs_there: true }));
     note_reported_cwd(Some("relative".to_string()), true);
@@ -122,12 +121,12 @@ fn the_reported_folder_is_placed_once_in_both_readings() {
 #[test]
 fn entering_a_context_starts_with_no_reported_folder_and_restores_the_last_one() {
     let (_dir, base) = tree();
-    let _outer = enter(PathCtx::default());
+    let _outer = enter(PathCtx::new(None, super::Root::Unknown, None));
     note_reported_cwd(Some(format!("{base}/proj")), true);
     let before = here();
     assert!(before.is_some());
     {
-        let _inner = enter(PathCtx::default());
+        let _inner = enter(PathCtx::new(None, super::Root::Unknown, None));
         assert_eq!(here(), None);
     }
     assert_eq!(here(), before);
@@ -138,7 +137,7 @@ fn a_reported_folder_the_command_does_not_run_in_is_never_the_folder_on_disk() {
     let (_dir, base) = tree();
     let unknown = format!("{}/sub", crate::targets::UNKNOWN_WORKDIR);
     for (runs_there, expected) in [(true, Some(format!("{base}/proj/sub"))), (false, None)] {
-        let _ctx = enter(PathCtx::default());
+        let _ctx = enter(PathCtx::new(None, super::Root::Unknown, None));
         note_reported_cwd(Some(format!("{base}/proj")), runs_there);
         assert_eq!(super::place::folder_below(&unknown), expected, "runs_there {runs_there}");
         assert_eq!(
@@ -189,7 +188,7 @@ fn every_spelling_of_a_path_through_a_link_to_a_protected_folder_is_judged_where
     let (_dir, home) = linked_home();
     let _home = super::enter_home(home.clone());
     let root = format!("{home}/scfixture/app");
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root), None));
     for (link, target, rest) in LINKED {
         for path in spellings(&home, link, rest) {
             let placed = place(&path, Some(Use::Write));
@@ -204,7 +203,7 @@ proptest::proptest! {
         let (_dir, home) = linked_home();
         let _home = super::enter_home(home.clone());
         let root = format!("{home}/scfixture/app");
-        let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+        let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root), None));
         let (link, _, rest) = LINKED[which];
         let all = spellings(&home, link, rest);
         let (a, b) = (place(&all[first], Some(Use::Write)), place(&all[second], Some(Use::Write)));
@@ -213,7 +212,7 @@ proptest::proptest! {
 }
 
 fn verdict_from(cwd: &str, root: &str, command: &str) -> crate::verdict::Verdict {
-    crate::command_verdict_in(command, PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None })
+    crate::command_verdict_in(command, PathCtx::new(Some(cwd.to_string()), super::Root::Known(root.to_string()), None))
 }
 
 #[test]
@@ -248,7 +247,7 @@ fn a_link_named_with_a_trailing_slash_is_followed_to_where_it_leads() {
     let (_dir, home) = linked_home();
     let _home = super::enter_home(home.clone());
     let root = format!("{home}/scfixture/app");
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root.clone()), None));
     for (link, target, _) in LINKED {
         for path in [format!("~/scfixture/app/{link}/"), format!("~/scfixture/app/{link}/."), format!("{link}/")] {
             assert_eq!(place(&path, Some(Use::Write)).judged(), target, "{path}");
@@ -263,7 +262,7 @@ fn a_chained_link_and_one_that_leaves_and_returns_are_judged_where_they_end() {
     let root = format!("{home}/scfixture/app");
     symlink("glink", format!("{root}/chain")).unwrap();
     symlink("../app/glink", format!("{root}/back")).unwrap();
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root.clone()), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root.clone()), None));
     for link in ["chain", "back"] {
         for path in [format!("{link}/hooks/pre-commit"), format!("~/scfixture/app/{link}/hooks/pre-commit")] {
             assert_eq!(place(&path, Some(Use::Write)).judged(), ".git/hooks/pre-commit", "{path}");

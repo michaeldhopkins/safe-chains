@@ -980,7 +980,7 @@ mod tests {
     fn adjacent_sibling_classification() {
         use crate::pathctx::{PathCtx, enter};
         let ws = |root: &str, path: &str| {
-            let _g = enter(PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), ..Default::default() });
+            let _g = enter(PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
             classify_text(path)
         };
         const WS: &str = "~/projects/safe-chains";
@@ -1045,7 +1045,7 @@ mod tests {
     fn a_peers_hidden_files_are_adjacent_and_the_shield_still_holds() {
         use crate::pathctx::{PathCtx, enter};
         let at = |root: &str, path: &str| {
-            let _g = enter(PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), ..Default::default() });
+            let _g = enter(PathCtx::new(Some(root.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
             classify_text(path).read_locus
         };
         const WS: &str = "~/projects/safe-chains";

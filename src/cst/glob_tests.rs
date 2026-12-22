@@ -18,7 +18,7 @@ fn folder(names: &[&str]) -> tempfile::TempDir {
 
 fn allowed_in(dir: &std::path::Path, cmd: &str) -> bool {
     let at = dir.canonicalize().expect("canonical").to_string_lossy().into_owned();
-    crate::command_verdict_in(cmd, PathCtx { cwd: Some(at.clone()), root: Some(at), session_id: None }).is_allowed()
+    crate::command_verdict_in(cmd, PathCtx::new(Some(at.clone()), crate::pathctx::Root::Known(at), None)).is_allowed()
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn an_unknown_folder_keeps_the_glob_unknown() {
     let dir = folder(&["a.txt"]);
     assert!(!allowed_in(dir.path(), "cd \"$X\" && ls *"));
     assert!(!allowed_in(dir.path(), "cd missing; find / *"), "a failed cd leaves the shell where it was");
-    assert!(!crate::command_verdict_in("ls *", PathCtx::default()).is_allowed());
+    assert!(!crate::command_verdict("ls *").is_allowed());
 }
 
 proptest! {

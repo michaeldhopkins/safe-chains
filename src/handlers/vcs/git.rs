@@ -552,8 +552,7 @@ mod repository_roots {
         }
 
         fn approved_unsandboxed(&self, cwd: &str, command: &str) -> bool {
-            let _ctx =
-                enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(crate::targets::UNKNOWN_WORKDIR.to_string()), session_id: None });
+            let _ctx = enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Unknown, None));
             crate::is_safe_command(command)
         }
     }
@@ -701,7 +700,7 @@ mod repository_folder_reason {
         let home = crate::process_home::var().expect("HOME");
         let dir = format!("{home}/zz-sc-repo-folder-{}", std::process::id());
         std::fs::create_dir_all(&dir).unwrap();
-        let _ctx = enter(PathCtx { cwd: Some(dir.clone()), root: Some(crate::targets::UNKNOWN_WORKDIR.to_string()), session_id: None });
+        let _ctx = enter(PathCtx::new(Some(dir.clone()), crate::pathctx::Root::Unknown, None));
         let placed = crate::pathctx::place(".", None).judged().to_string();
         for command in ["git status", "git log -5 --oneline", "jj --ignore-working-copy log"] {
             assert_eq!(crate::workspace_overreach(command), Some((placed.clone(), ReachReason::RepositoryFolder)), "{command}");

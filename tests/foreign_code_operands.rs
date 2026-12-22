@@ -11,7 +11,7 @@ use proptest::prelude::*;
 fn approved_in_project(command: &str) -> bool {
     use safe_chains::pathctx::{PathCtx, enter};
     let project = format!("{}/projects/foreigncodeprobe", isolate_home::home().to_str().expect("utf-8 home"));
-    let _ctx = enter(PathCtx { cwd: Some(project.clone()), root: Some(project), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(project.clone()), safe_chains::pathctx::Root::Known(project), None));
     safe_chains::is_safe_command(command)
 }
 
@@ -390,7 +390,8 @@ fn a_symlinked_temp_directory_is_foreign_code() {
     let _target = RemoveDir(std::path::PathBuf::from(&target));
     std::os::unix::fs::symlink(&target, format!("{root}/tmp_link")).expect("tmp_link");
     let linked = format!("XDG_DATA_HOME={root}/tmp_link pandoc README.md");
-    let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx =
+        safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(Some(root.clone()), safe_chains::pathctx::Root::Known(root), None));
     for command in [
         "jest tmp_link/evil.test.js",
         "vitest tmp_link/evil.test.ts",

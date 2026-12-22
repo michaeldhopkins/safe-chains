@@ -463,7 +463,7 @@ pub(crate) mod tests {
         let home = crate::process_home::var().expect("HOME");
         assert!(home.starts_with('/'), "HOME must be absolute for these tests: {home}");
         let ws = format!("{home}/projects/scproj");
-        let _g = enter(PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
         body(&home)
     }
 

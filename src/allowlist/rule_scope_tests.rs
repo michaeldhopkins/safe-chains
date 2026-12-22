@@ -40,7 +40,7 @@ fn approved(command: &str) -> bool {
     // tool there asks. These rules are about where a covered command runs in the shell, so judge
     // them from a project directory, where `cd src` stays inside the project.
     let root = format!("{}/projects/scproj", crate::process_home::var().expect("HOME"));
-    let _scope = crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _scope = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
     explain_with_coverage(command, &rules()).overall.is_allowed()
 }
 
@@ -142,7 +142,7 @@ fn a_rule_does_not_skip_a_path_gate_or_a_foreign_folder() {
     let rules = Matcher::from_allow_patterns(&["npm test", "npm run:*", "tee:*"]);
     let under = |cwd: &str, command: &str, covered: bool| {
         let _scope =
-            crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(cwd.to_string()), root: Some(root.clone()), session_id: None });
+            crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root.clone()), None));
         if covered { explain_with_coverage(command, &rules).overall.is_allowed() } else { explain(command).overall.is_allowed() }
     };
 

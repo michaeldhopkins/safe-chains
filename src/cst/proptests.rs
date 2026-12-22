@@ -313,9 +313,11 @@ proptest! {
             Just("sed -i s/a/b/"),
         ],
     ) {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
         let with_var = format!("VAR={value}; {reader} $VAR/{suffix}");
         let expanded = format!("{reader} {value}/{suffix}");
         prop_assert_eq!(
@@ -333,9 +335,11 @@ proptest! {
         value in arb_locus_value(),
         reader in prop_oneof![Just("cat"), Just("tee")],
     ) {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work".into()), root: Some("/work".into()), ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
         let body = crate::cst::parse::parse(&format!("{reader} \"$1\"")).expect("body parses");
         let _def = crate::cst::functions::define_function("fn_arg_probe".into(), body);
         let call_script = crate::cst::parse::parse(&format!("fn_arg_probe {value}")).expect("call parses");
@@ -661,7 +665,7 @@ mod resolution {
     const ROOT: &str = "/nonexistent/safe-chains-test-work";
 
     fn workspace() -> crate::pathctx::Guard {
-        crate::pathctx::enter(crate::pathctx::PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), ..Default::default() })
+        crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None))
     }
     fn allowed(cmd: &str) -> bool {
         crate::is_safe_command(cmd)

@@ -8,7 +8,7 @@ const ROOT: &str = "/work/u/proj";
 const PROGRAMS: &[&str] = &["man", "apropos", "whatis", "manpath"];
 
 fn allowed(cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     crate::command_verdict(cmd).is_allowed()
 }
 

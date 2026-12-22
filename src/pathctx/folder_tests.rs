@@ -4,11 +4,11 @@ use crate::pathctx::PathCtx;
 const ROOT: &str = "/work/projects/app";
 
 fn verdict_at(level: Option<FolderLevel>, command: &str) -> Verdict {
-    let _ctx = crate::pathctx::enter(PathCtx {
-        cwd: Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
-        root: Some(ROOT.to_string()),
-        session_id: None,
-    });
+    let _ctx = crate::pathctx::enter(PathCtx::new(
+        Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
+        crate::pathctx::Root::Known(ROOT.to_string()),
+        None,
+    ));
     let _folder = level.map(enter);
     crate::cst::command_verdict(command)
 }
@@ -56,11 +56,11 @@ fn workspace_adds_deletion_and_a_sibling_but_never_a_sensitive_name() {
 
 #[test]
 fn an_unlabelled_writer_fails_closed_and_is_recorded() {
-    let _ctx = crate::pathctx::enter(PathCtx {
-        cwd: Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
-        root: Some(ROOT.to_string()),
-        session_id: None,
-    });
+    let _ctx = crate::pathctx::enter(PathCtx::new(
+        Some(crate::targets::UNKNOWN_WORKDIR.to_string()),
+        crate::pathctx::Root::Known(ROOT.to_string()),
+        None,
+    ));
     let _folder = enter(FolderLevel::Workspace);
     let known = {
         let _known = crate::pathctx::enter_cwd(Some(ROOT.to_string()));
@@ -122,7 +122,7 @@ fn a_frame_is_popped_even_when_classification_unwinds() {
 }
 
 fn verdict_in(cwd: &str, command: &str) -> Verdict {
-    let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(ROOT.to_string()), session_id: None });
+    let _ctx = crate::pathctx::enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(ROOT.to_string()), None));
     crate::cst::command_verdict(command)
 }
 
@@ -221,7 +221,7 @@ fn a_declared_folder_code_runner_follows_the_working_directory_to_a_temporary_fo
 #[test]
 fn with_no_known_root_folder_code_and_a_bundle_are_refused_on_their_own() {
     let unknown = crate::targets::UNKNOWN_WORKDIR.to_string();
-    let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(unknown.clone()), root: Some(unknown), session_id: None });
+    let _ctx = crate::pathctx::enter(PathCtx::new(Some(unknown.clone()), crate::pathctx::Root::Known(unknown), None));
     assert_eq!(folder_code_verdict(Some(Anchor::RunsFolderCode)), Verdict::Denied);
     assert_eq!(folder_code_verdict(Some(Anchor::ImplicitOutput)), Verdict::Denied);
     assert_eq!(folder_code_verdict(None), Verdict::Allowed(SafetyLevel::Inert));

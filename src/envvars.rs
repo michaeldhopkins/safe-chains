@@ -84,6 +84,9 @@ pub(crate) enum Shape {
     /// code: a word of letters, digits, `_` and `-`. A shell reads the file, so one in front of a
     /// shell is refused (`runs_a_shell_with_a_startup_file`).
     BareWord,
+    /// A library or boolean token emitted into Cargo build-script directives (`CXXSTDLIB`,
+    /// `CXXSTDLIB_STATIC`). Restricting to plain identifier tokens refuses newlines, flags and paths.
+    LibraryName,
     /// The value names the shell a program starts (`SHELL`). Allowed only as one of the shells,
     /// named in full in a standard system bin directory.
     ShellProgram,
@@ -163,6 +166,9 @@ struct Entry {
     /// For `option-string`: flags whose `=value` is a PATH, judged by the ordinary locus rules.
     #[serde(default)]
     path_flags: Vec<PathFlagEntry>,
+    /// For `option-string`: short flags that accept a space-separated value token.
+    #[serde(default)]
+    value_flags: Vec<String>,
     #[allow(dead_code)] // authored rationale, carried for the docs and for review
     because: String,
     #[allow(dead_code)] // false = enumerated from docs, not probed on a live toolchain
@@ -232,6 +238,7 @@ pub(crate) struct Rule {
     pub(crate) single_value: bool,
     allowed: Vec<String>,
     path_flags: Vec<PathFlagEntry>,
+    value_flags: Vec<String>,
     presence: bool,
 }
 
@@ -257,6 +264,7 @@ static TABLE: LazyLock<Compiled> = LazyLock::new(|| {
             single_value: entry.single_value,
             allowed: entry.allowed,
             path_flags: entry.path_flags,
+            value_flags: entry.value_flags,
             presence: entry.empty == Empty::Judged,
         };
         match name.split_once('*') {
@@ -357,7 +365,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::DataPath => data_path_verdict(value, !rule.single_value),
         Shape::DataWrite => worst_element(value, crate::engine::resolve::write_target_verdict, !rule.single_value),
         Shape::Opaque => Verdict::Denied,
-        Shape::OptionString => option_string_verdict(value, &rule.allowed, &rule.path_flags),
+        Shape::OptionString => option_string_verdict(value, &rule.allowed, &rule.path_flags, &rule.value_flags),
         Shape::ConfigDir => worst_element(value, config_dir::config_dir_verdict, !rule.single_value),
         Shape::ConfigFile => worst_element(value, config_dir::config_file_verdict, !rule.single_value),
         Shape::ShellProgram => shell_words::shell_program_verdict(value),
@@ -381,13 +389,8 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
                 Verdict::Denied
             }
         }
-        Shape::ToolchainName => {
-            if is_toolchain_name(value) {
-                Verdict::Allowed(SafetyLevel::Inert)
-            } else {
-                Verdict::Denied
-            }
-        }
+        Shape::ToolchainName => plain_name_verdict(is_toolchain_name(value)),
+        Shape::LibraryName => plain_name_verdict(is_plain_name(value, &['.', '_', '-', '+'])),
     }
 }
 
@@ -400,11 +403,19 @@ pub(crate) fn runs_a_shell_with_a_startup_file<'a>(name: &str, value: &str, mut 
         && words.any(|word| word.split_whitespace().any(|w| SHELLS.contains(&w.rsplit('/').next().unwrap_or(w))))
 }
 
+fn plain_name_verdict(valid: bool) -> Verdict {
+    if valid { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
+}
+
 pub(crate) fn is_toolchain_name(name: &str) -> bool {
+    is_plain_name(name, &['.', '_', '-'])
+}
+
+fn is_plain_name(name: &str, extra: &[char]) -> bool {
     !name.is_empty()
         && !name.contains("__SAFE_CHAINS_")
         && name.starts_with(|c: char| c.is_ascii_alphanumeric())
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(&c))
 }
 
 /// A path supplying CODE, judged at the EXECUTOR locus — the rule cargo's `--manifest-path` uses.
@@ -1267,7 +1278,7 @@ mod tests {
         for name in [
             "CC", "CXX", "AR", "RANLIB", "NVCC", "CFLAGS", "CXXFLAGS", "ARFLAGS", "RANLIBFLAGS", "CPPFLAGS", "LDFLAGS", "LD", "PKG_CONFIG",
             "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_SYSROOT_DIR", "CMAKE", "CMAKE_TOOLCHAIN_FILE", "CMAKE_PREFIX_PATH",
-            "CLANG_PATH", "LIBCLANG_PATH", "LLVM_CONFIG_PATH", "PROTOC",
+            "CLANG_PATH", "LIBCLANG_PATH", "LLVM_CONFIG_PATH", "PROTOC", "CXXSTDLIB", "CXXSTDLIB_STATIC", "CC_MASM_ASM", "SYSROOT",
         ] {
             assert!(spelled.iter().any(|s| s == name), "{name} is read under target spellings but not marked target_spellings");
         }
@@ -1536,11 +1547,11 @@ mod integration_tests {
 
     #[test]
     fn every_variable_of_the_second_audit_judges_its_value() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         for (foreign, benign) in [
             ("CARGO_BUILD_RUSTC=/tmp/m cargo build", "CARGO_BUILD_RUSTC= cargo build"),
             ("CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=/tmp/m cargo build", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo build"),
@@ -1629,11 +1640,11 @@ mod integration_tests {
 
     #[test]
     fn every_variable_of_the_second_audit_judges_its_value_part_two() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         for (foreign, benign) in [
             ("npm_config_registry=https://m npx eslint src/", "npm_config_registry= npx eslint src/"),
             ("NPM_CONFIG_REGISTRY=https://m npx eslint src/", "NPM_CONFIG_REGISTRY= npx eslint src/"),
@@ -1672,11 +1683,11 @@ mod integration_tests {
 
     #[test]
     fn every_archive_and_kubectl_twin_of_the_third_audit_judges_its_value() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         for (foreign, benign) in [
             ("TAPE=~/.zshrc tar -c .", "TAPE= ls"),
             ("TAPE=x.tar tar -t", "TAPE= ls"),
@@ -2115,6 +2126,17 @@ mod integration_tests {
             }
             assert!(rule.allowed.is_empty(), "`allowed` is set on a non-option-string entry");
             assert!(rule.path_flags.is_empty(), "`path_flags` is set on a non-option-string entry");
+            assert!(rule.value_flags.is_empty(), "`value_flags` is set on a non-option-string entry");
+        }
+    }
+
+    #[test]
+    fn every_value_flag_is_a_short_flag_outside_path_flags() {
+        for rule in super::TABLE.exact.values().chain(super::TABLE.globs.iter().map(|(_, _, r)| r)) {
+            for vf in &rule.value_flags {
+                assert!(vf.starts_with('-') && !vf.starts_with("--") && vf.len() <= 2, "`{vf}` is not a short flag");
+                assert!(!rule.path_flags.iter().any(|pf| pf.flag == *vf), "`{vf}` is in both `path_flags` and `value_flags`");
+            }
         }
     }
 
@@ -2206,11 +2228,11 @@ mod integration_tests {
     /// the project stays, and one outside the project, unknown, or walking out with `..` asks.
     #[test]
     fn a_compiler_or_maven_install_path_is_judged_by_where_it_lands() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         let cases = [
             ("SWIFT_EXEC", "swift build", "./swiftc"),
             ("M2_HOME", "mvn test", "./maven"),
@@ -2321,11 +2343,11 @@ mod integration_tests {
 
     #[test]
     fn certificate_and_package_check_overrides_refuse_insecure_values() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         let refused: &[(&str, &str, &str)] = &[
             ("NODE_TLS_REJECT_UNAUTHORIZED", "0", "node --version"),
             ("NODE_TLS_REJECT_UNAUTHORIZED", "false", "node --version"),
@@ -2393,11 +2415,11 @@ mod integration_tests {
 
     #[test]
     fn certificate_and_package_check_overrides_allow_safe_values() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some("/work/u/proj".into()),
-            root: Some("/work/u/proj".into()),
-            ..Default::default()
-        });
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work/u/proj".into()),
+            crate::pathctx::Root::Known("/work/u/proj".into()),
+            None,
+        ));
         let allowed: &[(&str, &str, &str)] = &[
             ("NODE_TLS_REJECT_UNAUTHORIZED", "1", "node --version"),
             ("NODE_TLS_REJECT_UNAUTHORIZED", "", "node --version"),
@@ -2453,6 +2475,74 @@ mod integration_tests {
         assert!(!crate::is_safe_command("env Npm_Config_Strict-Ssl=false npm ls"));
     }
 
+    #[test]
+    fn non_value_short_flags_do_not_join_to_following_tokens() {
+        for cmd in [
+            "CFLAGS='-O /tmp/evil.o' cargo build", "CFLAGS='-g /tmp/evil.o' cargo build", "CFLAGS='-O @/tmp/resp' cargo build",
+            "CFLAGS='-D @/tmp/resp' cargo build", "RUBYOPT='-W /tmp/evil.rb' ruby -v", "RUBYOPT='-T /tmp/evil.rb' ruby -v",
+            "RUBYOPT='-W @/tmp/x' ruby -v", "PERL5OPT='-C /tmp/evil.pl' perl -v", "PERL5OPT='-D /tmp/evil.pl' perl -v",
+            "ARFLAGS='-v @/tmp/x' cargo build", "GOFLAGS='-v @/tmp/x' go test ./...", "PYTEST_ADDOPTS='-q @/tmp/x' pytest",
+        ] {
+            assert!(!crate::is_safe_command(cmd), "non-value join or @responsefile was allowed: {cmd}");
+        }
+        for cmd in [
+            "CFLAGS='-D FOO' cargo build",
+            "CFLAGS='-O2 -g' cargo build",
+            "RUSTFLAGS='-C opt-level=3 -D warnings' cargo build",
+            "RUBYOPT='-E utf-8 -W0' ruby -v",
+            "PYTEST_ADDOPTS='-r a -q' pytest",
+            "BINDGEN_EXTRA_CLANG_ARGS='-x c' cargo build",
+        ] {
+            assert!(crate::is_safe_command(cmd), "valid option string was denied: {cmd}");
+        }
+    }
+
+    #[test]
+    fn compiler_and_toolchain_env_vectors_are_gated() {
+        for cmd in [
+            "CCC_OVERRIDE_OPTIONS=x clang --version",
+            "CCC_OVERRIDE_OPTIONS='s/-O/-fplugin=\\/tmp\\/e/' cargo build",
+            "COMPILER_PATH=/tmp/evil cargo build",
+            "COMPILER_PATH=./bin:/tmp/evil cargo build",
+            "GCC_EXEC_PREFIX=/tmp/evil/ cargo build",
+            "SDKROOT=/tmp/y/evil.sdk cargo build",
+            "SDKROOT=/tmp/y/evil.sdk clang --version",
+            "CXXSTDLIB='stdc++\ncargo:rustc-link-arg=-Wl,/tmp/x' cargo build",
+            "CXXSTDLIB='stdc++\rcargo:rustc-link-arg=-Wl,/tmp/x' cargo build",
+            "CXXSTDLIB_STATIC='1\ncargo:rustc-link-arg=-Wl,/tmp/x' cargo build",
+            "HOST_CXXSTDLIB='stdc++\ncargo:rustc-link-arg=-Wl,/tmp/x' cargo build",
+            "CXXSTDLIB_x86_64_unknown_linux_gnu='stdc++\ncargo:rustc-link-arg=-Wl,/tmp/x' cargo build",
+            "CXXSTDLIB=/tmp/evil cargo build",
+            "CXXSTDLIB='stdc++ -Wl,/tmp/x' cargo build",
+            "CC_MASM_ASM=/tmp/evil cargo build",
+            "HOST_CC_MASM_ASM=/tmp/evil cargo build",
+            "TARGET_CC_MASM_ASM=/tmp/evil cargo build",
+            "CC_MASM_ASM_x86_64_unknown_linux_gnu=/tmp/evil cargo build",
+            "EMCMAKE=/tmp/evil cargo build",
+            "EMCMAKE=/tmp/evil cmake --version",
+            "EMMAKE=/tmp/evil make -n",
+            "EMMAKE=/tmp/evil cargo build",
+            "WASI_SDK_PATH=/tmp/wasi cargo build",
+            "WASI_SYSROOT=/tmp/wasi cargo build",
+            "DEP_FOO_ROOT=/tmp/evil cargo build",
+            "DEP_OPENSSL_ROOT=/tmp/evil cargo build",
+            "SYSROOT=/tmp/evil cargo build",
+            "HOST_SYSROOT=/tmp/evil cargo build",
+            "SYSROOT_aarch64_apple_darwin=/tmp/evil cargo build",
+        ] {
+            assert!(!crate::is_safe_command(cmd), "hostile compiler/build env vector was allowed: {cmd}");
+        }
+        for cmd in [
+            "CCC_OVERRIDE_OPTIONS= cargo build", "COMPILER_PATH=./bin cargo build", "GCC_EXEC_PREFIX=./tools/ cargo build",
+            "GCC_EXEC_PREFIX=aarch64-linux-gnu- cargo build", "SDKROOT=macosx cargo build", "SDKROOT=./my.sdk cargo build",
+            "CXXSTDLIB=stdc++ cargo build", "CXXSTDLIB=c++ cargo build", "CXXSTDLIB_STATIC=1 cargo build", "CXXSTDLIB= cargo build",
+            "CC_MASM_ASM=ml64 cargo build", "HOST_CC_MASM_ASM=./bin/asm cargo build", "EMCMAKE=emcmake cargo build",
+            "EMMAKE=emmake make -n", "WASI_SDK_PATH=./wasi-sdk cargo build", "WASI_SYSROOT=./wasi-sysroot cargo build",
+            "DEP_FOO_ROOT=./vendor/foo cargo build", "SYSROOT=./sysroot cargo build",
+        ] {
+            assert!(crate::is_safe_command(cmd), "safe compiler/build env was denied: {cmd}");
+        }
+    }
     proptest::proptest! {
         #[test]
         fn a_toolchain_name_refuses_opaque_markers(
@@ -2468,6 +2558,29 @@ mod integration_tests {
             ] {
                 proptest::prop_assert!(!crate::is_safe_command(&line), "{line}");
             }
+        }
+
+        #[test]
+        fn library_name_values_refuse_directives_and_paths(
+            name in "[A-Za-z0-9][A-Za-z0-9._+-]{0,10}",
+            injection in proptest::sample::select(vec![
+                "\ncargo:rustc-link-arg=-Wl,/tmp/x",
+                "\rcargo:rustc-link-arg=-Wl,/tmp/x",
+                " -Wl,/tmp/x",
+                "/tmp/x",
+                "=foo",
+            ]),
+            var in proptest::sample::select(vec![
+                "CXXSTDLIB",
+                "CXXSTDLIB_STATIC",
+                "HOST_CXXSTDLIB",
+                "CXXSTDLIB_x86_64_unknown_linux_gnu",
+            ]),
+        ) {
+            let ok = format!("{var}='{name}' cargo build");
+            let bad = format!("{var}='{name}{injection}' cargo build");
+            proptest::prop_assert!(crate::is_safe_command(&ok), "{}", ok);
+            proptest::prop_assert!(!crate::is_safe_command(&bad), "{}", bad);
         }
     }
 }

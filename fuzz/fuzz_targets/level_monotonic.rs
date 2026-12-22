@@ -23,7 +23,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use safe_chains::pathctx::anchor::FolderLevel;
-use safe_chains::pathctx::{self, PathCtx, folder};
+use safe_chains::pathctx::{self, PathCtx, Root, folder};
 
 /// Paths through the level lattice, strictest first. Every adjacent pair must be non-loosening.
 const ROOT: &str = "/work/fuzz/app";
@@ -59,7 +59,7 @@ fuzz_target!(|data: &[u8]| {
 
     let folder_verdict = |level: Option<FolderLevel>| {
         let cwd = if level.is_some() { safe_chains::targets::UNKNOWN_WORKDIR } else { ROOT };
-        let _ctx = pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(ROOT.to_string()), session_id: None });
+        let _ctx = pathctx::enter(PathCtx::new(Some(cwd.to_string()), Root::Known(ROOT.to_string()), None));
         let _folder = level.map(folder::enter);
         match safe_chains::command_verdict(&command) {
             safe_chains::Verdict::Allowed(l) => level != Some(FolderLevel::Reads) || l <= safe_chains::SafetyLevel::SafeRead,

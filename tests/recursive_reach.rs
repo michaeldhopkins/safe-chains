@@ -29,7 +29,7 @@ fn climb_to(p: &Project, target: &std::path::Path) -> String {
 }
 
 fn at(p: &Project, cmd: &str) -> Verdict {
-    command_verdict_in(cmd, PathCtx { cwd: Some(p.root.clone()), root: Some(p.root.clone()), session_id: None })
+    command_verdict_in(cmd, PathCtx::new(Some(p.root.clone()), safe_chains::pathctx::Root::Known(p.root.clone()), None))
 }
 
 const RECURSIVE_WRITES: [&str; 12] = [

@@ -23,7 +23,7 @@ const LEVELS: [FolderLevel; 3] = [FolderLevel::Reads, FolderLevel::Developer, Fo
 
 /// Whether a hook at `level`, told nothing about the folder, approves `command`.
 fn approved(level: FolderLevel, command: &str) -> bool {
-    let _ctx = pathctx::enter(PathCtx { cwd: Some(UNKNOWN_WORKDIR.to_string()), root: Some(ROOT.to_string()), session_id: None });
+    let _ctx = pathctx::enter(PathCtx::new(Some(UNKNOWN_WORKDIR.to_string()), pathctx::Root::Known(ROOT.to_string()), None));
     let _folder = folder::enter(level);
     match safe_chains::command_verdict(command) {
         Verdict::Allowed(l) => level > FolderLevel::Reads || l <= SafetyLevel::SafeRead,

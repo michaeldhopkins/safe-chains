@@ -59,7 +59,7 @@ fn spelled_root(canonical: &str) -> String {
 }
 
 fn ctx(root: &str) -> PathCtx {
-    PathCtx { cwd: Some(root.to_string()), root: Some(root.to_string()), session_id: None }
+    PathCtx::new(Some(root.to_string()), pathctx::Root::Known(root.to_string()), None)
 }
 
 fn on_hook_stack<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> T {

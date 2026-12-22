@@ -9,7 +9,7 @@ use safe_chains::pathctx::{PathCtx, enter};
 
 fn approved_in(root: &std::path::Path, command: &str) -> bool {
     let root = root.to_string_lossy().into_owned();
-    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+    let _ctx = enter(PathCtx::new(Some(root.clone()), safe_chains::pathctx::Root::Known(root), None));
     safe_chains::is_safe_command(command)
 }
 

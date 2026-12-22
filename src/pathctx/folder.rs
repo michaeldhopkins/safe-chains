@@ -206,11 +206,11 @@ fn folder_code_verdict(declared: Option<Anchor>) -> Verdict {
     if !runs {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
+    if matches!(super::root(), super::Root::Unknown) {
+        return Verdict::Denied;
+    }
     if super::cwd().is_none_or(|cwd| is_unknown(&cwd)) {
-        return match super::root() {
-            super::Root::Known(_) => Verdict::Allowed(SafetyLevel::Inert),
-            super::Root::Unknown => Verdict::Denied,
-        };
+        return Verdict::Allowed(SafetyLevel::Inert);
     }
     if crate::engine::resolve::frozen_reach::is_unreviewed_folder(".") {
         return Verdict::Denied;

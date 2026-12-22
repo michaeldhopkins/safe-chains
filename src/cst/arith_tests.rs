@@ -3,7 +3,7 @@ use crate::pathctx::{PathCtx, enter};
 const ROOT: &str = "/work/u/proj";
 
 fn allowed(cmd: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     crate::command_verdict(cmd).is_allowed()
 }
 
@@ -247,7 +247,7 @@ fn a_value_set_without_an_assignment_is_never_counted_as_a_number() {
 
 #[test]
 fn the_explanation_refuses_a_number_contradicted_later_in_the_line() {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     let cmd = "i=0; while :; do echo $((i)); i='HOME=1'; done; git log";
     assert!(!crate::cst::explain(cmd).is_allowed(), "should be refused: {cmd}");
     assert!(crate::cst::explain("i=0; while :; do echo $((i)); i=$((i+1)); done").is_allowed());
@@ -424,7 +424,7 @@ fn a_reading_that_reaches_text_no_call_set_is_refused() {
 /// their arguments are read as numbers.
 #[test]
 fn builtins_that_read_a_number_refuse_an_argument_that_assigns() {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     let verdict = |text: &str| {
         super::forget_numeric_names();
         let script = crate::cst::parse::parse(text).expect("parses");
@@ -506,7 +506,7 @@ fn printf_counts_every_argument_only_beside_a_word_that_may_split() {
 /// classifier refuses most of them before the arithmetic reader is asked.
 #[test]
 fn the_words_a_builtin_reads_as_numbers_start_where_its_options_end() {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     let verdict = |text: &str| {
         super::forget_numeric_names();
         let script = crate::cst::parse::parse(text).expect("parses");
@@ -528,7 +528,7 @@ fn the_words_a_builtin_reads_as_numbers_start_where_its_options_end() {
 /// holds a number when its value is one, though the line never recorded it as an integer.
 #[test]
 fn a_bound_value_that_is_an_integer_is_a_number_unless_the_line_gave_the_name_something_else() {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     super::forget_numeric_names();
     let _bound = crate::pathctx::enter_var("zznum".into(), "5".into());
     let _text = crate::pathctx::enter_var("zztext".into(), "five".into());
@@ -560,7 +560,7 @@ fn a_braced_name_is_one_word_only_when_nothing_follows_it_inside_the_braces() {
 
 #[test]
 fn printf_reads_the_slot_each_argument_fills_after_the_options_before_the_format() {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     let verdict = |text: &str| {
         super::forget_numeric_names();
         let script = crate::cst::parse::parse(text).expect("parses");

@@ -38,7 +38,7 @@ mod tests {
     fn a_borrowed_read_grant_never_shadows_a_write_grant_for_the_same_directory() {
         let Ok(home) = crate::process_home::var() else { return };
         let ws = format!("{home}/projects/scproj");
-        let _g = enter(PathCtx { cwd: Some(ws.clone()), root: Some(ws), ..Default::default() });
+        let _g = enter(PathCtx::new(Some(ws.clone()), crate::pathctx::Root::Known(ws), None));
         let write = "touch ~/scripts/x";
         let check = crate::is_safe_command;
         assert!(
