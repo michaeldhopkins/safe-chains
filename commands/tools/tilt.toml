@@ -16,7 +16,6 @@ examples_safe = [
   "tilt -l",
   "tilt template.erb",
   "tilt views/index.haml",
-  "tilt -",
   "tilt --type erb template.erb",
   "tilt -t erb template.erb",
   "tilt --type=erb template.erb",
@@ -61,6 +60,7 @@ examples_denied = [
   "tilt ../outside/page.erb",
   "tilt ./ok.erb /etc/evil.erb",
   "tilt --layout /etc/evil.erb page.erb",
+  "tilt -",
 ]
 
 # K8s tilt diagnostic subs. The handler dispatches these via

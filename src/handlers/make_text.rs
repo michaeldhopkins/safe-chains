@@ -17,7 +17,10 @@ pub(crate) fn evaluates_text_from_the_line(tokens: &[Token]) -> bool {
             return long.split_once('=').is_some_and(|(_, value)| reads_stdin(value));
         }
         if let Some(cluster) = word.strip_prefix('-') {
-            return cluster.find('f').is_some_and(|at| reads_stdin(&cluster[at + 1..]));
+            return cluster.find('f').is_some_and(|at| {
+                let value = &cluster[at + 1..];
+                reads_stdin(value) || value.strip_prefix('=').is_some_and(reads_stdin)
+            });
         }
         word.contains('=')
     })
@@ -64,7 +67,9 @@ mod tests {
         #[test]
         fn a_makefile_from_stdin_is_refused(
             name in prop::sample::select(vec!["-", "/dev/stdin", "/dev/fd/0", "/dev/fd/3", "/proc/self/fd/0"]),
-            form in prop::sample::select(vec!["-f {}", "-f{}", "-nf {}", "-nf{}", "--file={}", "--file {}", "--makefile={}", "--makefile {}"]),
+            form in prop::sample::select(vec![
+                "-f {}", "-f{}", "-f={}", "-nf {}", "-nf{}", "-nf={}", "--file={}", "--file {}", "--makefile={}", "--makefile {}",
+            ]),
         ) {
             let line = format!("make -n {}", form.replace("{}", name));
             prop_assert!(refused(&line), "{}", line);

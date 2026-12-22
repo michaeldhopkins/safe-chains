@@ -97,7 +97,12 @@ fn token_verdict(tokens: &[Token], i: usize) -> Option<(Verdict, usize)> {
         return Some((verdict, 2));
     }
     let (flag, value) = t.split_once('=')?;
-    valued_verdict(flag, value).map(|verdict| (verdict, 1))
+    let verdict = valued_verdict(flag, value)?;
+    if flag.len() == 2 && (MVN_PROJECT_FILES.contains(flag) || MVN_LOG_FILES.contains(flag)) {
+        let attached = valued_verdict(flag, &t[2..])?;
+        return Some((verdict.combine(attached), 1));
+    }
+    Some((verdict, 1))
 }
 
 pub fn is_safe_mvn(tokens: &[Token]) -> Verdict {

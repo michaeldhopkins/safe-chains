@@ -1,6 +1,6 @@
 [[command]]
 name = "make"
-description = "GNU Make, the classic Unix build automation tool that executes shell commands defined in Makefiles to compile, link, and install software. Normal invocation runs arbitrary shell commands from Makefile recipes, which can do anything the current user can do. The covered mode is dry-run (-n/--dry-run), which prints what would be executed without actually running any recipes. Print-database (-p/--print-data-base) dumps every variable with its value, the environment included. Note that -n still parses the Makefile and evaluates $(shell ...) calls in variable assignments, so a malicious Makefile can still execute code during the parse phase even in dry-run mode. GNU Make's interface is extremely stable with infrequent releases."
+description = "GNU Make, the classic Unix build automation tool that executes shell commands defined in Makefiles to compile, link, and install software. Normal invocation runs arbitrary shell commands from Makefile recipes, which can do anything the current user can do. Print-database (-p/--print-data-base) dumps the internal rule database (every variable with its value, the environment included) and then builds as usual, running recipes unless combined with dry-run (-n/--dry-run/--just-print/--recon). Dry-run prints what would be executed without running ordinary recipes, but still parses Makefiles, evaluates $(shell ...) calls and command-line variable assignments during the parse phase, and reads stdin for -f -/--file=-/--makefile=-. Make itself makes no network calls, though recipes and $(shell ...) calls can. GNU Make's interface is extremely stable with infrequent releases."
 url = "https://www.gnu.org/software/make/manual/make.html"
 level = "Inert"
 writes_cwd = "code"
@@ -12,7 +12,7 @@ standalone = [
     "-V", "-h", "-n", "-q",
 ]
 examples_safe = ["make -n", "make -n -j 4", "make -n -C .", "make -n -C src", "make -n -f Makefile", "make -nq"]
-examples_denied = ["make -p", "make -n -C /tmp/x", "make -n -f /tmp/x/Makefile", "make -n A=1", "make -n -f -"]
+examples_denied = ["make -p", "make -n -C /tmp/x", "make -n -f /tmp/x/Makefile", "make -n A=1", "make -n -f -", "make -n -f=-"]
 valued = [
     "--directory", "--file", "--jobs", "--makefile",
     "-C", "-f", "-j",

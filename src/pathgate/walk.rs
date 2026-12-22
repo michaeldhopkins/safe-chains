@@ -84,7 +84,7 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
             }
             break;
         }
-        if let Some((role, value, consumed)) = match_flag(flags, tokens, i, standalone) {
+        if let Some((role, values, consumed)) = match_flag(flags, tokens, i, standalone) {
             // A DECLARED flag's value skips the pre-filter and is always judged. The declaration
             // already says this token is a path operand of this role, so asking "does it look like
             // a path?" second-guesses it — and every miss in this gate has been a value the filter
@@ -96,7 +96,7 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
             // The pre-filter still guards POSITIONALS below, where it earns its place: there the
             // question really is whether a bare token is an operand at all.
             let fpos = WordPosition::Flag { verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
-            if value.is_some_and(|value| role::flag_value_denied(fpos, t, role, value)) {
+            if values.any(|value| role::flag_value_denied(fpos, t, role, value)) {
                 return true;
             }
             i += consumed;

@@ -1,9 +1,11 @@
 //! The verdicts for one path put to one use (a redirect's read or write, a tree read, a rebind, a
 //! list-valued flag), out of `resolve.rs`.
 
-use super::capability::{overwrites, reads_path_at};
-use super::locus::{self, WordPosition, write_locus_at};
-use crate::engine::facet::{Profile, Scale};
+use super::capability::{executes, overwrites, reads_path_at, worst};
+use super::frozen_reach;
+use super::locus::{self, WordPosition, classify_locus, write_locus_at};
+use crate::engine::facet::{ExecutionTrust, Profile, Scale};
+use crate::verdict::Verdict;
 
 /// The verdict for READING the content of `path` — used to gate an input-redirect source
 /// (`cmd < path`) by its read locus, exactly as an operand read is gated, so `cat < /etc/shadow`
@@ -79,8 +81,74 @@ pub(crate) fn worst_path_element(value: &str, judge: fn(&str) -> crate::verdict:
 /// Running code a module directory supplies: `perl -I DIR -MMod` loads `DIR/Mod.pm` and runs it,
 /// the same as running a script from DIR, so each directory is gated as that script would be.
 pub(super) fn runs_modules_from(dirs: &[String]) -> impl Iterator<Item = super::Capability> + '_ {
-    use super::capability::executes;
-    use crate::engine::facet::ExecutionTrust;
     dirs.iter()
-        .map(|dir| executes(super::classify_locus(dir), ExecutionTrust::CallerFile, "loads and runs modules from this directory"))
+        .map(|dir| executes(classify_locus(dir), ExecutionTrust::CallerFile, "loads and runs modules from this directory"))
+}
+
+/// The verdict for EXECUTING the code in file `path` — used to gate an interpreter/runner's
+/// script operand (`bash x.sh`, `python x.py`, `node x.js`, `go run pkg/`) and `exec`-role path
+/// flags by their EXECUTOR locus.
+pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
+    if path == "-" {
+        return crate::engine::bridge::project(&worst("stdin executor — the code that would run is not a workspace file (§6)"));
+    }
+    let named = match path.split_once('=') {
+        Some((name, "")) if !name.contains('/') => return crate::engine::bridge::project(&worst("named entry has no file")),
+        Some((name, rhs)) if !name.contains('/') => match execute_file_verdict(rhs) {
+            Verdict::Denied => return Verdict::Denied,
+            verdict => Some(verdict),
+        },
+        _ => None,
+    };
+    if path.contains(['*', '?', '[']) {
+        return crate::engine::bridge::project(&worst("glob executor — the code that would run is unknown (§6)"));
+    }
+    if path.contains(crate::cst::eval::PROCSUB_SENTINEL) {
+        return crate::engine::bridge::project(&worst(
+            "process-substitution executor — the code that would run is a command's output (§6)",
+        ));
+    }
+    if path.contains("://") || locus::url::file_url_local(path).is_some() || frozen_reach::runs_unreviewed_code(path) {
+        return crate::engine::bridge::project(&worst("URL, package or frozen-folder executor — the code is not the project's own (§6)"));
+    }
+    if path.split_whitespace().count() > 1 {
+        let mut worst_seen = None;
+        for token in path.split_whitespace() {
+            if token.starts_with('-') {
+                return crate::engine::bridge::project(&worst(
+                    "executor value is a command line, not a path — a non-path token means the \
+                     code that would run is unknown",
+                ));
+            }
+            let v = execute_file_verdict(token);
+            worst_seen = Some(match worst_seen {
+                None => v,
+                Some(prev) => Verdict::combine(prev, v),
+            });
+        }
+        let multi = worst_seen.unwrap_or_else(|| crate::engine::bridge::project(&worst("empty executor value")));
+        return named.map_or(multi, |v| v.combine(multi));
+    }
+    let cap = executes(classify_locus(path), ExecutionTrust::CallerFile, "runs code from a named file");
+    let whole = crate::engine::bridge::project(&Profile::of(vec![cap]));
+    named.map_or(whole, |v| v.combine(whole))
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::execute_file_verdict;
+    use crate::verdict::Verdict;
+
+    proptest! {
+        #[test]
+        fn named_entry_pointing_to_stdin_or_foreign_path_is_denied(
+            prefix in "[a-zA-Z0-9_.-]{0,8}",
+            target in prop::sample::select(vec!["-", "/tmp/evil.mk", "~/evil.mk", "../evil.mk"]),
+        ) {
+            let value = format!("{prefix}={target}");
+            prop_assert_eq!(execute_file_verdict(&value), Verdict::Denied, "{}", value);
+        }
+    }
 }

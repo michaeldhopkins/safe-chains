@@ -48,7 +48,6 @@ mod tests {
         ruby_short_list: "tilt -l",
         ruby_render_extension: "tilt template.erb",
         ruby_render_subdir: "tilt views/index.haml",
-        ruby_render_stdin: "tilt -",
         ruby_render_with_type_long: "tilt --type erb template.erb",
         ruby_render_with_type_short: "tilt -t erb template.erb",
         ruby_render_with_type_eq: "tilt --type=erb template.erb",
@@ -97,6 +96,7 @@ mod tests {
         ruby_render_foreign_home: "tilt ~/page.erb",
         ruby_render_foreign_home_bare: "tilt ~",
         ruby_render_foreign_parent: "tilt ../outside/page.erb",
+        ruby_render_stdin: "tilt -",
         bare_word_render: "tilt template",
 
         // Unknown flags

@@ -7035,6 +7035,75 @@ fn every_declared_path_flag_actually_gates() {
     );
 }
 
+#[test]
+fn every_declared_exec_flag_refuses_stdin_and_short_equals_symlinks() {
+    use super::types::TomlFile;
+    use crate::pathgate::Role;
+
+    fn toml_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).expect("read commands dir") {
+            let p = e.expect("dir entry").path();
+            if p.is_dir() {
+                toml_files(&p, out);
+            } else if p.extension().is_some_and(|x| x == "toml") {
+                out.push(p);
+            }
+        }
+    }
+
+    let mut gates: Vec<(String, String, Role)> = crate::pathgate::central_flag_gates();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands");
+    let mut files = Vec::new();
+    toml_files(&root, &mut files);
+    for file in &files {
+        let src = std::fs::read_to_string(file).expect("read toml");
+        let parsed: TomlFile = toml::from_str(&src).expect("parse toml");
+        for cmd in &parsed.command {
+            if let Some(pg) = &cmd.path_gate {
+                for (f, r) in pg.flag_roles() {
+                    gates.push((cmd.name.clone(), f.to_string(), r));
+                }
+            }
+        }
+    }
+
+    let project = tempfile::tempdir().expect("project dir");
+    let proj_root = project.path().canonicalize().expect("project path").to_string_lossy().into_owned();
+    let home = crate::process_home::var().expect("HOME");
+    std::os::unix::fs::symlink(format!("{home}/.ssh/id_rsa"), project.path().join("=scprobe")).expect("link =scprobe");
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(proj_root.clone()), crate::pathctx::Root::Known(proj_root), None));
+
+    let mut failures = Vec::new();
+    let mut exec_checked = 0usize;
+    let mut short_checked = 0usize;
+    for (cmd, flag, role) in gates {
+        if role == Role::Exec {
+            exec_checked += 1;
+            let mut forms = vec![vec![cmd.clone(), flag.clone(), "-".to_string()], vec![cmd.clone(), format!("{flag}=-")]];
+            if flag.len() == 2 && flag.starts_with('-') {
+                forms.push(vec![cmd.clone(), format!("{flag}-")]);
+            }
+            for form in forms {
+                let toks: Vec<_> = form.iter().map(|s| crate::parse::Token::from_test(s)).collect();
+                if !crate::pathgate::should_deny(&cmd, &toks) {
+                    failures.push(format!("  {cmd} `{flag}` (Exec) did NOT deny stdin — form {form:?}"));
+                }
+            }
+        }
+        if role != Role::Ignore && flag.len() == 2 && flag.starts_with('-') {
+            short_checked += 1;
+            let form = vec![cmd.clone(), format!("{flag}=scprobe")];
+            let toks: Vec<_> = form.iter().map(|s| crate::parse::Token::from_test(s)).collect();
+            if !crate::pathgate::should_deny(&cmd, &toks) {
+                failures.push(format!("  {cmd} `{flag}` ({role:?}) did NOT check symlink `=scprobe` — form {form:?}"));
+            }
+        }
+    }
+    assert!(exec_checked >= 20, "only {exec_checked} exec flags checked");
+    assert!(short_checked >= 20, "only {short_checked} short path flags checked");
+    assert!(failures.is_empty(), "failures:\n{}", failures.join("\n"));
+}
+
 /// INVARIANT: a flag written before a gated path flag never lifts the gate. For every command with
 /// path-gated flags, every other flag the command declares (standalone, optional-valued, valued, or
 /// gated with the `ignore` role) is placed before each gated flag, in both the space and the `=`

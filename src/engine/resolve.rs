@@ -86,85 +86,6 @@ pub(crate) fn loop_reprs(items: &[String]) -> Option<(String, String)> {
     Some((read_repr, write_repr))
 }
 
-/// The verdict for EXECUTING the code in file `path` — used to gate an interpreter/runner's
-/// script operand (`bash x.sh`, `python x.py`, `node x.js`, `go run pkg/`) by its EXECUTOR
-/// locus. A worktree-local script is the dev loop → admitted at `developer`; a foreign one
-/// (`/tmp/x.sh`, `~/x.py`, `/usr/local/bin/x`) or an unpinnable path (`$VAR`, glob, `..`
-/// beyond cwd → `machine`) denies. `CallerFile` trust (code from a named file). See
-/// docs/design/behavioral-taxonomy-execution-origin.md.
-pub(crate) fn execute_file_verdict(path: &str) -> crate::verdict::Verdict {
-    // `name=/tmp/y/entry.js` is the file after `=`. The `=` separates a name from a path only
-    // when it comes before any slash; `/tmp/foo=bar/ok.js` is one path and is judged whole.
-    if let Some((name, rhs)) = path.split_once('=')
-        && !name.contains('/')
-    {
-        if rhs.is_empty() {
-            return crate::engine::bridge::project(&worst("named entry has no file"));
-        }
-        return execute_file_verdict(rhs);
-    }
-    // A GLOB executor (`bash *.sh`) names no specific file — the matched code is unknown, so
-    // it cannot be pinned to a worktree executor; deny (design §6). ($VAR/../cmdsub are already
-    // worst-cased by classify_locus.) A glob stays fine as a read/write OPERAND, where every
-    // match is locus-gated; only as an EXECUTOR is the code it would run unknowable.
-    if path.contains(['*', '?', '[']) {
-        return crate::engine::bridge::project(&worst("glob executor — the code that would run is unknown (§6)"));
-    }
-    // A PROCESS-SUBSTITUTION executor (`sh <(curl …)`) runs the OUTPUT of the inner command, not
-    // the inner command. The inner command is checked separately and is usually safe on its own —
-    // `curl` prints, `echo` prints — which is exactly how this hid: `sh <(curl …)` auto-approved
-    // while the identical `curl … | sh` denied. A command that is safe to RUN is not the same as a
-    // command whose output is safe to EXECUTE.
-    //
-    // Only in the executor slot. As a DATA operand the sentinel stays worktree-ordinary on purpose,
-    // because reading a `/dev/fd` pipe really is as safe as the inner command (`diff <(ls) <(ls)`).
-    if path.contains(crate::cst::eval::PROCSUB_SENTINEL) {
-        return crate::engine::bridge::project(&worst(
-            "process-substitution executor — the code that would run is a command's output (§6)",
-        ));
-    }
-    // A URL executor (`borg --rsh http://evil/x`, `rsync -e file:~`) is not a workspace file. The
-    // locus layer admits a network URL at `worktree` on purpose — for a network OPERAND the
-    // command's own handler gates the network, and a URL's `..` is a path segment rather than a
-    // filesystem escape. In an EXECUTOR slot that reasoning inverts: the thing has to be a local
-    // file the project owns, and `http://…` is not one however harmless its `..` are. Third member
-    // of the same family as the glob and process-substitution rules above, as is any file below `node_modules` or `.git`.
-    if path.contains("://") || locus::url::file_url_local(path).is_some() || frozen_reach::runs_unreviewed_code(path) {
-        return crate::engine::bridge::project(&worst("URL, package or frozen-folder executor — the code is not the project's own (§6)"));
-    }
-    // An executor slot names a PATH. A value carrying whitespace is a command LINE, and judging it
-    // as one path is how `BORG_RSH='sh -c evil'` and `rsync -e 'sh -c evil'` were auto-approved:
-    // the whole string read as one oddly-named executable, which satisfied the bare-name rule.
-    //
-    // Every whitespace-separated token must therefore look like a path. That keeps the documented
-    // space-separated forms working (`LD_PRELOAD='/a.so /b.so'` judges both), while a token that is
-    // not a path — an interpreter's `-c`, the inline code after it — means the value was never a
-    // path and cannot be judged as one. Stated as a requirement ON the value, not as a list of
-    // forbidden programs: `sh -c evil` fails because `-c` is not a path, not because it is `sh`.
-    //
-    // Fail-CLOSED and known to over-deny: `rsync -e 'ssh -p 2222'` is a legitimate idiom that now
-    // refuses, because vetting a transport's own flags is a question this layer cannot answer.
-    if path.split_whitespace().count() > 1 {
-        let mut worst_seen = None;
-        for token in path.split_whitespace() {
-            if token.starts_with('-') {
-                return crate::engine::bridge::project(&worst(
-                    "executor value is a command line, not a path — a non-path token means the \
-                     code that would run is unknown",
-                ));
-            }
-            let v = execute_file_verdict(token);
-            worst_seen = Some(match worst_seen {
-                None => v,
-                Some(prev) => crate::verdict::Verdict::combine(prev, v),
-            });
-        }
-        return worst_seen.unwrap_or_else(|| crate::engine::bridge::project(&worst("empty executor value")));
-    }
-    let cap = executes(classify_locus(path), facet::ExecutionTrust::CallerFile, "runs code from a named file");
-    crate::engine::bridge::project(&Profile::of(vec![cap]))
-}
-
 /// The verdict for running the CURRENT PROJECT's own code — an implicit-project runner
 /// (`cargo run`, `dotnet run`, `swift run`) with no path operand and no redirect out of the
 /// worktree. `SelfCode` @ `Worktree` → admitted at `developer`. A runner redirected out of the
@@ -745,7 +666,7 @@ pub(crate) fn invocation_name(token: &Token) -> &str {
 
 pub(crate) fn dispatch_name(token: &Token) -> &str {
     let basename = token.command_name();
-    if basename == "heavy-slot.sh" { basename } else { invocation_name(token) }
+    if basename == "queue-run.sh" { basename } else { invocation_name(token) }
 }
 
 fn plain_tool_name(s: &str) -> bool {

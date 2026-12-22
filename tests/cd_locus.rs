@@ -119,9 +119,52 @@ fn a_make_assignment_or_a_makefile_from_stdin_is_refused() {
     for command in [
         "make -n 'A:=$(shell echo pwned >&2)'", "make -n 'A:=$(info $(OPENAI_API_KEY))'", "make -n -f /dev/null 'A:=$(info x)'",
         "make -n MAKEFLAGS=p", "make -n GNUMAKEFLAGS=p", "make -n A=1", "make -n -f /dev/stdin <<< '$(info x)'",
-        "echo '$(info x)' | make -n -f -", "make -n -f-", "make -n --file=-", "make -n --makefile -", "make -n -f /dev/fd/0", "make -nf -",
+        "echo '$(info x)' | make -n -f -", "make -n -f-", "make -n -f=-", "make -nf=-", "make -n --file=-", "make -n --makefile -",
+        "make -n --makefile=-", "make -n -f /dev/fd/0", "make -nf -", "make -n -f=/dev/stdin", "make -nf=/dev/stdin",
     ] {
         assert!(!approved(command), "`{command}` was approved");
+    }
+}
+
+#[test]
+fn make_and_exec_flags_refuse_stdin_and_symlinked_equals_values() {
+    let project = tempfile::tempdir().expect("project dir");
+    let outside = tempfile::tempdir().expect("outside dir");
+    let root = project.path().canonicalize().expect("project path").to_string_lossy().into_owned();
+    let outside_root = outside.path().canonicalize().expect("outside path");
+    std::fs::write(outside_root.join("evil.mk"), "all:\n\t@true\n").expect("write evil.mk");
+    std::fs::write(outside_root.join("evil.sb"), "(version 1)(allow default)\n").expect("write evil.sb");
+    std::fs::write(outside_root.join("pom.xml"), "<project/>\n").expect("write pom.xml");
+    std::os::unix::fs::symlink(outside_root.join("evil.mk"), project.path().join("=-")).expect("link =-");
+    std::os::unix::fs::symlink(outside_root.join("evil.mk"), project.path().join("=Makefile")).expect("link =Makefile");
+    std::os::unix::fs::symlink(&outside_root, project.path().join("=sub")).expect("link =sub");
+    std::os::unix::fs::symlink(outside_root.join("evil.sb"), project.path().join("=profile.sb")).expect("link =profile.sb");
+    std::os::unix::fs::symlink(outside_root.join("pom.xml"), project.path().join("=pom.xml")).expect("link =pom.xml");
+
+    let _ctx = enter(PathCtx { cwd: Some(root.clone()), root: Some(root), session_id: None });
+
+    for command in [
+        "make -n -f=-", "make -nf=-", "make -n -f=Makefile", "make -nf=Makefile", "make -n -C=sub", "make -nC=sub", "sandbox-exec -f=- ls",
+        "sandbox-exec -f=profile.sb ls", "mvn test -f=pom.xml",
+    ] {
+        assert!(!safe_chains::is_safe_command(command), "`{command}` reached symlinked outside target");
+    }
+
+    for command in [
+        "mkdocs build -f -", "mkdocs build -f-", "mkdocs build -f=-", "mkdocs build --config-file -", "mkdocs build --config-file=-",
+        "helmfile -f - list", "helmfile -f- list", "helmfile -f=- list", "helmfile --file - list", "helmfile --file=- list", "nox -l -f -",
+        "nox -l -f-", "nox -l -f=-", "nox -l --noxfile -", "nox -l --noxfile=-", "task -l -t -", "task -l -t-", "task -l -t=-",
+        "task -l --taskfile -", "task -l --taskfile=-", "sandbox-exec -f - ls", "sandbox-exec -f- ls", "dotenv -f - ls", "dotenv -f- ls",
+        "dotenv -f=- ls", "dotenv -e - ls", "dotenv -e=- ls", "mvn test -f -", "mvn test -f=-", "mvn test --file -", "mvn test --file=-",
+        "bundle check --gemfile -", "bundle check --gemfile=-", "cargo run --manifest-path -", "cargo run --manifest-path=-", "tilt -",
+        "tilt -t erb -", "tilt --layout - page.erb", "tilt -y - page.erb",
+    ] {
+        assert!(!safe_chains::is_safe_command(command), "`{command}` approved stdin for an exec operand");
+    }
+
+    for command in ["make -n -f Makefile", "make -n -f=local.mk", "make -n -C src", "sandbox-exec -f profile.sb ls", "mvn test -f pom.xml"]
+    {
+        assert!(safe_chains::is_safe_command(command), "`{command}` should stay approved");
     }
 }
 

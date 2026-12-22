@@ -2669,7 +2669,7 @@ tiged -m x	safe-write
 tiged -v	safe-write
 tiged x	safe-write
 tilt	inert
-tilt -	inert
+tilt -	denied
 tilt --context x	denied
 tilt --evil	denied
 tilt --field-selector x	denied

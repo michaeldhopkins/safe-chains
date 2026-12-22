@@ -175,6 +175,7 @@ make -n -f -	denied
 make -n -f /tmp/x/Makefile	denied
 make -n -f Makefile	inert
 make -n -f x	inert
+make -n -f=-	denied
 make -n -h	inert
 make -n -j 4	inert
 make -n -j x	inert

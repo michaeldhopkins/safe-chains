@@ -4,34 +4,57 @@ use super::Role;
 use crate::parse::Token;
 use crate::policy::consumes_next_value;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct FlagValues<'a> {
+    primary: Option<&'a str>,
+    secondary: Option<&'a str>,
+}
+
+impl<'a> FlagValues<'a> {
+    pub(super) const fn none() -> Self {
+        Self { primary: None, secondary: None }
+    }
+
+    pub(super) const fn one(value: &'a str) -> Self {
+        Self { primary: Some(value), secondary: None }
+    }
+
+    pub(super) const fn both(first: &'a str, second: &'a str) -> Self {
+        Self { primary: Some(first), secondary: Some(second) }
+    }
+
+    pub(super) fn any(self, mut predicate: impl FnMut(&'a str) -> bool) -> bool {
+        self.primary.is_some_and(&mut predicate) || self.secondary.is_some_and(predicate)
+    }
+}
+
+fn short_attached(glued: &str) -> FlagValues<'_> {
+    match glued.strip_prefix('=') {
+        Some(stripped) => FlagValues::both(glued, stripped),
+        None => FlagValues::one(glued),
+    }
+}
+
 /// If `tokens[i]` is one of `spec`'s mapped flags in any form — `-o V`, `--output=V`, glued
-/// `-oV`, or clustered `-qO/etc/x` — return its (role, value, tokens-consumed). The value is
-/// `None` when the flag stands alone: a flag the command also lists as standalone takes a value
-/// only glued or after `=`, and the next word is never a value when it spells a flag, as the
-/// policy walker reads it.
+/// `-oV`, or clustered `-qO/etc/x` — return its (role, values, tokens-consumed). A short flag
+/// followed by `=V` (`-f=V` or `-nf=V`) yields both `=V` (POSIX/GNU getopt) and `V` (parsers that
+/// strip `=`), so the caller judges both readings.
 pub(super) fn match_flag<'a>(
     flags: &HashMap<String, Role>,
     tokens: &'a [Token],
     i: usize,
     standalone: &dyn Fn(&str) -> bool,
-) -> Option<(Role, Option<&'a str>, usize)> {
+) -> Option<(Role, FlagValues<'a>, usize)> {
     let t = tokens[i].as_str();
     for (flag, &role) in flags {
         if t == flag {
             return Some(separate_value(role, flag, tokens, i, standalone));
         }
-        // A glued `flag=value`. Handles BOTH `--flag=v` (GNU) and single-dash-long `-flag=v`
-        // (the Go-flag convention — terraform's `-out=…`/`-state-out=…`, which otherwise sailed
-        // past this gate). The `=` must follow the EXACT flag name, so a short flag like `-o`
-        // can't spuriously match `-output=…` — only its own `-o=…`.
         if let Some(v) = t.strip_prefix(flag.as_str()).and_then(|r| r.strip_prefix('=')) {
-            return Some((role, Some(v), 1));
+            let values = if flag.len() == 2 && flag.starts_with('-') { FlagValues::both(&t[2..], v) } else { FlagValues::one(v) };
+            return Some((role, values, 1));
         }
     }
-    // A short flag glued to its value, possibly behind boolean flags in a cluster (`-o/etc/x`,
-    // `-qO/etc/x`). Take the LEFTMOST mapped short-flag letter — a boolean prefix can't hide the
-    // write. Its value is the rest of the token, or the NEXT token when the letter is last
-    // (`-qO /etc/x`); `-qO-` reads `-` (stdout).
     let cluster = t.strip_prefix('-').filter(|c| !c.starts_with('-') && !c.is_empty())?;
     flags
         .iter()
@@ -40,7 +63,7 @@ pub(super) fn match_flag<'a>(
         .min_by_key(|&(p, _, _)| p)
         .map(|(p, flag, role)| match &cluster[p + 1..] {
             "" => separate_value(role, flag, tokens, i, standalone),
-            glued => (role, Some(glued), 1),
+            glued => (role, short_attached(glued), 1),
         })
 }
 
@@ -50,17 +73,17 @@ fn separate_value<'a>(
     tokens: &'a [Token],
     i: usize,
     standalone: &dyn Fn(&str) -> bool,
-) -> (Role, Option<&'a str>, usize) {
+) -> (Role, FlagValues<'a>, usize) {
     let Some(next) = tokens.get(i + 1) else {
-        return (role, Some(""), 2);
+        return (role, FlagValues::one(""), 2);
     };
     // go takes the next word as the value of its tool-flag options even when it starts with `-`.
     if (role == Role::Ignore && standalone(flag))
         || (!matches!(role, Role::GoLdflags | Role::GoCompilerFlags) && !consumes_next_value(Some(next)))
     {
-        return (role, None, 1);
+        return (role, FlagValues::none(), 1);
     }
-    (role, Some(next.as_str()), 2)
+    (role, FlagValues::one(next.as_str()), 2)
 }
 
 #[cfg(test)]
@@ -69,7 +92,7 @@ mod tests {
 
     use proptest::prelude::*;
 
-    use super::match_flag;
+    use super::{FlagValues, match_flag};
     use crate::parse::Token;
     use crate::pathgate::Role;
 
@@ -87,13 +110,22 @@ mod tests {
             let short = format!("-{letter}");
             let flags = HashMap::from([(short.clone(), Role::Write)]);
             let separate = toks(&["cmd", &short, &value]);
+            let equals_str = format!("={value}");
             let equals = toks(&["cmd", &format!("{short}={value}")]);
             let glued = toks(&["cmd", &format!("{short}{value}")]);
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &value]);
+            let clustered_equals = toks(&["cmd", &format!("-{booleans}{letter}={value}")]);
             let valued = |_: &str| false;
-            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), Some((Role::Write, Some(value.as_str()), 2)));
-            prop_assert_eq!(match_flag(&flags, &equals, 1, &valued), Some((Role::Write, Some(value.as_str()), 1)));
-            prop_assert_eq!(match_flag(&flags, &clustered, 1, &valued), Some((Role::Write, Some(value.as_str()), 2)));
+            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), Some((Role::Write, FlagValues::one(value.as_str()), 2)));
+            prop_assert_eq!(
+                match_flag(&flags, &equals, 1, &valued),
+                Some((Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()), 1))
+            );
+            prop_assert_eq!(
+                match_flag(&flags, &clustered_equals, 1, &valued),
+                Some((Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()), 1))
+            );
+            prop_assert_eq!(match_flag(&flags, &clustered, 1, &valued), Some((Role::Write, FlagValues::one(value.as_str()), 2)));
             prop_assert_eq!(match_flag(&flags, &glued, 1, &valued).map(|(r, _, _)| r), Some(Role::Write));
         }
 
@@ -107,19 +139,25 @@ mod tests {
             let long = format!("--{letter}{letter}");
             let flags = HashMap::from([(short.clone(), Role::Ignore), (long.clone(), Role::Ignore)]);
             let standalone = |f: &str| f == short || f == long;
-            for flag in [&short, &long] {
-                let separate = toks(&["cmd", flag, &value]);
-                let equals = toks(&["cmd", &format!("{flag}={value}")]);
-                prop_assert_eq!(match_flag(&flags, &separate, 1, &standalone), Some((Role::Ignore, None, 1)));
-                prop_assert_eq!(match_flag(&flags, &equals, 1, &standalone), Some((Role::Ignore, Some(value.as_str()), 1)));
-            }
+            let equals_str = format!("={value}");
+            let short_sep = toks(&["cmd", &short, &value]);
+            let short_eq = toks(&["cmd", &format!("{short}={value}")]);
+            let long_sep = toks(&["cmd", &long, &value]);
+            let long_eq = toks(&["cmd", &format!("{long}={value}")]);
+            prop_assert_eq!(match_flag(&flags, &short_sep, 1, &standalone), Some((Role::Ignore, FlagValues::none(), 1)));
+            prop_assert_eq!(
+                match_flag(&flags, &short_eq, 1, &standalone),
+                Some((Role::Ignore, FlagValues::both(equals_str.as_str(), value.as_str()), 1))
+            );
+            prop_assert_eq!(match_flag(&flags, &long_sep, 1, &standalone), Some((Role::Ignore, FlagValues::none(), 1)));
+            prop_assert_eq!(match_flag(&flags, &long_eq, 1, &standalone), Some((Role::Ignore, FlagValues::one(value.as_str()), 1)));
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &value]);
-            prop_assert_eq!(match_flag(&flags, &clustered, 1, &standalone), Some((Role::Ignore, None, 1)));
+            prop_assert_eq!(match_flag(&flags, &clustered, 1, &standalone), Some((Role::Ignore, FlagValues::none(), 1)));
             let glued = toks(&["cmd", &format!("{short}{value}")]);
             prop_assert_eq!(match_flag(&flags, &glued, 1, &standalone).map(|(r, _, _)| r), Some(Role::Ignore));
             let judged = HashMap::from([(short.clone(), Role::Write)]);
             let separate = toks(&["cmd", &short, &value]);
-            prop_assert_eq!(match_flag(&judged, &separate, 1, &standalone), Some((Role::Write, Some(value.as_str()), 2)));
+            prop_assert_eq!(match_flag(&judged, &separate, 1, &standalone), Some((Role::Write, FlagValues::one(value.as_str()), 2)));
         }
 
         #[test]
@@ -133,8 +171,8 @@ mod tests {
             let valued = |_: &str| false;
             let separate = toks(&["cmd", &short, &next]);
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &next]);
-            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), Some((Role::Write, None, 1)));
-            prop_assert_eq!(match_flag(&flags, &clustered, 1, &valued), Some((Role::Write, None, 1)));
+            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), Some((Role::Write, FlagValues::none(), 1)));
+            prop_assert_eq!(match_flag(&flags, &clustered, 1, &valued), Some((Role::Write, FlagValues::none(), 1)));
         }
 
         #[test]
