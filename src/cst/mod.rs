@@ -29,6 +29,8 @@ mod heredoc_place;
 mod heredoc_place_tests;
 pub(crate) mod heredocs;
 mod known_word;
+#[cfg(test)]
+mod known_word_tests;
 mod loops;
 #[cfg(test)]
 mod loops_tests;
