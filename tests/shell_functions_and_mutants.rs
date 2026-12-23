@@ -333,40 +333,22 @@ fn the_function_keyword_takes_one_name_and_a_compound_body() {
     ];
     assert_eq!(approved_of(&refused), Vec::<&str>::new());
     let fine = [
-        "function helper_a { echo hi; }; helper_a",
-        "function helper_a ( echo hi ); helper_a",
-        "function helper_a() { echo hi; }; helper_a",
-        "helper_a() echo hi; helper_a",
+        "function helper_a { echo hi; }; helper_a", "function helper_a ( echo hi ); helper_a",
+        "function helper_a() { echo hi; }; helper_a", "helper_a() echo hi; helper_a",
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
 }
 
 const ZSH_ONLY_EXPANSIONS: &[&str] = &[
-    "$~x", "${~x}", "$~~x", "${~~x}", "$=x", "${=x}", "$==x", "$^x", "${^x}", "$^^x", "$=~x", "${=~x}", "${#=x}", "${+~x}", "$~1",
-    "$~*", "$~@", "$~{x}", "${~${x}}", "${x:-$~y}", "${(e)x}", "${(P)x}", "${(%)x}", "${(Q)x}", "${(@e)x}", "${x::=on}",
-    "${options[globsubst]::=on}", "$\\\n~x", "${\\\n~x}",
+    "$~x", "${~x}", "$~~x", "${~~x}", "$=x", "${=x}", "$==x", "$^x", "${^x}", "$^^x", "$=~x", "${=~x}", "${#=x}", "${+~x}", "$~1", "$~*",
+    "$~@", "$~{x}", "${~${x}}", "${x:-$~y}", "${(e)x}", "${(P)x}", "${(%)x}", "${(A)x}", "${(@e)x}", "${(U)~x}", "${(j:,:)=x}",
+    "${(pj:x:)x}", "${(U)x::=on}", "${x::=on}", "${options[globsubst]::=on}", "$\\\n~x", "${\\\n~x}",
 ];
 
 const EXPANSION_PLACES: &[&str] = &[
-    "echo {}",
-    "echo \"{}\"",
-    "echo a{}b",
-    "cat ./src/{}",
-    "echo hi > ./out/{}",
-    "cat < ./src/{}",
-    "for f in {}; do echo hi; done",
-    "y={}",
-    "y=\"{}\" echo hi",
-    "cat <<< {}",
-    "cat <<< \"{}\"",
-    "cat <<EOF\n{}\nEOF",
-    "echo $(echo {})",
-    "echo `echo {}`",
-    "echo $(( {} ))",
-    "[[ -n {} ]]",
-    "case {} in a) echo hi;; esac",
-    "bash -c 'echo {}'",
-    "helper_a() { echo {}; }",
+    "echo {}", "echo \"{}\"", "echo a{}b", "cat ./src/{}", "echo hi > ./out/{}", "cat < ./src/{}", "for f in {}; do echo hi; done", "y={}",
+    "y=\"{}\" echo hi", "cat <<< {}", "cat <<< \"{}\"", "cat <<EOF\n{}\nEOF", "echo $(echo {})", "echo `echo {}`", "echo $(( {} ))",
+    "[[ -n {} ]]", "case {} in a) echo hi;; esac", "bash -c 'echo {}'", "helper_a() { echo {}; }",
 ];
 
 #[test]
@@ -394,6 +376,7 @@ fn zsh_only_expansions_are_refused_wherever_they_stand() {
         "awk '$1 ~ /x/ {print $~y}' ./src/lib.rs",
         "echo '${(e)x}' '$~x'",
         "echo \\$~x",
+        "x=a; echo \"${(U)x}\" \"${(j:,:)x}\" \"${(s.:.)x}\" \"${(l:5::0:)x}\" \"${(@f)x}\"",
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
 }
@@ -401,8 +384,8 @@ fn zsh_only_expansions_are_refused_wherever_they_stand() {
 #[test]
 fn a_function_or_variable_the_shell_runs_by_itself_cannot_be_defined() {
     let names = [
-        "TRAPEXIT", "TRAPDEBUG", "TRAPZERR", "TRAPINT", "TRAPUSR1", "chpwd", "precmd", "preexec", "periodic", "zshaddhistory",
-        "zshexit", "zsh_directory_name", "command_not_found_handle", "command_not_found_handler",
+        "TRAPEXIT", "TRAPDEBUG", "TRAPZERR", "TRAPINT", "TRAPUSR1", "chpwd", "precmd", "preexec", "periodic", "zshaddhistory", "zshexit",
+        "zsh_directory_name", "command_not_found_handle", "command_not_found_handler",
     ];
     let mut approved = Vec::new();
     for name in names {
@@ -444,11 +427,7 @@ fn a_function_or_variable_the_shell_runs_by_itself_cannot_be_defined() {
     }
     assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
     let fine = [
-        "echo \"$PROMPT_COMMAND\"",
-        "echo chpwd precmd",
-        "printf '%s' chpwd",
-        "trap_cleanup() { echo hi; }",
-        "test_functions=a",
+        "echo \"$PROMPT_COMMAND\"", "echo chpwd precmd", "printf '%s' chpwd", "trap_cleanup() { echo hi; }", "test_functions=a",
         "export FOO=chpwd",
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
@@ -482,14 +461,35 @@ fn a_call_is_a_body_only_when_its_definition_ran_and_still_stands() {
     ];
     assert_eq!(approved_of(&refused), Vec::<&str>::new());
     let fine = [
-        "helper_a() { :; }; helper_a",
-        "false && true; helper_a() { :; }; helper_a",
-        "sleep 1 & helper_a() { :; }; helper_a",
-        "helper_a() { :; }; helper_a && helper_a",
-        "helper_a() { :; }; helper_a & helper_a",
-        "helper_a() { :; }; unset X; helper_a",
-        "true && helper_a() { :; }",
-        "unset -f helper_b; helper_a() { :; }; helper_a",
+        "helper_a() { :; }; helper_a", "false && true; helper_a() { :; }; helper_a", "sleep 1 & helper_a() { :; }; helper_a",
+        "helper_a() { :; }; helper_a && helper_a", "helper_a() { :; }; helper_a & helper_a", "helper_a() { :; }; unset X; helper_a",
+        "true && helper_a() { :; }", "unset -f helper_b; helper_a() { :; }; helper_a",
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
+}
+
+#[test]
+fn a_function_named_by_the_users_own_rule_shadows_it() {
+    let home = tempfile::tempdir().expect("temp home");
+    std::fs::create_dir_all(home.path().join(".claude")).expect("mkdir .claude");
+    std::fs::write(home.path().join(".claude/settings.json"), r#"{"permissions":{"allow":["Bash(zzdeploy:*)"]}}"#).expect("write settings");
+    assert!(bin_with_home(home.path(), "zzdeploy"), "the rule is in force");
+    assert!(!bin_with_home(home.path(), "zzdeploy() { echo ok; }; zzdeploy"));
+    assert!(bin_with_home(home.path(), "zzhelper() { echo ok; }; zzhelper"));
+}
+
+#[test]
+fn a_function_named_like_a_custom_command_shadows_it() {
+    let home = tempfile::tempdir().expect("temp config home");
+    std::fs::create_dir_all(home.path().join(".config")).expect("mkdir .config");
+    std::fs::write(home.path().join(".config/safe-chains.toml"), "[[command]]\nname = \"zzcustom\"\nbare = true\nlevel = \"Inert\"\n")
+        .expect("write safe-chains.toml");
+    assert!(bin_with_home(home.path(), "zzcustom"), "the custom command is in force");
+    assert!(!bin_with_home(home.path(), "zzcustom() { echo ok; }; zzcustom"));
+}
+
+#[test]
+fn a_function_name_in_argument_position_is_not_a_call_to_it() {
+    assert!(allowed("helper_a() { :; }; echo helper_a"));
+    assert!(allowed("helper_a() { :; }; helper_a; grep helper_a ./src/lib.rs"));
 }

@@ -353,6 +353,18 @@ mod tests {
         assert!(!follows(None, Some(cwd)));
     }
 
+    #[test]
+    fn a_root_that_is_not_absolute_has_nothing_placed_in_it() {
+        let _home = enter_home("/root".to_string());
+        // A project that is itself a protected place keeps its paths absolute when placed.
+        let holds = |root: &str| {
+            let _g = enter(PathCtx { cwd: Some(root.into()), root: Some(root.into()), session_id: None });
+            placed_in_root(&place("/root/.ssh/a", None))
+        };
+        assert!(holds("/root/.ssh"));
+        assert!(!holds("root/.ssh"));
+    }
+
     const SID: &str = "7676dbc5-a265-43b3-a0f8-49666792bd9b";
 
     fn with_session<T>(id: Option<&str>, f: impl FnOnce() -> T) -> T {
