@@ -12,8 +12,10 @@
 //! defaults are assumed. A line that turns on dot names itself is judged with them on (`enter_dot_names`).
 
 mod dot_names;
+mod dropped;
 use crate::cst::{Word, WordPart};
 pub(crate) use dot_names::{dot_names_matched, enter_dot_names};
+pub(crate) use dropped::{drops_a_pattern, enter_dropped_patterns};
 
 /// More entries than this across the walk, or more matches in all, and the word stays unknown.
 const MAX_ENTRIES: usize = 4096;

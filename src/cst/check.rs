@@ -63,6 +63,7 @@ pub(super) fn script_verdict(script: &Script) -> Verdict {
 pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt) -> T, merge: impl Fn(T, T) -> T) -> Vec<T> {
     let (_walk, _dot_names) = (ScopeWalk::enter(), super::opaque::glob::enter_dot_names(script));
     let _pager = super::pager_set::enter_pager_set(script);
+    let _globs = super::opaque::glob::enter_dropped_patterns(script);
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
     let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
@@ -481,6 +482,9 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
         return Verdict::Denied;
     }
     if super::rebinding::changes_a_value_in_front(cmd) || starts_a_shell_with_a_startup_file(cmd) {
+        return Verdict::Denied;
+    }
+    if super::opaque::glob::drops_a_pattern(cmd) {
         return Verdict::Denied;
     }
 
