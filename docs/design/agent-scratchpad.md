@@ -51,23 +51,41 @@ Checks on 2.1.355:
 - Binary and multi-session inspection across 3 distinct interactive sessions shows `<12 digits>` is a deterministic function of `session_id`:
   `u64::from_be_bytes(Sha256::digest(session_id.as_bytes())[..8]) % 1_000_000_000_000`, zero-padded to 12 decimal digits.
 
-So the harness will not hand us the directory in `-p` or env vars, and `session_id` remains the single unforgeable anchor.
+So the harness will not hand us the directory in `-p` or env vars, and `session_id` is the only anchor.
 
-## 3. The mechanism: anchor on the session id (literal or derived tag), not the layout
+## 3. The mechanism: two rules anchored on the session id
 
-> A path **under a temp root** that contains either the **session id** or its **12-digit session tag** (`%012` of SHA-256 first 8 big-endian bytes mod 10^12) as a whole path component is this session's scratchpad, and earns `sandbox-scope`.
+A path is this session's scratchpad, and earns `sandbox-scope`, under either rule:
 
-Both halves are load-bearing:
+1. **The session id itself.** A path under a temp root with the session id as a whole path component.
+2. **The 12-digit tag, for Claude Code only.** Exactly
+   `<temp root>/claude-<uid>/s/<tag>/scratchpad`, that folder or anything below it, where `<uid>` is
+   the uid of the safe-chains process and `<tag>` is `%012` of the first 8 big-endian bytes of the
+   SHA-256 of the session id, mod 10^12. With no known uid (not Unix) the tag is not recognized. No
+   other harness's hook applies this rule. The CLI applies it, as it stands in for Claude Code.
 
-- **The session id or its 12-digit SHA-256 tag, as a component.** `session_id` arrives in the harness's own envelope, never from the agent's shell, and the 12-digit decimal tag preserves a 1-in-10^12 unpredictability window before a session starts. Nobody can pre-plant `/tmp/claude-<uid>/s/<12 digits>/evil.sh` because the session UUID is unknown until the session begins. Matching a whole *component* (not a substring) closes the prefix/suffix and truncation dodges (`/tmp/<tag>-evil/`, `/tmp/evil-<tag>/`, 11-digit substrings). Contrast a layout pattern like "anything under `/tmp/claude-*`" or checking directory mode `0700` owned by the current uid, both of which any process or agent on the Mac can create.
-- **The temp-root requirement.** Keeps the id or tag from blessing a path outside the scratch area.
+`session_id` arrives in the harness's own envelope, never from the agent's shell. Matching whole
+components closes the prefix, suffix and truncation dodges (`<tag>-evil`, `evil-<tag>`, 11 digits).
+The temp-root requirement keeps the id or tag from blessing a path outside the scratch area.
 
-Anchoring on the token rather than the layout keeps both the legacy `<slug>/<session-id>/scratchpad` layout and 2.1.355's `s/<12 digits>/scratchpad` layout working across changes to the surrounding segments (`/tmp` vs `/private/tmp`, `<uid>`, trailing folder names).
+**What this does and does not protect against.** Neither the id nor the tag is known before the
+session starts, so nothing can be planted ahead of it. Neither is a secret afterwards: both appear in
+scratchpad paths, and so can show up in process arguments and logs.
+
+- Rule 1 matches anywhere under a temp root. Another local user who learns the id can create a folder
+  of that name under `/tmp` and put a file in it.
+- Rule 2 fixes the whole layout and this user's uid. Claude Code creates `claude-<uid>`, `s` and
+  `<tag>` mode 0700, owned by the user, so another user cannot write inside the folders that exist.
+  safe-chains does not check owner or mode (it is a static classifier), so under a temp root where
+  Claude Code has not created `claude-<uid>`, such as `/var/tmp`, another local user who learns the
+  tag could create the same layout.
+
+Either way the agent must still be led to run that exact path.
 
 ### Threat model and default when unsure
 
 - **Inputs and writers:** `HookInput.session_id` (and CLI `--session-id`) come from the harness JSON envelope (trusted; absent yields `None`). Command path operands come from the evaluated command (untrusted/model-written). Symlinks under `/tmp` or worktrees may be writable or pre-existing and are resolved by `pathctx::place` / `regions::classify_region`, taking the worse role of physical and spelled paths.
-- **Rejection of weak inputs:** When `session_id` is absent, shorter than 8 characters, or contains characters outside ASCII `[A-Za-z0-9_-]`, `in_session_scratchpad` returns `false` *before* computing the SHA-256 tag so weak inputs can never anchor recognition.
+- **Rejection of weak inputs:** When `session_id` is absent, shorter than 8 characters, or contains characters outside ASCII `[A-Za-z0-9_-]`, `in_session_scratchpad` returns `false` under both rules.
 - **In-scratchpad metadata protection:** `regions::metadata::frozen_metadata_wins` runs after `scratchpad_role`, so `.git`, `.jj`, `.hg`, `.sl`, and `.envrc` inside a recognized scratchpad remain write-frozen and non-executable.
 - **Default when unsure:** `false` — any unrecognized or degenerate case keeps ordinary `temp` classification (read/write allowed, execute denied).
 
@@ -88,9 +106,10 @@ loosened, no rung invented — an existing rung got its first occupant.
   parses `conversationId` only when it is a canonical UUID (8-4-4-4-12 hex). Any other string is
   well typed and grants nothing. Antigravity's temp-folder layout is not confirmed. Every other
   target passes `None` until its scratchpad layout is researched (§7).
-- `PathCtx.session_id` + `pathctx::in_session_scratchpad()` (with `claude_session_tag()`) —
-  the recognition rule, matching either the raw `session_id` component or its 12-digit SHA-256
-  session tag. Carried through `enter_cwd` so an intra-line `cd` cannot drop recognition mid-chain.
+- `PathCtx.session_id` + `pathctx::in_session_scratchpad()` — the two rules of §3. Carried through
+  `enter_cwd` so an intra-line `cd` cannot drop recognition mid-chain.
+- `pathctx::consumer::enter_claude_harness()` — entered by the Claude hook and the CLI; supplies the
+  uid that rule 2 needs.
 - `regions::scratchpad_role()` — runs before the region table so the scratchpad is not first
   captured by the generic `/tmp` node; returns `sandbox-scope` for both faces.
 - `--session-id` CLI flag — lets the whole path be exercised without a live harness.
@@ -98,10 +117,11 @@ loosened, no rung invented — an existing rung got its first occupant.
 Guards (`src/pathctx.rs`): `only_this_sessions_scratchpad_is_recognized` enumerates the spoofing
 class (another session's id, substring/prefix/suffix dodges, right-id-wrong-root, anonymous temp) and
 the legitimate spellings; `a_missing_or_unusable_session_id_recognizes_nothing` covers the
-fail-closed cases (both raw id and derived hashed tag); `claude_v21355_hashed_scratchpad_is_recognized_and_unforgeable`
-covers random UUIDv4 pairs, both scratchpad layouts, `.git` metadata freeze inside the scratchpad,
-and `bash` execution verdict under the 2.1.355 layout. `tests/redirect_overreach_and_scratchpad.rs`
-verifies both layouts through the compiled binary and `hook claude`.
+fail-closed cases; `claude_v21355_hashed_scratchpad_is_recognized_only_in_its_own_layout`
+covers random UUIDv4 pairs, both scratchpad layouts, a wrong or unknown uid, paths outside the
+layout, the `.git` freeze inside the scratchpad, and the `bash` verdict.
+`tests/redirect_overreach_and_scratchpad.rs` checks the same through the compiled binary with
+`hook claude`, and that `hook antigravity` never applies the tag.
 
 ## 6. The nudge
 
@@ -120,8 +140,8 @@ the outside-workspace test never fires on it — the denial is specifically abou
 ## 7. Other harnesses — open work
 
 `session_id`/`conversation_id` is present in every harness envelope except opencode, and
-`HARNESS-BEHAVIORS.md` already treats it as "unforgeable session key". The remaining work per harness
-is **not** the mechanism (it is harness-agnostic) but the research question:
+`HARNESS-BEHAVIORS.md` treats it as the session key. The remaining work per harness
+is **not** rule 1 of §3 (it is harness-agnostic) but the research question:
 
 > Does this harness stage per-session work in a temp directory, and does that path embed the session
 > key?
