@@ -330,10 +330,11 @@ fn the_function_keyword_takes_one_name_and_a_compound_body() {
         "function helper_a\necho hi",
         "function helper_a helper_b { echo hi; }",
         "-T() { echo hi; }",
+        "function helper_a ( echo hi ); helper_a",
     ];
     assert_eq!(approved_of(&refused), Vec::<&str>::new());
     let fine = [
-        "function helper_a { echo hi; }; helper_a", "function helper_a ( echo hi ); helper_a",
+        "function helper_a { echo hi; }; helper_a", "function helper_a() ( echo hi ); helper_a",
         "function helper_a() { echo hi; }; helper_a", "helper_a() echo hi; helper_a",
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());

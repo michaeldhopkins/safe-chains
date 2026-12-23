@@ -20,7 +20,7 @@ pub(super) fn function_def(input: &mut &str) -> ModalResult<Cmd> {
     if (!had_keyword && !has_parens) || name.starts_with('-') {
         return backtrack();
     }
-    let body = function_body(input, had_keyword)?;
+    let body = function_body(input, had_keyword, has_parens)?;
     Ok(Cmd::FunctionDef { name, body })
 }
 
@@ -60,8 +60,9 @@ fn function_name(input: &mut &str) -> ModalResult<String> {
 ///
 /// After the `function` keyword only a brace group or a subshell is read: zsh takes every word
 /// there as one more name, so in `function a echo { … }` the braces are the body of both `a` and
-/// `echo`.
-fn function_body(input: &mut &str, had_keyword: bool) -> ModalResult<Script> {
+/// `echo`. Without `()` the body must be a brace group: zsh reads `function /bin/ls(echo c,+sh)`
+/// as a file pattern whose qualifiers run code, not as a subshell body.
+fn function_body(input: &mut &str, had_keyword: bool, has_parens: bool) -> ModalResult<Script> {
     let mut after_ws = *input;
     ws.parse_next(&mut after_ws)?;
     let mut after_blank = *input;
@@ -82,7 +83,8 @@ fn function_body(input: &mut &str, had_keyword: bool) -> ModalResult<Script> {
         }
         Err(err) => return Err(err),
     };
-    if had_keyword && !matches!(parsed, Cmd::BraceGroup { .. } | Cmd::Subshell { .. }) {
+    let grouped = matches!(parsed, Cmd::BraceGroup { .. }) || has_parens && matches!(parsed, Cmd::Subshell { .. });
+    if had_keyword && !grouped {
         return backtrack();
     }
     match parsed {
