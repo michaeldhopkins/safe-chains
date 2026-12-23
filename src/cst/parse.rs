@@ -2,9 +2,9 @@ mod function;
 
 use super::budget::{self, DepthGuard};
 use super::escape::{self, dq_escape, escaped, fd_target, join_continuation, only_continuations, skip_continuation};
-use super::heredocs;
 use super::sub_close::find_sub_close;
-use super::{Branch, CaseArm, Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, WriteMode, zsh};
+use super::{Branch, CaseArm, Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, WriteMode};
+use super::{dollar, heredoc_place, heredocs};
 use function::function_def;
 use winnow::ModalResult;
 use winnow::combinator::{alt, delimited, not, opt, preceded, repeat, separated, terminated};
@@ -381,7 +381,7 @@ fn redirect(input: &mut &str) -> ModalResult<Redir> {
 }
 
 fn heredoc(input: &mut &str) -> ModalResult<Redir> {
-    "<<".parse_next(input)?;
+    heredoc_place::opener(input)?;
     let strip_tabs = opt('-').parse_next(input)?.is_some();
     ws.parse_next(input)?;
     let before = input.len();
@@ -420,7 +420,7 @@ fn heredoc_body_word(input: &str, start: Option<&str>, delimiter: &str, strip_ta
     };
     scan(input.len() - after.len())?;
     let mut text = body;
-    let parts: Vec<WordPart> = repeat(0.., heredoc_part).parse_next(&mut text)?;
+    let parts: Vec<WordPart> = heredoc_place::in_body(body, || repeat(0.., heredoc_part).parse_next(&mut text))?;
     if !text.is_empty() {
         return backtrack();
     }
@@ -738,9 +738,11 @@ fn lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart>
 
 fn dollar_lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart> {
     move |input: &mut &str| {
-        (not(escape::opens_function_substitution), zsh::dollar).void().parse_next(input)?;
+        not(escape::opens_function_substitution).parse_next(input)?;
+        // Only quoted text takes a single quote as an ordinary character.
+        let token = dollar::token(input, pred('\''))?;
         let rest: &str = consumed(input, |i| take_while(0.., pred).parse_next(i))?;
-        Ok(WordPart::Lit(format!("${rest}")))
+        Ok(WordPart::Lit(format!("{token}{rest}")))
     }
 }
 

@@ -11,6 +11,7 @@ pub(crate) mod classify_budget;
 mod classify_budget_tests;
 mod cwd_flow;
 mod display;
+mod dollar;
 mod echoed;
 pub(crate) mod escape;
 pub(crate) mod eval;
@@ -20,6 +21,9 @@ mod functions;
 mod funsub_tests;
 #[cfg(test)]
 mod glob_tests;
+mod heredoc_place;
+#[cfg(test)]
+mod heredoc_place_tests;
 pub(crate) mod heredocs;
 mod loops;
 #[cfg(test)]
@@ -39,6 +43,8 @@ mod reserved;
 mod scope_budget;
 mod search_quote;
 mod shadow;
+#[cfg(test)]
+mod split_tests;
 pub(crate) mod stdin_fed;
 mod sub_close;
 mod zsh;

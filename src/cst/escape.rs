@@ -60,6 +60,20 @@ pub(super) fn begin(input: &str) {
     REFUSED.with(|r| r.set(false));
 }
 
+/// Where `at`, a slice of the input being parsed, begins in it.
+pub(super) fn offset_in_input(at: &str) -> Option<usize> {
+    INPUT.with(|i| {
+        let (base, text) = &*i.borrow();
+        (at.as_ptr() as usize).checked_sub(*base).filter(|&o| o <= text.len())
+    })
+}
+
+/// Read the input being parsed, with the offset `at` begins at.
+pub(super) fn with_input<T>(at: &str, read: impl FnOnce(&str, usize) -> T) -> Option<T> {
+    let offset = offset_in_input(at)?;
+    Some(INPUT.with(|i| read(&i.borrow().1, offset)))
+}
+
 /// Whether every continuation removed since [`begin`] was a plain one, and nothing else refused.
 pub(super) fn all_plain() -> bool {
     !REFUSED.with(Cell::get)

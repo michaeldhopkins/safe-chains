@@ -30,6 +30,7 @@ pub(super) fn drained() -> bool {
 
 pub(super) fn reset() {
     PENDING.with(|q| q.borrow_mut().clear());
+    super::heredoc_place::reset();
 }
 
 pub(super) fn skip_blank(input: &mut &str) -> winnow::ModalResult<()> {
@@ -76,6 +77,7 @@ pub(super) fn drain(input: &mut &str) {
             }
             return;
         };
+        super::heredoc_place::consumed_body(input, rest);
         *input = rest;
     }
 }
