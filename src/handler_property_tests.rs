@@ -277,6 +277,8 @@ fn explain_agrees_with_enforcement_across_the_classify_budget_boundary() {
 /// return promptly and never crash. A genuinely-hung worker leaks, which is acceptable in a test
 /// that has, by that point, already failed.
 fn finishes_within(input: &str, budget: std::time::Duration) -> bool {
+    // The first verdict of a process loads the rules, which is not part of the input's budget.
+    let _ = command_verdict("true");
     let owned = input.to_string();
     let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
     std::thread::spawn(move || {
