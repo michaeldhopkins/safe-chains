@@ -17,10 +17,10 @@ pub(super) fn function_def(input: &mut &str) -> ModalResult<Cmd> {
     let name = function_name(input)?;
     ws.parse_next(input)?;
     let has_parens = opt_paren_pair(input);
-    if !had_keyword && !has_parens {
+    if (!had_keyword && !has_parens) || name.starts_with('-') {
         return backtrack();
     }
-    let body = function_body(input)?;
+    let body = function_body(input, had_keyword)?;
     Ok(Cmd::FunctionDef { name, body })
 }
 
@@ -57,7 +57,11 @@ fn function_name(input: &mut &str) -> ModalResult<String> {
 /// The compound or single-command body of a function. A redirect written after a compound applies
 /// on every call (`f() { echo hi; } > ~/.bashrc; f` truncates the file), so a body carrying one keeps
 /// the compound whole, redirect included, as a body of one statement.
-fn function_body(input: &mut &str) -> ModalResult<Script> {
+///
+/// After the `function` keyword only a brace group or a subshell is read: zsh takes every word
+/// there as one more name, so in `function a echo { … }` the braces are the body of both `a` and
+/// `echo`.
+fn function_body(input: &mut &str, had_keyword: bool) -> ModalResult<Script> {
     let mut after_ws = *input;
     ws.parse_next(&mut after_ws)?;
     let mut after_blank = *input;
@@ -69,7 +73,7 @@ fn function_body(input: &mut &str) -> ModalResult<Script> {
             *input = after_blank;
             cmd
         }
-        Err(_) if !super::super::reserved::opens_compound(after_ws) && !after_ws.starts_with('(') => {
+        Err(_) if !had_keyword && !super::super::reserved::opens_compound(after_ws) && !after_ws.starts_with('(') => {
             let cmd = opt(simple_cmd.map(Cmd::Simple))
                 .parse_next(&mut after_ws)?
                 .ok_or_else(|| winnow::error::ErrMode::Backtrack(winnow::error::ContextError::new()))?;
@@ -78,6 +82,9 @@ fn function_body(input: &mut &str) -> ModalResult<Script> {
         }
         Err(err) => return Err(err),
     };
+    if had_keyword && !matches!(parsed, Cmd::BraceGroup { .. } | Cmd::Subshell { .. }) {
+        return backtrack();
+    }
     match parsed {
         Cmd::BraceGroup { body, redirs } | Cmd::Subshell { body, redirs } if redirs.is_empty() => Ok(body),
         cmd => Ok(Script(vec![Stmt { pipeline: Pipeline { bang: false, commands: vec![cmd] }, op: None }])),

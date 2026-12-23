@@ -307,3 +307,36 @@ proptest! {
         prop_assert_eq!(allowed(&cmd), !inert_flag.is_empty(), "{}", cmd);
     }
 }
+
+fn approved_of<'a>(cmds: &[&'a str]) -> Vec<&'a str> {
+    cmds.iter().copied().filter(|c| allowed(c)).collect()
+}
+
+fn refused_of<'a>(cmds: &[&'a str]) -> Vec<&'a str> {
+    cmds.iter().copied().filter(|c| !allowed(c)).collect()
+}
+
+#[test]
+fn the_function_keyword_takes_one_name_and_a_compound_body() {
+    let refused = [
+        "function helper_a echo { touch /nonexistent/outside/x }; helper_a",
+        "function helper_a echo { touch /nonexistent/outside/x }; echo hi",
+        "function -T echo { touch /nonexistent/outside/x }; echo hi",
+        "function -T echo { touch /nonexistent/outside/x; }; echo hi",
+        "function -- echo { touch /nonexistent/outside/x; }; echo hi",
+        "function helper_a echo hi",
+        "function helper_a() echo hi",
+        "function helper_a if true; then echo hi; fi",
+        "function helper_a\necho hi",
+        "function helper_a helper_b { echo hi; }",
+        "-T() { echo hi; }",
+    ];
+    assert_eq!(approved_of(&refused), Vec::<&str>::new());
+    let fine = [
+        "function helper_a { echo hi; }; helper_a",
+        "function helper_a ( echo hi ); helper_a",
+        "function helper_a() { echo hi; }; helper_a",
+        "helper_a() echo hi; helper_a",
+    ];
+    assert_eq!(refused_of(&fine), Vec::<&str>::new());
+}
