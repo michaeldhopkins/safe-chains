@@ -1,5 +1,5 @@
-//! hyperfine runs its shell, its benchmarked commands and its setup, prepare and cleanup values, and
-//! writes its export files, so each is judged as what it does, in every spelling.
+//! hyperfine runs its shell and its benchmarked commands and writes its export files, so each is judged
+//! as what it does, in every spelling. Its setup, prepare and cleanup commands are refused.
 
 use safe_chains::is_safe_command as ok;
 
@@ -86,8 +86,7 @@ fn honest_uses_stay_approved() {
         "hyperfine -S --runs 5 'ls'",
         "hyperfine -S bash 'ls'",
         "hyperfine --shell=none 'ls'",
-        "hyperfine --warmup 3 --prepare 'ls' 'cargo --version'",
-        "hyperfine --prepare=ls --setup ls --cleanup=ls 'ls'",
+        "hyperfine --warmup 3 --style basic 'cargo --version'",
         "hyperfine --export-markdown bench.md -- 'ls'",
     ] {
         assert!(ok(line), "{line}");

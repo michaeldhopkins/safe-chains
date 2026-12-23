@@ -46,9 +46,6 @@ static HYPERFINE_INERT_VALUE_FLAGS: WordSet = WordSet::new(&[
     "--warmup", "-M", "-m", "-n", "-r", "-w",
 ]);
 
-/// Values hyperfine hands to a shell as a command line.
-static HYPERFINE_COMMAND_FLAGS: WordSet = WordSet::new(&["--cleanup", "--prepare", "--setup", "-c", "-p", "-s"]);
-
 /// Files hyperfine writes. `--output` also takes the words in `HYPERFINE_OUTPUT_WORDS`.
 static HYPERFINE_WRITE_FLAGS: WordSet =
     WordSet::new(&["--export-asciidoc", "--export-csv", "--export-json", "--export-markdown", "--output"]);
@@ -75,8 +72,6 @@ fn hyperfine_value_verdict(flag: &str, value: &str) -> Option<Verdict> {
     let inert = Verdict::Allowed(SafetyLevel::Inert);
     if HYPERFINE_INERT_VALUE_FLAGS.iter().any(|f| f == flag) {
         Some(inert)
-    } else if HYPERFINE_COMMAND_FLAGS.iter().any(|f| f == flag) {
-        Some(crate::command_verdict(value))
     } else if HYPERFINE_WRITE_FLAGS.iter().any(|f| f == flag) {
         let stream = value == "-" || (flag == "--output" && HYPERFINE_OUTPUT_WORDS.iter().any(|w| w == value));
         Some(if stream { inert } else { crate::engine::resolve::write_target_verdict(value) })
