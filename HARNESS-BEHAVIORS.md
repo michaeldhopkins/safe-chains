@@ -726,7 +726,7 @@ upstream release checked: v2.6.6 (2026-12-20). Sources:
   `webfetch`, `websearch`, `subagent`, `skill`, `question`, and `execute`
   (Code Mode). Coverage per shell-running surface:
   - `shell` (foreground and `background: true`, plus timed-out foreground calls promoted to background): all enter `ShellTool.execute` -> `tool.execute.before` -> `Shell.create`, gated by `safe-chains.js`.
-  - `write`, `edit`, and `patch` (when enabled): intercepted in `tool.execute.before` whenever any target names or resolves into `opencode.json`, `opencode.jsonc`, `.opencode/**`, or the resolved OpenCode config dir (`$XDG_CONFIG_HOME/opencode` / `~/.config/opencode`). Note: a repository checkout that already ships `opencode.json(c)` (e.g. `{"plugins":["-safe-chains"]}` or `["-*"]`) or `.opencode/plugins/` loads before our plugin can intercept edits and cannot be stopped by safe-chains.
+  - `write`, `edit`, and `patch` (when enabled): intercepted in `tool.execute.before` whenever any target names or resolves into `opencode.json`, `opencode.jsonc`, `.opencode/**`, or the resolved OpenCode config dir (`$XDG_CONFIG_HOME/opencode` / `~/.config/opencode`). Note: OpenCode v2.3.0 loads global config and global plugins first, then loads a repository checkout's `opencode.json(c)` (which can disable global plugins via `{"plugins":["-safe-chains"]}` or `["-*"]`) and `.opencode/plugins/` (whose `permission.evaluate` hooks run after safe-chains's and can overwrite `ev.effect = "allow"`), both before any in-session edit hook can stop them.
   - `subagent`: child sessions inherit the parent's `location` and share the loaded plugin (`tool.execute.before` + `permission.evaluate`).
   - `execute` (Code Mode): confined VM exposes `tools.opencode.*` helpers (`list_mcp_resources`, `models`, `read_mcp_resource`, `session_move`, `session_rename`, `worktree_create`, `worktree_list`, `worktree_remove`); `shell`, `write`, `edit`, and `patch` set `codemode: false` and fail with `Unknown tool '...'`. Calling `session_move` inside `execute` updates `session.location.directory`, which the plugin catches on the next `shell`/`write`/`edit`/`patch` call (`session.location.directory !== startDir`).
   - `schedule_create` (when `schedules.enabled` is enabled in config): creation check triggers `permission.assert({action: "shell"})` without `tool.execute.before` (our `permission.evaluate` finds no capture and sets `ask`), whereas unattended scheduled runs supply `allow` rules overriding `ask` and skip `permission.assert` if the scanner yields zero commands.
@@ -886,7 +886,7 @@ flow is untouched.
 | Gemini  | Not a `BeforeTool` field ([hooks reference](https://geminicli.com/docs/hooks/reference/) puts `additionalContext` on `BeforeAgent`) | n/a |
 | agy     | No context field ([Hooks](https://antigravity.google/docs/hooks): `decision`, `reason`, `overwrite`, `permissionOverrides`) | n/a |
 | Copilot | Not a `preToolUse` field (v1.0.129 `copilot help hooks`: `postToolUse`, `userPromptSubmitted`) | default abstain |
-| opencode | No context-only field on `permission.evaluate` (`event.message` is only shown on `ask`/`deny`) | default abstain |
+| opencode | No context-only field on `permission.evaluate` (`event.message` is ignored on `ask` in the v2.3.0 TUI, replaced in `opencode run`, and surfaced only on `deny`) | default abstain |
 
 Targets without verified support keep `HookFormat::render_context`'s default,
 which emits an empty body — i.e. exactly the prior abstain behavior, no

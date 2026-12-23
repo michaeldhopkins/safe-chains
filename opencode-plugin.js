@@ -13,12 +13,12 @@ const MSG_READ_SESSION_ERR = "safe-chains: could not read session directory; con
 const MSG_RESOLVE_WORKDIR = "safe-chains: could not resolve shell working directory; confirm before running.";
 const MSG_NO_RESPONSE = "safe-chains did not respond; confirm before running this command.";
 
-const MSG_MISSING_IDENTITY = "safe-chains: tool call lacked a valid call identity; confirm before running.";
-const MSG_REPEATED_CALL_ID = "safe-chains: tool call repeated a call ID; confirm before running.";
+const MSG_MISSING_IDENTITY = "safe-chains: OpenCode did not provide a valid call ID; confirm before running.";
+const MSG_REPEATED_CALL_ID = "safe-chains: OpenCode reused a call ID; confirm before running.";
 const MSG_MISSING_SESSION = "safe-chains: OpenCode did not provide a session for this call; confirm before running.";
-const MSG_SESSION_MOVED = "safe-chains: session directory changed from OpenCode's startup directory; confirm before running.";
-const MSG_INVALID_EDIT = "safe-chains: file edit call had invalid or missing path arguments; confirm before running.";
-const MSG_PROTECTED_EDIT = "safe-chains: editing OpenCode configuration or plugin files can weaken safe-chains; confirm before running.";
+const MSG_SESSION_MOVED = "safe-chains: the session's directory changed after OpenCode started; confirm before running.";
+const MSG_INVALID_EDIT = "safe-chains: file edit had invalid or missing paths; confirm before running.";
+const MSG_PROTECTED_EDIT = "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
 
 const PROTECTED_SEGMENTS = new Set([".opencode", "opencode.json", "opencode.jsonc"]);
 const EDIT_TOOLS = new Set(["write", "edit", "patch", "apply_patch"]);

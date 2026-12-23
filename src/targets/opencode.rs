@@ -59,6 +59,7 @@ const LEGACY_PLUGIN_SHA256: &[&str] = &[
     "5bf6476f3778aa232bccb627af17bb0bfffffe36729c03396eea968911b421c7",
     "c65b2f6b34d060de99c295d89c34808ba5308342dbe8cb2426a415bc617691d2",
     "7fa6f39055fb30a81376a42ac7f8da6fb223b491cf80503608b2045f77539411",
+    "6543e524245f179a2d7105ee14bd0575bf1fa5cdf50221e20fdac98c46e3f181",
 ];
 
 fn config_dir(home: &Path, xdg_config_home: Option<&OsStr>) -> PathBuf {

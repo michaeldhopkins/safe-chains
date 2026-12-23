@@ -436,9 +436,9 @@ mod install_mode_tests {
         let path = PathBuf::from("/tmp/settings.json");
         let cases = [
             (InstallOutcome::Installed { path: path.clone() }, "installed", path.display().to_string()),
-            (InstallOutcome::Updated { path: path.clone() }, "updated", path.display().to_string()),
+            (InstallOutcome::Updated { path: path.clone() }, "plugin updated", path.display().to_string()),
             (InstallOutcome::AlreadyConfigured { path: path.clone() }, "already configured", path.display().to_string()),
-            (InstallOutcome::OutOfDate { path: path.clone() }, "out of date", path.display().to_string()),
+            (InstallOutcome::OutOfDate { path: path.clone() }, "has local changes, so setup left it alone", path.display().to_string()),
             (InstallOutcome::Skipped { reason: "Claude Code not installed".into() }, "skipped", "Claude Code not installed".into()),
         ];
         let mut seen = Vec::new();
