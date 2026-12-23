@@ -2073,6 +2073,18 @@ measured = false
 shape = "config-file"
 because = "uv reads its index and build settings from this file"
 measured = false
+[env.UV_PYTHON]
+shape = "exec-path"
+because = "uv runs this interpreter, given as a version, a name or a path"
+measured = false
+[env.VIRTUAL_ENV]
+shape = "exec-path"
+because = "uv and other tools run the interpreter found in this environment folder"
+measured = false
+[env.STARSHIP_CONFIG]
+shape = "config-file"
+because = "starship reads custom modules from this file, each of which runs a command"
+measured = false
 [env.TERRAFORM_CONFIG]
 shape = "config-file"
 because = "the older name of TF_CLI_CONFIG_FILE, which can point providers at local programs"

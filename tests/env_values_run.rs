@@ -119,3 +119,18 @@ fn a_bare_word_for_env_names_at_most_a_project_file() {
         assert!(!ok(line), "{line}");
     }
 }
+
+#[test]
+fn an_interpreter_or_prompt_config_is_judged_like_the_others() {
+    for name in ["UV_PYTHON", "VIRTUAL_ENV", "STARSHIP_CONFIG"] {
+        for target in ["/tmp/x", "/opt/x", "~/x"] {
+            for line in routes(name, target) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+        assert!(ok(&format!("{name}= ls")), "{name}");
+    }
+    for line in ["UV_PYTHON=3.12 uv pip list", "VIRTUAL_ENV=.venv uv pip list", "starship prompt"] {
+        assert!(ok(line), "{line}");
+    }
+}
