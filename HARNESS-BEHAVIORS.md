@@ -20,18 +20,18 @@ independently exercised.
 
 | Harness  | Runtime hook | Status | Evidence / note |
 |----------|:------------:|--------|-----------------|
-| **Claude** | ✅ | ✅ **Verified live** v2.1.355 (2026-12-22); docs checked through v2.1.358 | `claude --version` is 2.1.355. Live `-p` drive verified payload, `CLAUDE_PROJECT_DIR`, `allow`, `additionalContext` without decision, `ask`, `deny`, and broken JSON fail-open. `--setup` installs `Bash|Monitor` (migrating legacy `Bash`); hook parses `Monitor` shell commands and abstains on WebSocket (`ws`) watches. See §Claude. |
-| **Codex** | ✅ | 📄 **Docs-checked** CLI 0.178.0 (2026-12-22); hooks not re-driven | Source tag `rust-v0.178.0` (`codex --version` is `codex-cli 0.178.0`). `PermissionRequest` input and both output contracts are unchanged since 0.172.0; on remote commands Codex omits `tool_cwd` so `PermissionRequest` receives the host turn `cwd` and falls back to the unknown folder. `PreToolUse` gained `onFailure: "block"` (0.173), optional `parent_tool_use_id`, `workspace_cwd`, `review_only`, `tool_target_is_remote` (0.175), and opt-in `workspace_roots` (0.176/0.177). safe-chains does not read `workspace_roots`, `workspace_cwd`, `parent_tool_use_id`, or `review_only`: the root stays the hook process folder, and a recorded review gets the same decision. When `tool_target_is_remote` is true, `cwd` is the host folder, so safe-chains leaves the command's folder unknown and disables local-file checks and host-path workspace matching. `onFailure: "block"` is not installed. `PreToolUse` `deny` is honored; bare `allow` and `ask` fail open; `allow` + `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. A sandboxed `/etc/hosts` read exited 0 under `codex sandbox --permission-profile ro` (0.178.0). See §Codex. |
-| **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.0 (2026-12-18) | CLI `agy --version` is 1.6.0. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+), which safe-chains reads as the command's directory; v1.6.0 sends no `toolCall.args.Cwd`, and an absolute `Cwd` overrides that directory when present. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. See §Antigravity CLI. |
-| **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
+| **Claude** | ✅ | ✅ **Verified live** v2.1.358 (2026-12-24); docs checked through v2.1.358 | `claude --version` is 2.1.355. Live `-p` drive verified payload, `CLAUDE_PROJECT_DIR`, `allow`, `additionalContext` without decision, `ask`, `deny`, and broken JSON fail-open; `--setup` installs `Bash|Monitor` (migrating legacy `Bash`); hook parses `Monitor` shell commands and abstains on WebSocket (`ws`) watches, plus loopback `-p` e2e (`tests/claude_e2e.rs`, v2.1.355, 2026-12-22). See §Claude. |
+| **Codex** | ✅ | ✅ **Verified live** CLI 0.180.0 (2026-12-24); docs-checked CLI 0.178.0 (2026-12-22) | Source tag `rust-v0.178.0` (`codex --version` is `codex-cli 0.178.0`) plus loopback `codex exec` e2e (`tests/codex_e2e.rs`) verifying `PreToolUse` silence vs `deny`, `PermissionRequest` `decision.behavior:"allow"` on `require_escalated`, `workdir` arriving as top-level `cwd` while the hook process stays in the turn's folder, and unreviewed-hook skipping without `--dangerously-bypass-hook-trust`. When `tool_target_is_remote` is true (0.175+), `cwd` is the host folder so safe-chains leaves the command's folder unknown. See §Codex. |
+| **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.4 (2026-12-24) | CLI `agy --version` is 1.6.2. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+), which safe-chains reads as the command's directory; v1.6.0/1.6.2 send no `toolCall.args.Cwd`, and an absolute `Cwd` overrides that directory when present. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. Loopback `agy --no-server -p` e2e (`tests/antigravity_e2e.rs`, v1.6.2, 2026-12-22) re-verified `auto_approve` vs `force_ask`. See §Antigravity CLI. |
+| **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); **Tested:** never | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI; binary not installed, never driven. |
 | **Qwen** | ✅ | ✅ **Verified live** v0.31.0 (2026-12-22) | `stream-json --approval-mode default` and `-p` verified `^run_shell_command$`, `QWEN_PROJECT_DIR`, `tool_input.directory`, `allow` still prompts (`can_use_tool`, denied in `-p` without `--allowed-tools`), `additionalContext` without decision reaches model `tool` message, exit 2 blocks with stderr while exit 1/missing continue, setup migrates `^Bash$`/`60000` and preserves existing hooks/settings. v0.31.0 also adds `monitor` (`SHELL_TOOL_NAMES`, not matched by `^run_shell_command$`) and `PermissionRequest` (`decision.behavior: "allow"`). See §Qwen. |
 | **Droid** | ✅ | ✅ **Verified live** CLI v1.39.0 (`exec`; interactive TUI requires Factory login) (2026-12-22) | Interactive `droid` TUI stops at "Please login with your Factory account" without contacting a custom endpoint; `droid exec` runs BYOK without login and defaults to `permission_mode: "auto-low"`. Silence or `ask` runs `riskLevel: "low"` unchecked, and `PreToolUse` `additionalContext` is dropped, so safe-chains now emits `deny` for gated commands (surfacing `permissionDecisionReason` as `Error: ...`) and emits no `additionalContext`. `allow` bypasses `auto-low` rejection of `riskLevel: "high"`. Exit 2 blocks with stderr; missing/exit 1 fail open unless stdout carries JSON `deny`. See §Droid. |
-| **Cursor** | ✅ | 📄 **Docs-checked** CLI v2026.10.08 (2026-10-21); last live drive `cursor-agent` v2026.07.16 | `cursor-agent --version` could not be run. The [CLI changelog](https://cursor.com/docs/cli/changelog) latest entry is v2026.10.08. Docs list `allow`, `deny`, and `ask` on `beforeShellExecution`. The v2026.07.16 drive found `deny` honored and `allow` ignored. No changelog entry through v2026.10.08 says `allow` is honored. See §Cursor. |
+| **Cursor** | ✅ | 📄 **Docs-checked** CLI 2026.12.23 (2026-12-24); not tested in the current program, last live drive `cursor-agent` v2026.07.16 (2026-07-17) | It takes its model from Cursor's own service, so the stand-in cannot drive it without an account. The 2026-07 drive found `deny` honored and `allow` ignored. See §Cursor. |
 | **Copilot** | ✅ | ✅ **Verified live** v1.0.129 (2026-12-22) | Live `-p` drive verified `toolArgs` as JSON object (parser accepts both object and string), `COPILOT_PROJECT_DIR` env var (equals session `cwd` in isolated temp repo subdirs), `allow` runs `mkdir`/`cat /etc/hosts` without prompt, silent gated `touch $HOME` is refused (`Permission denied`), crash/exit 1 fails closed even with `allow` stdout while timeout fails open, and setup merges into `~/.copilot/hooks/safe-chains.json` preserving existing hooks/settings. See §Copilot. |
-| **Grok** | ✅ | ✅ **ASK for not-yet, DENY for boundaries** (docs v1.0.116, 2026-12-22; live drive v1.0.62, 2026-10-21) | A command safe-chains has not approved yet gets `hookSpecificOutput.permissionDecision:"ask"` (top-level `decision:"deny"`, exit 0) in `default`/`auto`/`plan`. A boundary, or any command in `bypassPermissions` or an unknown mode, gets top-level `decision:"deny"` and exit 2. `allow` declines to deny. The installed hook sets `failClosed`. Live v1.0.116 drive blocked by exhausted balance (HTTP 402). See §Grok. |
-| **opencode** | ❌ | 📄 **Docs-checked** v2.0.26 (2026-10-21); install still skipped | `opencode --version` is v2.0.26. v1 `permission.ask` does not fire ([#7006](https://github.com/anomalyco/opencode/issues/7006)). v2 documents `ctx.permission.hook("evaluate")`. safe-chains does not install a plugin. See §opencode. |
+| **Grok** | ✅ | ✅ **Verified live** v2.0.25 (2026-12-24); ASK for not-yet, DENY for boundaries | Loopback `grok -p` e2e (`tests/grok_e2e.rs`, v1.0.116, 2026-12-22) verified safe `allow`, `NotYet` `ask` overriding `--allow Bash` in `default`, and exit-2 `deny` in `bypassPermissions`. Earlier v1.0.62 (2026-10-21) verified interactive TUI `ask` vs `bypassPermissions`. The installed hook sets `failClosed`. See §Grok. |
+| **opencode** | ❌ | 📄 **Docs-checked** v2.0.26 (2026-10-21); **Tested:** never | `opencode --version` is v2.0.26. v1 `permission.ask` does not fire ([#7006](https://github.com/anomalyco/opencode/issues/7006)). v2 documents `ctx.permission.hook("evaluate")`. safe-chains does not install a plugin; never driven. See §opencode. |
 
-**Remaining live-verification work:** Qwen v0.31.0, Copilot v1.0.129, and Droid CLI v1.39.0 (`exec`; interactive TUI requires Factory login) were verified live on 2026-12-22 (see §Qwen, §Copilot, §Droid). Grok asks about not-yet commands and denies boundaries (live drive v1.0.62, 2026-10-21; docs rechecked at 1.0.112 on 2026-12-18 — see §Grok); Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.178.0 and hooks were not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
+**Real-program tests, 2026-12-24:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0 and Droid 1.39.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI and opencode were never driven, and neither is claimed as supported.
 
 ## The model we rely on
 
@@ -161,8 +161,13 @@ Notes:
 - **Ask, driven on v1.0.62.** In the TUI's normal mode (`default`) an ask prompts, names the hook, and shows the reason; reject cancels the turn. `bypassPermissions` (TUI always-approve, or headless `--always-approve`) is a deny and the command does not run. Headless `default` does not run an ask ("a headless run cannot ask for approval", `14-headless-mode.md:784`). Headless `auto` did not run it on that drive: auto mode's classifier blocked it before a prompt. The 1.0.112 docs say the classifier may deny and cannot silently approve (`10-hooks.md:525`); that path was not re-driven. The 1.0.62 drive also recorded headless `plan`, `dontAsk`, and `acceptEdits` sending `default`. The current hook field is only `default`, `auto`, `plan`, or `bypassPermissions`, and `acceptEdits` / `dontAsk` are not emitted (`10-hooks.md:798`). An ask outranks an allow rule such as `Bash(zzgatetool:*)`. The envelopes and replies are in `tests/fixtures/grok/1.0.62/`, replayed by `tests/grok_fixtures.rs`. Plan mode was not driven in the TUI. Nor was an IDE or desktop client over ACP: the docs say a client that auto-answers every prompt still approves, and only the TUI's always-approve is known to send `bypassPermissions`. If such a client sends `default`, a not-yet command it auto-answers runs; a boundary is still refused.
 - **Live drive (v0.2.106, 2026-07).** `cat /etc/hosts` was blocked, the command did not run, and the reason reached the UI and the model. `ls -la` ran. That was before the ask; `cat /etc/hosts` is a not-yet command and prompts.
 - **Compat.** `compat.claude.hooks` defaults to on (`05-configuration.md:410`, `:423`), so Grok also loads `~/.claude/settings.json` hooks. The Claude parser cannot read Grok's camelCase envelope and exits 2, which Grok treats as a deny. Set `[compat.claude] hooks = false` to skip that load. `GROK_WORKSPACE_ROOT` keeps the event `cwd` spelling, symlinks unresolved and with no trailing slash; `CLAUDE_PROJECT_DIR` is the workspace root with symlinks resolved when the hooks loaded (`10-hooks.md:840`).
+- **Live drive (v1.0.116, 2026-12-22).** Headless `grok -p` driven against a loopback Chat Completions endpoint (`[features] remote_fetch = false`, `[compat.claude] hooks = false`, temporary `HOME`, no account; `tests/grok_e2e.rs`): (1) under `--allow Bash` (`default` mode), safe `mkdir safe-ran` returned `decision: "allow"` exit 0 and ran, while `NotYet` `rmdir --parents notyet-dir` returned `hookSpecificOutput.permissionDecision: "ask"` exit 0 and stopped headless execution despite `--allow Bash`; (2) under `--always-approve` (`bypassPermissions`), `rmdir --parents notyet-dir`, `sh -c 'eval "touch boundary-ran"'`, and `mkdir ../outside-ran` all returned top-level `decision: "deny"` exit 2 and did not run; (3) hook `pwd`, `cwd`, `workspaceRoot`, and `CLAUDE_PROJECT_DIR` all reported the `--cwd` project folder. Compared with v1.0.62 notes: v1.0.116 now includes both camelCase and snake_case aliases (`hookEventName` and `hook_event_name`, `toolInput` and `tool_input`, `toolName` and `tool_name`, `permissionMode` and `permission_mode`, etc.) in the same envelope, and `run_terminal_command` requires a `description` argument.
 
 Checked against the grok 1.0.112 docs, 2026-12-18 (nothing was driven on 1.0.112). Last driven live: grok 1.0.62, 2026-10-21 (the ask/deny split).
+
+- **Grok 2.0.25 (2026-12-24).** The model's shell tool is `Shell`, and `Execute` runs a JavaScript cell whose `host.run(command)` starts a shell. Both reach the hook as `run_terminal_command`: a gated command was asked about in `default` and denied in `bypassPermissions`, and did not run. A project under a temporary folder gets an ask even for `mkdir`.
+
+Tested: grok 2.0.25 2026-12-24
 
 ### Codex — docs-checked CLI 0.178.0, 2026-12-22
 
@@ -316,7 +321,12 @@ The 2026-12-22 pass checked installed `codex-cli 0.178.0` and read tag `rust-v0.
   covers a user who keeps that entry and drops `PreToolUse`.
 - **Not driven this pass.** `codex --version` (`codex-cli 0.178.0`), `codex features list` (`hooks` `stable` `true`), and `codex sandbox -C <proj> --permission-profile ro -- /bin/cat /etc/hosts` (exited `0`, confirming `read-only` sandbox still permits reading `/etc/hosts`) ran live against isolated `CODEX_HOME` and scratch directories. Neither `PreToolUse` nor `PermissionRequest` (nor `SessionStart`) could be driven live without paid authentication: `codex exec` exited `1` at `Error: Not logged in. Run codex login or set CODEX_API_KEY.` before invoking hooks or validating `hooks.json` under `--strict-config`, and `--oss --local-provider ollama` exited `1` on missing Ollama server. The last agent drive is the 2026-07 probe on v0.144.3: a safe `cat README.md` ran, and a gated `cat /etc/hosts` was blocked by the hook.
 
+- **Live drive (v0.178.0, 2026-12-22).** `codex exec --skip-git-repo-check --ephemeral -s workspace-write` on `codex-cli 0.178.0` driven against a loopback `/v1/responses` endpoint with an isolated `CODEX_HOME` and no account (`tests/codex_e2e.rs`; earlier agent drive was v0.144.3 on 2026-07-13):
+  - Without `--dangerously-bypass-hook-trust`, Codex skipped unreviewed hooks installed by `--setup --tool codex` in `CODEX_HOME/hooks.json`.
+  - With `--dangerously-bypass-hook-trust`: `PreToolUse` emitted empty stdout on `mkdir dir-check` and ran it; `PreToolUse` `permissionDecision: "deny"` blocked `sh -c 'eval "touch gated-ran"'`; `PermissionRequest` `decision.behavior: "allow"` approved `require_escalated` (`mkdir escalated-safe` and `mkdir escalated-sub`) even though non-interactive `codex exec` warns it immediately rejects approval prompts; with `workdir` in `proj/sub` and `../outside`, the hook process kept `pwd` in the turn's folder (`proj`) while both `PreToolUse` and `PermissionRequest` received the command's `workdir` as top-level `cwd`, allowing `mkdir dir-check` in `proj` and denying the identical `mkdir dir-check` when `workdir` pointed outside the project. Payload fields and behavior matched the v0.178.0 notes.
+
 Verified: codex 0.178.0 2026-12-22
+Tested: codex 0.180.0 2026-12-24
 
 ### Gemini → Antigravity — docs-checked 2026-10-21
 
@@ -335,6 +345,7 @@ Verified: codex 0.178.0 2026-12-22
   otherwise. Not driven live on v0.64.0.
 
 Verified: gemini 0.64.0 2026-10-21
+Tested: gemini never
 
 #### Antigravity CLI (`agy`) — verified live v1.6.0, 2026-12-18
 
@@ -508,8 +519,10 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
   - End-to-end with `safe-chains hook antigravity`: safe `ls` auto-approved and ran under
     unsandboxed `request-review`; gated `sh -c 'echo PROBE_GATED'` prompted (`force_ask`) even
     with `permissions.allow: ["command(sh)"]` under `auto` + sandbox.
+- **Live drive (v1.6.2, 2026-12-22).** Headless `agy --no-server -p` driven against a loopback `generateContent` endpoint with `"modelProvider": "gemini"` (`GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY`, temporary `HOME`, no account; `tests/antigravity_e2e.rs`): `mkdir safe-ran` received `auto_approve` and executed, while `sh -c 'eval "touch gated-ran"'` and `mkdir ../outside-ran` received `force_ask` and were auto-denied in headless mode. The hook process ran in `~/.gemini/config` with `workspacePaths` and `cwd` naming the project folder.
 
 Verified: agy 1.6.2 2026-12-22
+Tested: agy 1.6.4 2026-12-24
 
 ### Claude Code — verified live v2.1.355, 2026-12-22
 
@@ -568,17 +581,25 @@ Verified: agy 1.6.2 2026-12-22
   - `Workflow` (default tool): orchestrates subagents; subagent `Bash` calls still fire `PreToolUse`. `EndConversation` skips `PreToolUse` (no shell or file access). Cowork desktop sessions route shell calls through `mcp__workspace__bash`, not `Bash`.
 - **What safe-chains emits.** `permissionDecision: "allow"` for a safe command; `additionalContext` with no `permissionDecision` for the mixed-chain note; empty stdout exit 0 otherwise; exit 2 on unreadable or unparsed hook input. It does not emit `deny`, `ask`, or `defer`.
 - **Live drive (v2.1.355, 2026-12-22).** Headless `claude -p --model claude-haiku-5-5` in an empty scratch directory with `--setting-sources project` and a project `.claude/settings.json` hook only: (1) `allow` from `safe-chains hook claude` ran `mkdir -p probe-allow-dir && echo ALLOW_OK` and created `probe-allow-dir`; (2) `additionalContext` alone left `touch probe-allow.txt && echo ALLOW_OK` denied in `permission_denials` while delivering the context note to Claude; (3) empty stdout exit 0 from `safe-chains hook claude` on `sh -c "echo PROBE_GATED"` left approval to Claude's normal flow (`This command requires approval` in `permission_denials`); (4) `permissionDecision: "ask"` with `permissionDecisionReason: "PROBE_ASK_REASON"` on `echo PROBE_ASK` forced an ask and was denied in `-p` with `PROBE_ASK_REASON` in `permission_denials`; (5) `permissionDecision: "deny"` with `permissionDecisionReason: "PROBE_DENY_REASON"` on `echo PROBE_DENY` blocked with `PreToolUse:Bash hook error: PROBE_DENY_REASON`; (6) broken JSON (`{broken json`, exit 0) failed open to the normal permission flow (`echo PROBE_BROKEN_READ` ran, `sh -c "echo PROBE_BROKEN_GATED"` was denied with `This command requires approval`); (7) `CLAUDE_PROJECT_DIR` arrived canonicalized in the hook process environment and `scratchpad_dir` remained absent.
+- **Loopback live drive (v2.1.355, 2026-12-22).** Headless `claude -p` driven against a loopback `/v1/messages` endpoint (`ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `--setting-sources user --no-session-persistence`, temporary `HOME`, no account; `tests/claude_e2e.rs`): `mkdir safe-ran` received `permissionDecision: "allow"` and executed; `sh -c 'eval "touch gated-ran"'` received empty stdout and was refused in default mode; `mkdir ../outside-ran` received `additionalContext` without `permissionDecision` and was also refused in default mode; `cwd`, `pwd`, and `CLAUDE_PROJECT_DIR` all reported the canonical project directory. `effort` was omitted when `--effort` was unset, and `context_window.context_window_size` reported `200000` on `claude-haiku-4-5`.
 
 Verified: claude 2.1.355 2026-12-22
+Tested: claude 2.1.358 2026-12-24
 
-### Cursor CLI (`cursor-agent`) — docs-checked CLI v2026.10.08, 2026-10-21
+### Cursor CLI (`cursor-agent`) — docs-checked CLI 2026.12.23, 2026-12-24; not tested in the current program
 
-`cursor-agent --version` could not be run. The published
-[CLI changelog](https://cursor.com/docs/cli/changelog) latest entry is v2026.10.08.
-Version directories beside the install are `2026.05.05-84a231c` and
-`2026.07.16-899851b`; the wrapper runs `index.js` next to itself and does not name
-which build that is. Current contract: [Hooks](https://cursor.com/docs/hooks).
-The live drive below is `cursor-agent` v2026.07.16 and was not repeated.
+The installed program is `cursor-agent` 2026.12.23-045d656 (`--version` answers, with the
+usual home folder and with an empty one). `https://cursor.com/docs/hooks` now redirects to
+[the Agents Window hooks page](https://docs.grok.com/build/agents-window/hooks), which does not
+name `cursor-agent` or a CLI version, and `https://cursor.com/docs/cli/changelog` redirects to the
+[Grok Build changelog](https://grok.com/product/build/changelog), which has no `cursor-agent`
+entry. So nothing published says whether the CLI's hook behavior changed.
+
+**Not driven on 2026-12-24.** With an empty home folder, no sign-in and `--endpoint` on loopback,
+the program's first request is `POST /auth/exchange_user_api_key`, and it rejects a made-up key.
+It takes its model from Cursor's own service, not from a model API, so the stand-in endpoint the
+other harness tests use cannot drive it. It also ignores `NO_PROXY` for loopback.
+The last live drive, below, is `cursor-agent` v2026.07.16.
 
 - **Event safe-chains installs.** `~/.cursor/hooks.json` (`version: 1`) →
   `hooks.beforeShellExecution[]`, timeout 30 seconds, no matcher. A matcher on this
@@ -595,7 +616,7 @@ The live drive below is `cursor-agent` v2026.07.16 and was not repeated.
   `tool_input.command` and `tool_input.working_directory`. Its output `permission`
   is `allow` or `deny`; `ask` is accepted by the schema and not enforced. safe-chains
   does not install that event. Its parser accepts `beforeShellExecution` only.
-- **Live drive (v2026.07.16, 2026-07).** The hook fired. `cwd` arrived empty and
+- **Live drive (v2026.07.16, 2026-07-17).** The hook fired. `cwd` arrived empty and
   the parser took `workspace_roots[0]` as the root. `permission: "deny"` blocked
   `echo` and showed `user_message`. `permission: "allow"` did not skip the
   command allowlist prompt ("Run this command? Not in allowlist: cat"), including
@@ -608,7 +629,7 @@ The live drive below is `cursor-agent` v2026.07.16 and was not repeated.
   is the protective lever and the allow is inert. A gated command is a hard block;
   the escape is a safe-chains grant, not Cursor's prompt.
 
-Verified: cursor 2026.10.08 2026-10-21
+Verified: cursor 2026.12.23 2026-12-24
 
 ### Droid (Factory) — Verified live CLI v1.39.0, 2026-12-22
 
@@ -655,7 +676,7 @@ with your Factory account to continue."; `droid acp` also starts over stdio adve
   `hideChangelog: true`), env `FACTORY_DISABLE_KEYRING=1`, `FACTORY_DROID_AUTO_UPDATE_ENABLED=false`,
   `FACTORY_LAUNCH_TELEMETRY_OFF=1`, `FACTORY_LAUNCH_CLOUD_SYNC_OFF=1`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`.
 
-Tested: droid 1.39.0 2026-12-22
+Tested: droid 1.39.0 2026-12-24
 
 ### opencode — docs-checked v2.0.26, 2026-10-21
 
@@ -684,6 +705,7 @@ Tested: droid 1.39.0 2026-12-22
   register `permission.evaluate`.
 
 Verified: opencode 2.0.26 2026-10-21
+Tested: opencode never
 
 ### GitHub Copilot CLI — Verified live v1.0.129, 2026-12-22
 
@@ -733,7 +755,7 @@ and `copilot help config`.
   `COPILOT_TELEMETRY_DISABLED=true`, `COPILOT_AUTO_UPDATE=false`,
   `COPILOT_DISABLE_LOGIN_SHELL_ENV=true`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`.
 
-Tested: copilot 1.0.129 2026-12-22
+Tested: copilot 1.0.129 2026-12-24
 
 ### Qwen Code — Verified live v0.31.0, 2026-12-22
 
@@ -774,7 +796,7 @@ and `-p` headless modes against a loopback OpenAI endpoint, and checked against 
   `QWEN_CODE_DISABLE_PRECONNECT=1`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`. Note: even with
   `--chat-recording false`, Qwen issues a background `manage_memory` completion request after turns.
 
-Tested: qwen 0.31.0 2026-12-22
+Tested: qwen 0.31.0 2026-12-24
 
 #### Directory arguments on the shell tool (checked 2026-11-22)
 
