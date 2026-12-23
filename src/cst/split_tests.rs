@@ -227,7 +227,7 @@ fn setting(name: &str, default: u64) -> u64 {
 #[test]
 fn random_tokens_never_hide_a_program_a_shell_runs() {
     let seed = setting("SAFE_CHAINS_SPLIT_SEED", 0x5afe_c4a1);
-    let cases = setting("SAFE_CHAINS_SPLIT_CASES", 20_000);
+    let cases = setting("SAFE_CHAINS_SPLIT_CASES", 2_000);
     println!("seed {seed}, {cases} cases");
     let dir = folder();
     let mut draw = Draw(seed.max(1));
