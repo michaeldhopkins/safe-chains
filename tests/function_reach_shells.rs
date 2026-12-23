@@ -5,6 +5,8 @@
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
+#[path = "support/shells.rs"]
+mod shells;
 
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -28,9 +30,6 @@ fn stand_ins() -> tempfile::TempDir {
 }
 
 fn runs_a_stand_in(shell: &[&str], line: &str, dir: &Path) -> bool {
-    if !Path::new(shell[0]).exists() {
-        return false;
-    }
     let output = Command::new(shell[0])
         .args(&shell[1..])
         .arg("-c")
@@ -74,8 +73,9 @@ fn line() -> impl Strategy<Value = String> {
 
 fn check(line: &str, dir: &Path) -> Result<(), TestCaseError> {
     if safe_chains::is_safe_command(line) {
-        for shell in [&["/bin/bash"][..], &["/bin/zsh", "-f"][..]] {
-            prop_assert!(!runs_a_stand_in(shell, line, dir), "approved, and {} ran a refused program: {line}", shell[0]);
+        for (path, flags) in shells::shells() {
+            let shell: Vec<&str> = std::iter::once(path).chain(flags.iter().copied()).collect();
+            prop_assert!(!runs_a_stand_in(&shell, line, dir), "approved, and {path} ran a refused program: {line}");
         }
     }
     Ok(())

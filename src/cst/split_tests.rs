@@ -4,11 +4,11 @@
 //!
 //! `SAFE_CHAINS_SPLIT_SEED` and `SAFE_CHAINS_SPLIT_CASES` run it longer or elsewhere.
 
+use super::test_shells::shells;
 use super::{Cmd, Redir, Script, SimpleCmd, Word, WordPart};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-const SHELLS: &[(&str, &[&str])] = &[("/bin/bash", &["--noprofile", "--norc"]), ("/bin/zsh", &["-f"])];
 const CANARY: &str = "zz";
 
 /// No `>` and no `/`: nothing built from these writes a file or names one outside the test folder.
@@ -182,12 +182,12 @@ fn unseen(dir: &Path, text: &str, canaries: usize) -> Vec<String> {
         return Vec::new();
     }
     let mut found = Vec::new();
-    for (shell, flags) in SHELLS {
+    for (shell, flags) in shells() {
         for canary in &missing {
             let _ = std::fs::remove_file(dir.join(format!("ran.{canary}")));
         }
         Command::new(shell)
-            .args(*flags)
+            .args(flags)
             .arg("-c")
             .arg(text)
             .current_dir(dir)

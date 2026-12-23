@@ -12,7 +12,11 @@ pub fn shells() -> Vec<Shell> {
 }
 
 fn present(linux: bool, exists: impl Fn(&str) -> bool) -> Vec<Shell> {
-    EVERY_SHELL.iter().copied().filter(|(path, _)| !(linux && *path == "/bin/zsh" && !exists(path))).collect()
+    EVERY_SHELL
+        .iter()
+        .copied()
+        .filter(|(path, _)| !(linux && *path == "/bin/zsh" && !exists(path)))
+        .collect()
 }
 
 #[test]

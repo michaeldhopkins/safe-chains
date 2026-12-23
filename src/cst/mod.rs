@@ -53,6 +53,9 @@ mod shadow;
 mod split_tests;
 pub(crate) mod stdin_fed;
 mod sub_close;
+#[cfg(test)]
+#[path = "../../tests/support/shells.rs"]
+mod test_shells;
 mod zsh;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,9 +1,9 @@
+use super::test_shells::shells;
 use proptest::prelude::*;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 const CANARY: &str = "zzcanary";
-const SHELLS: &[(&str, &[&str])] = &[("/bin/bash", &["--noprofile", "--norc"]), ("/bin/zsh", &["-f"])];
 
 /// Every place a shell reads `<<` as a shift or as text, and the places it reads it as a heredoc
 /// or here-string. `OP` is the operator.
@@ -73,10 +73,10 @@ fn hidden_from_us(dir: &Path, text: &str) -> Vec<&'static str> {
     if judged_as_a_command_or_refused(text) {
         return Vec::new();
     }
-    SHELLS
-        .iter()
+    shells()
+        .into_iter()
         .filter(|(shell, flags)| shell_runs_canary(dir, shell, flags, text))
-        .map(|(shell, _)| *shell)
+        .map(|(shell, _)| shell)
         .collect()
 }
 
