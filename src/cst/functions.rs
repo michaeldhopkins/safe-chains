@@ -150,9 +150,56 @@ pub(crate) fn calls_defined_function(cmd: &SimpleCmd) -> bool {
     first.expand().iter().any(|alt| names_a_function(alt)) || super::shadow::time_target_defined(cmd, &name)
 }
 
-/// Judges a function definition as the commands its body runs.
-pub(super) fn definition_verdict(_name: &str, body: &Script) -> Verdict {
+/// Judges a function definition as the commands its body runs. A function the shell calls by itself
+/// runs later, in another folder and with other values than the ones it would be judged with here,
+/// so defining one is refused.
+pub(super) fn definition_verdict(name: &str, body: &Script) -> Verdict {
+    if shell_runs_by_itself(name) {
+        return Verdict::Denied;
+    }
     super::check::script_verdict(body)
+}
+
+/// zsh's hooks. Each runs as a function of this name, and each function named in the array of this
+/// name plus `_functions`.
+const ZSH_HOOKS: &[&str] = &["chpwd", "precmd", "preexec", "periodic", "zshaddhistory", "zshexit", "zsh_directory_name"];
+
+/// Whether the shell runs the function or variable `name` without a call written anywhere.
+pub(super) fn shell_runs_by_itself(name: &str) -> bool {
+    name.starts_with("TRAP")
+        || name.starts_with("command_not_found_handle")
+        || name == "PROMPT_COMMAND"
+        || ZSH_HOOKS.contains(&name.strip_suffix("_functions").unwrap_or(name))
+}
+
+/// Whether `cmd` gives a value to a name the shell runs by itself: an assignment, a declaring
+/// builtin, or a builtin that reads or prints into a variable.
+pub(super) fn sets_a_shell_hook(cmd: &SimpleCmd) -> bool {
+    let hook = |text: &str| shell_runs_by_itself(text.split(['=', '+', '[', '?']).next().unwrap_or_default());
+    if cmd.env.iter().any(|(name, _)| hook(name)) {
+        return true;
+    }
+    let words: Vec<String> = cmd.words.iter().flat_map(super::Word::expand).collect();
+    let mut words = words
+        .iter()
+        .map(String::as_str)
+        .skip_while(|w| matches!(*w, "builtin" | "command" | "time" | "noglob" | "-p" | "--"));
+    let Some(builtin) = words.next() else {
+        return false;
+    };
+    let args: Vec<&str> = words.collect();
+    match builtin {
+        "export" | "declare" | "typeset" | "local" | "readonly" | "integer" | "float" => {
+            // `typeset -T TIED array` ties two names, so a later `TIED=f` fills the array.
+            let ties = args.iter().any(|a| a.starts_with('-') && a.contains('T'));
+            args.iter().any(|a| (ties || a.contains('=')) && hook(a))
+        }
+        "read" | "mapfile" | "readarray" | "getopts" => args.iter().any(|a| hook(a)),
+        "printf" | "print" => {
+            args.windows(2).any(|pair| pair[0] == "-v" && hook(pair[1])) || args.iter().any(|a| a.strip_prefix("-v").is_some_and(hook))
+        }
+        _ => false,
+    }
 }
 
 /// Whether an `alias` or `hash` call binds a name: an argument holding `=`, one we cannot read, or

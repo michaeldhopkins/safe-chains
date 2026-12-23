@@ -397,3 +397,59 @@ fn zsh_only_expansions_are_refused_wherever_they_stand() {
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
 }
+
+#[test]
+fn a_function_or_variable_the_shell_runs_by_itself_cannot_be_defined() {
+    let names = [
+        "TRAPEXIT", "TRAPDEBUG", "TRAPZERR", "TRAPINT", "TRAPUSR1", "chpwd", "precmd", "preexec", "periodic", "zshaddhistory",
+        "zshexit", "zsh_directory_name", "command_not_found_handle", "command_not_found_handler",
+    ];
+    let mut approved = Vec::new();
+    for name in names {
+        for def in [
+            format!("{name}() {{ echo hi; }}"),
+            format!("function {name} {{ echo hi; }}"),
+            format!("X=./a; {name}() {{ touch \"$X\"; }}; X=/nonexistent/outside/x"),
+            format!("true && {name}() {{ echo hi; }}"),
+            format!("helper_a() {{ {name}() {{ echo hi; }}; }}"),
+        ] {
+            if allowed(&def) {
+                approved.push(def);
+            }
+        }
+    }
+    for variable in [
+        "PROMPT_COMMAND", "chpwd_functions", "precmd_functions", "preexec_functions", "periodic_functions", "zshaddhistory_functions",
+        "zshexit_functions", "zsh_directory_name_functions",
+    ] {
+        for set in [
+            format!("{variable}=ls"),
+            format!("{variable}+=ls"),
+            format!("{variable}=ls echo hi"),
+            format!("export {variable}=ls"),
+            format!("declare {variable}=ls"),
+            format!("typeset -g {variable}=ls"),
+            format!("typeset -T TIED {variable}"),
+            format!("readonly {variable}=ls"),
+            format!("read {variable} <<< ls"),
+            format!("read -r {variable} <<< ls"),
+            format!("printf -v {variable} ls"),
+            format!("printf -v{variable} ls"),
+            format!("for {variable} in ls; do echo hi; done"),
+        ] {
+            if allowed(&set) {
+                approved.push(set);
+            }
+        }
+    }
+    assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
+    let fine = [
+        "echo \"$PROMPT_COMMAND\"",
+        "echo chpwd precmd",
+        "printf '%s' chpwd",
+        "trap_cleanup() { echo hi; }",
+        "test_functions=a",
+        "export FOO=chpwd",
+    ];
+    assert_eq!(refused_of(&fine), Vec::<&str>::new());
+}

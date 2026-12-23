@@ -413,6 +413,7 @@ pub(crate) fn cmd_verdict(cmd: &Cmd) -> Verdict {
             }
             body_v.combine(redir_v)
         }
+        Cmd::For { var, .. } if super::functions::shell_runs_by_itself(var) => Verdict::Denied,
         Cmd::For { var, items, body, redirs } => super::loops::for_verdict(var, items, body, redirs),
         Cmd::While { cond, body, redirs } | Cmd::Until { cond, body, redirs } => super::loops::while_verdict(cond, body, redirs),
         Cmd::If { branches, else_body, redirs } => {
@@ -471,7 +472,7 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     let redir_v = redirect_verdict(&cmd.redirs);
-    if let Verdict::Denied = redir_v {
+    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
         return Verdict::Denied;
     }
 
