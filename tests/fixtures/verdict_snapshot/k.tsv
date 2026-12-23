@@ -3804,7 +3804,7 @@ kustomize build --enable-alpha-plugins	denied
 kustomize build --enable-exec	denied
 kustomize build --enable-helm	denied
 kustomize build --env x	inert
-kustomize build --helm-command x	denied
+kustomize build --helm-command x	inert
 kustomize build --help	inert
 kustomize build --help --env x	inert
 kustomize build --help -h	inert

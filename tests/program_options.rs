@@ -5,7 +5,8 @@ mod isolate_home;
 
 use safe_chains::is_safe_command as ok;
 
-/// `(command before the flag, flag, operands after)` for a flag whose value is run as a program.
+/// `(command before the flag, flag, operands after)` for a flag whose whole value is run as one
+/// program, with no shell and no splitting.
 const PROGRAM_FLAGS: &[(&str, &str, &str)] = &[
     ("mypy", "--python-executable", "a.py"),
     ("pip-sync", "--python-executable", ""),
@@ -14,6 +15,7 @@ const PROGRAM_FLAGS: &[(&str, &str, &str)] = &[
     ("kustomize build", "--helm-command", "."),
     ("steep check", "--steep-command", ""),
     ("tcpdump -r a.pcap", "-z", ""),
+    ("gotestsum", "--raw-command", ""),
 ];
 
 /// Flags that are refused whatever they hold.
@@ -49,9 +51,9 @@ fn lines(prefix: &str, flag: &str, value: &str, operands: &str) -> [String; 2] {
 }
 
 #[test]
-fn an_unknown_program_asks() {
+fn a_program_outside_the_project_asks_whatever_words_its_path_holds() {
     for (prefix, flag, operands) in PROGRAM_FLAGS {
-        for value in ["unknown-program-zz", "sh -c unknown-program-zz", "ls; unknown-program-zz", "/tmp/x"] {
+        for value in ["/tmp/e", "~/e", "echo x/../../../../../tmp/e", "ls x/../../../../../tmp/e"] {
             for line in lines(prefix, flag, value, operands) {
                 assert!(!ok(&line), "{line}");
             }
@@ -106,7 +108,10 @@ fn honest_uses_stay_approved() {
     for line in [
         "go build ./...", "go build -ldflags='-X main.version=1.2' ./...", "go test -ldflags=-s ./...", "helm template x ./chart",
         "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap", "mypy --python-executable .venv/bin/python a.py",
-        "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l",
+        "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l", "mypy --python-executable=python3 a.py",
+        "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint", "helmfile -b helm lint",
+        "helmfile -b ./bin/helm lint", "kustomize build --helm-command helm .", "steep check --steep-command steep",
+        "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip", "gotestsum --raw-command ./script.sh",
     ] {
         assert!(ok(line), "{line}");
     }
@@ -120,7 +125,6 @@ fn the_words_after_the_separator_are_judged_as_the_command_they_become() {
         "leaks --atExit -- sh -c unknown-program-zz",
         "gotestsum --raw-command -- unknown-program-zz",
         "gotestsum --format testname --raw-command -- sh -c unknown-program-zz",
-        "gotestsum --raw-command unknown-program-zz",
         "gotestsum -- -exec unknown-program-zz ./...",
         "gotestsum -- -toolexec=unknown-program-zz ./...",
     ] {

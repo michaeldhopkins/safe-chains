@@ -525,7 +525,7 @@ tcpdump -w x	safe-read
 tcpdump -x	safe-read
 tcpdump -y	safe-read
 tcpdump -y x	safe-read
-tcpdump -z x	denied
+tcpdump -z x	safe-read
 tcpdump x	safe-read
 td	denied
 td --help	inert

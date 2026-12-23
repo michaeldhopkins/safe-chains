@@ -36,4 +36,4 @@ standalone = ["--help", "--short", "-h"]
 # (or, if it names a directory, one file per resource inside it).
 [command.path_gate]
 positional = "read"
-flags = { "--helm-command" = "program", "--output" = "write", "-o" = "write" }
+flags = { "--helm-command" = "exec", "--output" = "write", "-o" = "write" }

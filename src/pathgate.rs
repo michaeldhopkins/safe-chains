@@ -617,7 +617,7 @@ fn gate(role: Role, path: &str) -> bool {
 pub(crate) mod chdir;
 mod role;
 use role::judge;
-pub(crate) use role::{Role, go_ldflags_verdict, plugin_verdict, program_verdict};
+pub(crate) use role::{Role, go_ldflags_verdict, plugin_verdict};
 mod flag_match;
 mod folder_code;
 mod fuzz_judges;

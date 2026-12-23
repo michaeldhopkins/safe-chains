@@ -182,4 +182,4 @@ candidate = true
 # `check --save-expectations[=PATH]` writes the type-check expectations YAML there (defaulting to
 # steep_expectations.yml when the value is omitted).
 [command.path_gate]
-flags = { "--output" = "write", "--save-expectations" = "write", "--steep-command" = "program", "-o" = "write" }
+flags = { "--output" = "write", "--save-expectations" = "write", "--steep-command" = "exec", "-o" = "write" }

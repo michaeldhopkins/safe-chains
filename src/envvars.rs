@@ -83,9 +83,6 @@ pub(crate) enum Shape {
     /// plain options, the same rule as rsync's `-e`.
     RemoteShell,
     CommandSearch,
-    /// A program in the project by path, or a name or command line judged as that command: the rule
-    /// of a `program` path-gate flag.
-    Program,
     /// The value is pasted into a shell command line a program evaluates (`LANG` and `MANPATH` for
     /// macOS man). Refused when it holds a character the shell would act on there.
     ShellText,
@@ -338,7 +335,6 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::ShellProgram => shell_words::shell_program_verdict(value),
         Shape::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value),
         Shape::CommandSearch => command_search::command_search_verdict(name, appends, value),
-        Shape::Program => crate::pathgate::program_verdict(value),
         Shape::ShellText => shell_words::shell_text_verdict(value),
         Shape::BareWord => {
             if !appends && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')) {

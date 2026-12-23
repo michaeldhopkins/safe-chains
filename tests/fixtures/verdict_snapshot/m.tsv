@@ -3970,7 +3970,7 @@ mypy --no-error-summary	safe-read
 mypy --no-incremental	safe-read
 mypy --package x	safe-read
 mypy --pretty	safe-read
-mypy --python-executable x	denied
+mypy --python-executable x	safe-read
 mypy --python-version x	safe-read
 mypy --show-column-numbers	safe-read
 mypy --show-error-codes	safe-read

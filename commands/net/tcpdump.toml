@@ -27,4 +27,4 @@ valued = [
 
 # -z runs its value on each rotated capture file.
 [command.path_gate]
-flags = { "-z" = "program" }
+flags = { "-z" = "exec" }

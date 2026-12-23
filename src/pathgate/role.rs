@@ -36,9 +36,6 @@ pub(crate) enum Role {
     /// and so refuses `ssh -p 22`; this reads the options instead. See `rsync_shell.rs`.
     #[serde(rename = "remote_shell")]
     RemoteShell,
-    /// A value the tool runs: a path to a program in the project, judged as `exec`, or a name or
-    /// command line judged as that command.
-    Program,
     /// The `-ldflags` of `go`, where `-extld` names the linker to run and `-extldflags` its flags.
     #[serde(rename = "go_ldflags")]
     GoLdflags,
@@ -63,7 +60,7 @@ impl Role {
             Role::Read => 1,
             Role::ReadTree => 2,
             Role::Write => 3,
-            Role::Exec | Role::RemoteShell | Role::Program | Role::GoLdflags => 4,
+            Role::Exec | Role::RemoteShell | Role::GoLdflags => 4,
             Role::Refused => 6,
             Role::Plugin => 5,
         }
@@ -80,7 +77,6 @@ pub(super) fn judge(role: Role, path: &str) -> Verdict {
         Role::Exec => crate::engine::resolve::execute_file_verdict(path),
         Role::Plugin => plugin_verdict(path),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
-        Role::Program => program_verdict(path),
         Role::GoLdflags => go_ldflags_verdict(path),
         Role::Refused => Verdict::Denied,
     }
@@ -91,16 +87,6 @@ pub(super) fn judge(role: Role, path: &str) -> Verdict {
 /// role rather than on every executor path (`webpack --entry name=src/index.js` is a file).
 pub(crate) fn plugin_verdict(path: &str) -> Verdict {
     if path.contains(['{', '=', ',']) { Verdict::Denied } else { crate::engine::resolve::execute_file_verdict(path) }
-}
-
-/// A spaceless value holding `/` is a file to run; anything else is a name found on PATH or a
-/// command line, and both are judged as the command they are.
-pub(crate) fn program_verdict(value: &str) -> Verdict {
-    if value.contains('/') && !value.contains(char::is_whitespace) {
-        crate::engine::resolve::execute_file_verdict(value)
-    } else {
-        crate::command_verdict(value)
-    }
 }
 
 pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
@@ -132,14 +118,13 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 10] = [
+    const ALL: [(Role, &str); 9] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
         (Role::Write, "write"),
         (Role::Exec, "exec"),
         (Role::RemoteShell, "remote_shell"),
-        (Role::Program, "program"),
         (Role::GoLdflags, "go_ldflags"),
         (Role::Refused, "refused"),
         (Role::Plugin, "plugin"),
@@ -148,8 +133,8 @@ mod tests {
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
     fn rung(index: usize) -> usize {
         match index {
-            8 => 6,
-            9 => 5,
+            7 => 6,
+            8 => 5,
             i => i.min(4),
         }
     }
@@ -158,7 +143,7 @@ mod tests {
         /// Every role parses from the name the TOML uses, and a role later on the ladder ignore,
         /// read, read_tree, write, the two executor roles, then plugin never withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..10, b in 0usize..10) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..9, b in 0usize..9) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {
