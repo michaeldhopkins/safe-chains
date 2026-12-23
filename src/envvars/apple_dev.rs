@@ -109,7 +109,12 @@ fn eq_seg(actual: &str, expected: &str, fold_case: bool) -> bool {
 
 fn is_xcode_app_bundle(bundle: &str, fold_case: bool) -> bool {
     let stem = if fold_case {
-        if bundle.len() < 4 || !bundle[bundle.len() - 4..].eq_ignore_ascii_case(".app") {
+        if !bundle
+            .len()
+            .checked_sub(4)
+            .and_then(|cut| bundle.get(cut..))
+            .is_some_and(|end| end.eq_ignore_ascii_case(".app"))
+        {
             return false;
         }
         &bundle[..bundle.len() - 4]

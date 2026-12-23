@@ -109,4 +109,18 @@ proptest! {
         let path = format!("{root}/{}{leaf}", "../".repeat(hops));
         prop_assert!(!apple_dev_path_verdict(&path).is_allowed(), "{}", path);
     }
+
+    #[test]
+    fn a_bundle_name_of_any_characters_is_judged_without_a_panic(
+        name in "[a-zX.日本é🦀]{1,8}",
+        root in prop_oneof![Just("/Applications/"), Just("Applications/")],
+    ) {
+        let _ = apple_dev_path_verdict(&format!("{root}{name}"));
+    }
+
+    #[test]
+    fn a_multibyte_bundle_name_is_refused(name in prop::sample::select(vec!["日本", "é日", "🦀a", "ab日"])) {
+        let path = format!("/Applications/{name}");
+        prop_assert!(!apple_dev_path_verdict(&path).is_allowed(), "{}", path);
+    }
 }
