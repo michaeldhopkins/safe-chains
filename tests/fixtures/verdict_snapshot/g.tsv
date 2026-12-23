@@ -2780,7 +2780,7 @@ gettext --version	inert
 gettext -E	inert
 gettext -V	inert
 gettext -d x	inert
-gettext -e x	inert
+gettext -e	inert
 gettext -h	inert
 gettext -n	inert
 gettext -s	inert
@@ -11510,7 +11510,7 @@ gnutls-certtool --certificate-pubkey	safe-write
 gnutls-certtool --crl-dist-points x	safe-write
 gnutls-certtool --curve x	safe-write
 gnutls-certtool --debug x	safe-write
-gnutls-certtool --dh-info x	safe-write
+gnutls-certtool --dh-info	safe-write
 gnutls-certtool --dsa-info x	safe-write
 gnutls-certtool --ecc-info x	safe-write
 gnutls-certtool --fingerprint	safe-write
@@ -11523,7 +11523,7 @@ gnutls-certtool --generate-request	safe-write
 gnutls-certtool --generate-self-signed	safe-write
 gnutls-certtool --hash x	safe-write
 gnutls-certtool --help	safe-write
-gnutls-certtool --inder x	safe-write
+gnutls-certtool --inder	safe-write
 gnutls-certtool --infile x	safe-write
 gnutls-certtool --key-id	safe-write
 gnutls-certtool --key-type x	safe-write
@@ -11537,7 +11537,7 @@ gnutls-certtool --load-pubkey x	safe-write
 gnutls-certtool --load-request x	safe-write
 gnutls-certtool --load-sigfile x	safe-write
 gnutls-certtool --more-help	safe-write
-gnutls-certtool --no-crq-extensions x	safe-write
+gnutls-certtool --no-crq-extensions	safe-write
 gnutls-certtool --no-text	safe-write
 gnutls-certtool --outfile x	safe-write
 gnutls-certtool --p7-detached-sign	safe-write
@@ -11548,7 +11548,7 @@ gnutls-certtool --p7-verify	safe-write
 gnutls-certtool --password x	safe-write
 gnutls-certtool --pkcs-cipher x	safe-write
 gnutls-certtool --pkcs8	safe-write
-gnutls-certtool --provable x	safe-write
+gnutls-certtool --provable	safe-write
 gnutls-certtool --provider x	safe-write
 gnutls-certtool --pubkey-info	safe-write
 gnutls-certtool --rsa-info x	safe-write

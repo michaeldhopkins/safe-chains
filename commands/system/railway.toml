@@ -239,8 +239,8 @@ valued = [
 [[command.sub]]
 name = "unlink"
 level = "SafeWrite"
-standalone = ["--help", "--json", "--yes", "-h", "-y"]
-valued = ["--service", "-s"]
+standalone = ["-s", "--service", "--help", "--json", "--yes", "-h", "-y"]
+valued = []
 
 [[command.sub]]
 name = "open"

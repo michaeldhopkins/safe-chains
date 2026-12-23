@@ -205,11 +205,6 @@ oras blob fetch	-v
 oras manifest fetch	-v
 overmind connect	-c
 pip show	-f
-pipx inject	-v
-pipx install	-v
-pipx install-all	-v
-pipx upgrade	-v
-pipx upgrade-all	-v
 platform route:get	-1
 platform tunnel:info	-c
 podman container logs	-f
@@ -228,3 +223,7 @@ tilt [fallback]	-l
 wasm-pack test	-r
 zellij list-sessions	-s
 zellij ls	-s
+# right: dotnet pack --help shows -s, --serviceable with no value
+dotnet pack	-s
+# right: railway unlink --help shows -s, --service with no value
+railway unlink	-s

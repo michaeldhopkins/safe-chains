@@ -29,11 +29,12 @@ standalone = ["--help", "-h"]
 [[command.sub]]
 name = "setup"
 standalone = [
+    "--dump-config",
     "--check", "--clean", "--help",
     "-h",
 ]
 valued = [
-    "--dump-config", "--dump-layout", "--dump-plugins",
+    "--dump-layout", "--dump-plugins",
     "--dump-swap-layout",
     "--generate-auto-start", "--generate-completion",
 ]

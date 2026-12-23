@@ -181,10 +181,10 @@ zellij run x	denied
 zellij setup	inert
 zellij setup --check	inert
 zellij setup --check --clean	inert
-zellij setup --check --dump-config x	inert
+zellij setup --check --dump-layout x	inert
 zellij setup --check x	inert
 zellij setup --clean	inert
-zellij setup --dump-config x	inert
+zellij setup --dump-config	inert
 zellij setup --dump-layout x	inert
 zellij setup --dump-plugins x	inert
 zellij setup --dump-swap-layout x	inert

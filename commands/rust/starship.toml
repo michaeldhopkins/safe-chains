@@ -33,8 +33,8 @@ eval_safe_flags = ["--print-full-init"]
 name = "prompt"
 level = "Inert"
 bare = true
-standalone = ["--help", "-h"]
-valued = ["--cmd-duration", "--continuation", "--jobs", "--keymap", "--logical-path", "--path", "--pipestatus", "--profile", "--right", "--status", "--target", "--terminal-width"]
+standalone = ["--continuation", "--right", "--help", "-h"]
+valued = ["--cmd-duration", "--jobs", "--keymap", "--logical-path", "--path", "--pipestatus", "--profile", "--status", "--target", "--terminal-width"]
 
 [[command.sub]]
 name = "module"

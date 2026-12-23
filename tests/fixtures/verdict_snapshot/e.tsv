@@ -958,7 +958,7 @@ espeak-ng --help x	safe-read
 espeak-ng --ipa	safe-read
 espeak-ng --ipa -v en-us hello	safe-read
 espeak-ng --path x	safe-read
-espeak-ng --pho x	safe-read
+espeak-ng --pho	safe-read
 espeak-ng --punct x	safe-read
 espeak-ng --sep x	safe-read
 espeak-ng --stdin	safe-read

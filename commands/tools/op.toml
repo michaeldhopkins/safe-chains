@@ -47,8 +47,8 @@ nested_bare = true
 
 [[command.sub.sub]]
 name = "list"
-standalone = ["--help", "--include-archive", "-h"]
-valued = ["--account", "--categories", "--favorite", "--format", "--include-archive", "--long", "--tags", "--vault"]
+standalone = ["--favorite", "--long", "--help", "--include-archive", "-h"]
+valued = ["--account", "--categories", "--format", "--include-archive", "--tags", "--vault"]
 
 [[command.sub.sub]]
 name = "get"
@@ -94,8 +94,8 @@ valued = ["--account", "--format", "--group", "--vault"]
 
 [[command.sub.sub]]
 name = "get"
-standalone = ["--help", "--me", "-h"]
-valued = ["--account", "--format", "--fingerprint", "--public-key"]
+standalone = ["--fingerprint", "--public-key", "--help", "--me", "-h"]
+valued = ["--account", "--format"]
 
 [[command.sub]]
 name = "group"

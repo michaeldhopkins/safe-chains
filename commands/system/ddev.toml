@@ -33,8 +33,8 @@ standalone = ["--help", "--json-output", "-h", "-j"]
 
 [[command.sub]]
 name = "logs"
-standalone = ["--follow", "--help", "--time", "--timestamps", "-f", "-h"]
-valued = ["--service", "--tail", "-s", "-t"]
+standalone = ["-t", "--follow", "--help", "--time", "--timestamps", "-f", "-h"]
+valued = ["--service", "--tail", "-s"]
 
 [[command.sub]]
 name = "snapshot"

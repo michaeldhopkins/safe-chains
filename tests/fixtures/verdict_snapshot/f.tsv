@@ -401,13 +401,13 @@ ffmpeg x	safe-write
 ffprobe	denied
 ffprobe --help	safe-read
 ffprobe --help -bitexact	safe-read
-ffprobe --help -count_frames x	safe-read
+ffprobe --help -fflags x	safe-read
 ffprobe --help x	safe-read
 ffprobe --version	denied
 ffprobe -bitexact	safe-read
 ffprobe -byte_binary_prefix	safe-read
-ffprobe -count_frames x	safe-read
-ffprobe -count_packets x	safe-read
+ffprobe -count_frames	safe-read
+ffprobe -count_packets	safe-read
 ffprobe -fflags x	safe-read
 ffprobe -find_stream_info	safe-read
 ffprobe -h	safe-read

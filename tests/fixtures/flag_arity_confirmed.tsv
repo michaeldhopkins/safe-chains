@@ -7,3 +7,4 @@
 #
 # FORMAT: <scope>\t<flag>\t<why the declaration is right>
 pgbench	--log	pgbench -l/--log takes no value: it turns on the per-transaction log, whose file name --log-prefix sets (PostgreSQL 18 pgbench reference)
+railway unlink	--service	railway unlink --help shows -s, --service "Unlink a service", a switch with no value

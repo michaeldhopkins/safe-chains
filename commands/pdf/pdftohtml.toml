@@ -7,12 +7,13 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = [
+    "-p",
     "-c", "-fontfullname", "-help",
     "-hidden", "-i", "-noframes", "-nomerge",
     "-q", "-s", "-stdout", "-v", "-xml",
     "--help", "-?",
 ]
 valued = [
-    "-enc", "-f", "-fmt", "-l", "-opw", "-p",
+    "-enc", "-f", "-fmt", "-l", "-opw",
     "-r", "-upw", "-zoom",
 ]

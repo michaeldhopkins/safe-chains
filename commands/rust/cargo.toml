@@ -277,12 +277,13 @@ name = "deny"
 level = "Inert"
 bare = false
 standalone = [
+    "--workspace",
     "--all-features", "--help", "--version", "--no-default-features",
     "-h", "--quiet", "-q", "-v",
 ]
 valued = [
     "--color", "--exclude", "--features",
-    "--format", "--manifest-path", "--target", "--workspace",
+    "--format", "--manifest-path", "--target",
 ]
 
 [[command.sub]]
@@ -725,6 +726,7 @@ name = "llvm-cov"
 writes_cwd = "code"
 level = "SafeRead"
 standalone = [
+    "--branch", "--cobertura", "--codecov", "--ignore-run-fail",
     "--all-features", "--all-targets", "--help", "--html", "--json",
     "--lcov", "--lib", "--locked", "--no-cfg-coverage",
     "--no-default-features", "--no-fail-fast", "--no-run",
@@ -732,9 +734,9 @@ standalone = [
     "-h",
 ]
 valued = [
-    "--bin", "--branch", "--codecov", "--cobertura",
+    "--bin",
     "--color", "--example", "--exclude",
-    "--features", "--ignore-filename-regex", "--ignore-run-fail",
+    "--features", "--ignore-filename-regex",
     "--jobs", "--manifest-path", "--output-dir", "--output-path",
     "--package", "--profile", "--target", "--target-dir", "--test",
     "-j", "-p",

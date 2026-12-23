@@ -6,6 +6,7 @@ researched_version = "ffprobe 7.x"
 level = "SafeRead"
 bare = false
 standalone = [
+    "-count_frames", "-count_packets",
     "--help", "-bitexact", "-byte_binary_prefix",
     "-find_stream_info", "-h", "-hide_banner",
     "-no_unit", "-of", "-output_format",
@@ -20,7 +21,6 @@ standalone = [
     "-v", "-loglevel",
 ]
 valued = [
-    "-count_frames", "-count_packets",
     "-fflags", "-i", "-loglevel",
     "-of", "-output_format",
     "-print_format", "-probesize",

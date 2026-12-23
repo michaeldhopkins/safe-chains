@@ -1835,7 +1835,7 @@ pdftohtml -l x	safe-write
 pdftohtml -noframes	safe-write
 pdftohtml -nomerge	safe-write
 pdftohtml -opw x	safe-write
-pdftohtml -p x	safe-write
+pdftohtml -p	safe-write
 pdftohtml -q	safe-write
 pdftohtml -r x	safe-write
 pdftohtml -s	safe-write
@@ -4921,7 +4921,7 @@ pipx environment --help -h	inert
 pipx environment --help x	inert
 pipx environment --value x	inert
 pipx environment -h	inert
-pipx environment -v x	inert
+pipx environment -v	inert
 pipx environment x	inert
 pipx inject	denied
 pipx inject --force	safe-write
@@ -4943,10 +4943,10 @@ pipx inject -v	safe-write
 pipx inject x	safe-write
 pipx install	denied
 pipx install --editable	safe-write
-pipx install --editable --fetch-missing-python x	safe-write
-pipx install --editable --force	safe-write
+pipx install --editable --fetch-missing-python	safe-write
+pipx install --editable --index-url x	safe-write
 pipx install --editable x	safe-write
-pipx install --fetch-missing-python x	safe-write
+pipx install --fetch-missing-python	safe-write
 pipx install --force	safe-write
 pipx install --global	safe-write
 pipx install --help	safe-write
@@ -4981,11 +4981,10 @@ pipx install-all x	safe-write
 pipx interpreter	denied
 pipx interpreter x	denied
 pipx list	inert
+pipx list --global	inert
+pipx list --global --help	inert
 pipx list --global x	inert
 pipx list --help	inert
-pipx list --help --global x	inert
-pipx list --help --include-injected	inert
-pipx list --help x	inert
 pipx list --include-injected	inert
 pipx list --json	inert
 pipx list --short	inert

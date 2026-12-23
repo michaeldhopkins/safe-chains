@@ -938,11 +938,11 @@ brakeman --allow-check x	safe-read
 brakeman --app-path x	safe-read
 brakeman --branch-limit x	safe-read
 brakeman --check-arguments x	safe-read
+brakeman --checks	safe-read
+brakeman --checks --add-checks-path x	safe-read
+brakeman --checks --color	safe-read
 brakeman --checks x	safe-read
 brakeman --color	safe-read
-brakeman --color --add-checks-path x	safe-read
-brakeman --color --compare	safe-read
-brakeman --color x	safe-read
 brakeman --compare	safe-read
 brakeman --confidence-level	safe-read
 brakeman --config-file x	safe-read
@@ -952,20 +952,20 @@ brakeman --ensure-latest	safe-read
 brakeman --except x	safe-read
 brakeman --exit-on-error	safe-read
 brakeman --exit-on-warn	safe-read
-brakeman --faster x	safe-read
+brakeman --faster	safe-read
 brakeman --force-scan	safe-read
 brakeman --format x	safe-read
 brakeman --help	safe-read
 brakeman --ignore-config x	safe-read
 brakeman --ignore-config-empty	safe-read
-brakeman --ignore-protected x	safe-read
+brakeman --ignore-protected	safe-read
 brakeman --interactive-ignore	safe-read
 brakeman --list-checks	safe-read
 brakeman --list-optional-checks	safe-read
 brakeman --message-limit x	safe-read
 brakeman --min-confidence x	safe-read
 brakeman --no-assume-routes	safe-read
-brakeman --no-branching x	safe-read
+brakeman --no-branching	safe-read
 brakeman --no-color	safe-read
 brakeman --no-exit-on-error	safe-read
 brakeman --no-exit-on-warn	safe-read
@@ -982,15 +982,15 @@ brakeman --parser-timeout x	safe-read
 brakeman --path x	safe-read
 brakeman --progress	safe-read
 brakeman --quiet	safe-read
-brakeman --rails3 x	safe-read
-brakeman --rails4 x	safe-read
-brakeman --rails5 x	safe-read
-brakeman --rails6 x	safe-read
-brakeman --rails7 x	safe-read
-brakeman --rails8 x	safe-read
+brakeman --rails3	safe-read
+brakeman --rails4	safe-read
+brakeman --rails5	safe-read
+brakeman --rails6	safe-read
+brakeman --rails7	safe-read
+brakeman --rails8	safe-read
 brakeman --rake	safe-read
 brakeman --report-direct	safe-read
-brakeman --routes x	safe-read
+brakeman --routes	safe-read
 brakeman --run-all-checks	safe-read
 brakeman --safe-methods x	safe-read
 brakeman --separate-models	safe-read

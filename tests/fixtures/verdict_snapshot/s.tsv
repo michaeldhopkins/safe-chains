@@ -6754,18 +6754,18 @@ starship print-config -h	inert
 starship print-config x	inert
 starship prompt	inert
 starship prompt --cmd-duration x	inert
+starship prompt --continuation	inert
+starship prompt --continuation --cmd-duration x	inert
+starship prompt --continuation --help	inert
 starship prompt --continuation x	inert
 starship prompt --help	inert
-starship prompt --help --cmd-duration x	inert
-starship prompt --help -h	inert
-starship prompt --help x	inert
 starship prompt --jobs x	inert
 starship prompt --keymap x	inert
 starship prompt --logical-path x	inert
 starship prompt --path x	inert
 starship prompt --pipestatus x	inert
 starship prompt --profile x	inert
-starship prompt --right x	inert
+starship prompt --right	inert
 starship prompt --status x	inert
 starship prompt --target x	inert
 starship prompt --terminal-width x	inert

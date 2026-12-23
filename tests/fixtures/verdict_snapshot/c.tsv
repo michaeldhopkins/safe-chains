@@ -974,7 +974,7 @@ cargo deny --no-default-features	inert
 cargo deny --quiet	inert
 cargo deny --target x	inert
 cargo deny --version	inert
-cargo deny --workspace x	inert
+cargo deny --workspace	inert
 cargo deny -h	inert
 cargo deny -q	inert
 cargo deny -v	inert
@@ -1274,9 +1274,9 @@ cargo llvm-cov --all-features --bin x	safe-read
 cargo llvm-cov --all-features x	safe-read
 cargo llvm-cov --all-targets	safe-read
 cargo llvm-cov --bin x	safe-read
-cargo llvm-cov --branch x	safe-read
-cargo llvm-cov --cobertura x	safe-read
-cargo llvm-cov --codecov x	safe-read
+cargo llvm-cov --branch	safe-read
+cargo llvm-cov --cobertura	safe-read
+cargo llvm-cov --codecov	safe-read
 cargo llvm-cov --color x	safe-read
 cargo llvm-cov --example x	safe-read
 cargo llvm-cov --exclude x	safe-read
@@ -1284,7 +1284,7 @@ cargo llvm-cov --features x	safe-read
 cargo llvm-cov --help	safe-read
 cargo llvm-cov --html	safe-read
 cargo llvm-cov --ignore-filename-regex x	safe-read
-cargo llvm-cov --ignore-run-fail x	safe-read
+cargo llvm-cov --ignore-run-fail	safe-read
 cargo llvm-cov --jobs x	safe-read
 cargo llvm-cov --json	safe-read
 cargo llvm-cov --lcov	safe-read

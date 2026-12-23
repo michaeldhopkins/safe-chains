@@ -5,8 +5,8 @@ url = "https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.
 researched_version = "GNU gettext 0.23"
 level = "Inert"
 bare = false
-standalone = ["--help", "--version", "-E", "-h", "-n", "-V", "-s"]
-valued = ["--domain", "--env", "-d", "-e"]
+standalone = ["-e", "--help", "--version", "-E", "-h", "-n", "-V", "-s"]
+valued = ["--domain", "--env", "-d"]
 
 [[command]]
 name = "ngettext"
@@ -15,8 +15,8 @@ url = "https://www.gnu.org/software/gettext/manual/html_node/ngettext-Invocation
 researched_version = "GNU gettext 0.23"
 level = "Inert"
 bare = false
-standalone = ["--help", "--version", "-E", "-h", "-V"]
-valued = ["--domain", "--env", "-d", "-e"]
+standalone = ["-e", "--help", "--version", "-E", "-h", "-V"]
+valued = ["--domain", "--env", "-d"]
 
 [[command]]
 name = "envsubst"

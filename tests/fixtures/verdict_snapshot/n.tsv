@@ -3153,7 +3153,7 @@ ngettext --version	inert
 ngettext -E	inert
 ngettext -V	inert
 ngettext -d x	inert
-ngettext -e x	inert
+ngettext -e	inert
 ngettext -h	inert
 ngettext x	inert
 nginx	denied

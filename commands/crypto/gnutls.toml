@@ -117,6 +117,7 @@ researched_version = "GnuTLS 3.8.10"
 level = "SafeWrite"
 bare = false
 standalone = [
+    "--dh-info", "--inder", "--no-crq-extensions", "--provable",
     "--certificate-info", "--certificate-pubkey", "--fingerprint",
     "--generate-certificate", "--generate-crl", "--generate-dh-params",
     "--generate-privkey", "--generate-proxy", "--generate-request",
@@ -131,12 +132,12 @@ standalone = [
 ]
 valued = [
     "--attime", "--bits", "--crl-dist-points", "--curve",
-    "--debug", "--dh-info", "--dsa-info", "--ecc-info",
-    "--hash", "--infile", "--inder", "--key-type",
+    "--debug", "--dsa-info", "--ecc-info",
+    "--hash", "--infile", "--key-type",
     "--load-ca-certificate", "--load-ca-privkey", "--load-certificate",
     "--load-crl", "--load-data", "--load-privkey", "--load-pubkey",
-    "--load-request", "--load-sigfile", "--no-crq-extensions",
-    "--outfile", "--password", "--pkcs-cipher", "--provable",
+    "--load-request", "--load-sigfile",
+    "--outfile", "--password", "--pkcs-cipher",
     "--provider", "--rsa-info", "--sec-param", "--seed",
     "--template", "--verify-email", "--verify-hostname",
     "--verify-purpose", "--version",

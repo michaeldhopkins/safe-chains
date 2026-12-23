@@ -7,6 +7,7 @@ level = "SafeWrite"
 bare = true
 tolerate_unknown_short = true
 standalone = [
+    "-client",
     "--CAROOT", "--cert-file", "--csr",
     "--ecdsa", "--help",
     "--install", "--key-file",
@@ -21,7 +22,7 @@ standalone = [
 valued = [
     "--cert-file", "--client",
     "--csr", "--key-file", "--p12-file",
-    "-cert-file", "-client",
+    "-cert-file",
     "-csr", "-key-file", "-p12-file",
 ]
 

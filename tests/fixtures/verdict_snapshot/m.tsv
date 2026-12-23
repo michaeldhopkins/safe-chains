@@ -2081,7 +2081,7 @@ mkcert --version	safe-write
 mkcert -CAROOT	safe-write
 mkcert -cert-file	safe-write
 mkcert -cert-file x	safe-write
-mkcert -client x	safe-write
+mkcert -client	safe-write
 mkcert -csr	safe-write
 mkcert -csr x	safe-write
 mkcert -ecdsa	safe-write

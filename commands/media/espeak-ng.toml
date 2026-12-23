@@ -6,10 +6,11 @@ researched_version = "espeak-ng 1.52"
 level = "SafeRead"
 bare = true
 standalone = [
+    "--pho",
     "--help", "--ipa", "--stdin", "--version", "--voices", "-h",
     "-m", "-q", "-x", "-z",
 ]
 valued = [
-    "--path", "--pho", "--punct", "--sep", "--tie",
+    "--path", "--punct", "--sep", "--tie",
     "-a", "-b", "-f", "-g", "-k", "-l", "-p", "-s", "-v",
 ]

@@ -22,6 +22,7 @@ examples_denied = [
     "rubocop -o ~/.ssh/authorized_keys",
 ]
 standalone = [
+    "--disable-pending-cops", "--enable-pending-cops",
     "--auto-correct", "--auto-correct-all", "--autocorrect", "--autocorrect-all",
     "--color", "--debug", "--display-cop-names",
     "--display-only-correctable", "--display-only-safe-correctable",
@@ -34,8 +35,8 @@ standalone = [
     "-A", "-L", "-V", "-a", "-d", "-h", "-l", "-x",
 ]
 valued = [
-    "--cache-root", "--config", "--disable-pending-cops",
-    "--enable-pending-cops", "--except", "--exclude-limit",
+    "--cache-root", "--config",
+    "--except", "--exclude-limit",
     "--fail-level", "--format", "--only", "--out",
     "--require", "--stdin",
     "-P", "-c", "-f", "-o", "-r",

@@ -1053,15 +1053,15 @@ op item get x	denied
 op item list	inert
 op item list --account x	inert
 op item list --categories x	inert
+op item list --favorite	inert
+op item list --favorite --account x	inert
+op item list --favorite --help	inert
 op item list --favorite x	inert
 op item list --format x	inert
 op item list --help	inert
-op item list --help --account x	inert
-op item list --help --include-archive	inert
-op item list --help x	inert
 op item list --include-archive	inert
 op item list --include-archive x	inert
-op item list --long x	inert
+op item list --long	inert
 op item list --tags x	inert
 op item list --vault x	inert
 op item list -h	inert
@@ -1104,14 +1104,14 @@ op ssh x	denied
 op user	inert
 op user get	inert
 op user get --account x	inert
+op user get --fingerprint	inert
+op user get --fingerprint --account x	inert
+op user get --fingerprint --help	inert
 op user get --fingerprint x	inert
 op user get --format x	inert
 op user get --help	inert
-op user get --help --account x	inert
-op user get --help --me	inert
-op user get --help x	inert
 op user get --me	inert
-op user get --public-key x	inert
+op user get --public-key	inert
 op user get -h	inert
 op user get x	inert
 op user list	inert

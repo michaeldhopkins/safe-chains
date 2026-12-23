@@ -6,6 +6,7 @@ researched_version = "rdoc v7.2.0 (Feb 2026)"
 level = "SafeWrite"
 bare = true
 standalone = [
+    "--ri", "--ri-site", "--write-options", "-p", "-r",
     "--all", "--coverage-report",
     "--dcov", "--debug", "--dry-run",
     "--exclude", "--extend", "--force-output",
@@ -25,9 +26,9 @@ valued = [
     "--encoding", "--extension", "--format",
     "--include", "--locale", "--locale-data-dir",
     "--main", "--markup", "--op",
-    "--page-dir", "--ri", "--ri-site", "--ri-system",
+    "--page-dir", "--ri-system",
     "--server", "--style", "--tab-width", "--template",
     "--template-stylesheets", "--title",
-    "--visibility", "--write-options",
-    "-c", "-e", "-i", "-m", "-o", "-p", "-r", "-t", "-w",
+    "--visibility",
+    "-c", "-e", "-i", "-m", "-o", "-t", "-w",
 ]

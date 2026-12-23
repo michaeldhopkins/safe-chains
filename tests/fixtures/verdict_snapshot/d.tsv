@@ -916,7 +916,7 @@ ddev logs --timestamps	inert
 ddev logs -f	inert
 ddev logs -h	inert
 ddev logs -s x	inert
-ddev logs -t x	inert
+ddev logs -t	inert
 ddev logs x	inert
 ddev snapshot	denied
 ddev snapshot --all	denied
@@ -3937,7 +3937,7 @@ dotnet new --help	safe-write
 dotnet new --language x	safe-write
 dotnet new --list	safe-write
 dotnet new --name x	safe-write
-dotnet new --no-update-check x	safe-write
+dotnet new --no-update-check	safe-write
 dotnet new --output x	safe-write
 dotnet new --project x	safe-write
 dotnet new --type x	safe-write
@@ -4024,7 +4024,7 @@ dotnet pack -c x	safe-write
 dotnet pack -h	safe-write
 dotnet pack -o x	safe-write
 dotnet pack -r x	safe-write
-dotnet pack -s x	safe-write
+dotnet pack -s	safe-write
 dotnet pack -v x	safe-write
 dotnet pack x	safe-write
 dotnet publish	safe-write
@@ -4077,7 +4077,7 @@ dotnet restore --help	safe-write
 dotnet restore --ignore-failed-sources	safe-write
 dotnet restore --interactive	safe-write
 dotnet restore --lock-file-path x	safe-write
-dotnet restore --locked-mode x	safe-write
+dotnet restore --locked-mode	safe-write
 dotnet restore --no-cache	safe-write
 dotnet restore --no-dependencies	safe-write
 dotnet restore --no-http-cache	safe-write
@@ -4134,7 +4134,7 @@ dotnet test --blame --arch x	safe-read
 dotnet test --blame --blame-crash	safe-read
 dotnet test --blame x	safe-read
 dotnet test --blame-crash	safe-read
-dotnet test --blame-crash-collect-always x	safe-read
+dotnet test --blame-crash-collect-always	safe-read
 dotnet test --blame-crash-dump-type x	safe-read
 dotnet test --blame-hang	safe-read
 dotnet test --blame-hang-dump-type x	safe-read

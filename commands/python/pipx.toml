@@ -9,15 +9,15 @@ bare_flags = ["--help", "--version", "-h"]
 name = "list"
 level = "Inert"
 bare = true
-standalone = ["--help", "--include-injected", "--json", "--short", "--skip-maintenance", "-h"]
-valued = ["--global"]
+standalone = ["--global", "--help", "--include-injected", "--json", "--short", "--skip-maintenance", "-h"]
+valued = []
 
 [[command.sub]]
 name = "environment"
 level = "Inert"
 bare = true
-standalone = ["--help", "-h"]
-valued = ["--value", "-v"]
+standalone = ["-v", "--help", "-h"]
+valued = ["--value"]
 
 [[command.sub]]
 name = "completions"
@@ -31,13 +31,14 @@ writes_cwd = "none"
 level = "SafeWrite"
 bare = false
 standalone = [
+    "--fetch-missing-python",
     "--editable", "--force", "--global", "--help",
     "--include-deps", "--preinstall", "--quiet",
     "--system-site-packages", "--verbose",
     "-e", "-f", "-h", "-q", "-v",
 ]
 valued = [
-    "--fetch-missing-python", "--index-url",
+    "--index-url",
     "--pip-args", "--python", "--suffix",
 ]
 

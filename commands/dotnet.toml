@@ -45,13 +45,14 @@ valued = [
 name = "test"
 level = "SafeRead"
 standalone = [
+    "--blame-crash-collect-always",
     "--blame", "--blame-crash", "--blame-hang", "--force",
     "--help", "--list-tests", "--no-build", "--no-dependencies",
     "--no-restore", "--nologo",
     "-h",
 ]
 valued = [
-    "--arch", "--artifacts-path", "--blame-crash-collect-always",
+    "--arch", "--artifacts-path",
     "--blame-crash-dump-type", "--blame-hang-dump-type",
     "--blame-hang-timeout", "--collect", "--configuration",
     "--diag", "--filter", "--framework",
@@ -67,6 +68,7 @@ writes_cwd = "output"
 output_dirs = ["obj"]
 level = "SafeWrite"
 standalone = [
+    "--locked-mode",
     "--disable-build-servers", "--disable-parallel",
     "--force", "--force-evaluate",
     "--help", "--ignore-failed-sources", "--interactive",
@@ -76,7 +78,7 @@ standalone = [
 ]
 valued = [
     "--arch", "--artifacts-path", "--configfile",
-    "--lock-file-path", "--locked-mode",
+    "--lock-file-path",
     "--os", "--packages", "--runtime",
     "--source", "--verbosity",
     "-a", "-r", "-s", "-v",
@@ -109,6 +111,7 @@ writes_cwd = "output"
 output_dirs = ["bin", "obj"]
 level = "SafeWrite"
 standalone = [
+    "-s",
     "--force", "--help", "--include-source",
     "--include-symbols", "--no-build",
     "--no-dependencies", "--no-restore",
@@ -119,7 +122,7 @@ valued = [
     "--artifacts-path", "--configuration",
     "--output", "--runtime",
     "--source", "--verbosity", "--version-suffix",
-    "-c", "-o", "-r", "-s", "-v",
+    "-c", "-o", "-r", "-v",
 ]
 
 [[command.sub]]
@@ -133,13 +136,14 @@ name = "new"
 level = "SafeWrite"
 bare = true
 standalone = [
+    "--no-update-check",
     "--diagnostics", "--dry-run", "--force",
     "--help", "--list", "--update-apply",
     "--update-check", "-d", "-h", "-l",
 ]
 valued = [
     "--author", "--columns", "--columns-all",
-    "--language", "--name", "--no-update-check",
+    "--language", "--name",
     "--output", "--project", "--type",
     "--verbosity",
     "-lang", "-n", "-o",

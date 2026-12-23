@@ -1087,13 +1087,12 @@ railway templates x	denied
 railway unlink	safe-write
 railway unlink --help	safe-write
 railway unlink --help --json	safe-write
-railway unlink --help --service x	safe-write
 railway unlink --help x	safe-write
 railway unlink --json	safe-write
-railway unlink --service x	safe-write
+railway unlink --service	safe-write
 railway unlink --yes	safe-write
 railway unlink -h	safe-write
-railway unlink -s x	safe-write
+railway unlink -s	safe-write
 railway unlink -y	safe-write
 railway unlink x	safe-write
 railway up	denied
@@ -2519,8 +2518,8 @@ rdoc --op x	safe-write
 rdoc --page-dir x	safe-write
 rdoc --pipe	safe-write
 rdoc --quiet	safe-write
-rdoc --ri x	safe-write
-rdoc --ri-site x	safe-write
+rdoc --ri	safe-write
+rdoc --ri-site	safe-write
 rdoc --ri-system x	safe-write
 rdoc --root	safe-write
 rdoc --server x	safe-write
@@ -2533,7 +2532,7 @@ rdoc --title x	safe-write
 rdoc --verbose	safe-write
 rdoc --version	safe-write
 rdoc --visibility x	safe-write
-rdoc --write-options x	safe-write
+rdoc --write-options	safe-write
 rdoc -C	safe-write
 rdoc -D	safe-write
 rdoc -N	safe-write
@@ -2551,9 +2550,9 @@ rdoc -h	safe-write
 rdoc -i x	safe-write
 rdoc -m x	safe-write
 rdoc -o x	safe-write
-rdoc -p x	safe-write
+rdoc -p	safe-write
 rdoc -q	safe-write
-rdoc -r x	safe-write
+rdoc -r	safe-write
 rdoc -t x	safe-write
 rdoc -w x	safe-write
 rdoc -x	safe-write
@@ -5542,12 +5541,12 @@ rubocop --cache-root x	safe-read
 rubocop --color	safe-read
 rubocop --config x	safe-read
 rubocop --debug	safe-read
-rubocop --disable-pending-cops x	safe-read
+rubocop --disable-pending-cops	safe-read
 rubocop --display-cop-names	safe-read
 rubocop --display-only-correctable	safe-read
 rubocop --display-only-safe-correctable	safe-read
 rubocop --display-style-guide	safe-read
-rubocop --enable-pending-cops x	safe-read
+rubocop --enable-pending-cops	safe-read
 rubocop --except x	safe-read
 rubocop --exclude-limit x	safe-read
 rubocop --extra-details	safe-read
