@@ -24,6 +24,7 @@ use std::collections::{HashMap, VecDeque};
 const MAX_LINKS: usize = 40;
 const MAX_ENTRIES: usize = 4096;
 const MAX_MATCHES: usize = 256;
+const MAX_STEPS: usize = 8192;
 
 /// macOS keeps `/etc`, `/tmp` and `/var` as links into `/private`, and `/home` as a link into the
 /// data volume, whose root is the same tree as `/`. The region table names the short spellings, so
@@ -74,92 +75,103 @@ fn lookup(path: &str) -> Lookup {
     found
 }
 
-/// A walked path: no link met, or the physical spelling it leads to.
-#[derive(Debug, PartialEq, Eq)]
-enum Outcome {
-    Plain,
-    Followed(String),
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Reading {
+    path: String,
+    links: Vec<String>,
+    unmatched: bool,
+    respelled: bool,
 }
 
 struct Budget {
-    links: usize,
     entries: usize,
     matches: usize,
+    steps: usize,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Origin {
-    Literal,
-    Operand,
+#[derive(Clone)]
+struct WalkState {
+    done: Vec<String>,
+    links: Vec<String>,
+    missing: Option<usize>,
+    unmatched_at: Option<usize>,
+    respelled: bool,
 }
 
-/// The physical spelling of the absolute literal `path` (from a cwd, root, HOME or link target),
-/// or `None` when no link lies on its way. Components here are never expanded as shell patterns.
-pub(in crate::pathctx) fn resolve_literal(path: &str, follow_last: bool) -> Option<String> {
-    if !path.starts_with('/') {
+/// The physical spelling of the absolute path `raw`, or `None` when no reading crosses a link.
+/// Every component holding `*`, `?` or `[` is evaluated both as a plain name and as a pattern
+/// against entries in its folder; diverging readings that cross a link yield the unresolvable
+/// placeholder.
+pub(in crate::pathctx) fn resolve(raw: &str, follow_last: bool) -> Option<String> {
+    resolve_with(raw, follow_last, false)
+}
+
+/// Like [`resolve`] for a directory a command changes into (`chdir`, reported `cwd`, workspace
+/// `root`): when nothing exists under either reading and the resolved folder still holds a pattern
+/// character without existing as a plain name, it is unresolvable.
+pub(in crate::pathctx) fn resolve_chdir(raw: &str) -> Option<String> {
+    resolve_with(raw, true, true)
+}
+
+fn resolve_with(raw: &str, follow_last: bool, chdir: bool) -> Option<String> {
+    if !raw.starts_with('/') {
         return None;
     }
-    let stripped = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(path);
-    let path = stripped.as_deref().unwrap_or(path);
+    let stripped = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(raw);
+    let path = stripped.as_deref().unwrap_or(raw);
     let follow_last = follow_last || path.ends_with('/') || path.ends_with("/.");
-    resolve_parts(path, parts(path, Origin::Literal), follow_last)
-}
-
-/// The physical spelling of `operand` resolved inside `folder`, or `None` when no link lies on
-/// its way. Only components from `operand` may expand as shell patterns; `folder` is literal.
-/// When `operand` is itself absolute, every component came from the operand and `folder` is unused.
-pub(in crate::pathctx) fn resolve_operand(folder: Option<&str>, operand: &str, follow_last: bool) -> Option<String> {
-    if operand.starts_with('/') {
-        let stripped = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(operand);
-        let raw = stripped.as_deref().unwrap_or(operand);
-        let follow_last = follow_last || raw.ends_with('/') || raw.ends_with("/.");
-        return resolve_parts(raw, parts(raw, Origin::Operand), follow_last);
+    let mut budget = Budget { entries: 0, matches: 0, steps: 0 };
+    let state = WalkState { done: Vec::new(), links: Vec::new(), missing: None, unmatched_at: None, respelled: false };
+    let Some(readings) = walk_readings(state, parts(path, true), follow_last, &mut budget) else {
+        return Some(crate::pathctx::UNRESOLVED_CWD.to_string());
+    };
+    if readings.is_empty() {
+        return None;
     }
-    let folder = folder.filter(|f| f.starts_with('/'))?;
-    let stripped_folder = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(folder);
-    let folder = stripped_folder.as_deref().unwrap_or(folder);
-    if operand.is_empty() {
-        let follow_last = follow_last || folder.ends_with('/') || folder.ends_with("/.");
-        return resolve_parts(folder, parts(folder, Origin::Literal), follow_last);
+    let norm = crate::pathctx::lexical::lexical_join("/", path);
+    let agreed = readings.iter().all(|r| r.path == readings[0].path && r.links == readings[0].links);
+    let resolved_place = if readings.iter().all(|r| r.links.is_empty()) {
+        if readings[0].respelled && !path.contains(['*', '?', '[']) { readings[0].path.clone() } else { norm.clone() }
+    } else if agreed {
+        readings[0].path.clone()
+    } else {
+        return Some(crate::pathctx::UNRESOLVED_CWD.to_string());
+    };
+    if chdir
+        && readings.iter().any(|r| r.unmatched)
+        && resolved_place.contains(['*', '?', '['])
+        && matches!(lookup(&resolved_place), Lookup::Missing)
+    {
+        return Some(crate::pathctx::UNRESOLVED_CWD.to_string());
     }
-    if folder == "/" {
-        let joined_raw = format!("/{operand}");
-        let stripped = crate::engine::resolve::locus::lookup_prefix::strip_lookup_prefixes(&joined_raw);
-        let raw = stripped.as_deref().unwrap_or(&joined_raw);
-        let follow_last = follow_last || raw.ends_with('/') || raw.ends_with("/.");
-        return resolve_parts(raw, parts(raw, Origin::Operand), follow_last);
-    }
-    let raw = format!("{}/{operand}", folder.trim_end_matches('/'));
-    let follow_last = follow_last || raw.ends_with('/') || raw.ends_with("/.");
-    let mut todo = parts(folder, Origin::Literal);
-    todo.extend(parts(operand, Origin::Operand));
-    resolve_parts(&raw, todo, follow_last)
-}
-
-fn resolve_parts(raw: &str, todo: VecDeque<(String, Origin)>, follow_last: bool) -> Option<String> {
-    let mut budget = Budget { links: 0, entries: 0, matches: 0 };
-    match walk(Vec::new(), todo, follow_last, &mut budget) {
-        Outcome::Plain => None,
-        Outcome::Followed(real) => (real != crate::pathctx::lexical::lexical_join("/", raw)).then_some(real),
-    }
+    (resolved_place != norm).then_some(resolved_place)
 }
 
 /// The project root as the kernel sees it, so a path resolved through links is compared with a root
 /// resolved the same way.
 pub(in crate::pathctx) fn root(root: &str) -> String {
-    resolve_literal(root, true).unwrap_or_else(|| root.to_string())
+    resolve(root, true).unwrap_or_else(|| root.to_string())
 }
 
-fn parts(path: &str, origin: Origin) -> VecDeque<(String, Origin)> {
-    path.split('/').filter(|s| !s.is_empty() && *s != ".").map(|s| (s.to_string(), origin)).collect()
+fn parts(path: &str, expandable: bool) -> VecDeque<(String, bool)> {
+    path.split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .map(|s| (s.to_string(), expandable))
+        .collect()
 }
 
 fn joined(done: &[String]) -> String {
     format!("/{}", done.join("/"))
 }
 
-fn unresolved() -> Outcome {
-    Outcome::Followed(crate::pathctx::UNRESOLVED_CWD.to_string())
+fn join_one(dir: &str, part: &str) -> String {
+    format!("{}/{part}", dir.trim_end_matches('/'))
+}
+
+fn is_system_link(candidate: &str, target: &str) -> bool {
+    let resolved = if target.starts_with('/') { target.to_string() } else { format!("/{target}") };
+    let trimmed = resolved.trim_end_matches('/');
+    SYSTEM_LINKS.contains(&trimmed) && system_spelling(trimmed.to_string()) == candidate
 }
 
 pub(crate) fn system_spelling(path: String) -> String {
@@ -174,134 +186,149 @@ pub(crate) fn system_spelling(path: String) -> String {
     path
 }
 
-fn walk(mut done: Vec<String>, mut todo: VecDeque<(String, Origin)>, follow_last: bool, budget: &mut Budget) -> Outcome {
-    let mut followed = false;
-    let mut missing: Option<usize> = None;
-    while let Some((part, origin)) = todo.pop_front() {
+fn step_parent(state: &mut WalkState) -> bool {
+    if state
+        .done
+        .pop()
+        .is_some_and(|p| p.contains(crate::cst::eval::TAGGED_PREFIX) || p == "safe-chains-unknown-workdir")
+    {
+        return false;
+    }
+    let len = state.done.len();
+    if state.missing.is_some_and(|at| len <= at) {
+        state.missing = None;
+    }
+    if state.unmatched_at.is_some_and(|at| len <= at) {
+        state.unmatched_at = None;
+    }
+    true
+}
+
+fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follow_last: bool, budget: &mut Budget) -> Option<Vec<Reading>> {
+    while let Some((part, expandable)) = todo.pop_front() {
+        if part == "." {
+            continue;
+        }
+        budget.steps += 1;
+        if budget.steps > MAX_STEPS {
+            return None;
+        }
         if part == ".." {
-            if done
-                .pop()
-                .is_some_and(|p| p.contains(crate::cst::eval::TAGGED_PREFIX) || p == "safe-chains-unknown-workdir")
-            {
-                return unresolved();
-            }
-            if missing.is_some_and(|at| done.len() <= at) {
-                missing = None;
+            if !step_parent(&mut state) {
+                return None;
             }
             continue;
         }
-        if missing.is_some() || (todo.is_empty() && !follow_last) {
-            done.push(part);
+        if state.missing.is_some() {
+            if expandable && part.contains(['*', '?', '[']) {
+                state.unmatched_at = state.unmatched_at.or(Some(state.done.len()));
+            }
+            state.done.push(part);
             continue;
         }
-        let candidate = format!("{}/{part}", joined(&done).trim_end_matches('/'));
-        // None: no match went through a link, so the literal component is still judged. A symlink
-        // named `foo[bar]` does not match that pattern. When another match did go through a link,
-        // the literal symlink is still what a quoted operand names, so it is judged too. An
-        // unresolvable listing is a refusal, not a guess at the literal.
-        if origin == Origin::Operand
-            && part.contains(['*', '?', '['])
-            && let Some(outcome) = glob(&done, &part, &todo, follow_last, budget)
-        {
-            let literal_link = matches!(lookup(&candidate), Lookup::Link(_));
-            let unresolved = matches!(&outcome, Outcome::Followed(real) if real == crate::pathctx::UNRESOLVED_CWD);
-            if !literal_link || unresolved {
-                return outcome;
-            }
+        if todo.is_empty() && !follow_last {
+            state.done.push(part);
+            continue;
         }
+        if expandable && part.contains(['*', '?', '[']) {
+            let candidates = expand_candidates(&state, &part, budget)?;
+            if candidates.is_empty() {
+                state.unmatched_at = state.unmatched_at.or(Some(state.done.len()));
+                state.missing = Some(state.done.len());
+                state.done.push(part);
+                continue;
+            }
+            let mut out = Vec::new();
+            for name in candidates {
+                let mut next = todo.clone();
+                next.push_front((name, false));
+                out.extend(walk_readings(state.clone(), next, follow_last, budget)?);
+            }
+            return Some(out);
+        }
+        let candidate = join_one(&joined(&state.done), &part);
         match lookup(&candidate) {
             Lookup::Link(target) => {
-                budget.links += 1;
-                if budget.links > MAX_LINKS {
-                    return unresolved();
+                if state.links.len() >= MAX_LINKS {
+                    return None;
                 }
-                let Some(target) = target else {
-                    return unresolved();
-                };
+                let target = target?;
+                if is_system_link(&candidate, &target) {
+                    state.respelled = true;
+                } else {
+                    state.links.push(candidate);
+                }
                 if target.starts_with('/') {
-                    done.clear();
+                    state.done.clear();
+                    state.missing = None;
+                    state.unmatched_at = None;
                 }
-                for item in parts(&target, Origin::Literal).into_iter().rev() {
+                for item in parts(&target, false).into_iter().rev() {
                     todo.push_front(item);
                 }
-                followed = true;
             }
-            Lookup::Other => done.push(part),
+            Lookup::Other => state.done.push(part),
             Lookup::Missing => {
-                missing = Some(done.len());
-                done.push(part);
+                state.missing = Some(state.done.len());
+                state.done.push(part);
             }
         }
     }
-    if followed { Outcome::Followed(system_spelling(joined(&done))) } else { Outcome::Plain }
+    Some(vec![Reading {
+        path: system_spelling(joined(&state.done)),
+        links: state.links,
+        unmatched: state.unmatched_at.is_some(),
+        respelled: state.respelled,
+    }])
 }
 
-/// Each match of a glob component walked on its own. `None` when no match goes through a link, so
-/// the pattern is judged as written; otherwise the one place every linked match reaches, or the
-/// unresolvable placeholder when matches reach different places (some through a link, some not)
-/// or cannot all be listed.
-fn glob(done: &[String], pattern: &str, rest: &VecDeque<(String, Origin)>, follow_last: bool, budget: &mut Budget) -> Option<Outcome> {
-    let dir = joined(done);
+fn expand_candidates(state: &WalkState, part: &str, budget: &mut Budget) -> Option<Vec<String>> {
+    let dir = joined(&state.done);
+    let plain_exists = !matches!(lookup(&join_one(&dir, part)), Lookup::Missing);
+    let mut names = Vec::new();
+    if plain_exists {
+        names.push(part.to_string());
+    }
     #[cfg(test)]
     crate::pathctx::guard_listing(&dir);
-    let entries = std::fs::read_dir(&dir).ok()?;
-    let mut names = Vec::new();
-    for entry in entries {
-        budget.entries += 1;
-        if budget.entries > MAX_ENTRIES {
-            return Some(unresolved());
+    match std::fs::read_dir(&dir) {
+        Ok(entries) => {
+            if part.starts_with('.') {
+                for dot in [".", ".."] {
+                    if dot != part && crate::cst::opaque::glob::matches(part.as_bytes(), dot.as_bytes()) != Some(false) {
+                        budget.matches += 1;
+                        if budget.matches > MAX_MATCHES {
+                            return None;
+                        }
+                        names.push(dot.to_string());
+                    }
+                }
+            }
+            for entry in entries {
+                budget.entries += 1;
+                if budget.entries > MAX_ENTRIES {
+                    return None;
+                }
+                let name = entry.ok().and_then(|e| e.file_name().into_string().ok())?;
+                if name.starts_with('.') && !part.starts_with('.') && !crate::cst::opaque::glob::dot_names_matched() {
+                    continue;
+                }
+                if crate::cst::opaque::glob::matches(part.as_bytes(), name.as_bytes()) == Some(false) {
+                    continue;
+                }
+                budget.matches += 1;
+                if budget.matches > MAX_MATCHES {
+                    return None;
+                }
+                if !plain_exists || name != part {
+                    names.push(name);
+                }
+            }
         }
-        let Some(name) = entry.ok().and_then(|e| e.file_name().into_string().ok()) else {
-            return Some(unresolved());
-        };
-        names.push(name);
+        Err(_) if std::fs::metadata(&dir).is_ok_and(|m| m.is_dir()) => return None,
+        Err(_) => {}
     }
-    let mut reached: Vec<String> = Vec::new();
-    let mut plain = 0usize;
-    for name in names {
-        if name.starts_with('.') && !pattern.starts_with('.') {
-            continue;
-        }
-        match crate::cst::opaque::glob::matches(pattern.as_bytes(), name.as_bytes()) {
-            Some(true) => {}
-            Some(false) => continue,
-            None => return Some(unresolved()),
-        }
-        budget.matches += 1;
-        if budget.matches > MAX_MATCHES {
-            return Some(unresolved());
-        }
-        let mut next = rest.clone();
-        next.push_front((name, Origin::Literal));
-        match walk(done.to_vec(), next, follow_last, budget) {
-            Outcome::Followed(real) if real == crate::pathctx::UNRESOLVED_CWD => return Some(unresolved()),
-            Outcome::Followed(real) => reached.push(real),
-            Outcome::Plain => plain += 1,
-        }
-    }
-    reached.sort();
-    reached.dedup();
-    match reached.len() {
-        0 => None,
-        1 if plain == 0 => reached.pop().map(Outcome::Followed),
-        _ if reached.iter().all(|real| stays_unprotected(real)) => None,
-        _ => Some(unresolved()),
-    }
-}
-
-/// Whether a place a glob match leads to lies in the project and is no more protected than the
-/// project itself, so the matches can be judged together as the pattern is written. The place is
-/// judged as a write, the stricter role.
-fn stays_unprotected(real: &str) -> bool {
-    let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {
-        return false;
-    };
-    if !root.starts_with('/') {
-        return false;
-    }
-    let root = self::root(&root);
-    let inside = real == root || real.starts_with(&format!("{}/", root.trim_end_matches('/')));
-    inside && !real.contains(['*', '?', '[']) && crate::engine::resolve::write_target_verdict(real) != crate::verdict::Verdict::Denied
+    Some(names)
 }
 
 #[cfg(test)]

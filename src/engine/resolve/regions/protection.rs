@@ -619,9 +619,10 @@ mod tests {
         let root_dir = base.path().join("projects");
         let app = root_dir.join("app");
         let bracket = app.join("[ab]");
+        let unlinked_bracket = app.join("[cd]");
         let z = app.join("z");
         let other = root_dir.join("other/sub");
-        for dir in [&bracket, &z, &other] {
+        for dir in [&bracket, &unlinked_bracket, &z, &other] {
             std::fs::create_dir_all(dir).expect("mkdir");
         }
         std::os::unix::fs::symlink(&z, app.join("a")).expect("link matching [ab]");
@@ -630,17 +631,29 @@ mod tests {
         let grant_root = root_dir.to_str().expect("utf8");
         let app_s = app.to_str().expect("utf8");
         let climbed = format!("{app_s}/[ab]/up/..");
-        let plain_bracket = format!("{app_s}/[ab]");
+        let matched_by_link = format!("{app_s}/[ab]");
+        let without_matching_link = format!("{app_s}/[cd]");
 
         super::super::with_grants(&[(grant_root, true, true)], || {
             for os in ["linux", "macos"] {
                 with_os(os, || {
                     assert!(!is_workspace_root(&climbed), "{os}: climbing pattern root accepted: {climbed}");
                     assert!(!is_explicit_workspace_root(&climbed), "{os}: explicit climbing pattern root accepted: {climbed}");
-                    assert!(is_workspace_root(&plain_bracket), "{os}: valid literal pattern root refused: {plain_bracket}");
                     assert!(
-                        is_explicit_workspace_root(&plain_bracket),
-                        "{os}: explicit valid literal pattern root refused: {plain_bracket}"
+                        !is_workspace_root(&matched_by_link),
+                        "{os}: ambiguous pattern root beside matching link accepted: {matched_by_link}"
+                    );
+                    assert!(
+                        !is_explicit_workspace_root(&matched_by_link),
+                        "{os}: explicit ambiguous pattern root beside matching link accepted: {matched_by_link}"
+                    );
+                    assert!(
+                        is_workspace_root(&without_matching_link),
+                        "{os}: valid literal pattern root without matching link refused: {without_matching_link}"
+                    );
+                    assert!(
+                        is_explicit_workspace_root(&without_matching_link),
+                        "{os}: explicit valid literal pattern root without matching link refused: {without_matching_link}"
                     );
                 });
             }

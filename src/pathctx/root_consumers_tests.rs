@@ -19,7 +19,6 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ("src/handlers/vcs/git.rs", 1, "a directory counts as outside the project unless granted for writing"),
     ("src/pathctx.rs", 1, "nothing lies in the root"),
     ("src/pathctx/folder.rs", 3, "no workspace, so folder code is refused"),
-    ("src/pathctx/place/physical.rs", 1, "a glob match is not judged together"),
     ("src/pathgate/folder_code.rs", 2, "the folder is foreign"),
     ("src/pathgate/handlers/jj.rs", 1, "the working directory counts as moved from the root"),
 ];

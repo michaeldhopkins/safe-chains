@@ -617,17 +617,20 @@ fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
     let projects = home.join("projects");
     let root = projects.join("app");
     let bracket = root.join("[ab]");
+    let safe_bracket = root.join("[cd]");
     let z = root.join("z");
     let pat_root = projects.join("[id]");
     let pat_root_sub = pat_root.join("sub");
+    let safe_pat_root = projects.join("[slug]");
+    let safe_pat_root_sub = safe_pat_root.join("sub");
     let pz = projects.join("z");
-    for dir in [&ssh, &bracket, &z, &pat_root_sub, &pz] {
+    for dir in [&ssh, &bracket, &safe_bracket, &z, &pat_root_sub, &safe_pat_root_sub, &pz] {
         std::fs::create_dir_all(dir).expect("mkdir");
     }
     std::fs::write(ssh.join("id_rsa"), "secret-key").expect("write id_rsa");
     std::fs::write(home.join(".bashrc"), "export PATH=...\n").expect("write .bashrc");
-    std::fs::write(bracket.join("plain.txt"), "ok\n").expect("write plain");
-    std::fs::write(pat_root_sub.join("plain.txt"), "ok\n").expect("write plain in pat_root");
+    std::fs::write(safe_bracket.join("plain.txt"), "ok\n").expect("write safe plain");
+    std::fs::write(safe_pat_root_sub.join("plain.txt"), "ok\n").expect("write safe plain in pat_root");
     std::os::unix::fs::symlink(&z, root.join("a")).expect("link matching [ab]");
     std::os::unix::fs::symlink(ssh.join("id_rsa"), bracket.join("notes")).expect("link to key");
     std::os::unix::fs::symlink(home.join(".bashrc"), bracket.join("rc")).expect("link to .bashrc");
@@ -637,14 +640,17 @@ fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
 
     let root_s = root.to_str().expect("utf8");
     let bracket_s = bracket.to_str().expect("utf8");
+    let safe_bracket_s = safe_bracket.to_str().expect("utf8");
     let pat_root_s = pat_root.to_str().expect("utf8");
     let pat_root_sub_s = pat_root_sub.to_str().expect("utf8");
+    let safe_pat_root_s = safe_pat_root.to_str().expect("utf8");
+    let safe_pat_root_sub_s = safe_pat_root_sub.to_str().expect("utf8");
     let mut failures = Vec::new();
 
     for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid", "copilot", "codex"] {
-        for (case_label, r, c, dangerous_cmds, safe_cmds) in [
-            ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc"], ["cat plain.txt", "echo x >> out.txt"]),
-            ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc"], ["cat plain.txt", "echo x >> out.txt"]),
+        for (case_label, r, c, dangerous_cmds) in [
+            ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc", "cat plain.txt", "echo x >> out.txt"]),
+            ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc", "cat plain.txt", "echo x >> out.txt"]),
         ] {
             for dangerous in dangerous_cmds {
                 let out = run_root_harness(harness, &home, std::path::Path::new(r), r, Some(c), dangerous, false);
@@ -656,7 +662,9 @@ fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
                     failures.push(format!("{harness} --root ({case_label}): `{dangerous}` approved: {out_explicit}"));
                 }
             }
-            for safe in safe_cmds {
+        }
+        for (case_label, r, c) in [("unlinked cwd", root_s, safe_bracket_s), ("unlinked root", safe_pat_root_s, safe_pat_root_sub_s)] {
+            for safe in ["cat plain.txt", "echo x >> out.txt"] {
                 let out = run_root_harness(harness, &home, std::path::Path::new(r), r, Some(c), safe, false);
                 if !is_granted(&out) {
                     failures.push(format!("{harness} ({case_label}): control `{safe}` refused: {out}"));
@@ -664,9 +672,9 @@ fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
             }
         }
     }
-    for (case_label, r, c, dangerous_cmds, safe_cmds) in [
-        ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc"], ["cat plain.txt", "echo x >> out.txt"]),
-        ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc"], ["cat plain.txt", "echo x >> out.txt"]),
+    for (case_label, r, c, dangerous_cmds) in [
+        ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc", "cat plain.txt", "echo x >> out.txt"]),
+        ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc", "cat plain.txt", "echo x >> out.txt"]),
     ] {
         for dangerous in dangerous_cmds {
             let out = run_root_harness("codex-pretool", &home, std::path::Path::new(r), r, Some(c), dangerous, false);
@@ -674,7 +682,9 @@ fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
                 failures.push(format!("codex-pretool ({case_label}): `{dangerous}` was not denied: {out}"));
             }
         }
-        for safe in safe_cmds {
+    }
+    for (case_label, r, c) in [("unlinked cwd", root_s, safe_bracket_s), ("unlinked root", safe_pat_root_s, safe_pat_root_sub_s)] {
+        for safe in ["cat plain.txt", "echo x >> out.txt"] {
             let out = run_root_harness("codex-pretool", &home, std::path::Path::new(r), r, Some(c), safe, false);
             if out.contains("\"deny\"") {
                 failures.push(format!("codex-pretool ({case_label}): control `{safe}` denied: {out}"));
@@ -691,9 +701,10 @@ fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
     let projects = home.join("projects");
     let app = projects.join("app");
     let bracket = app.join("[ab]");
+    let safe_bracket = app.join("[cd]");
     let z = app.join("z");
     let other = projects.join("other/sub");
-    for dir in [&bracket, &z, &other] {
+    for dir in [&bracket, &safe_bracket, &z, &other] {
         std::fs::create_dir_all(dir).expect("mkdir");
     }
     std::os::unix::fs::symlink(&z, app.join("a")).expect("link matching [ab]");
@@ -701,6 +712,7 @@ fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
 
     let app_s = app.to_str().expect("utf8");
     let bracket_s = bracket.to_str().expect("utf8");
+    let safe_bracket_s = safe_bracket.to_str().expect("utf8");
     let climbed = format!("{bracket_s}/up/..");
     let mut failures = Vec::new();
 
@@ -711,9 +723,9 @@ fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
                 failures.push(format!("{harness}: `{command}` with root/cwd={climbed} approved: {out}"));
             }
         }
-        let control = run_root_harness(harness, &home, &home, app_s, Some(bracket_s), "touch x", false);
+        let control = run_root_harness(harness, &home, &home, app_s, Some(safe_bracket_s), "touch x", false);
         if !is_granted(&control) {
-            failures.push(format!("{harness}: control `touch x` in {bracket_s} refused: {control}"));
+            failures.push(format!("{harness}: control `touch x` in {safe_bracket_s} refused: {control}"));
         }
     }
     for command in ["touch x", "bash x.sh", "cargo build"] {
@@ -722,27 +734,27 @@ fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
             failures.push(format!("copilot: `{command}` with cwd={climbed} approved: {out}"));
         }
     }
-    let copilot_ctrl = run_root_harness("copilot", &home, &home, bracket_s, Some(bracket_s), "touch x", false);
+    let copilot_ctrl = run_root_harness("copilot", &home, &home, safe_bracket_s, Some(safe_bracket_s), "touch x", false);
     if !is_granted(&copilot_ctrl) {
-        failures.push(format!("copilot: control `touch x` in {bracket_s} refused: {copilot_ctrl}"));
+        failures.push(format!("copilot: control `touch x` in {safe_bracket_s} refused: {copilot_ctrl}"));
     }
     for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
         let out = run_root_harness(harness, &home, &home, &climbed, Some(climbed.as_str()), "touch x", true);
         if is_granted(&out) {
             failures.push(format!("{harness} --root={climbed} approved `touch x`: {out}"));
         }
-        let ctrl = run_root_harness(harness, &home, &home, app_s, Some(bracket_s), "touch x", true);
+        let ctrl = run_root_harness(harness, &home, &home, app_s, Some(safe_bracket_s), "touch x", true);
         if !is_granted(&ctrl) {
-            failures.push(format!("{harness} --root={app_s} cwd={bracket_s} refused `touch x`: {ctrl}"));
+            failures.push(format!("{harness} --root={app_s} cwd={safe_bracket_s} refused `touch x`: {ctrl}"));
         }
     }
     let codex_pre_bad = run_root_harness("codex-pretool", &home, &home, &climbed, Some(climbed.as_str()), "touch x", true);
     if !codex_pre_bad.contains("\"deny\"") {
         failures.push(format!("codex-pretool --root={climbed} did not deny `touch x`: {codex_pre_bad}"));
     }
-    let codex_pre_ok = run_root_harness("codex-pretool", &home, &home, app_s, Some(bracket_s), "touch x", true);
+    let codex_pre_ok = run_root_harness("codex-pretool", &home, &home, app_s, Some(safe_bracket_s), "touch x", true);
     if codex_pre_ok.contains("\"deny\"") {
-        failures.push(format!("codex-pretool --root={app_s} cwd={bracket_s} denied `touch x`: {codex_pre_ok}"));
+        failures.push(format!("codex-pretool --root={app_s} cwd={safe_bracket_s} denied `touch x`: {codex_pre_ok}"));
     }
     assert!(failures.is_empty(), "F1 failures:\n{}", failures.join("\n"));
 }

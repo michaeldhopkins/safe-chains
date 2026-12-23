@@ -216,10 +216,15 @@ fn a_glob_over_plain_files_and_links_within_the_project_still_approves() {
     let p = project();
     std::fs::write(format!("{}/AGENTS.md", p.root), "a").expect("file");
     std::fs::write(format!("{}/README.md", p.root), "a").expect("file");
+    symlink("../README.md", format!("{}/links/README.md", p.root)).expect("link");
+    for cmd in ["cat *.md", "grep foo *.md", "wc -l *", "touch *.md", "cat src/*", "cat links/*"] {
+        assert!(at(&p, cmd).is_allowed(), "{cmd} was refused");
+    }
     symlink("AGENTS.md", format!("{}/CLAUDE.md", p.root)).expect("link");
     symlink("../README.md", format!("{}/src/README.md", p.root)).expect("link");
-    for cmd in ["cat *.md", "grep foo *.md", "wc -l *", "touch *.md", "cat src/*"] {
-        assert!(at(&p, cmd).is_allowed(), "{cmd} was refused");
+    assert!(at(&p, "touch *.md").is_allowed(), "touch *.md was refused");
+    for cmd in ["cat *.md", "grep foo *.md", "wc -l *", "cat src/*"] {
+        assert!(!at(&p, cmd).is_allowed(), "{cmd} mixed link and plain matches");
     }
     symlink(format!("{}/.git/hooks", p.root), format!("{}/zhk", p.root)).expect("link");
     assert!(!at(&p, "touch *").is_allowed(), "a glob reaching .git/hooks through a link was approved");

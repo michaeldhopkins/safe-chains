@@ -114,6 +114,9 @@ pub(super) fn expand_home(target: &str) -> Option<Cow<'_, str>> {
 /// matching root `/proj` by bare string prefix. A path at, inside or above a protected
 /// place the root contains stays absolute (`regions::keeps_absolute`), as from any workspace.
 pub(super) fn express_relative_to_root(abs: &str, root: &str) -> String {
+    if abs == super::UNRESOLVED_CWD || root == super::UNRESOLVED_CWD {
+        return abs.to_string();
+    }
     let root = root.trim_end_matches('/');
     if crate::engine::resolve::regions::keeps_absolute(abs, root) {
         return abs.to_string();

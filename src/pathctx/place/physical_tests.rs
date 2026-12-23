@@ -1,9 +1,5 @@
-use super::{SYSTEM_LINKS, resolve_literal, resolve_operand};
+use super::{SYSTEM_LINKS, resolve, resolve_chdir};
 use std::os::unix::fs::symlink;
-
-fn resolve(raw: &str, follow_last: bool) -> Option<String> {
-    resolve_operand(None, raw, follow_last)
-}
 
 fn tree() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -67,12 +63,12 @@ fn a_symlink_whose_name_looks_like_a_glob_is_followed() {
 }
 
 #[test]
-fn a_literal_symlink_is_judged_when_a_glob_match_is_also_a_symlink() {
+fn conflicting_plain_and_glob_link_readings_are_unresolvable() {
     let (_dir, base) = tree();
     symlink(format!("{base}/o/f"), format!("{base}/p/foo[bar]")).unwrap();
     symlink(format!("{base}/p/src/a"), format!("{base}/p/foob")).unwrap();
-    assert_eq!(resolve(&format!("{base}/p/foo[bar]"), true), Some(format!("{base}/o/f")));
-    assert_eq!(resolve(&format!("{base}/p/foo[bar]/"), false), Some(format!("{base}/o/f")));
+    assert_eq!(resolve(&format!("{base}/p/foo[bar]"), true).as_deref(), Some(crate::pathctx::UNRESOLVED_CWD));
+    assert_eq!(resolve(&format!("{base}/p/foo[bar]/"), false).as_deref(), Some(crate::pathctx::UNRESOLVED_CWD));
 }
 
 #[test]
@@ -85,10 +81,14 @@ fn a_glob_through_a_link_reaches_the_link_target() {
 }
 
 #[test]
-fn a_link_target_is_taken_literally_not_as_a_glob() {
+fn a_link_target_and_dir_listing_are_never_expanded_as_patterns() {
     let (_dir, base) = tree();
+    std::fs::create_dir_all(format!("{base}/o/[ab]")).unwrap();
+    symlink(format!("{base}/o/f"), format!("{base}/o/a")).unwrap();
+    symlink(format!("{base}/o/[ab]"), format!("{base}/p/via_bracket")).unwrap();
     symlink(format!("{base}/o/*"), format!("{base}/p/star")).unwrap();
     assert_eq!(resolve(&format!("{base}/p/star"), true), Some(format!("{base}/o/*")));
+    assert_eq!(resolve(&format!("{base}/p/via_bracket"), true), Some(format!("{base}/o/[ab]")));
 }
 
 #[test]
@@ -114,8 +114,6 @@ fn a_glob_budget_counts_entries_across_nested_directories() {
     }
     let over_budget = format!("{base}/p/d*/******.");
     assert_eq!(resolve(&over_budget, true).as_deref(), Some(crate::pathctx::UNRESOLVED_CWD));
-    // The same over-budget glob as a cargo write. A pattern that starts at `/` (`/**/…`) lists
-    // every top-level directory, `/Users` included, and that open blocks under launchd.
     let flag = format!("--output-dir={over_budget}");
     let tokens: Vec<_> = ["cargo", "--target-dir", flag.as_str()]
         .into_iter()
@@ -125,19 +123,33 @@ fn a_glob_budget_counts_entries_across_nested_directories() {
 }
 
 #[test]
-fn literal_folders_and_link_targets_with_pattern_characters_are_not_expanded() {
+fn chdir_with_nonexistent_pattern_is_unresolvable_unless_canceled_by_parent() {
     let (_dir, base) = tree();
-    std::fs::create_dir_all(format!("{base}/p/[ab]")).unwrap();
-    symlink(format!("{base}/p/src"), format!("{base}/p/a")).unwrap();
-    symlink(format!("{base}/o/f"), format!("{base}/p/[ab]/notes")).unwrap();
-    symlink(format!("{base}/o/f"), format!("{base}/p/[ab]/rc")).unwrap();
+    std::fs::create_dir_all(format!("{base}/p/[id]")).unwrap();
+    assert_eq!(resolve_chdir(&format!("{base}/p/missing*")).as_deref(), Some(crate::pathctx::UNRESOLVED_CWD));
+    assert_eq!(resolve_chdir(&format!("{base}/p/missing*/../src")), None);
+    assert_eq!(resolve_chdir(&format!("{base}/p/[id]")), None);
+    assert_eq!(resolve(&format!("{base}/p/missing*"), true), None);
+}
 
-    assert_eq!(resolve_literal(&format!("{base}/p/[ab]/notes"), true), Some(format!("{base}/o/f")));
-    assert_eq!(resolve_literal(&format!("{base}/p/[ab]"), true), None);
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(96))]
 
-    assert_eq!(resolve_operand(Some(&format!("{base}/p/[ab]")), "notes", true), Some(format!("{base}/o/f")));
-    assert_eq!(resolve_operand(Some(&format!("{base}/p/[ab]")), "r[c]", true), Some(format!("{base}/o/f")));
-
-    symlink(format!("{base}/p/[ab]/notes"), format!("{base}/p/via")).unwrap();
-    assert_eq!(resolve_operand(Some(&format!("{base}/p")), "via", true), Some(format!("{base}/o/f")));
+    #[test]
+    fn a_tree_with_no_links_leaves_every_path_as_written(
+        folders in proptest::collection::vec(proptest::collection::vec(proptest::sample::select(vec!["a", "b", "[ab]", "*", "a?", ".h", "[id]", "(g)"]), 1..3), 0..6),
+        asked in proptest::collection::vec(proptest::sample::select(vec!["a", "b", "[ab]", "*", "a?", ".h", ".*", "..", "[id]", "(g)", "none*"]), 1..4),
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let base = super::system_spelling(dir.path().canonicalize().unwrap().to_str().unwrap().to_string());
+        for folder in &folders {
+            std::fs::create_dir_all(format!("{base}/p/q/r/{}", folder.join("/"))).unwrap();
+        }
+        let path = format!("{base}/p/q/r/{}", asked.join("/"));
+        proptest::prop_assert_eq!(resolve(&path, true), None);
+        proptest::prop_assert_eq!(resolve(&path, false), None);
+        if !asked.iter().any(|part| part.contains(['*', '?', '['])) {
+            proptest::prop_assert_eq!(resolve_chdir(&path), None);
+        }
+    }
 }

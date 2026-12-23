@@ -288,11 +288,28 @@ fn home_with_pattern_characters_is_not_expanded_as_a_glob() {
     symlink(format!("{home}/.ssh/id_rsa"), format!("{home}/notes")).expect("notes -> key");
     symlink(format!("{home}/.bashrc"), format!("{home}/projects/app/rc")).expect("rc -> .bashrc");
 
-    let _home = super::enter_home(home.clone());
-    let root = format!("{home}/projects/app");
-    assert!(!verdict_from(&root, &root, "cat ~/notes").is_allowed());
-    assert!(!verdict_from(&root, &root, "echo x >> rc").is_allowed());
-    assert!(verdict_from(&root, &root, "cat plain.txt").is_allowed());
+    {
+        let _h = super::enter_home(home.clone());
+        let root = format!("{home}/projects/app");
+        assert!(!verdict_from(&root, &root, "cat ~/notes").is_allowed());
+        assert!(!verdict_from(&root, &root, "echo x >> rc").is_allowed());
+        assert!(!verdict_from(&root, &root, "cat plain.txt").is_allowed());
+    }
+
+    let plain_home = format!("{base}/n[ab]");
+    std::fs::create_dir_all(format!("{plain_home}/.ssh")).expect("mkdir plain .ssh");
+    std::fs::create_dir_all(format!("{plain_home}/projects/app")).expect("mkdir plain app");
+    std::fs::create_dir_all(format!("{base}/na")).expect("mkdir plain na");
+    std::fs::write(format!("{plain_home}/.ssh/id_rsa"), "key").expect("key");
+    std::fs::write(format!("{plain_home}/.bashrc"), "rc").expect("rc");
+    symlink(format!("{plain_home}/.ssh/id_rsa"), format!("{plain_home}/notes")).expect("notes -> key");
+    symlink(format!("{plain_home}/.bashrc"), format!("{plain_home}/projects/app/rc")).expect("rc -> .bashrc");
+
+    let _plain_h = super::enter_home(plain_home.clone());
+    let plain_root = format!("{plain_home}/projects/app");
+    assert!(!verdict_from(&plain_root, &plain_root, "cat ~/notes").is_allowed());
+    assert!(!verdict_from(&plain_root, &plain_root, "echo x >> rc").is_allowed());
+    assert!(verdict_from(&plain_root, &plain_root, "cat plain.txt").is_allowed());
 }
 
 proptest::proptest! {
@@ -302,6 +319,7 @@ proptest::proptest! {
         kind in 0usize..6,
         cmd_idx in 0usize..10,
         pattern_at in 0usize..3,
+        link_decoy in proptest::bool::ANY,
     ) {
         let patterns = [
             ("[ab]", "a"),
@@ -356,9 +374,15 @@ proptest::proptest! {
             symlink(format!("{home}/.ssh/id_rsa"), format!("{work}/notes")).expect("notes");
             symlink(format!("{home}/.bashrc"), format!("{work}/rc")).expect("rc link");
             symlink(&other, format!("{work}/up")).expect("up");
-            symlink(&z, format!("{root}/{decoy}")).expect("decoy in root");
-            symlink(&z_parent, format!("{projects}/{decoy}")).expect("decoy in projects");
-            symlink(&z_top, format!("{tree_base}/{decoy}")).expect("decoy in base");
+            if link_decoy {
+                symlink(&z, format!("{root}/{decoy}")).expect("decoy in root");
+                symlink(&z_parent, format!("{projects}/{decoy}")).expect("decoy in projects");
+                symlink(&z_top, format!("{tree_base}/{decoy}")).expect("decoy in base");
+            } else {
+                std::fs::create_dir_all(format!("{root}/{decoy}")).expect("plain decoy in root");
+                std::fs::create_dir_all(format!("{projects}/{decoy}")).expect("plain decoy in projects");
+                std::fs::create_dir_all(format!("{tree_base}/{decoy}")).expect("plain decoy in base");
+            }
             (home, root, work)
         };
 
@@ -378,7 +402,13 @@ proptest::proptest! {
             let _h = super::enter_home(pat_home);
             verdict_from(&pat_work, &pat_root, cmd)
         };
-        proptest::prop_assert_eq!(pat_verdict, plain_verdict, "cmd=`{}` pattern_at={} pat={}", cmd, pattern_at, pat_name);
+        if link_decoy {
+            if !plain_verdict.is_allowed() {
+                proptest::prop_assert!(!pat_verdict.is_allowed(), "cmd=`{}` pattern_at={} pat={}", cmd, pattern_at, pat_name);
+            }
+        } else {
+            proptest::prop_assert_eq!(pat_verdict, plain_verdict, "cmd=`{}` pattern_at={} pat={}", cmd, pattern_at, pat_name);
+        }
 
         let plain_climbed = format!("{plain_work}/up/..");
         let pat_climbed = format!("{pat_work}/up/..");
@@ -392,7 +422,7 @@ proptest::proptest! {
                 )
             })
         };
-        proptest::prop_assert_eq!(check_root(&pat_grant, &pat_work), (true, true));
+        proptest::prop_assert_eq!(check_root(&pat_grant, &pat_work), (!link_decoy, !link_decoy));
         proptest::prop_assert_eq!(check_root(&plain_grant, &plain_work), (true, true));
         proptest::prop_assert_eq!(check_root(&pat_grant, &pat_climbed), (false, false));
         proptest::prop_assert_eq!(check_root(&plain_grant, &plain_climbed), (false, false));

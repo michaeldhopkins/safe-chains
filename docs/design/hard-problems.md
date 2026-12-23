@@ -80,8 +80,10 @@ each component is looked up with `lstat`, a link is replaced by its target relat
 folder, `..` steps back from the physical place, and the project root is resolved the same way. A
 read or write follows the last component; a rebind (`rm`, `mv`, `ln`) keeps it unless the path ends
 in `/`. A component that does not exist yet is kept as written, since nothing below it can be a link.
-A loop, more than 40 links, an unreadable link, or a glob whose matches lead to different places
-(through a link and not) is unpinnable and worst-cased. Limits: the lookup happens when the hook
+A path part holding `*`, `?` or `[` is read both as a plain name and as a pattern over its folder,
+wherever the path came from. A loop, more than 40 links, an unreadable link, a folder that cannot be
+listed, or readings that lead to different places (or through different links) when any goes through
+one is unpinnable and worst-cased. Limits: the lookup happens when the hook
 decides, not when the shell runs, so a link created or swapped in between is not seen. An earlier
 command in the same line cannot write a new one out of the project, because `ln -s` to a target
 outside the project is gated (below). It can still copy or move a link that already exists under a

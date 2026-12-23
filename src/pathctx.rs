@@ -132,7 +132,10 @@ pub fn cwd() -> Option<String> {
 /// it, including a root that is itself a protected place.
 pub(crate) fn placed_in_root(placed: &Placed) -> bool {
     match root() {
-        Root::Known(root) if root.starts_with('/') => crate::engine::resolve::regions::lies_in_root(placed, &physical::root(&root)),
+        Root::Known(root) if root.starts_with('/') => {
+            let real = physical::root(&root);
+            real != UNRESOLVED_CWD && crate::engine::resolve::regions::lies_in_root(placed, &real)
+        }
         Root::Known(_) | Root::Unknown => false,
     }
 }

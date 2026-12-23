@@ -82,7 +82,7 @@ pub(super) fn note_here(reported: Option<&str>, runs_there: bool) {
             c.starts_with('/') && !folder::is_unknown(c) && *c != super::UNRESOLVED_CWD && !c.contains('$') && !c.contains("__SAFE_CHAINS_")
         })
         .map(|logical| Here {
-            physical: physical::resolve_literal(logical, true).unwrap_or_else(|| lexical_join("/", logical)),
+            physical: physical::resolve_chdir(logical).unwrap_or_else(|| lexical_join("/", logical)),
             logical: logical.to_string(),
             runs_there,
         });
@@ -139,12 +139,13 @@ pub(crate) fn on_the_link<T>(judge: impl FnOnce() -> T) -> T {
 /// unknown folder for a read, and writes there are judged by name.
 fn through_a_link_in_here(cwd: &str, path: &str, follow_last: bool) -> Option<String> {
     let folder = here_below(cwd)?;
-    let real = physical::resolve_operand(Some(&folder), path, follow_last)?;
+    let real = physical::resolve(&format!("{}/{path}", folder.trim_end_matches('/')), follow_last)?;
     // Where the harness does not say the command runs in the reported folder (Codex), the link only
     // adds a refusal: a place it leads to may be a credential store, but a harmless place is never
     // taken for where the path lands, since the command may run where the same spelling reaches
     // something else.
-    (here().is_some_and(|h| h.runs_there) || crate::engine::resolve::regions::names_a_secret_text(&real)).then_some(real)
+    (real == UNRESOLVED_CWD || here().is_some_and(|h| h.runs_there) || crate::engine::resolve::regions::names_a_secret_text(&real))
+        .then_some(real)
 }
 
 /// Place `path` for `use_` against the ambient folder and project root. The result is judged as
@@ -160,13 +161,7 @@ pub(crate) fn place(path: &str, use_: Option<anchor::Use>) -> Placed {
     let root = CURRENT.with(|c| c.borrow().root.clone()).filter(|r| r.starts_with('/') && !folder::is_unknown(r));
     if path.starts_with('~') {
         let spelled = home_path_inside_root(path).unwrap_or_else(|| path.to_string());
-        let real = match path {
-            "~" => home_dir().and_then(|home| physical::resolve_literal(&home, follow_last)),
-            _ => path
-                .strip_prefix("~/")
-                .and_then(|rest| home_dir().and_then(|home| physical::resolve_operand(Some(&home), rest, follow_last))),
-        }
-        .map(|real| {
+        let real = expand_home(path).and_then(|abs| physical::resolve(&abs, follow_last)).map(|real| {
             root.as_deref()
                 .map_or_else(|| real.clone(), |root| express_relative_to_root(&real, &physical::root(root)))
         });
@@ -190,24 +185,22 @@ pub(crate) fn place(path: &str, use_: Option<anchor::Use>) -> Placed {
                 {
                     return Placed::real(placed.clone(), placed);
                 }
-                let (folder, operand) = if path.starts_with('/') {
-                    (None, path.to_string())
+                let raw = if path.starts_with('/') {
+                    path.to_string()
                 } else {
-                    folder::place(cwd, path, use_)
-                        .map_or_else(|| (Some(cwd.to_string()), path.to_string()), |placed| (Some(root.to_string()), placed))
-                };
-                let raw = match &folder {
-                    Some(f) => format!("{}/{}", f.trim_end_matches('/'), operand),
-                    None => operand.clone(),
+                    folder::place(cwd, path, use_).map_or_else(
+                        || format!("{}/{path}", cwd.trim_end_matches('/')),
+                        |placed| format!("{}/{placed}", root.trim_end_matches('/')),
+                    )
                 };
                 let lexical = express_relative_to_root(&lexical_join("/", &raw), root);
-                match physical::resolve_operand(folder.as_deref(), &operand, follow_last) {
+                match physical::resolve(&raw, follow_last) {
                     Some(real) => Placed::real(express_relative_to_root(&real, &physical::root(root)), lexical),
                     None => Placed::real(lexical.clone(), lexical),
                 }
             }
             _ if path.starts_with('/') => {
-                Placed::real(physical::resolve_operand(None, path, follow_last).unwrap_or_else(|| path.to_string()), path.to_string())
+                Placed::real(physical::resolve(path, follow_last).unwrap_or_else(|| path.to_string()), path.to_string())
             }
             _ => Placed::real(path.to_string(), path.to_string()),
         }
@@ -219,16 +212,16 @@ pub(crate) fn physical_directory(path: &str) -> String {
     if !path.starts_with('/') {
         return path.to_string();
     }
-    physical::resolve_literal(path, true).unwrap_or_else(|| path.to_string())
+    physical::resolve_chdir(path).unwrap_or_else(|| path.to_string())
 }
 
-/// The directory `chdir(2)` opens for a literal `path` from the harness envelope, with `.` and `..`
-/// resolved against physical links (never expanding pattern characters).
+/// The directory the kernel would open for `path`, normalized when no link or unresolvable pattern
+/// lies along it.
 pub(crate) fn placed_literal_directory(path: &str) -> String {
     if !path.starts_with('/') || names_no_known_directory(path) {
         return UNRESOLVED_CWD.to_string();
     }
-    physical::resolve_literal(path, true).unwrap_or_else(|| lexical_join("/", path))
+    physical::resolve_chdir(path).unwrap_or_else(|| lexical_join("/", path))
 }
 
 /// Resolve a `cd` target to a new working directory. `cur` is the current cwd, needed for a
@@ -266,37 +259,23 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
     if names_no_known_directory(&expanded) {
         return Some(UNRESOLVED_CWD.to_string());
     }
-    if let Some((base, rel)) = declared_substitution_directory(cur, &expanded) {
-        let raw = if rel.is_empty() { base.clone() } else { format!("{}/{}", base.trim_end_matches('/'), rel) };
-        let resolved =
-            physical
-                .then(|| {
-                    if rel.is_empty() { physical::resolve_literal(&base, true) } else { physical::resolve_operand(Some(&base), &rel, true) }
-                })
-                .flatten();
-        return Some(resolved.unwrap_or_else(|| lexical_join("/", &raw)));
-    }
-    let (raw, resolved) = if target == "~" {
-        let raw = expanded.into_owned();
-        let phys = physical.then(|| physical::resolve_literal(&raw, true)).flatten();
-        (raw, phys)
-    } else if let Some(rest) = target.strip_prefix("~/") {
-        let Some(home) = home_dir() else {
+    let raw = if let Some((base, rel)) = declared_substitution_directory(cur, &expanded) {
+        if base == UNRESOLVED_CWD {
             return Some(UNRESOLVED_CWD.to_string());
-        };
-        let raw = expanded.into_owned();
-        let phys = physical.then(|| physical::resolve_operand(Some(&home), rest, true)).flatten();
-        (raw, phys)
+        }
+        if rel.is_empty() { base } else { format!("{}/{}", base.trim_end_matches('/'), rel) }
+    } else if target == "~" || target.starts_with("~/") {
+        if target.starts_with("~/") && home_dir().is_none() {
+            return Some(UNRESOLVED_CWD.to_string());
+        }
+        expanded.into_owned()
     } else if expanded.starts_with('/') {
-        let raw = expanded.into_owned();
-        let phys = physical.then(|| physical::resolve_operand(None, &raw, true)).flatten();
-        (raw, phys)
+        expanded.into_owned()
     } else {
         let c = cur.filter(|c| c.starts_with('/'))?;
-        let raw = format!("{c}/{expanded}");
-        let phys = physical.then(|| physical::resolve_operand(Some(c), &expanded, true)).flatten();
-        (raw, phys)
+        format!("{}/{expanded}", c.trim_end_matches('/'))
     };
+    let resolved = physical.then(|| physical::resolve_chdir(&raw)).flatten();
     Some(resolved.unwrap_or_else(|| lexical_join("/", &raw)))
 }
 

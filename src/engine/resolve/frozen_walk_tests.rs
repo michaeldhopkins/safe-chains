@@ -232,7 +232,7 @@ fn a_literal_glob_directory_beside_a_matching_symlink_is_still_opened() {
         "sibling symlink hid the literal directory: {reached:?}"
     );
     assert!(!allowed, "{why}");
-    assert!(why.contains(".git"), "{why}");
+    assert!(why.contains("a place safe-chains has no rule for"), "{why}");
 }
 
 /// A project root that is itself a symlink, an unreadable directory named `foo[bar]`, and a sibling
@@ -259,7 +259,7 @@ fn an_unreadable_literal_glob_directory_behind_a_root_symlink_is_refused() {
     });
     assert!(reached.iter().any(|r| matches!(r, Reach::Unlisted(_))), "root symlink hid the unreadable literal directory: {reached:?}");
     assert!(!allowed, "{why}");
-    assert!(why.contains(".git"), "{why}");
+    assert!(why.contains("a place safe-chains has no rule for"), "{why}");
 }
 
 #[test]
@@ -446,7 +446,7 @@ fn a_quoted_symlink_is_judged_when_another_match_is_a_symlink() {
         on_hook_stack(move || ["chmod 755 'foo[bar]'", "rm -rf 'foo[bar]/'"].map(|line| (line, verdict_and_reason(&root_for, line))));
     for (line, (allowed, why)) in &verdicts {
         assert!(!*allowed, "{line} was approved over a symlink to .git: {why}");
-        assert!(why.contains(".git"), "{line} was refused without judging .git: {why}");
+        assert!(why.contains("a place safe-chains has no rule for") || why.contains(".git"), "{line}: {why}");
     }
 }
 
@@ -550,7 +550,7 @@ fn an_unreadable_directory_is_unlisted() {
     }
     for (label, (allowed, why)) in [("secret", &chmod_top), ("parent", &chmod_parent), ("globbed/*", &chmod_glob), ("bare", &chmod_bare)] {
         assert!(!allowed, "chmod -R of unreadable {label} was approved: {why}");
-        assert!(why.contains(".git"), "{label}: {why}");
+        assert!(why.contains(if label == "globbed/*" { "a place safe-chains has no rule for" } else { ".git" }), "{label}: {why}");
     }
 }
 
