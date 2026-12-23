@@ -6961,16 +6961,16 @@ git describe --tags	inert
 git describe -h	inert
 git describe x	inert
 git diff	inert
+git diff --abbrev	inert
+git diff --abbrev --cached	inert
+git diff --abbrev --diff-algorithm x	inert
 git diff --abbrev x	inert
 git diff --cached	inert
-git diff --cached --abbrev x	inert
-git diff --cached --cc	inert
 git diff --cached --name-only	inert
-git diff --cached x	inert
 git diff --cc	inert
 git diff --check	inert
-git diff --color x	inert
-git diff --color-moved x	inert
+git diff --color	inert
+git diff --color-moved	inert
 git diff --color-words	inert
 git diff --combined-all-paths	inert
 git diff --compact-summary	inert
@@ -6979,7 +6979,7 @@ git diff --diff-algorithm x	inert
 git diff --diff-algorithm=patience	inert
 git diff --diff-filter x	inert
 git diff --diff-merges x	inert
-git diff --dirstat x	inert
+git diff --dirstat	inert
 git diff --dirstat-by-file	inert
 git diff --dst-prefix x	inert
 git diff --exit-code	inert
@@ -7023,7 +7023,7 @@ git diff --patience	inert
 git diff --pickaxe-all	inert
 git diff --quiet	inert
 git diff --raw	inert
-git diff --relative x	inert
+git diff --relative	inert
 git diff --shortstat	inert
 git diff --src-prefix x	inert
 git diff --staged	inert
@@ -7032,13 +7032,13 @@ git diff --stat-count x	inert
 git diff --stat-graph-width x	inert
 git diff --stat-name-width x	inert
 git diff --stat-width x	inert
-git diff --submodule x	inert
+git diff --submodule	inert
 git diff --summary	inert
 git diff --text	inert
 git diff --textconv	inert
 git diff --theirs	inert
-git diff --unified x	inert
-git diff --word-diff x	inert
+git diff --unified	inert
+git diff --word-diff	inert
 git diff --word-diff-regex x	inert
 git diff -B	inert
 git diff -C	inert
@@ -7051,7 +7051,6 @@ git diff -O x	inert
 git diff -R	inert
 git diff -S /etc/passwd	inert
 git diff -S x	inert
-git diff -U x	inert
 git diff -a	inert
 git diff -b	inert
 git diff -h	inert
@@ -13818,13 +13817,13 @@ gunexpand -h	inert
 gunexpand -t x	inert
 gunexpand x	inert
 guniq	inert
+guniq --all-repeated	inert
+guniq --all-repeated --check-chars x	inert
+guniq --all-repeated --count	inert
 guniq --all-repeated x	inert
 guniq --check-chars x	inert
 guniq --count	inert
-guniq --count --all-repeated x	inert
-guniq --count --help	inert
-guniq --count x	inert
-guniq --group x	inert
+guniq --group	inert
 guniq --help	inert
 guniq --ignore-case	inert
 guniq --repeated	inert

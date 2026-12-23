@@ -1,5 +1,6 @@
 [[command]]
 name = "more"
+values = { number = ["-n", "--lines"] }
 description = "Simple terminal pager for viewing file contents with forward-only navigation. Strictly read-only: never modifies the files it displays. A `+` operand that is not a line number is a startup command: util-linux more searches with `+/pattern`, and the more macOS ships is less, which runs `+!id` as a shell command. Part of util-linux, which has a slow release cadence (major versions every 2-3 years); the more interface has been stable since the 1970s."
 url = "https://man7.org/linux/man-pages/man1/more.1.html"
 level = "Inert"

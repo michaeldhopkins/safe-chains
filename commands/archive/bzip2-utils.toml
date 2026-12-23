@@ -24,6 +24,7 @@ tolerate_unknown_short = true
 
 [[command]]
 name = "bzmore"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "--prompt"] }
 description = "Paginate bzip2-compressed (and uncompressed) text using more(1), or whatever $PAGER names. Offline: it reads the named files and reaches no network. The pager gets the flags and operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and the more macOS ships is less in more mode, where `-p` and `--pattern` take a command to run at startup instead of a search pattern. bzip2 releases rarely; the wrapper script is stable."
 url = "https://sourceware.org/bzip2/"
 examples_safe = ["bzmore ./a.bz2"]
@@ -49,6 +50,7 @@ valued = [
 
 [[command]]
 name = "bzless"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "-p", "--pattern", "--prompt"] }
 description = "Paginate bzip2-compressed (and uncompressed) text using less(1). Offline: it reads the named files and reaches no network. The pager gets the flags and operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and less's `-o FILE` copies the input to FILE. bzip2 releases rarely; the wrapper script is stable."
 url = "https://sourceware.org/bzip2/"
 examples_safe = ["bzless ./a.bz2", "bzless -p TODO ./a.bz2"]

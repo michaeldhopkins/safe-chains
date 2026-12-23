@@ -234,18 +234,18 @@ standalone = [
     "-a", "-b", "-h", "-p", "-q", "-u", "-w", "-z",
 ]
 valued = [
-    "--abbrev", "--color", "--color-moved",
     "--diff-algorithm", "--diff-filter",
-    "--diff-merges", "--dirstat", "--dst-prefix",
+    "--diff-merges", "--dst-prefix",
     "--inter-hunk-context",
     "--line-prefix",
     "--output-indicator-new", "--output-indicator-old",
-    "--relative", "--src-prefix",
+    "--src-prefix",
     "--stat-count", "--stat-graph-width", "--stat-name-width", "--stat-width",
-    "--submodule",
-    "--unified", "--word-diff", "--word-diff-regex",
-    "-G", "-O", "-S", "-U",
+    "--word-diff-regex",
+    "-G", "-O", "-S",
 ]
+optional_valued = ["--abbrev", "--color", "--color-moved", "--dirstat", "--relative", "--submodule", "--unified", "--word-diff"]
+values = { glued = ["-U"] }
 # `$(git diff --name-only)` is the standard way an agent asks "which files changed", and without a
 # claim here the value is unpinnable, so `grep -rn pat $(git diff --name-only)` denies.
 #

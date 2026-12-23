@@ -235,9 +235,14 @@ Aliases: `[`
 ### `xxd`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/xxd.1.html">https://man7.org/linux/man-pages/man1/xxd.1.html</a></p>
 
-- Allowed standalone flags: --autoskip, --bits, --capitalize, --decimal, --ebcdic, --help, --include, --little-endian, --plain, --postscript, --revert, --uppercase, --version, -C, -E, -V, -a, -b, -d, -e, -h, -i, -p, -r, -u
-- Allowed valued flags: --color, --cols, --groupsize, --len, --name, --offset, --seek, -R, -c, -g, -l, -n, -o, -s
+- Allowed standalone flags: --autoskip, --bits, --capitalize, --decimal, --ebcdic, --help, --include, --little-endian, --plain, --postscript, --revert, --uppercase, --version, -C, -E, -V, -a, -b, -d, -e, -h, -i, -p, -r, -u, -decimal, -include, -plain, -postscript, -ps, -uppercase
+- Allowed valued flags: --color, --cols, --groupsize, --len, --name, --offset, --seek, -R, -c, -g, -l, -n, -o, -s, -cols, -groupsize, -len, -name, -offset, -seek, -skip
 - Bare invocation allowed
+
+**Examples:**
+
+- `xxd -ps ./file.bin`
+- `xxd -r -p ./dump.hex`
 
 ### `yq`
 <p class="cmd-url"><a href="https://mikefarah.gitbook.io/yq">https://mikefarah.gitbook.io/yq</a></p>

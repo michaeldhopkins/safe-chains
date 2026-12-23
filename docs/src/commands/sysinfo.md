@@ -170,8 +170,8 @@ Aliases: `glogname`
 ### `lsof`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man8/lsof.8.html">https://man7.org/linux/man-pages/man8/lsof.8.html</a></p>
 
-- Allowed standalone flags: --help, --version, -C, -G, -M, -N, -O, -P, -R, -U, -V, -X, -b, -h, -l, -n, -t, -w, -x
-- Allowed valued flags: -F, -S, -T, -a, -c, -d, -g, -i, -k, -o, -p, -r, -s, -u
+- Allowed standalone flags: --help, --version, -C, -G, -M, -N, -O, -P, -R, -U, -V, -X, -a, -b, -h, -l, -n, -t, -w, -x, -S, -o, -r
+- Allowed valued flags: -F, -T, -c, -d, -g, -i, -k, -p, -s, -u, -S, -o, -r
 - Bare invocation allowed
 
 ### `machine`

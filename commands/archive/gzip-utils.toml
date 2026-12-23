@@ -22,6 +22,7 @@ bare = false
 
 [[command]]
 name = "zless"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "-p", "--pattern", "--prompt"] }
 examples_safe = ["zless ./a.gz"]
 examples_denied = ["zless ~/.ssh/id_ed25519", "zless '+!id' ./a.gz", "zless -o ./log ./a.gz"]
 description = "Paginate compress(1)- or gzip(1)-compressed text with less(1). Any flags are passed through to the pager. The pager also gets the operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and less's `-o FILE` copies the input to FILE."
@@ -58,6 +59,7 @@ standalone = ["-9", "-K", "-f", "-t", "-v"]
 
 [[command]]
 name = "zmore"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "--prompt"] }
 examples_safe = ["zmore ./a.gz"]
 examples_denied = ["zmore ~/.ssh/id_ed25519", "zmore '+!id' ./a.gz", "zmore -p '!id' ./a.gz"]
 description = "Paginate compress(1)- or gzip(1)-compressed text with more(1), or whatever $PAGER names. Offline: it reads the named files and reaches no network. Any flags are passed through to the pager, and so are the operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and the more macOS ships is less in more mode, where `-p` and `--pattern` take a command to run at startup instead of a search pattern. Part of gzip, whose wrapper scripts are stable and change rarely between releases."

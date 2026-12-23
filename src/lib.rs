@@ -94,6 +94,7 @@ mod substitution_property_tests;
 pub mod suggest;
 pub mod targets;
 pub mod userconfig;
+pub mod value_rules;
 pub mod verdict;
 
 pub use reach::ReachReason;

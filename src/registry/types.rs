@@ -72,6 +72,8 @@ pub(super) struct TomlCommand {
     #[serde(default)]
     pub reads_commands_from: Vec<String>,
     #[serde(default)]
+    pub values: Option<crate::value_rules::ValueRules>,
+    #[serde(default)]
     pub standalone: Vec<String>,
     #[serde(default)]
     pub valued: Vec<String>,

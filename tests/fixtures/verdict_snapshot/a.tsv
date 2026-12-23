@@ -177,14 +177,14 @@ ab -w	safe-read
 ab -z x	safe-read
 ab x	safe-read
 ack	denied
-ack --after-context x	inert
-ack --before-context x	inert
+ack --after-context x	denied
+ack --before-context x	denied
 ack --color	inert
-ack --color --after-context x	inert
+ack --color --after-context x	denied
 ack --color --column	inert
 ack --color x	inert
 ack --column	inert
-ack --context x	inert
+ack --context x	denied
 ack --count	inert
 ack --files-with-matches	inert
 ack --files-without-matches	inert
@@ -230,9 +230,9 @@ ack --version	inert
 ack --with-filename	inert
 ack --word-regexp	inert
 ack -1	inert
-ack -A x	inert
-ack -B x	inert
-ack -C x	inert
+ack -A x	denied
+ack -B x	denied
+ack -C x	denied
 ack -H	inert
 ack -L	inert
 ack -V	inert
@@ -580,17 +580,17 @@ afscexpand file.txt	safe-write
 afscexpand x	safe-write
 ag	denied
 ag --ackmate	inert
-ag --ackmate --after x	inert
+ag --ackmate --after x	denied
 ag --ackmate --all-text	inert
 ag --ackmate x	inert
-ag --after x	inert
+ag --after x	denied
 ag --all-text	inert
 ag --all-types	inert
-ag --before x	inert
+ag --before x	denied
 ag --case-sensitive	inert
 ag --color	inert
 ag --column	inert
-ag --context x	inert
+ag --context x	denied
 ag --count	inert
 ag --depth x	inert
 ag --file-search-regex x	inert
@@ -643,9 +643,9 @@ ag --vimgrep	inert
 ag --word-regexp	inert
 ag --workers x	inert
 ag -0	inert
-ag -A x	inert
-ag -B x	inert
-ag -C x	inert
+ag -A x	denied
+ag -B x	denied
+ag -C x	denied
 ag -G x	inert
 ag -H	inert
 ag -L	inert

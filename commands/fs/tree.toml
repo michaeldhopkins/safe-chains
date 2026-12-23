@@ -4,6 +4,7 @@ description = "Displays directory contents in a recursive tree format with optio
 url = "https://man7.org/linux/man-pages/man1/tree.1.html"
 level = "Inert"
 bare = true
+values = { short_value = "next_word" }
 standalone = [
     "--dirsfirst", "--du", "--fromfile", "--gitignore",
     "--help", "--inodes", "--matchdirs", "--noreport",

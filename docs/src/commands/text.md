@@ -664,8 +664,8 @@ Aliases: `unifdefall`
 
 Aliases: `guniq`
 
-- Allowed standalone flags: -D, -V, -c, -d, -h, -i, -u, -z, --count, --help, --ignore-case, --repeated, --unique, --version, --zero-terminated
-- Allowed valued flags: -f, -s, -w, --all-repeated, --check-chars, --group, --skip-chars, --skip-fields
+- Allowed standalone flags: -D, -V, -c, -d, -h, -i, -u, -z, --count, --help, --ignore-case, --repeated, --unique, --version, --zero-terminated, --all-repeated, --group
+- Allowed valued flags: -f, -s, -w, --check-chars, --skip-chars, --skip-fields, --all-repeated, --group
 - Bare invocation allowed
 
 ### `units`

@@ -169,6 +169,35 @@
 # NOT covered: the short glued form (`-r0`, `-r-`). Enumerate those spellings
 # in `standalone` instead — the value set is nearly always closed (7z's `-r`
 # is `-r`, `-r-`, `-r0`), so listing them is exact rather than approximate.
+# Where the value is open (`-U5`), use `values.glued` below.
+#
+# ─────────────────────────────────────────────────────────────────────
+# values — a program that does not read values as getopt does
+# ─────────────────────────────────────────────────────────────────────
+#
+# Without `values`, the rest of a joined word after a valued short letter is its
+# value (`-ofile`), else the next word is. Check the program before relying on
+# that; where it reads further, safe-chains approves an option it never judged.
+# On a flat command or on a sub with a flag policy:
+#
+# [command.values]
+# short_value = "next_word"    # the value is the NEXT word and the joined word
+#                              #   goes on (`tree -Po pat file` writes `file`),
+#                              #   so only digits may follow the letter.
+#                              # "first_letter": one option per word (xxd), so a
+#                              #   valued letter counts only where it opens it.
+# glued = ["-U"]               # optional value, glued only: the next word is
+#                              #   never it (`git diff -U a b`).
+# glued_number = ["-r"]        # optional glued number; what follows the number
+#                              #   is more flags (lsof).
+# number = ["-b", "--window"]  # the value must be a number: the program reads
+#                              #   the rest of it as options (less), or takes
+#                              #   it only when it is one (ag -C).
+# ends_at_dollar = ["-P"]      # the value ends at `$` and options follow (less).
+#
+# `glued` and `glued_number` flags are declared there only. `number` and
+# `ends_at_dollar` flags must be in `valued`. A valued flag followed by `--` is
+# never approved, on any command: getopt takes the `--` as the value.
 
 # ─────────────────────────────────────────────────────────────────────
 # STRUCTURED COMMAND — has subcommands

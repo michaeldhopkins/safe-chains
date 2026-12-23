@@ -188,13 +188,13 @@ unifdefall -h	safe-write
 unifdefall -o x	safe-write
 unifdefall x	safe-write
 uniq	inert
+uniq --all-repeated	inert
+uniq --all-repeated --check-chars x	inert
+uniq --all-repeated --count	inert
 uniq --all-repeated x	inert
 uniq --check-chars x	inert
 uniq --count	inert
-uniq --count --all-repeated x	inert
-uniq --count --help	inert
-uniq --count x	inert
-uniq --group x	inert
+uniq --group	inert
 uniq --help	inert
 uniq --ignore-case	inert
 uniq --repeated	inert

@@ -95,6 +95,27 @@ pub(super) fn build_policy(
     }
 }
 
+fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<(), String> {
+    let Some(rules) = rules else { return Ok(()) };
+    for flag in rules.glued.iter().chain(&rules.glued_number) {
+        let short = flag.len() == 2 && flag.starts_with('-');
+        if !short || policy.standalone.contains(flag) || policy.valued.contains(flag) {
+            fail!("'{owner}': `{flag}` in values.glued or values.glued_number must be a short flag declared nowhere else");
+        }
+    }
+    for flag in rules.number.iter().chain(&rules.ends_at_dollar) {
+        if !policy.valued.contains(flag) {
+            fail!("'{owner}': `{flag}` in values.number or values.ends_at_dollar must be in `valued`");
+        }
+    }
+    for flag in rules.glued.iter().chain(&rules.glued_number) {
+        policy.standalone.push(flag.clone());
+        policy.valued.push(flag.clone());
+    }
+    policy.tolerance.values = Some(Box::leak(Box::new(rules)));
+    Ok(())
+}
+
 fn build_matrix(toml: types::TomlMatrix) -> types::MatrixSpec {
     let actions = toml
         .actions
@@ -248,6 +269,10 @@ pub(super) fn build_sub_kind_unchecked(
 ) -> Result<DispatchKind, String> {
     let policy_free = toml.handler.is_some() || toml.allow_all.is_some() || toml.delegate_after.is_some() || toml.delegate_skip.is_some();
     super::policy::min_positional_fits(parent, &toml, policy_free)?;
+    let branches = !toml.sub.is_empty() || !toml.credential_first_arg.is_empty() || !toml.first_arg.is_empty();
+    if toml.values.is_some() && (policy_free || branches) {
+        fail!("command '{parent}' sub `{}`: values needs a flag policy to read by", toml.name);
+    }
     if let Some(handler_name) = toml.handler {
         return Ok(DispatchKind::Custom {
             handler_name,
@@ -345,6 +370,7 @@ fn build_policy_sub_kind(
             toml.tolerate_unknown_long, toml.numeric_dash,
         )
     };
+    read_values_by(&mut policy, &format!("{parent} {}", toml.name), toml.values)?;
     policy.min_positional = toml.min_positional;
     policy.passthrough = toml.passthrough.map(super::policy::build_passthrough);
     let level: SafetyLevel = toml.level.unwrap_or(TomlLevel::Inert).into();
@@ -650,6 +676,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
         );
     }
     super::policy::reads_commands_from(&mut policy.tolerance, &toml.name, &toml.reads_commands_from)?;
+    read_values_by(&mut policy, &toml.name, toml.values)?;
 
     let level = toml.level.unwrap_or(TomlLevel::Inert).into();
 
@@ -841,6 +868,29 @@ mod tests {
         crate::registry::tests::assert_rejected(
             "[[command]]\nname = \"tc\"\nsingle_dash_words = true\n[[command.sub]]\nname = \"ls\"\n",
             "single_dash_words",
+        );
+    }
+
+    #[test]
+    fn values_name_flags_the_policy_can_read_by() {
+        let flat = |body: &str| format!("[[command]]\nname = \"tc\"\n{body}\n");
+        for (body, complaint) in [
+            ("valued = [\"-U\"]\nvalues = { glued = [\"-U\"] }", "declared nowhere else"),
+            ("values = { glued = [\"--unified\"] }", "short flag"),
+            ("values = { number = [\"-b\"] }", "must be in `valued`"),
+            ("values = { ends_at_dollar = [\"-P\"] }", "must be in `valued`"),
+            ("values = { short_value = \"anywhere\" }", "anywhere"),
+            ("values = { numbers = [] }", "numbers"),
+        ] {
+            crate::registry::tests::assert_rejected(&flat(body), complaint);
+        }
+        crate::registry::tests::assert_rejected(
+            "[[command]]\nname = \"tc\"\nvalues = { short_value = \"next_word\" }\n[[command.sub]]\nname = \"ls\"\n",
+            "values",
+        );
+        crate::registry::tests::assert_rejected(
+            "[[command]]\nname = \"tc\"\n[[command.sub]]\nname = \"ls\"\nallow_all = true\nvalues = { short_value = \"next_word\" }\n",
+            "values needs a flag policy",
         );
     }
 

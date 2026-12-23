@@ -13,6 +13,7 @@ pub(super) fn assert_flat_or_structured(toml: &TomlCommand) -> Result<(), String
         ("numeric_dash", toml.numeric_dash.is_some()),
         ("single_dash_words", toml.single_dash_words.is_some()),
         ("reads_commands_from", !toml.reads_commands_from.is_empty()),
+        ("values", toml.values.is_some()),
     ];
     let conflicts: Vec<&str> = set.iter().filter(|(_, present)| *present).map(|(name, _)| *name).collect();
     if !conflicts.is_empty() {

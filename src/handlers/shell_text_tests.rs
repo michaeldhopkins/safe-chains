@@ -134,7 +134,7 @@ proptest! {
         program in prop::sample::select(vec!["zless", "zmore"]),
         (spelling, zless_only) in prop::sample::select(vec![
             ("-r", false), ("-R", false), ("-i", false), ("-S -N", false), ("--quiet", false), ("--raw-control-chars", false),
-            ("-P {}", false), ("-x{}", false), ("--prompt={}", false), ("-i -- ", false),
+            ("-P {}", false), ("-x4", false),("--prompt={}", false), ("-i -- ", false),
             ("-p{}", true), ("-p {}", true), ("--pattern={}", true), ("--pattern {}", true), ("-ip{}", true), ("-i -p{}", true),
         ]),
         setter in prop::sample::select(vec![

@@ -1,5 +1,6 @@
 [[command]]
 name = "ack"
+values = { number = ["-A", "-B", "-C", "--after-context", "--before-context", "--context"] }
 description = "Perl-based source code search tool optimized for programmers; full flag support for pattern matching and output formatting."
 url = "https://beyondgrep.com/documentation/"
 examples_denied = ["ack --pager=less foo", "ack --pager less foo", "ACK_PAGER=/tmp/x ack foo", "ACK_PAGER_COLOR=/tmp/x ack foo", "ACK_OPTIONS=--pager=/tmp/x ack foo", "ACKRC=/tmp/x ack foo"]

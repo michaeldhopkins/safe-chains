@@ -3106,10 +3106,10 @@ more	inert
 more '+!id' ./notes.md	denied
 more +42 ./notes.md	inert
 more --help	inert
-more --help --lines x	inert
+more --help --lines x	denied
 more --help --version	inert
 more --help x	inert
-more --lines x	inert
+more --lines x	denied
 more --version	inert
 more -V	inert
 more -c	inert
@@ -3117,7 +3117,7 @@ more -d	inert
 more -f	inert
 more -h	inert
 more -l	inert
-more -n x	inert
+more -n x	denied
 more -s	inert
 more -u	inert
 more x	inert

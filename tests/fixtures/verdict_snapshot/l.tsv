@@ -816,13 +816,13 @@ less --quiet	inert
 less --quit-at-eof	inert
 less --quit-if-one-screen	inert
 less --raw-control-chars	inert
-less --shift x	inert
+less --shift x	denied
 less --silent	inert
 less --squeeze-blank-lines	inert
-less --tabs x	inert
+less --tabs x	denied
 less --tag x	inert
 less --version	inert
-less --window x	inert
+less --window x	denied
 less -E	inert
 less -F	inert
 less -G	inert
@@ -840,14 +840,14 @@ less -V	inert
 less -W	inert
 less -X	inert
 less -a	inert
-less -b x	inert
+less -b x	denied
 less -c	inert
 less -e	inert
 less -f	inert
 less -g	inert
-less -h x	inert
+less -h x	denied
 less -i	inert
-less -j x	inert
+less -j x	denied
 less -m	inert
 less -n	inert
 less -p x	inert
@@ -856,9 +856,9 @@ less -r	inert
 less -s	inert
 less -t x	inert
 less -w	inert
-less -x x	inert
-less -y x	inert
-less -z x	inert
+less -x x	denied
+less -y x	denied
+less -z x	denied
 less x	inert
 lessecho	inert
 lessecho --help	denied
@@ -2704,12 +2704,11 @@ lsof -N	inert
 lsof -O	inert
 lsof -P	inert
 lsof -R	inert
-lsof -S x	inert
 lsof -T x	inert
 lsof -U	inert
 lsof -V	inert
 lsof -X	inert
-lsof -a x	inert
+lsof -a	inert
 lsof -b	inert
 lsof -c x	inert
 lsof -d x	inert
@@ -2719,9 +2718,7 @@ lsof -i x	inert
 lsof -k x	inert
 lsof -l	inert
 lsof -n	inert
-lsof -o x	inert
 lsof -p x	inert
-lsof -r x	inert
 lsof -s x	inert
 lsof -t	inert
 lsof -u x	inert
@@ -3363,13 +3360,13 @@ lzless --quiet	inert
 lzless --quit-at-eof	inert
 lzless --quit-if-one-screen	inert
 lzless --raw-control-chars	inert
-lzless --shift x	inert
+lzless --shift x	denied
 lzless --silent	inert
 lzless --squeeze-blank-lines	inert
-lzless --tabs x	inert
+lzless --tabs x	denied
 lzless --tag x	inert
 lzless --version	inert
-lzless --window x	inert
+lzless --window x	denied
 lzless -E	inert
 lzless -F	inert
 lzless -G	inert
@@ -3387,14 +3384,14 @@ lzless -V	inert
 lzless -W	inert
 lzless -X	inert
 lzless -a	inert
-lzless -b x	inert
+lzless -b x	denied
 lzless -c	inert
 lzless -e	inert
 lzless -f	inert
 lzless -g	inert
-lzless -h x	inert
+lzless -h x	denied
 lzless -i	inert
-lzless -j x	inert
+lzless -j x	denied
 lzless -m	inert
 lzless -n	inert
 lzless -p x	inert
@@ -3403,9 +3400,9 @@ lzless -r	inert
 lzless -s	inert
 lzless -t x	inert
 lzless -w	inert
-lzless -x x	inert
-lzless -y x	inert
-lzless -z x	inert
+lzless -x x	denied
+lzless -y x	denied
+lzless -z x	denied
 lzless x	inert
 lzma	safe-write
 lzma --block-size x	safe-write
@@ -3543,13 +3540,13 @@ lzmore --quiet	inert
 lzmore --quit-at-eof	inert
 lzmore --quit-if-one-screen	inert
 lzmore --raw-control-chars	inert
-lzmore --shift x	inert
+lzmore --shift x	denied
 lzmore --silent	inert
 lzmore --squeeze-blank-lines	inert
-lzmore --tabs x	inert
+lzmore --tabs x	denied
 lzmore --tag x	inert
 lzmore --version	inert
-lzmore --window x	inert
+lzmore --window x	denied
 lzmore -E	inert
 lzmore -F	inert
 lzmore -G	inert
@@ -3567,14 +3564,14 @@ lzmore -V	inert
 lzmore -W	inert
 lzmore -X	inert
 lzmore -a	inert
-lzmore -b x	inert
+lzmore -b x	denied
 lzmore -c	inert
 lzmore -e	inert
 lzmore -f	inert
 lzmore -g	inert
-lzmore -h x	inert
+lzmore -h x	denied
 lzmore -i	inert
-lzmore -j x	inert
+lzmore -j x	denied
 lzmore -m	inert
 lzmore -n	inert
 lzmore -q	inert
@@ -3582,7 +3579,7 @@ lzmore -r	inert
 lzmore -s	inert
 lzmore -t x	inert
 lzmore -w	inert
-lzmore -x x	inert
-lzmore -y x	inert
-lzmore -z x	inert
+lzmore -x x	denied
+lzmore -y x	denied
+lzmore -z x	denied
 lzmore x	inert

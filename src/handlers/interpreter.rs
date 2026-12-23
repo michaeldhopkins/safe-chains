@@ -318,7 +318,11 @@ fn file_syntax_verdict(path: &str) -> Verdict {
 fn stdin_syntax_verdict(tokens: &[Token]) -> Verdict {
     const STANDALONE: crate::parse::WordSet = crate::parse::WordSet::flags(&["--help", "--version", "-V", "-h", "-v"]);
     const VALUED: crate::parse::WordSet = crate::parse::WordSet::flags(&["-c"]);
-    if crate::policy::check_flags(tokens, &STANDALONE, &VALUED, false, Some(0), crate::policy::FlagTolerance::strict()) {
+    let words = match tokens.split_last() {
+        Some((last, head)) if *last == "--" => head,
+        _ => tokens,
+    };
+    if crate::policy::check_flags(words, &STANDALONE, &VALUED, false, Some(0), crate::policy::FlagTolerance::strict()) {
         Verdict::Allowed(SafetyLevel::Inert)
     } else {
         Verdict::Denied

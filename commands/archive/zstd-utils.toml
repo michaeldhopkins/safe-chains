@@ -10,6 +10,7 @@ tolerate_unknown_short = true
 
 [[command]]
 name = "zstdless"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "-p", "--pattern", "--prompt"] }
 description = "View zstandard-compressed (or uncompressed) files through less(1). Any flags are passed through to less. The pager also gets the operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and less's `-o FILE` copies the input to FILE."
 url = "https://github.com/facebook/zstd"
 examples_safe = ["zstdless ./a.zst"]

@@ -398,7 +398,6 @@ lpoptions	-o
 lpr	-o
 lsblk	--output
 lsblk	-o
-lsof	-o
 mongostat	-o
 mtree	-r
 mtree	-u

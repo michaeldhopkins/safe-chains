@@ -755,13 +755,13 @@ zless --quiet	inert
 zless --quit-at-eof	inert
 zless --quit-if-one-screen	inert
 zless --raw-control-chars	inert
-zless --shift x	inert
+zless --shift x	denied
 zless --silent	inert
 zless --squeeze-blank-lines	inert
-zless --tabs x	inert
+zless --tabs x	denied
 zless --tag x	inert
 zless --version	inert
-zless --window x	inert
+zless --window x	denied
 zless -E	inert
 zless -F	inert
 zless -G	inert
@@ -779,14 +779,14 @@ zless -V	inert
 zless -W	inert
 zless -X	inert
 zless -a	inert
-zless -b x	inert
+zless -b x	denied
 zless -c	inert
 zless -e	inert
 zless -f	inert
 zless -g	inert
-zless -h x	inert
+zless -h x	denied
 zless -i	inert
-zless -j x	inert
+zless -j x	denied
 zless -m	inert
 zless -n	inert
 zless -o ./log ./a.gz	denied
@@ -796,9 +796,9 @@ zless -r	inert
 zless -s	inert
 zless -t x	inert
 zless -w	inert
-zless -x x	inert
-zless -y x	inert
-zless -z x	inert
+zless -x x	denied
+zless -y x	denied
+zless -z x	denied
 zless ./a.gz	inert
 zless file.gz	inert
 zless x	inert
@@ -831,13 +831,13 @@ zmore --quiet	inert
 zmore --quit-at-eof	inert
 zmore --quit-if-one-screen	inert
 zmore --raw-control-chars	inert
-zmore --shift x	inert
+zmore --shift x	denied
 zmore --silent	inert
 zmore --squeeze-blank-lines	inert
-zmore --tabs x	inert
+zmore --tabs x	denied
 zmore --tag x	inert
 zmore --version	inert
-zmore --window x	inert
+zmore --window x	denied
 zmore -E	inert
 zmore -F	inert
 zmore -G	inert
@@ -855,14 +855,14 @@ zmore -V	inert
 zmore -W	inert
 zmore -X	inert
 zmore -a	inert
-zmore -b x	inert
+zmore -b x	denied
 zmore -c	inert
 zmore -e	inert
 zmore -f	inert
 zmore -g	inert
-zmore -h x	inert
+zmore -h x	denied
 zmore -i	inert
-zmore -j x	inert
+zmore -j x	denied
 zmore -m	inert
 zmore -n	inert
 zmore -p '!id' ./a.gz	denied
@@ -871,9 +871,9 @@ zmore -r	inert
 zmore -s	inert
 zmore -t x	inert
 zmore -w	inert
-zmore -x x	inert
-zmore -y x	inert
-zmore -z x	inert
+zmore -x x	denied
+zmore -y x	denied
+zmore -z x	denied
 zmore ./a.gz	inert
 zmore x	inert
 zmore ~/.ssh/id_ed25519	denied
@@ -1207,13 +1207,13 @@ zstdless --quiet	inert
 zstdless --quit-at-eof	inert
 zstdless --quit-if-one-screen	inert
 zstdless --raw-control-chars	inert
-zstdless --shift x	inert
+zstdless --shift x	denied
 zstdless --silent	inert
 zstdless --squeeze-blank-lines	inert
-zstdless --tabs x	inert
+zstdless --tabs x	denied
 zstdless --tag x	inert
 zstdless --version	inert
-zstdless --window x	inert
+zstdless --window x	denied
 zstdless -E	inert
 zstdless -F	inert
 zstdless -G	inert
@@ -1231,14 +1231,14 @@ zstdless -V	inert
 zstdless -W	inert
 zstdless -X	inert
 zstdless -a	inert
-zstdless -b x	inert
+zstdless -b x	denied
 zstdless -c	inert
 zstdless -e	inert
 zstdless -f	inert
 zstdless -g	inert
-zstdless -h x	inert
+zstdless -h x	denied
 zstdless -i	inert
-zstdless -j x	inert
+zstdless -j x	denied
 zstdless -m	inert
 zstdless -n	inert
 zstdless -p x	inert
@@ -1247,9 +1247,9 @@ zstdless -r	inert
 zstdless -s	inert
 zstdless -t x	inert
 zstdless -w	inert
-zstdless -x x	inert
-zstdless -y x	inert
-zstdless -z x	inert
+zstdless -x x	denied
+zstdless -y x	denied
+zstdless -z x	denied
 zstdless ./a.zst	inert
 zstdless x	inert
 zstdmt	safe-write

@@ -1519,7 +1519,7 @@ xsltproc	description,examples,no-tolerance
 xsubpp	description,examples
 xsv	description,examples,no-tolerance,version
 xv	description,examples,no-tolerance,version
-xxd	description,examples,version
+xxd	description,version
 xz	description,examples,no-overlap
 xzcmp	description,no-tolerance
 xzdec	description

@@ -13,9 +13,9 @@ standalone = [
 ]
 valued = [
     "-f", "-s", "-w",
-    "--all-repeated", "--check-chars", "--group",
-    "--skip-chars", "--skip-fields",
+    "--check-chars", "--skip-chars", "--skip-fields",
 ]
+optional_valued = ["--all-repeated", "--group"]
 
 # Deduplicating adjacent lines emits a SUBSET of the piped lines, so stdout carries that stage's
 # locus. `-c`/`--count` prefixes each line with a count, and `--group`/`-D`/`--all-repeated` insert

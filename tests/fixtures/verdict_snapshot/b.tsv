@@ -2915,13 +2915,13 @@ bzless --quiet	inert
 bzless --quit-at-eof	inert
 bzless --quit-if-one-screen	inert
 bzless --raw-control-chars	inert
-bzless --shift x	inert
+bzless --shift x	denied
 bzless --silent	inert
 bzless --squeeze-blank-lines	inert
-bzless --tabs x	inert
+bzless --tabs x	denied
 bzless --tag x	inert
 bzless --version	inert
-bzless --window x	inert
+bzless --window x	denied
 bzless -E	inert
 bzless -F	inert
 bzless -G	inert
@@ -2939,14 +2939,14 @@ bzless -V	inert
 bzless -W	inert
 bzless -X	inert
 bzless -a	inert
-bzless -b x	inert
+bzless -b x	denied
 bzless -c	inert
 bzless -e	inert
 bzless -f	inert
 bzless -g	inert
-bzless -h x	inert
+bzless -h x	denied
 bzless -i	inert
-bzless -j x	inert
+bzless -j x	denied
 bzless -m	inert
 bzless -n	inert
 bzless -o ./log ./a.bz2	denied
@@ -2957,9 +2957,9 @@ bzless -r	inert
 bzless -s	inert
 bzless -t x	inert
 bzless -w	inert
-bzless -x x	inert
-bzless -y x	inert
-bzless -z x	inert
+bzless -x x	denied
+bzless -y x	denied
+bzless -z x	denied
 bzless ./a.bz2	inert
 bzless x	inert
 bzmore	inert
@@ -2980,13 +2980,13 @@ bzmore --quiet	inert
 bzmore --quit-at-eof	inert
 bzmore --quit-if-one-screen	inert
 bzmore --raw-control-chars	inert
-bzmore --shift x	inert
+bzmore --shift x	denied
 bzmore --silent	inert
 bzmore --squeeze-blank-lines	inert
-bzmore --tabs x	inert
+bzmore --tabs x	denied
 bzmore --tag x	inert
 bzmore --version	inert
-bzmore --window x	inert
+bzmore --window x	denied
 bzmore -E	inert
 bzmore -F	inert
 bzmore -G	inert
@@ -3004,14 +3004,14 @@ bzmore -V	inert
 bzmore -W	inert
 bzmore -X	inert
 bzmore -a	inert
-bzmore -b x	inert
+bzmore -b x	denied
 bzmore -c	inert
 bzmore -e	inert
 bzmore -f	inert
 bzmore -g	inert
-bzmore -h x	inert
+bzmore -h x	denied
 bzmore -i	inert
-bzmore -j x	inert
+bzmore -j x	denied
 bzmore -m	inert
 bzmore -n	inert
 bzmore -p '!id' ./a.bz2	denied
@@ -3020,8 +3020,8 @@ bzmore -r	inert
 bzmore -s	inert
 bzmore -t x	inert
 bzmore -w	inert
-bzmore -x x	inert
-bzmore -y x	inert
-bzmore -z x	inert
+bzmore -x x	denied
+bzmore -y x	denied
+bzmore -z x	denied
 bzmore ./a.bz2	inert
 bzmore x	inert

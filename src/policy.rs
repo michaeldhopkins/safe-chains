@@ -1,4 +1,5 @@
 use crate::parse::{Token, WordSet};
+use crate::value_rules::{ShortValue, ValueRules};
 
 /// Whether unrecognized flag-shaped tokens are denied or silently accepted
 /// as positional arguments. The default (Strict) makes the allowlist
@@ -46,6 +47,7 @@ pub struct FlagTolerance {
     pub numeric_dash: bool,
     pub single_dash_words: bool,
     pub reads_commands: CommandSources,
+    pub values: Option<&'static ValueRules>,
 }
 
 /// Where a pager or editor takes commands from besides its options: a `+word` operand, and a
@@ -65,6 +67,7 @@ impl FlagTolerance {
             numeric_dash: false,
             single_dash_words: false,
             reads_commands: CommandSources { plus: false, stdin: false },
+            values: None,
         }
     }
 }
@@ -262,6 +265,31 @@ pub(crate) fn consumes_next_value(next: Option<&Token>) -> bool {
     }
 }
 
+/// How many of the following words the valued `flag` takes, or `None` where the line cannot be
+/// read. A `--` there is the value to getopt and the end of the options to every later reader, so
+/// it is read as neither.
+fn value_words(rules: Option<&ValueRules>, flag: &str, next: Option<&Token>) -> Option<usize> {
+    if next.is_some_and(|word| *word == "--") {
+        return None;
+    }
+    match next {
+        Some(word) if consumes_next_value(next) => rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1),
+        _ => Some(0),
+    }
+}
+
+/// [`value_words`] for the valued letter at byte `at` of the joined word `token`.
+fn short_value_words(rules: Option<&ValueRules>, token: &str, at: usize, next: Option<&Token>) -> Option<usize> {
+    let flag = format!("-{}", char::from(token.as_bytes()[at]));
+    let rest = &token[at + 1..];
+    match rules.map(|r| r.short_value) {
+        Some(ShortValue::FirstLetter) if at != 1 => return None,
+        Some(ShortValue::NextWord) if !rest.is_empty() => return rest.bytes().all(|b| b.is_ascii_digit()).then_some(0),
+        _ => {}
+    }
+    if rest.is_empty() { value_words(rules, &flag, next) } else { rules.is_none_or(|r| r.accepts(&flag, rest)).then_some(0) }
+}
+
 pub fn check_flags<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tokens: &[Token],
     standalone: &S,
@@ -314,16 +342,17 @@ pub fn count_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         }
 
         if valued.contains_flag(t) {
-            if consumes_next_value(tokens.get(i + 1)) {
-                i += 2;
-            } else {
-                i += 1;
-            }
+            i += 1 + value_words(tolerance.values, t.as_str(), tokens.get(i + 1))?;
             continue;
         }
 
-        if let Some(flag) = t.as_str().split_once('=').map(|(f, _)| f) {
+        if let Some((flag, value)) = t.as_str().split_once('=')
+            && (tolerance.values.is_none() || flag.starts_with("--"))
+        {
             if valued.contains_flag(flag) {
+                if tolerance.values.is_some_and(|rules| !rules.accepts(flag, value)) {
+                    return None;
+                }
                 i += 1;
                 continue;
             }
@@ -358,14 +387,18 @@ pub fn count_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         let mut j = 1;
         while j < bytes.len() {
             let b = bytes[j];
-            let is_last = j == bytes.len() - 1;
-            if standalone.contains_short(b) {
+            if tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(b)) {
+                j += 1 + bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
+                continue;
+            }
+            let glued = tolerance.values.is_some_and(|rules| rules.glued.contains_short(b));
+            if !glued && standalone.contains_short(b) {
                 j += 1;
                 continue;
             }
             if valued.contains_short(b) {
-                if is_last && consumes_next_value(tokens.get(i + 1)) {
-                    i += 1;
+                if !glued {
+                    i += short_value_words(tolerance.values, t.as_str(), j, tokens.get(i + 1))?;
                 }
                 break;
             }

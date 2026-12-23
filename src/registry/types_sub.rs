@@ -112,6 +112,8 @@ pub(in crate::registry) struct TomlSub {
     #[serde(default)]
     pub policy: Option<String>,
     #[serde(default)]
+    pub values: Option<crate::value_rules::ValueRules>,
+    #[serde(default)]
     pub sub: Vec<TomlSub>,
     /// Per-FLAG escalation + provenance (`[[command.sub.flag]]`): a flag that, when present, ADDS a
     /// capability to this sub's resolved profile — `git push --force` (→ destroy), `-c

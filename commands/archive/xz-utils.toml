@@ -53,6 +53,7 @@ standalone = ["--help", "--version"]
 
 [[command]]
 name = "xzless"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "-p", "--pattern", "--prompt"] }
 aliases = ["lzless"]
 description = "Paginate xz-, lzma-, gzip-, bzip2-, lzop-, zstd-, or lz4-compressed text using less(1). lzless is a deprecated LZMA-Utils alias. The pager also gets the operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and less's `-o FILE` copies the input to FILE."
 url = "https://tukaani.org/xz/"
@@ -79,6 +80,7 @@ valued = [
 
 [[command]]
 name = "xzmore"
+values = { number = ["-b", "-h", "-j", "-x", "-y", "-z", "--shift", "--tabs", "--window"], ends_at_dollar = ["-P", "--prompt"] }
 aliases = ["lzmore"]
 description = "Paginate xz-, lzma-, gzip-, bzip2-, lzop-, zstd-, or lz4-compressed text using more(1), or whatever $PAGER names; lzmore is a deprecated LZMA-Utils alias. Offline: it reads the named files and reaches no network. The pager gets the flags and operands, so its startup commands apply: a `+` operand runs as a pager command (`+!id` runs `id` in a shell), and the more macOS ships is less in more mode, where `-p` and `--pattern` take a command to run at startup instead of a search pattern. XZ Utils releases a few times a year; the wrapper scripts are stable."
 url = "https://tukaani.org/xz/"
