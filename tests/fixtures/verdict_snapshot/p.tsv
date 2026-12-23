@@ -4714,7 +4714,7 @@ pip-sync --index-url x	safe-write
 pip-sync --no-config	safe-write
 pip-sync --no-pip-args	safe-write
 pip-sync --pip-args x	safe-write
-pip-sync --python-executable x	safe-write
+pip-sync --python-executable x	denied
 pip-sync --quiet	safe-write
 pip-sync --trusted-host x	safe-write
 pip-sync --user-config x	safe-write

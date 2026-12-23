@@ -11584,13 +11584,19 @@ gnutls-certtool -v x	safe-write
 gnutls-certtool x	safe-write
 go	denied
 go --help	inert
+go --help --ldflags x	denied
 go --help --version	denied
-go --help -o x	denied
 go --help x	denied
+go --ldflags x	denied
+go --modfile x	denied
+go --overlay x	denied
 go --version	inert
 go -V	inert
 go -h	inert
+go -ldflags x	denied
+go -modfile x	denied
 go -o x	denied
+go -overlay x	denied
 go build	denied
 go build --help	safe-write
 go build --help -a	safe-write
@@ -12442,8 +12448,8 @@ gotestsum --junitfile-testsuite-name x	safe-read
 gotestsum --max-fails x	safe-read
 gotestsum --no-color	safe-read
 gotestsum --packages x	safe-read
-gotestsum --post-run-command x	safe-read
-gotestsum --raw-command x	safe-read
+gotestsum --post-run-command x	denied
+gotestsum --raw-command x	denied
 gotestsum --rerun-fails --rerun-fails-report ./rerun.txt	safe-write
 gotestsum --rerun-fails x	safe-read
 gotestsum --rerun-fails-max-failures x	safe-read

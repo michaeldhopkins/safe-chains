@@ -513,6 +513,7 @@ tcpdump -n	safe-read
 tcpdump -p	safe-read
 tcpdump -q	safe-read
 tcpdump -r	safe-read
+tcpdump -r capture.pcap	safe-read
 tcpdump -r x	safe-read
 tcpdump -s	safe-read
 tcpdump -s x	safe-read
@@ -524,7 +525,7 @@ tcpdump -w x	safe-read
 tcpdump -x	safe-read
 tcpdump -y	safe-read
 tcpdump -y x	safe-read
-tcpdump -z x	safe-read
+tcpdump -z x	denied
 tcpdump x	safe-read
 td	denied
 td --help	inert
@@ -4471,8 +4472,8 @@ tshark -U	safe-read
 tshark -V	safe-read
 tshark -W	safe-read
 tshark -W x	safe-read
-tshark -X	safe-read
-tshark -X x	safe-read
+tshark -X	denied
+tshark -X x	denied
 tshark -Y	safe-read
 tshark -Y x	safe-read
 tshark -Z	safe-read
@@ -4503,6 +4504,7 @@ tshark -p	safe-read
 tshark -p x	safe-read
 tshark -q	safe-read
 tshark -r	safe-read
+tshark -r capture.pcap	safe-read
 tshark -r x	safe-read
 tshark -s	safe-read
 tshark -s x	safe-read

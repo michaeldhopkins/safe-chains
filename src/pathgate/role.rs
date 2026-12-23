@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use crate::verdict::Verdict;
+
 /// What to do with a path found in a given argument slot.
 #[derive(Deserialize, Clone, Copy, PartialEq, Default, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -65,6 +67,47 @@ impl Role {
             Role::Refused => 6,
             Role::Plugin => 5,
         }
+    }
+}
+
+/// The role's judge, with no pre-filter. `Ignore` has no judge, so it yields `Allowed`.
+pub(super) fn judge(role: Role, path: &str) -> Verdict {
+    match role {
+        Role::Ignore => Verdict::Allowed(crate::verdict::SafetyLevel::Inert),
+        Role::Read => crate::engine::resolve::read_content_verdict(path),
+        Role::ReadTree => crate::engine::resolve::read_tree_verdict(path),
+        Role::Write => crate::engine::resolve::write_target_verdict(path),
+        Role::Exec => crate::engine::resolve::execute_file_verdict(path),
+        Role::Plugin => plugin_verdict(path),
+        Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
+        Role::Program => program_verdict(path),
+        Role::GoLdflags => go_ldflags_verdict(path),
+        Role::Refused => Verdict::Denied,
+    }
+}
+
+/// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters
+/// are what separate an inline expression from a package name or a file, so the check stays on this
+/// role rather than on every executor path (`webpack --entry name=src/index.js` is a file).
+pub(crate) fn plugin_verdict(path: &str) -> Verdict {
+    if path.contains(['{', '=', ',']) { Verdict::Denied } else { crate::engine::resolve::execute_file_verdict(path) }
+}
+
+/// A spaceless value holding `/` is a file to run; anything else is a name found on PATH or a
+/// command line, and both are judged as the command they are.
+pub(crate) fn program_verdict(value: &str) -> Verdict {
+    if value.contains('/') && !value.contains(char::is_whitespace) {
+        crate::engine::resolve::execute_file_verdict(value)
+    } else {
+        crate::command_verdict(value)
+    }
+}
+
+pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
+    if value.contains("-extld") || value.contains("__SAFE_CHAINS_") {
+        Verdict::Denied
+    } else {
+        Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
     }
 }
 

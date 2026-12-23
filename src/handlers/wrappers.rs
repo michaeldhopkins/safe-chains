@@ -42,8 +42,8 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
 }
 
 static HYPERFINE_INERT_VALUE_FLAGS: WordSet = WordSet::new(&[
-    "--command-name", "--max-runs", "--min-benchmarking-time", "--min-runs", "--runs", "--sort", "--style", "--time-unit",
-    "--warmup", "-M", "-m", "-n", "-r", "-w",
+    "--command-name", "--max-runs", "--min-benchmarking-time", "--min-runs", "--runs", "--sort", "--style", "--time-unit", "--warmup",
+    "-M", "-m", "-n", "-r", "-w",
 ]);
 
 /// Files hyperfine writes. `--output` also takes the words in `HYPERFINE_OUTPUT_WORDS`.
@@ -63,7 +63,9 @@ fn is_hyperfine_shell(value: &str) -> bool {
         return true;
     }
     let mut words = value.split(' ').filter(|w| !w.is_empty());
-    words.next().is_some_and(|program| trusted_inner_command(program) && SHELLS.contains(&program.rsplit('/').next().unwrap_or(program)))
+    words
+        .next()
+        .is_some_and(|program| trusted_inner_command(program) && SHELLS.contains(&program.rsplit('/').next().unwrap_or(program)))
         && words.all(|w| OPTIONS.contains(&w))
 }
 

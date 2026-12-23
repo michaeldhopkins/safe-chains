@@ -1,5 +1,8 @@
 //! Options whose value a tool runs or loads as code, in every spelling the tool accepts.
 
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
 use safe_chains::is_safe_command as ok;
 
 /// `(command before the flag, flag, operands after)` for a flag whose value is run as a program.
@@ -107,20 +110,9 @@ fn a_workflow_from_a_temp_folder_asks() {
 #[test]
 fn honest_uses_stay_approved() {
     for line in [
-        "go build ./...",
-        "go build -ldflags='-X main.version=1.2' ./...",
-        "go test -ldflags=-s ./...",
-        "helm template x ./chart",
-        "svn diff",
-        "diff3 a b c",
-        "sdiff a b",
-        "tcpdump -r a.pcap",
-        "tshark -r a.pcap",
-        "mypy --python-executable .venv/bin/python a.py",
-        "mypy a.py",
-        "restic snapshots",
-        "automator ./build.workflow",
-        "ssh-add -l",
+        "go build ./...", "go build -ldflags='-X main.version=1.2' ./...", "go test -ldflags=-s ./...", "helm template x ./chart",
+        "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap", "mypy --python-executable .venv/bin/python a.py",
+        "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l",
     ] {
         assert!(ok(line), "{line}");
     }

@@ -607,47 +607,6 @@ fn is_remote(operand: &str) -> bool {
     operand.find(':').is_some_and(|c| !operand[..c].contains('/'))
 }
 
-/// The role's judge, with no pre-filter. `Ignore` has no judge, so it yields `Allowed`.
-fn judge(role: Role, path: &str) -> Verdict {
-    match role {
-        Role::Ignore => Verdict::Allowed(crate::verdict::SafetyLevel::Inert),
-        Role::Read => crate::engine::resolve::read_content_verdict(path),
-        Role::ReadTree => crate::engine::resolve::read_tree_verdict(path),
-        Role::Write => crate::engine::resolve::write_target_verdict(path),
-        Role::Exec => crate::engine::resolve::execute_file_verdict(path),
-        Role::Plugin => plugin_verdict(path),
-        Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
-        Role::Program => program_verdict(path),
-        Role::GoLdflags => go_ldflags_verdict(path),
-        Role::Refused => Verdict::Denied,
-    }
-}
-
-/// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters
-/// are what separate an inline expression from a package name or a file, so the check stays on this
-/// role rather than on every executor path (`webpack --entry name=src/index.js` is a file).
-pub(crate) fn plugin_verdict(path: &str) -> Verdict {
-    if path.contains(['{', '=', ',']) { Verdict::Denied } else { crate::engine::resolve::execute_file_verdict(path) }
-}
-
-/// A spaceless value holding `/` is a file to run; anything else is a name found on PATH or a
-/// command line, and both are judged as the command they are.
-pub(crate) fn program_verdict(value: &str) -> Verdict {
-    if value.contains('/') && !value.contains(char::is_whitespace) {
-        crate::engine::resolve::execute_file_verdict(value)
-    } else {
-        crate::command_verdict(value)
-    }
-}
-
-pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
-    if value.contains("-extld") || value.contains("__SAFE_CHAINS_") {
-        Verdict::Denied
-    } else {
-        Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
-    }
-}
-
 fn gate(role: Role, path: &str) -> bool {
     // No pre-filter on the value's shape: the old one skipped (so approved) any shape it did not
     // list, and leaked four times (spaces, `file:~`, `$VAR`, a bare glob). `walk` already peels
@@ -657,7 +616,8 @@ fn gate(role: Role, path: &str) -> bool {
 
 pub(crate) mod chdir;
 mod role;
-pub(crate) use role::Role;
+use role::judge;
+pub(crate) use role::{Role, go_ldflags_verdict, plugin_verdict, program_verdict};
 mod flag_match;
 mod folder_code;
 mod fuzz_judges;

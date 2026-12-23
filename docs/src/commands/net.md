@@ -448,6 +448,10 @@
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `ssh-add -l`
+
 ### `ssh-agent`
 <p class="cmd-url"><a href="https://man.openbsd.org/ssh-agent">https://man.openbsd.org/ssh-agent</a></p>
 
@@ -495,6 +499,10 @@
 - Allowed valued flags: --immediate-mode, --snapshot-length, --time-stamp-precision, --time-stamp-type, -B, -c, -C, -E, -F, -G, -i, -j, -M, -Q, -r, -s, -T, -w, -W, -y, -z, -Z
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `tcpdump -r capture.pcap`
+
 ### `traceroute`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man8/traceroute.8.html">https://man7.org/linux/man-pages/man8/traceroute.8.html</a></p>
 
@@ -517,6 +525,10 @@ Aliases: `traceroute6`
 - Allowed standalone flags: --help, --version, --list-time-stamp-types, -?, -2, -A, -B, -D, -F, -K, -L, -M, -N, -O, -P, -Q, -S, -T, -U, -V, -W, -X, -Y, -Z, -a, -b, -c, -C, -d, -e, -E, -f, -h, -i, -j, -l, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
 - Allowed valued flags: -A, -B, -D, -F, -G, -N, -O, -P, -S, -T, -W, -X, -Y, -Z, -b, -c, -C, -d, -e, -E, -f, -i, -j, -l, -n, -o, -p, -r, -s, -t, -w, -y, -z
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `tshark -r capture.pcap`
 
 ### `unbound-host`
 <p class="cmd-url"><a href="https://nlnetlabs.nl/documentation/unbound/unbound-host/">https://nlnetlabs.nl/documentation/unbound/unbound-host/</a></p>

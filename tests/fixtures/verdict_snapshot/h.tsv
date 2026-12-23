@@ -1432,7 +1432,6 @@ helm template --name-template x	inert
 helm template --namespace x	inert
 helm template --no-hooks	inert
 helm template --output-dir x	inert
-helm template --post-renderer x	inert
 helm template --release-name	inert
 helm template --replace	inert
 helm template --repo x	inert

@@ -1456,10 +1456,14 @@ openocd -v	inert
 openocd x	denied
 openssl	denied
 openssl --help	inert
+openssl --help -engine x	denied
 openssl --help -help	denied
 openssl --help x	denied
 openssl --version	denied
+openssl -engine x	denied
 openssl -help	inert
+openssl -provider x	denied
+openssl -provider-path x	denied
 openssl -version	inert
 openssl asn1parse	safe-read
 openssl asn1parse --in=/root/.ssh/id_ed25519	denied

@@ -554,6 +554,7 @@ ld --help -o x	safe-write
 ld --help x	safe-write
 ld --version	safe-write
 ld -o x	safe-write
+ld -plugin x	safe-write
 ld x	safe-write
 ld.lld	denied
 ld.lld --help	safe-write
@@ -711,11 +712,13 @@ ldd -u	inert
 ldd -v	inert
 ldd x	inert
 leaks	denied
+leaks --atExit x	denied
 leaks --help	inert
+leaks --help --atExit x	denied
 leaks --help -autoreleasePools	inert
-leaks --help -debug x	inert
 leaks --help x	inert
 leaks --version	inert
+leaks -atExit x	denied
 leaks -autoreleasePools	inert
 leaks -conservative	inert
 leaks -debug x	inert
@@ -732,6 +735,7 @@ leaks -quiet	inert
 leaks -readonlyContent	inert
 leaks -referenceTree	inert
 leaks -traceTree x	inert
+leaks 1234	inert
 leaks x	inert
 lean	denied
 lean --features	inert

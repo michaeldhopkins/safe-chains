@@ -1,6 +1,9 @@
 //! hyperfine runs its shell and its benchmarked commands and writes its export files, so each is judged
 //! as what it does, in every spelling. Its setup, prepare and cleanup commands are refused.
 
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
 use safe_chains::is_safe_command as ok;
 
 fn quoted(value: &str) -> String {
@@ -43,7 +46,9 @@ fn a_shell_is_a_known_shell_or_a_keyword() {
             assert!(ok(&line), "{line}");
         }
     }
-    for value in ["./bash", "/tmp/bash", "bash -i", "bash -l", "bash --rcfile /tmp/x", "bash -c unknown-program-zz", "env", "sudo sh", "$SHELL", ""] {
+    for value in
+        ["./bash", "/tmp/bash", "bash -i", "bash -l", "bash --rcfile /tmp/x", "bash -c unknown-program-zz", "env", "sudo sh", "$SHELL", ""]
+    {
         for flag in spellings("--shell", None, value) {
             let line = format!("hyperfine {flag} 'ls'");
             assert!(!ok(&line), "{line}");
@@ -63,14 +68,19 @@ fn an_export_file_is_judged_as_a_write() {
             assert!(ok(&line), "{line}");
         }
     }
-    for line in ["hyperfine --export-json - true", "hyperfine --output null true", "hyperfine --output=pipe true", "hyperfine --output inherit true"] {
+    for line in [
+        "hyperfine --export-json - true", "hyperfine --output null true", "hyperfine --output=pipe true", "hyperfine --output inherit true",
+    ] {
         assert!(ok(line), "{line}");
     }
 }
 
 #[test]
 fn flags_that_are_not_listed_ask_in_every_spelling() {
-    for flag in ["-L x unknown-program-zz", "--parameter-list x y", "--parameter-list=x", "-P n 1 2", "--env 'BASH_ENV=x'", "--reference unknown-program-zz", "--reference=unknown-program-zz", "-Sunknown-program-zz", "-NS unknown-program-zz"] {
+    for flag in [
+        "-L x unknown-program-zz", "--parameter-list x y", "--parameter-list=x", "-P n 1 2", "--env 'BASH_ENV=x'",
+        "--reference unknown-program-zz", "--reference=unknown-program-zz", "-Sunknown-program-zz", "-NS unknown-program-zz",
+    ] {
         let line = format!("hyperfine {flag} true");
         assert!(!ok(&line), "{line}");
     }

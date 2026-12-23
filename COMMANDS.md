@@ -4139,7 +4139,7 @@ Aliases: `gdf`
 <p class="cmd-url"><a href="https://www.gnu.org/software/diffutils/manual/diffutils.html#diff3-Invocation">https://www.gnu.org/software/diffutils/manual/diffutils.html#diff3-Invocation</a></p>
 
 - Allowed standalone flags: --easy-only, --ed, --help, --initial-tab, --merge, --overlap-only, --show-all, --show-overlap, --strip-trailing-cr, --text, --version, -3, -A, -E, -T, -V, -X, -a, -e, -h, -i, -m, -x
-- Allowed valued flags: --diff-program, --label, -L
+- Allowed valued flags: --label, -L
 
 ### `diffstat`
 <p class="cmd-url"><a href="https://invisible-island.net/diffstat/">https://invisible-island.net/diffstat/</a></p>
@@ -6890,7 +6890,7 @@ Aliases: `ghead`
 - **show readme**: Flags: --devel, --help, -h. Valued: --repo, --version
 - **show values**: Flags: --devel, --help, -h. Valued: --jsonpath, --repo, --version
 - **status**: Flags: --help, --show-desc, --show-resources, -h. Valued: --output, --revision, -o
-- **template**: Flags: --api-versions, --create-namespace, --dependency-update, --devel, --dry-run, --generate-name, --help, --include-crds, --is-upgrade, --no-hooks, --release-name, --replace, --skip-crds, --skip-tests, --validate, -g, -h. Valued: --kube-version, --name-template, --namespace, --output-dir, --post-renderer, --repo, --set, --set-file, --set-json, --set-string, --show-only, --timeout, --values, --version, -f, -n, -s
+- **template**: Flags: --api-versions, --create-namespace, --dependency-update, --devel, --dry-run, --generate-name, --help, --include-crds, --is-upgrade, --no-hooks, --release-name, --replace, --skip-crds, --skip-tests, --validate, -g, -h. Valued: --kube-version, --name-template, --namespace, --output-dir, --repo, --set, --set-file, --set-json, --set-string, --show-only, --timeout, --values, --version, -f, -n, -s
 - **verify**: Flags: --help, -h. Valued: --keyring
 - **version**: Flags: --help, --short, --template, -h
 - Allowed standalone flags: --help, -h
@@ -8599,6 +8599,10 @@ Aliases: `nbconvert`
 - Allowed standalone flags: --help, -autoreleasePools, -conservative, -fullContent, -fullStackHistory, -groupByType, -list, -noContent, -nosources, -nostacks, -quiet, -readonlyContent, -referenceTree
 - Allowed valued flags: -debug, -diffFrom, -exclude, -traceTree
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `leaks 1234`
 
 ### `lean`
 <p class="cmd-url"><a href="https://lean-lang.org/lean4/doc/lean.html">https://lean-lang.org/lean4/doc/lean.html</a></p>
@@ -14023,7 +14027,7 @@ Aliases: `salt-call`, `salt-master`, `salt-key`, `salt-run`, `salt-cloud`, `salt
 <p class="cmd-url"><a href="https://www.gnu.org/software/diffutils/manual/diffutils.html#sdiff-Invocation">https://www.gnu.org/software/diffutils/manual/diffutils.html#sdiff-Invocation</a></p>
 
 - Allowed standalone flags: --expand-tabs, --help, --ignore-all-space, --ignore-blank-lines, --ignore-case, --ignore-space-change, --ignore-tab-expansion, --left-column, --minimal, --speed-large-files, --strip-trailing-cr, --suppress-common-lines, --text, --version, -B, -E, -H, -V, -a, -b, -d, -h, -i, -l, -s, -t
-- Allowed valued flags: --diff-program, --ignore-matching-lines, --tabsize, --width, -I, -W
+- Allowed valued flags: --ignore-matching-lines, --tabsize, --width, -I, -W
 
 ### `sdk`
 <p class="cmd-url"><a href="https://sdkman.io/usage">https://sdkman.io/usage</a></p>
@@ -14953,6 +14957,10 @@ Aliases: `gsort`
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `ssh-add -l`
+
 ### `ssh-agent`
 <p class="cmd-url"><a href="https://man.openbsd.org/ssh-agent">https://man.openbsd.org/ssh-agent</a></p>
 
@@ -15310,27 +15318,27 @@ Aliases: `gsum`
 ### `svn`
 <p class="cmd-url"><a href="https://subversion.apache.org/docs/release-notes/1.14.html">https://subversion.apache.org/docs/release-notes/1.14.html</a></p>
 
-- **ann**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --diff-cmd, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
-- **annotate**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --diff-cmd, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
-- **blame**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --diff-cmd, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
+- **ann**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
+- **annotate**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
+- **blame**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
 - **cat**: Flags: --help, --ignore-keywords, -h, -r. Valued: --config-dir, --password, --revision, --username, -r. Positional args accepted
-- **diff**: Flags: --diff-cmd, --force, --git, --help, --no-diff-deleted, --no-diff-added, --no-diff-statistics, --notice-ancestry, --patch-compatible, --summarize, --xml, -c, -h, -r, -x. Valued: --changelist, --config-dir, --config-option, --depth, --diff-cmd, --extensions, --internal-diff, --new, --old, --password, --revision, --username, -c, -r, -x. Positional args accepted
+- **diff**: Flags: --force, --git, --help, --no-diff-deleted, --no-diff-added, --no-diff-statistics, --notice-ancestry, --patch-compatible, --summarize, --xml, -c, -h, -r, -x. Valued: --changelist, --config-dir, --depth, --extensions, --internal-diff, --new, --old, --password, --revision, --username, -c, -r, -x. Positional args accepted
 - **help**: Positional args accepted
 - **info**: Flags: --help, --include-externals, --incremental, --recursive, --targets, --xml, -R, -h, -r. Valued: --changelist, --config-dir, --depth, --password, --revision, --targets, --username, -r. Positional args accepted
 - **list**: Flags: --depth, --help, --incremental, --recursive, --verbose, --xml, -R, -h, -r, -v. Valued: --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
-- **log**: Flags: --all-revprops, --diff, --help, --incremental, --quiet, --revprop, --search, --stop-on-copy, --use-merge-history, --verbose, --with-all-revprops, --with-no-revprops, --xml, -c, -g, -h, -l, -q, -r, -v. Valued: --changelist, --config-dir, --config-option, --depth, --diff-cmd, --limit, --password, --revision, --search-and, --targets, --username, --with-revprop, --xml-file, -c, -g, -l, -r. Positional args accepted
+- **log**: Flags: --all-revprops, --diff, --help, --incremental, --quiet, --revprop, --search, --stop-on-copy, --use-merge-history, --verbose, --with-all-revprops, --with-no-revprops, --xml, -c, -g, -h, -l, -q, -r, -v. Valued: --changelist, --config-dir, --depth, --limit, --password, --revision, --search-and, --targets, --username, --with-revprop, --xml-file, -c, -g, -l, -r. Positional args accepted
 - **ls**: Flags: --depth, --help, --incremental, --recursive, --verbose, --xml, -R, -h, -r, -v. Valued: --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
 - **mergeinfo**: Flags: --from-source, --help, --show-revs, -h. Valued: --config-dir, --password, --revision, --username, -R, -r. Positional args accepted
 - **pg**: Flags: --depth, --help, --no-newline, --recursive, --revprop, --show-inherited-props, --strict, --verbose, --xml, -R, -h, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
 - **pget**: Flags: --depth, --help, --no-newline, --recursive, --revprop, --show-inherited-props, --strict, --verbose, --xml, -R, -h, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
 - **pl**: Flags: --depth, --help, --incremental, --quiet, --recursive, --revprop, --show-inherited-props, --verbose, --xml, -R, -h, -q, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
 - **plist**: Flags: --depth, --help, --incremental, --quiet, --recursive, --revprop, --show-inherited-props, --verbose, --xml, -R, -h, -q, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
-- **praise**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --diff-cmd, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
+- **praise**: Flags: --force, --help, --use-merge-history, --xml, -g, -h, -r, -v, -x. Valued: --config-dir, --extensions, --password, --revision, --username, -r, -x. Positional args accepted
 - **propget**: Flags: --depth, --help, --no-newline, --recursive, --revprop, --show-inherited-props, --strict, --verbose, --xml, -R, -h, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
 - **proplist**: Flags: --depth, --help, --incremental, --quiet, --recursive, --revprop, --show-inherited-props, --verbose, --xml, -R, -h, -q, -r, -v. Valued: --changelist, --config-dir, --depth, --password, --revision, --username, -r. Positional args accepted
-- **st**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --config-option, --depth. Positional args accepted
-- **stat**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --config-option, --depth. Positional args accepted
-- **status**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --config-option, --depth. Positional args accepted
+- **st**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --depth. Positional args accepted
+- **stat**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --depth. Positional args accepted
+- **status**: Flags: --changelist, --config-dir, --depth, --help, --ignore-externals, --incremental, --no-ignore, --quiet, --show-updates, --verbose, --xml, -N, -h, -q, -u, -v. Valued: --changelist, --config-dir, --depth. Positional args accepted
 - Allowed standalone flags: --help, --version, -h, -v
 
 **Examples:**
@@ -15659,6 +15667,10 @@ Aliases: `wish`
 - Allowed standalone flags: --help, --version, -?, -A, -B, -C, -D, -G, -K, -L, -M, -N, -O, -P, -Q, -S, -U, -W, -X, -Z, -c, -d, -e, -f, -h, -i, -j, -l, -n, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y
 - Allowed valued flags: --immediate-mode, --snapshot-length, --time-stamp-precision, --time-stamp-type, -B, -c, -C, -E, -F, -G, -i, -j, -M, -Q, -r, -s, -T, -w, -W, -y, -z, -Z
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `tcpdump -r capture.pcap`
 
 ### `tea`
 <p class="cmd-url"><a href="https://gitea.com/gitea/tea">https://gitea.com/gitea/tea</a></p>
@@ -16344,6 +16356,10 @@ Aliases: `gtrue`
 - Allowed standalone flags: --help, --version, --list-time-stamp-types, -?, -2, -A, -B, -D, -F, -K, -L, -M, -N, -O, -P, -Q, -S, -T, -U, -V, -W, -X, -Y, -Z, -a, -b, -c, -C, -d, -e, -E, -f, -h, -i, -j, -l, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
 - Allowed valued flags: -A, -B, -D, -F, -G, -N, -O, -P, -S, -T, -W, -X, -Y, -Z, -b, -c, -C, -d, -e, -E, -f, -i, -j, -l, -n, -o, -p, -r, -s, -t, -w, -y, -z
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `tshark -r capture.pcap`
 
 ### `tsort`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#tsort-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#tsort-invocation</a></p>

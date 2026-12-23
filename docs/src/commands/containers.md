@@ -210,7 +210,7 @@
 - **show readme**: Flags: --devel, --help, -h. Valued: --repo, --version
 - **show values**: Flags: --devel, --help, -h. Valued: --jsonpath, --repo, --version
 - **status**: Flags: --help, --show-desc, --show-resources, -h. Valued: --output, --revision, -o
-- **template**: Flags: --api-versions, --create-namespace, --dependency-update, --devel, --dry-run, --generate-name, --help, --include-crds, --is-upgrade, --no-hooks, --release-name, --replace, --skip-crds, --skip-tests, --validate, -g, -h. Valued: --kube-version, --name-template, --namespace, --output-dir, --post-renderer, --repo, --set, --set-file, --set-json, --set-string, --show-only, --timeout, --values, --version, -f, -n, -s
+- **template**: Flags: --api-versions, --create-namespace, --dependency-update, --devel, --dry-run, --generate-name, --help, --include-crds, --is-upgrade, --no-hooks, --release-name, --replace, --skip-crds, --skip-tests, --validate, -g, -h. Valued: --kube-version, --name-template, --namespace, --output-dir, --repo, --set, --set-file, --set-json, --set-string, --show-only, --timeout, --values, --version, -f, -n, -s
 - **verify**: Flags: --help, -h. Valued: --keyring
 - **version**: Flags: --help, --short, --template, -h
 - Allowed standalone flags: --help, -h

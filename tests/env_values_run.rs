@@ -1,5 +1,8 @@
 //! Variables whose value a shell or program runs, sources or loads, through every route that sets one.
 
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
 use safe_chains::is_safe_command as ok;
 
 /// Every way a line can give `name` a value in front of, or before, a command.
@@ -22,7 +25,10 @@ fn routes(name: &str, value: &str) -> Vec<String> {
 
 #[test]
 fn a_value_that_is_run_or_expanded_asks_whatever_it_is() {
-    for name in ["BASH_ENV", "ENV", "NULLCMD", "READNULLCMD", "STTY", "MAILPATH", "TCLLIBPATH", "ERL_FLAGS", "ERL_AFLAGS", "ERL_ZFLAGS", "ELIXIR_ERL_OPTIONS"] {
+    for name in [
+        "BASH_ENV", "ENV", "NULLCMD", "READNULLCMD", "STTY", "MAILPATH", "TCLLIBPATH", "ERL_FLAGS", "ERL_AFLAGS", "ERL_ZFLAGS",
+        "ELIXIR_ERL_OPTIONS",
+    ] {
         for value in ["`unknown-program-zz`", "$(unknown-program-zz)", "./x.sh", "plain", "cat"] {
             for line in routes(name, value) {
                 assert!(!ok(&line), "{line}");
@@ -49,8 +55,8 @@ fn a_program_value_is_judged_as_the_program() {
 }
 
 const LOADED: &[&str] = &[
-    "FPATH", "fpath", "MODULE_PATH", "module_path", "BASH_LOADABLES_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "AWKLIBPATH",
-    "FREI0R_PATH", "LADSPA_PATH", "HELM_PLUGINS", "DOCKER_CONFIG", "MYSQL_HOME", "COMPOSER_HOME", "UV_CONFIG_FILE", "TERRAFORM_CONFIG",
+    "FPATH", "fpath", "MODULE_PATH", "module_path", "BASH_LOADABLES_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "AWKLIBPATH", "FREI0R_PATH",
+    "LADSPA_PATH", "HELM_PLUGINS", "DOCKER_CONFIG", "MYSQL_HOME", "COMPOSER_HOME", "UV_CONFIG_FILE", "TERRAFORM_CONFIG",
 ];
 
 #[test]
@@ -73,7 +79,9 @@ fn a_folder_or_file_code_is_loaded_from_must_be_the_projects_own() {
 
 #[test]
 fn an_empty_value_and_a_mention_are_still_approved() {
-    for line in ["BASH_ENV= ls", "ENV= ls", "echo \"$BASH_ENV\" $ENV", "printf '%s' NULLCMD", "ENVIRONMENT=production ls", "NODE_ENV=production ls"] {
+    for line in
+        ["BASH_ENV= ls", "ENV= ls", "echo \"$BASH_ENV\" $ENV", "printf '%s' NULLCMD", "ENVIRONMENT=production ls", "NODE_ENV=production ls"]
+    {
         assert!(ok(line), "{line}");
     }
 }

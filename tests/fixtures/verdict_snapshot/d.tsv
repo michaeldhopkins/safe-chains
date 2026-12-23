@@ -1952,10 +1952,9 @@ diff -y	inert
 diff file1.txt file2.txt	inert
 diff x	inert
 diff3	denied
-diff3 --diff-program x	inert
 diff3 --easy-only	inert
-diff3 --easy-only --diff-program x	inert
 diff3 --easy-only --ed	inert
+diff3 --easy-only --label x	inert
 diff3 --easy-only x	inert
 diff3 --ed	inert
 diff3 --help	inert

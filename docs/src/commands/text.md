@@ -135,7 +135,7 @@ Aliases: `gcut`
 <p class="cmd-url"><a href="https://www.gnu.org/software/diffutils/manual/diffutils.html#diff3-Invocation">https://www.gnu.org/software/diffutils/manual/diffutils.html#diff3-Invocation</a></p>
 
 - Allowed standalone flags: --easy-only, --ed, --help, --initial-tab, --merge, --overlap-only, --show-all, --show-overlap, --strip-trailing-cr, --text, --version, -3, -A, -E, -T, -V, -X, -a, -e, -h, -i, -m, -x
-- Allowed valued flags: --diff-program, --label, -L
+- Allowed valued flags: --label, -L
 
 ### `diffstat`
 <p class="cmd-url"><a href="https://invisible-island.net/diffstat/">https://invisible-island.net/diffstat/</a></p>
@@ -517,7 +517,7 @@ Aliases: `psed`
 <p class="cmd-url"><a href="https://www.gnu.org/software/diffutils/manual/diffutils.html#sdiff-Invocation">https://www.gnu.org/software/diffutils/manual/diffutils.html#sdiff-Invocation</a></p>
 
 - Allowed standalone flags: --expand-tabs, --help, --ignore-all-space, --ignore-blank-lines, --ignore-case, --ignore-space-change, --ignore-tab-expansion, --left-column, --minimal, --speed-large-files, --strip-trailing-cr, --suppress-common-lines, --text, --version, -B, -E, -H, -V, -a, -b, -d, -h, -i, -l, -s, -t
-- Allowed valued flags: --diff-program, --ignore-matching-lines, --tabsize, --width, -I, -W
+- Allowed valued flags: --ignore-matching-lines, --tabsize, --width, -I, -W
 
 ### `sed`
 <p class="cmd-url"><a href="https://www.gnu.org/software/sed/manual/sed.html">https://www.gnu.org/software/sed/manual/sed.html</a></p>

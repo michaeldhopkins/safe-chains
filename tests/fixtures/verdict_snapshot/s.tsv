@@ -1781,10 +1781,9 @@ sdef --help	denied
 sdef --version	denied
 sdef x	inert
 sdiff	denied
-sdiff --diff-program x	inert
 sdiff --expand-tabs	inert
-sdiff --expand-tabs --diff-program x	inert
 sdiff --expand-tabs --help	inert
+sdiff --expand-tabs --ignore-matching-lines x	inert
 sdiff --expand-tabs x	inert
 sdiff --help	inert
 sdiff --ignore-all-space	inert
@@ -6908,7 +6907,7 @@ steep check --save-expectations x	safe-write
 steep check --save-expectations=./steep_expectations.yml	safe-write
 steep check --save-expectations=~/.ssh/authorized_keys	denied
 steep check --severity-level x	safe-read
-steep check --steep-command x	safe-read
+steep check --steep-command x	denied
 steep check --steepfile x	safe-read
 steep check --type-check	safe-read
 steep check --validate x	safe-read
@@ -7007,7 +7006,7 @@ steep stats --help --format x	safe-read
 steep stats --help -h	safe-read
 steep stats --help x	safe-read
 steep stats --jobs x	safe-read
-steep stats --steep-command x	safe-read
+steep stats --steep-command x	denied
 steep stats --steepfile x	safe-read
 steep stats -h	safe-read
 steep stats -j x	safe-read
@@ -8791,7 +8790,9 @@ svelte-check --workspace x	safe-read
 svelte-check -h	safe-read
 svelte-check x	safe-read
 svn	denied
+svn --config-dir x	denied
 svn --help	inert
+svn --help --config-dir x	denied
 svn --help --version	denied
 svn --help x	denied
 svn --version	inert
@@ -8801,7 +8802,6 @@ svn add	denied
 svn add x	denied
 svn ann	denied
 svn ann --config-dir x	safe-read
-svn ann --diff-cmd x	safe-read
 svn ann --extensions x	safe-read
 svn ann --force	safe-read
 svn ann --force --config-dir x	safe-read
@@ -8824,7 +8824,6 @@ svn ann foo.c	safe-read
 svn ann x	safe-read
 svn annotate	denied
 svn annotate --config-dir x	safe-read
-svn annotate --diff-cmd x	safe-read
 svn annotate --extensions x	safe-read
 svn annotate --force	safe-read
 svn annotate --force --config-dir x	safe-read
@@ -8849,7 +8848,6 @@ svn auth	denied
 svn auth x	denied
 svn blame	denied
 svn blame --config-dir x	safe-read
-svn blame --diff-cmd x	safe-read
 svn blame --extensions x	safe-read
 svn blame --force	safe-read
 svn blame --force --config-dir x	safe-read
@@ -8907,14 +8905,12 @@ svn delete x	denied
 svn diff	safe-read
 svn diff --changelist x	safe-read
 svn diff --config-dir x	safe-read
-svn diff --config-option x	safe-read
 svn diff --depth x	safe-read
-svn diff --diff-cmd	safe-read
-svn diff --diff-cmd --changelist x	safe-read
-svn diff --diff-cmd --force	safe-read
-svn diff --diff-cmd x	safe-read
 svn diff --extensions x	safe-read
 svn diff --force	safe-read
+svn diff --force --changelist x	safe-read
+svn diff --force --git	safe-read
+svn diff --force x	safe-read
 svn diff --git	safe-read
 svn diff --help	safe-read
 svn diff --internal-diff x	safe-read
@@ -8995,10 +8991,8 @@ svn log --all-revprops --diff	safe-read
 svn log --all-revprops x	safe-read
 svn log --changelist x	safe-read
 svn log --config-dir x	safe-read
-svn log --config-option x	safe-read
 svn log --depth x	safe-read
 svn log --diff	safe-read
-svn log --diff-cmd x	safe-read
 svn log --help	safe-read
 svn log --incremental	safe-read
 svn log --limit x	safe-read
@@ -9184,7 +9178,6 @@ svn plist -v	safe-read
 svn plist x	safe-read
 svn praise	denied
 svn praise --config-dir x	safe-read
-svn praise --diff-cmd x	safe-read
 svn praise --extensions x	safe-read
 svn praise --force	safe-read
 svn praise --force --config-dir x	safe-read
@@ -9284,7 +9277,6 @@ svn st --changelist --config-dir	safe-read
 svn st --changelist x	safe-read
 svn st --config-dir	safe-read
 svn st --config-dir x	safe-read
-svn st --config-option x	safe-read
 svn st --depth	safe-read
 svn st --depth x	safe-read
 svn st --help	safe-read
@@ -9308,7 +9300,6 @@ svn stat --changelist --config-dir	safe-read
 svn stat --changelist x	safe-read
 svn stat --config-dir	safe-read
 svn stat --config-dir x	safe-read
-svn stat --config-option x	safe-read
 svn stat --depth	safe-read
 svn stat --depth x	safe-read
 svn stat --help	safe-read
@@ -9332,7 +9323,6 @@ svn status --changelist --config-dir	safe-read
 svn status --changelist x	safe-read
 svn status --config-dir	safe-read
 svn status --config-dir x	safe-read
-svn status --config-option x	safe-read
 svn status --depth	safe-read
 svn status --depth x	safe-read
 svn status --help	safe-read
