@@ -203,3 +203,19 @@ fn only_the_walker_judges_a_script_with_the_lines_functions_in_scope() {
         }
     }
 }
+
+#[test]
+fn a_joined_parameter_list_is_written_out_only_when_no_separator_can_matter() {
+    refused(&[
+        "IFS=/; f(){ cat \"$*\"; }; f \"\" etc shadow",
+        "IFS=; f(){ cat \"$*\"; }; f /etc/sha dow",
+        "f(){ touch \"$*\"; }; IFS=/ f \"\" etc x",
+        "f(){ touch \"$*\"; }; export IFS=/; f \"\" etc x",
+        "f(){ IFS=/; touch \"$*\"; }; f \"\" etc x",
+        "f(){ touch \"${*}\"; }; IFS=/ f \"\" etc x",
+        "f(){ export \"$*\"; }; X=./a; IFS==; f X /etc/x; touch \"$X\"",
+        "f(){ python3 \"$*\"; }; IFS=/; f \"\" tmp evil.py",
+        "bash -c 'IFS=/; f(){ touch \"$*\"; }; f \"\" etc x'",
+    ]);
+    approved(&["f(){ echo \"$*\"; }; f a b", "f(){ cat \"$*\"; }; f a.txt", "f(){ echo \"$*\"; }; f"]);
+}

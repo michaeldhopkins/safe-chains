@@ -31,7 +31,9 @@ impl Args<'_> {
         match (self, position) {
             (Args::Placeholder, _) => Some(vec![literal(PLACEHOLDER)]),
             (Args::Call { values, complete: true }, None) if name == "@" => Some(values.iter().map(|v| literal(v)).collect()),
-            (Args::Call { values, complete: true }, None) => Some(vec![literal(&values.join(" "))]),
+            (Args::Call { values, complete: true }, None) if values.len() <= 1 => {
+                Some(vec![literal(values.first().map_or("", String::as_str))])
+            }
             (Args::Call { .. }, None) => None,
             (Args::Call { values, complete }, Some(at)) => {
                 values.get(at).map(|v| vec![literal(v)]).or_else(|| complete.then(|| vec![literal("")]))
@@ -194,6 +196,22 @@ mod tests {
             prop_assert_eq!(got.map(|s| s.0.len()), Some(1));
             let spelled = parsed(&format!("cat {}", all.join(" ")));
             prop_assert_eq!(substituted(&parsed("cat \"$@\""), &call), Some(spelled));
+        }
+
+        #[test]
+        fn a_joined_list_is_written_out_only_for_one_argument_or_none(
+            args in prop::collection::vec("[a-z./-]{0,8}", 0..5),
+            complete in any::<bool>(),
+            spelled in prop::sample::select(&["\"$*\"", "\"${*}\""][..]),
+        ) {
+            let body = parsed(&format!("cat {spelled}"));
+            let got = substituted(&body, &Args::Call { values: &args, complete });
+            let expected = if complete && args.len() <= 1 {
+                parsed(&format!("cat '{}'", args.first().cloned().unwrap_or_default()))
+            } else {
+                body
+            };
+            prop_assert_eq!(got, Some(expected));
         }
 
         #[test]
