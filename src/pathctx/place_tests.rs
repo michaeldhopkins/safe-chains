@@ -448,3 +448,25 @@ mod flag_order;
 
 #[path = "link_glob_folder_tests.rs"]
 mod glob_folder;
+
+#[test]
+fn symlinks_to_private_tmp_deny_writes_on_linux_and_allow_on_macos() {
+    let (_dir, home) = linked_home();
+    let _home = super::enter_home(home.clone());
+    let root = format!("{home}/scfixture/app");
+    std::fs::write(format!("{root}/src/a.rs"), "").unwrap();
+    symlink("/tmp/sc-target", format!("{root}/to_tmp")).unwrap();
+    symlink("/private/tmp/sc-target", format!("{root}/to_private_tmp")).unwrap();
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert!(verdict_from(&root, &root, "cp src/a.rs to_tmp").is_allowed());
+        assert!(verdict_from(&root, &root, "cp src/a.rs to_private_tmp").is_allowed());
+        assert!(verdict_from(&root, &root, "cp src/a.rs /tmp/sc-target").is_allowed());
+        assert!(verdict_from(&root, &root, "cp src/a.rs /private/tmp/sc-target").is_allowed());
+    });
+    crate::engine::resolve::regions::with_os("linux", || {
+        assert!(verdict_from(&root, &root, "cp src/a.rs to_tmp").is_allowed());
+        assert!(!verdict_from(&root, &root, "cp src/a.rs to_private_tmp").is_allowed());
+        assert!(verdict_from(&root, &root, "cp src/a.rs /tmp/sc-target").is_allowed());
+        assert!(!verdict_from(&root, &root, "cp src/a.rs /private/tmp/sc-target").is_allowed());
+    });
+}

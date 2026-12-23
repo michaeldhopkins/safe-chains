@@ -121,6 +121,85 @@ fn macos_system_links_system_spelling_folds_only_on_macos() {
 }
 
 #[test]
+fn macos_host_links_do_not_redirect_pretend_linux() {
+    for os in ["macos", "linux"] {
+        crate::engine::resolve::regions::with_os(os, || {
+            for path in [
+                "/tmp/sc-missing", "/var/tmp/sc-missing", "/etc/hosts", "/home/sc-missing/x", "/tmp/../etc/hosts",
+                "/private/tmp/sc-missing",
+            ] {
+                assert_eq!(resolve(path, true), None, "{os}: {path} follow");
+                assert_eq!(resolve(path, false), None, "{os}: {path} rebind");
+            }
+        });
+    }
+    crate::engine::resolve::regions::with_os("linux", || {
+        assert_eq!(resolve("/TMP/sc-missing", true), None);
+        assert_eq!(resolve("/TMP/sc-missing", false), None);
+    });
+    let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::no_context());
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert_eq!(resolve("/tmp/sc-missing", true), None);
+    });
+    crate::engine::resolve::regions::with_os("linux", || {
+        assert_eq!(resolve("/tmp/sc-missing", true), None);
+        assert_eq!(resolve("/tmp/../etc/hosts", true), None);
+    });
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert_eq!(resolve("/tmp/sc-missing", true), None);
+    });
+}
+
+#[test]
+fn symlinks_to_macos_system_prefixes_fold_only_on_macos() {
+    let (_dir, base) = tree();
+    symlink("/tmp/sc-target", format!("{base}/p/to_tmp")).unwrap();
+    symlink("/private/tmp/sc-target", format!("{base}/p/to_private_tmp")).unwrap();
+    symlink("/System/Volumes/Data/tmp/sc-target", format!("{base}/p/to_data_tmp")).unwrap();
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert_eq!(resolve(&format!("{base}/p/to_tmp"), true), Some("/tmp/sc-target".into()));
+        assert_eq!(resolve(&format!("{base}/p/to_private_tmp"), true), Some("/tmp/sc-target".into()));
+        assert_eq!(resolve(&format!("{base}/p/to_data_tmp"), true), Some("/tmp/sc-target".into()));
+    });
+    crate::engine::resolve::regions::with_os("linux", || {
+        assert_eq!(resolve(&format!("{base}/p/to_tmp"), true), Some("/tmp/sc-target".into()));
+        assert_eq!(resolve(&format!("{base}/p/to_private_tmp"), true), Some("/private/tmp/sc-target".into()));
+        assert_eq!(resolve(&format!("{base}/p/to_data_tmp"), true), Some("/System/Volumes/Data/tmp/sc-target".into()));
+    });
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn pretend_linux_preserves_root_and_private_paths_without_host_redirect(
+        name in "sc-prop-[a-z0-9]{1,8}",
+        follow_last in proptest::bool::ANY,
+    ) {
+        let (_dir, base) = tree();
+        let to_tmp = format!("{base}/p/to_tmp");
+        let to_private = format!("{base}/p/to_private");
+        symlink(format!("/tmp/{name}"), &to_tmp).unwrap();
+        symlink(format!("/private/tmp/{name}"), &to_private).unwrap();
+
+        crate::engine::resolve::regions::with_os("linux", || {
+            for prefix in ["/tmp", "/var/tmp", "/etc", "/home", "/private/tmp", "/System/Volumes/Data/tmp"] {
+                proptest::prop_assert_eq!(resolve(&format!("{prefix}/{name}"), follow_last), None);
+            }
+            proptest::prop_assert_eq!(resolve(&to_tmp, true), Some(format!("/tmp/{name}")));
+            proptest::prop_assert_eq!(resolve(&to_private, true), Some(format!("/private/tmp/{name}")));
+            Ok(())
+        })?;
+
+        crate::engine::resolve::regions::with_os("macos", || {
+            proptest::prop_assert_eq!(resolve(&to_tmp, true), Some(format!("/tmp/{name}")));
+            proptest::prop_assert_eq!(resolve(&to_private, true), Some(format!("/tmp/{name}")));
+            Ok(())
+        })?;
+    }
+}
+
+#[test]
 fn a_glob_budget_counts_entries_across_nested_directories() {
     let (_dir, base) = tree();
     for d in 0..5 {

@@ -53,7 +53,23 @@ pub(in crate::pathctx) fn evaluation_ends() {
     MEMO.with(|m| m.borrow_mut().clear());
 }
 
+#[cfg(test)]
+fn pretend_system_entry(path: &str) -> Option<Lookup> {
+    if !cfg!(target_os = "macos") || crate::engine::resolve::regions::current_os() == "macos" {
+        return None;
+    }
+    const MACOS_ROOT_LINKS: [&str; 4] = ["/etc", "/home", "/tmp", "/var"];
+    if MACOS_ROOT_LINKS.contains(&path) {
+        return Some(Lookup::Other);
+    }
+    MACOS_ROOT_LINKS.iter().any(|link| link.eq_ignore_ascii_case(path)).then_some(Lookup::Missing)
+}
+
 fn lookup(path: &str) -> Lookup {
+    #[cfg(test)]
+    if let Some(pretend) = pretend_system_entry(path) {
+        return pretend;
+    }
     let remember = EVALUATIONS.get() > 0;
     if remember && let Some(known) = MEMO.with(|m| m.borrow().get(path).cloned()) {
         return known;
