@@ -232,3 +232,22 @@ fn a_shell_write_to_the_file_behind_a_linked_opencode_config_asks() {
     assert_eq!(fixture.shell(&[], "rm -rf dotfiles"), "ask");
     assert_eq!(fixture.shell(&[], "echo x > dotfiles/other.json"), "allow");
 }
+
+#[test]
+fn setup_skips_when_inline_config_content_disables_the_plugin() {
+    let fixture = Fixture::new();
+    for content in [r#"{"plugins":["-safe-chains"]}"#, "// c\n{\"plugin\":[\"-*\",],}"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+            .args(["--setup", "--tool", "opencode"])
+            .current_dir(&fixture.project)
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("OPENCODE_CONFIG_CONTENT", content)
+            .output()
+            .expect("setup");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("OPENCODE_CONFIG_CONTENT disables safe-chains in plugins"), "{stdout}");
+        assert!(!fixture.home.join(".config/opencode/plugins/safe-chains.js").exists(), "{stdout}");
+    }
+}

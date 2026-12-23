@@ -13,7 +13,7 @@ mod edit;
 
 use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
-use config::{ConfigDirDecision, find_disabling_config, resolve_config_dir, resolve_explicit_config_file};
+use config::{ConfigDirDecision, find_disabling_config, jsonc_disables_safe_chains, resolve_config_dir, resolve_explicit_config_file};
 
 pub struct OpenCodeTarget;
 
@@ -48,8 +48,9 @@ impl Target for OpenCodeTarget {
         let cfg_dir = std::env::var_os("OPENCODE_CONFIG_DIR");
         let xdg = std::env::var_os("XDG_CONFIG_HOME");
         let cfg_file = std::env::var_os("OPENCODE_CONFIG");
+        let cfg_content = std::env::var_os("OPENCODE_CONFIG_CONTENT");
         let cwd = std::env::current_dir().ok();
-        self.install_with(home, cfg_dir.as_deref(), xdg.as_deref(), cfg_file.as_deref(), cwd.as_deref())
+        self.install_with(home, cfg_dir.as_deref(), xdg.as_deref(), (cfg_file.as_deref(), cfg_content.as_deref()), cwd.as_deref())
     }
 
     fn hook_format(&self) -> Option<&dyn HookFormat> {
@@ -103,7 +104,7 @@ fn is_known_previous_plugin(bytes: &[u8]) -> bool {
 impl OpenCodeTarget {
     #[cfg(test)]
     fn install_with_xdg(&self, home: &Path, xdg_config_home: Option<&OsStr>) -> Result<InstallOutcome, String> {
-        self.install_with(home, None, xdg_config_home, None, None)
+        self.install_with(home, None, xdg_config_home, (None, None), None)
     }
 
     fn install_with(
@@ -111,7 +112,7 @@ impl OpenCodeTarget {
         home: &Path,
         opencode_config_dir: Option<&OsStr>,
         xdg_config_home: Option<&OsStr>,
-        opencode_config: Option<&OsStr>,
+        (opencode_config, opencode_config_content): (Option<&OsStr>, Option<&OsStr>),
         cwd: Option<&Path>,
     ) -> Result<InstallOutcome, String> {
         let default_dir = home.join(".config").join("opencode");
@@ -131,6 +132,9 @@ impl OpenCodeTarget {
         let explicit_file = resolve_explicit_config_file(opencode_config, cwd);
         if let Some(cfg_path) = find_disabling_config(&dir, explicit_file.as_deref()) {
             return Ok(InstallOutcome::Skipped { reason: format!("{} disables safe-chains in plugins", cfg_path.display()) });
+        }
+        if opencode_config_content.is_some_and(|content| jsonc_disables_safe_chains(&content.to_string_lossy())) {
+            return Ok(InstallOutcome::Skipped { reason: "OPENCODE_CONFIG_CONTENT disables safe-chains in plugins".to_string() });
         }
 
         let plugins_dir = dir.join("plugins");
