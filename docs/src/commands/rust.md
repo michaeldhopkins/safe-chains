@@ -48,7 +48,7 @@
 - **config get**: Flags: --frozen, --help, --locked, --offline, --show-origin, -h, --quiet, -q, -v. Valued: --color, --format, --merged, -Z
 - **criterion**: Flags: --all, --all-features, --all-targets, --benches, --bins, --debug, --examples, --frozen, --help, --lib, --locked, --no-default-features, --no-fail-fast, --no-run, --offline, --tests, --verbose, --version, --workspace, -V, -h, -v. Valued: --bench, --bin, --color, --criterion-manifest-path, --example, --exclude, --features, --history-description, --history-id, --jobs, --manifest-path, --message-format, --output-format, --package, --plotting-backend, --target, --target-dir, --test, -Z, -j, -p
 - **cyclonedx**: Flags: --all, --all-features, --help, --license-strict, --no-default-features, --quiet, --target-in-filename, --top-level, --verbose, --version, -V, -a, -h, -q, -v. Valued: --describe, --features, --format, --license-accept-named, --manifest-path, --override-filename, --spec-version, --target, -F, -f
-- **deny**: Flags: --all-features, --help, --version, --no-default-features, -h, --quiet, -q, -v. Valued: --color, --exclude, --features, --format, --manifest-path, --target, --workspace
+- **deny**: Flags: --workspace, --all-features, --help, --version, --no-default-features, -h, --quiet, -q, -v. Valued: --color, --exclude, --features, --format, --manifest-path, --target
 - **doc**: Flags: --all, --all-features, --bins, --document-private-items, --examples, --frozen, --future-incompat-report, --help, --ignore-rust-version, --keep-going, --locked, --no-default-features, --no-deps, --offline, --open, --release, --timings, --unit-graph, --workspace, -h, --quiet, -q, -v. Valued: --bin, --color, --example, --features, --jobs, --manifest-path, --message-format, --package, --profile, --target, --target-dir, -Z, -j, -p
 - **expand**: Flags: --all-features, --help, --lib, --no-default-features, --release, --tests, --ugly, -h. Valued: --bin, --color, --example, --features, --manifest-path, --package, --target, --theme, -p
 - **fetch**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --lockfile-path, --manifest-path, --target, -Z
@@ -61,7 +61,7 @@
 - **init**: Flags: --bin, --frozen, --help, --lib, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --edition, --name, --registry, --vcs, -Z
 - **install** (requires --list): Flags: --frozen, --help, --list, --locked, --offline, --quiet, --verbose, -h, -q, -v. Valued: --color
 - **license**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --manifest-path
-- **llvm-cov**: Flags: --all-features, --all-targets, --help, --html, --json, --lcov, --lib, --locked, --no-cfg-coverage, --no-default-features, --no-fail-fast, --no-run, --open, --release, --text, -h. Valued: --bin, --branch, --codecov, --cobertura, --color, --example, --exclude, --features, --ignore-filename-regex, --ignore-run-fail, --jobs, --manifest-path, --output-dir, --output-path, --package, --profile, --target, --target-dir, --test, -j, -p
+- **llvm-cov**: Flags: --branch, --cobertura, --codecov, --ignore-run-fail, --all-features, --all-targets, --help, --html, --json, --lcov, --lib, --locked, --no-cfg-coverage, --no-default-features, --no-fail-fast, --no-run, --open, --release, --text, -h. Valued: --bin, --color, --example, --exclude, --features, --ignore-filename-regex, --jobs, --manifest-path, --output-dir, --output-path, --package, --profile, --target, --target-dir, --test, -j, -p
 - **locate-project**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --manifest-path
 - **machete**: Flags: --help, --skip-target-dir, --with-metadata, -V, -h
 - **metadata**: Flags: --all-features, --frozen, --help, --locked, --no-default-features, --no-deps, --offline, -h, --quiet, -q, -v. Valued: --color, --features, --filter-platform, --format-version, --manifest-path
@@ -215,7 +215,7 @@
 - **module**: Flags: --help, --list, -h, -l. Positional args accepted
 - **preset**: Flags: --help, --list, -h, -l. Valued: --output, -o. Positional args accepted
 - **print-config**: Flags: --default, --help, -d, -h. Valued: --name
-- **prompt**: Flags: --help, -h. Valued: --cmd-duration, --continuation, --jobs, --keymap, --logical-path, --path, --pipestatus, --profile, --right, --status, --target, --terminal-width
+- **prompt**: Flags: --continuation, --right, --help, -h. Valued: --cmd-duration, --jobs, --keymap, --logical-path, --path, --pipestatus, --profile, --status, --target, --terminal-width
 - **session**: Flags: --help, -h
 - **timings**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V

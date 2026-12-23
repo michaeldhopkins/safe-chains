@@ -193,8 +193,8 @@ Aliases: `gfold`
 ### `gettext`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html</a></p>
 
-- Allowed standalone flags: --help, --version, -E, -h, -n, -V, -s
-- Allowed valued flags: --domain, --env, -d, -e
+- Allowed standalone flags: -e, --help, --version, -E, -h, -n, -V, -s
+- Allowed valued flags: --domain, --env, -d
 
 ### `glow`
 <p class="cmd-url"><a href="https://github.com/charmbracelet/glow">https://github.com/charmbracelet/glow</a></p>
@@ -430,8 +430,8 @@ Aliases: `gjoin`
 ### `ngettext`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/ngettext-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/ngettext-Invocation.html</a></p>
 
-- Allowed standalone flags: --help, --version, -E, -h, -V
-- Allowed valued flags: --domain, --env, -d, -e
+- Allowed standalone flags: -e, --help, --version, -E, -h, -V
+- Allowed valued flags: --domain, --env, -d
 
 ### `nl`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#nl-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#nl-invocation</a></p>

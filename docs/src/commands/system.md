@@ -293,7 +293,7 @@
 - **debug test**: Flags: --help, -h
 - **describe**: Flags: --help, --json-output, -h, -j
 - **list**: Flags: --help, --json-output, -h, -j
-- **logs**: Flags: --follow, --help, --time, --timestamps, -f, -h. Valued: --service, --tail, -s, -t
+- **logs**: Flags: -t, --follow, --help, --time, --timestamps, -f, -h. Valued: --service, --tail, -s
 - **snapshot** (requires --list): Flags: --all, --help, --list, -h
 - **status**: Flags: --help, --json-output, -h, -j
 - **version**: Flags: --help, -h
@@ -1433,7 +1433,7 @@ Aliases: `upsun`
 - **service list**: Flags: --help, --json, -h. Valued: --environment, -e
 - **ssh**
 - **status**: Flags: --help, --json, -h
-- **unlink**: Flags: --help, --json, --yes, -h, -y. Valued: --service, -s
+- **unlink**: Flags: -s, --service, --help, --json, --yes, -h, -y
 - **up**
 - **upgrade**
 - **variable delete**
@@ -2005,7 +2005,7 @@ Aliases: `upsun`
 - **list-aliases**: Flags: --help, -h
 - **list-sessions**: Flags: --help, --no-formatting, --reverse, --short, -h, -n, -r, -s
 - **ls**: Flags: --help, --no-formatting, --reverse, --short, -h, -n, -r, -s
-- **setup**: Flags: --check, --clean, --help, -h. Valued: --dump-config, --dump-layout, --dump-plugins, --dump-swap-layout, --generate-auto-start, --generate-completion
+- **setup**: Flags: --dump-config, --check, --clean, --help, -h. Valued: --dump-layout, --dump-plugins, --dump-swap-layout, --generate-auto-start, --generate-completion
 - **subscribe**: Flags: --ansi, --help, -h. Valued: --format, --pane-id, --scrollback, -f, -p, -s
 - **w**: Flags: --help, -h
 - **watch**: Flags: --help, -h

@@ -296,8 +296,8 @@ Aliases: `@biomejs/biome`
 ### `brakeman`
 <p class="cmd-url"><a href="https://brakemanscanner.org/docs/options/">https://brakemanscanner.org/docs/options/</a></p>
 
-- Allowed standalone flags: --color, --compare, --confidence-level, --debug, --ensure-ignore-notes, --ensure-latest, --exit-on-error, --exit-on-warn, --force-scan, --help, --ignore-config-empty, --interactive-ignore, --list-checks, --list-optional-checks, --no-assume-routes, --no-color, --no-exit-on-error, --no-exit-on-warn, --no-highlights, --no-pager, --no-progress, --no-summary, --no-threads, --pager, --progress, --quiet, --rake, --report-direct, --run-all-checks, --separate-models, --show-ignored, --summary, --table-width, --threads, --version, -A, -d, -h, -q
-- Allowed valued flags: --add-checks-path, --allow-check, --app-path, --branch-limit, --check-arguments, --checks, --config-file, --except, --faster, --format, --ignore-config, --ignore-protected, --message-limit, --min-confidence, --no-branching, --only-files, --output, --parser-timeout, --path, --rails3, --rails4, --rails5, --rails6, --rails7, --rails8, --routes, --safe-methods, --skip-checks, --skip-files, --skip-libs, -c, -f, -o, -p, -w
+- Allowed standalone flags: --checks, --faster, --ignore-protected, --no-branching, --rails3, --rails4, --rails5, --rails6, --rails7, --rails8, --routes, --color, --compare, --confidence-level, --debug, --ensure-ignore-notes, --ensure-latest, --exit-on-error, --exit-on-warn, --force-scan, --help, --ignore-config-empty, --interactive-ignore, --list-checks, --list-optional-checks, --no-assume-routes, --no-color, --no-exit-on-error, --no-exit-on-warn, --no-highlights, --no-pager, --no-progress, --no-summary, --no-threads, --pager, --progress, --quiet, --rake, --report-direct, --run-all-checks, --separate-models, --show-ignored, --summary, --table-width, --threads, --version, -A, -d, -h, -q
+- Allowed valued flags: --add-checks-path, --allow-check, --app-path, --branch-limit, --check-arguments, --config-file, --except, --format, --ignore-config, --message-limit, --min-confidence, --only-files, --output, --parser-timeout, --path, --safe-methods, --skip-checks, --skip-files, --skip-libs, -c, -f, -o, -p, -w
 - Bare invocation allowed
 
 ### `branchdiff`
@@ -1172,10 +1172,10 @@ Aliases: `run-p`, `run-s`
 - **group list-users**: Flags: --help, -h
 - **help**: Positional args accepted
 - **item get**
-- **item list**: Flags: --help, --include-archive, -h. Valued: --account, --categories, --favorite, --format, --include-archive, --long, --tags, --vault
+- **item list**: Flags: --favorite, --long, --help, --include-archive, -h. Valued: --account, --categories, --format, --include-archive, --tags, --vault
 - **item template**: Flags: --help, -h. Valued: --account, --format
 - **read**: Positional args accepted
-- **user get**: Flags: --help, --me, -h. Valued: --account, --format, --fingerprint, --public-key
+- **user get**: Flags: --fingerprint, --public-key, --help, --me, -h. Valued: --account, --format
 - **user list**: Flags: --help, -h. Valued: --account, --format, --group, --vault
 - **vault get**: Flags: --help, -h. Valued: --account, --format
 - **vault list**: Flags: --help, -h. Valued: --account, --format, --group, --user
@@ -1432,8 +1432,8 @@ Aliases: `python`
 ### `rdoc`
 <p class="cmd-url"><a href="https://docs.ruby-lang.org/en/master/RDoc/RDoc.html">https://docs.ruby-lang.org/en/master/RDoc/RDoc.html</a></p>
 
-- Allowed standalone flags: --all, --coverage-report, --dcov, --debug, --dry-run, --exclude, --extend, --force-output, --force-update, --help, --hyperlink-all, --ignore-invalid, --line-numbers, --no-debug, --no-dcov, --no-force-update, --no-line-numbers, --no-pipe, --pipe, --quiet, --root, --show-hash, --verbose, --version, -C, -D, -N, -O, -P, -Q, -U, -V, -X, -d, -f, -h, -q, -x
-- Allowed valued flags: --charset, --copy-files, --dcov-class-method-sig, --dcov-method-signature, --dcov-source, --encoding, --extension, --format, --include, --locale, --locale-data-dir, --main, --markup, --op, --page-dir, --ri, --ri-site, --ri-system, --server, --style, --tab-width, --template, --template-stylesheets, --title, --visibility, --write-options, -c, -e, -i, -m, -o, -p, -r, -t, -w
+- Allowed standalone flags: --ri, --ri-site, --write-options, -p, -r, --all, --coverage-report, --dcov, --debug, --dry-run, --exclude, --extend, --force-output, --force-update, --help, --hyperlink-all, --ignore-invalid, --line-numbers, --no-debug, --no-dcov, --no-force-update, --no-line-numbers, --no-pipe, --pipe, --quiet, --root, --show-hash, --verbose, --version, -C, -D, -N, -O, -P, -Q, -U, -V, -X, -d, -f, -h, -q, -x
+- Allowed valued flags: --charset, --copy-files, --dcov-class-method-sig, --dcov-method-signature, --dcov-source, --encoding, --extension, --format, --include, --locale, --locale-data-dir, --main, --markup, --op, --page-dir, --ri-system, --server, --style, --tab-width, --template, --template-stylesheets, --title, --visibility, -c, -e, -i, -m, -o, -t, -w
 - Bare invocation allowed
 
 ### `readelf`
@@ -1514,8 +1514,8 @@ Aliases: `python`
 ### `rubocop`
 <p class="cmd-url"><a href="https://docs.rubocop.org/rubocop/usage/basic_usage.html">https://docs.rubocop.org/rubocop/usage/basic_usage.html</a></p>
 
-- Allowed standalone flags: --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -V, -a, -d, -h, -l, -x
-- Allowed valued flags: --cache-root, --config, --disable-pending-cops, --enable-pending-cops, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -P, -c, -f, -o, -r
+- Allowed standalone flags: --disable-pending-cops, --enable-pending-cops, --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -V, -a, -d, -h, -l, -x
+- Allowed valued flags: --cache-root, --config, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -P, -c, -f, -o, -r
 - Bare invocation allowed
 
 **Examples:**

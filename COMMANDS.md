@@ -2240,8 +2240,8 @@ Aliases: `@biomejs/biome`
 ### `brakeman`
 <p class="cmd-url"><a href="https://brakemanscanner.org/docs/options/">https://brakemanscanner.org/docs/options/</a></p>
 
-- Allowed standalone flags: --color, --compare, --confidence-level, --debug, --ensure-ignore-notes, --ensure-latest, --exit-on-error, --exit-on-warn, --force-scan, --help, --ignore-config-empty, --interactive-ignore, --list-checks, --list-optional-checks, --no-assume-routes, --no-color, --no-exit-on-error, --no-exit-on-warn, --no-highlights, --no-pager, --no-progress, --no-summary, --no-threads, --pager, --progress, --quiet, --rake, --report-direct, --run-all-checks, --separate-models, --show-ignored, --summary, --table-width, --threads, --version, -A, -d, -h, -q
-- Allowed valued flags: --add-checks-path, --allow-check, --app-path, --branch-limit, --check-arguments, --checks, --config-file, --except, --faster, --format, --ignore-config, --ignore-protected, --message-limit, --min-confidence, --no-branching, --only-files, --output, --parser-timeout, --path, --rails3, --rails4, --rails5, --rails6, --rails7, --rails8, --routes, --safe-methods, --skip-checks, --skip-files, --skip-libs, -c, -f, -o, -p, -w
+- Allowed standalone flags: --checks, --faster, --ignore-protected, --no-branching, --rails3, --rails4, --rails5, --rails6, --rails7, --rails8, --routes, --color, --compare, --confidence-level, --debug, --ensure-ignore-notes, --ensure-latest, --exit-on-error, --exit-on-warn, --force-scan, --help, --ignore-config-empty, --interactive-ignore, --list-checks, --list-optional-checks, --no-assume-routes, --no-color, --no-exit-on-error, --no-exit-on-warn, --no-highlights, --no-pager, --no-progress, --no-summary, --no-threads, --pager, --progress, --quiet, --rake, --report-direct, --run-all-checks, --separate-models, --show-ignored, --summary, --table-width, --threads, --version, -A, -d, -h, -q
+- Allowed valued flags: --add-checks-path, --allow-check, --app-path, --branch-limit, --check-arguments, --config-file, --except, --format, --ignore-config, --message-limit, --min-confidence, --only-files, --output, --parser-timeout, --path, --safe-methods, --skip-checks, --skip-files, --skip-libs, -c, -f, -o, -p, -w
 - Bare invocation allowed
 
 ### `branchdiff`
@@ -2630,7 +2630,7 @@ Aliases: `capacitor`
 - **config get**: Flags: --frozen, --help, --locked, --offline, --show-origin, -h, --quiet, -q, -v. Valued: --color, --format, --merged, -Z
 - **criterion**: Flags: --all, --all-features, --all-targets, --benches, --bins, --debug, --examples, --frozen, --help, --lib, --locked, --no-default-features, --no-fail-fast, --no-run, --offline, --tests, --verbose, --version, --workspace, -V, -h, -v. Valued: --bench, --bin, --color, --criterion-manifest-path, --example, --exclude, --features, --history-description, --history-id, --jobs, --manifest-path, --message-format, --output-format, --package, --plotting-backend, --target, --target-dir, --test, -Z, -j, -p
 - **cyclonedx**: Flags: --all, --all-features, --help, --license-strict, --no-default-features, --quiet, --target-in-filename, --top-level, --verbose, --version, -V, -a, -h, -q, -v. Valued: --describe, --features, --format, --license-accept-named, --manifest-path, --override-filename, --spec-version, --target, -F, -f
-- **deny**: Flags: --all-features, --help, --version, --no-default-features, -h, --quiet, -q, -v. Valued: --color, --exclude, --features, --format, --manifest-path, --target, --workspace
+- **deny**: Flags: --workspace, --all-features, --help, --version, --no-default-features, -h, --quiet, -q, -v. Valued: --color, --exclude, --features, --format, --manifest-path, --target
 - **doc**: Flags: --all, --all-features, --bins, --document-private-items, --examples, --frozen, --future-incompat-report, --help, --ignore-rust-version, --keep-going, --locked, --no-default-features, --no-deps, --offline, --open, --release, --timings, --unit-graph, --workspace, -h, --quiet, -q, -v. Valued: --bin, --color, --example, --features, --jobs, --manifest-path, --message-format, --package, --profile, --target, --target-dir, -Z, -j, -p
 - **expand**: Flags: --all-features, --help, --lib, --no-default-features, --release, --tests, --ugly, -h. Valued: --bin, --color, --example, --features, --manifest-path, --package, --target, --theme, -p
 - **fetch**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --lockfile-path, --manifest-path, --target, -Z
@@ -2643,7 +2643,7 @@ Aliases: `capacitor`
 - **init**: Flags: --bin, --frozen, --help, --lib, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --edition, --name, --registry, --vcs, -Z
 - **install** (requires --list): Flags: --frozen, --help, --list, --locked, --offline, --quiet, --verbose, -h, -q, -v. Valued: --color
 - **license**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --manifest-path
-- **llvm-cov**: Flags: --all-features, --all-targets, --help, --html, --json, --lcov, --lib, --locked, --no-cfg-coverage, --no-default-features, --no-fail-fast, --no-run, --open, --release, --text, -h. Valued: --bin, --branch, --codecov, --cobertura, --color, --example, --exclude, --features, --ignore-filename-regex, --ignore-run-fail, --jobs, --manifest-path, --output-dir, --output-path, --package, --profile, --target, --target-dir, --test, -j, -p
+- **llvm-cov**: Flags: --branch, --cobertura, --codecov, --ignore-run-fail, --all-features, --all-targets, --help, --html, --json, --lcov, --lib, --locked, --no-cfg-coverage, --no-default-features, --no-fail-fast, --no-run, --open, --release, --text, -h. Valued: --bin, --color, --example, --exclude, --features, --ignore-filename-regex, --jobs, --manifest-path, --output-dir, --output-path, --package, --profile, --target, --target-dir, --test, -j, -p
 - **locate-project**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --manifest-path
 - **machete**: Flags: --help, --skip-target-dir, --with-metadata, -V, -h
 - **metadata**: Flags: --all-features, --frozen, --help, --locked, --no-default-features, --no-deps, --offline, -h, --quiet, -q, -v. Valued: --color, --features, --filter-platform, --format-version, --manifest-path
@@ -3895,7 +3895,7 @@ Aliases: `gdate`
 - **debug test**: Flags: --help, -h
 - **describe**: Flags: --help, --json-output, -h, -j
 - **list**: Flags: --help, --json-output, -h, -j
-- **logs**: Flags: --follow, --help, --time, --timestamps, -f, -h. Valued: --service, --tail, -s, -t
+- **logs**: Flags: -t, --follow, --help, --time, --timestamps, -f, -h. Valued: --service, --tail, -s
 - **snapshot** (requires --list): Flags: --all, --help, --list, -h
 - **status**: Flags: --help, --json-output, -h, -j
 - **version**: Flags: --help, -h
@@ -4462,18 +4462,18 @@ Aliases: `neato`, `twopi`, `circo`, `fdp`, `sfdp`, `patchwork`, `osage`, `nop`
 - **format**: Flags: --exclude-generated, --folder, --help, --include-generated, --no-restore, --verify-no-changes, -h. Valued: --binarylog, --diagnostics, --exclude, --exclude-diagnostics, --include, --report, --severity, --verbosity, -v
 - **help**: Positional args accepted
 - **list**: Flags: --deprecated, --help, --highest-minor, --highest-patch, --include-prerelease, --include-transitive, --outdated, --vulnerable, -h. Valued: --config, --format, --framework, --source, --verbosity, -v
-- **new**: Flags: --diagnostics, --dry-run, --force, --help, --list, --update-apply, --update-check, -d, -h, -l. Valued: --author, --columns, --columns-all, --language, --name, --no-update-check, --output, --project, --type, --verbosity, -lang, -n, -o
+- **new**: Flags: --no-update-check, --diagnostics, --dry-run, --force, --help, --list, --update-apply, --update-check, -d, -h, -l. Valued: --author, --columns, --columns-all, --language, --name, --output, --project, --type, --verbosity, -lang, -n, -o
 - **nuget list**: Flags: --help, -h
 - **nuget verify**: Flags: --help, -h, --all. Valued: --certificate-fingerprint, --configfile, --verbosity, -v. Positional args accepted
 - **nuget**: Flags: --help, -h
-- **pack**: Flags: --force, --help, --include-source, --include-symbols, --no-build, --no-dependencies, --no-restore, --nologo, --serviceable, --tl, -h. Valued: --artifacts-path, --configuration, --output, --runtime, --source, --verbosity, --version-suffix, -c, -o, -r, -s, -v
+- **pack**: Flags: -s, --force, --help, --include-source, --include-symbols, --no-build, --no-dependencies, --no-restore, --nologo, --serviceable, --tl, -h. Valued: --artifacts-path, --configuration, --output, --runtime, --source, --verbosity, --version-suffix, -c, -o, -r, -v
 - **publish**: Flags: --disable-build-servers, --force, --help, --no-build, --no-dependencies, --no-restore, --nologo, --self-contained, --tl, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configuration, --framework, --manifest, --os, --output, --runtime, --source, --verbosity, --version-suffix, -a, -c, -f, -o, -r, -s, -v
-- **restore**: Flags: --disable-build-servers, --disable-parallel, --force, --force-evaluate, --help, --ignore-failed-sources, --interactive, --no-cache, --no-dependencies, --no-http-cache, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configfile, --lock-file-path, --locked-mode, --os, --packages, --runtime, --source, --verbosity, -a, -r, -s, -v
+- **restore**: Flags: --locked-mode, --disable-build-servers, --disable-parallel, --force, --force-evaluate, --help, --ignore-failed-sources, --interactive, --no-cache, --no-dependencies, --no-http-cache, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configfile, --lock-file-path, --os, --packages, --runtime, --source, --verbosity, -a, -r, -s, -v
 - **sln add**: Flags: --help, --in-root, -h. Valued: --solution-folder, -s
 - **sln list**: Flags: --help, --solution-folders, -h
 - **sln remove**: Flags: --help, -h
 - **sln**: Flags: --help, -h
-- **test**: Flags: --blame, --blame-crash, --blame-hang, --force, --help, --list-tests, --no-build, --no-dependencies, --no-restore, --nologo, -h. Valued: --arch, --artifacts-path, --blame-crash-collect-always, --blame-crash-dump-type, --blame-hang-dump-type, --blame-hang-timeout, --collect, --configuration, --diag, --filter, --framework, --logger, --os, --output, --results-directory, --runtime, --settings, --test-adapter-path, --verbosity, -a, -c, -d, -f, -l, -o, -r, -s, -v
+- **test**: Flags: --blame-crash-collect-always, --blame, --blame-crash, --blame-hang, --force, --help, --list-tests, --no-build, --no-dependencies, --no-restore, --nologo, -h. Valued: --arch, --artifacts-path, --blame-crash-dump-type, --blame-hang-dump-type, --blame-hang-timeout, --collect, --configuration, --diag, --filter, --framework, --logger, --os, --output, --results-directory, --runtime, --settings, --test-adapter-path, --verbosity, -a, -c, -d, -f, -l, -o, -r, -s, -v
 - **tool list**: Flags: --global, --help, --local, -g, -h. Valued: --tool-path
 - **tool**: Flags: --help, -h
 - **workload list**: Flags: --help, -h. Valued: --verbosity, -v
@@ -4971,8 +4971,8 @@ Aliases: `erblint`
 ### `espeak-ng`
 <p class="cmd-url"><a href="https://github.com/espeak-ng/espeak-ng">https://github.com/espeak-ng/espeak-ng</a></p>
 
-- Allowed standalone flags: --help, --ipa, --stdin, --version, --voices, -h, -m, -q, -x, -z
-- Allowed valued flags: --path, --pho, --punct, --sep, --tie, -a, -b, -f, -g, -k, -l, -p, -s, -v
+- Allowed standalone flags: --pho, --help, --ipa, --stdin, --version, --voices, -h, -m, -q, -x, -z
+- Allowed valued flags: --path, --punct, --sep, --tie, -a, -b, -f, -g, -k, -l, -p, -s, -v
 - Bare invocation allowed
 
 ### `esptool`
@@ -5163,8 +5163,8 @@ Aliases: `gfalse`
 ### `ffprobe`
 <p class="cmd-url"><a href="https://ffmpeg.org/ffprobe.html">https://ffmpeg.org/ffprobe.html</a></p>
 
-- Allowed standalone flags: --help, -bitexact, -byte_binary_prefix, -find_stream_info, -h, -hide_banner, -no_unit, -of, -output_format, -pretty, -print_format, -show_chapters, -show_data, -show_data_hash, -show_entries, -show_error, -show_format, -show_format_entry, -show_frames, -show_log, -show_packets, -show_pixel_formats, -show_private_data, -show_program_version, -show_programs, -show_streams, -show_versions, -sexagesimal, -unit, -version, -v, -loglevel
-- Allowed valued flags: -count_frames, -count_packets, -fflags, -i, -loglevel, -of, -output_format, -print_format, -probesize, -read_intervals, -select_streams, -show_entries, -show_format_entry, -show_streams_info, -stream_specifier
+- Allowed standalone flags: -count_frames, -count_packets, --help, -bitexact, -byte_binary_prefix, -find_stream_info, -h, -hide_banner, -no_unit, -of, -output_format, -pretty, -print_format, -show_chapters, -show_data, -show_data_hash, -show_entries, -show_error, -show_format, -show_format_entry, -show_frames, -show_log, -show_packets, -show_pixel_formats, -show_private_data, -show_program_version, -show_programs, -show_streams, -show_versions, -sexagesimal, -unit, -version, -v, -loglevel
+- Allowed valued flags: -fflags, -i, -loglevel, -of, -output_format, -print_format, -probesize, -read_intervals, -select_streams, -show_entries, -show_format_entry, -show_streams_info, -stream_specifier
 
 ### `fido2-assert`
 <p class="cmd-url"><a href="https://developers.yubico.com/libfido2/Manuals/fido2-assert.html">https://developers.yubico.com/libfido2/Manuals/fido2-assert.html</a></p>
@@ -6027,8 +6027,8 @@ Aliases: `g++`, `cc`, `c++`
 ### `gettext`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html</a></p>
 
-- Allowed standalone flags: --help, --version, -E, -h, -n, -V, -s
-- Allowed valued flags: --domain, --env, -d, -e
+- Allowed standalone flags: -e, --help, --version, -E, -h, -n, -V, -s
+- Allowed valued flags: --domain, --env, -d
 
 ### `gettextize`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/gettextize-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/gettextize-Invocation.html</a></p>
@@ -6331,8 +6331,8 @@ Aliases: `gnatls`, `gnatchop`, `gnatpp`, `gnatkr`, `gnatxref`, `gnatfind`, `gnat
 ### `gnutls-certtool`
 <p class="cmd-url"><a href="https://www.gnutls.org/manual/html_node/certtool-Invocation.html">https://www.gnutls.org/manual/html_node/certtool-Invocation.html</a></p>
 
-- Allowed standalone flags: --certificate-info, --certificate-pubkey, --fingerprint, --generate-certificate, --generate-crl, --generate-dh-params, --generate-privkey, --generate-proxy, --generate-request, --generate-self-signed, --help, --key-id, --more-help, --no-text, --p7-detached-sign, --p7-generate, --p7-info, --p7-sign, --p7-verify, --pkcs8, --pubkey-info, --smime-to-p7, --text, --to-p12, --to-p8, --to-rsa, --update-certificate, --v1, --verbose, --verify-allow-broken, --verify-chain, --verify-crl, --verify-profile, -!, -V, -c, -h, -i, -s, -u
-- Allowed valued flags: --attime, --bits, --crl-dist-points, --curve, --debug, --dh-info, --dsa-info, --ecc-info, --hash, --infile, --inder, --key-type, --load-ca-certificate, --load-ca-privkey, --load-certificate, --load-crl, --load-data, --load-privkey, --load-pubkey, --load-request, --load-sigfile, --no-crq-extensions, --outfile, --password, --pkcs-cipher, --provable, --provider, --rsa-info, --sec-param, --seed, --template, --verify-email, --verify-hostname, --verify-purpose, --version, -d, -v
+- Allowed standalone flags: --dh-info, --inder, --no-crq-extensions, --provable, --certificate-info, --certificate-pubkey, --fingerprint, --generate-certificate, --generate-crl, --generate-dh-params, --generate-privkey, --generate-proxy, --generate-request, --generate-self-signed, --help, --key-id, --more-help, --no-text, --p7-detached-sign, --p7-generate, --p7-info, --p7-sign, --p7-verify, --pkcs8, --pubkey-info, --smime-to-p7, --text, --to-p12, --to-p8, --to-rsa, --update-certificate, --v1, --verbose, --verify-allow-broken, --verify-chain, --verify-crl, --verify-profile, -!, -V, -c, -h, -i, -s, -u
+- Allowed valued flags: --attime, --bits, --crl-dist-points, --curve, --debug, --dsa-info, --ecc-info, --hash, --infile, --key-type, --load-ca-certificate, --load-ca-privkey, --load-certificate, --load-crl, --load-data, --load-privkey, --load-pubkey, --load-request, --load-sigfile, --outfile, --password, --pkcs-cipher, --provider, --rsa-info, --sec-param, --seed, --template, --verify-email, --verify-hostname, --verify-purpose, --version, -d, -v
 
 ### `go`
 <p class="cmd-url"><a href="https://pkg.go.dev/cmd/go">https://pkg.go.dev/cmd/go</a></p>
@@ -6489,8 +6489,8 @@ Aliases: `godot4`
 ### `gotestsum`
 <p class="cmd-url"><a href="https://github.com/gotestyourself/gotestsum">https://github.com/gotestyourself/gotestsum</a></p>
 
-- Allowed standalone flags: --debug, --dry-run, --force-cache, --format-hide-empty-pkg, --help, --ignore-non-json-output-lines, --junitfile-hide-empty-pkg, --no-color, --rerun-fails-only-root-cases, --watch, --watch-chdir, -h
-- Allowed valued flags: --format, --format-hivis, --format-icons, --hide-summary, --junitfile, --junitfile-project-name, --junitfile-testcase-classname, --junitfile-testsuite-name, --max-fails, --packages, --post-run-command, --raw-command, --rerun-fails, --rerun-fails-max-failures, --rerun-fails-report, --rerun-fails-run-root-test, --watch-skip-tests
+- Allowed standalone flags: --debug, --dry-run, --force-cache, --format-hide-empty-pkg, --help, --ignore-non-json-output-lines, --junitfile-hide-empty-pkg, --no-color, --raw-command, --rerun-fails-only-root-cases, --watch, --watch-chdir, -h
+- Allowed valued flags: --format, --format-hivis, --format-icons, --hide-summary, --junitfile, --junitfile-project-name, --junitfile-testcase-classname, --junitfile-testsuite-name, --max-fails, --packages, --post-run-command, --rerun-fails, --rerun-fails-max-failures, --rerun-fails-report, --rerun-fails-run-root-test, --watch-skip-tests
 - Bare invocation allowed
 
 **Examples:**
@@ -9690,8 +9690,8 @@ Aliases: `gmd5sum`
 ### `mkcert`
 <p class="cmd-url"><a href="https://github.com/FiloSottile/mkcert">https://github.com/FiloSottile/mkcert</a></p>
 
-- Allowed standalone flags: --CAROOT, --cert-file, --csr, --ecdsa, --help, --install, --key-file, --p12-file, --pkcs12, --uninstall, --version, -CAROOT, -cert-file, -csr, -ecdsa, -help, -install, -key-file, -p12-file, -pkcs12, -uninstall, -version
-- Allowed valued flags: --cert-file, --client, --csr, --key-file, --p12-file, -cert-file, -client, -csr, -key-file, -p12-file
+- Allowed standalone flags: -client, --CAROOT, --cert-file, --csr, --ecdsa, --help, --install, --key-file, --p12-file, --pkcs12, --uninstall, --version, -CAROOT, -cert-file, -csr, -ecdsa, -help, -install, -key-file, -p12-file, -pkcs12, -uninstall, -version
+- Allowed valued flags: --cert-file, --client, --csr, --key-file, --p12-file, -cert-file, -csr, -key-file, -p12-file
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
@@ -10347,8 +10347,8 @@ Aliases: `neonctl`
 ### `ngettext`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/ngettext-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/ngettext-Invocation.html</a></p>
 
-- Allowed standalone flags: --help, --version, -E, -h, -V
-- Allowed valued flags: --domain, --env, -d, -e
+- Allowed standalone flags: -e, --help, --version, -E, -h, -V
+- Allowed valued flags: --domain, --env, -d
 
 ### `nginx`
 <p class="cmd-url"><a href="https://nginx.org/en/docs/switches.html">https://nginx.org/en/docs/switches.html</a></p>
@@ -10991,10 +10991,10 @@ Aliases: `god`
 - **group list-users**: Flags: --help, -h
 - **help**: Positional args accepted
 - **item get**
-- **item list**: Flags: --help, --include-archive, -h. Valued: --account, --categories, --favorite, --format, --include-archive, --long, --tags, --vault
+- **item list**: Flags: --favorite, --long, --help, --include-archive, -h. Valued: --account, --categories, --format, --include-archive, --tags, --vault
 - **item template**: Flags: --help, -h. Valued: --account, --format
 - **read**: Positional args accepted
-- **user get**: Flags: --help, --me, -h. Valued: --account, --format, --fingerprint, --public-key
+- **user get**: Flags: --fingerprint, --public-key, --help, --me, -h. Valued: --account, --format
 - **user list**: Flags: --help, -h. Valued: --account, --format, --group, --vault
 - **vault get**: Flags: --help, -h. Valued: --account, --format
 - **vault list**: Flags: --help, -h. Valued: --account, --format, --group, --user
@@ -11587,8 +11587,8 @@ Aliases: `xelatex`, `lualatex`, `latex`
 ### `pdftohtml`
 <p class="cmd-url"><a href="https://manpages.ubuntu.com/manpages/jammy/en/man1/pdftohtml.1.html">https://manpages.ubuntu.com/manpages/jammy/en/man1/pdftohtml.1.html</a></p>
 
-- Allowed standalone flags: -c, -fontfullname, -help, -hidden, -i, -noframes, -nomerge, -q, -s, -stdout, -v, -xml, --help, -?
-- Allowed valued flags: -enc, -f, -fmt, -l, -opw, -p, -r, -upw, -zoom
+- Allowed standalone flags: -p, -c, -fontfullname, -help, -hidden, -i, -noframes, -nomerge, -q, -s, -stdout, -v, -xml, --help, -?
+- Allowed valued flags: -enc, -f, -fmt, -l, -opw, -r, -upw, -zoom
 - Hyphen-prefixed positional arguments accepted
 
 ### `pdftoppm`
@@ -11972,11 +11972,11 @@ Aliases: `pip3`
 
 - **completions**: Flags: --help, -h
 - **ensurepath**: Flags: --force, --global, --help, -f, -h
-- **environment**: Flags: --help, -h. Valued: --value, -v
+- **environment**: Flags: -v, --help, -h. Valued: --value
 - **inject**: Flags: --force, --global, --help, --include-apps, --include-deps, --quiet, --verbose, -f, -h, -q, -v. Valued: --index-url, --pip-args
-- **install**: Flags: --editable, --force, --global, --help, --include-deps, --preinstall, --quiet, --system-site-packages, --verbose, -e, -f, -h, -q, -v. Valued: --fetch-missing-python, --index-url, --pip-args, --python, --suffix
+- **install**: Flags: --fetch-missing-python, --editable, --force, --global, --help, --include-deps, --preinstall, --quiet, --system-site-packages, --verbose, -e, -f, -h, -q, -v. Valued: --index-url, --pip-args, --python, --suffix
 - **install-all**: Flags: --force, --global, --help, --quiet, --verbose, -f, -h, -q, -v
-- **list**: Flags: --help, --include-injected, --json, --short, --skip-maintenance, -h. Valued: --global
+- **list**: Flags: --global, --help, --include-injected, --json, --short, --skip-maintenance, -h
 - **reinstall**: Flags: --global, --help, -h. Valued: --python
 - **reinstall-all**: Flags: --global, --help, -h. Valued: --python, --skip
 - **uninject**: Flags: --global, --help, --leave-deps, -h
@@ -13067,7 +13067,7 @@ Aliases: `python`
 - **service list**: Flags: --help, --json, -h. Valued: --environment, -e
 - **ssh**
 - **status**: Flags: --help, --json, -h
-- **unlink**: Flags: --help, --json, --yes, -h, -y. Valued: --service, -s
+- **unlink**: Flags: -s, --service, --help, --json, --yes, -h, -y
 - **up**
 - **upgrade**
 - **variable delete**
@@ -13256,8 +13256,8 @@ Aliases: `python`
 ### `rdoc`
 <p class="cmd-url"><a href="https://docs.ruby-lang.org/en/master/RDoc/RDoc.html">https://docs.ruby-lang.org/en/master/RDoc/RDoc.html</a></p>
 
-- Allowed standalone flags: --all, --coverage-report, --dcov, --debug, --dry-run, --exclude, --extend, --force-output, --force-update, --help, --hyperlink-all, --ignore-invalid, --line-numbers, --no-debug, --no-dcov, --no-force-update, --no-line-numbers, --no-pipe, --pipe, --quiet, --root, --show-hash, --verbose, --version, -C, -D, -N, -O, -P, -Q, -U, -V, -X, -d, -f, -h, -q, -x
-- Allowed valued flags: --charset, --copy-files, --dcov-class-method-sig, --dcov-method-signature, --dcov-source, --encoding, --extension, --format, --include, --locale, --locale-data-dir, --main, --markup, --op, --page-dir, --ri, --ri-site, --ri-system, --server, --style, --tab-width, --template, --template-stylesheets, --title, --visibility, --write-options, -c, -e, -i, -m, -o, -p, -r, -t, -w
+- Allowed standalone flags: --ri, --ri-site, --write-options, -p, -r, --all, --coverage-report, --dcov, --debug, --dry-run, --exclude, --extend, --force-output, --force-update, --help, --hyperlink-all, --ignore-invalid, --line-numbers, --no-debug, --no-dcov, --no-force-update, --no-line-numbers, --no-pipe, --pipe, --quiet, --root, --show-hash, --verbose, --version, -C, -D, -N, -O, -P, -Q, -U, -V, -X, -d, -f, -h, -q, -x
+- Allowed valued flags: --charset, --copy-files, --dcov-class-method-sig, --dcov-method-signature, --dcov-source, --encoding, --extension, --format, --include, --locale, --locale-data-dir, --main, --markup, --op, --page-dir, --ri-system, --server, --style, --tab-width, --template, --template-stylesheets, --title, --visibility, -c, -e, -i, -m, -o, -t, -w
 - Bare invocation allowed
 
 ### `re2c`
@@ -13580,8 +13580,8 @@ Aliases: `grmdir`
 ### `rubocop`
 <p class="cmd-url"><a href="https://docs.rubocop.org/rubocop/usage/basic_usage.html">https://docs.rubocop.org/rubocop/usage/basic_usage.html</a></p>
 
-- Allowed standalone flags: --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -V, -a, -d, -h, -l, -x
-- Allowed valued flags: --cache-root, --config, --disable-pending-cops, --enable-pending-cops, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -P, -c, -f, -o, -r
+- Allowed standalone flags: --disable-pending-cops, --enable-pending-cops, --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -V, -a, -d, -h, -l, -x
+- Allowed valued flags: --cache-root, --config, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -P, -c, -f, -o, -r
 - Bare invocation allowed
 
 **Examples:**
@@ -15056,7 +15056,7 @@ Aliases: `gsort`
 - **module**: Flags: --help, --list, -h, -l. Positional args accepted
 - **preset**: Flags: --help, --list, -h, -l. Valued: --output, -o. Positional args accepted
 - **print-config**: Flags: --default, --help, -d, -h. Valued: --name
-- **prompt**: Flags: --help, -h. Valued: --cmd-duration, --continuation, --jobs, --keymap, --logical-path, --path, --pipestatus, --profile, --right, --status, --target, --terminal-width
+- **prompt**: Flags: --continuation, --right, --help, -h. Valued: --cmd-duration, --jobs, --keymap, --logical-path, --path, --pipestatus, --profile, --status, --target, --terminal-width
 - **session**: Flags: --help, -h
 - **timings**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
@@ -17863,7 +17863,7 @@ Aliases: `zdiff`
 - **list-aliases**: Flags: --help, -h
 - **list-sessions**: Flags: --help, --no-formatting, --reverse, --short, -h, -n, -r, -s
 - **ls**: Flags: --help, --no-formatting, --reverse, --short, -h, -n, -r, -s
-- **setup**: Flags: --check, --clean, --help, -h. Valued: --dump-config, --dump-layout, --dump-plugins, --dump-swap-layout, --generate-auto-start, --generate-completion
+- **setup**: Flags: --dump-config, --check, --clean, --help, -h. Valued: --dump-layout, --dump-plugins, --dump-swap-layout, --generate-auto-start, --generate-completion
 - **subscribe**: Flags: --ansi, --help, -h. Valued: --format, --pane-id, --scrollback, -f, -p, -s
 - **w**: Flags: --help, -h
 - **watch**: Flags: --help, -h

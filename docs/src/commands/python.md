@@ -319,11 +319,11 @@ Aliases: `pip3`
 
 - **completions**: Flags: --help, -h
 - **ensurepath**: Flags: --force, --global, --help, -f, -h
-- **environment**: Flags: --help, -h. Valued: --value, -v
+- **environment**: Flags: -v, --help, -h. Valued: --value
 - **inject**: Flags: --force, --global, --help, --include-apps, --include-deps, --quiet, --verbose, -f, -h, -q, -v. Valued: --index-url, --pip-args
-- **install**: Flags: --editable, --force, --global, --help, --include-deps, --preinstall, --quiet, --system-site-packages, --verbose, -e, -f, -h, -q, -v. Valued: --fetch-missing-python, --index-url, --pip-args, --python, --suffix
+- **install**: Flags: --fetch-missing-python, --editable, --force, --global, --help, --include-deps, --preinstall, --quiet, --system-site-packages, --verbose, -e, -f, -h, -q, -v. Valued: --index-url, --pip-args, --python, --suffix
 - **install-all**: Flags: --force, --global, --help, --quiet, --verbose, -f, -h, -q, -v
-- **list**: Flags: --help, --include-injected, --json, --short, --skip-maintenance, -h. Valued: --global
+- **list**: Flags: --global, --help, --include-injected, --json, --short, --skip-maintenance, -h
 - **reinstall**: Flags: --global, --help, -h. Valued: --python
 - **reinstall-all**: Flags: --global, --help, -h. Valued: --python, --skip
 - **uninject**: Flags: --global, --help, --leave-deps, -h

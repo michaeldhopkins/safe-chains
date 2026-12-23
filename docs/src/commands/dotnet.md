@@ -33,18 +33,18 @@
 - **format**: Flags: --exclude-generated, --folder, --help, --include-generated, --no-restore, --verify-no-changes, -h. Valued: --binarylog, --diagnostics, --exclude, --exclude-diagnostics, --include, --report, --severity, --verbosity, -v
 - **help**: Positional args accepted
 - **list**: Flags: --deprecated, --help, --highest-minor, --highest-patch, --include-prerelease, --include-transitive, --outdated, --vulnerable, -h. Valued: --config, --format, --framework, --source, --verbosity, -v
-- **new**: Flags: --diagnostics, --dry-run, --force, --help, --list, --update-apply, --update-check, -d, -h, -l. Valued: --author, --columns, --columns-all, --language, --name, --no-update-check, --output, --project, --type, --verbosity, -lang, -n, -o
+- **new**: Flags: --no-update-check, --diagnostics, --dry-run, --force, --help, --list, --update-apply, --update-check, -d, -h, -l. Valued: --author, --columns, --columns-all, --language, --name, --output, --project, --type, --verbosity, -lang, -n, -o
 - **nuget list**: Flags: --help, -h
 - **nuget verify**: Flags: --help, -h, --all. Valued: --certificate-fingerprint, --configfile, --verbosity, -v. Positional args accepted
 - **nuget**: Flags: --help, -h
-- **pack**: Flags: --force, --help, --include-source, --include-symbols, --no-build, --no-dependencies, --no-restore, --nologo, --serviceable, --tl, -h. Valued: --artifacts-path, --configuration, --output, --runtime, --source, --verbosity, --version-suffix, -c, -o, -r, -s, -v
+- **pack**: Flags: -s, --force, --help, --include-source, --include-symbols, --no-build, --no-dependencies, --no-restore, --nologo, --serviceable, --tl, -h. Valued: --artifacts-path, --configuration, --output, --runtime, --source, --verbosity, --version-suffix, -c, -o, -r, -v
 - **publish**: Flags: --disable-build-servers, --force, --help, --no-build, --no-dependencies, --no-restore, --nologo, --self-contained, --tl, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configuration, --framework, --manifest, --os, --output, --runtime, --source, --verbosity, --version-suffix, -a, -c, -f, -o, -r, -s, -v
-- **restore**: Flags: --disable-build-servers, --disable-parallel, --force, --force-evaluate, --help, --ignore-failed-sources, --interactive, --no-cache, --no-dependencies, --no-http-cache, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configfile, --lock-file-path, --locked-mode, --os, --packages, --runtime, --source, --verbosity, -a, -r, -s, -v
+- **restore**: Flags: --locked-mode, --disable-build-servers, --disable-parallel, --force, --force-evaluate, --help, --ignore-failed-sources, --interactive, --no-cache, --no-dependencies, --no-http-cache, --use-current-runtime, -h. Valued: --arch, --artifacts-path, --configfile, --lock-file-path, --os, --packages, --runtime, --source, --verbosity, -a, -r, -s, -v
 - **sln add**: Flags: --help, --in-root, -h. Valued: --solution-folder, -s
 - **sln list**: Flags: --help, --solution-folders, -h
 - **sln remove**: Flags: --help, -h
 - **sln**: Flags: --help, -h
-- **test**: Flags: --blame, --blame-crash, --blame-hang, --force, --help, --list-tests, --no-build, --no-dependencies, --no-restore, --nologo, -h. Valued: --arch, --artifacts-path, --blame-crash-collect-always, --blame-crash-dump-type, --blame-hang-dump-type, --blame-hang-timeout, --collect, --configuration, --diag, --filter, --framework, --logger, --os, --output, --results-directory, --runtime, --settings, --test-adapter-path, --verbosity, -a, -c, -d, -f, -l, -o, -r, -s, -v
+- **test**: Flags: --blame-crash-collect-always, --blame, --blame-crash, --blame-hang, --force, --help, --list-tests, --no-build, --no-dependencies, --no-restore, --nologo, -h. Valued: --arch, --artifacts-path, --blame-crash-dump-type, --blame-hang-dump-type, --blame-hang-timeout, --collect, --configuration, --diag, --filter, --framework, --logger, --os, --output, --results-directory, --runtime, --settings, --test-adapter-path, --verbosity, -a, -c, -d, -f, -l, -o, -r, -s, -v
 - **tool list**: Flags: --global, --help, --local, -g, -h. Valued: --tool-path
 - **tool**: Flags: --help, -h
 - **workload list**: Flags: --help, -h. Valued: --verbosity, -v
