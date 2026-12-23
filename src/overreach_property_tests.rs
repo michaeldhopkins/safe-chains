@@ -224,7 +224,7 @@ proptest! {
         root in proptest::sample::select(host_scratch_roots()),
         dir in "[a-z]{1,8}",
         file in "[a-z]{1,8}\\.(out|log|txt)",
-        redir in proptest::sample::select(vec![">", ">>", "2>", "1>", "&>", "&>>", ">|", "<", "<>", "<<<"]),
+        redir in proptest::sample::select(vec![">", ">>", "2>", "1>", "&>", "&>>", ">|"]),
         cmd in proptest::sample::select(vec![
             "notacommand",
             "~/scripts/task/run.sh --label x",
@@ -242,6 +242,25 @@ proptest! {
         let line = format!("{cmd} {redir} {target} 2>&1");
         let reach = workspace_overreach(&line);
         prop_assert_eq!(reach, None, "redirect target reported as reach in `{}`", line);
+    }
+
+    #[test]
+    fn code_read_from_an_input_redirect_is_reported_as_foreign_temp(
+        root in proptest::sample::select(host_scratch_roots()),
+        dir in "[a-z]{1,8}",
+        file in "[a-z]{1,8}\\.(sh|py)",
+        redir in proptest::sample::select(vec!["<", "0<", "<>", "<<<"]),
+        cmd in proptest::sample::select(vec!["bash", "sh", "python3", "env bash", "timeout 5 bash"]),
+        tail in proptest::sample::select(vec!["", " 2>&1", " > /tmp/out/x.log", " ||| ("]),
+    ) {
+        let _g = crate::pathctx::enter(PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
+        let path = format!("{root}/{dir}/{file}");
+        let line = format!("{cmd} {redir} {path}{tail}");
+        prop_assert_eq!(workspace_overreach(&line), Some((path, ReachReason::ForeignTemp)), "{}", line);
     }
 
     #[test]

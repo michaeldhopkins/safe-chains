@@ -4,7 +4,7 @@ use crate::{cst, pathctx};
 pub(crate) enum OperandKind {
     Command,
     Argument,
-    Redirect,
+    OutputRedirect,
 }
 
 /// A word a command runs with, as the shell will see it at that point in the line: `text` is the
@@ -45,20 +45,19 @@ pub(crate) fn operand_words(command: &str) -> Option<Vec<Operand>> {
 fn fallback_operands(command: &str, entry_cwd: Option<&str>) -> Option<Vec<Operand>> {
     let words = shell_words::split(command).ok()?;
     let mut out = Vec::with_capacity(words.len());
-    let mut after_redir = false;
+    let mut after_redir = None;
     let mut saw_command = false;
     for word in words {
-        if let Some(tail) = strip_redir_prefix(&word) {
+        if let Some((kind, tail)) = strip_redir_prefix(&word) {
             if tail.is_empty() {
-                after_redir = true;
+                after_redir = Some(kind);
             } else {
-                out.push(local_operand(entry_cwd, tail.to_string(), OperandKind::Redirect));
+                out.push(local_operand(entry_cwd, tail.to_string(), kind));
             }
             continue;
         }
-        if after_redir {
-            after_redir = false;
-            out.push(local_operand(entry_cwd, word, OperandKind::Redirect));
+        if let Some(kind) = after_redir.take() {
+            out.push(local_operand(entry_cwd, word, kind));
             continue;
         }
         if !saw_command && is_env_assignment(&word) {
@@ -76,11 +75,22 @@ fn fallback_operands(command: &str, entry_cwd: Option<&str>) -> Option<Vec<Opera
     Some(out)
 }
 
-fn strip_redir_prefix(word: &str) -> Option<&str> {
+fn strip_redir_prefix(word: &str) -> Option<(OperandKind, &str)> {
+    use OperandKind::{Argument, OutputRedirect};
     let rest = word.strip_prefix(|c: char| c.is_ascii_digit()).unwrap_or(word);
-    ["&>>", "&>", ">>", ">|", ">&", "<>", "<<<", ">", "<"]
-        .into_iter()
-        .find_map(|op| rest.strip_prefix(op))
+    [
+        ("&>>", OutputRedirect),
+        ("&>", OutputRedirect),
+        (">>", OutputRedirect),
+        (">|", OutputRedirect),
+        (">&", OutputRedirect),
+        ("<>", Argument),
+        ("<<<", Argument),
+        (">", OutputRedirect),
+        ("<", Argument),
+    ]
+    .into_iter()
+    .find_map(|(op, kind)| rest.strip_prefix(op).map(|tail| (kind, tail)))
 }
 
 fn is_env_assignment(word: &str) -> bool {
@@ -185,8 +195,9 @@ fn collect_redir_words(redirs: &[cst::Redir], entry_cwd: Option<&str>, out: &mut
     use cst::Redir;
     for redir in redirs {
         match redir {
-            Redir::Write { target, .. } | Redir::Read { target, .. } | Redir::ReadWrite { target, .. } | Redir::HereStr(target) => {
-                collect_word(target, entry_cwd, OperandKind::Redirect, out)
+            Redir::Write { target, .. } => collect_word(target, entry_cwd, OperandKind::OutputRedirect, out),
+            Redir::Read { target, .. } | Redir::ReadWrite { target, .. } | Redir::HereStr(target) => {
+                collect_word(target, entry_cwd, OperandKind::Argument, out)
             }
             // Only the body's SUBSTITUTIONS, never its literal text. Behind a bare delimiter a
             // `$(cat /etc/shadow)` in the body really runs, so it is a reach worth naming; the

@@ -106,7 +106,6 @@ fn all_redirect_forms_and_wrappers_avoid_false_execute_reaches() {
         "notacommand > /tmp/sub/x.out", "notacommand >> /tmp/sub/x.out", "notacommand 2> /tmp/sub/x.out", "notacommand &> /tmp/sub/x.out",
         "notacommand &>> /tmp/sub/x.out", "notacommand >| /tmp/sub/x.out", "notacommand >& /tmp/sub/x.out",
         "notacommand > \"/tmp/sub/x.out\"", "notacommand > '/tmp/sub/x.out'", "notacommand 2>/tmp/sub/x.out", "notacommand>/tmp/sub/x.out",
-        "notacommand < /tmp/sub/x.in", "notacommand <> /tmp/sub/x.rw", "notacommand <<< /tmp/sub/x.str",
         "notacommand <<'EOF'\nhello /tmp/sub/x.txt\nEOF", "notacommand <(echo hi) > /tmp/sub/x.out", "notacommand >(cat > /tmp/sub/x.out)",
         "env WRITE=1 notacommand > /tmp/sub/x.out", "timeout 10 notacommand > /tmp/sub/x.out",
     ] {
@@ -284,4 +283,16 @@ fn the_session_tag_counts_for_no_other_harness() {
     paths.push(format!("/tmp/claude-{uid}/s/{tag}/scratchpad/x.sh"));
     let admitted: Vec<String> = paths.into_iter().filter(|path| approves(&ask(path))).collect();
     assert!(admitted.is_empty(), "allowed for another harness: {admitted:#?}");
+}
+
+#[test]
+fn code_read_from_an_input_redirect_keeps_its_runs_code_from_reason() {
+    let (home_dir, proj_dir) = isolated_home_and_project();
+    for line in [
+        "bash < /tmp/sub/evil.sh", "sh 0< /tmp/sub/evil.sh", "bash <> /tmp/sub/evil.sh", "python3 < /tmp/sub/x.py",
+        "bash < /tmp/sub/evil.sh > /tmp/sub/x.out", "bash < /tmp/sub/evil.sh ||| (",
+    ] {
+        let explain = explain_in(home_dir.path(), &proj_dir, line);
+        assert!(explain.contains("it runs code from `/tmp/sub/"), "`{line}` lost its reason:\n{explain}");
+    }
 }
