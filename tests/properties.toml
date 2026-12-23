@@ -81,7 +81,7 @@ owed = [
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",
   "src/cst/proptests.rs::a_call_whose_body_is_unknown_never_runs_the_command_it_shadows",
-  "src/cst/proptests.rs::a_function_the_shell_runs_unnamed_is_judged_at_its_definition",
+  "src/cst/proptests.rs::a_function_the_shell_runs_unnamed_cannot_be_defined",
   "src/cst/proptests.rs::an_alias_definition_is_refused_and_a_listing_is_not",
   "src/cst/proptests.rs::a_hash_that_binds_a_name_to_a_path_is_refused_and_a_lookup_is_not",
 ]
@@ -109,6 +109,7 @@ owed = [
   "src/cst/proptests.rs::parse_never_panics",
   "src/cst/escape_tests.rs::a_line_continuation_inside_a_word_never_changes_the_verdict",
 ]
+"src/cst/zsh.rs" = ["a_pattern_split_or_distribute_flag_is_seen_among_any_others", "a_parenthesized_flag_passes_only_when_every_flag_reshapes"]
 "src/cst/sub_close.rs" = [
   "src/cst/parse.rs::a_random_unclosed_nest_parses_in_linear_work",
   "src/cst/proptests.rs::roundtrip",

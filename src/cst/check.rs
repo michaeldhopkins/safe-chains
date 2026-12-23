@@ -2,7 +2,7 @@ pub(crate) use super::classify_budget::ClassifyGuard;
 pub(crate) use super::classify_budget::charge_classify_work;
 use super::cwd_flow::{Cwd, CwdFlow, statement_flow};
 pub(crate) use super::functions::calls_defined_function;
-use super::functions::{FuncScope, define_function};
+use super::functions::{FuncScope, bind_definition};
 pub(super) use super::functions::{forget_poisoned_functions, lookup_function, poison_function};
 pub(super) use super::scope_budget::scope_budget_spent;
 use super::scope_budget::{ScopeWalk, UNCERTAIN_VALUE, rebind_uncertain};
@@ -57,7 +57,6 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
     let mut out = Vec::with_capacity(script.0.len());
     for (at, stmt) in script.0.iter().enumerate() {
-        let conditional = matches!(previous, Some(ListOp::And | ListOp::Or));
         let starts = flow.start(previous, &ran_in);
         let results = starts.iter().map(|cwd| {
             let _cwd = crate::pathctx::enter_cwd(cwd.clone());
@@ -66,7 +65,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         out.extend(results.reduce(&merge));
         let effects = if scope_budget_spent() { ShellEffects { cwd: true, ..Default::default() } } else { shell_effects(&stmt.pipeline) };
         flow = flow.then(previous, statement_flow(stmt, &effects, &starts));
-        previous = stmt.op;
+        let before = std::mem::replace(&mut previous, stmt.op);
         let _cwd = crate::pathctx::enter_cwd(starts.first().cloned().flatten());
         ran_in = starts;
         for (name, value) in statement_assignments(&stmt.pipeline) {
@@ -79,23 +78,9 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         for name in effects.funcs {
             poison_function(name);
         }
-        if let [Cmd::FunctionDef { name, body }] = stmt.pipeline.commands.as_slice() {
-            // A call is judged as the body only when the definition certainly ran in this shell.
-            // Otherwise the name may still be a program, so the call is refused.
-            if conditional || runs_in_background(&script.0[at..]) {
-                poison_function(name.clone());
-            } else {
-                _funcs.push(define_function(name.clone(), body.clone()));
-            }
-        }
+        bind_definition(before, &script.0[at..], &mut _funcs);
     }
     out
-}
-
-/// Whether the `&&`/`||` list `rest` starts in ends with `&`, which runs all of it in a subshell.
-fn runs_in_background(rest: &[Stmt]) -> bool {
-    let end = rest.iter().map(|stmt| stmt.op).find(|op| !matches!(op, Some(ListOp::And | ListOp::Or)));
-    end == Some(Some(ListOp::Amp))
 }
 
 /// How deep to chase function bodies. Bounded so a recursive definition cannot spin; hitting the

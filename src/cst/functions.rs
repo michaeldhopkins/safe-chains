@@ -1,7 +1,7 @@
 //! The functions a line defines, so a later call resolves to its body, and the bounds on resolving one.
 
 use super::classify_budget::charge_classify_work;
-use super::{Script, SimpleCmd};
+use super::{Cmd, ListOp, Script, SimpleCmd, Stmt};
 use crate::verdict::Verdict;
 
 thread_local! {
@@ -38,6 +38,24 @@ pub(super) fn define_function(name: String, body: Script) -> FuncScope {
     DEFINED.with(|d| d.borrow_mut().push(name.clone()));
     FUNCTIONS.with(|f| f.borrow_mut().push((name, body)));
     FuncScope
+}
+
+/// Binds the function `rest` starts by defining, if it does, for the statements after it.
+///
+/// A call is judged as the body only when the definition certainly ran in this shell. Behind `&&`
+/// or `||`, or in a list `&` sends to a subshell, the name may still be a program, so calls to it
+/// are refused.
+pub(super) fn bind_definition(previous: Option<ListOp>, rest: &[Stmt], scopes: &mut Vec<FuncScope>) {
+    let Some([Cmd::FunctionDef { name, body }]) = rest.first().map(|stmt| stmt.pipeline.commands.as_slice()) else {
+        return;
+    };
+    let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
+    let list_end = rest.iter().map(|stmt| stmt.op).find(|op| !conditional(op));
+    if conditional(&previous) || list_end == Some(Some(ListOp::Amp)) {
+        poison_function(name.clone());
+    } else {
+        scopes.push(define_function(name.clone(), body.clone()));
+    }
 }
 
 /// Whether `name` may have been redefined with a body we cannot attribute.

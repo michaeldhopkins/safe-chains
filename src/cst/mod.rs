@@ -41,6 +41,7 @@ mod search_quote;
 mod shadow;
 pub(crate) mod stdin_fed;
 mod sub_close;
+mod zsh;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Script(pub Vec<Stmt>);

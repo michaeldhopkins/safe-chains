@@ -735,7 +735,7 @@ mod resolution {
         }
 
         #[test]
-        fn a_function_the_shell_runs_unnamed_is_judged_at_its_definition(
+        fn a_function_the_shell_runs_unnamed_cannot_be_defined(
             name in proptest::sample::select(&[
                 "TRAPEXIT", "TRAPZERR", "TRAPDEBUG", "TRAPINT", "command_not_found_handler", "command_not_found_handle",
                 "chpwd", "precmd", "preexec", "periodic", "zshexit", "zshaddhistory", "zsh_directory_name",
@@ -744,10 +744,9 @@ mod resolution {
         ) {
             let _w = workspace();
             let head = if keyword { format!("function {name}") } else { format!("{name}()") };
-            let line = format!("{head} {{ rm -rf /; }}");
-            proptest::prop_assert!(!allowed(&line), "{line}");
+            // It runs later, with other values and in another folder, so even a quiet body is refused.
             let quiet = format!("{head} {{ echo bye; }}");
-            proptest::prop_assert!(allowed(&quiet), "{quiet}");
+            proptest::prop_assert!(!allowed(&quiet), "{quiet}");
         }
 
         #[test]
