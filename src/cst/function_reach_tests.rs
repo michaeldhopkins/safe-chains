@@ -237,3 +237,30 @@ fn an_unbraced_parameter_takes_one_digit() {
     ]);
     approved(&["f(){ cat \"$1\"; }; f a.txt", "f(){ cat \"${10}\"; }; f 1 2 3 4 5 6 7 8 9 a.txt"]);
 }
+
+#[test]
+fn an_argument_is_one_known_word_only_when_listed_as_one() {
+    refused(&[
+        "f(){ cat \"$2\"; }; f {\"a\",~/.ssh/id_rsa}",
+        "f(){ rm -r \"$2\"; }; f {\"a\",~/Documents}",
+        "f(){ touch \"$2\"; }; f {\"a\",/etc/x}",
+        "f(){ cat \"$@\"; }; f {\"a\",/etc/shadow}",
+        "f(){ cat \"$*\"; }; IFS=/; f {\"\",etc,shadow}",
+        "f(){ cat \"$2\"; }; f {'a',~/.ssh/id_rsa}",
+        "f(){ cat \"$2\"; }; f {a\\ b,~/.ssh/id_rsa}",
+        "f(){ cat \"$2\"; }; f {a,/etc/\"shadow\"}",
+        "f(){ cat \"$2\"; }; q=a; f {\"$q\",~/.ssh/id_rsa}",
+        "g(){ cat \"$2\"; }; f(){ g $x; }; x=./ax/etc/shadow; IFS=x f",
+        "g(){ cat \"$1\"; }; f(){ g ~/shadow; }; HOME=/etc f",
+    ]);
+    approved(&[
+        "show() { ls \"$1\"; }; show src",
+        "show() { cat \"$1\"; }; show README.md",
+        "show() { grep -n \"$1\" src/main.rs; }; show foo",
+        "show() { echo $1; }; show a",
+        "show() { cat \"$1\"; }; f=README.md; show \"$f\"",
+        "show() { cat \"$1\"; }; f=README.md; show $f",
+        "show() { cat \"$1\"; }; d=src; show \"$d/main.rs\"",
+        "show() { cat \"$1\"; }; show 'a b'",
+    ]);
+}

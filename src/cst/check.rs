@@ -775,7 +775,8 @@ mod tests {
         let _def = crate::cst::functions::define_function("fn_split_probe".into(), body);
         let call = |cmd: &str| script_verdict(&parse(cmd).expect("call parses")).is_allowed();
         assert!(call("fn_split_probe a ./ok"));
-        assert!(call("fn_split_probe \"$X\" ./ok"), "quoted, it stays one word");
+        assert!(call("X=b; fn_split_probe \"$X\" ./ok"), "quoted and given by the line, it is one known word");
+        assert!(!call("fn_split_probe \"$X\" ./ok"), "a value the line did not give is not known");
         assert!(call("IFS=,; fn_split_probe a ./ok"));
         assert!(call("fn_split_probe 'a b' ./ok"), "single-quoted, a space is not a split");
         let moved = [

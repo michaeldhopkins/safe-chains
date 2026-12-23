@@ -199,27 +199,21 @@ pub(super) fn call_verdict(cmd: &SimpleCmd, name: &str) -> Option<Verdict> {
         return Some(Verdict::Denied);
     };
     let values = argument_values(cmd);
-    let _args: Vec<crate::pathctx::VarGuard> = values
-        .iter()
-        .enumerate()
-        .map(|(i, value)| crate::pathctx::enter_var((i + 1).to_string(), value.clone()))
-        .collect();
+    // A prefix such as `IFS=x f` or `HOME=x f` holds inside the body, with a value not followed.
+    let prefixed = cmd.env.iter().map(|(name, _)| (name.trim_end_matches('+').to_string(), super::scope_budget::UNCERTAIN_VALUE.to_string()));
+    let positions = values.iter().enumerate().map(|(i, value)| ((i + 1).to_string(), value.clone()));
+    let _bound: Vec<crate::pathctx::VarGuard> =
+        prefixed.chain(positions).map(|(name, value)| crate::pathctx::enter_var(name, value)).collect();
     let written = written_out(&values, &body);
     Some(super::netargs::with_args(cmd, || super::check::script_verdict(written.as_ref().unwrap_or(&body))))
 }
 
-/// Each argument `cmd` passes. A word that may split or match files moves every later argument to a
+/// Each argument `cmd` passes. One not known to be one word moves every later argument to a
 /// position not known.
 fn argument_values(cmd: &SimpleCmd) -> Vec<String> {
-    let mut shifted = false;
-    cmd.words
-        .iter()
-        .skip(1)
-        .map(|w| {
-            shifted |= may_split(w);
-            if shifted { super::scope_budget::UNCERTAIN_VALUE.to_string() } else { super::check::certain_value(w) }
-        })
-        .collect()
+    let mut known = cmd.words.iter().skip(1).map_while(super::known_word::one_known_word).collect::<Vec<_>>();
+    known.resize(cmd.words.len() - 1, super::scope_budget::UNCERTAIN_VALUE.to_string());
+    known
 }
 
 fn written_out(values: &[String], body: &Script) -> Option<Script> {
@@ -337,34 +331,6 @@ fn rebinds_a_name(cmd: &SimpleCmd, name: &str) -> bool {
         "hash" => binds() || values().any(|v| v.starts_with('-') && !v.starts_with("--") && v.contains('p')),
         _ => false,
     }
-}
-
-/// Whether `word` may become other than one argument: a brace list, a glob (zsh's extended
-/// operators included), or anything unquoted that expands, which splits in bash and vanishes when
-/// empty in zsh. `"$@"` and `"${a[@]}"` give a word per element even when quoted. A variable
-/// whose value is known, not empty, and holds nothing the default `IFS` or a glob acts on stays
-/// one word.
-fn may_split(word: &super::Word) -> bool {
-    use super::WordPart;
-    use crate::pathctx::item_shape::{Binding, binding};
-    let substitutes =
-        |part: &WordPart| matches!(part, WordPart::CmdSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) | WordPart::ProcSub(_));
-    let one_known_word = || {
-        let value = super::check::certain_value(word);
-        !word.0.iter().any(substitutes)
-            && value != super::scope_budget::UNCERTAIN_VALUE
-            && !value.is_empty()
-            && !value.contains([' ', '\t', '\n', '*', '?', '[', '^', '#', '<', '~', '@'])
-            && matches!(binding("IFS"), Binding::Unbound)
-    };
-    word.expand().len() != 1
-        || (!one_known_word()
-            && word.0.iter().any(|part| match part {
-                WordPart::Lit(s) => s.contains(['$', '*', '?', '[', '^', '#', '<']),
-                WordPart::DQuote(inner) => inner.eval().contains('@'),
-                part if substitutes(part) => true,
-                _ => false,
-            }))
 }
 
 /// Whether any definition in this evaluation bound `name`, in scope now or not.

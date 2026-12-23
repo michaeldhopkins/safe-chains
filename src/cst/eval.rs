@@ -138,7 +138,7 @@ pub fn expand_word(word: &Word) -> Vec<String> {
 }
 
 /// Adjacent literals joined, so a group is seen whole however the parser split the text.
-fn merged_literals(word: &Word) -> Vec<WordPart> {
+pub(super) fn merged_literals(word: &Word) -> Vec<WordPart> {
     let mut parts: Vec<WordPart> = Vec::with_capacity(word.0.len());
     for part in &word.0 {
         if let (WordPart::Lit(s), Some(WordPart::Lit(prev))) = (part, parts.last_mut()) {
