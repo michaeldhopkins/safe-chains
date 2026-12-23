@@ -11,7 +11,7 @@ standalone = [
     "--format-hide-empty-pkg",
     "--help", "--ignore-non-json-output-lines",
     "--junitfile-hide-empty-pkg",
-    "--no-color", "--rerun-fails-only-root-cases",
+    "--no-color", "--raw-command", "--rerun-fails-only-root-cases",
     "--watch", "--watch-chdir",
     "-h",
 ]
@@ -22,7 +22,7 @@ valued = [
     "--junitfile-project-name", "--junitfile-testcase-classname",
     "--junitfile-testsuite-name",
     "--max-fails", "--packages",
-    "--post-run-command", "--raw-command",
+    "--post-run-command",
     "--rerun-fails", "--rerun-fails-max-failures",
     "--rerun-fails-report",
     "--rerun-fails-run-root-test", "--watch-skip-tests",
@@ -39,8 +39,8 @@ examples_safe = [
     "gotestsum --rerun-fails --rerun-fails-report ./rerun.txt",
 ]
 
-# `--raw-command` REPLACES the test command with the given program and `--post-run-command` runs
-# one afterwards, so both values are programs rather than data.
+# `--raw-command` is a switch: it makes the positional words the program run in place of `go test`,
+# so the positionals judge it. `--post-run-command` names a program run afterwards.
 #
 # `--junitfile` and `--rerun-fails-report` each name the FILE the report is written to.
 # `--junitfile-hide-empty-pkg` only shapes what goes INTO that report — it is boolean upstream and
@@ -48,4 +48,4 @@ examples_safe = [
 # A package path is code `go test` runs. The remaining values are format names and counts.
 [command.path_gate]
 positional = "exec"
-flags = { "--packages" = "exec", "--post-run-command" = "exec", "--raw-command" = "exec", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-hivis" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--rerun-fails-run-root-test" = "ignore", "--watch-skip-tests" = "ignore" }
+flags = { "--packages" = "exec", "--post-run-command" = "exec", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-hivis" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--rerun-fails-run-root-test" = "ignore", "--watch-skip-tests" = "ignore" }
