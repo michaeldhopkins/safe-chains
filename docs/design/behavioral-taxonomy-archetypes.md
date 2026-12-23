@@ -40,8 +40,8 @@ levels as built.
 | **bulk-object-read** | observe | remote=fixed | outbound·**fetch** | none | scale=unbounded, **secret=reads**, disclosure→local-process | **yolo** | `aws s3api get-object`, `glacier get-job-output`, `ebs get-snapshot-block`, `omics get-read-set` |
 | **remote-mutate** | mutate/configure | remote=fixed | outbound·sends-host-data | ≤ effortful | — | network-admin | `oc apply`, `vault kv put`, `mc cp/mirror`, `railway up`, `koyeb deploy`, `svn commit` |
 | **remote-create** | create | remote=fixed | outbound·sends-host-data | ≤ effortful | cost=metered | network-admin | `railway init`, `amplify add`, `mc mb`, `koyeb service create` |
-| **remote-destroy** (recoverable) | destroy | remote=fixed | outbound | ≤ effortful | — | network-admin | `oc delete pod`, `railway down`, `koyeb delete`, `amplify remove` |
-| **remote-destroy** (irreversible) | destroy | remote=fixed | outbound | irreversible | scale=bounded | **yolo** | `mc rb --force`, `vault kv delete` (no versioning), `railway delete` |
+| **remote-destroy** (recoverable) | destroy | remote=fixed | outbound | ≤ effortful | — | network-admin | `oc delete pod`, `railway down`, `amplify remove` |
+| **remote-destroy** (irreversible) | destroy | remote=fixed | outbound | irreversible | scale=bounded | **yolo** | `mc rb --force`, `vault kv delete` (no versioning), `railway delete`, `koyeb apps delete` |
 | **remote-authorize** | authorize | remote=fixed | outbound | ≤ effortful | secret=writes/transmits | network-admin | `vault token create`, `vault login`, `spl-token approve/revoke`, PaaS `login` |
 | **remote-control** | control | remote=fixed | outbound | ≤ effortful | — | network-admin | `vault seal/unseal`, `railway restart`, `oc rollout` |
 | **vcs-sync** | communicate | remote=fixed | outbound·sends-host-data | ≤ effortful | — | network-admin | `fossil push/pull/sync`, `hg push/pull`, `git push`, `svn update` |

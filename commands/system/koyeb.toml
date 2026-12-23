@@ -100,10 +100,10 @@ standalone = ["--help", "-h"]
 valued = ["--organization", "--output", "-o"]
 [[command.sub.sub]]
 name = "delete"
-profile = "remote-destroy-recoverable"
-fact = "Deletes the named application and all its services and deployments from Koyeb."
-source = "https://www.koyeb.com/docs/reference/cli — `koyeb apps delete`"
-judgment = "Classified recoverable, not irreversible: the app definition can be recreated and redeployed from source. Any app-held DATA (a managed database's contents) would make a specific sub irreversible — that lives on the addons/database subs, not here."
+profile = "remote-destroy-irreversible"
+fact = "Deletes the named application and all its services and deployments from Koyeb. A database is a service inside an app, and Koyeb states that data from a deleted Database Service cannot be recovered."
+source = "https://www.koyeb.com/changelog (deleting an App deletes all its Services); https://www.koyeb.com/docs/databases (database deletion is permanent)"
+judgment = "Irreversible: the app definition can be redeployed from source, but the command also takes any database in the app with it."
 standalone = ["--help", "-h"]
 valued = ["--organization", "--output", "-o"]
 [[command.sub.sub]]

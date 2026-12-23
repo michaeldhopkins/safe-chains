@@ -328,10 +328,10 @@ standalone = ["--create-ticket", "--debug", "--experimental", "--help", "--linke
 valued = ["--dns-resolver", "--network-id", "--output", "--project-ref", "--workdir", "-o"]
 [[command.sub.sub]]
 name = "delete"
-profile = "remote-destroy-recoverable"
-fact = "Deletes a preview branch and its isolated environment."
-source = "https://supabase.com/docs/reference/cli/supabase-branches-delete"
-judgment = "Recoverable: a branch is recreatable from the parent project and migrations."
+profile = "remote-destroy-irreversible"
+fact = "Deletes a preview branch and its isolated environment; the branch's data is lost. The delete is immediate unless the API is called with force=false, which the CLI does not do."
+source = "https://supabase.com/docs/guides/deployment/branching/troubleshooting (data is lost when a branch is deleted); https://api.supabase.com/api/v1-json (v1-delete-a-branch)"
+judgment = "Irreversible: a new branch can be made from the parent project and migrations, but it does not bring back the deleted branch's data."
 standalone = ["--create-ticket", "--debug", "--experimental", "--help", "--linked", "--local", "--yes", "-h"]
 valued = ["--dns-resolver", "--network-id", "--output", "--project-ref", "--workdir", "-o"]
 [[command.sub.sub]]

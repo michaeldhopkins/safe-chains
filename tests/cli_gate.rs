@@ -146,6 +146,42 @@ fn upper_band_level_thresholds_gate_through_the_cli() {
     assert_eq!(run_lvl(&["git push origin main", "--level", "reader"]), 1, "reader still denies push");
 }
 
+/// A deletion whose data does not come back sits above `network-admin`, the level that allows the
+/// deletions that can be undone.
+#[test]
+fn a_hosting_deletion_that_loses_data_is_above_network_admin() {
+    let base = hooks::canonical_tempdir();
+    let home = base.path().join("home");
+    let work = home.join("projects/app");
+    std::fs::create_dir_all(&work).expect("mkdir work");
+    let run_lvl = |command: &str, level: &str| {
+        spawn_in(&home)
+            .current_dir(&work)
+            .args([command, "--level", level])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run safe-chains")
+            .code()
+            .unwrap_or(-1)
+    };
+    assert_eq!(run_lvl("railway down", "network-admin"), 0, "a deletion that can be undone passes");
+    let mut failed = Vec::new();
+    for command in [
+        "railway environment delete staging", "railway environment delete staging --yes", "koyeb apps delete web", "koyeb app delete web",
+        "koyeb a delete web", "supabase branches delete preview", "supabase branches delete preview --yes",
+    ] {
+        for (level, expected) in [("developer", 1), ("network-admin", 1), ("yolo", 0)] {
+            let got = run_lvl(command, level);
+            if got != expected {
+                failed.push(format!("`{command}` at {level}: exit {got}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
 /// `--suggest` asks for a TRUST DECISION — "add this to ~/.config/safe-chains.toml" — so its output
 /// must not be forgeable by the project it is run inside.
 ///

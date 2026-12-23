@@ -3164,7 +3164,7 @@ bare = true
         assert_eq!(p.capabilities.len(), 1);
         assert_eq!(
             &p.capabilities[0],
-            crate::engine::archetype::archetype("remote-destroy-recoverable").unwrap(),
+            crate::engine::archetype::archetype("remote-destroy-irreversible").unwrap(),
             "the sub resolves to its declared archetype's capability",
         );
         // a differently-tagged action gets a different archetype

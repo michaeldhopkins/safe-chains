@@ -115,10 +115,10 @@ standalone = ["--help", "--json", "--yes", "-h", "-y"]
 valued = ["--environment", "--project", "--service", "-e", "-p", "-s"]
 [[command.sub.sub]]
 name = "delete"
-profile = "remote-destroy-recoverable"
-fact = "Deletes an environment and the services/variables provisioned within it from the project via the API."
-source = "https://docs.railway.com/reference/cli-api — `railway environment delete`"
-judgment = "Recoverable at the config layer — an environment is redeployable from source and re-created by name; any persistent VOLUME data an environment holds is the separate, higher volume-delete concern."
+profile = "remote-destroy-irreversible"
+fact = "Deletes an environment and the services, variables and volume instances inside it, immediately; Railway states there is no grace period or restore path and that it cannot recover the data."
+source = "https://station.railway.com/questions/accidentally-deleted-environment-valibo-7bdc513d — Railway staff on `environment delete`"
+judgment = "Irreversible: the 48-hour restore Railway offers for a deleted project or volume does not cover an environment, so its volume data is gone at once."
 standalone = ["--help", "--json", "--yes", "-h", "-y"]
 valued = ["--environment", "--project", "--service", "-e", "-p", "-s"]
 [[command.sub.sub]]
