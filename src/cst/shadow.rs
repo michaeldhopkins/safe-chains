@@ -18,8 +18,7 @@ const HELPER_NAMES: &[&str] = &["log", "say", "size", "open", "view"];
 pub(crate) fn shadows_callable(cmd: &SimpleCmd, name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     let program = !HELPER_NAMES.contains(&name) && (crate::suggest::is_known(name) || crate::suggest::is_known(&lower));
-    if name.contains('/') || program || SHELL_BUILTINS.contains(&lower.as_str())
-    {
+    if name.contains('/') || program || SHELL_BUILTINS.contains(&lower.as_str()) {
         return true;
     }
     if crate::allowlist::matches_in_force(cmd) {

@@ -60,6 +60,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     for (at, stmt) in script.0.iter().enumerate() {
         let starts = flow.start(previous, &ran_in);
         let results = starts.iter().map(|cwd| {
+            super::functions::offer_deferral(&script.0[at..]);
             let _cwd = crate::pathctx::enter_cwd(cwd.clone());
             per_stmt(stmt)
         });
@@ -80,9 +81,6 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
             poison_function(name);
         }
         bind_definition(before, &script.0[at..], &mut _funcs, &mut chained);
-        if stmt.op != Some(ListOp::And) {
-            chained.drain(..).for_each(poison_function);
-        }
     }
     out
 }
@@ -152,12 +150,7 @@ fn scan_effects(cmd: &Cmd, depth: usize, seen: &mut Vec<String>, out: &mut Shell
                 out.cwd = true;
                 return;
             }
-            if !seen.contains(&name)
-                && let Some(body) = lookup_function(&name)
-            {
-                seen.push(name);
-                scan_script_effects(&body, depth, seen, out);
-            }
+            super::rebinding::scan_call(s, name, depth, seen, out);
         }
         Cmd::FunctionDef { name, .. } => out.cwd |= super::cd::shadows_cd_or_time(name),
         Cmd::Subshell { .. } | Cmd::DoubleBracket { .. } => {}
@@ -478,7 +471,7 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
         return Verdict::Denied;
     }
-    if !cmd.words.is_empty() && cmd.env.iter().any(|(name, value)| resets_a_value(name, &certain_value(value))) {
+    if super::rebinding::changes_a_value_in_front(cmd) {
         return Verdict::Denied;
     }
 
@@ -539,19 +532,6 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 
     let cmd_v = super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), leaf_verdict)));
     sub_v.combine(cmd_v).combine(redir_v)
-}
-
-/// Whether setting `name` to `value` in front of a command changes a value the line already gave
-/// it. A function body or script that reads the name sees the new one, while the line is judged
-/// with the old, so the caller refuses. `+=` always changes it.
-pub(crate) fn resets_a_value(name: &str, value: &str) -> bool {
-    use crate::pathctx::item_shape::{Binding, binding};
-    let appended = name.strip_suffix('+');
-    match binding(appended.unwrap_or(name)) {
-        Binding::Unbound => false,
-        Binding::Loop => true,
-        Binding::Value(old) => appended.is_some() || old != value,
-    }
 }
 
 fn leaf_verdict(tokens: &[Token]) -> Verdict {
@@ -799,7 +779,9 @@ mod tests {
 
     #[test]
     fn an_argument_that_may_split_moves_every_later_one_to_an_unknown_place() {
-        assert!(!check("f(){ cat \"$2\"; }; f a ./ok"), "unbound $2 in def body denies");
+        assert!(check("f(){ cat \"$2\"; }; f a ./ok"), "judged with the argument the call passes");
+        assert!(!check("f(){ cat \"$2\"; }; f a /etc/shadow"), "an unsafe argument denies");
+        assert!(!check("f(){ cat \"$2\"; }"), "with no call, the unknown $2 denies");
         let body = parse("cat \"$2\"").expect("body parses");
         let _def = crate::cst::functions::define_function("fn_split_probe".into(), body);
         let call = |cmd: &str| script_verdict(&parse(cmd).expect("call parses")).is_allowed();

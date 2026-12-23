@@ -785,7 +785,8 @@ mod resolution {
     fn call_resolves_body_and_binds_args() {
         let _w = workspace();
         assert!(allowed("greet(){ echo hi; }; greet"), "no-arg safe body");
-        assert!(!allowed("greet(){ cat \"$1\"; }; greet ./notes.txt"), "unbound $1 in def denies");
+        assert!(allowed("greet(){ cat \"$1\"; }; greet ./notes.txt"), "judged with the argument the call passes");
+        assert!(!allowed("greet(){ cat \"$1\"; }"), "with no call, the unknown $1 denies");
         assert!(!allowed("greet(){ cat \"$1\"; }; greet /etc/shadow"), "$1 = system read denies");
         assert!(!allowed("greet(){ rm -rf \"$1\"; }; greet /"), "$1 into rm -rf / denies");
         let _def =

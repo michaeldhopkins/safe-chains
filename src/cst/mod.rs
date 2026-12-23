@@ -17,6 +17,8 @@ mod echoed;
 pub(crate) mod escape;
 pub(crate) mod eval;
 mod explain;
+#[cfg(test)]
+mod function_reach_tests;
 mod functions;
 #[cfg(test)]
 mod funsub_tests;
@@ -37,9 +39,11 @@ pub(crate) mod opaque;
 mod opaque_tests;
 mod pager_set;
 mod parse;
+mod positional;
 mod printed;
 #[cfg(test)]
 mod proptests;
+pub(crate) mod rebinding;
 mod reserved;
 mod scope_budget;
 mod search_quote;

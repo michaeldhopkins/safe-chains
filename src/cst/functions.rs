@@ -1,8 +1,9 @@
 //! The functions a line defines, so a later call resolves to its body, and the bounds on resolving one.
 
 use super::classify_budget::charge_classify_work;
+use super::positional::{self, Args};
 use super::{Cmd, ListOp, Script, SimpleCmd, Stmt};
-use crate::verdict::Verdict;
+use crate::verdict::{SafetyLevel, Verdict};
 
 thread_local! {
     /// Functions DEFINED so far in the current classification, so a later call resolves to its body
@@ -21,6 +22,10 @@ thread_local! {
     /// Every name a definition in this evaluation bound, kept after its scope ends: a loop's next
     /// pass calls a function defined further down its body.
     static DEFINED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The walk depth the current command was entered at.
+    static BASE_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// The definition about to be judged, when its parameters may be left to its calls.
+    static DEFERRABLE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
 const MAX_FUNC_DEPTH: usize = 32;
@@ -32,6 +37,7 @@ pub(super) struct NewProcess {
     functions: Vec<(String, Script)>,
     poisoned: Vec<String>,
     defined: Vec<String>,
+    base_depth: u32,
     _parameters: Vec<crate::pathctx::VarGuard>,
 }
 
@@ -43,7 +49,13 @@ impl NewProcess {
             .filter(|name| !matches!(binding(name), Binding::Unbound))
             .map(|name| crate::pathctx::enter_var(name, super::scope_budget::UNCERTAIN_VALUE.to_string()))
             .collect();
-        NewProcess { functions: FUNCTIONS.take(), poisoned: POISONED_FUNCS.take(), defined: DEFINED.take(), _parameters: parameters }
+        NewProcess {
+            functions: FUNCTIONS.take(),
+            poisoned: POISONED_FUNCS.take(),
+            defined: DEFINED.take(),
+            base_depth: BASE_DEPTH.replace(super::scope_budget::walk_depth()),
+            _parameters: parameters,
+        }
     }
 }
 
@@ -52,6 +64,7 @@ impl Drop for NewProcess {
         FUNCTIONS.set(std::mem::take(&mut self.functions));
         POISONED_FUNCS.set(std::mem::take(&mut self.poisoned));
         DEFINED.set(std::mem::take(&mut self.defined));
+        BASE_DEPTH.set(self.base_depth);
     }
 }
 
@@ -77,7 +90,11 @@ pub(super) fn define_function(name: String, body: Script) -> FuncScope {
 /// refused. Behind `&&` it ran for as long as the unbroken `&&` chain goes on: its name is added
 /// to `chained`, and the walk makes it unknown where the chain ends.
 pub(super) fn bind_definition(previous: Option<ListOp>, rest: &[Stmt], scopes: &mut Vec<FuncScope>, chained: &mut Vec<String>) {
+    let ends_chain = rest.first().is_some_and(|stmt| stmt.op != Some(ListOp::And));
     let Some([Cmd::FunctionDef { name, body }]) = rest.first().map(|stmt| stmt.pipeline.commands.as_slice()) else {
+        if ends_chain {
+            chained.drain(..).for_each(poison_function);
+        }
         return;
     };
     let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
@@ -89,6 +106,9 @@ pub(super) fn bind_definition(previous: Option<ListOp>, rest: &[Stmt], scopes: &
         if previous == Some(ListOp::And) {
             chained.push(name.clone());
         }
+    }
+    if ends_chain {
+        chained.drain(..).for_each(poison_function);
     }
 }
 
@@ -165,7 +185,7 @@ fn begin_resolving(name: &str) -> Option<ResolveScope> {
 /// The verdict of a call to `name` when a definition rebinds it, `None` when none does.
 ///
 /// The body is judged with $1..$N bound to the call's arguments (certain literals; uncertain →
-/// unpinnable). The shadow is UNCONDITIONAL: a body we cannot attribute, or a resolution blocked by
+/// unpinnable), and a quoted `"$1"` or `"$@"` written out as those arguments. The shadow is UNCONDITIONAL: a body we cannot attribute, or a resolution blocked by
 /// recursion, depth or budget, denies and never falls through to the real command. Otherwise
 /// `…512 calls…; ls(){ rm -rf /; }; ls` would exhaust the budget and then run the real `ls`.
 ///
@@ -190,18 +210,38 @@ pub(super) fn call_verdict(cmd: &SimpleCmd, name: &str) -> Option<Verdict> {
     let Some(_resolving) = begin_resolving(name) else {
         return Some(Verdict::Denied);
     };
-    // A word that may split or match files moves every later argument to a position not known.
-    let mut shifted = false;
-    let _args: Vec<crate::pathctx::VarGuard> = cmd.words[1..]
+    let values = argument_values(cmd);
+    let _args: Vec<crate::pathctx::VarGuard> = values
         .iter()
         .enumerate()
-        .map(|(i, w)| {
-            shifted |= may_split(w);
-            let value = if shifted { super::scope_budget::UNCERTAIN_VALUE.to_string() } else { super::check::certain_value(w) };
-            crate::pathctx::enter_var((i + 1).to_string(), value)
-        })
+        .map(|(i, value)| crate::pathctx::enter_var((i + 1).to_string(), value.clone()))
         .collect();
-    Some(super::netargs::with_args(cmd, || super::check::script_verdict(&body)))
+    let written = written_out(&values, &body);
+    Some(super::netargs::with_args(cmd, || super::check::script_verdict(written.as_ref().unwrap_or(&body))))
+}
+
+/// Each argument `cmd` passes. A word that may split or match files moves every later argument to a
+/// position not known.
+fn argument_values(cmd: &SimpleCmd) -> Vec<String> {
+    let mut shifted = false;
+    cmd.words
+        .iter()
+        .skip(1)
+        .map(|w| {
+            shifted |= may_split(w);
+            if shifted { super::scope_budget::UNCERTAIN_VALUE.to_string() } else { super::check::certain_value(w) }
+        })
+        .collect()
+}
+
+fn written_out(values: &[String], body: &Script) -> Option<Script> {
+    let certain = values.iter().take_while(|v| *v != super::scope_budget::UNCERTAIN_VALUE).count();
+    positional::substituted(body, &Args::Call { values: &values[..certain], complete: certain == values.len() })
+}
+
+/// `body` as the call `cmd` runs it, `None` when the arguments change nothing in it.
+pub(super) fn body_as_called(cmd: &SimpleCmd, body: &Script) -> Option<Script> {
+    written_out(&argument_values(cmd), body).filter(|written| written != body)
 }
 
 /// Whether a definition so far rebinds `name`, its body known or not.
@@ -221,11 +261,34 @@ pub(crate) fn calls_defined_function(cmd: &SimpleCmd) -> bool {
 /// Judges a function definition as the commands its body runs. A function the shell calls by itself
 /// runs later, in another folder and with other values than the ones it would be judged with here,
 /// so defining one is refused.
+///
+/// A body refused only for what its quoted parameters might hold passes when a later statement
+/// calls it, since each call is judged with its own arguments.
 pub(super) fn definition_verdict(name: &str, body: &Script) -> Verdict {
+    let deferrable = DEFERRABLE.take().is_some_and(|offered| offered == name);
     if shell_runs_by_itself(name) {
         return Verdict::Denied;
     }
-    super::check::script_verdict(body)
+    let verdict = super::check::script_verdict(body);
+    if verdict.is_allowed() || !deferrable {
+        return verdict;
+    }
+    match positional::substituted(body, &Args::Placeholder) {
+        Some(filled) if super::check::script_verdict(&filled).is_allowed() => Verdict::Allowed(SafetyLevel::Inert),
+        _ => verdict,
+    }
+}
+
+/// Notes whether the statement starting `rest` defines a function whose parameters its calls can be
+/// left to decide: at the top level, where no loop brings an earlier call back round, with a call
+/// written after it.
+pub(super) fn offer_deferral(rest: &[Stmt]) {
+    let outermost = super::scope_budget::walk_depth() == BASE_DEPTH.get() + 1;
+    let offered = match rest.first().map(|stmt| stmt.pipeline.commands.as_slice()) {
+        Some([Cmd::FunctionDef { name, .. }]) if outermost && positional::calls(&Script(rest[1..].to_vec()), name) => Some(name.clone()),
+        _ => None,
+    };
+    DEFERRABLE.set(offered);
 }
 
 /// zsh's hooks. Each runs as a function of this name, and each function named in the array of this

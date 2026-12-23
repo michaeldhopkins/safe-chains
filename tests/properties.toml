@@ -78,6 +78,8 @@ owed = [
   "src/cst/arith_tests.rs::an_assignment_in_any_arithmetic_context_is_refused_and_a_comparison_is_not",
 ]
 "src/cst/shadow.rs" = ["documented_commands_and_script_paths_always_shadow"]
+"src/cst/rebinding.rs" = ["a_name_keeps_only_the_value_the_line_gave_it"]
+"src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",
   "src/cst/proptests.rs::a_call_whose_body_is_unknown_never_runs_the_command_it_shadows",
@@ -800,6 +802,7 @@ owed = [
 "src/pathgate/handlers/jq_tests.rs" = "the jq-family program suite (#[cfg(test)] mod in pathgate/handlers/jq.rs)"
 "src/cst/brace_bash_tests.rs" = "the brace-expansion-against-bash suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/glob_tests.rs" = "the glob-listing suite (#[cfg(test)] mod in cst/mod.rs)"
+"src/cst/function_reach_tests.rs" = "the where-a-function-exists suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/classify_budget_tests.rs" = "the classification-budget suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/handlers/shell_text_tests.rs" = "the man shell-text suite (#[cfg(test)] mod in handlers/shell_text.rs)"
 "src/handlers/signal_tests.rs" = "the process-signal suite (#[cfg(test)] mod in handlers/mod.rs)"

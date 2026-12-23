@@ -48,6 +48,11 @@ thread_local! {
 /// other walk is in progress.
 pub(super) struct ScopeWalk;
 
+/// How many scope walks are open, nested ones included.
+pub(super) fn walk_depth() -> u32 {
+    SCOPE_WALKS.with(std::cell::Cell::get)
+}
+
 impl ScopeWalk {
     pub(super) fn enter() -> Self {
         let top = SCOPE_WALKS.with(|d| {

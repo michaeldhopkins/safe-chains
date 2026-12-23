@@ -22,7 +22,7 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     let mut expands = false;
     while i < tokens.len() && !tokens[i].starts_with("-") && tokens[i].contains("=") {
         if let Some((name, value)) = tokens[i].as_str().split_once('=') {
-            if crate::cst::check::resets_a_value(name, value) {
+            if crate::cst::rebinding::resets_a_value(name, value) {
                 return Verdict::Denied;
             }
             assigned = assigned.combine(crate::envvars::assignment_verdict(name, value));
