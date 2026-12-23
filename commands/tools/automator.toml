@@ -10,4 +10,5 @@ valued = ["-i", "-D"]
 
 # -i supplies the workflow input document. -D is a name=value variable assignment, not a path.
 [command.path_gate]
+positional = "exec"
 flags = { "-i" = "read" }

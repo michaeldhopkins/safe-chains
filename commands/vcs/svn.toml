@@ -30,21 +30,26 @@ examples_denied = [
     "svn co https://example.com/svn/repo",
 ]
 
+
+# The folder holds the config that names the diff and tunnel programs svn runs.
+[command.path_gate]
+flags = { "--config-dir" = "exec" }
+
 [[command.sub]]
 name = "log"
 level = "SafeRead"
 bare = true
 tolerate_unknown_short = true
 standalone = ["--all-revprops", "--diff", "--help", "--incremental", "--quiet", "--revprop", "--search", "--stop-on-copy", "--use-merge-history", "--verbose", "--with-all-revprops", "--with-no-revprops", "--xml", "-c", "-g", "-h", "-l", "-q", "-r", "-v"]
-valued = ["--changelist", "--config-dir", "--config-option", "--depth", "--diff-cmd", "--limit", "--password", "--revision", "--search-and", "--targets", "--username", "--with-revprop", "--xml-file", "-c", "-g", "-l", "-r"]
+valued = ["--changelist", "--config-dir", "--depth", "--limit", "--password", "--revision", "--search-and", "--targets", "--username", "--with-revprop", "--xml-file", "-c", "-g", "-l", "-r"]
 
 [[command.sub]]
 name = "diff"
 level = "SafeRead"
 bare = true
 tolerate_unknown_short = true
-standalone = ["--diff-cmd", "--force", "--git", "--help", "--no-diff-deleted", "--no-diff-added", "--no-diff-statistics", "--notice-ancestry", "--patch-compatible", "--summarize", "--xml", "-c", "-h", "-r", "-x"]
-valued = ["--changelist", "--config-dir", "--config-option", "--depth", "--diff-cmd", "--extensions", "--internal-diff", "--new", "--old", "--password", "--revision", "--username", "-c", "-r", "-x"]
+standalone = ["--force", "--git", "--help", "--no-diff-deleted", "--no-diff-added", "--no-diff-statistics", "--notice-ancestry", "--patch-compatible", "--summarize", "--xml", "-c", "-h", "-r", "-x"]
+valued = ["--changelist", "--config-dir", "--depth", "--extensions", "--internal-diff", "--new", "--old", "--password", "--revision", "--username", "-c", "-r", "-x"]
 
 [[command.sub]]
 name = "status"
@@ -53,7 +58,7 @@ level = "SafeRead"
 bare = true
 tolerate_unknown_short = true
 standalone = ["--changelist", "--config-dir", "--depth", "--help", "--ignore-externals", "--incremental", "--no-ignore", "--quiet", "--show-updates", "--verbose", "--xml", "-N", "-h", "-q", "-u", "-v"]
-valued = ["--changelist", "--config-dir", "--config-option", "--depth"]
+valued = ["--changelist", "--config-dir", "--depth"]
 
 [[command.sub]]
 name = "info"
@@ -87,7 +92,7 @@ level = "SafeRead"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--force", "--help", "--use-merge-history", "--xml", "-g", "-h", "-r", "-v", "-x"]
-valued = ["--config-dir", "--diff-cmd", "--extensions", "--password", "--revision", "--username", "-r", "-x"]
+valued = ["--config-dir", "--extensions", "--password", "--revision", "--username", "-r", "-x"]
 
 [[command.sub]]
 name = "proplist"

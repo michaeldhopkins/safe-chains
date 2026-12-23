@@ -54,7 +54,8 @@ fn separate_value<'a>(
     let Some(next) = tokens.get(i + 1) else {
         return (role, Some(""), 2);
     };
-    if (role == Role::Ignore && standalone(flag)) || !consumes_next_value(Some(next)) {
+    // go takes the next word as the `-ldflags` value even when it starts with `-`, as linker flags do.
+    if (role == Role::Ignore && standalone(flag)) || (role != Role::GoLdflags && !consumes_next_value(Some(next))) {
         return (role, None, 1);
     }
     (role, Some(next.as_str()), 2)

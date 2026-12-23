@@ -10,7 +10,7 @@ bare_flags = ["--help", "--version", "-h"]
 [command.path_gate]
 # `--password-command` is RUN to obtain the repository password, so its value is a program, not a
 # file to read. `exec` (not `read`) is what withholds `/tmp`, where a downloaded script lands.
-flags = { "--cacert" = "read", "--tls-client-cert" = "read", "--password-file" = "read", "--password-command" = "exec" }
+flags = { "--cacert" = "read", "--tls-client-cert" = "read", "--password-file" = "read", "--password-command" = "program", "-o" = "refused", "--option" = "refused" }
 
 [command.wrapper]
 standalone = ["--cleanup-cache", "--no-cache", "--no-lock", "--quiet", "--verbose"]

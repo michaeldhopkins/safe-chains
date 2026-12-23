@@ -4285,7 +4285,7 @@ fn an_executor_named_flag_is_gated_at_the_executor_locus() {
                     }
                     checked += 1;
                     let role = gate_of(scope, &flag).or_else(|| gate_of(cmd, &flag));
-                    if !matches!(role.as_deref(), Some("exec" | "remote_shell")) {
+                    if !matches!(role.as_deref(), Some("exec" | "remote_shell" | "program")) {
                         failures.push(format!(
                             "{}: `{label} {flag}` names a program but its path_gate role is \
                                  {role:?} (needs \"exec\"; read/write would admit /tmp). If its \
@@ -6921,6 +6921,9 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
 
     let mut failures = Vec::new();
     let mut checked = 0usize;
+    fn refused(_: &str) -> crate::verdict::Verdict {
+        crate::verdict::Verdict::Denied
+    }
     for (cmd, flag, role) in gates {
         let judge = match role {
             Role::Ignore => continue,
@@ -6930,6 +6933,9 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::Exec => crate::engine::resolve::execute_file_verdict,
             Role::Plugin => crate::pathgate::plugin_verdict,
             Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict,
+            Role::Program => crate::pathgate::program_verdict,
+            Role::GoLdflags => crate::pathgate::go_ldflags_verdict,
+            Role::Refused => refused,
         };
         for value in VALUES {
             let judged_denied = judge(value) == crate::verdict::Verdict::Denied;
@@ -6999,6 +7005,9 @@ fn every_declared_path_flag_actually_gates() {
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
             Role::Exec | Role::Plugin => "/tmp/sc-probe/Cargo.toml",
             Role::RemoteShell => "/tmp/sc-probe/ssh",
+            Role::Program => "/tmp/sc-probe/tool",
+            Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
+            Role::Refused => "x",
             Role::Ignore => continue,
         };
         // Probe the space form (`flag hot`) AND the `flag=hot` glued form. A path-flag must
@@ -7079,6 +7088,9 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
                 Role::Read | Role::ReadTree => "~/.ssh/id_rsa",
                 Role::Exec | Role::Plugin => "/tmp/sc-probe/Cargo.toml",
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
+                Role::Program => "/tmp/sc-probe/tool",
+                Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
+                Role::Refused => "x",
                 Role::Ignore => continue,
             };
             let tokens = |words: &[&str]| -> Vec<crate::parse::Token> { words.iter().map(|w| crate::parse::Token::from_test(w)).collect() };

@@ -124,3 +124,5 @@ zip	-l	--logfile-path
 zip	-o	--out
 zip	-o	--output-file
 zip	-t	--temp-path
+go	-m	--modfile
+svn	-c	--config-dir

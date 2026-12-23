@@ -1,0 +1,127 @@
+//! Options whose value a tool runs or loads as code, in every spelling the tool accepts.
+
+use safe_chains::is_safe_command as ok;
+
+/// `(command before the flag, flag, operands after)` for a flag whose value is run as a program.
+const PROGRAM_FLAGS: &[(&str, &str, &str)] = &[
+    ("restic", "--password-command", "snapshots"),
+    ("restic snapshots", "--password-command", ""),
+    ("mypy", "--python-executable", "a.py"),
+    ("pip-sync", "--python-executable", ""),
+    ("helmfile", "--helm-binary", "lint"),
+    ("helmfile", "-b", "lint"),
+    ("kustomize build", "--helm-command", "."),
+    ("steep check", "--steep-command", ""),
+    ("gotestsum", "--post-run-command", ""),
+    ("tcpdump -r a.pcap", "-z", ""),
+];
+
+/// Flags that are refused whatever they hold.
+const REFUSED_FLAGS: &[(&str, &str, &str)] = &[
+    ("restic", "-o", "snapshots"),
+    ("restic", "--option", "snapshots"),
+    ("restic snapshots", "-o", ""),
+    ("helm template x ./chart", "--post-renderer", ""),
+    ("svn diff", "--diff-cmd", ""),
+    ("svn log --diff", "--diff-cmd", ""),
+    ("svn blame", "--diff-cmd", "a.c"),
+    ("svn diff", "--config-option", ""),
+    ("diff3", "--diff-program", "a b c"),
+    ("sdiff", "--diff-program", "a b"),
+    ("gotestsum", "--raw-command", ""),
+    ("tshark -r a.pcap", "-X", ""),
+    ("leaks", "--atExit", ""),
+    ("leaks", "-atExit", ""),
+];
+
+/// Flags whose value is a file the tool loads as code.
+const LOADING_FLAGS: &[(&str, &str, &str)] = &[
+    ("ar t a.a", "--plugin", ""),
+    ("ld a.o", "-plugin", ""),
+    ("openssl version", "-engine", ""),
+    ("openssl dgst", "-provider-path", "a"),
+    ("ssh-add", "-S", ""),
+    ("ssh-add", "-s", ""),
+    ("go build", "-overlay", "./..."),
+    ("go test", "-modfile", "./..."),
+    ("svn diff", "--config-dir", ""),
+];
+
+fn lines(prefix: &str, flag: &str, value: &str, operands: &str) -> [String; 2] {
+    [format!("{prefix} {flag} '{value}' {operands}"), format!("{prefix} {flag}='{value}' {operands}")]
+}
+
+#[test]
+fn an_unknown_program_asks() {
+    for (prefix, flag, operands) in PROGRAM_FLAGS {
+        for value in ["unknown-program-zz", "sh -c unknown-program-zz", "ls; unknown-program-zz", "/tmp/x"] {
+            for line in lines(prefix, flag, value, operands) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_refused_flag_asks_in_every_spelling() {
+    for (prefix, flag, operands) in REFUSED_FLAGS {
+        for value in ["unknown-program-zz", "config:helpers:diff-cmd=unknown-program-zz", "lua_script:x.lua"] {
+            for line in lines(prefix, flag, value, operands) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+    }
+}
+
+#[test]
+fn code_loaded_from_outside_the_project_asks() {
+    for (prefix, flag, operands) in LOADING_FLAGS {
+        for target in ["/tmp/x.so", "~/x.so"] {
+            for line in lines(prefix, flag, target, operands) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_go_linker_is_never_named_on_the_line() {
+    for sub in ["build", "test"] {
+        for flags in ["-extld=unknown-program-zz", "-linkmode=external -extld=x", "-extldflags=-fplugin=/tmp/x.so", "all=-extld=x"] {
+            for line in lines(&format!("go {sub}"), "-ldflags", flags, "./...") {
+                assert!(!ok(&line), "{line}");
+            }
+            let double = format!("go {sub} --ldflags '{flags}' ./...");
+            assert!(!ok(&double), "{double}");
+        }
+    }
+}
+
+#[test]
+fn a_workflow_from_a_temp_folder_asks() {
+    for line in ["automator /tmp/x.workflow", "automator -v /tmp/x.workflow", "automator -i x ~/Downloads/x.workflow"] {
+        assert!(!ok(line), "{line}");
+    }
+}
+
+#[test]
+fn honest_uses_stay_approved() {
+    for line in [
+        "go build ./...",
+        "go build -ldflags='-X main.version=1.2' ./...",
+        "go test -ldflags=-s ./...",
+        "helm template x ./chart",
+        "svn diff",
+        "diff3 a b c",
+        "sdiff a b",
+        "tcpdump -r a.pcap",
+        "tshark -r a.pcap",
+        "mypy --python-executable .venv/bin/python a.py",
+        "mypy a.py",
+        "restic snapshots",
+        "automator ./build.workflow",
+        "ssh-add -l",
+    ] {
+        assert!(ok(line), "{line}");
+    }
+}

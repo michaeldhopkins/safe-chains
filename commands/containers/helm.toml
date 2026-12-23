@@ -136,7 +136,7 @@ standalone = [
 ]
 valued = [
     "--kube-version", "--name-template", "--namespace",
-    "--output-dir", "--post-renderer", "--repo",
+    "--output-dir", "--repo",
     "--set", "--set-file", "--set-json", "--set-string",
     "--show-only", "--timeout", "--values", "--version",
     "-f", "-n", "-s",

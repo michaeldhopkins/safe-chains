@@ -1163,7 +1163,6 @@ ssh-keyscan	-O
 svn blame	-r
 svn blame	-x
 svn cat	-r
-svn diff	--diff-cmd
 svn diff	-c
 svn diff	-r
 svn diff	-x

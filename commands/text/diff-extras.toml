@@ -11,7 +11,7 @@ standalone = [
     "--strip-trailing-cr", "--text", "--version",
     "-3", "-A", "-E", "-T", "-V", "-X", "-a", "-e", "-h", "-i", "-m", "-x",
 ]
-valued = ["--diff-program", "--label", "-L"]
+valued = ["--label", "-L"]
 
 [[command]]
 name = "sdiff"
@@ -29,7 +29,7 @@ standalone = [
     "--text", "--version",
     "-B", "-E", "-H", "-V", "-a", "-b", "-d", "-h", "-i", "-l", "-s", "-t",
 ]
-valued = ["--diff-program", "--ignore-matching-lines", "--tabsize", "--width", "-I", "-W"]
+valued = ["--ignore-matching-lines", "--tabsize", "--width", "-I", "-W"]
 
 [[command]]
 name = "wdiff"

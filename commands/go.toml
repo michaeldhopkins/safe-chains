@@ -22,7 +22,7 @@ examples_denied = [
 
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write" }
+flags = { "-o" = "write", "-ldflags" = "go_ldflags", "--ldflags" = "go_ldflags", "-overlay" = "exec", "--overlay" = "exec", "-modfile" = "exec", "--modfile" = "exec" }
 
 [[command.sub]]
 name = "build"

@@ -731,17 +731,7 @@ supabase sso show	--workdir	untriaged	-	-	-
 supabase storage ls	--workdir	untriaged	-	-	-	
 supabase vanity-subdomains check-availability	--workdir	untriaged	-	-	-	
 supabase vanity-subdomains get	--workdir	untriaged	-	-	-	
-svn blame	--config-dir	untriaged	-	-	-	
-svn cat	--config-dir	untriaged	-	-	-	
-svn diff	--config-dir	untriaged	-	-	-	
-svn info	--config-dir	untriaged	-	-	-	
-svn list	--config-dir	untriaged	-	-	-	
-svn log	--config-dir	untriaged	-	-	-	
 svn log	--xml-file	untriaged	-	-	-	
-svn mergeinfo	--config-dir	untriaged	-	-	-	
-svn propget	--config-dir	untriaged	-	-	-	
-svn proplist	--config-dir	untriaged	-	-	-	
-svn status	--config-dir	untriaged	-	-	-	
 swc	--config-file	untriaged	-	-	-	
 swc	--filename	untriaged	-	-	-	
 swc	--out-file	untriaged	-	-	-	

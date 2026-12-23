@@ -1,0 +1,19 @@
+[[command]]
+name = "leaks"
+examples_safe = ["leaks 1234"]
+description = "Searches a process's address space for malloc-allocated buffers not reachable from any pointer in registers, stacks, globals, or other live malloc blocks. Accepts a PID, partial executable name, or .memgraph file. Bundled with the Xcode CLI tools."
+url = "https://keith.github.io/xcode-man-pages/leaks.1.html"
+researched_version = "macOS 14 (Xcode CLI tools)"
+level = "Inert"
+bare = false
+tolerate_unknown_long = true
+standalone = [
+    "--help", "-autoreleasePools", "-conservative", "-fullContent",
+    "-fullStackHistory", "-groupByType", "-list", "-noContent", "-nosources",
+    "-nostacks", "-quiet", "-readonlyContent", "-referenceTree",
+]
+valued = ["-debug", "-diffFrom", "-exclude", "-traceTree"]
+
+# --atExit runs the command after `--` and inspects it when it exits.
+[command.path_gate]
+flags = { "--atExit" = "refused", "-atExit" = "refused" }

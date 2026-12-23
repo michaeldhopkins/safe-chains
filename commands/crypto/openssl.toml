@@ -20,6 +20,10 @@ examples_denied = [
     "openssl pkey -in priv.pem",
 ]
 
+# An engine or provider given as a path is a library openssl loads.
+[command.path_gate]
+flags = { "-engine" = "exec", "-provider" = "exec", "-provider-path" = "exec" }
+
 [[command.sub]]
 name = "version"
 allow_all = true

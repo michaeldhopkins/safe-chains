@@ -1,5 +1,6 @@
 [[command]]
 name = "tshark"
+examples_safe = ["tshark -r capture.pcap"]
 description = "Wireshark CLI. Reads packets from interface or pcap and prints / writes pcap output."
 url = "https://www.wireshark.org/docs/man-pages/tshark.html"
 researched_version = "Wireshark 4.x"
@@ -26,3 +27,7 @@ valued = [
     "-o", "-p", "-r", "-s", "-t",
     "-w", "-y", "-z",
 ]
+
+# -X carries extension options, `lua_script:FILE` among them, which runs FILE.
+[command.path_gate]
+flags = { "-X" = "refused" }

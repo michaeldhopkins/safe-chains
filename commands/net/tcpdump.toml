@@ -1,5 +1,6 @@
 [[command]]
 name = "tcpdump"
+examples_safe = ["tcpdump -r capture.pcap"]
 description = "Network packet capture. Reads packets from a network interface (-i) or saved pcap (-r) and prints them. -w PATH writes packets to a pcap file. Requires root for live capture in most setups."
 url = "https://www.tcpdump.org/manpages/tcpdump.1.html"
 researched_version = "tcpdump 4.x"
@@ -23,3 +24,7 @@ valued = [
     "-i", "-j", "-M", "-Q", "-r", "-s",
     "-T", "-w", "-W", "-y", "-z", "-Z",
 ]
+
+# -z runs its value on each rotated capture file.
+[command.path_gate]
+flags = { "-z" = "program" }

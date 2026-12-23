@@ -25,6 +25,9 @@ pub fn judge_for_flag(cmd: &str, flag: &str, value: &str) -> Option<Verdict> {
         Role::Exec => crate::engine::resolve::execute_file_verdict(value),
         Role::Plugin => super::plugin_verdict(value),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value),
+        Role::Program => super::program_verdict(value),
+        Role::GoLdflags => super::go_ldflags_verdict(value),
+        Role::Refused => Verdict::Denied,
     })
 }
 
@@ -49,6 +52,9 @@ pub fn judge_for_positional(cmd: &str, value: &str) -> Option<Verdict> {
         Role::Exec => Some(crate::engine::resolve::execute_file_verdict(value)),
         Role::Plugin => Some(super::plugin_verdict(value)),
         Role::RemoteShell => Some(crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value)),
+        Role::Program => Some(super::program_verdict(value)),
+        Role::GoLdflags => Some(super::go_ldflags_verdict(value)),
+        Role::Refused => Some(Verdict::Denied),
     }
 }
 

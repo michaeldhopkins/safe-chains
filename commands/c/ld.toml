@@ -8,3 +8,6 @@ bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version"]
 valued = ["-o"]
+
+[command.path_gate]
+flags = { "-plugin" = "exec" }

@@ -10,7 +10,7 @@ examples_denied = ["helmfile -f /etc/h.yaml list"]
 [command.path_gate]
 # `--helm-binary` names the helm executable helmfile shells out to, so its value is the program
 # that runs — `exec` withholds `/tmp` and home, where `read`/`write` would admit them.
-flags = { "--output-dir" = "write", "--helm-binary" = "exec", "--file" = "exec", "-f" = "exec", "--helmfile" = "exec" }
+flags = { "--output-dir" = "write", "--helm-binary" = "program", "-b" = "program", "--file" = "exec", "-f" = "exec", "--helmfile" = "exec" }
 
 [command.wrapper]
 standalone = ["--allow-no-matching-release", "--debug", "--disable-force-update", "--enable-live-output", "--no-color", "--quiet", "--strict-parsing"]

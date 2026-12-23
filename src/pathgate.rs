@@ -617,6 +617,9 @@ fn judge(role: Role, path: &str) -> Verdict {
         Role::Exec => crate::engine::resolve::execute_file_verdict(path),
         Role::Plugin => plugin_verdict(path),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
+        Role::Program => program_verdict(path),
+        Role::GoLdflags => go_ldflags_verdict(path),
+        Role::Refused => Verdict::Denied,
     }
 }
 
@@ -625,6 +628,24 @@ fn judge(role: Role, path: &str) -> Verdict {
 /// role rather than on every executor path (`webpack --entry name=src/index.js` is a file).
 pub(crate) fn plugin_verdict(path: &str) -> Verdict {
     if path.contains(['{', '=', ',']) { Verdict::Denied } else { crate::engine::resolve::execute_file_verdict(path) }
+}
+
+/// A spaceless value holding `/` is a file to run; anything else is a name found on PATH or a
+/// command line, and both are judged as the command they are.
+pub(crate) fn program_verdict(value: &str) -> Verdict {
+    if value.contains('/') && !value.contains(char::is_whitespace) {
+        crate::engine::resolve::execute_file_verdict(value)
+    } else {
+        crate::command_verdict(value)
+    }
+}
+
+pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
+    if value.contains("-extld") || value.contains("__SAFE_CHAINS_") {
+        Verdict::Denied
+    } else {
+        Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
+    }
 }
 
 fn gate(role: Role, path: &str) -> bool {

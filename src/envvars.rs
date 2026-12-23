@@ -79,6 +79,9 @@ pub(crate) enum Shape {
     /// plain options, the same rule as rsync's `-e`.
     RemoteShell,
     CommandSearch,
+    /// A program in the project by path, or a name or command line judged as that command: the rule
+    /// of a `program` path-gate flag.
+    Program,
     /// The value is pasted into a shell command line a program evaluates (`LANG` and `MANPATH` for
     /// macOS man). Refused when it holds a character the shell would act on there.
     ShellText,
@@ -331,6 +334,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::ShellProgram => shell_words::shell_program_verdict(value),
         Shape::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value),
         Shape::CommandSearch => command_search::command_search_verdict(name, appends, value),
+        Shape::Program => crate::pathgate::program_verdict(value),
         Shape::ShellText => shell_words::shell_text_verdict(value),
         Shape::ToolchainName => {
             if is_toolchain_name(value) {
@@ -441,7 +445,7 @@ mod tests {
                 "{listy} stopped splitting; an out-of-workspace element now rides in behind a prefix"
             );
         }
-        for single in ["BORG_RSH", "RSYNC_RSH", "RESTIC_PASSWORD_COMMAND", "BORG_REMOTE_PATH", "RUSTFMT", "DEVELOPER_DIR", "TOOLCHAINS"] {
+        for single in ["BORG_RSH", "RSYNC_RSH", "BORG_REMOTE_PATH", "RUSTFMT", "DEVELOPER_DIR", "TOOLCHAINS"] {
             assert!(!assignment_verdict(single, "/tmp/evil").is_allowed(), "{single} must still refuse a foreign executor");
             assert!(assignment_verdict(single, "ssh").is_allowed(), "{single} must still accept a bare name on $PATH");
         }

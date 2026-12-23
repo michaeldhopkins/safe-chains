@@ -1,5 +1,5 @@
 //! `mise set -g` writes into the global config, whose `[env]` `mise activate` exports in every
-//! folder. A value judged safe for this project (`BASH_ENV=./x.sh`, `PROMPT_COMMAND='cargo build'`)
+//! folder. A value judged safe for this project (`LD_PRELOAD=./x.so`, `PROMPT_COMMAND='cargo build'`)
 //! then resolves against whatever folder a later shell is in, so no variable `envvars.toml` audits
 //! may be set globally, whatever its value. An unlisted name (`FOO=1`) is unaffected.
 use crate::parse::Token;
@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn a_plain_variable_is_set_globally_and_an_audited_one_locally() {
         for cmd in [
-            "mise set -g FOO=1", "mise set --global FOO=bar", "mise set -E staging -g FOO=1", "mise set BASH_ENV=./x.sh",
+            "mise set -g FOO=1", "mise set --global FOO=bar", "mise set -E staging -g FOO=1", "mise set LD_PRELOAD=./x.so",
             "mise set GIT_PAGER=cat",
         ] {
             assert!(is_safe_command(cmd), "{cmd} should be approved");

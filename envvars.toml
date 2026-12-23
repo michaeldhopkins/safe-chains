@@ -1882,7 +1882,7 @@ single_value = true
 because = "where go-task writes the checksums that decide whether a task is skipped as up to date"
 measured = false
 [env.RESTIC_PASSWORD_COMMAND]
-shape = "exec-path"
+shape = "program"
 single_value = true
 twin_flag = "restic --password-command {v} snapshots"
 twin_base = "restic snapshots"
@@ -2074,4 +2074,12 @@ measured = false
 [env.TERRAFORM_CONFIG]
 shape = "config-file"
 because = "the older name of TF_CLI_CONFIG_FILE, which can point providers at local programs"
+measured = false
+[env.FREI0R_PATH]
+shape = "exec-path"
+because = "ffmpeg loads frei0r filter libraries from these folders"
+measured = false
+[env.LADSPA_PATH]
+shape = "exec-path"
+because = "ffmpeg and other audio tools load LADSPA plugin libraries from these folders"
 measured = false

@@ -11,3 +11,6 @@ standalone = [
     "--thin", "--version",
 ]
 valued = ["--plugin", "--target"]
+
+[command.path_gate]
+flags = { "--plugin" = "exec" }

@@ -34,6 +34,14 @@ pub(crate) enum Role {
     /// and so refuses `ssh -p 22`; this reads the options instead. See `rsync_shell.rs`.
     #[serde(rename = "remote_shell")]
     RemoteShell,
+    /// A value the tool runs: a path to a program in the project, judged as `exec`, or a name or
+    /// command line judged as that command.
+    Program,
+    /// The `-ldflags` of `go`, where `-extld` names the linker to run and `-extldflags` its flags.
+    #[serde(rename = "go_ldflags")]
+    GoLdflags,
+    /// Any value is refused: the flag runs code and takes nothing that can be judged.
+    Refused,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
     /// default, so a command declaring only path-bearing flags leaves its positionals ungated.
     #[default]
@@ -53,7 +61,8 @@ impl Role {
             Role::Read => 1,
             Role::ReadTree => 2,
             Role::Write => 3,
-            Role::Exec | Role::RemoteShell => 4,
+            Role::Exec | Role::RemoteShell | Role::Program | Role::GoLdflags => 4,
+            Role::Refused => 6,
             Role::Plugin => 5,
         }
     }
@@ -80,20 +89,24 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 7] = [
+    const ALL: [(Role, &str); 10] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
         (Role::Write, "write"),
         (Role::Exec, "exec"),
         (Role::RemoteShell, "remote_shell"),
+        (Role::Program, "program"),
+        (Role::GoLdflags, "go_ldflags"),
+        (Role::Refused, "refused"),
         (Role::Plugin, "plugin"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
     fn rung(index: usize) -> usize {
         match index {
-            6 => 5,
+            8 => 6,
+            9 => 5,
             i => i.min(4),
         }
     }
@@ -102,7 +115,7 @@ mod tests {
         /// Every role parses from the name the TOML uses, and a role later on the ladder ignore,
         /// read, read_tree, write, the two executor roles, then plugin never withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..7, b in 0usize..7) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..10, b in 0usize..10) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {
