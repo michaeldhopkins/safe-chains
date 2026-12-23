@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn canon_temp() -> tempfile::TempDir {
-    let base = std::fs::canonicalize(std::env::var_os("TMPDIR").unwrap_or_else(|| "/tmp".into())).expect("tmpdir");
+    // Not the system's temporary folder: writes under `/tmp` are allowed, so an "outside" there is not outside.
+    let base = std::fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).expect("cargo's test folder");
     tempfile::Builder::new().tempdir_in(base).expect("tempdir")
 }
 
@@ -249,7 +250,8 @@ fn item3_cwd_root_home_and_explicit_root_with_pattern_names_beside_matching_link
         let pat_dir = app.join(pat);
         let pat_sub = pat_dir.join("sub");
         let z_dir = app.join("z");
-        let other = projects.join("other/sub");
+        // Outside `projects`: a sibling project is a place an agent may write.
+        let other = home_plain.join("elsewhere/sub");
         for d in [&pat_sub, &z_dir, &other] {
             std::fs::create_dir_all(d).expect("mkdir");
         }
