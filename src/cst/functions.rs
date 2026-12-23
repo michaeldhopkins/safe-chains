@@ -236,10 +236,16 @@ pub(super) fn shell_runs_by_itself(name: &str) -> bool {
         || ZSH_HOOKS.contains(&name.strip_suffix("_functions").unwrap_or(name))
 }
 
-/// Whether `cmd` gives a value to a name the shell runs by itself: an assignment, a declaring
+/// Whether the shell runs what the variable `name` holds: bash's `PROMPT_COMMAND` text, or the
+/// functions a zsh hook array names. A plain variable that only shares a hook's name runs nothing.
+pub(super) fn variable_the_shell_runs(name: &str) -> bool {
+    name == "PROMPT_COMMAND" || name.strip_suffix("_functions").is_some_and(|hook| ZSH_HOOKS.contains(&hook))
+}
+
+/// Whether `cmd` gives a value to a variable the shell runs by itself: an assignment, a declaring
 /// builtin, or a builtin that reads or prints into a variable.
 pub(super) fn sets_a_shell_hook(cmd: &SimpleCmd) -> bool {
-    let hook = |text: &str| shell_runs_by_itself(text.split(['=', '+', '[', '?']).next().unwrap_or_default());
+    let hook = |text: &str| variable_the_shell_runs(text.split(['=', '+', '[', '?']).next().unwrap_or_default());
     if cmd.env.iter().any(|(name, _)| hook(name)) {
         return true;
     }
