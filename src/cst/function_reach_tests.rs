@@ -219,3 +219,21 @@ fn a_joined_parameter_list_is_written_out_only_when_no_separator_can_matter() {
     ]);
     approved(&["f(){ echo \"$*\"; }; f a b", "f(){ cat \"$*\"; }; f a.txt", "f(){ echo \"$*\"; }; f"]);
 }
+
+#[test]
+fn an_unbraced_parameter_takes_one_digit() {
+    refused(&[
+        "f(){ touch \"$10\"; }; f /etc/x",
+        "f(){ cat \"$19\"; }; f ~/.ssh/id_ed2551",
+        "f(){ cat \"$19\"; }; f ~/.aws/credential",
+        "f(){ cat \"$11\"; }; f ~/.ssh/id_rsa",
+        "f(){ rm -r \"$10\"; }; f /etc/a",
+        "f(){ python3 \"$10\"; }; f /tmp/evil",
+        "f(){ export \"$10\"; }; X=./a; f X=/etc/x; touch \"$X\"",
+        "f(){ touch \"$01\"; }; f ./a",
+        "bash -c 'f(){ cat \"$19\"; }; f ~/.ssh/id_ed2551'",
+        "bash -c 'f(){ touch \"$10\"; }; f /etc/x'",
+        "bash -c 'f(){ touch \"$01\"; }; f ./a' /etc/x",
+    ]);
+    approved(&["f(){ cat \"$1\"; }; f a.txt", "f(){ cat \"${10}\"; }; f 1 2 3 4 5 6 7 8 9 a.txt"]);
+}

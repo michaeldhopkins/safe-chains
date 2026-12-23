@@ -21,11 +21,13 @@ impl Args<'_> {
     /// The words `text` (the inside of a double-quoted word) stands for, `None` to leave it alone.
     fn words(&self, text: &str) -> Option<Vec<Word>> {
         let name = text.strip_prefix('$')?;
-        let name = name.strip_prefix('{').and_then(|n| n.strip_suffix('}')).unwrap_or(name);
+        let braced = name.strip_prefix('{').and_then(|n| n.strip_suffix('}'));
+        let name = braced.unwrap_or(name);
         let literal = |v: &str| Word(vec![WordPart::SQuote(v.to_string())]);
+        let numbered = |n: &str| n.bytes().all(|b| b.is_ascii_digit()) && !n.starts_with('0') && (braced.is_some() || n.len() == 1);
         let position = match name {
             "@" | "*" => None,
-            _ if !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()) => Some(name.parse::<usize>().ok()?.checked_sub(1)?),
+            _ if numbered(name) => Some(name.parse::<usize>().ok()?.checked_sub(1)?),
             _ => return None,
         };
         match (self, position) {
@@ -212,6 +214,22 @@ mod tests {
                 body
             };
             prop_assert_eq!(got, Some(expected));
+        }
+
+        #[test]
+        fn only_a_braced_parameter_takes_more_than_one_digit(digits in "[0-9]{1,3}") {
+            let args: Vec<String> = (1..=999).map(|n| format!("a{n}")).collect();
+            let call = Args::Call { values: &args, complete: true };
+            let named = |spelled: String, written: bool| {
+                let body = parsed(&format!("cat \"{spelled}\""));
+                let expected = if written { parsed(&format!("cat 'a{}'", digits.parse::<usize>().unwrap_or(0))) } else { body.clone() };
+                (substituted(&body, &call), Some(expected))
+            };
+            let canonical = !digits.starts_with('0');
+            let (got, expected) = named(format!("${digits}"), canonical && digits.len() == 1);
+            prop_assert_eq!(got, expected);
+            let (got, expected) = named(format!("${{{digits}}}"), canonical);
+            prop_assert_eq!(got, expected);
         }
 
         #[test]
