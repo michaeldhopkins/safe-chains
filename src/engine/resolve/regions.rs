@@ -7,10 +7,9 @@
 //! platform, and fail-closed: an absolute/home path matching nothing is `unknown` (deny),
 //! a bare relative path is `worktree`. Runs AFTER the `$VAR`/`..` guard in `locus.rs`.
 
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::LazyLock;
-
-use serde::Deserialize;
 
 use crate::engine::facet::{FacetTerm, LocalLocus};
 mod folder_spelling;
@@ -22,6 +21,7 @@ pub(crate) use home_spelling::absolute_other_home;
 mod folder_spelling_tests;
 pub(crate) mod hypothetical;
 pub(crate) mod metadata;
+pub(crate) mod opencode_places;
 mod path_text;
 mod peers;
 use peers::adjacent_role;

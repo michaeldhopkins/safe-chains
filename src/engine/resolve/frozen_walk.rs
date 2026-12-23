@@ -10,6 +10,7 @@ use std::collections::{HashSet, VecDeque};
 
 pub(crate) use super::frozen_reach::is_frozen;
 use super::frozen_reach::{Reach, Sight, cut_short, fold_sight, reads_a_secret, sight_of, stops_before_matches};
+use super::regions::opencode_places;
 use crate::pathctx::{Root, target_is_remote};
 use listing::{Opened, open_dir, same_place};
 
@@ -114,7 +115,11 @@ pub(crate) fn reach_below(base: &str, walk: Walk) -> Vec<Reach> {
         return vec![Reach::Unlisted(super::locus::UNKNOWABLE_ITEM.to_string())];
     }
     let mut seen = 0;
-    reach_below_with(base, walk, &mut seen)
+    let mut reached = reach_below_with(base, walk, &mut seen);
+    if reached.iter().all(|r| super::write_target_verdict(r.path()).is_allowed()) {
+        reached.extend(opencode_places::reached_below(base).into_iter().map(Reach::Found));
+    }
+    reached
 }
 
 fn reach_below_with(base: &str, walk: Walk, seen: &mut usize) -> Vec<Reach> {

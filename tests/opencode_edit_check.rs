@@ -46,6 +46,27 @@ impl Fixture {
     fn check(&self, envs: &[(&str, &Path)], target: &str) -> String {
         self.effect(&self.project, envs, target)
     }
+
+    fn shell(&self, envs: &[(&str, &Path)], command: &str) -> String {
+        let envelope = serde_json::json!({ "tool": "shell", "command": command, "cwd": self.project, "root": self.project }).to_string();
+        let mut hook = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        hook.args(["hook", "opencode"])
+            .current_dir(&self.project)
+            .env_clear()
+            .env("HOME", &self.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (name, value) in envs {
+            hook.env(name, value);
+        }
+        let mut child = hook.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        let decision: serde_json::Value = serde_json::from_slice(&output.stdout).expect("decision json");
+        decision["effect"].as_str().expect("effect").to_string()
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -123,4 +144,91 @@ fn a_relative_opencode_config_is_protected_where_the_service_and_the_session_wou
     assert_eq!(fixture.effect(&service, &envs, "service/custom.json"), "ask");
     assert_eq!(fixture.effect(&service, &envs, "custom.json"), "ask");
     assert_eq!(fixture.effect(&service, &envs, "service/other.json"), "allow");
+}
+
+fn configured(fixture: &Fixture) -> (PathBuf, PathBuf) {
+    let dir = fixture.project.join("tools/oc-settings");
+    let file = fixture.project.join("cfg/mine.json");
+    std::fs::create_dir_all(dir.join("plugins")).expect("mkdir settings");
+    std::fs::create_dir_all(fixture.project.join("cfg")).expect("mkdir cfg");
+    std::fs::write(dir.join("plugins/safe-chains.js"), "").expect("write plugin");
+    std::fs::write(&file, "{}").expect("write config");
+    (dir, file)
+}
+
+#[test]
+fn a_shell_write_to_a_configured_place_asks_wherever_the_edit_tool_does() {
+    let fixture = Fixture::new();
+    let (dir, file) = configured(&fixture);
+    let envs = [("OPENCODE_CONFIG_DIR", dir.as_path()), ("OPENCODE_CONFIG", file.as_path())];
+    for target in ["tools/oc-settings/plugins/x.js", "tools/oc-settings/new.txt", "cfg/mine.json"] {
+        assert_eq!(fixture.check(&envs, target), "ask", "edit {target}");
+        let absolute = fixture.project.join(target);
+        let absolute = absolute.to_str().expect("utf8");
+        for command in [
+            format!("echo x > {target}"),
+            format!("echo x >> {absolute}"),
+            format!("touch {target}"),
+            format!("cp notes.txt {target}"),
+            format!("rm {target}"),
+            format!("sed -i s/a/b/ {target}"),
+            format!("echo x | tee {target}"),
+        ] {
+            assert_eq!(fixture.shell(&envs, &command), "ask", "{command}");
+        }
+    }
+    for command in [
+        "cd cfg && echo x > mine.json", "rm cfg/*.json", "rm -rf tools", "mv tools elsewhere", "mv cfg elsewhere", "rm -r cfg",
+        "chmod -R 700 tools", "find tools -type f -delete", "find tools -type f -exec rm {} +", "cp -r other/. tools",
+        "rsync -a other/ tools/",
+    ] {
+        assert_eq!(fixture.shell(&envs, command), "ask", "{command}");
+    }
+    for command in ["echo x > notes.txt", "echo x > cfg/other.json", "cat cfg/mine.json", "rm -r build", "touch tools/readme"] {
+        assert_eq!(fixture.shell(&envs, command), "allow", "{command}");
+    }
+    assert_eq!(fixture.shell(&[], "echo x > cfg/mine.json"), "allow");
+}
+
+#[test]
+fn a_shell_write_to_a_relative_configured_place_asks() {
+    let fixture = Fixture::new();
+    configured(&fixture);
+    let envs = [("OPENCODE_CONFIG_DIR", Path::new("tools/oc-settings")), ("OPENCODE_CONFIG", Path::new("cfg/mine.json"))];
+    assert_eq!(fixture.shell(&envs, "echo x > cfg/mine.json"), "ask");
+    assert_eq!(fixture.shell(&envs, "echo x > tools/oc-settings/a.js"), "ask");
+}
+
+#[test]
+fn a_value_that_cannot_be_placed_makes_every_write_ask() {
+    let fixture = Fixture::new();
+    for name in ["OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG", "XDG_CONFIG_HOME"] {
+        let envs = [(name, Path::new("~someone/settings"))];
+        assert_eq!(fixture.shell(&envs, "echo x > notes.txt"), "ask", "{name}");
+        assert_eq!(fixture.check(&envs, "notes.txt"), "ask", "{name}");
+        assert_eq!(fixture.shell(&envs, "cat notes.txt > /dev/null"), "allow", "{name}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_value_that_is_not_text_makes_every_write_ask() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let fixture = Fixture::new();
+    let value = Path::new(std::ffi::OsStr::from_bytes(b"settings-\xff"));
+    assert_eq!(fixture.shell(&[("OPENCODE_CONFIG_DIR", value)], "echo x > notes.txt"), "ask");
+    assert_eq!(fixture.check(&[("OPENCODE_CONFIG_DIR", value)], "notes.txt"), "ask");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_shell_write_to_the_file_behind_a_linked_opencode_config_asks() {
+    let fixture = Fixture::new();
+    let dotfiles = fixture.project.join("dotfiles");
+    std::fs::create_dir_all(&dotfiles).expect("mkdir dotfiles");
+    std::fs::write(dotfiles.join("oc.json"), "{}").expect("write config");
+    std::os::unix::fs::symlink(dotfiles.join("oc.json"), fixture.home.join(".config/opencode/opencode.json")).expect("link");
+    assert_eq!(fixture.shell(&[], "echo x > dotfiles/oc.json"), "ask");
+    assert_eq!(fixture.shell(&[], "rm -rf dotfiles"), "ask");
+    assert_eq!(fixture.shell(&[], "echo x > dotfiles/other.json"), "allow");
 }

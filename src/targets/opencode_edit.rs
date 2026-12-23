@@ -1,9 +1,9 @@
-use std::ffi::OsStr;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
 use crate::engine::facet::LocalLocus;
+use crate::engine::resolve::regions::opencode_places::{Asked, OpenCodePlaces, gather_homes, normalize_lexical, resolve_physical};
 use crate::engine::resolve::{locus, regions};
 use crate::pathctx;
 use crate::targets::{GatedPolicy, HookDirs, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, ParseError, hook_dirs};
@@ -52,18 +52,9 @@ struct PathAnchor {
 }
 
 struct ProtectedAnchors {
-    opencode_dirs: Vec<PathAnchor>,
-    opencode_files: Vec<PathAnchor>,
+    opencode: OpenCodePlaces,
     safe_chains_configs: Vec<PathAnchor>,
     safe_chains_bins: Vec<PathAnchor>,
-}
-
-fn resolve_physical(path: &Path) -> PathBuf {
-    let lex = normalize_lexical(path);
-    match lex.to_str() {
-        Some(raw) if raw.starts_with('/') => PathBuf::from(pathctx::resolve_physical(raw)),
-        _ => lex,
-    }
 }
 
 fn push_unique_anchor(list: &mut Vec<PathAnchor>, raw: PathBuf) {
@@ -75,71 +66,15 @@ fn push_unique_anchor(list: &mut Vec<PathAnchor>, raw: PathBuf) {
     list.push(PathAnchor { lexical, physical });
 }
 
-fn gather_homes() -> Vec<PathBuf> {
-    let mut homes = Vec::new();
-    for var in ["HOME", "OPENCODE_TEST_HOME"] {
-        if let Some(val) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            let p = PathBuf::from(val);
-            if p.is_absolute() && !homes.contains(&p) {
-                homes.push(p);
-            }
-        }
-    }
-    homes
-}
-
-/// OpenCode resolves a relative setting against the folder its service runs in, which this check
-/// inherits and which need not be the session's, so both readings are protected.
-fn env_paths(raw: &OsStr, cwd: &Path) -> Vec<PathBuf> {
-    if raw.is_empty() {
-        return Vec::new();
-    }
-    if let Some(rest) = raw.to_str().and_then(|s| s.strip_prefix("~/")) {
-        return gather_homes().into_iter().map(|home| home.join(rest)).collect();
-    }
-    let service = std::env::current_dir().ok();
-    let mut out: Vec<PathBuf> = [Some(cwd), service.as_deref()].into_iter().flatten().map(|base| base.join(raw)).collect();
-    out.dedup();
-    out
-}
-
 impl ProtectedAnchors {
     fn gather(cwd: &Path) -> Self {
-        let mut opencode_dirs = Vec::new();
-        let mut opencode_files = Vec::new();
         let mut safe_chains_configs = Vec::new();
         let mut safe_chains_bins = Vec::new();
 
         for home in gather_homes() {
-            push_unique_anchor(&mut opencode_dirs, home.join(".config").join("opencode"));
             push_unique_anchor(&mut safe_chains_configs, home.join(".config").join("safe-chains.toml"));
         }
-        let from_env = |name: &str| std::env::var_os(name).map(|value| env_paths(&value, cwd)).unwrap_or_default();
-        for xdg in from_env("XDG_CONFIG_HOME") {
-            push_unique_anchor(&mut opencode_dirs, xdg.join("opencode"));
-        }
-        for dir in from_env("OPENCODE_CONFIG_DIR") {
-            push_unique_anchor(&mut opencode_dirs, dir);
-        }
-        for file in from_env("OPENCODE_CONFIG") {
-            push_unique_anchor(&mut opencode_files, file);
-        }
-
-        // A linked file is written through its target, whose own name says nothing.
-        let config_dirs: Vec<PathBuf> = opencode_dirs.iter().map(|a| a.lexical.clone()).collect();
-        for dir in config_dirs {
-            for name in ["opencode.json", "opencode.jsonc"] {
-                push_unique_anchor(&mut opencode_files, dir.join(name));
-            }
-            for name in ["plugin", "plugins"] {
-                push_unique_anchor(&mut opencode_dirs, dir.join(name));
-            }
-        }
         for folder in cwd.ancestors() {
-            for name in ["opencode.json", "opencode.jsonc"] {
-                push_unique_anchor(&mut opencode_files, folder.join(name));
-            }
-            push_unique_anchor(&mut opencode_dirs, folder.join(".opencode"));
             push_unique_anchor(&mut safe_chains_configs, folder.join(".safe-chains.toml"));
         }
 
@@ -152,47 +87,21 @@ impl ProtectedAnchors {
                 push_unique_anchor(&mut safe_chains_bins, cwd.join(dir).join("safe-chains"));
             }
         }
-        Self { opencode_dirs, opencode_files, safe_chains_configs, safe_chains_bins }
+        Self { opencode: OpenCodePlaces::gather(&[cwd.to_path_buf()]), safe_chains_configs, safe_chains_bins }
     }
 }
 
-fn normalize_lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for comp in path.components() {
-        match comp {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() {
-                    out.push(comp.as_os_str());
+/// Whether `candidate` could be `anchor`, comparing every folder by the rule the region shields use.
+fn matches_anchor(candidate: &Path, anchor: &PathAnchor, fold: bool) -> bool {
+    [&anchor.lexical, &anchor.physical].into_iter().any(|place| {
+        candidate.components().count() == place.components().count()
+            && candidate.components().zip(place.components()).all(|(part, expected)| {
+                match (part.as_os_str().to_str(), expected.as_os_str().to_str()) {
+                    (Some(p), Some(e)) => regions::metadata::could_be_the_component(p, e, fold),
+                    _ => part == expected,
                 }
-            }
-            _ => out.push(comp.as_os_str()),
-        }
-    }
-    out
-}
-
-/// Whether `candidate` could be `anchor` or, unless `exact`, lie inside it, comparing every folder
-/// by the rule the region shields use.
-fn could_land(candidate: &Path, anchor: &Path, fold: bool, exact: bool) -> bool {
-    let mut parts = candidate.components();
-    for expected in anchor.components() {
-        let Some(part) = parts.next() else {
-            return false;
-        };
-        let same = match (part.as_os_str().to_str(), expected.as_os_str().to_str()) {
-            (Some(p), Some(e)) => regions::metadata::could_be_the_component(p, e, fold),
-            _ => part == expected,
-        };
-        if !same {
-            return false;
-        }
-    }
-    !exact || parts.next().is_none()
-}
-
-fn matches_anchor(candidate: &Path, anchor: &PathAnchor, fold: bool, exact: bool) -> bool {
-    could_land(candidate, &anchor.lexical, fold, exact) || could_land(candidate, &anchor.physical, fold, exact)
+            })
+    })
 }
 
 fn placed_has_component(placed: &pathctx::Placed, names: &[&str], fold: bool) -> bool {
@@ -255,12 +164,11 @@ fn classify_one_path(raw: &str, cwd: &Path, anchors: &ProtectedAnchors) -> Prote
     let placed_rebind = pathctx::place_for(&literal(raw), pathctx::anchor::Use::Rebind);
     let candidates = candidate_paths(raw, cwd, &placed_write, &placed_rebind);
 
+    let as_written = Asked { shell: false, moves: false };
     let hits_opencode = placed_has_component(&placed_write, OPENCODE_SEGMENT_NAMES, fold)
         || placed_has_component(&placed_rebind, OPENCODE_SEGMENT_NAMES, fold)
-        || candidates.iter().any(|c| {
-            anchors.opencode_dirs.iter().any(|d| matches_anchor(c, d, fold, false))
-                || anchors.opencode_files.iter().any(|f| matches_anchor(c, f, fold, true))
-        });
+        || anchors.opencode.unplaceable
+        || candidates.iter().any(|c| anchors.opencode.covers(c, fold, as_written));
     if hits_opencode {
         return ProtectionKind::OpenCode;
     }
@@ -272,7 +180,7 @@ fn classify_one_path(raw: &str, cwd: &Path, anchors: &ProtectedAnchors) -> Prote
                 .safe_chains_configs
                 .iter()
                 .chain(&anchors.safe_chains_bins)
-                .any(|f| matches_anchor(c, f, fold, true))
+                .any(|f| matches_anchor(c, f, fold))
         });
     if hits_safe_chains {
         return ProtectionKind::SafeChains;
@@ -360,13 +268,10 @@ mod tests {
         std::fs::write(&bin_real, "").expect("write bin");
 
         let mut anchors = ProtectedAnchors {
-            opencode_dirs: Vec::new(),
-            opencode_files: Vec::new(),
+            opencode: OpenCodePlaces::of(&[&custom_oc], &[&cfg_file]),
             safe_chains_configs: Vec::new(),
             safe_chains_bins: Vec::new(),
         };
-        push_unique_anchor(&mut anchors.opencode_dirs, custom_oc.clone());
-        push_unique_anchor(&mut anchors.opencode_files, cfg_file.clone());
         push_unique_anchor(&mut anchors.safe_chains_configs, real_cfg.clone());
         push_unique_anchor(&mut anchors.safe_chains_bins, bin_real.clone());
 
