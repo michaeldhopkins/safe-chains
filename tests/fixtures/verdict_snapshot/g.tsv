@@ -12448,7 +12448,7 @@ gotestsum --junitfile-testsuite-name x	safe-read
 gotestsum --max-fails x	safe-read
 gotestsum --no-color	safe-read
 gotestsum --packages x	safe-read
-gotestsum --post-run-command x	denied
+gotestsum --post-run-command x	safe-read
 gotestsum --raw-command x	denied
 gotestsum --rerun-fails --rerun-fails-report ./rerun.txt	safe-write
 gotestsum --rerun-fails x	safe-read

@@ -1884,7 +1884,7 @@ single_value = true
 because = "where go-task writes the checksums that decide whether a task is skipped as up to date"
 measured = false
 [env.RESTIC_PASSWORD_COMMAND]
-shape = "program"
+shape = "exec-path"
 single_value = true
 twin_flag = "restic --password-command {v} snapshots"
 twin_base = "restic snapshots"

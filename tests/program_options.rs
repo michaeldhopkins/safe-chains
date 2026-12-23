@@ -7,15 +7,12 @@ use safe_chains::is_safe_command as ok;
 
 /// `(command before the flag, flag, operands after)` for a flag whose value is run as a program.
 const PROGRAM_FLAGS: &[(&str, &str, &str)] = &[
-    ("restic", "--password-command", "snapshots"),
-    ("restic snapshots", "--password-command", ""),
     ("mypy", "--python-executable", "a.py"),
     ("pip-sync", "--python-executable", ""),
     ("helmfile", "--helm-binary", "lint"),
     ("helmfile", "-b", "lint"),
     ("kustomize build", "--helm-command", "."),
     ("steep check", "--steep-command", ""),
-    ("gotestsum", "--post-run-command", ""),
     ("tcpdump -r a.pcap", "-z", ""),
 ];
 
@@ -131,5 +128,31 @@ fn the_words_after_the_separator_are_judged_as_the_command_they_become() {
     }
     for line in ["leaks --atExit -- ls", "gotestsum --raw-command -- go test -json ./...", "gotestsum -- -count=1 ./...", "gotestsum --"] {
         assert!(ok(line), "{line}");
+    }
+}
+
+/// Flags whose value the tool splits into words itself, with no shell.
+const SPLIT_FLAGS: &[(&str, &str, &str)] = &[
+    ("restic", "--password-command", "snapshots"),
+    ("restic snapshots", "--password-command", ""),
+    ("gotestsum", "--post-run-command", ""),
+];
+
+/// Text a shell would read as two commands, and a tool that splits it reads as one.
+const ONE_ARGV_TO_THE_TOOL: &[&str] = &[
+    "find . ; echo -delete", "find . | echo -delete", "find . && echo -delete", "find . # -delete", "find .\necho -delete",
+    "find . & echo -delete", "find . || echo -delete", "/tmp/x",
+];
+
+#[test]
+fn a_value_the_tool_splits_itself_is_never_judged_as_a_shell_line() {
+    for value in ONE_ARGV_TO_THE_TOOL {
+        for (prefix, flag, operands) in SPLIT_FLAGS {
+            for line in lines(prefix, flag, value, operands) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+        let line = format!("RESTIC_PASSWORD_COMMAND='{value}' restic snapshots");
+        assert!(!ok(&line), "{line}");
     }
 }
