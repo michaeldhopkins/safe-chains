@@ -475,6 +475,9 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
         return Verdict::Denied;
     }
+    if !cmd.words.is_empty() && cmd.env.iter().any(|(name, value)| resets_a_value(name, &certain_value(value))) {
+        return Verdict::Denied;
+    }
 
     let env_sub_v = cmd
         .env
@@ -533,6 +536,19 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 
     let cmd_v = super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), leaf_verdict)));
     sub_v.combine(cmd_v).combine(redir_v)
+}
+
+/// Whether setting `name` to `value` in front of a command changes a value the line already gave
+/// it. A function body or script that reads the name sees the new one, while the line is judged
+/// with the old, so the caller refuses. `+=` always changes it.
+pub(crate) fn resets_a_value(name: &str, value: &str) -> bool {
+    use crate::pathctx::item_shape::{Binding, binding};
+    let appended = name.strip_suffix('+');
+    match binding(appended.unwrap_or(name)) {
+        Binding::Unbound => false,
+        Binding::Loop => true,
+        Binding::Value(old) => appended.is_some() || old != value,
+    }
 }
 
 fn leaf_verdict(tokens: &[Token]) -> Verdict {
