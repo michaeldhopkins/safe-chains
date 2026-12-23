@@ -1388,7 +1388,7 @@ because = "host.<triple>.rustdocflags, the per-triple spelling of host.rustdocfl
 measured = false
 [env.CFLAGS]
 shape = "option-string"
-allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic", "-Wshadow", "-Wconversion",
+allowed = ["-O*", "-g", "-g0", "-g1", "-g2", "-g3", "-ggdb*", "-gdwarf*", "-gline-tables-only", "-gsplit-dwarf*", "-gz*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic", "-Wshadow", "-Wconversion",
            "-Wformat*", "-Wunused*", "-w", "-std=*", "-pedantic", "-pipe", "-fPIC", "-fPIE", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-pthread"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }, { flag = "-L", role = "exec", sep = "space" }]
@@ -1398,7 +1398,7 @@ measured = false
 target_spellings = true
 [env.CXXFLAGS]
 shape = "option-string"
-allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic", "-Wshadow", "-Wconversion",
+allowed = ["-O*", "-g", "-g0", "-g1", "-g2", "-g3", "-ggdb*", "-gdwarf*", "-gline-tables-only", "-gsplit-dwarf*", "-gz*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-Wpedantic", "-Wshadow", "-Wconversion",
            "-Wformat*", "-Wunused*", "-w", "-std=*", "-pedantic", "-pipe", "-fPIC", "-fPIE", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-pthread"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }, { flag = "-L", role = "exec", sep = "space" }]
@@ -1408,7 +1408,7 @@ measured = false
 target_spellings = true
 [env.BINDGEN_EXTRA_CLANG_ARGS]
 shape = "option-string"
-allowed = ["-O*", "-g*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-w", "-std=*", "-pedantic", "-fno-*",
+allowed = ["-O*", "-g", "-g0", "-g1", "-g2", "-g3", "-ggdb*", "-gdwarf*", "-gline-tables-only", "-gsplit-dwarf*", "-gz*", "-Wall", "-Wextra", "-Werror*", "-Wno-*", "-w", "-std=*", "-pedantic", "-fno-*",
            "-march=*", "-mtune=*", "-D*", "-U*", "-x", "-xc", "-xc++", "--target=*"]
 path_flags = [{ flag = "-I", role = "exec", sep = "space" }]
 value_flags = ["-D", "-U", "-x"]

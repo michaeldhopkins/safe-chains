@@ -80,3 +80,21 @@ fn perl5opt_and_pytest_wildcards_cannot_smuggle_switches_after_option_value() {
         assert!(command_verdict(ok).is_allowed(), "valid wildcard option denied: {ok}");
     }
 }
+
+#[test]
+fn a_debug_wildcard_in_compiler_flags_names_only_debug_options() {
+    let _ = isolate_home::home();
+    for variable in ["CFLAGS", "CXXFLAGS", "BINDGEN_EXTRA_CLANG_ARGS"] {
+        for bad in ["-gcc-toolchain /tmp/evil", "-gcc-toolchain=/tmp/evil", "-gen-cdb-fragment-path /tmp/evil", "-gen-reproducer"] {
+            let cmd = format!("{variable}='{bad}' cargo build");
+            assert!(!command_verdict(&cmd).is_allowed(), "approved: {cmd}");
+        }
+        for ok in [
+            "-g", "-g0", "-g1", "-g2", "-g3", "-ggdb", "-ggdb3", "-gdwarf", "-gdwarf-4", "-gline-tables-only", "-gsplit-dwarf",
+            "-gsplit-dwarf=split", "-gz", "-gz=zlib",
+        ] {
+            let cmd = format!("{variable}='{ok}' cargo build");
+            assert!(command_verdict(&cmd).is_allowed(), "denied: {cmd}");
+        }
+    }
+}
