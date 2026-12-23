@@ -155,12 +155,13 @@ fn claude_hook_recognizes_hashed_v21355_and_legacy_scratchpads() {
 
     let sid = "11111111-2222-4333-8444-555555555555";
     let other_sid = "22222222-2222-4333-8444-555555555555";
+    let uid = own_uid(home_dir.path());
     let tag = sha256_session_tag(sid);
     let other_tag = sha256_session_tag(other_sid);
 
-    let mut scratch_paths = vec![format!("/tmp/claude-501/s/{tag}/scratchpad/gen.sh")];
+    let mut scratch_paths = vec![format!("/tmp/claude-{uid}/s/{tag}/scratchpad/gen.sh")];
     if cfg!(target_os = "macos") {
-        scratch_paths.push(format!("/private/tmp/claude-501/s/{tag}/scratchpad/gen.sh"));
+        scratch_paths.push(format!("/private/tmp/claude-{uid}/s/{tag}/scratchpad/gen.sh"));
     }
     scratch_paths.push(format!("/tmp/claude-501/-Users-u-proj/{sid}/scratchpad/gen.sh"));
 
@@ -194,4 +195,93 @@ fn claude_hook_recognizes_hashed_v21355_and_legacy_scratchpads() {
         let (out, _, _) = hooks::run_hook_in(&["hook", "claude"], &claude_payload(cwd, Some(sid), &spoof), Some(cwd), home);
         assert!(out.contains("it runs code from"), "spoof `{spoof}` must not be allowed: {out}");
     }
+}
+
+fn own_uid(owned: &Path) -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(owned).expect("stat own folder").uid()
+}
+
+fn decision(out: &str) -> Option<String> {
+    let parsed: Value = serde_json::from_str(out).ok()?;
+    parsed["hookSpecificOutput"]["permissionDecision"]
+        .as_str()
+        .or_else(|| parsed["decision"].as_str())
+        .map(str::to_string)
+}
+
+fn approves(out: &str) -> bool {
+    matches!(decision(out).as_deref(), Some("allow" | "auto_approve"))
+}
+
+fn tag_paths_outside_the_layout(uid: u32, tag: &str) -> Vec<String> {
+    let other = uid + 1;
+    let own = format!("/tmp/claude-{uid}");
+    vec![
+        format!("/tmp/{tag}/x.sh"),
+        format!("/tmp/{tag}"),
+        format!("/var/tmp/{tag}/x.sh"),
+        format!("/tmp/anything/{tag}/deep/x.sh"),
+        format!("/tmp/claude-{other}/s/{tag}/scratchpad/x.sh"),
+        format!("/tmp/claude/s/{tag}/scratchpad/x.sh"),
+        format!("/tmp/claude-/s/{tag}/scratchpad/x.sh"),
+        format!("/tmp/s/{tag}/scratchpad/x.sh"),
+        format!("/tmp/claude-0{uid}/s/{tag}/scratchpad/x.sh"),
+        format!("{own}/s/{tag}/x.sh"),
+        format!("{own}/s/{tag}/some.out"),
+        format!("{own}/s/{tag}/scratchpad-evil/x.sh"),
+        format!("{own}/s/{tag}/work/scratchpad/x.sh"),
+        format!("{own}/{tag}/scratchpad/x.sh"),
+        format!("{own}/t/{tag}/scratchpad/x.sh"),
+        format!("/tmp/a/claude-{uid}/s/{tag}/scratchpad/x.sh"),
+    ]
+}
+
+#[test]
+fn the_session_tag_counts_only_in_the_exact_claude_layout() {
+    let (home_dir, proj_dir) = isolated_home_and_project();
+    let home = Some(home_dir.path());
+    let cwd = proj_dir.as_path();
+    let uid = own_uid(home_dir.path());
+    let sid = "11111111-2222-4333-8444-555555555555";
+    let tag = sha256_session_tag(sid);
+    let ask = |path: &str| {
+        let payload = claude_payload(cwd, Some(sid), &format!("bash {path}"));
+        hooks::run_hook_in(&["hook", "claude"], &payload, Some(cwd), home).0
+    };
+
+    let admitted: Vec<String> = tag_paths_outside_the_layout(uid, &tag).into_iter().filter(|path| approves(&ask(path))).collect();
+    assert!(admitted.is_empty(), "allowed outside the layout: {admitted:#?}");
+
+    for path in [format!("/tmp/claude-{uid}/s/{tag}/scratchpad/x.sh"), format!("/tmp/claude-{uid}/s/{tag}/scratchpad/a/b/x.sh")] {
+        assert!(approves(&ask(&path)), "{path}");
+    }
+}
+
+#[test]
+fn the_session_tag_counts_for_no_other_harness() {
+    let (home_dir, proj_dir) = isolated_home_and_project();
+    let home = Some(home_dir.path());
+    let cwd = proj_dir.as_path();
+    let uid = own_uid(home_dir.path());
+    let id = "11111111-2222-4333-8444-555555555555";
+    let tag = sha256_session_tag(id);
+    let ask = |path: &str| {
+        let payload = serde_json::json!({
+            "conversationId": id,
+            "cwd": cwd,
+            "workspacePaths": [cwd],
+            "toolCall": { "name": "run_command", "args": { "CommandLine": format!("bash {path}") } },
+        })
+        .to_string();
+        hooks::run_hook_in(&["hook", "antigravity"], &payload, Some(cwd), home).0
+    };
+
+    let published = format!("/tmp/{id}/x.sh");
+    assert!(approves(&ask(&published)), "{}", ask(&published));
+
+    let mut paths = tag_paths_outside_the_layout(uid, &tag);
+    paths.push(format!("/tmp/claude-{uid}/s/{tag}/scratchpad/x.sh"));
+    let admitted: Vec<String> = paths.into_iter().filter(|path| approves(&ask(path))).collect();
+    assert!(admitted.is_empty(), "allowed for another harness: {admitted:#?}");
 }

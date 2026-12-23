@@ -145,9 +145,8 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     arm_failure_deny(format);
     // Claude's own permission files are trust ONLY when Claude is the harness being served.
     // Every other target gets safe-chains' own classification and nothing borrowed.
-    if target_name == "claude" {
-        safe_chains::trust_claude_config();
-    }
+    let _claude =
+        (target_name == "claude").then(|| (safe_chains::trust_claude_config(), safe_chains::pathctx::consumer::enter_claude_harness()));
     // Antigravity installs the named workspace root only. None named reads no project file.
     // A named root that cannot be used asks, and does not fall back to this process's directory.
     if target_name == "antigravity"

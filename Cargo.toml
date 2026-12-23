@@ -55,6 +55,10 @@ tempfile = { version = "3", optional = true }
 [build-dependencies]
 toml = "0.8"
 
+# The process's own uid, which names Claude Code's `claude-<uid>` temp folder, without unsafe code.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 [dev-dependencies]
 # Unifies `test-home` into `cargo test`, including the `safe-chains` binary those tests spawn.
 # `cargo build` does not read dev-dependencies, so a release binary leaves the feature off.

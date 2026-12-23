@@ -604,6 +604,7 @@ dependencies = [
  "expectrl",
  "proc-macro2",
  "proptest",
+ "rustix",
  "safe-chains",
  "serde",
  "serde_json",

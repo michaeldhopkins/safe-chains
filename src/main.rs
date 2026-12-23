@@ -333,6 +333,7 @@ fn main() {
                 // same command and the same config. The bare stdin mode IS the Claude hook (see the
                 // CLI docs), so Claude is this binary's default persona; `hook <tool>` is how you
                 // ask about a different harness.
+                let _claude = folder_level.is_none().then(safe_chains::pathctx::consumer::enter_claude_harness);
                 if folder_level.is_none() {
                     safe_chains::trust_claude_config();
                 }

@@ -11,18 +11,22 @@ const TEMP_ROOTS_ANY_CASE: &[&str] =
 /// folding `/TMP` into the scratchpad on a case-sensitive volume would treat a different directory
 /// as this session's.
 pub fn under_temp_root(path: &str) -> bool {
-    if TEMP_ROOTS.iter().any(|r| path.starts_with(r)) {
-        return true;
+    !below_temp_roots(path).is_empty()
+}
+
+pub(super) fn below_temp_roots(path: &str) -> Vec<&str> {
+    let mut below: Vec<&str> = TEMP_ROOTS.iter().filter_map(|r| path.strip_prefix(r)).collect();
+    if crate::engine::resolve::regions::current_os() == "macos" {
+        below.extend(MACOS_TEMP_ROOTS.iter().filter_map(|r| path.strip_prefix(r)));
+        below.extend(below_macos_user_temporary(path));
     }
-    if crate::engine::resolve::regions::current_os() == "macos"
-        && (MACOS_TEMP_ROOTS.iter().any(|r| path.starts_with(r)) || macos_user_temporary(path))
-    {
-        return true;
-    }
-    std::env::var("TMPDIR").ok().is_some_and(|t| {
+    if let Ok(t) = std::env::var("TMPDIR") {
         let t = t.trim_end_matches('/');
-        !t.is_empty() && t.starts_with('/') && path.starts_with(&format!("{t}/"))
-    })
+        if !t.is_empty() && t.starts_with('/') {
+            below.extend(path.strip_prefix(&format!("{t}/")));
+        }
+    }
+    below
 }
 
 /// Whether `path` names a temporary directory, including a case variant, the macOS data-volume
@@ -66,16 +70,22 @@ fn tmpdir_spellings() -> Vec<String> {
 }
 
 /// `/var/folders/<segment>/<segment>/T/<child>`, or the `/private` spelling of that directory.
-pub(crate) fn macos_user_temporary(path: &str) -> bool {
-    user_temporary(path, "/var/folders/") || user_temporary(path, "/private/var/folders/")
+pub(super) fn below_macos_user_temporary(path: &str) -> Option<&str> {
+    user_temporary(path, "/var/folders/").or_else(|| user_temporary(path, "/private/var/folders/"))
 }
 
-pub(super) fn matches_session_component(id: &str, path: &str) -> bool {
-    if id.len() < 8 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return false;
-    }
-    let tag = claude_session_tag(id);
-    path.split('/').any(|seg| seg == id || seg == tag)
+pub(super) fn usable_session_id(id: &str) -> bool {
+    id.len() >= 8 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub(super) fn names_session_id(id: &str, path: &str) -> bool {
+    path.split('/').any(|seg| seg == id)
+}
+
+pub(super) fn in_claude_tag_layout(id: &str, uid: u32, below_root: &str) -> bool {
+    let mut parts = below_root.split('/');
+    let layout = [format!("claude-{uid}"), "s".to_string(), claude_session_tag(id), "scratchpad".to_string()];
+    layout.iter().all(|expected| parts.next() == Some(expected.as_str())) && parts.all(|part| part != "..")
 }
 
 fn claude_session_tag(id: &str) -> String {
@@ -85,13 +95,10 @@ fn claude_session_tag(id: &str) -> String {
     format!("{:012}", u64::from_be_bytes(prefix) % 1_000_000_000_000)
 }
 
-fn user_temporary(path: &str, prefix: &str) -> bool {
-    let Some(rest) = path.strip_prefix(prefix) else {
-        return false;
-    };
-    let mut parts = rest.split('/');
+fn user_temporary<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
+    let mut parts = path.strip_prefix(prefix)?.splitn(4, '/');
     let seg = |part: Option<&str>| part.is_some_and(|part| !part.is_empty() && part != "." && part != "..");
-    seg(parts.next()) && seg(parts.next()) && parts.next() == Some("T") && parts.next().is_some()
+    if seg(parts.next()) && seg(parts.next()) && parts.next() == Some("T") { parts.next() } else { None }
 }
 
 #[cfg(test)]
@@ -116,13 +123,13 @@ mod tests {
             let dot = format!("{root}/./{second}/T/{rest}");
             let dotdot = format!("{root}/{first}/../T/{rest}");
             let nested = format!("{root}/{first}/{second}/T/{rest}/nested");
-            prop_assert_eq!(super::macos_user_temporary(&path), kind == "T");
-            prop_assert!(!super::macos_user_temporary(&short));
-            prop_assert!(!super::macos_user_temporary(&deep));
-            prop_assert!(!super::macos_user_temporary(&bare));
-            prop_assert!(!super::macos_user_temporary(&dot));
-            prop_assert!(!super::macos_user_temporary(&dotdot));
-            prop_assert!(super::macos_user_temporary(&nested));
+            prop_assert_eq!(super::below_macos_user_temporary(&path).is_some(), kind == "T");
+            prop_assert!(!super::below_macos_user_temporary(&short).is_some());
+            prop_assert!(!super::below_macos_user_temporary(&deep).is_some());
+            prop_assert!(!super::below_macos_user_temporary(&bare).is_some());
+            prop_assert!(!super::below_macos_user_temporary(&dot).is_some());
+            prop_assert!(!super::below_macos_user_temporary(&dotdot).is_some());
+            prop_assert!(super::below_macos_user_temporary(&nested).is_some());
         }
     }
 }
