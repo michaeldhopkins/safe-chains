@@ -138,11 +138,6 @@ owed = [
 "src/cst/opaque/declared.rs" = ["src/cst/opaque_tests.rs::a_rebound_variable_is_not_read_stale"]
 "src/cst/opaque/items.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
 "src/cst/opaque/walk.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
-"src/cst/opaque/glob.rs" = [
-  "literals_match_themselves",
-  "repeating_stars_never_changes_the_match",
-  "src/cst/glob_tests.rs::a_glob_is_approved_only_when_no_match_can_lead_with_a_dash",
-]
 "src/handlers/pattern_flags.rs" = [
   "a_cluster_carrying_e_or_f_supplies_a_pattern",
   "every_prefix_of_a_pattern_long_flag_supplies_a_pattern",
@@ -517,12 +512,6 @@ owed = [
   "options_that_only_shape_a_new_session_never_pass",
   "a_reattach_with_a_valued_option_still_takes_one_session_name",
 ]
-"src/handlers/system/open.rs" = [
-  "an_operand_that_is_not_a_web_address_is_denied_without_a_document_flag",
-  "a_document_flag_lets_the_same_operand_through",
-  "a_url_flag_value_must_be_a_web_address_even_with_a_document_flag",
-  "an_operand_with_a_scheme_other_than_the_web_is_denied_with_any_flag",
-]
 "src/handlers/system/ssh.rs" = [
   "a_file_named_to_the_auth_probe_is_refused_in_every_spelling",
   "naming_no_file_keeps_the_auth_probe_approved_in_every_spelling",
@@ -752,6 +741,8 @@ owed = [
 "src/cli.rs" = "clap argument declarations only"
 "src/handlers/cargo_runs_this.rs" = "reads the nearest Cargo.toml to learn which package cargo run starts"
 "src/handlers/ruby/gemfile.rs" = "reads the folders above the working directory for the Gemfile Bundler loads"
+"src/handlers/system/open.rs" = "looks for an http: or https: folder where open runs, which would make a web address a file path"
+"src/cst/opaque/glob.rs" = "lists directories on disk to learn what a glob expands to"
 "src/config_cli.rs" = "prints what a config change did and exits"
 "src/decisionlog.rs" = "appends to the decision log under HOME"
 "src/docs.rs" = "renders the command docs and writes the mdbook tree"
