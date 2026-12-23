@@ -66,6 +66,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
     let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
+    let mut conditional = super::rebinding::Conditional::default();
     let mut out = Vec::with_capacity(script.0.len());
     for (at, stmt) in script.0.iter().enumerate() {
         let starts = flow.start(previous, &ran_in);
@@ -80,9 +81,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         let before = std::mem::replace(&mut previous, stmt.op);
         let _cwd = crate::pathctx::enter_cwd(starts.first().cloned().flatten());
         ran_in = starts;
-        for (name, value) in statement_assignments(&stmt.pipeline) {
-            _vars.push(crate::pathctx::enter_var(name, value));
-        }
+        conditional.bind(before, &script.0[at..], statement_assignments(&stmt.pipeline), &mut _vars);
         // Rebinds the shell keeps but we cannot attribute — a `VAR=…` or `name() {…}` inside a
         // compound or a called function. Pushed AFTER the precise bindings above so the uncertain
         // value wins for that name; a statement handled precisely contributes nothing here.

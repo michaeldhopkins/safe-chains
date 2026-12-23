@@ -1,7 +1,8 @@
 //! Values and definitions a call changes that the words of the line do not show.
 
 use super::check::{ShellEffects, certain_value, lookup_function, scan_script_effects};
-use super::{SimpleCmd, Word};
+use super::scope_budget::rebind_uncertain;
+use super::{ListOp, SimpleCmd, Stmt, Word};
 use crate::pathctx::item_shape::{Binding, binding};
 
 /// Whether setting `name` to `value` in front of a command changes a value the line already gave
@@ -35,6 +36,39 @@ pub(super) fn scan_call(cmd: &SimpleCmd, name: String, depth: usize, seen: &mut 
     if !seen.contains(&key) {
         seen.push(key);
         scan_script_effects(written.as_ref().unwrap_or(&body), depth, seen, out);
+    }
+}
+
+/// The names assigned behind `&&` in a chain still running: their values hold only inside it.
+#[derive(Default)]
+pub(super) struct Conditional(Vec<String>);
+
+impl Conditional {
+    /// Binds what the statement starting `rest` assigns. An assignment the shell may skip (after
+    /// `||`) or make in a subshell (a list sent off with `&`) leaves the value unknown. One behind
+    /// `&&` holds while the chain goes on and is unknown past it.
+    pub(super) fn bind(
+        &mut self,
+        previous: Option<ListOp>,
+        rest: &[Stmt],
+        assigned: Vec<(String, String)>,
+        vars: &mut Vec<crate::pathctx::VarGuard>,
+    ) {
+        let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
+        let list_end = rest.iter().map(|stmt| stmt.op).find(|op| !conditional(op));
+        if !assigned.is_empty() && (previous == Some(ListOp::Or) || list_end == Some(Some(ListOp::Amp))) {
+            rebind_uncertain(assigned.into_iter().map(|(name, _)| name), vars);
+        } else {
+            for (name, value) in assigned {
+                if previous == Some(ListOp::And) {
+                    self.0.push(name.clone());
+                }
+                vars.push(crate::pathctx::enter_var(name, value));
+            }
+        }
+        if rest.first().is_none_or(|stmt| stmt.op != Some(ListOp::And)) {
+            rebind_uncertain(self.0.drain(..), vars);
+        }
     }
 }
 
