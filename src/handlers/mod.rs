@@ -176,7 +176,11 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
                 || make_dirs::moves_into_an_unreviewed_folder(tokens)
         }
         "mise" => env_print::prints_the_environment(tokens) || mise_global::sets_an_audited_variable_globally(tokens),
-        "export" | "declare" => env_print::prints_the_environment(tokens) || func_export::exports_a_function(tokens),
+        "export" | "declare" => {
+            env_print::prints_the_environment(tokens)
+                || func_export::exports_a_function(tokens)
+                || func_export::defines_a_function_from_a_file(tokens)
+        }
         "ps" => env_print::prints_the_environment(tokens),
         "pax" => coreutils::archive_extract::extracts(tokens) || coreutils::stdin_names::reads_names_it_cannot_check(tokens),
         "cpio" => {

@@ -77,3 +77,17 @@ fn an_empty_value_and_a_mention_are_still_approved() {
         assert!(ok(line), "{line}");
     }
 }
+
+#[test]
+fn a_function_taken_from_a_file_is_refused_in_every_flag_order() {
+    for command in ["typeset", "declare"] {
+        for flags in ["-fu", "-uf", "-f -u", "-u -f", "-fuU", "-gfu", "-U -f -u"] {
+            for line in [format!("{command} {flags} ls; ls"), format!("{command} {flags} ls")] {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+    }
+    for line in ["typeset -f ls", "typeset -u NAME=x", "declare -F"] {
+        assert!(ok(line), "{line}");
+    }
+}

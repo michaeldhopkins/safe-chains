@@ -18,6 +18,19 @@ pub(crate) fn exports_a_function(tokens: &[Token]) -> bool {
     false
 }
 
+/// Whether `tokens` is `typeset`/`declare` with both `-f` and `-u`, which in zsh autoloads each name
+/// from a file in `fpath`, as `autoload` does.
+pub(crate) fn defines_a_function_from_a_file(tokens: &[Token]) -> bool {
+    let Some(first) = tokens.first() else {
+        return false;
+    };
+    if crate::registry::canonical_name(first.command_name()) != "declare" {
+        return false;
+    }
+    let options = option_words(&tokens[1..]);
+    has_short_flag(options.clone(), |c| c == 'f') && has_short_flag(options, |c| c == 'u')
+}
+
 fn option_words(arguments: &[Token]) -> impl Iterator<Item = &str> + Clone {
     let end = arguments.iter().position(|t| matches!(t.as_str(), "--" | "-" | "+")).unwrap_or(arguments.len());
     arguments[..end].iter().map(Token::as_str).filter(|word| word.len() > 1 && word.starts_with('-'))
