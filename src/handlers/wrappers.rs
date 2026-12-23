@@ -41,60 +41,86 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     assigned.combine(crate::command_verdict(&inner))
 }
 
-static HYPERFINE_FLAGS_WITH_ARG: WordSet = WordSet::new(&[
-    "--cleanup", "--command-name", "--export-asciidoc", "--export-csv", "--export-json", "--export-markdown", "--max-runs",
-    "--min-benchmarking-time", "--min-runs", "--output", "--prepare", "--runs", "--setup", "--shell", "--sort", "--style", "--time-unit",
-    "--warmup", "-M", "-S", "-c", "-m", "-n", "-p", "-r", "-s", "-w",
+static HYPERFINE_INERT_VALUE_FLAGS: WordSet = WordSet::new(&[
+    "--command-name", "--max-runs", "--min-benchmarking-time", "--min-runs", "--runs", "--sort", "--style", "--time-unit",
+    "--warmup", "-M", "-m", "-n", "-r", "-w",
 ]);
+
+/// Values hyperfine hands to a shell as a command line.
+static HYPERFINE_COMMAND_FLAGS: WordSet = WordSet::new(&["--cleanup", "--prepare", "--setup", "-c", "-p", "-s"]);
+
+/// Files hyperfine writes. `--output` also takes the words in `HYPERFINE_OUTPUT_WORDS`.
+static HYPERFINE_WRITE_FLAGS: WordSet =
+    WordSet::new(&["--export-asciidoc", "--export-csv", "--export-json", "--export-markdown", "--output"]);
+
+static HYPERFINE_OUTPUT_WORDS: WordSet = WordSet::new(&["inherit", "null", "pipe"]);
 
 static HYPERFINE_FLAGS_NO_ARG: WordSet =
     WordSet::new(&["--help", "--ignore-failure", "--no-color", "--show-output", "--version", "-N", "-V", "-h", "-i", "-u"]);
 
+/// hyperfine runs this as `<shell> -c <command>`: a keyword, or a shell with options that load no file.
+fn is_hyperfine_shell(value: &str) -> bool {
+    const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "ksh"];
+    const OPTIONS: &[&str] = &["--norc", "--noprofile", "--posix", "-e", "-f", "-u"];
+    if value == "none" || value == "default" {
+        return true;
+    }
+    let mut words = value.split(' ').filter(|w| !w.is_empty());
+    words.next().is_some_and(|program| trusted_inner_command(program) && SHELLS.contains(&program.rsplit('/').next().unwrap_or(program)))
+        && words.all(|w| OPTIONS.contains(&w))
+}
+
+/// The verdict for the value of one hyperfine flag, or `None` for a flag that is not listed.
+fn hyperfine_value_verdict(flag: &str, value: &str) -> Option<Verdict> {
+    let inert = Verdict::Allowed(SafetyLevel::Inert);
+    if HYPERFINE_INERT_VALUE_FLAGS.iter().any(|f| f == flag) {
+        Some(inert)
+    } else if HYPERFINE_COMMAND_FLAGS.iter().any(|f| f == flag) {
+        Some(crate::command_verdict(value))
+    } else if HYPERFINE_WRITE_FLAGS.iter().any(|f| f == flag) {
+        let stream = value == "-" || (flag == "--output" && HYPERFINE_OUTPUT_WORDS.iter().any(|w| w == value));
+        Some(if stream { inert } else { crate::engine::resolve::write_target_verdict(value) })
+    } else if flag == "--shell" || flag == "-S" {
+        Some(if is_hyperfine_shell(value) { inert } else { Verdict::Denied })
+    } else {
+        None
+    }
+}
+
 pub fn is_safe_hyperfine(tokens: &[Token]) -> Verdict {
     let mut combined = Verdict::Allowed(SafetyLevel::Inert);
+    let mut options = true;
     let mut i = 1;
     while i < tokens.len() {
         let t = &tokens[i];
-        if *t == "--" {
+        i += 1;
+        let v = if !options || !t.starts_with("-") {
+            crate::command_verdict(t.as_str())
+        } else if *t == "--" {
+            options = false;
+            continue;
+        } else if let Some((flag, value)) = t.as_str().split_once('=') {
+            match hyperfine_value_verdict(flag, value) {
+                Some(v) => v,
+                None if HYPERFINE_FLAGS_NO_ARG.iter().any(|f| f == flag) => Verdict::Allowed(SafetyLevel::Inert),
+                None => Verdict::Denied,
+            }
+        } else if HYPERFINE_FLAGS_NO_ARG.contains(t) {
+            continue;
+        } else if *t == "-S" {
+            // `-S SHELL` in hyperfine 1 and a bare switch in hyperfine 2, so a word that is not a
+            // known shell is judged by the next turn as a command to run.
+            i += usize::from(tokens.get(i).is_some_and(|next| is_hyperfine_shell(next.as_str())));
+            continue;
+        } else {
+            let value = tokens.get(i).map_or("", |v| v.as_str());
             i += 1;
-            break;
-        }
-        if t.starts_with("-") {
-            if t.contains("=") {
-                let name = t.as_str().split_once('=').map_or("", |(k, _)| k);
-                if HYPERFINE_FLAGS_WITH_ARG.iter().any(|f| f == name) || HYPERFINE_FLAGS_NO_ARG.iter().any(|f| f == name) {
-                    i += 1;
-                    continue;
-                }
-                return Verdict::Denied;
-            }
-            if HYPERFINE_FLAGS_WITH_ARG.contains(t) {
-                if t.is_one_of(&["-p", "--prepare", "-c", "--cleanup", "-s", "--setup"]) {
-                    return Verdict::Denied;
-                }
-                i += 2;
-                continue;
-            }
-            if HYPERFINE_FLAGS_NO_ARG.contains(t) {
-                i += 1;
-                continue;
-            }
-            return Verdict::Denied;
-        }
-        let v = crate::command_verdict(t.as_str());
+            hyperfine_value_verdict(t.as_str(), value).unwrap_or(Verdict::Denied)
+        };
         if !v.is_allowed() {
             return Verdict::Denied;
         }
         combined = combined.combine(v);
-        i += 1;
-    }
-    while i < tokens.len() {
-        let v = crate::command_verdict(tokens[i].as_str());
-        if !v.is_allowed() {
-            return Verdict::Denied;
-        }
-        combined = combined.combine(v);
-        i += 1;
     }
     combined
 }
