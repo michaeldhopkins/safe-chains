@@ -116,34 +116,45 @@ fn has_disallowed_dot_component(path: &str, home: Option<&str>) -> bool {
     norm.rsplit('/').next().unwrap_or("").starts_with('.')
 }
 
-pub(crate) fn is_workspace_root(dir: &str) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WorkspaceRoot {
+    Accepted,
+    LinkClimbed,
+    Rejected,
+}
+
+pub(crate) fn workspace_root_status(dir: &str) -> WorkspaceRoot {
     check_workspace_root_dir(dir, false)
 }
 
-pub(crate) fn is_explicit_workspace_root(dir: &str) -> bool {
-    check_workspace_root_dir(dir, true)
+pub(crate) fn is_workspace_root(dir: &str) -> bool {
+    check_workspace_root_dir(dir, false) == WorkspaceRoot::Accepted
 }
 
-fn check_workspace_root_dir(dir: &str, explicit: bool) -> bool {
+pub(crate) fn is_explicit_workspace_root(dir: &str) -> bool {
+    check_workspace_root_dir(dir, true) == WorkspaceRoot::Accepted
+}
+
+fn check_workspace_root_dir(dir: &str, explicit: bool) -> WorkspaceRoot {
     if !dir.starts_with('/')
         || dir == crate::targets::UNKNOWN_WORKDIR
         || dir == crate::pathctx::UNRESOLVED_CWD
         || dir.contains('$')
         || dir.contains("__SAFE_CHAINS_")
     {
-        return false;
+        return WorkspaceRoot::Rejected;
     }
     let Some(lex) = crate::pathctx::join_cwd(None, dir).filter(|p| p.starts_with('/')) else {
-        return false;
+        return WorkspaceRoot::Rejected;
     };
     // The folder the system opens: `..` after a link climbs from where the link leads.
     let phys = crate::pathctx::physical_directory(dir);
     if phys == crate::pathctx::UNRESOLVED_CWD {
-        return false;
+        return WorkspaceRoot::LinkClimbed;
     }
     let lex_phys = crate::pathctx::physical_directory(&lex);
     if lex_phys == crate::pathctx::UNRESOLVED_CWD || comparable(&lex_phys) != comparable(&phys) {
-        return false;
+        return WorkspaceRoot::LinkClimbed;
     }
     let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
     let phys_home = home.as_deref().map(crate::pathctx::physical_directory);
@@ -152,7 +163,11 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> bool {
             && !protection_or_ancestor_covers(p)
             && (explicit || (!has_disallowed_dot_component(p, h) && in_known_workspace(p, h)))
     };
-    clean(&lex, home.as_deref()) && clean(&phys, phys_home.as_deref().or(home.as_deref()))
+    if clean(&lex, home.as_deref()) && clean(&phys, phys_home.as_deref().or(home.as_deref())) {
+        WorkspaceRoot::Accepted
+    } else {
+        WorkspaceRoot::Rejected
+    }
 }
 
 fn in_known_workspace(path: &str, home: Option<&str>) -> bool {
@@ -596,6 +611,40 @@ mod tests {
                 }
             });
         }
+    }
+
+    #[test]
+    fn f1_a_pattern_named_folder_climbing_through_a_link_is_not_a_workspace_root() {
+        let base = plain_tempdir();
+        let root_dir = base.path().join("projects");
+        let app = root_dir.join("app");
+        let bracket = app.join("[ab]");
+        let z = app.join("z");
+        let other = root_dir.join("other/sub");
+        for dir in [&bracket, &z, &other] {
+            std::fs::create_dir_all(dir).expect("mkdir");
+        }
+        std::os::unix::fs::symlink(&z, app.join("a")).expect("link matching [ab]");
+        std::os::unix::fs::symlink(&other, bracket.join("up")).expect("link climbing to other");
+
+        let grant_root = root_dir.to_str().expect("utf8");
+        let app_s = app.to_str().expect("utf8");
+        let climbed = format!("{app_s}/[ab]/up/..");
+        let plain_bracket = format!("{app_s}/[ab]");
+
+        super::super::with_grants(&[(grant_root, true, true)], || {
+            for os in ["linux", "macos"] {
+                with_os(os, || {
+                    assert!(!is_workspace_root(&climbed), "{os}: climbing pattern root accepted: {climbed}");
+                    assert!(!is_explicit_workspace_root(&climbed), "{os}: explicit climbing pattern root accepted: {climbed}");
+                    assert!(is_workspace_root(&plain_bracket), "{os}: valid literal pattern root refused: {plain_bracket}");
+                    assert!(
+                        is_explicit_workspace_root(&plain_bracket),
+                        "{os}: explicit valid literal pattern root refused: {plain_bracket}"
+                    );
+                });
+            }
+        });
     }
 }
 

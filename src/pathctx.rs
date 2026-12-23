@@ -32,9 +32,11 @@ pub use item_shape::{Binding, Facts, ItemShape, ItemShapeGuard, binding, enter_l
 pub(crate) use lexical::home_dir;
 #[cfg(test)]
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
-use lexical::{expand_home, lexical_join, names_no_known_directory};
 use place::physical;
-pub(crate) use place::{Here, Placed, here, on_the_link, physical::system_spelling, place};
+pub(crate) use place::{
+    Here, Placed, here, join_cwd_chdir, on_the_link, physical::system_spelling, physical_directory, place, placed_literal_directory,
+};
+pub use place::{join_cwd, join_cwd_mode};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};
 
 /// The working directory and project root for the command under evaluation. Both optional:
@@ -212,14 +214,6 @@ fn tmpdir_spellings() -> Vec<String> {
     out
 }
 
-/// The directory the kernel would open for absolute `path`, or `path` when nothing on it is a link.
-pub(crate) fn physical_directory(path: &str) -> String {
-    if !path.starts_with('/') {
-        return path.to_string();
-    }
-    physical::resolve(path, true).unwrap_or_else(|| path.to_string())
-}
-
 thread_local! {
     static STDIN_REPR: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
@@ -315,87 +309,6 @@ pub(crate) fn place_for(path: &str, use_: anchor::Use) -> Placed {
 /// The cwd after a `cd` whose target cannot be pinned. It looks like a path AND is unpinnable, so
 /// every later relative path resolved against it worst-cases in both gate layers.
 pub(crate) const UNRESOLVED_CWD: &str = "/__SAFE_CHAINS_CMDSUB__";
-
-/// Resolve a `cd` target to a new working directory. `cur` is the current cwd, needed for a
-/// *relative* target. Used by intra-line `cd` tracking (HP-19 #2).
-///
-/// A target that cannot be pinned yields `UNRESOLVED_CWD`, NOT `None`. This used to return `None`
-/// for `~…` and `$VAR`, and the caller reads `None` as "no cd happened" and keeps the previous cwd
-/// — so the `cd` was silently ignored and every later relative path was judged against a workspace
-/// the shell had already left. `cd ~/.aws && cat credentials` and `cd ~/.claude && echo … >
-/// settings.json` both auto-approved that way, the second writing the very file the allowlist
-/// bridge trusts. `None` now means only what the caller can act on: `cd_target` already returned
-/// `None` for "not a cd" (bare `cd`, `cd -`), so reaching here means the shell definitely moved.
-///
-/// `~`/`~/…` are EXPANDED rather than blanket-refused, because they are pinnable — that keeps
-/// `cd ~/.aws && cat credentials` gated as the credential read it is instead of coarsely denying
-/// everything downstream.
-pub fn join_cwd(cur: Option<&str>, target: &str) -> Option<String> {
-    join_cwd_mode(cur, target, false)
-}
-
-/// The cwd after a command that calls `chdir(2)` on `target` (`git -C`, `tmux -c`, `find -execdir`):
-/// the kernel climbs `..` from where a link leads, not from the link, and a command in the unknown
-/// folder starts from the reported folder on disk. `cd` is different: the shell joins `..` on the
-/// spelling (`cd -L`), and [`join_cwd`] does that.
-pub(crate) fn join_cwd_chdir(cur: Option<&str>, target: &str) -> Option<String> {
-    let on_disk = cur.filter(|c| folder::is_unknown(c)).and_then(place::folder_below);
-    join_cwd_mode(on_disk.as_deref().or(cur), target, true)
-}
-
-pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<String> {
-    let expanded = match expand_home(target) {
-        Some(t) => t,
-        None => return Some(UNRESOLVED_CWD.to_string()), // `~` with no HOME
-    };
-    // Another user's home, a variable, an UNDECLARED substitution: the shell moved somewhere we
-    // cannot name. Fail closed rather than pretend it stayed put.
-    //
-    // A DECLARED substitution (`cd $(pwd)`) is deliberately not in that set. Its sentinel carries a
-    // locus. When that locus is the directory we are already in, the `cd` is identity — appending
-    // the sentinel would invent a child whose tag can later outrank the real directory. A tag that
-    // would move a directory from outside the execute band into it is unresolvable.
-    if names_no_known_directory(&expanded) {
-        return Some(UNRESOLVED_CWD.to_string());
-    }
-    let raw = if let Some(landed) = declared_substitution_directory(cur, &expanded) {
-        landed
-    } else if expanded.starts_with('/') {
-        expanded.into_owned()
-    } else {
-        let c = cur.filter(|c| c.starts_with('/'))?;
-        format!("{c}/{expanded}")
-    };
-    Some(if physical { physical::resolve(&raw, true).unwrap_or_else(|| lexical_join("/", &raw)) } else { lexical_join("/", &raw) })
-}
-
-/// Where `cd` of a declared substitution lands. `None` when `expanded` is not one of those sentinels.
-fn declared_substitution_directory(cur: Option<&str>, expanded: &str) -> Option<String> {
-    use crate::engine::facet::{FacetTerm, LocalLocus};
-    let after = expanded.strip_prefix(crate::cst::eval::TAGGED_PREFIX)?;
-    let (term, tail) = after.split_once("__").unwrap_or(("", ""));
-    let Some(tag) = LocalLocus::from_term(&term.to_lowercase().replace('_', "-")) else {
-        return Some(UNRESOLVED_CWD.to_string());
-    };
-    let Some(cur) = cur.filter(|c| c.starts_with('/') && *c != UNRESOLVED_CWD) else {
-        return Some(UNRESOLVED_CWD.to_string());
-    };
-    let here = crate::engine::resolve::locus::read_locus(cur);
-    if here == tag {
-        let rel = tail.trim_start_matches('/');
-        return Some(if rel.is_empty() { cur.to_string() } else { lexical::lexical_join(cur, rel) });
-    }
-    let in_band = |locus: LocalLocus| locus >= LocalLocus::SandboxScope && locus <= LocalLocus::WorktreeTrusted;
-    if in_band(tag) && !in_band(here) {
-        return Some(UNRESOLVED_CWD.to_string());
-    }
-    let base = match tag {
-        LocalLocus::Temp => "/tmp",
-        _ => return Some(UNRESOLVED_CWD.to_string()),
-    };
-    let rel = tail.trim_start_matches('/');
-    Some(if rel.is_empty() { base.to_string() } else { lexical::lexical_join(base, rel) })
-}
 
 #[cfg(test)]
 #[path = "pathctx/place_tests.rs"]

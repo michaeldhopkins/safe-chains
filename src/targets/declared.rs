@@ -1,4 +1,4 @@
-use super::{HookFormat, UNKNOWN_WORKDIR, is_workspace_root};
+use super::{HookFormat, UNKNOWN_WORKDIR};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CanonPath(String);
@@ -216,12 +216,21 @@ fn explicit_cwd_in_root(raw_cwd: &str, canon_cwd: &CanonPath, raw_root: &str, ca
 }
 
 fn unrooted_hook_dirs(format: &dyn HookFormat, input: &HookInput) -> HookDirs {
+    use crate::engine::resolve::regions::WorkspaceRoot;
     let named_root = input.root.as_deref();
-    let valid_root = named_root.filter(|root| is_workspace_root(root)).map(str::to_string);
-    // A root the envelope named that is not an accepted workspace. It is not "no root": no root
-    // may adopt a workspace cwd, and a dropped root never does.
-    let dropped = named_root.is_some() && valid_root.is_none();
-    let valid_cwd = input.cwd.as_deref().filter(|cwd| is_workspace_root(cwd)).map(str::to_string);
+    let (valid_root, dropped, climbed_link_root) = match named_root {
+        None => (None, false, false),
+        Some(root) => match crate::engine::resolve::regions::workspace_root_status(root) {
+            WorkspaceRoot::Accepted => (Some(root.to_string()), false, false),
+            WorkspaceRoot::LinkClimbed => (None, true, true),
+            WorkspaceRoot::Rejected => (None, true, false),
+        },
+    };
+    let valid_cwd = input
+        .cwd
+        .as_deref()
+        .filter(|cwd| crate::engine::resolve::regions::is_workspace_root(cwd))
+        .map(str::to_string);
     let (ctx_cwd, ctx_root) = if !format.cwd_is_the_commands() {
         // The command does not run in the envelope cwd, so the cwd is the unknown folder.
         // A usable root is the project. No root named adopts a workspace cwd, or the unknown
@@ -242,10 +251,10 @@ fn unrooted_hook_dirs(format: &dyn HookFormat, input: &HookInput) -> HookDirs {
                 let root = project_root_beside(input.cwd_declared, cwd, valid_root);
                 (Some(cwd.clone()), Some(root))
             }
-            (Some(raw), None) if valid_root.is_none() && is_a_plain_folder(raw) => {
-                // No usable root, and the cwd is an ordinary folder. The command runs there.
-                // A dropped root and no root named both leave the project unknown: the folder
-                // is not a workspace, so neither adopts it as the project.
+            (Some(raw), None) if valid_root.is_none() && !climbed_link_root && is_a_plain_folder(raw) => {
+                // No usable root (and not refused for climbing through a link), and the cwd is an
+                // ordinary folder. The command runs there. Absent and older-dropped roots keep
+                // this answer; a root refused for climbing through a link leads to the unknown folder.
                 (Some(raw.clone()), Some(UNKNOWN_WORKDIR.to_string()))
             }
             (Some(raw), None) => {
@@ -324,7 +333,7 @@ pub(crate) fn project_root_beside(cwd_declared: bool, cwd: &str, project: Option
 /// The directory `chdir(2)` opens for `cwd`. Folding `..` before the link is followed climbs
 /// from the link, and the kernel climbs from the link's target.
 fn placed_directory(cwd: &str) -> String {
-    crate::pathctx::join_cwd_chdir(None, cwd).unwrap_or_else(|| cwd.to_string())
+    crate::pathctx::placed_literal_directory(cwd)
 }
 
 fn directory_holds(dir: &str, root: &str) -> bool {
@@ -799,5 +808,50 @@ mod tests {
         assert!(is_a_plain_folder(folder.to_str().expect("utf8")), "a real ordinary folder is plain");
         assert!(!is_a_plain_folder(file.to_str().expect("utf8")), "a regular file is not a folder");
         assert!(!is_a_plain_folder(link.to_str().expect("utf8")), "a link to a secret folder is not plain");
+    }
+
+    #[test]
+    fn f2_a_root_refused_for_climbing_through_a_link_does_not_open_a_scratch_cwd() {
+        let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+        let home = spelled(base.path()).to_string() + "/home";
+        let app = format!("{home}/projects/app");
+        let other = format!("{home}/projects/other/sub");
+        let deep = format!("{app}/sub/deep");
+        for dir in [&app, &other, &deep] {
+            std::fs::create_dir_all(dir).expect("mkdir");
+        }
+        std::os::unix::fs::symlink(&other, format!("{app}/to-other")).expect("link to other");
+        std::os::unix::fs::symlink(&deep, format!("{app}/to-deep")).expect("link to deep");
+        let beside = spelled(base.path()).to_string() + "/beside-tmp";
+        std::fs::create_dir_all(&beside).expect("mkdir beside");
+        let scratch = tempfile::Builder::new().prefix("sc-f2-").tempdir_in("/tmp").expect("scratch under /tmp");
+        let scratch_s = format!("/tmp/{}", scratch.path().file_name().expect("name").to_str().expect("utf8"));
+
+        let _home = crate::pathctx::enter_home(home.clone());
+        let agy = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
+        for cwd in [scratch_s.as_str(), beside.as_str()] {
+            for bad_root in [format!("{app}/to-other/.."), format!("{app}/to-deep/..")] {
+                let input = HookInput::new(
+                    "touch new.txt".into(),
+                    HookEnvelopeDirs { cwd: Some(cwd.to_string()), cwd_declared: false, root: Some(bad_root.clone()) },
+                    None,
+                    None,
+                );
+                let ctx = hook_dirs(agy, &input, None).path_ctx(None);
+                assert_eq!(ctx.cwd.as_deref(), Some(UNKNOWN_WORKDIR), "climbed root {bad_root} opened {cwd}");
+                assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "climbed root {bad_root}");
+            }
+            for older in [None, Some(home.as_str()), Some("/"), Some(cwd)] {
+                let input = HookInput::new(
+                    "touch new.txt".into(),
+                    HookEnvelopeDirs { cwd: Some(cwd.to_string()), cwd_declared: false, root: older.map(str::to_string) },
+                    None,
+                    None,
+                );
+                let ctx = hook_dirs(agy, &input, None).path_ctx(None);
+                assert_eq!(ctx.cwd.as_deref(), Some(cwd), "older root {older:?} closed {cwd}");
+                assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "older root {older:?}");
+            }
+        }
     }
 }

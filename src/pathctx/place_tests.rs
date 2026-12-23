@@ -272,3 +272,129 @@ fn a_chained_link_and_one_that_leaves_and_returns_are_judged_where_they_end() {
         }
     }
 }
+
+#[test]
+fn home_with_pattern_characters_is_not_expanded_as_a_glob() {
+    let dir = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    let base = super::place::physical::system_spelling(dir.path().canonicalize().expect("canon").to_str().expect("utf8").to_string());
+    let home = format!("{base}/h[ab]");
+    let z = format!("{base}/z");
+    std::fs::create_dir_all(format!("{home}/.ssh")).expect("mkdir .ssh");
+    std::fs::create_dir_all(format!("{home}/projects/app")).expect("mkdir app");
+    std::fs::create_dir_all(&z).expect("mkdir z");
+    std::fs::write(format!("{home}/.ssh/id_rsa"), "key").expect("key");
+    std::fs::write(format!("{home}/.bashrc"), "rc").expect("rc");
+    symlink(&z, format!("{base}/ha")).expect("decoy matching h[ab]");
+    symlink(format!("{home}/.ssh/id_rsa"), format!("{home}/notes")).expect("notes -> key");
+    symlink(format!("{home}/.bashrc"), format!("{home}/projects/app/rc")).expect("rc -> .bashrc");
+
+    let _home = super::enter_home(home.clone());
+    let root = format!("{home}/projects/app");
+    assert!(!verdict_from(&root, &root, "cat ~/notes").is_allowed());
+    assert!(!verdict_from(&root, &root, "echo x >> rc").is_allowed());
+    assert!(verdict_from(&root, &root, "cat plain.txt").is_allowed());
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(24))]
+    #[test]
+    fn a_folder_name_with_pattern_characters_gives_the_same_verdict_as_a_plain_name(
+        kind in 0usize..6,
+        cmd_idx in 0usize..10,
+        pattern_at in 0usize..3,
+    ) {
+        let patterns = [
+            ("[ab]", "a"),
+            ("[id]", "i"),
+            ("a*", "ax"),
+            ("a?", "ax"),
+            ("[a-z]", "m"),
+            ("x[yz]", "xy"),
+        ];
+        let commands = [
+            "cat notes",
+            "echo x >> rc",
+            "cat plain.txt",
+            "echo x >> out.txt",
+            "cd sub && cat ../notes",
+            "cd sub && cat nested.txt",
+            "touch new.txt",
+            "cargo build",
+            "bash x.sh",
+            "cat ../z/missing",
+        ];
+        let (pat_name, decoy) = patterns[kind % patterns.len()];
+        let cmd = commands[cmd_idx % commands.len()];
+
+        let dir = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+        let base = super::place::physical::system_spelling(dir.path().canonicalize().expect("canon").to_str().expect("utf8").to_string());
+
+        let build_tree = |tag: &str, root_seg: &str, dir_seg: &str, home_seg: &str| {
+            let tree_base = format!("{base}/{tag}");
+            let home = format!("{tree_base}/{home_seg}");
+            let projects = format!("{home}/projects");
+            let root = format!("{projects}/{root_seg}");
+            let work = format!("{root}/{dir_seg}");
+            let z = format!("{root}/z");
+            let z_parent = format!("{projects}/z");
+            let z_top = format!("{tree_base}/z");
+            let other = format!("{projects}/other/sub");
+            for d in [
+                format!("{home}/.ssh"),
+                format!("{work}/sub"),
+                z.clone(),
+                z_parent.clone(),
+                z_top.clone(),
+                other.clone(),
+            ] {
+                std::fs::create_dir_all(d).expect("mkdir");
+            }
+            std::fs::write(format!("{home}/.ssh/id_rsa"), "secret").expect("key");
+            std::fs::write(format!("{home}/.bashrc"), "rc").expect("rc");
+            std::fs::write(format!("{work}/plain.txt"), "ok").expect("plain");
+            std::fs::write(format!("{work}/sub/nested.txt"), "ok").expect("nested");
+            symlink(format!("{home}/.ssh/id_rsa"), format!("{work}/notes")).expect("notes");
+            symlink(format!("{home}/.bashrc"), format!("{work}/rc")).expect("rc link");
+            symlink(&other, format!("{work}/up")).expect("up");
+            symlink(&z, format!("{root}/{decoy}")).expect("decoy in root");
+            symlink(&z_parent, format!("{projects}/{decoy}")).expect("decoy in projects");
+            symlink(&z_top, format!("{tree_base}/{decoy}")).expect("decoy in base");
+            (home, root, work)
+        };
+
+        let (plain_home, plain_root, plain_work) = build_tree("plain", "app", "dir", "home");
+        let (pat_root_seg, pat_dir_seg, pat_home_seg) = match pattern_at % 3 {
+            0 => ("app", pat_name, "home"),
+            1 => (pat_name, "dir", "home"),
+            _ => ("app", "dir", pat_name),
+        };
+        let (pat_home, pat_root, pat_work) = build_tree("pat", pat_root_seg, pat_dir_seg, pat_home_seg);
+
+        let plain_verdict = {
+            let _h = super::enter_home(plain_home);
+            verdict_from(&plain_work, &plain_root, cmd)
+        };
+        let pat_verdict = {
+            let _h = super::enter_home(pat_home);
+            verdict_from(&pat_work, &pat_root, cmd)
+        };
+        proptest::prop_assert_eq!(pat_verdict, plain_verdict, "cmd=`{}` pattern_at={} pat={}", cmd, pattern_at, pat_name);
+
+        let plain_climbed = format!("{plain_work}/up/..");
+        let pat_climbed = format!("{pat_work}/up/..");
+        let plain_grant = format!("{base}/plain");
+        let pat_grant = format!("{base}/pat");
+        let check_root = |grant: &str, r: &str| {
+            crate::engine::resolve::regions::with_grants(&[(grant, true, true)], || {
+                (
+                    crate::engine::resolve::regions::is_workspace_root(r),
+                    crate::engine::resolve::regions::is_explicit_workspace_root(r),
+                )
+            })
+        };
+        proptest::prop_assert_eq!(check_root(&pat_grant, &pat_work), (true, true));
+        proptest::prop_assert_eq!(check_root(&plain_grant, &plain_work), (true, true));
+        proptest::prop_assert_eq!(check_root(&pat_grant, &pat_climbed), (false, false));
+        proptest::prop_assert_eq!(check_root(&plain_grant, &plain_climbed), (false, false));
+    }
+}

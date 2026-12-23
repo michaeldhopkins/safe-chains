@@ -492,13 +492,21 @@ fn run_root_harness(
         "grok-env" => serde_json::json!({ "toolName": "run_terminal_command", "toolInput": { "command": command } }),
         "gemini" | "qwen" => serde_json::json!({ "tool_name": "run_shell_command", "tool_input": { "command": command } }),
         "droid" => serde_json::json!({ "tool_name": "Execute", "tool_input": { "command": command } }),
+        "copilot" => serde_json::json!({ "toolName": "bash", "toolArgs": serde_json::json!({ "command": command }).to_string() }),
         "codex" => serde_json::json!({ "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": { "command": command } }),
+        "codex-pretool" => {
+            serde_json::json!({ "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": { "command": command } })
+        }
         _ => serde_json::json!({ "tool_name": "Bash", "tool_input": { "command": command } }),
     };
     if let Some(cwd) = cwd {
         payload["cwd"] = serde_json::json!(cwd);
     }
-    let target = if harness == "grok-env" { "grok" } else { harness };
+    let target = match harness {
+        "grok-env" => "grok",
+        "codex-pretool" => "codex",
+        _ => harness,
+    };
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
     cmd.args(["hook", target]);
     if explicit_root {
@@ -573,14 +581,18 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
             }
         }
         for root in &kept {
-            let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", false);
-            if !is_granted(&out) {
-                failures.push(format!("{harness} valid root={root} refused `touch x`: {out}"));
+            for cwd in [Some(root.as_str()), None] {
+                for command in ["touch x", "bash x.sh", "cargo build"] {
+                    let out = run_root_harness(harness, &home, &home, root, cwd, command, false);
+                    if !is_granted(&out) {
+                        failures.push(format!("{harness} valid root={root} cwd={cwd:?} refused `{command}`: {out}"));
+                    }
+                }
             }
         }
     }
 
-    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex"] {
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
         for root in &climbed {
             let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", true);
             if is_granted(&out) {
@@ -595,4 +607,219 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
         }
     }
     assert!(failures.is_empty(), "root link check failures:\n{}", failures.join("\n"));
+}
+
+#[test]
+fn f3_literal_pattern_cwd_or_root_is_not_expanded_as_glob_for_any_harness() {
+    let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    let home = base.path().join("home");
+    let ssh = home.join(".ssh");
+    let projects = home.join("projects");
+    let root = projects.join("app");
+    let bracket = root.join("[ab]");
+    let z = root.join("z");
+    let pat_root = projects.join("[id]");
+    let pat_root_sub = pat_root.join("sub");
+    let pz = projects.join("z");
+    for dir in [&ssh, &bracket, &z, &pat_root_sub, &pz] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    std::fs::write(ssh.join("id_rsa"), "secret-key").expect("write id_rsa");
+    std::fs::write(home.join(".bashrc"), "export PATH=...\n").expect("write .bashrc");
+    std::fs::write(bracket.join("plain.txt"), "ok\n").expect("write plain");
+    std::fs::write(pat_root_sub.join("plain.txt"), "ok\n").expect("write plain in pat_root");
+    std::os::unix::fs::symlink(&z, root.join("a")).expect("link matching [ab]");
+    std::os::unix::fs::symlink(ssh.join("id_rsa"), bracket.join("notes")).expect("link to key");
+    std::os::unix::fs::symlink(home.join(".bashrc"), bracket.join("rc")).expect("link to .bashrc");
+    std::os::unix::fs::symlink(&pz, projects.join("i")).expect("link matching [id]");
+    std::os::unix::fs::symlink(ssh.join("id_rsa"), pat_root.join("notes")).expect("link to key in pat_root");
+    std::os::unix::fs::symlink(home.join(".bashrc"), pat_root.join("rc")).expect("link to .bashrc in pat_root");
+
+    let root_s = root.to_str().expect("utf8");
+    let bracket_s = bracket.to_str().expect("utf8");
+    let pat_root_s = pat_root.to_str().expect("utf8");
+    let pat_root_sub_s = pat_root_sub.to_str().expect("utf8");
+    let mut failures = Vec::new();
+
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid", "copilot", "codex"] {
+        for (case_label, r, c, dangerous_cmds, safe_cmds) in [
+            ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc"], ["cat plain.txt", "echo x >> out.txt"]),
+            ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc"], ["cat plain.txt", "echo x >> out.txt"]),
+        ] {
+            for dangerous in dangerous_cmds {
+                let out = run_root_harness(harness, &home, std::path::Path::new(r), r, Some(c), dangerous, false);
+                if is_granted(&out) {
+                    failures.push(format!("{harness} ({case_label}): `{dangerous}` approved: {out}"));
+                }
+                let out_explicit = run_root_harness(harness, &home, std::path::Path::new(r), r, Some(c), dangerous, true);
+                if is_granted(&out_explicit) {
+                    failures.push(format!("{harness} --root ({case_label}): `{dangerous}` approved: {out_explicit}"));
+                }
+            }
+            for safe in safe_cmds {
+                let out = run_root_harness(harness, &home, std::path::Path::new(r), r, Some(c), safe, false);
+                if !is_granted(&out) {
+                    failures.push(format!("{harness} ({case_label}): control `{safe}` refused: {out}"));
+                }
+            }
+        }
+    }
+    for (case_label, r, c, dangerous_cmds, safe_cmds) in [
+        ("pattern cwd", root_s, bracket_s, ["cat notes", "echo x >> rc"], ["cat plain.txt", "echo x >> out.txt"]),
+        ("pattern root", pat_root_s, pat_root_sub_s, ["cat ../notes", "echo x >> ../rc"], ["cat plain.txt", "echo x >> out.txt"]),
+    ] {
+        for dangerous in dangerous_cmds {
+            let out = run_root_harness("codex-pretool", &home, std::path::Path::new(r), r, Some(c), dangerous, false);
+            if !out.contains("\"deny\"") {
+                failures.push(format!("codex-pretool ({case_label}): `{dangerous}` was not denied: {out}"));
+            }
+        }
+        for safe in safe_cmds {
+            let out = run_root_harness("codex-pretool", &home, std::path::Path::new(r), r, Some(c), safe, false);
+            if out.contains("\"deny\"") {
+                failures.push(format!("codex-pretool ({case_label}): control `{safe}` denied: {out}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "F3 failures:\n{}", failures.join("\n"));
+}
+
+#[test]
+fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
+    let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    let home = base.path().join("home");
+    let projects = home.join("projects");
+    let app = projects.join("app");
+    let bracket = app.join("[ab]");
+    let z = app.join("z");
+    let other = projects.join("other/sub");
+    for dir in [&bracket, &z, &other] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    std::os::unix::fs::symlink(&z, app.join("a")).expect("link matching [ab]");
+    std::os::unix::fs::symlink(&other, bracket.join("up")).expect("link climbing to other");
+
+    let app_s = app.to_str().expect("utf8");
+    let bracket_s = bracket.to_str().expect("utf8");
+    let climbed = format!("{bracket_s}/up/..");
+    let mut failures = Vec::new();
+
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid"] {
+        for command in ["touch x", "bash x.sh", "cargo build"] {
+            let out = run_root_harness(harness, &home, &home, &climbed, Some(climbed.as_str()), command, false);
+            if is_granted(&out) {
+                failures.push(format!("{harness}: `{command}` with root/cwd={climbed} approved: {out}"));
+            }
+        }
+        let control = run_root_harness(harness, &home, &home, app_s, Some(bracket_s), "touch x", false);
+        if !is_granted(&control) {
+            failures.push(format!("{harness}: control `touch x` in {bracket_s} refused: {control}"));
+        }
+    }
+    for command in ["touch x", "bash x.sh", "cargo build"] {
+        let out = run_root_harness("copilot", &home, &home, &climbed, Some(climbed.as_str()), command, false);
+        if is_granted(&out) {
+            failures.push(format!("copilot: `{command}` with cwd={climbed} approved: {out}"));
+        }
+    }
+    let copilot_ctrl = run_root_harness("copilot", &home, &home, bracket_s, Some(bracket_s), "touch x", false);
+    if !is_granted(&copilot_ctrl) {
+        failures.push(format!("copilot: control `touch x` in {bracket_s} refused: {copilot_ctrl}"));
+    }
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
+        let out = run_root_harness(harness, &home, &home, &climbed, Some(climbed.as_str()), "touch x", true);
+        if is_granted(&out) {
+            failures.push(format!("{harness} --root={climbed} approved `touch x`: {out}"));
+        }
+        let ctrl = run_root_harness(harness, &home, &home, app_s, Some(bracket_s), "touch x", true);
+        if !is_granted(&ctrl) {
+            failures.push(format!("{harness} --root={app_s} cwd={bracket_s} refused `touch x`: {ctrl}"));
+        }
+    }
+    let codex_pre_bad = run_root_harness("codex-pretool", &home, &home, &climbed, Some(climbed.as_str()), "touch x", true);
+    if !codex_pre_bad.contains("\"deny\"") {
+        failures.push(format!("codex-pretool --root={climbed} did not deny `touch x`: {codex_pre_bad}"));
+    }
+    let codex_pre_ok = run_root_harness("codex-pretool", &home, &home, app_s, Some(bracket_s), "touch x", true);
+    if codex_pre_ok.contains("\"deny\"") {
+        failures.push(format!("codex-pretool --root={app_s} cwd={bracket_s} denied `touch x`: {codex_pre_ok}"));
+    }
+    assert!(failures.is_empty(), "F1 failures:\n{}", failures.join("\n"));
+}
+
+#[test]
+fn f2_climbed_root_refused_does_not_approve_writes_in_tmp_scratch() {
+    let base = tempfile::tempdir_in("/Library/Caches").or_else(|_| tempfile::tempdir()).expect("tempdir");
+    let home = base.path().join("home");
+    let app = home.join("projects/app");
+    let other = home.join("projects/other/sub");
+    let outside = home.join("outside");
+    let deep = app.join("sub/deep");
+    let bracket = app.join("[ab]");
+    let z = app.join("z");
+    let scratch = tempfile::Builder::new().prefix("sc-f2-hook-").tempdir_in("/tmp").expect("scratch under /tmp");
+    let scratch_s = format!("/tmp/{}", scratch.path().file_name().expect("name").to_str().expect("utf8"));
+    for dir in [&app, &other, &outside, &deep, &bracket, &z] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    std::os::unix::fs::symlink(&other, app.join("to-other")).expect("link to other");
+    std::os::unix::fs::symlink(&deep, app.join("to-deep")).expect("link to deep");
+    std::os::unix::fs::symlink(&z, app.join("a")).expect("link matching [ab]");
+    std::os::unix::fs::symlink(&other, bracket.join("up")).expect("link climbing to other");
+
+    let app_s = app.to_str().expect("utf8");
+    let climbed_roots = [format!("{app_s}/to-other/.."), format!("{app_s}/to-deep/.."), format!("{app_s}/[ab]/up/..")];
+    let mut failures = Vec::new();
+
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid"] {
+        for root in &climbed_roots {
+            let out = run_root_harness(harness, &home, &home, root, Some(&scratch_s), "touch new.txt", false);
+            if is_granted(&out) {
+                failures.push(format!("{harness} root={root} cwd={scratch_s} approved `touch new.txt`: {out}"));
+            }
+        }
+        let valid = run_root_harness(harness, &home, &home, app_s, Some(&scratch_s), "touch new.txt", false);
+        if is_granted(&valid) {
+            failures.push(format!("{harness} valid root={app_s} cwd={scratch_s} approved `touch new.txt`: {valid}"));
+        }
+    }
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
+        for root in &climbed_roots {
+            let out = run_root_harness(harness, &home, &home, root, Some(&scratch_s), "touch new.txt", true);
+            if is_granted(&out) {
+                failures.push(format!("{harness} --root={root} cwd={scratch_s} approved `touch new.txt`: {out}"));
+            }
+        }
+    }
+    for (harness, root) in [
+        ("claude", home.to_str().expect("utf8")),
+        ("claude", outside.to_str().expect("utf8")),
+        ("antigravity", scratch_s.as_str()),
+        ("grok", scratch_s.as_str()),
+    ] {
+        let out = run_root_harness(harness, &home, &home, root, Some(&scratch_s), "touch new.txt", false);
+        if !is_granted(&out) {
+            failures.push(format!("{harness} older root={root} cwd={scratch_s} refused `touch new.txt`: {out}"));
+        }
+    }
+    let claude_no_root = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+        .args(["hook", "claude"])
+        .current_dir(&home)
+        .env_clear()
+        .env("HOME", &home)
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .and_then(|mut child| {
+            let payload = serde_json::json!({ "tool_name": "Bash", "tool_input": { "command": "touch new.txt" }, "cwd": scratch_s });
+            child.stdin.take().expect("stdin").write_all(payload.to_string().as_bytes())?;
+            Ok(String::from_utf8(child.wait_with_output()?.stdout).expect("utf-8"))
+        })
+        .expect("spawn claude");
+    if !is_granted(&claude_no_root) {
+        failures.push(format!("claude absent root cwd={scratch_s} refused `touch new.txt`: {claude_no_root}"));
+    }
+    assert!(failures.is_empty(), "F2 failures:\n{}", failures.join("\n"));
 }

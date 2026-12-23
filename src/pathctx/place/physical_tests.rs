@@ -1,5 +1,9 @@
-use super::{SYSTEM_LINKS, resolve};
+use super::{SYSTEM_LINKS, resolve_literal, resolve_operand};
 use std::os::unix::fs::symlink;
+
+fn resolve(raw: &str, follow_last: bool) -> Option<String> {
+    resolve_operand(None, raw, follow_last)
+}
 
 fn tree() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -118,4 +122,22 @@ fn a_glob_budget_counts_entries_across_nested_directories() {
         .map(|s| crate::parse::Token::from_raw(s.to_string()))
         .collect();
     assert!(crate::pathgate::should_deny("cargo", &tokens));
+}
+
+#[test]
+fn literal_folders_and_link_targets_with_pattern_characters_are_not_expanded() {
+    let (_dir, base) = tree();
+    std::fs::create_dir_all(format!("{base}/p/[ab]")).unwrap();
+    symlink(format!("{base}/p/src"), format!("{base}/p/a")).unwrap();
+    symlink(format!("{base}/o/f"), format!("{base}/p/[ab]/notes")).unwrap();
+    symlink(format!("{base}/o/f"), format!("{base}/p/[ab]/rc")).unwrap();
+
+    assert_eq!(resolve_literal(&format!("{base}/p/[ab]/notes"), true), Some(format!("{base}/o/f")));
+    assert_eq!(resolve_literal(&format!("{base}/p/[ab]"), true), None);
+
+    assert_eq!(resolve_operand(Some(&format!("{base}/p/[ab]")), "notes", true), Some(format!("{base}/o/f")));
+    assert_eq!(resolve_operand(Some(&format!("{base}/p/[ab]")), "r[c]", true), Some(format!("{base}/o/f")));
+
+    symlink(format!("{base}/p/[ab]/notes"), format!("{base}/p/via")).unwrap();
+    assert_eq!(resolve_operand(Some(&format!("{base}/p")), "via", true), Some(format!("{base}/o/f")));
 }
