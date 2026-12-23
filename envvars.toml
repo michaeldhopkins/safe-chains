@@ -160,11 +160,43 @@ measured = false
 
 # ── Shell ────────────────────────────────────────────────────────────────────
 [env.BASH_ENV]
-shape = "exec-path"
-because = "sourced by non-interactive bash before the script runs (measured: executes)"
+shape = "opaque"
+because = "non-interactive bash expands the value ($( ), backticks, parameters) and then sources the file it names (measured: executes)"
 [env.ENV]
+shape = "opaque"
+because = "an interactive sh expands the value and then sources the file it names, as bash does with BASH_ENV"
+measured = false
+[env.NULLCMD]
+shape = "opaque"
+because = "zsh runs it for a redirection with no command, so NULLCMD=sh feeds the input to sh (measured: executes)"
+[env.READNULLCMD]
+shape = "opaque"
+because = "zsh runs it for an input redirection with no command (measured: executes)"
+[env.STTY]
+shape = "opaque"
+because = "zsh runs `stty $STTY` as shell text before an external command when there is a terminal (measured: executes)"
+[env.MAILPATH]
+shape = "opaque"
+because = "bash and zsh expand the message after `?` when mail arrives, so a command substitution in it runs"
+measured = false
+[env.FPATH]
 shape = "exec-path"
-because = "the POSIX-sh equivalent of BASH_ENV"
+because = "zsh loads autoloaded functions from these folders (measured: executes)"
+[env.fpath]
+shape = "exec-path"
+because = "zsh ties the fpath array to FPATH"
+[env.MODULE_PATH]
+shape = "exec-path"
+because = "zsh loads binary modules from these folders"
+measured = false
+[env.module_path]
+shape = "exec-path"
+because = "zsh ties the module_path array to MODULE_PATH"
+measured = false
+[env.BASH_LOADABLES_PATH]
+shape = "exec-path"
+because = "bash `enable -f` loads builtins from these folders"
+measured = false
 [env.SHELLOPTS]
 shape = "opaque"
 because = "bash reads it at startup to turn options on, so SHELLOPTS=xtrace expands PS4 (a command substitution in it runs) before every command (measured: executes)"
@@ -1917,3 +1949,129 @@ because = "internal descriptor number heavy-slot.sh locks and closes on release"
 [env.HEAVY_SLOT_FD_BASE]
 shape = "opaque"
 because = "first descriptor number heavy-slot.sh opens slot files on"
+
+# ── Programs and code other tools run ────────────────────────────────────────
+[env.SUDO_ASKPASS]
+shape = "command"
+because = "sudo -A runs this program to read the password"
+measured = false
+[env.SUDO_EDITOR]
+shape = "command"
+because = "sudoedit runs this as the editor"
+measured = false
+[env.SYSTEMD_EDITOR]
+shape = "command"
+because = "systemctl edit runs this as the editor"
+measured = false
+[env.SYSTEMD_PAGER]
+shape = "command"
+because = "systemd tools pipe their output through this"
+measured = false
+[env.KUBE_EDITOR]
+shape = "command"
+because = "kubectl edit runs this as the editor"
+measured = false
+[env.GH_EDITOR]
+shape = "command"
+because = "gh runs this to write text, ahead of EDITOR"
+measured = false
+[env.GH_BROWSER]
+shape = "command"
+because = "gh runs this to open a page, ahead of BROWSER"
+measured = false
+[env.HGEDITOR]
+shape = "command"
+because = "hg runs this as the editor"
+measured = false
+[env.HGMERGE]
+shape = "command"
+because = "hg runs this to merge a conflicted file"
+measured = false
+[env.SVN_EDITOR]
+shape = "command"
+because = "svn runs this as the editor"
+measured = false
+[env.MYSQL_PAGER]
+shape = "command"
+because = "the mysql client pipes results through this"
+measured = false
+[env.DIFFPROG]
+shape = "command"
+because = "merge helpers such as pacdiff and vimdiff wrappers run this as the diff program"
+measured = false
+[env.RI_PAGER]
+shape = "command"
+because = "ri pipes its output through this"
+measured = false
+[env.SWIFT_EXEC]
+shape = "command"
+because = "swift build runs this as the Swift compiler"
+measured = false
+[env.MAKE]
+shape = "command"
+because = "make and build scripts run $(MAKE) for each recursive build, `make -n` included"
+measured = false
+[env.M4]
+shape = "command"
+because = "autoconf and bison run this as m4"
+measured = false
+[env.AUTOM4TE]
+shape = "command"
+because = "autoconf runs this as autom4te"
+measured = false
+[env.ERL_FLAGS]
+shape = "opaque"
+because = "erl reads extra command-line flags from it, -eval among them"
+measured = false
+[env.ERL_AFLAGS]
+shape = "opaque"
+because = "as ERL_FLAGS, placed before the command line"
+measured = false
+[env.ERL_ZFLAGS]
+shape = "opaque"
+because = "as ERL_FLAGS, placed after the command line"
+measured = false
+[env.ELIXIR_ERL_OPTIONS]
+shape = "opaque"
+because = "elixir passes it to erl as flags, -eval among them"
+measured = false
+[env.TCLLIBPATH]
+shape = "opaque"
+because = "a Tcl list of folders that packages are loaded from"
+measured = false
+[env.GCC_EXEC_PREFIX]
+shape = "exec-path"
+because = "gcc runs cc1, as and ld from here"
+measured = false
+[env.COMPILER_PATH]
+shape = "exec-path"
+because = "gcc searches these folders for the programs it runs"
+measured = false
+[env.AWKLIBPATH]
+shape = "exec-path"
+because = "gawk loads extension libraries from these folders"
+measured = false
+[env.HELM_PLUGINS]
+shape = "exec-path"
+because = "helm loads plugins, which run programs, from here"
+measured = false
+[env.DOCKER_CONFIG]
+shape = "config-dir"
+because = "docker reads CLI plugins and credential helpers from this folder's config"
+measured = false
+[env.MYSQL_HOME]
+shape = "config-dir"
+because = "the mysql client reads my.cnf from here, whose pager option runs a program"
+measured = false
+[env.COMPOSER_HOME]
+shape = "config-dir"
+because = "composer loads global plugins, PHP that runs, from here"
+measured = false
+[env.UV_CONFIG_FILE]
+shape = "config-file"
+because = "uv reads its index and build settings from this file"
+measured = false
+[env.TERRAFORM_CONFIG]
+shape = "config-file"
+because = "the older name of TF_CLI_CONFIG_FILE, which can point providers at local programs"
+measured = false

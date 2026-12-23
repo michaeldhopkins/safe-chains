@@ -1,0 +1,79 @@
+//! Variables whose value a shell or program runs, sources or loads, through every route that sets one.
+
+use safe_chains::is_safe_command as ok;
+
+/// Every way a line can give `name` a value in front of, or before, a command.
+fn routes(name: &str, value: &str) -> Vec<String> {
+    let v = format!("'{value}'");
+    vec![
+        format!("{name}={v} bash -c 'true'"),
+        format!("{name}={v} sh -c 'true'"),
+        format!("{name}+={v} bash -c 'true'"),
+        format!("env {name}={v} bash -c 'true'"),
+        format!("{name}={v}; bash -c 'true'"),
+        format!("export {name}={v}; bash -c 'true'"),
+        format!("declare -x {name}={v}; bash -c 'true'"),
+        format!("typeset {name}={v}; true"),
+        format!("readonly {name}={v}; true"),
+        format!("read {name} <<< {v}; true"),
+        format!("for {name} in {v}; do true; done"),
+    ]
+}
+
+#[test]
+fn a_value_that_is_run_or_expanded_asks_whatever_it_is() {
+    for name in ["BASH_ENV", "ENV", "NULLCMD", "READNULLCMD", "STTY", "MAILPATH", "TCLLIBPATH", "ERL_FLAGS", "ERL_AFLAGS", "ERL_ZFLAGS", "ELIXIR_ERL_OPTIONS"] {
+        for value in ["`unknown-program-zz`", "$(unknown-program-zz)", "./x.sh", "plain", "cat"] {
+            for line in routes(name, value) {
+                assert!(!ok(&line), "{line}");
+            }
+        }
+    }
+}
+
+const PROGRAMS: &[&str] = &[
+    "SUDO_ASKPASS", "SUDO_EDITOR", "SYSTEMD_EDITOR", "SYSTEMD_PAGER", "KUBE_EDITOR", "GH_EDITOR", "GH_BROWSER", "HGEDITOR", "HGMERGE",
+    "SVN_EDITOR", "MYSQL_PAGER", "DIFFPROG", "RI_PAGER", "SWIFT_EXEC", "MAKE", "M4", "AUTOM4TE",
+];
+
+#[test]
+fn a_program_value_is_judged_as_the_program() {
+    for name in PROGRAMS {
+        for line in routes(name, "unknown-program-zz") {
+            assert!(!ok(&line), "{line}");
+        }
+        for line in [format!("{name}=cat ls"), format!("{name}= ls"), format!("env {name}=cat ls")] {
+            assert!(ok(&line), "{line}");
+        }
+    }
+}
+
+const LOADED: &[&str] = &[
+    "FPATH", "fpath", "MODULE_PATH", "module_path", "BASH_LOADABLES_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "AWKLIBPATH",
+    "HELM_PLUGINS", "DOCKER_CONFIG", "MYSQL_HOME", "COMPOSER_HOME", "UV_CONFIG_FILE", "TERRAFORM_CONFIG",
+];
+
+#[test]
+fn a_folder_or_file_code_is_loaded_from_must_be_the_projects_own() {
+    for name in LOADED {
+        for target in ["/tmp/x", "/opt/x", "~/x"] {
+            for line in routes(name, target) {
+                assert!(!ok(&line), "{line}");
+            }
+            let array = format!("{name}=({target}); ls");
+            assert!(!ok(&array), "{array}");
+            let appended = format!("{name}+=({target}); ls");
+            assert!(!ok(&appended), "{appended}");
+        }
+    }
+    for line in ["FPATH=./functions ls", "COMPILER_PATH=./tools gcc --version"] {
+        assert!(ok(line), "{line}");
+    }
+}
+
+#[test]
+fn an_empty_value_and_a_mention_are_still_approved() {
+    for line in ["BASH_ENV= ls", "ENV= ls", "echo \"$BASH_ENV\" $ENV", "printf '%s' NULLCMD", "ENVIRONMENT=production ls", "NODE_ENV=production ls"] {
+        assert!(ok(line), "{line}");
+    }
+}
