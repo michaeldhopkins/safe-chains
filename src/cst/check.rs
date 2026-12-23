@@ -56,7 +56,8 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let (mut previous, mut ran_in): (Option<ListOp>, Vec<Cwd>) = (None, Vec::new());
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
     let mut out = Vec::with_capacity(script.0.len());
-    for stmt in &script.0 {
+    for (at, stmt) in script.0.iter().enumerate() {
+        let conditional = matches!(previous, Some(ListOp::And | ListOp::Or));
         let starts = flow.start(previous, &ran_in);
         let results = starts.iter().map(|cwd| {
             let _cwd = crate::pathctx::enter_cwd(cwd.clone());
@@ -79,10 +80,22 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
             poison_function(name);
         }
         if let [Cmd::FunctionDef { name, body }] = stmt.pipeline.commands.as_slice() {
-            _funcs.push(define_function(name.clone(), body.clone()));
+            // A call is judged as the body only when the definition certainly ran in this shell.
+            // Otherwise the name may still be a program, so the call is refused.
+            if conditional || runs_in_background(&script.0[at..]) {
+                poison_function(name.clone());
+            } else {
+                _funcs.push(define_function(name.clone(), body.clone()));
+            }
         }
     }
     out
+}
+
+/// Whether the `&&`/`||` list `rest` starts in ends with `&`, which runs all of it in a subshell.
+fn runs_in_background(rest: &[Stmt]) -> bool {
+    let end = rest.iter().map(|stmt| stmt.op).find(|op| !matches!(op, Some(ListOp::And | ListOp::Or)));
+    end == Some(Some(ListOp::Amp))
 }
 
 /// How deep to chase function bodies. Bounded so a recursive definition cannot spin; hitting the
@@ -141,6 +154,7 @@ fn scan_effects(cmd: &Cmd, depth: usize, seen: &mut Vec<String>, out: &mut Shell
     };
     match cmd {
         Cmd::Simple(s) => {
+            out.funcs.extend(super::functions::removed_by(s));
             let Some(name) = s.words.first().map(Word::eval) else {
                 return; // a bare `VAR=x` — handled precisely by `statement_assignments`
             };

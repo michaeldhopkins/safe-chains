@@ -65,6 +65,22 @@ pub(super) fn poison_function(name: String) {
     POISONED_FUNCS.with(|p| p.borrow_mut().push(name));
 }
 
+/// The defined functions `cmd` may remove, after which the shell runs a program for the name: the
+/// names written after `unset`, `unfunction` or `unhash`, or every defined name when one of those
+/// words is not a plain name (a variable, a pattern, zsh's `-m`).
+pub(super) fn removed_by(cmd: &SimpleCmd) -> Vec<String> {
+    let words: Vec<String> = cmd.words.iter().flat_map(super::Word::expand).collect();
+    let Some(at) = words.iter().position(|w| matches!(w.as_str(), "unset" | "unfunction" | "unhash")) else {
+        return Vec::new();
+    };
+    let args = &words[at + 1..];
+    let plain = |w: &String| w.chars().all(|c| c.is_ascii_alphanumeric() || "_-.:+/".contains(c));
+    if args.iter().any(|w| !plain(w) || (w.starts_with('-') && w.contains('m'))) {
+        return DEFINED.with(|d| d.borrow().clone());
+    }
+    args.iter().filter(|w| ever_defined(w)).cloned().collect()
+}
+
 struct ResolveScope;
 impl Drop for ResolveScope {
     fn drop(&mut self) {

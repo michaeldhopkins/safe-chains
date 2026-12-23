@@ -453,3 +453,43 @@ fn a_function_or_variable_the_shell_runs_by_itself_cannot_be_defined() {
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
 }
+
+#[test]
+fn a_call_is_a_body_only_when_its_definition_ran_and_still_stands() {
+    let refused = [
+        "false && evil_x() { true; }; evil_x --x",
+        "true || evil_x() { true; }; evil_x --x",
+        "false && evil_x() { true; }\nevil_x --x",
+        "evil_x() { true; } & evil_x",
+        "evil_x() { true; } && echo hi & evil_x",
+        "echo hi && evil_x() { true; } & evil_x",
+        "false && true || evil_x() { true; }; evil_x",
+        "helper_a() { :; }; unset -f helper_a; helper_a",
+        "helper_a() { :; }; unset helper_a; helper_a",
+        "helper_a() { :; }; unset -f -- helper_a; helper_a",
+        "helper_a() { :; }; unset -f {helper_a,b}; helper_a",
+        "helper_a() { :; }; unset -f \"$X\"; helper_a",
+        "helper_a() { :; }; unset -f -m '*'; helper_a",
+        "helper_a() { :; }; unfunction helper_a; helper_a",
+        "helper_a() { :; }; unhash -f helper_a; helper_a",
+        "helper_a() { :; }; time unset -f helper_a; helper_a",
+        "helper_a() { :; }; { unset -f helper_a; }; helper_a",
+        "helper_a() { :; }; if true; then unset -f helper_a; fi; helper_a",
+        "helper_a() { :; }; echo | unset -f helper_a; helper_a",
+        "helper_a() { :; }; helper_b() { unset -f helper_a; }; helper_b; helper_a",
+        "helper_a() { :; }; for i in 1 2; do helper_a; unset -f helper_a; done",
+        "helper_a() { :; }; unset -f helper_a && helper_a",
+    ];
+    assert_eq!(approved_of(&refused), Vec::<&str>::new());
+    let fine = [
+        "helper_a() { :; }; helper_a",
+        "false && true; helper_a() { :; }; helper_a",
+        "sleep 1 & helper_a() { :; }; helper_a",
+        "helper_a() { :; }; helper_a && helper_a",
+        "helper_a() { :; }; helper_a & helper_a",
+        "helper_a() { :; }; unset X; helper_a",
+        "true && helper_a() { :; }",
+        "unset -f helper_b; helper_a() { :; }; helper_a",
+    ];
+    assert_eq!(refused_of(&fine), Vec::<&str>::new());
+}
