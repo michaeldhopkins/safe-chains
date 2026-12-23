@@ -3,7 +3,7 @@
 //! name the intent (`creates`/`overwrites`/`relocates`/`destroys`/`reads_*`/`worst`); the
 //! enum choices and `because` strings live here, in one place.
 
-use super::locus::{read_is_unshieldable, read_locus};
+use super::locus::{WordPosition, read_is_unshieldable, read_is_unshieldable_at, read_locus, read_locus_at};
 use crate::engine::facet::{
     Capability, DisclosureAudience, ExecutionTrust, LocalLocus, Operation, PersistenceLevel, Profile, Reversibility, Scale, SecretLevel,
 };
@@ -25,8 +25,12 @@ use crate::engine::facet::{
 /// cap safe to relax later. Both halves matter: a path that names a store, and a path that cannot be
 /// checked at all.
 pub(super) fn reads_path(path: &str, scale: Scale, because: &str) -> Capability {
-    let mut c = reads_content(read_locus(path), scale, because);
-    if unclearable_read(path, scale) {
+    reads_path_at(WordPosition::Local, path, scale, because)
+}
+
+pub(super) fn reads_path_at(pos: WordPosition<'_>, path: &str, scale: Scale, because: &str) -> Capability {
+    let mut c = reads_content(read_locus_at(pos, path), scale, because);
+    if unshieldable_at(pos, path) || sweeps_unnameable_at(pos, path, scale) {
         claims_secret_read(&mut c);
     }
     c
@@ -61,8 +65,16 @@ pub(super) fn unclearable_read(path: &str, scale: Scale) -> bool {
 /// the shield genuinely can clear it. Below `user` the sweep is bounded by the workspace, where
 /// there is nothing for the shield to protect.
 fn sweeps_unnameable(path: &str, scale: Scale) -> bool {
+    sweeps_unnameable_at(WordPosition::Local, path, scale)
+}
+
+fn sweeps_unnameable_at(pos: WordPosition<'_>, path: &str, scale: Scale) -> bool {
     let sweeps = scale == Scale::Unbounded || names_many(path);
-    sweeps && read_locus(path) >= crate::engine::facet::LocalLocus::User
+    sweeps && read_locus_at(pos, path) >= crate::engine::facet::LocalLocus::User
+}
+
+fn unshieldable_at(pos: WordPosition<'_>, path: &str) -> bool {
+    read_is_unshieldable_at(pos, path)
 }
 
 /// A glob stands for every file it expands to, none of which is written down. `for f in /etc/*;

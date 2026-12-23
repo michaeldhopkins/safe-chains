@@ -35,7 +35,7 @@ pub(crate) use lexical::home_dir;
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
 use place::physical;
 pub(crate) use place::{
-    Here, Placed, here, join_cwd_chdir, on_the_link, physical::system_spelling, physical_directory, place, placed_literal_directory,
+    Here, Placed, here, join_cwd_chdir, on_the_link, physical::system_spelling, physical_directory, place, placed_literal_directory, place_at,
 };
 pub use place::{join_cwd, join_cwd_mode};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};
@@ -262,11 +262,11 @@ impl Drop for RipgrepConfigGuard {
 
 /// Place a path argument put to `use_`. A write or a rebind is recorded as one the command leaf
 /// being judged NAMED (`folder`).
-pub(crate) fn place_for(path: &str, use_: anchor::Use) -> Placed {
+pub(crate) fn place_for_at(pos: crate::engine::resolve::locus::WordPosition<'_>, path: &str, use_: anchor::Use) -> Placed {
     if use_.mutates() {
         folder::note_named_write();
     }
-    place(path, Some(use_))
+    place_at(pos, path, Some(use_))
 }
 
 /// The cwd after a `cd` whose target cannot be pinned. It looks like a path AND is unpinnable, so

@@ -81,10 +81,13 @@
 # and leaving the other open is a complete bypass that reads as a closed gate — which is exactly how
 # `borg --rsh /tmp/evil` came to deny while `BORG_RSH=/tmp/evil borg` was approved.
 #
-# `project_path = true` belongs on a `command` entry whose value is one program. A value that names
-# a path (it contains `/`, or it starts with `.` or `~`) is judged by the exec-path rule, so a file
-# in the project passes and a file outside it does not. Any other value is judged as a command, so
-# `JAVACMD=java` passes because `java` does and `JAVACMD=java2` does not.
+# A `command` value names a program that is then handed arguments nobody wrote here, so it is judged
+# as that program with unknown arguments; `command-line` is for a value a program runs as written.
+#
+# `project_path = true` belongs on an `allowed-values` entry whose value is one program. A value that
+# names a path (it contains `/`, or it starts with `.` or `~`) is judged by the exec-path rule, so a
+# file in the project passes and a file outside it does not. Any other value must be in `allowed`, so
+# `JAVACMD=java` passes and `JAVACMD=java2` does not.
 #
 # `target_spellings = true` gives the entry's rule to the four other names the build crates (`cc`,
 # `pkg-config`, `cmake`) look it up under before the plain one: `NAME_<target>`,
@@ -255,7 +258,7 @@ measured = false
 shape = "opaque"
 because = "expanded before each traced command, so a command substitution in it runs once tracing is on (measured: executes with SHELLOPTS=xtrace)"
 [env.PROMPT_COMMAND]
-shape = "command"
+shape = "command-line"
 because = "an interactive bash runs it before each prompt, so a shell tmux or screen starts for a new window runs it with nothing on the screen"
 measured = false
 [env.PS0]
@@ -1125,7 +1128,7 @@ because = "fzf parses this as options before its arguments, including ones that 
 shape = "opaque"
 because = "a file of fzf options, read as FZF_DEFAULT_OPTS is"
 [env.FZF_DEFAULT_COMMAND]
-shape = "command"
+shape = "command-line"
 because = "fzf runs this to list its input when stdin is a terminal"
 [env.RIPGREP_CONFIG_PATH]
 shape = "exec-path"
@@ -1216,8 +1219,13 @@ because = "as ZIPINFO, read by Info-ZIP zipinfo"
 # RUBYOPT is not the place to be loading worktree code from.
 [env.RUBYOPT]
 shape = "option-string"
-allowed = ["-w", "-W*", "-v", "--verbose", "--debug", "-E*", "-U", "-T*", "--jit", "--yjit",
-           "--enable=*", "--disable=*"]
+syntax = "ruby"
+allowed = ["-w", "-W", "-W0", "-W1", "-W2",
+           "-W:deprecated", "-W:no-deprecated", "-W:experimental", "-W:no-experimental",
+           "-W:performance", "-W:no-performance", "-W:strict_unused_block", "-W:no-strict_unused_block",
+           "-v", "--verbose", "--debug", "-E*", "-U",
+           "-T", "-T0", "-T1", "-T2", "-T3", "-T4",
+           "--jit", "--yjit", "--enable=*", "--disable=*"]
 value_flags = ["-E"]
 because = "ruby flag string; -r and -I load code (measured: -r executes)"
 
@@ -1226,6 +1234,7 @@ because = "ruby flag string; -r and -I load code (measured: -r executes)"
 # entirely contextual.
 [env.PERL5OPT]
 shape = "option-string"
+syntax = "perl"
 allowed = ["-w", "-W", "-t", "-T", "-C*", "-D*"]
 because = "perl flag string; -I/-M/-m/-d: load code (measured: -I -MInject and -I -d:Inj execute)"
 
@@ -1435,6 +1444,7 @@ measured = false
 target_spellings = true
 [env.PYTEST_ADDOPTS]
 shape = "option-string"
+syntax = "pytest"
 allowed = ["-v", "-q", "-s", "-x", "--tb=*", "-k", "-m", "--maxfail", "--durations", "--strict-markers", "--no-header", "-r*"]
 value_flags = ["-r"]
 because = "pytest prepends these options to its command line; -p loads a plugin module and -c/--rootdir read a foreign conftest.py"
@@ -1894,7 +1904,8 @@ single_value = true
 because = "selects the JDK directory whose bin/java the wrapper and build tools execute"
 measured = false
 [env.JAVACMD]
-shape = "command"
+shape = "allowed-values"
+allowed = ["java"]
 single_value = true
 project_path = true
 because = "the java program maven runs. A usual name is java; a path is the program file in the project"
@@ -2169,7 +2180,8 @@ twin_base = "xcodebuild build"
 because = "the toolchain directory xcodebuild compiles with, the environment spelling of -toolchain"
 measured = false
 [env.SWIFT_EXEC]
-shape = "command"
+shape = "allowed-values"
+allowed = ["swiftc"]
 single_value = true
 project_path = true
 because = "the swiftc program xcodebuild runs. A usual name is swiftc; a path is that program in the project"

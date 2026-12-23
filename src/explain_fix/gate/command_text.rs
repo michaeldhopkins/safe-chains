@@ -84,19 +84,36 @@ pub(super) fn text_is_opaque(text: &str) -> bool {
         })
 }
 
-fn split_preserving_urls(chunk: &str, out: &mut Vec<String>) {
-    use crate::engine::resolve::locus::{file_url_local, is_network_url};
+fn split_preserving_urls(pos: crate::engine::resolve::locus::WordPosition<'_>, chunk: &str, out: &mut Vec<String>) {
+    use crate::engine::resolve::locus::{WordReading, classify_word};
     let mut rest = chunk;
+    let mut first = true;
     while !rest.is_empty() {
-        if let Some(local) = file_url_local(rest) {
-            split_colon_pieces(local, out);
-            return;
+        let cur_pos = if first { pos } else { crate::engine::resolve::locus::WordPosition::Local };
+        first = false;
+        match classify_word(cur_pos, rest) {
+            WordReading::DualLocal(local, raw) => {
+                split_colon_pieces(local, out);
+                if raw != local {
+                    for part in raw.split(':').filter(|s| !s.is_empty() && s.contains('/')) {
+                        out.push(part.to_string());
+                    }
+                }
+                return;
+            }
+            WordReading::AddressAllowed | WordReading::AddressDenied { clean: true } => {
+                out.push(rest.to_string());
+                return;
+            }
+            WordReading::AddressOrLocal { .. } if !rest.contains("://") => {
+                out.push(rest.to_string());
+                return;
+            }
+            WordReading::Local(_) | WordReading::AddressDenied { clean: false } | WordReading::AddressOrLocal { .. } => {}
         }
-        if is_network_url(rest) {
-            out.push(rest.to_string());
-            return;
-        }
-        let Some(colon) = rest.find(':') else {
+        // Splitting a whole address at its colon would leave `//host/path`, which reads as a path
+        // from the root that nobody wrote.
+        let Some(colon) = rest.find(':').filter(|_| !crate::engine::resolve::locus::url::is_whole_address(rest)) else {
             out.push(rest.to_string());
             return;
         };
@@ -113,21 +130,37 @@ fn split_colon_pieces(chunk: &str, out: &mut Vec<String>) {
     }
 }
 
-/// The words of `text` as the shell would see their names: quotes and backslashes removed, then
-/// split on whitespace and on the operators, redirections and separators that end a word.
 pub(super) fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    use crate::engine::resolve::locus::url::{WordPosition, is_env_assignment};
     let dequoted: String = text.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
     let mut out = Vec::new();
-    for chunk in dequoted.split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=' | ',')) {
-        if !chunk.is_empty() {
-            split_preserving_urls(chunk, &mut out);
+    for segment in dequoted.split([';', '|', '&', '(', ')']) {
+        let chunks: Vec<&str> = segment
+            .split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | ','))
+            .filter(|w| !w.is_empty())
+            .collect();
+        let verb_start = chunks.iter().position(|w| !is_env_assignment(w)).unwrap_or(chunks.len());
+        let cmd_parts: Vec<&str> = chunks[verb_start..].iter().flat_map(|c| c.split('=').filter(|p| !p.is_empty())).collect();
+        let verb = cmd_parts.first().map(|v| v.rsplit('/').next().unwrap_or(v)).unwrap_or_default();
+        for chunk in &chunks[..verb_start] {
+            for piece in chunk.split('=').filter(|p| !p.is_empty()) {
+                split_preserving_urls(WordPosition::Local, piece, &mut out);
+            }
+        }
+        let mut p_idx = 0;
+        for chunk in &chunks[verb_start..] {
+            for piece in chunk.split('=').filter(|p| !p.is_empty()) {
+                let pos = if p_idx == 0 { WordPosition::Local } else { WordPosition::CommandWord { verb, args: &cmd_parts, index: p_idx } };
+                split_preserving_urls(pos, piece, &mut out);
+                p_idx += 1;
+            }
         }
     }
     out.into_iter()
 }
 
-fn word_hits_hard_limit(word: &str) -> bool {
-    if crate::engine::resolve::locus::is_non_escaping_network_url(word) {
+fn word_hits_hard_limit(pos: crate::engine::resolve::locus::WordPosition<'_>, word: &str) -> bool {
+    if matches!(crate::engine::resolve::locus::classify_word(pos, word), crate::engine::resolve::locus::WordReading::AddressAllowed) {
         return false;
     }
     let name = word.rsplit('/').next().unwrap_or(word);
@@ -139,38 +172,53 @@ fn word_hits_hard_limit(word: &str) -> bool {
         || path_parts(word).chain(option_cluster_suffixes(word)).any(leads_out_through_a_link)
 }
 
-fn word_hits_boundary(word: &str) -> bool {
-    word_hits_hard_limit(word) || path_parts(word).any(leaves_the_workspace)
+fn word_hits_boundary(pos: crate::engine::resolve::locus::WordPosition<'_>, word: &str) -> bool {
+    word_hits_hard_limit(pos, word) || path_parts(word).any(leaves_the_workspace)
 }
 
-fn piece_matches(piece: &str, check_word: fn(&str) -> bool) -> bool {
-    if crate::engine::resolve::locus::is_non_escaping_network_url(piece) {
+fn piece_matches(
+    pos: crate::engine::resolve::locus::WordPosition<'_>,
+    piece: &str,
+    check_word: fn(crate::engine::resolve::locus::WordPosition<'_>, &str) -> bool,
+) -> bool {
+    use crate::engine::resolve::locus::{WordPosition, WordReading, classify_word};
+    let reading = classify_word(pos, piece);
+    if matches!(reading, WordReading::AddressAllowed) {
         return false;
     }
     let mut expanded = Vec::new();
-    split_preserving_urls(piece, &mut expanded);
-    expanded.iter().any(|word| check_word(word))
+    split_preserving_urls(pos, piece, &mut expanded);
+    expanded.iter().enumerate().any(|(i, word)| {
+        let wpos = if i == 0 && !matches!(reading, WordReading::AddressOrLocal { .. }) { pos } else { WordPosition::Local };
+        check_word(wpos, word)
+    })
 }
 
-fn any_command_piece(text: &str, check_word: fn(&str) -> bool) -> bool {
-    use crate::engine::resolve::locus::url::{is_command_remote_operand, is_env_assignment};
+fn any_command_piece(text: &str, check_word: fn(crate::engine::resolve::locus::WordPosition<'_>, &str) -> bool) -> bool {
+    use crate::engine::resolve::locus::url::{WordPosition, classify_word, is_env_assignment};
     let dequoted: String = text.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
-    let chunks: Vec<&str> = dequoted
-        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | ','))
-        .filter(|w| !w.is_empty())
-        .collect();
-    let verb_start = chunks.iter().position(|w| !is_env_assignment(w)).unwrap_or(chunks.len());
-    let cmd_parts: Vec<&str> = chunks[verb_start..].iter().flat_map(|c| c.split('=').filter(|p| !p.is_empty())).collect();
-    let verb = cmd_parts.first().map(|v| v.rsplit('/').next().unwrap_or(v)).unwrap_or_default();
-    let cmd_hit = cmd_parts
-        .iter()
-        .enumerate()
-        .any(|(cidx, &piece)| !(cidx > 0 && is_command_remote_operand(verb, &cmd_parts, piece, cidx)) && piece_matches(piece, check_word));
-    cmd_hit
-        || chunks[..verb_start]
+    for segment in dequoted.split([';', '|', '&', '(', ')']) {
+        let chunks: Vec<&str> = segment
+            .split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | ','))
+            .filter(|w| !w.is_empty())
+            .collect();
+        let verb_start = chunks.iter().position(|w| !is_env_assignment(w)).unwrap_or(chunks.len());
+        let cmd_parts: Vec<&str> = chunks[verb_start..].iter().flat_map(|c| c.split('=').filter(|p| !p.is_empty())).collect();
+        let verb = cmd_parts.first().map(|v| v.rsplit('/').next().unwrap_or(v)).unwrap_or_default();
+        let cmd_hit = cmd_parts.iter().enumerate().any(|(cidx, &piece)| {
+            let pos = if cidx == 0 { WordPosition::Local } else { WordPosition::CommandWord { verb, args: &cmd_parts, index: cidx } };
+            let skip = cidx > 0 && classify_word(pos, piece).skip_for_operands(piece);
+            !skip && piece_matches(pos, piece, check_word)
+        });
+        let env_hit = chunks[..verb_start]
             .iter()
             .flat_map(|c| c.split('=').filter(|p| !p.is_empty()))
-            .any(|piece| piece_matches(piece, check_word))
+            .any(|piece| piece_matches(WordPosition::Local, piece, check_word));
+        if cmd_hit || env_hit {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether any word of `text` names a protected place, a place outside the workspace, an AI agent

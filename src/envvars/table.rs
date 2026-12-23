@@ -51,6 +51,16 @@ pub(super) struct PathFlagEntry {
 // silently dropped. Every typo available today happens to fail CLOSED (a missing `allowed` denies
 // everything, a missing `path_flags` denies the flag), but that is luck rather than design — a
 // future field that RESTRICTS would fail open under the same silence.
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum OptionSyntax {
+    #[default]
+    Standard,
+    Ruby,
+    Perl,
+    Pytest,
+}
+
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Entry {
@@ -64,6 +74,8 @@ pub(super) struct Entry {
     /// For `option-string`: short flags that accept a space-separated value token.
     #[serde(default)]
     value_flags: Vec<String>,
+    #[serde(default)]
+    syntax: OptionSyntax,
     #[allow(dead_code)] // authored rationale, carried for the docs and for review
     because: String,
     #[allow(dead_code)] // false = enumerated from docs, not probed on a live toolchain
@@ -154,6 +166,7 @@ pub(crate) struct Rule {
     pub(super) allowed: Vec<String>,
     pub(super) path_flags: Vec<PathFlagEntry>,
     pub(super) value_flags: Vec<String>,
+    pub(super) syntax: OptionSyntax,
     pub(super) presence: bool,
     pub(super) project_path: ProjectPath,
 }
@@ -181,6 +194,7 @@ pub(super) static TABLE: LazyLock<Compiled> = LazyLock::new(|| {
             allowed: entry.allowed,
             path_flags: entry.path_flags,
             value_flags: entry.value_flags,
+            syntax: entry.syntax,
             presence: entry.empty == Empty::Judged,
             project_path: entry.project_path,
         };

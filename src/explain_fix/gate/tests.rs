@@ -678,8 +678,7 @@ fn urls_of_any_scheme_and_git_scp_remotes_do_not_trigger_boundary_gate() {
     let _ctx = enter(PathCtx::new(Some("/Users/me/proj".into()), crate::pathctx::Root::Unknown, None));
     for cmd in [
         "curl -X POST https://example.com", "curl -X POST ftp://example.com:8443/a/b", "curl -X POST s3://bucket/key",
-        "zzgatetool https://example.com/a/b", "zzgatetool blob:https://example.com/uuid", "open -e mailto:x@example.com",
-        "git clone git@github.com:o/r",
+        "wget --method=POST https://example.com/a/b", "open -e mailto:x@example.com", "git clone git@github.com:o/r",
     ] {
         let explanation = crate::explain_with_coverage_at_level(cmd, None);
         assert_eq!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::NotYet, "{cmd}");
@@ -687,6 +686,8 @@ fn urls_of_any_scheme_and_git_scp_remotes_do_not_trigger_boundary_gate() {
     for cmd in [
         "curl -o /etc/passwd https://example.com",
         "curl file:///etc/shadow",
+        "zzgatetool https://example.com/a/b",
+        "zzgatetool blob:https://example.com/uuid",
         "zzgatetool PATH=~/.local/bin:/usr/bin",
         "zzgatetool host:/etc/passwd",
         "zzgatetool https://example.com/../../../etc/passwd",
@@ -696,5 +697,15 @@ fn urls_of_any_scheme_and_git_scp_remotes_do_not_trigger_boundary_gate() {
             matches!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::Boundary | GateKind::Opaque),
             "{cmd}"
         );
+    }
+}
+
+#[test]
+fn an_address_given_to_an_unknown_command_in_a_known_project_is_not_a_boundary() {
+    let root = "/Users/me/proj".to_string();
+    let _ctx = enter(PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
+    for cmd in ["zzgatetool https://example.com/a/b", "zzgatetool blob:https://example.com/uuid"] {
+        let explanation = crate::explain_with_coverage_at_level(cmd, None);
+        assert_eq!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::NotYet, "{cmd}");
     }
 }

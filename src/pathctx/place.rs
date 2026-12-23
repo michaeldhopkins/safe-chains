@@ -151,15 +151,35 @@ fn through_a_link_in_here(cwd: &str, path: &str, follow_last: bool) -> Option<St
 /// Place `path` for `use_` against the ambient folder and project root. The result is judged as
 /// [`Placed::judged`] says; with no context at all it is the path as written.
 pub(crate) fn place(path: &str, use_: Option<anchor::Use>) -> Placed {
-    let path = crate::engine::resolve::locus::file_url_local(path).unwrap_or(path);
+    place_at(crate::engine::resolve::locus::WordPosition::Local, path, use_)
+}
+
+pub(crate) fn place_at(pos: crate::engine::resolve::locus::WordPosition<'_>, path: &str, use_: Option<anchor::Use>) -> Placed {
+    use crate::engine::resolve::locus::{WordReading, classify_word};
+    match classify_word(pos, path) {
+        WordReading::AddressAllowed => Placed::real(path.to_string(), path.to_string()),
+        WordReading::AddressDenied { .. } => Placed::unknown(path),
+        WordReading::DualLocal(extracted, raw) => {
+            let p_ext = place_local(extracted, use_);
+            let p_raw = place_local(raw, use_);
+            let r_ext = crate::engine::resolve::regions::classify_region(&p_ext);
+            let r_raw = crate::engine::resolve::regions::classify_region(&p_raw);
+            if (r_raw.write_locus, r_raw.read_locus, r_raw.reads_secret) > (r_ext.write_locus, r_ext.read_locus, r_ext.reads_secret) {
+                p_raw
+            } else {
+                p_ext
+            }
+        }
+        WordReading::Local(local) | WordReading::AddressOrLocal { local, .. } => place_local(local, use_),
+    }
+}
+
+fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
     if path.contains('$') {
         return Placed::unknown(path);
     }
     if path.is_empty() {
         return Placed::real(String::new(), String::new());
-    }
-    if crate::engine::resolve::locus::is_non_escaping_network_url(path) {
-        return Placed::real(path.to_string(), path.to_string());
     }
     let follow_last = use_ != Some(anchor::Use::Rebind) && !ON_THE_LINK.get();
     let root = CURRENT.with(|c| c.borrow().root.clone()).filter(|r| r.starts_with('/') && !folder::is_unknown(r));

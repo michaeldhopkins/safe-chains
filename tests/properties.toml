@@ -242,6 +242,7 @@ owed = [
   "a_file_url_names_the_local_path_inside_it",
   "a_path_or_a_hostless_scheme_is_not_a_url",
 ]
+"src/engine/resolve/locus_shield.rs" = ["src/engine/resolve/locus.rs::a_dollar_anywhere_forces_machine"]
 "src/engine/resolve/lookup_prefix.rs" = [
   "a_run_of_lookup_prefixes_strips_to_the_path_after_it",
   "a_path_without_a_lookup_prefix_is_left_alone",
@@ -259,6 +260,8 @@ owed = [
   "quoting_joining_and_separators_never_hide_a_disallowed_option",
   "non_value_flags_never_absorb_a_following_token",
   "response_file_tokens_are_always_refused",
+  "rubyopt_short_clusters_reject_any_unlisted_switch",
+  "perl_and_pytest_wildcards_reject_non_alnum_option_smuggling",
 ]
 "src/ghc_rts.rs" = ["a_runtime_option_anywhere_among_the_arguments_denies"]
 "src/registry/types/hooks.rs" = ["src/ghc_rts.rs::a_runtime_option_anywhere_among_the_arguments_denies"]
@@ -631,6 +634,7 @@ owed = [
   "src/pathgate/handlers/plist.rs::plist_readers_are_never_laxer_than_cat",
 ]
 "src/pathgate/role.rs" = ["roles_parse_by_name_and_rank_along_the_ladder"]
+"src/pathgate/walk.rs" = ["src/pathgate.rs::ar_write_never_more_permissive_than_read"]
 "src/pathgate/handlers/xcodebuild.rs" = ["build_settings_for_apple_dev_paths_match_apple_dev_path_verdict"]
 "src/pathgate/handlers/git_mv.rs" = ["git_flags_never_change_where_the_operands_land", "fewer_than_two_operands_is_never_judged_as_a_move"]
 "src/pathgate/handlers/jj.rs" = ["the_repository_is_read_only_with_the_flag_and_an_observing_sub"]

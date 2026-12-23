@@ -440,185 +440,26 @@ fn walk(spec: &RoleSpec, tokens: &[Token]) -> bool {
     walk_for(spec, tokens, &|_| false)
 }
 
-/// `walk` for a command whose policy says which flags stand alone: such a flag takes a value only
-/// glued or after `=`, as `policy::takes_next_word` reads it, so both walkers consume the same words.
-fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool) -> bool {
-    // `write_when`: a mode flag promotes this invocation's positionals from their declared role to
-    // WRITE. Computed once over the whole token list, because the flag may appear after the paths
-    // (`ansible-lint site.yml --fix`) as readily as before them.
-    // Matches `--fix` AND `--fix=all`. An exact comparison would silently stop firing the moment a
-    // tool's fix flag grew a value — `ansible-lint --fix=all` is a real spelling — and the gate
-    // would vanish with nothing to show for it. Prefix-matching on `=` fails in the safe direction:
-    // a longer flag that merely starts the same (`--fixture`) does not match, because the next
-    // character must be `=` or the token must end.
-    let positional_role = if !spec.write_when.is_empty()
-        && tokens[1..].iter().any(|t| {
-            let t = t.as_str();
-            spec.write_when
-                .iter()
-                .any(|w| t == w.as_str() || t.strip_prefix(w.as_str()).is_some_and(|r| r.starts_with('=')))
-        }) {
-        Role::Write
-    } else {
-        spec.positional
-    };
-    // A value-aware clause REPLACES that role rather than promoting it — `dart format` defaults to
-    // rewriting its operands and steps DOWN to `read` under `-o show`, which no promote-only
-    // mechanism can express. Where several clauses match, the most restrictive wins, so an entry
-    // that overlaps itself fails safe rather than depending on the order it was written in.
-    let holding: Vec<&WhenClause> = spec.when.iter().filter(|clause| clause_holds(clause, tokens)).collect();
-    let positional_role = holding
-        .iter()
-        .filter_map(|clause| clause.positional)
-        .max_by_key(|role| role.restrictiveness())
-        .unwrap_or(positional_role);
-    // A holding clause may also re-role FLAGS. Built as an overlay rather than mutating the spec,
-    // and resolved most-restrictive-first for the same reason the positional role is: two clauses
-    // that disagree about one flag must not depend on the order they were declared in.
-    // The overlay is resolved among the CLAUSES first, then REPLACES the spec's entry — it does not
-    // max against it. Maxing against the spec would make a clause unable to lower a flag's role,
-    // which is the direction that matters: `gomodifytags -file` is declared `write` so the
-    // undecidable case fails closed, and the clause's job is to say when it is only a read.
-    let mut overlay: HashMap<String, Role> = HashMap::new();
-    for clause in &holding {
-        for (flag, &role) in &clause.flags {
-            overlay
-                .entry(flag.clone())
-                .and_modify(|held| {
-                    if role.restrictiveness() > held.restrictiveness() {
-                        *held = role;
-                    }
-                })
-                .or_insert(role);
-        }
-    }
-    let mut flags = spec.flags.clone();
-    flags.extend(overlay);
-    // Only pay for the overlay when a clause actually re-roles something; every other gate walks
-    // the spec's own map, which is the overwhelmingly common case.
-    let flags = if holding.iter().any(|c| !c.flags.is_empty()) { &flags } else { &spec.flags };
-    let mut positionals: Vec<&str> = Vec::new();
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            positionals.extend(tokens[i + 1..].iter().map(Token::as_str));
-            break;
-        }
-        if let Some((role, value, consumed)) = match_flag(flags, tokens, i, standalone) {
-            // A DECLARED flag's value skips the pre-filter and is always judged. The declaration
-            // already says this token is a path operand of this role, so asking "does it look like
-            // a path?" second-guesses it — and every miss in this gate has been a value the filter
-            // failed to recognize: a command line with spaces, a `file:~`, a `$VAR`, a glob like
-            // `evil*`. Each was patched by teaching the filter one more shape, and a fuzz target
-            // over arbitrary values then found the next one in ninety seconds. Judging outright
-            // ends the sequence instead of extending it.
-            //
-            // The pre-filter still guards POSITIONALS below, where it earns its place: there the
-            // question really is whether a bare token is an operand at all.
-            if value.is_some_and(|value| role::flag_value_denied(t, role, value)) {
-                return true;
-            }
-            i += consumed;
-            continue;
-        }
-        if spec.shape == Shape::SkipFirst {
-            match pattern_flags::step_over(tokens, i, |p| judge(Role::Read, p) == Verdict::Denied) {
-                Some(PatternStep::Deny) => return true,
-                Some(PatternStep::Next(next)) => {
-                    i = next;
-                    continue;
-                }
-                None => {}
-            }
-        }
-        if t.starts_with('-') && t != "-" {
-            // A whole-command file gate (the simple read/write lists — `openssl`, `aria2c`, `cpio` — map
-            // no specific flags) reads/writes EVERY path argument, including one glued into the flag
-            // token. The space form is already caught as a positional; catch the glued forms too, then
-            // hand the extracted VALUE to `gate`, which decides its locus (`gate` worst-cases a `..`
-            // escape and a `$VAR`, allows a worktree path, and ignores a non-path option value):
-            //  - `-flag=value` / `--flag=value` (the `=` form): `openssl asn1parse -in=~/.ssh/id_rsa`.
-            //  - short `-Xvalue` / `-clusterXvalue` (no `=`): skip the flag LETTERS after `-` and gate
-            //    the rest. Skipping the letters is essential — the flag char would make an absolute
-            //    path read RELATIVE (`-o/etc/x` → `o/etc/x`). A dot-relative value (`-o./sub/x`) gates
-            //    as worktree (allow); a `..`/`$VAR` value gates as an escape (deny). A letter-started
-            //    relative value (`-osub/x`) is string-ambiguous with a cluster `-o -s -u -b /x`, so
-            //    after the letter-skip it reads absolute and fail-closes (a rare, safe over-deny).
-            // Skip an all-slashes value — a DELIMITER (`sort --field-separator=/`, `-t/`), not a file,
-            // that `looks_like_path` would misread as the root path. Long flags don't glue without `=`.
-            // A specific flag spec gates its OWN mapped flags above and leaves other flags alone.
-            if spec.flags.is_empty() {
-                let value = if let Some((_, after)) = t.split_once('=') {
-                    Some(after)
-                } else if !t.starts_with("--") {
-                    let tail = &t[1..];
-                    let vstart = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
-                    let rest = &tail[vstart..];
-                    // `-o/etc/x` skips ONE letter and the value is literally what follows.
-                    // `-odata/file.txt` skips four, and what follows — `/file.txt` — is a path we
-                    // invented: the real operand is `data/file.txt`, or `-o -d -a -t -a` and a
-                    // cluster, and a static classifier cannot tell. Handing the invention to the
-                    // shield asks about a name nobody wrote, so hand it the sentinel instead.
-                    // Until local reads opened, the invented absolute denied on its rung and this
-                    // was invisible.
-                    if vstart > 1 && rest.starts_with('/') { Some(crate::engine::resolve::locus::UNKNOWABLE_ITEM) } else { Some(rest) }
-                } else {
-                    None
-                };
-                if let Some(v) = value
-                    && !v.trim_matches('/').is_empty()
-                    && gate(positional_role, v)
-                {
-                    return true;
-                }
-            }
-            i += 1; // an unmapped flag — assume boolean and skip it
-            continue;
-        }
-        positionals.push(t);
-        i += 1;
-    }
-    let last_write = matches!(spec.shape, Shape::LastWrite | Shape::Remote);
-    let links = crate::engine::resolve::link_mode::Links::of(tokens);
-    let skip = role::skip_first_adding_its_folder(spec, positional_role, tokens, &mut positionals);
-    positionals.iter().enumerate().any(|(idx, &p)| {
-        if idx < skip {
-            return false;
-        }
-        if spec.shape == Shape::FirstOnly && idx != 0 {
-            return false;
-        }
-        if spec.shape == Shape::Remote && is_remote(p) {
-            // A `host:path` endpoint is a network transfer. As the DESTINATION it's egress —
-            // uploading local data to an arbitrary remote (exfil), which SafeWrite (local-only)
-            // must never auto-approve → deny. As a SOURCE it's a fetch (remote → local, like a
-            // `curl` GET) → not gated here.
-            return last_write && idx + 1 == positionals.len();
-        }
-        let role = if last_write && idx + 1 == positionals.len() { Role::Write } else { positional_role };
-        let judged = || gate(role, p) || copy_reaches(p, &positionals, links, (last_write && role == Role::ReadTree, role == Role::Write));
-        if links.on_link && role != Role::Write { crate::pathctx::on_the_link(judged) } else { judged() }
-    })
-}
-
-/// A `host:path` remote endpoint: a `:` appears before any `/`.
-fn is_remote(operand: &str) -> bool {
-    operand.find(':').is_some_and(|c| !operand[..c].contains('/'))
-}
-
 fn gate(role: Role, path: &str) -> bool {
     // No pre-filter on the value's shape: the old one skipped (so approved) any shape it did not
     // list, and leaked four times (spaces, `file:~`, `$VAR`, a bare glob). `walk` already peels
     // flags off, and a bare keyword judged anyway reads as worktree-relative and allows.
-    judge(role, path) == Verdict::Denied
+    gate_at(crate::engine::resolve::locus::WordPosition::Local, role, path)
+}
+
+fn gate_at(pos: crate::engine::resolve::locus::WordPosition<'_>, role: Role, path: &str) -> bool {
+    judge_at(pos, role, path) == Verdict::Denied
 }
 
 pub(crate) mod chdir;
 mod role;
-use role::judge;
+use role::{judge, judge_at};
 pub(crate) use role::{Role, go_ldflags_verdict, plugin_verdict};
 mod flag_match;
+mod walk;
+#[cfg(test)]
+use walk::is_remote;
+use walk::walk_for;
 mod folder_code;
 mod fuzz_judges;
 pub(crate) mod handlers;

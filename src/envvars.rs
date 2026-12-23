@@ -43,7 +43,7 @@ mod table;
 pub(crate) use rebind::{loop_var_verdict, rebinding_verdict};
 #[cfg(test)]
 pub(crate) use table::declared_twins;
-use table::{PathFlagEntry, PathRole, ProjectPath, Sep, rule_of};
+use table::{OptionSyntax, PathFlagEntry, PathRole, ProjectPath, Sep, rule_of};
 #[cfg(test)]
 use table::{Rule, TABLE, Table};
 
@@ -111,6 +111,7 @@ pub(crate) enum Shape {
     CaOrVerifyBool,
     /// Exact allowed strings (`allowed` list) when non-empty; every other value asks.
     AllowedValues,
+    CommandLine,
 }
 
 /// The shape of a listed variable's value, or `None` for a name we do not inspect.
@@ -151,14 +152,14 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     match rule.shape {
-        Shape::Command if rule.project_path == ProjectPath::On && names_a_path(value) => exec_path_verdict(value, !rule.single_value),
-        Shape::Command => crate::command_verdict(value),
+        Shape::Command => program_with_unknown_args_verdict(value),
+        Shape::CommandLine => crate::command_verdict(value),
         Shape::ExecPath => exec_path_verdict(value, !rule.single_value),
         Shape::AppleDevPath => apple_dev::apple_dev_path_verdict(value),
         Shape::DataPath => data_path_verdict(value, !rule.single_value),
         Shape::DataWrite => worst_element(value, crate::engine::resolve::write_target_verdict, !rule.single_value),
         Shape::Opaque => Verdict::Denied,
-        Shape::OptionString => option_string_verdict(value, &rule.allowed, &rule.path_flags, &rule.value_flags),
+        Shape::OptionString => option_string_verdict(value, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax),
         Shape::ConfigDir => worst_element(value, config_dir::config_dir_verdict, !rule.single_value),
         Shape::ConfigFile => worst_element(value, config_dir::config_file_verdict, !rule.single_value),
         Shape::ShellProgram => shell_words::shell_program_verdict(value),
@@ -175,6 +176,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::BusAddress => bus_address::bus_address_verdict(value),
         Shape::CaPath => ca_path::ca_path_verdict(value, !rule.single_value),
         Shape::CaOrVerifyBool => ca_path::ca_or_verify_bool_verdict(value),
+        Shape::AllowedValues if rule.project_path == ProjectPath::On && names_a_path(value) => exec_path_verdict(value, !rule.single_value),
         Shape::AllowedValues => {
             if rule.allowed.iter().any(|v| v == value) {
                 Verdict::Allowed(SafetyLevel::Inert)
@@ -194,6 +196,55 @@ pub(crate) fn runs_a_shell_with_a_startup_file<'a>(name: &str, value: &str, mut 
     !value.is_empty()
         && shape_of(name) == Some(Shape::BareWord)
         && words.any(|word| word.split_whitespace().any(|w| SHELLS.contains(&w.rsplit('/').next().unwrap_or(w))))
+}
+
+/// `GIT_EDITOR=true` is how an editor step is skipped. These take no operand on their own command
+/// line, yet do nothing with whatever a caller hands them.
+const IGNORES_ITS_ARGUMENTS: &[&str] = &["true", "false", "gtrue", "gfalse", "/bin/true", "/bin/false", "/usr/bin/true", "/usr/bin/false"];
+
+pub(crate) fn program_with_unknown_args_verdict(value: &str) -> Verdict {
+    let bare = crate::command_verdict(value);
+    if !bare.is_allowed() {
+        return bare;
+    }
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Verdict::Denied;
+    }
+    if IGNORES_ITS_ARGUMENTS.contains(&trimmed) {
+        return bare;
+    }
+    let Some(script) = crate::cst::parse(trimmed) else {
+        return Verdict::Denied;
+    };
+    if script.0.len() != 1 {
+        return Verdict::Denied;
+    }
+    let stmt = &script.0[0];
+    if stmt.op.is_some() || stmt.pipeline.bang || stmt.pipeline.commands.len() != 1 {
+        return Verdict::Denied;
+    }
+    let crate::cst::Cmd::Simple(simple) = &stmt.pipeline.commands[0] else {
+        return Verdict::Denied;
+    };
+    if !simple.redirs.is_empty() {
+        return Verdict::Denied;
+    }
+    let u = crate::parse::UNKNOWN_CONTENT;
+    let probe1 = format!("{trimmed} {u}");
+    let Some(probed_script) = crate::cst::parse(&probe1) else {
+        return Verdict::Denied;
+    };
+    let Some(crate::cst::Cmd::Simple(probed_simple)) = probed_script.0.first().and_then(|s| s.pipeline.commands.first()) else {
+        return Verdict::Denied;
+    };
+    if probed_script.0.len() != 1 || probed_simple.words.len() <= simple.words.len() {
+        return Verdict::Denied;
+    }
+    let c = crate::cst::opaque::CONTENT_PROBE;
+    [probe1, format!("{trimmed} {u} {u}"), format!("{trimmed} '{}'", c.replace('\'', "'\\''"))]
+        .into_iter()
+        .fold(bare, |verdict, cmd| verdict.combine(crate::command_verdict(&cmd)))
 }
 
 fn plain_name_verdict(valid: bool) -> Verdict {
@@ -1922,7 +1973,7 @@ mod integration_tests {
             for pf in &rule.path_flags {
                 checked += 1;
                 assert!(
-                    !rule.allowed.iter().any(|a| super::option_string::flag_matches(&pf.flag, a)),
+                    !rule.allowed.iter().any(|a| super::option_string::flag_matches_for(rule.syntax, &pf.flag, a)),
                     "{} is declared as a path flag AND matched by `allowed`, so its value escapes \
                      the locus gate",
                     pf.flag,
@@ -1950,11 +2001,14 @@ mod integration_tests {
             if rule.shape == super::Shape::AllowedValues {
                 assert!(!rule.allowed.is_empty(), "an allowed-values entry must list its allowed values");
                 assert!(rule.path_flags.is_empty(), "`path_flags` is set on an allowed-values entry");
+                assert!(rule.value_flags.is_empty(), "`value_flags` is set on an allowed-values entry");
+                assert!(rule.syntax == super::OptionSyntax::Standard, "`syntax` is set on an allowed-values entry");
                 continue;
             }
             assert!(rule.allowed.is_empty(), "`allowed` is set on a non-option-string entry");
             assert!(rule.path_flags.is_empty(), "`path_flags` is set on a non-option-string entry");
             assert!(rule.value_flags.is_empty(), "`value_flags` is set on a non-option-string entry");
+            assert!(rule.syntax == super::OptionSyntax::Standard, "`syntax` is set on a non-option-string entry");
             if rule.project_path == super::ProjectPath::On {
                 assert!(
                     rule.shape == super::Shape::Command,
@@ -2069,14 +2123,14 @@ mod integration_tests {
                 match entry.strip_suffix('*') {
                     Some(prefix) => {
                         assert!(
-                            super::option_string::flag_matches(&format!("{prefix}zz"), entry),
+                            super::option_string::flag_matches_for(rule.syntax, &format!("{prefix}zz"), entry),
                             "{entry} is starred but rejects its own extension"
                         )
                     }
                     None => {
-                        assert!(super::option_string::flag_matches(entry, entry), "{entry} rejects itself");
+                        assert!(super::option_string::flag_matches_for(rule.syntax, entry, entry), "{entry} rejects itself");
                         assert!(
-                            !super::option_string::flag_matches(&format!("{entry}zz"), entry),
+                            !super::option_string::flag_matches_for(rule.syntax, &format!("{entry}zz"), entry),
                             "{entry} admits the unrelated flag {entry}zz — star it only if the \
                              value glues on with no delimiter"
                         );

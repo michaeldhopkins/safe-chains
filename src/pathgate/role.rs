@@ -74,11 +74,17 @@ impl Role {
 
 /// The role's judge, with no pre-filter. `Ignore` has no judge, so it yields `Allowed`.
 pub(super) fn judge(role: Role, path: &str) -> Verdict {
+    judge_at(crate::engine::resolve::locus::WordPosition::Local, role, path)
+}
+
+/// [`judge`] for a word whose place on the line is known, which decides whether it can name a web
+/// address or a remote endpoint rather than a file.
+pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, role: Role, path: &str) -> Verdict {
     match role {
         Role::Ignore => Verdict::Allowed(crate::verdict::SafetyLevel::Inert),
-        Role::Read => crate::engine::resolve::read_content_verdict(path),
-        Role::ReadTree => crate::engine::resolve::read_tree_verdict(path),
-        Role::Write => crate::engine::resolve::write_target_verdict(path),
+        Role::Read => crate::engine::resolve::read_content_verdict_at(pos, path),
+        Role::ReadTree => crate::engine::resolve::read_tree_verdict_at(pos, path),
+        Role::Write => crate::engine::resolve::write_target_verdict_at(pos, path),
         Role::AppleDevPath => crate::envvars::apple_dev_path_verdict(path),
         Role::Exec => crate::engine::resolve::execute_file_verdict(path),
         Role::Plugin => plugin_verdict(path),
@@ -119,13 +125,13 @@ pub(super) fn skip_first_adding_its_folder(
     skip
 }
 
-/// `--script-shell` names the shell scripts run with. Its value is a command, the same rule as
+/// `--script-shell` names the shell scripts run with. Its value is a program, the same rule as
 /// `npm_config_script_shell`, in the separate spelling and the joined one.
-pub(super) fn flag_value_denied(token: &str, role: Role, value: &str) -> bool {
+pub(super) fn flag_value_denied(pos: crate::engine::resolve::locus::WordPosition<'_>, token: &str, role: Role, value: &str) -> bool {
     if token == "--script-shell" || token.starts_with("--script-shell=") {
-        return !crate::command_verdict(value).is_allowed();
+        return !crate::envvars::program_with_unknown_args_verdict(value).is_allowed();
     }
-    super::judge(role, value) == crate::verdict::Verdict::Denied
+    judge_at(pos, role, value) == crate::verdict::Verdict::Denied
 }
 
 #[cfg(test)]

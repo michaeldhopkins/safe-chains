@@ -8,7 +8,7 @@
 //! config entry or a grant would approve. It is refused where today's deny refuses, and it is not
 //! a boundary: a person may allow it.
 //!
-//! `Boundary` is a limit no config entry and no grant lifts. [`decide`] is the only function that
+//! `Boundary` is a limit no config entry and no grant lifts. `decide` is the only function that
 //! chooses between `Opaque` and `Boundary`.
 
 use super::{Because, Fix, fix_for};
@@ -204,9 +204,6 @@ fn is_assignment(word: &str) -> bool {
 fn grant_candidates(command: &str) -> Vec<String> {
     let mut out = Vec::new();
     for word in words(command) {
-        if crate::engine::resolve::locus::is_non_escaping_network_url(&word) {
-            continue;
-        }
         for part in path_parts(&word) {
             if part.starts_with(['~', '/', '.']) || part.contains('/') {
                 remember_path(&mut out, part);

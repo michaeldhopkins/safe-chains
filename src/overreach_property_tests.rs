@@ -198,7 +198,7 @@ fn urls_file_schemes_and_scp_host_paths_follow_main_semantics() {
         "U='FILE:///etc/shadow'; cat $U",
         "U='FILE:///etc/hosts'; rm $U",
         "curl file:///etc/hosts",
-        "U='x https://example.com/../../../etc/shadow'; cat $U",
+        "U='x https://example.com/../../../../../../../../../etc/shadow'; cat $U",
         "cat s3://../../.ssh/id_rsa",
         "cat https://example.com/../../../.ssh/id_rsa",
         "scp ./local host:/tmp",

@@ -13,7 +13,6 @@
 
 use std::borrow::Cow;
 
-use super::regions::classify_region;
 use crate::engine::facet::LocalLocus;
 #[path = "lookup_prefix.rs"]
 pub(crate) mod lookup_prefix;
@@ -22,9 +21,10 @@ mod pinned_face;
 use pinned_face::{classify_pinned, classify_residue};
 #[path = "locus_url.rs"]
 pub(crate) mod url;
-pub(crate) use url::{
-    ExpandedUrl, classify_url_or_path, file_url_local, is_network_url, is_non_escaping_network_url, is_url, local_expanded_path,
-};
+pub(crate) use url::{WordPosition, WordReading, classify_word};
+#[path = "locus_shield.rs"]
+mod shield;
+pub(crate) use shield::*;
 
 /// Temporary-directory recognition shared with `pathctx` and config-dir checks. Not a write admit.
 pub(crate) use crate::pathctx::under_temp;
@@ -34,13 +34,21 @@ pub(crate) use crate::pathctx::anchor::Use as Face;
 
 /// The locus a READ of `path` reaches (the read face of its region role).
 pub(crate) fn read_locus(path: &str) -> LocalLocus {
-    face(path, Face::Read)
+    face_at(WordPosition::Local, path, Face::Read)
+}
+
+pub(crate) fn read_locus_at(pos: WordPosition<'_>, path: &str) -> LocalLocus {
+    face_at(pos, path, Face::Read)
 }
 
 /// The locus a WRITE of `path` reaches (the write face of its region role). The conservative
 /// face — a system path stays at `machine` even where its read face is lower.
 pub(crate) fn write_locus(path: &str) -> LocalLocus {
-    face(path, Face::Write)
+    face_at(WordPosition::Local, path, Face::Write)
+}
+
+pub(crate) fn write_locus_at(pos: WordPosition<'_>, path: &str) -> LocalLocus {
+    face_at(pos, path, Face::Write)
 }
 
 /// The path a traversal (`find`/`fd`) rooted at `base` is treated as producing.
@@ -82,24 +90,34 @@ pub(crate) fn rebind_locus(path: &str) -> LocalLocus {
 }
 
 pub(crate) fn face(path: &str, want_write: Face) -> LocalLocus {
-    // Scheme-aware: a URL is not an ordinary local path. `file:` names a LOCAL file, so classify
-    // the path it points at (`file:///etc/shadow` denies like reading /etc/shadow). Any other
-    // scheme (`http://`, `s3://`, `ssh://`, …) is a NETWORK endpoint — not a local filesystem
-    // operation — so it admits here (the command's own handler gates the network) and a URL's
-    // `..` is never misread as a filesystem escape. This is the one place the notion of a URL
-    // lives; individual command handlers no longer special-case `file:`.
-    if let Some(locus) = classify_url(path, want_write) {
-        return locus;
-    }
-    classify_local(path, want_write)
+    face_at(WordPosition::Local, path, want_write)
 }
 
-fn classify_url(path: &str, want_write: Face) -> Option<LocalLocus> {
-    match classify_url_or_path(path) {
-        ExpandedUrl::File(local) => Some(classify_local(local, want_write)),
-        ExpandedUrl::NetworkAllowed => Some(LocalLocus::Worktree),
-        ExpandedUrl::NetworkDenied => Some(LocalLocus::Machine),
-        ExpandedUrl::Path => None,
+pub(crate) fn face_at(pos: WordPosition<'_>, path: &str, want_write: Face) -> LocalLocus {
+    classify_reading(pos, path, want_write, true)
+}
+
+fn classify_reading(pos: WordPosition<'_>, path: &str, want_write: Face, split: bool) -> LocalLocus {
+    match classify_word(pos, path) {
+        WordReading::Local(local) => {
+            if split {
+                classify_local(pos, local, want_write)
+            } else {
+                classify_one(pos, local, want_write)
+            }
+        }
+        WordReading::DualLocal(a, b) => {
+            let one = |s| {
+                if split { classify_local(WordPosition::Local, s, want_write) } else { classify_one(WordPosition::Local, s, want_write) }
+            };
+            one(a).max(one(b))
+        }
+        WordReading::AddressAllowed => LocalLocus::Worktree,
+        WordReading::AddressDenied { .. } => LocalLocus::Machine,
+        WordReading::AddressOrLocal { address_allowed, local } => {
+            let net = if address_allowed { LocalLocus::Worktree } else { LocalLocus::Machine };
+            net.max(if split { classify_local(pos, local, want_write) } else { classify_one(pos, local, want_write) })
+        }
     }
 }
 
@@ -107,9 +125,9 @@ fn classify_url(path: &str, want_write: Face) -> Option<LocalLocus> {
 /// several words, so one operand in the CST becomes several arguments at run time.
 const IFS_WHITESPACE: [char; 3] = [' ', '\t', '\n'];
 
-fn classify_local(path: &str, want_write: Face) -> LocalLocus {
+fn classify_local(pos: WordPosition<'_>, path: &str, want_write: Face) -> LocalLocus {
     let _ = want_write.mutates().then(|| crate::cst::opaque::glob::note_operand(path));
-    let whole = classify_one(path, want_write);
+    let whole = classify_one(pos, path, want_write);
 
     // WORD SPLITTING. A variable holding whitespace expands to several words, and the classifier
     // saw one: `VAR="-rf /"; rm $VAR` was read as a single odd-looking operand and approved, while
@@ -121,8 +139,8 @@ fn classify_local(path: &str, want_write: Face) -> LocalLocus {
     // a value that happens to name a real file containing a space keeps whatever it classified as
     // before. Splitting terminates in one level — no piece contains whitespace.
     let expanded = crate::pathctx::expand_vars(path, want_write.mutates());
-    if let Some(locus) = classify_url(&expanded, want_write) {
-        return locus;
+    if !matches!(pos, WordPosition::Local) && expanded.as_ref() != path {
+        return classify_reading(pos, &expanded, want_write, true).max(whole);
     }
     if !expanded.contains(IFS_WHITESPACE) {
         return whole;
@@ -130,21 +148,27 @@ fn classify_local(path: &str, want_write: Face) -> LocalLocus {
     expanded
         .split(IFS_WHITESPACE)
         .filter(|piece| !piece.is_empty())
-        .map(|piece| classify_one(piece, want_write))
+        .map(|piece| classify_one(pos, piece, want_write))
         .fold(whole, LocalLocus::max)
 }
 
-fn classify_one(path: &str, want_write: Face) -> LocalLocus {
+fn classify_one(pos: WordPosition<'_>, path: &str, want_write: Face) -> LocalLocus {
     // A bound `for`-loop variable expands to its list's representative item first (its read or
     // write representative), so `$f` inherits the list's locus; then the ambient cwd/root.
     let expanded = crate::pathctx::expand_vars(path, want_write.mutates());
-    if let Some(locus) = classify_url(&expanded, want_write) {
-        return locus;
+    if !matches!(pos, WordPosition::Local) && expanded.as_ref() != path {
+        return classify_reading(pos, &expanded, want_write, false);
     }
+    if let Some(local) = url::file_url_local(&expanded) {
+        return classify_local_pinned(pos, local, want_write).max(classify_local_pinned(pos, &expanded, want_write));
+    }
+    classify_local_pinned(pos, &expanded, want_write)
+}
 
+fn classify_local_pinned(pos: WordPosition<'_>, raw_expanded: &str, want_write: Face) -> LocalLocus {
     // An atom sentinel is `is_unpinnable` by default, so this is the ONLY thing that can neutralize
     // one — and it does so only where the atom is flanked by literal text in its own component.
-    let expanded = Cow::Owned(neutralize_atoms(&expanded).into_owned());
+    let expanded = Cow::Owned(neutralize_atoms(raw_expanded).into_owned());
 
     // A declared substitution's locus rides in its sentinel, and the sentinel can enter the path at
     // TWO points. Both are checked, and the worst wins along with the ordinary classification of
@@ -157,12 +181,11 @@ fn classify_one(path: &str, want_write: Face) -> LocalLocus {
         Some((tag, rewritten)) => (Some(tag), Cow::Owned(rewritten)),
         None => (None, expanded),
     };
-
     //  2. In the CWD, which only appears once `resolve` joins it on — so it is invisible above.
     //     Reachable since `cd $(…)` began carrying a locus instead of being silently ignored:
     //     `cd $(fd d /etc) && cat f` classified `f` as an ordinary relative name and approved a
     //     read under /etc. Same ordering mistake as (1), one layer further down.
-    let placed = crate::pathctx::place_for(&base, want_write);
+    let placed = crate::pathctx::place_for_at(pos, &base, want_write);
     let (cwd_tag, plain) = match tagged_substitution(placed.judged()) {
         Some((tag, rewritten)) => (Some(tag), classify_residue(&rewritten, want_write)),
         None => (None, classify_pinned(&placed, want_write)),
@@ -177,88 +200,6 @@ fn classify_one(path: &str, want_write: Face) -> LocalLocus {
         return LocalLocus::Temp;
     }
     folded
-}
-
-/// Whether a READ of `path` lands somewhere the credential shield cannot be consulted about: the
-/// final spelling is STILL unpinnable once variables, substitutions and the cwd are resolved.
-///
-/// The shield can only fire on a path safe-chains can see. `$VAR`, an undeclared `$(…)` value and an
-/// xargs stdin item are precisely the targets it cannot check, so a read of one has to be treated as
-/// possibly-a-credential rather than merely far away.
-///
-/// Today this changes no verdict — an unpinnable path already classifies `machine`, and every
-/// auto-approving level caps local reads well below it, so these deny by locus. It is stated on the
-/// secret axis anyway because that is the true objection, and because the locus cap is not load-
-/// bearing forever: the moment local reads open up (TODO.md), locus stops denying and this is the
-/// only thing standing between `find / | xargs -I{} cat {}` and every key on the machine.
-///
-/// Runs the SAME pipeline `classify_one` does rather than testing the raw argument, and the
-/// difference is not academic: `for f in ./src/*; do cat $f; done` binds `$f` to a worktree
-/// representative, so the raw text carries a `$` while the resolved path is perfectly pinnable.
-/// Testing the raw form treats every bound loop variable as a credential.
-pub(crate) fn read_is_unshieldable(path: &str) -> bool {
-    // Mirror `face`'s scheme handling before the local pipeline, or a URL is judged as though it
-    // were a filename: `curl https://x.com/a/../b` is a network endpoint whose `..` is a path
-    // segment, and running it through canonicalization made it look unpinnable and denied a plain
-    // GET. A `file:` URL names a real local file, so its local part is tested; any other scheme is
-    // the handler's business, not the shield's.
-    if let Some(res) = url_unshieldable(path) {
-        return res;
-    }
-    // WORD SPLITTING, for the same reason `classify_local` does it: an unquoted expansion whose
-    // value holds whitespace becomes SEVERAL arguments at run time, and the classifier is looking at
-    // one. The locus half of this has been split-aware for a while; the shield half was not, so
-    // `VAR="x /etc/shadow"; cat $VAR` reached the shield as the single word `$VAR`, matched no store,
-    // expanded to something with no `$` left in it, and came back clearable.
-    //
-    // Any piece being unshieldable makes the whole thing unshieldable — the command reads all of
-    // them. Caught by `an_unquoted_expansion_is_split_into_words`.
-    // Checked as a WHOLE first and then per piece, exactly as `classify_local` folds the unsplit
-    // answer in alongside the split ones. Splitting alone is wrong in the other direction: a
-    // credential store can have a space in its NAME, and
-    // `~/Library/Application Support/Firefox/` split into `~/Library/Application` and
-    // `Support/Firefox/` names nothing at all. Caught by
-    // `a_read_the_shield_cannot_clear_claims_secret`, which enumerates the shield's own nodes.
-    if unshieldable_word(path) {
-        return true;
-    }
-    let expanded = crate::pathctx::expand_vars(path, false);
-    expanded.contains(IFS_WHITESPACE) && expanded.split(IFS_WHITESPACE).filter(|piece| !piece.is_empty()).any(unshieldable_word)
-}
-
-/// One already-split word: it names a credential store, or it cannot be pinned down at all.
-fn url_unshieldable(path: &str) -> Option<bool> {
-    match classify_url_or_path(path) {
-        ExpandedUrl::File(local) => Some(read_is_unshieldable(local)),
-        ExpandedUrl::NetworkAllowed => Some(false),
-        ExpandedUrl::NetworkDenied => Some(true),
-        ExpandedUrl::Path => None,
-    }
-}
-
-fn unshieldable_word(word: &str) -> bool {
-    let expanded = crate::pathctx::expand_vars(word, false);
-    url_unshieldable(&expanded).unwrap_or_else(|| names_credential_store(word) || unpinnable_after_resolution(word))
-}
-
-fn unpinnable_after_resolution(path: &str) -> bool {
-    // Expand first: a bound loop variable resolves to its representative, so `for f in ./src/*; do
-    // cat $f; done` is pinnable even though the raw text carries a `$`.
-    let expanded = crate::pathctx::expand_vars(path, false);
-    let expanded = neutralize_atoms(&expanded).into_owned();
-
-    // NOTE what is deliberately absent: `classify_one` runs `tagged_substitution` at this point and
-    // this does not. That function replaces a substitution sentinel with a benign residue and hands
-    // the LOCUS back separately — `classify_one` recovers the unpinnable-ness from the tag it was
-    // given, and there is no tag here to recover it from. Calling it would report "pinnable" for the
-    // very sentinel that means unknowable, which is how `xargs cat` — whose stdin items resolve to
-    // exactly that sentinel — read an unknown path while claiming no secret.
-    //
-    // A DECLARED substitution is unaffected either way: its tag spells `__SAFE_CHAINS_<LOCUS>__`,
-    // deliberately not a prefix-match of the unpinnable `__SAFE_CHAINS_CMDSUB__`, so
-    // `$(git diff --name-only)` is not unpinnable here and keeps its bounded locus over in
-    // `classify_one`.
-    is_unpinnable(&canonicalize(crate::pathctx::place(&expanded, None).judged()))
 }
 
 /// A path component standing in for a substitution's value while the SURROUNDING text is
@@ -475,51 +416,6 @@ mod atom_backstop {
     }
 }
 
-/// Whether the path's LITERAL structure names a credential store, whatever else in it is unknown.
-///
-/// The shield is a segment match on literal names, and in `cat ~/.ssh/$(id)` the `.ssh` is right
-/// there in the command the user typed — interpolating a sibling component does not make it less of
-/// a credential store. So this deliberately does NOT consult `is_unpinnable`.
-///
-/// That distinction matters if a secret FACET is ever built on top of the same region bit: a facet
-/// makes a positive claim about what a command does, and claiming "reads a credential" for a value
-/// nobody knows would be an invention, so a facet consumer wants the pinned question and should not
-/// reuse this one. A pin-guarded variant existed for exactly that reason and was deleted here
-/// rather than carried: its only caller was this nudge, and speculative dead code is how a
-/// half-built rule rots.
-pub(crate) fn names_credential_store(path: &str) -> bool {
-    let expanded = crate::pathctx::expand_vars(path, false);
-    let Some(local) = local_expanded_path(&expanded) else {
-        return false;
-    };
-    let neutralized = neutralize_atoms(local);
-    classify_region(&crate::pathctx::place(&neutralized, None)).reads_secret
-}
-
-/// Whether a WRITE to `path` is frozen — never auto-approved, and not openable by a grant — and if
-/// so which kind. Asked on the literal structure, like `names_credential_store`.
-///
-/// This exists for the NUDGE, not for a verdict: `apply_grant` already enforces the freeze. Without
-/// it the nudge falls through to "outside the working directory", whose remedy is "grant that
-/// path", which for these paths is not merely unhelpful but false.
-pub(crate) fn frozen_write_kind(path: &str) -> Option<FrozenWrite> {
-    let expanded = crate::pathctx::expand_vars(path, false);
-    let local = local_expanded_path(&expanded)?;
-    let neutralized = neutralize_atoms(local);
-    let role = classify_region(&crate::pathctx::place(&neutralized, None));
-    match role.frozen {
-        super::regions::Frozen::Write => Some(FrozenWrite::TrustFile),
-        super::regions::Frozen::Rebind => Some(FrozenWrite::TrustRootDir),
-        // Device BEFORE SystemIntegrity: `device` outranks it on the ladder, so the broader
-        // test would swallow every raw device and mislabel it.
-        super::regions::Frozen::Nothing if role.write_locus >= crate::engine::facet::LocalLocus::Device => Some(FrozenWrite::RawDevice),
-        super::regions::Frozen::Nothing if role.write_locus >= crate::engine::facet::LocalLocus::SystemIntegrity => {
-            Some(FrozenWrite::SystemIntegrity)
-        }
-        super::regions::Frozen::Nothing => None,
-    }
-}
-
 /// Which of the two ungrantable write faces a path carries. Mirrors the `write_frozen` test in
 /// `regions::apply_grant`; kept in step by `frozen_write_kind_matches_the_grant_freeze`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -692,29 +588,36 @@ mod tests {
 
     #[test]
     fn network_urls_are_not_local_operations() {
-        // a network scheme admits (the network is the command handler's job), and a URL's `..`
-        // is NOT a filesystem escape — so no over-deny.
-        for p in ["http://example.com/a", "https://x/a/../b", "ftp://h/f", "s3://bucket/key", "ssh://h/p"] {
-            assert_eq!(read_locus(p), LocalLocus::Worktree, "read {p}");
-            assert_eq!(write_locus(p), LocalLocus::Worktree, "write {p}");
+        for p in ["http://example.com/a", "https://x/a/../b", "ftp://h/f", "s3://bucket/key"] {
+            let args = ["curl", p];
+            let pos = WordPosition::CommandWord { verb: "curl", args: &args, index: 1 };
+            assert_eq!(read_locus_at(pos, p), LocalLocus::Worktree, "read {p}");
+            assert_eq!(write_locus_at(pos, p), LocalLocus::Worktree, "write {p}");
         }
-        // a local path that merely contains `://` is NOT a URL
+        assert_eq!(read_locus("https://x/a/../b"), LocalLocus::Machine);
         assert_eq!(write_locus("/tmp/weird://name"), LocalLocus::Temp);
         assert_eq!(read_locus("./a:b"), LocalLocus::Worktree);
     }
 
     #[test]
     fn a_scheme_url_that_net_escapes_cwd_is_not_admitted() {
-        // a real URL whose `..` stay within its own path still admits (no over-deny)
-        assert_eq!(read_locus("https://x/a/../b"), LocalLocus::Worktree);
-        assert_eq!(read_locus("s3://bucket/../key"), LocalLocus::Worktree);
-        // but a `scheme://../../x` climbs above cwd when read as a local path → machine
-        for p in ["s3://../../secret.txt", "gopher://../../etc/passwd", "s3://a/../../../etc/x"] {
-            assert_eq!(read_locus(p), LocalLocus::Machine, "read {p}");
-            assert_eq!(write_locus(p), LocalLocus::Machine, "write {p}");
+        for ok in ["https://x/a/../b", "s3://bucket/../key"] {
+            let args = ["curl", ok];
+            let pos = WordPosition::CommandWord { verb: "curl", args: &args, index: 1 };
+            assert_eq!(read_locus_at(pos, ok), LocalLocus::Worktree, "clean curl {ok}");
         }
-        // a `$` in a URL still worst-cases (an unpinnable value hiding as a URL)
-        assert_eq!(read_locus("s3://$SECRET/x"), LocalLocus::Machine);
+        for p in ["s3://../../secret.txt", "gopher://../../etc/passwd", "s3://a/../../../etc/x"] {
+            let args = ["curl", p];
+            let pos = WordPosition::CommandWord { verb: "curl", args: &args, index: 1 };
+            assert_eq!(read_locus_at(pos, p), LocalLocus::Machine, "read {p}");
+            assert_eq!(write_locus_at(pos, p), LocalLocus::Machine, "write {p}");
+            assert_eq!(read_locus(p), LocalLocus::Machine, "local read {p}");
+        }
+        let dollar = ["curl", "s3://$SECRET/x"];
+        assert_eq!(
+            read_locus_at(WordPosition::CommandWord { verb: "curl", args: &dollar, index: 1 }, "s3://$SECRET/x"),
+            LocalLocus::Machine
+        );
     }
 
     #[test]

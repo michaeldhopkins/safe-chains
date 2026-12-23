@@ -17,9 +17,7 @@ mod capability;
 mod path_verdicts;
 mod tar_paths;
 mod transfer;
-pub(crate) use path_verdicts::{
-    read_content_verdict, read_tree_verdict, rebind_is_stricter_than_write, worst_path_element, write_target_verdict,
-};
+pub(crate) use path_verdicts::*;
 pub(crate) use tar_paths::tar_bound;
 use transfer::resolve_transfer;
 mod flags;
@@ -131,7 +129,7 @@ pub(crate) fn execute_file_verdict(path: &str) -> crate::verdict::Verdict {
     // filesystem escape. In an EXECUTOR slot that reasoning inverts: the thing has to be a local
     // file the project owns, and `http://…` is not one however harmless its `..` are. Third member
     // of the same family as the glob and process-substitution rules above, as is any file below `node_modules` or `.git`.
-    if crate::engine::resolve::locus::is_url(path) || frozen_reach::runs_unreviewed_code(path) {
+    if path.contains("://") || locus::url::file_url_local(path).is_some() || frozen_reach::runs_unreviewed_code(path) {
         return crate::engine::bridge::project(&worst("URL, package or frozen-folder executor — the code is not the project's own (§6)"));
     }
     // An executor slot names a PATH. A value carrying whitespace is a command LINE, and judging it

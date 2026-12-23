@@ -381,11 +381,11 @@ pub(crate) fn workspace_reaches(command: &str) -> impl Iterator<Item = (String, 
     snapshot
         .into_iter()
         .chain(folder)
-        .chain(operands.into_iter().filter_map(|operands::Operand { text, resolved }| {
+        .chain(operands.into_iter().filter_map(|operands::Operand { text, resolved, moved_by_cd }| {
             if !policy::looks_like_path(&text) {
                 return None;
             }
-            let t = if pathctx::place(&text, None).judged() == resolved { text } else { resolved.clone() };
+            let t = if moved_by_cd && !text.starts_with(['/', '~']) { resolved.clone() } else { text };
             // Only a path the region table admits as scratch is a foreign temp. The scratchpad is
             // admitted on its own. Every other path keeps the reason the check below already gives.
             let scratch = engine::resolve::locus::read_locus(&resolved) == engine::facet::LocalLocus::Temp

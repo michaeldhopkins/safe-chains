@@ -1,6 +1,6 @@
 //! The `option-string` shape: an interpreter flag string judged token by token.
 
-use super::{PathFlagEntry, PathRole, Sep, data_path_verdict, exec_path_verdict};
+use super::{OptionSyntax, PathFlagEntry, PathRole, Sep, data_path_verdict, exec_path_verdict};
 use crate::verdict::{SafetyLevel, Verdict};
 
 /// Every token of an interpreter flag string must match a researched-inert prefix.
@@ -22,7 +22,13 @@ use crate::verdict::{SafetyLevel, Verdict};
 /// admitted by an accident of naming. No mechanical rule can tell those apart from the legitimate
 /// glued values, since rustc's `-D warnings` glues a letter exactly as `-modfile` does, so the
 /// author states it: `-Xmx*` is a prefix, `-mod` is a whole flag that may carry `=value`.
-pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags: &[PathFlagEntry], value_flags: &[String]) -> Verdict {
+pub(super) fn option_string_verdict(
+    value: &str,
+    allowed: &[String],
+    path_flags: &[PathFlagEntry],
+    value_flags: &[String],
+    syntax: OptionSyntax,
+) -> Verdict {
     if value.contains(['\'', '"', '\\']) || value.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r' | '\x1f')) {
         return Verdict::Denied;
     }
@@ -42,9 +48,16 @@ pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags:
             i += used;
             continue;
         }
+        if syntax == OptionSyntax::Ruby && raw[i].starts_with('-') && !raw[i].starts_with("--") {
+            let Some(used) = ruby_short_option(raw[i], raw.get(i + 1).copied(), allowed) else {
+                return Verdict::Denied;
+            };
+            i += used;
+            continue;
+        }
         let joined;
         let was_joined;
-        let unit = if let Some(glued) = value_join(raw[i], raw.get(i + 1).copied(), allowed, value_flags) {
+        let unit = if let Some(glued) = value_join(syntax, raw[i], raw.get(i + 1).copied(), allowed, value_flags) {
             joined = glued;
             was_joined = true;
             i += 2;
@@ -61,20 +74,63 @@ pub(super) fn option_string_verdict(value: &str, allowed: &[String], path_flags:
             verdict = verdict.combine(gate_path(role, path));
             continue;
         }
-        if unit.contains('@') || !allowed.iter().any(|a| flag_matches(unit, a)) {
+        if unit.contains('@') || !allowed.iter().any(|a| flag_matches_for(syntax, unit, a)) {
             return Verdict::Denied;
         }
     }
     verdict
 }
 
+fn valid_ruby_encoding(bytes: &[u8]) -> bool {
+    !bytes.is_empty()
+        && !bytes.starts_with(b"-")
+        && !bytes.windows(2).any(|w| w == b"..")
+        && bytes.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':' | b'.'))
+}
+
+fn ruby_short_option(tok: &str, next: Option<&str>, allowed: &[String]) -> Option<usize> {
+    if tok.len() < 2 || tok.contains('@') {
+        return None;
+    }
+    let mut rest = &tok.as_bytes()[1..];
+    while let Some(&flag) = rest.first() {
+        rest = &rest[1..];
+        match flag {
+            b'w' | b'v' | b'U' => {}
+            b'W' => {
+                if rest.starts_with(b":") {
+                    let full = format!("-W{}", std::str::from_utf8(rest).ok()?);
+                    return allowed.iter().any(|a| a == &full).then_some(1);
+                }
+                while rest.first().is_some_and(u8::is_ascii_digit) {
+                    rest = &rest[1..];
+                }
+            }
+            b'T' => {
+                while rest.first().is_some_and(u8::is_ascii_digit) {
+                    rest = &rest[1..];
+                }
+            }
+            b'E' => {
+                if rest.is_empty() {
+                    next.filter(|v| !v.starts_with('-') && !v.contains('@') && valid_ruby_encoding(v.as_bytes()))?;
+                    return Some(2);
+                }
+                return valid_ruby_encoding(rest).then_some(1);
+            }
+            _ => return None,
+        }
+    }
+    Some(1)
+}
+
 /// The glued spelling of a declared value-taking short flag and the token after it, when that
 /// spelling is one an allowed entry accepts. A response file is not a value, and a flag whose
 /// glued form matches nothing is left as its own token.
-fn value_join(flag: &str, next: Option<&str>, allowed: &[String], value_flags: &[String]) -> Option<String> {
+fn value_join(syntax: OptionSyntax, flag: &str, next: Option<&str>, allowed: &[String], value_flags: &[String]) -> Option<String> {
     let next = next.filter(|next| value_flags.iter().any(|vf| vf == flag) && !next.starts_with('-') && !next.contains('@'))?;
     let glued = format!("{flag}{next}");
-    allowed.iter().any(|entry| flag_matches(&glued, entry)).then_some(glued)
+    allowed.iter().any(|entry| flag_matches_for(syntax, &glued, entry)).then_some(glued)
 }
 
 /// `(role, value, tokens consumed)` when `tok` is a declared path flag. A space-separated flag with
@@ -108,10 +164,33 @@ fn gate_path(role: PathRole, path: &str) -> Verdict {
 
 /// `entry*` admits anything beginning with `entry`; a bare `entry` admits only `entry` itself or
 /// `entry=value`, so a longer flag that merely starts the same way is not swept in.
-pub(super) fn flag_matches(token: &str, entry: &str) -> bool {
-    match entry.strip_suffix('*') {
-        Some(prefix) => token.starts_with(prefix),
-        None => token == entry || token.strip_prefix(entry).is_some_and(|r| r.starts_with('=')),
+pub(super) fn flag_matches_for(syntax: OptionSyntax, token: &str, entry: &str) -> bool {
+    let Some(prefix) = entry.strip_suffix('*') else {
+        return token == entry || token.strip_prefix(entry).is_some_and(|r| r.starts_with('='));
+    };
+    let Some(rest) = token.strip_prefix(prefix) else {
+        return false;
+    };
+    match syntax {
+        OptionSyntax::Standard => true,
+        OptionSyntax::Ruby => match prefix {
+            "-E" => valid_ruby_encoding(rest.as_bytes()),
+            "--enable=" | "--disable=" => {
+                !rest.is_empty()
+                    && rest.split(',').all(|f| {
+                        !f.is_empty()
+                            && !f.starts_with('-')
+                            && f.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':'))
+                    })
+            }
+            _ => false,
+        },
+        OptionSyntax::Perl => rest.bytes().all(|b| b.is_ascii_alphanumeric()),
+        OptionSyntax::Pytest => match prefix {
+            "-r" => !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphabetic()),
+            "--tb=" => !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+            _ => false,
+        },
     }
 }
 #[cfg(test)]
@@ -182,6 +261,7 @@ mod tests {
         allowed: &[String],
         path_flags: &[PathFlagEntry],
         value_flags: &[String],
+        syntax: OptionSyntax,
     ) -> Option<(usize, Verdict)> {
         if let Some((role, path, used)) = path_flag_match(tok, next, path_flags) {
             if path.is_empty() || path.contains('@') {
@@ -189,7 +269,10 @@ mod tests {
             }
             return Some((used, gate_path(role, path)));
         }
-        if let Some(joined) = value_join(tok, next, allowed, value_flags) {
+        if syntax == OptionSyntax::Ruby && tok.starts_with('-') && !tok.starts_with("--") {
+            return ruby_short_option(tok, next, allowed).map(|used| (used, Verdict::Allowed(SafetyLevel::Inert)));
+        }
+        if let Some(joined) = value_join(syntax, tok, next, allowed, value_flags) {
             if let Some((role, path, _)) = path_flag_match(&joined, None, path_flags) {
                 if path.is_empty() || path.contains('@') {
                     return None;
@@ -198,7 +281,8 @@ mod tests {
             }
             return Some((2, Verdict::Allowed(SafetyLevel::Inert)));
         }
-        (!tok.contains('@') && allowed.iter().any(|a| flag_matches(tok, a))).then_some((1, Verdict::Allowed(SafetyLevel::Inert)))
+        (!tok.contains('@') && allowed.iter().any(|a| flag_matches_for(syntax, tok, a)))
+            .then_some((1, Verdict::Allowed(SafetyLevel::Inert)))
     }
 
     proptest! {
@@ -249,7 +333,7 @@ mod tests {
                 _ => format!("{good_flag}{sep}{bad}"),
             };
 
-            let verdict = option_string_verdict(&candidate, &rule.allowed, &rule.path_flags, &rule.value_flags);
+            let verdict = option_string_verdict(&candidate, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax);
             if let Verdict::Allowed(level) = verdict {
                 // Every token produced by splitting on whitespace/\x1f and stripping quotes/escapes
                 // must independently be approved at <= level.
@@ -259,7 +343,7 @@ mod tests {
                 while idx < unquoted.len() {
                     let tok = &unquoted[idx];
                     let next = unquoted.get(idx + 1).map(String::as_str);
-                    let res = check_single_option_allowed(tok, next, &rule.allowed, &rule.path_flags, &rule.value_flags);
+                    let res = check_single_option_allowed(tok, next, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax);
                     prop_assert!(
                         res.is_some(),
                         "accepted {candidate:?} but parsed option {tok:?} (next={next:?}) is disallowed"
@@ -293,16 +377,19 @@ mod tests {
             let (_, rule) = &rules[rule_idx % rules.len()];
             // Clean allowed option works.
             let clean = concrete_allowed(&rule.allowed[0]);
-            prop_assert!(option_string_verdict(&clean, &rule.allowed, &rule.path_flags, &rule.value_flags).is_allowed());
+            prop_assert!(option_string_verdict(&clean, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax).is_allowed());
 
             // \x1f separator never hides an unlisted flag behind a starred prefix.
             let with_us = format!("{clean}\x1f--unlisted-evil=/tmp/evil");
-            prop_assert_eq!(option_string_verdict(&with_us, &rule.allowed, &rule.path_flags, &rule.value_flags), Verdict::Denied);
+            prop_assert_eq!(option_string_verdict(&with_us, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax), Verdict::Denied);
 
             // Lone `-` never joins with the next word to match an allowed flag.
             if let Some(stem) = clean.strip_prefix('-') {
                 let lone_dash = format!("- {stem}");
-                prop_assert_eq!(option_string_verdict(&lone_dash, &rule.allowed, &rule.path_flags, &rule.value_flags), Verdict::Denied);
+                prop_assert_eq!(
+                    option_string_verdict(&lone_dash, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax),
+                    Verdict::Denied
+                );
             }
 
             // Quoting or backslash-escaping a path_flag target never hides an out-of-worktree or empty path.
@@ -312,7 +399,7 @@ mod tests {
                     Sep::Space => format!("{} {quote}{bad_path}{quote}", pf.flag),
                 };
                 prop_assert_eq!(
-                    option_string_verdict(&quoted, &rule.allowed, &rule.path_flags, &rule.value_flags),
+                    option_string_verdict(&quoted, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax),
                     Verdict::Denied,
                     "quoted path_flag was accepted: {:?}",
                     quoted
@@ -327,7 +414,7 @@ mod tests {
         ) {
             let allowed = vec!["-O*".into(), "-g*".into(), "-W*".into(), "-C*".into(), "-T*".into(), "-D*".into()];
             let line = format!("{flag} {next}");
-            prop_assert_eq!(option_string_verdict(&line, &allowed, &[], &[]), Verdict::Denied);
+            prop_assert_eq!(option_string_verdict(&line, &allowed, &[], &[], OptionSyntax::Standard), Verdict::Denied);
         }
 
         #[test]
@@ -343,8 +430,49 @@ mod tests {
                 format!("{flag}@{target}"),
                 format!("{flag} @{target}"),
             ] {
-                prop_assert_eq!(option_string_verdict(&line, &allowed, &path_flags, &value_flags), Verdict::Denied);
+                prop_assert_eq!(
+                    option_string_verdict(&line, &allowed, &path_flags, &value_flags, OptionSyntax::Standard),
+                    Verdict::Denied
+                );
             }
+        }
+
+        #[test]
+        fn rubyopt_short_clusters_reject_any_unlisted_switch(
+            prefix in prop::sample::select(vec!["-W0", "-W1", "-W2", "-W", "-T0", "-T", "-w", "-v", "-U", "-vW0", "-W0v"]),
+            bad in prop::sample::select(vec!["r/tmp/evil.rb", "I/tmp", "e1", "d", "Sscript", "c", "x", "p", "K", "X", "s", "-r"]),
+        ) {
+            let rule = super::super::rule_of("RUBYOPT").expect("RUBYOPT rule");
+            let val = format!("{prefix}{bad}");
+            prop_assert_eq!(
+                option_string_verdict(&val, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax),
+                Verdict::Denied,
+                "accepted smuggled RUBYOPT {:?}",
+                val
+            );
+        }
+
+        #[test]
+        fn perl_and_pytest_wildcards_reject_non_alnum_option_smuggling(
+            prefix in prop::sample::select(vec!["-D", "-D0", "-C", "-C1"]),
+            smuggled in prop::sample::select(vec!["-MInject", "-I/tmp", "-e1", "-d:Inj"]),
+        ) {
+            let perl = super::super::rule_of("PERL5OPT").expect("PERL5OPT rule");
+            let val = format!("{prefix}{smuggled}");
+            prop_assert_eq!(
+                option_string_verdict(&val, &perl.allowed, &perl.path_flags, &perl.value_flags, perl.syntax),
+                Verdict::Denied,
+                "accepted smuggled PERL5OPT {:?}",
+                val
+            );
+            let pytest = super::super::rule_of("PYTEST_ADDOPTS").expect("PYTEST_ADDOPTS rule");
+            let pval = format!("-r{smuggled}");
+            prop_assert_eq!(
+                option_string_verdict(&pval, &pytest.allowed, &pytest.path_flags, &pytest.value_flags, pytest.syntax),
+                Verdict::Denied,
+                "accepted smuggled PYTEST_ADDOPTS {:?}",
+                pval
+            );
         }
     }
 }
