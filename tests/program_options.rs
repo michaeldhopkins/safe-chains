@@ -31,10 +31,7 @@ const REFUSED_FLAGS: &[(&str, &str, &str)] = &[
     ("svn diff", "--config-option", ""),
     ("diff3", "--diff-program", "a b c"),
     ("sdiff", "--diff-program", "a b"),
-    ("gotestsum", "--raw-command", ""),
     ("tshark -r a.pcap", "-X", ""),
-    ("leaks", "--atExit", ""),
-    ("leaks", "-atExit", ""),
 ];
 
 /// Flags whose value is a file the tool loads as code.
@@ -114,6 +111,25 @@ fn honest_uses_stay_approved() {
         "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap", "mypy --python-executable .venv/bin/python a.py",
         "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l",
     ] {
+        assert!(ok(line), "{line}");
+    }
+}
+
+#[test]
+fn the_words_after_the_separator_are_judged_as_the_command_they_become() {
+    for line in [
+        "leaks --atExit -- unknown-program-zz",
+        "leaks -atExit -- unknown-program-zz",
+        "leaks --atExit -- sh -c unknown-program-zz",
+        "gotestsum --raw-command -- unknown-program-zz",
+        "gotestsum --format testname --raw-command -- sh -c unknown-program-zz",
+        "gotestsum --raw-command unknown-program-zz",
+        "gotestsum -- -exec unknown-program-zz ./...",
+        "gotestsum -- -toolexec=unknown-program-zz ./...",
+    ] {
+        assert!(!ok(line), "{line}");
+    }
+    for line in ["leaks --atExit -- ls", "gotestsum --raw-command -- go test -json ./...", "gotestsum -- -count=1 ./...", "gotestsum --"] {
         assert!(ok(line), "{line}");
     }
 }

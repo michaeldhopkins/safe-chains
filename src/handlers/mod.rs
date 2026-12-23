@@ -145,6 +145,31 @@ pub fn dispatch(tokens: &[Token]) -> Verdict {
     verdict
 }
 
+/// `leaks --atExit -- CMD` runs CMD.
+fn runs_after_the_separator(tokens: &[Token], flags: &[&str]) -> bool {
+    let Some(end) = tokens.iter().position(|t| *t == "--") else {
+        return false;
+    };
+    let words = &tokens[end + 1..];
+    tokens[..end].iter().any(|t| flags.contains(&t.as_str())) && !words.is_empty() && !runs_approved(&[], words)
+}
+
+/// gotestsum hands the words after `--` to `go test`, or with `--raw-command` runs them.
+fn gotestsum_runs_unreviewed(tokens: &[Token]) -> bool {
+    let Some(end) = tokens.iter().position(|t| *t == "--") else {
+        return false;
+    };
+    let raw = tokens[..end].iter().any(|t| *t == "--raw-command");
+    let program: &[&str] = if raw { &[] } else { &["go", "test"] };
+    let words = &tokens[end + 1..];
+    !words.is_empty() && !runs_approved(program, words)
+}
+
+fn runs_approved(program: &[&str], words: &[Token]) -> bool {
+    let line = shell_words::join(program.iter().copied().chain(words.iter().map(Token::as_str)));
+    crate::command_verdict(&line).is_allowed()
+}
+
 pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool {
     // Every handler asks [`landing::substitution_refused`], which calls the one decision
     // [`crate::cst::eval::substituted_word_may_land`] for each word. A tagged substitution does
@@ -194,6 +219,8 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         "zless" | "zmore" => shell_text::splits_a_flag(tokens) || shell_text::hands_flags_to_another_pager(tokens),
         "zcmp" | "bzcmp" => shell_text::splits_a_flag(tokens),
         "bash" | "sh" | "zsh" | "dash" | "ksh" => direct_script::runs_packaged_or_frozen(tokens),
+        "leaks" => runs_after_the_separator(tokens, &["--atExit", "-atExit"]),
+        "gotestsum" => gotestsum_runs_unreviewed(tokens),
         _ => false,
     };
     specific || followed_read::follows_a_secret(tokens)

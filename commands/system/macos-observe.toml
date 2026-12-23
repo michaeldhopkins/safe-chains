@@ -12,6 +12,21 @@ standalone = [
 ]
 
 [[command]]
+name = "leaks"
+description = "Searches a process's address space for malloc-allocated buffers not reachable from any pointer in registers, stacks, globals, or other live malloc blocks. Accepts a PID, partial executable name, or .memgraph file. Bundled with the Xcode CLI tools."
+url = "https://keith.github.io/xcode-man-pages/leaks.1.html"
+researched_version = "macOS 14 (Xcode CLI tools)"
+level = "Inert"
+bare = false
+tolerate_unknown_long = true
+standalone = [
+    "--help", "-autoreleasePools", "-conservative", "-fullContent",
+    "-fullStackHistory", "-groupByType", "-list", "-noContent", "-nosources",
+    "-nostacks", "-quiet", "-readonlyContent", "-referenceTree",
+]
+valued = ["-debug", "-diffFrom", "-exclude", "-traceTree"]
+
+[[command]]
 name = "heap"
 description = "Lists every malloc-allocated buffer in a target process's heap, grouped by class name, type (Objective-C / C++ / CFType), or binary image. Accepts a PID, partial executable name, or .memgraph file. Read-only: walks the target's malloc zones via the malloc-zone introspection API. Xcode CLI tools; surface stable."
 url = "https://keith.github.io/xcode-man-pages/heap.1.html"

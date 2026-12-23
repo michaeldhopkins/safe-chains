@@ -736,10 +736,6 @@ Aliases: `fly`
 - Allowed valued flags: -debug, -diffFrom, -exclude, -traceTree
 - Hyphen-prefixed positional arguments accepted
 
-**Examples:**
-
-- `leaks 1234`
-
 ### `lockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/lockstat.1m.html">https://keith.github.io/xcode-man-pages/lockstat.1m.html</a></p>
 

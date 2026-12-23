@@ -8600,10 +8600,6 @@ Aliases: `nbconvert`
 - Allowed valued flags: -debug, -diffFrom, -exclude, -traceTree
 - Hyphen-prefixed positional arguments accepted
 
-**Examples:**
-
-- `leaks 1234`
-
 ### `lean`
 <p class="cmd-url"><a href="https://lean-lang.org/lean4/doc/lean.html">https://lean-lang.org/lean4/doc/lean.html</a></p>
 
