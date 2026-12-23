@@ -222,11 +222,11 @@ pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
             }
         };
         let _mark = crate::cst::netargs::enter(true);
-        let verdict = crate::command_verdict(&render(&repr));
+        let verdict = crate::argv_verdict(&render(&repr));
         if !verdict.is_allowed() {
             return verdict;
         }
-        let verdict = verdict.combine(crate::command_verdict(&render(crate::parse::UNKNOWN_CONTENT)));
+        let verdict = verdict.combine(crate::argv_verdict(&render(crate::parse::UNKNOWN_CONTENT)));
         // The representative says where an item points, not whether it is a flag: `echo -delete |
         // xargs find /` hands find `-delete`. Unless every item is known to begin with something
         // else (find's root), the inner command must also stand an item that is an unknown flag.
@@ -234,7 +234,7 @@ pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
         // Nor what an item says: unless it is text known in full (`echo` of one plain word), the
         // inner command must also stand an item that is program text, for `xargs awk`.
         let items = crate::pathctx::stdin_shape();
-        let probe = |text: &str| crate::command_verdict(&render(text));
+        let probe = |text: &str| crate::argv_verdict(&render(text));
         let mut verdict = verdict;
         if pieces || items.has(TEXT) {
             let embedded = replstr

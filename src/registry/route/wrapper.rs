@@ -49,7 +49,7 @@ pub(super) fn route_wrapper(
         return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
     }
     let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
-    crate::command_verdict(&inner)
+    crate::argv_verdict(&inner)
 }
 
 #[cfg(test)]

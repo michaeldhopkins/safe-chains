@@ -11,7 +11,17 @@ use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 use crate::{handlers, pathctx::judging};
 
+/// The verdict for a command line a new process reads as a script.
 pub fn command_verdict(input: &str) -> Verdict {
+    new_process_verdict(input, true)
+}
+
+/// The verdict for the words a wrapper hands on as a command, which this shell already expanded.
+pub(crate) fn argv_verdict(input: &str) -> Verdict {
+    new_process_verdict(input, false)
+}
+
+fn new_process_verdict(input: &str, script_text: bool) -> Verdict {
     let _rules = crate::allowlist::suspended();
     let Some(_guard) = ClassifyGuard::enter(input.len()) else {
         return Verdict::Denied; // classification budget spent — fail closed
@@ -19,7 +29,7 @@ pub fn command_verdict(input: &str) -> Verdict {
     let Some(script) = parse(input) else {
         return Verdict::Denied;
     };
-    let _own = super::functions::NewProcess::enter();
+    let _own = super::functions::NewProcess::enter(script_text);
     let verdict = script_verdict(&script);
     if super::scope_budget::walk_untrusted() {
         return Verdict::Denied; // shell state the walk could not track — fail closed

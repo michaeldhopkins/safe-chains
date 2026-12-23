@@ -63,7 +63,7 @@ pub fn check_bundle_exec(tokens: &[Token]) -> Verdict {
     // and level-promotion rules apply identically to a direct invocation.
     // Unknown commands fall through to Verdict::Denied via command_verdict.
     let inner = shell_words::join(tokens[1..].iter().map(|t| t.as_str()));
-    crate::command_verdict(&inner)
+    crate::argv_verdict(&inner)
 }
 
 fn check_appraisal(tokens: &[Token]) -> Verdict {

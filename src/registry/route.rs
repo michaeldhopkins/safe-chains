@@ -190,7 +190,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
                 return Verdict::Denied;
             }
             let inner = shell_words::join(tokens[*skip..].iter().map(|t| t.as_str()));
-            crate::command_verdict(&inner)
+            crate::argv_verdict(&inner)
         }
         DispatchKind::Wrapper { standalone, valued, positional_skip, separator, bare_ok, bare_flags } => {
             route_wrapper(tokens, standalone, valued, *positional_skip, separator.as_deref(), *bare_ok, bare_flags)

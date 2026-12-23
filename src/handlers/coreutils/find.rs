@@ -106,7 +106,7 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         // more conservative one.
         if s == "-delete" {
             for base in &bases {
-                let judge = |bound: &str| crate::command_verdict(&shell_words::join(["rm", "-r", bound]));
+                let judge = |bound: &str| crate::argv_verdict(&shell_words::join(["rm", "-r", bound]));
                 match frozen_reach::judged_over(base, walk, judge) {
                     Verdict::Denied => return Verdict::Denied,
                     Verdict::Allowed(l) => level = level.max(l),
@@ -150,7 +150,7 @@ fn judge_exec(exec: &[&str], base: &str, walk: Walk) -> Verdict {
             })
             .collect();
         let _mark = crate::cst::netargs::enter(true);
-        crate::command_verdict(&shell_words::join(&words))
+        crate::argv_verdict(&shell_words::join(&words))
     };
     let verdict = frozen_reach::judged_over(base, walk, |bound| {
         let item = if bound.ends_with("/f") { format!("{bound}{}", crate::parse::UNKNOWN_CONTENT) } else { bound.to_string() };

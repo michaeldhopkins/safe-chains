@@ -27,7 +27,7 @@ impl DelegateAfter {
             return Verdict::Denied;
         }
         let inner = shell_words::join(tokens[inner_start..].iter().map(|t| t.as_str()));
-        crate::command_verdict(&inner)
+        crate::argv_verdict(&inner)
     }
 
     /// Whether every flag among `args` is a listed standalone flag, or a listed valued one with its

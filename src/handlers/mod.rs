@@ -167,7 +167,7 @@ fn gotestsum_runs_unreviewed(tokens: &[Token]) -> bool {
 
 fn runs_approved(program: &[&str], words: &[Token]) -> bool {
     let line = shell_words::join(program.iter().copied().chain(words.iter().map(Token::as_str)));
-    crate::command_verdict(&line).is_allowed()
+    crate::argv_verdict(&line).is_allowed()
 }
 
 pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool {

@@ -30,9 +30,36 @@ thread_local! {
 
 const MAX_FUNC_DEPTH: usize = 32;
 
+thread_local! {
+    /// Variables a wrapper takes out of the environment of what it runs (`env -i`, `env -u`).
+    static UNSET: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(crate) struct UnsetGuard(usize);
+
+impl Drop for UnsetGuard {
+    fn drop(&mut self) {
+        UNSET.with(|u| u.borrow_mut().truncate(self.0));
+    }
+}
+
+pub(crate) fn enter_unset(names: impl IntoIterator<Item = String>) -> UnsetGuard {
+    UNSET.with(|u| {
+        let mut unset = u.borrow_mut();
+        let before = unset.len();
+        unset.extend(names);
+        UnsetGuard(before)
+    })
+}
+
 /// The line's functions and parameters, put away while a command that runs in a new process is
 /// judged: that process has neither. `env name`, `bash -c`, `xargs`, `find -exec` and every other
-/// wrapper judges what it runs with [`super::check::command_verdict`], which holds one of these.
+/// wrapper judges what it runs with [`super::check::command_verdict`] or
+/// [`super::check::argv_verdict`], which hold one of these.
+///
+/// A script a new process reads also gets none of the line's variables: it sees only exported ones,
+/// whose values the line never pins. Words a wrapper passes on were already expanded by this shell,
+/// so they keep them.
 pub(super) struct NewProcess {
     functions: Vec<(String, Script)>,
     poisoned: Vec<String>,
@@ -42,11 +69,17 @@ pub(super) struct NewProcess {
 }
 
 impl NewProcess {
-    pub(super) fn enter() -> Self {
-        use crate::pathctx::item_shape::{Binding, binding};
-        let parameters = (1..=9)
-            .map(|i| i.to_string())
-            .filter(|name| !matches!(binding(name), Binding::Unbound))
+    pub(super) fn enter(script: bool) -> Self {
+        use crate::pathctx::item_shape::{Binding, binding, bound_names};
+        let mut names: Vec<String> = (1..=9).map(|i| i.to_string()).filter(|name| !matches!(binding(name), Binding::Unbound)).collect();
+        if script {
+            names.extend(bound_names());
+            names.extend(UNSET.with(|u| u.borrow().clone()));
+            names.sort();
+            names.dedup();
+        }
+        let parameters = names
+            .into_iter()
             .map(|name| crate::pathctx::enter_var(name, super::scope_budget::UNCERTAIN_VALUE.to_string()))
             .collect();
         NewProcess {

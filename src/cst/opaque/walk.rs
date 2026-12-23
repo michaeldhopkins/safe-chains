@@ -10,7 +10,7 @@ use crate::pathctx::{Binding, Facts};
 /// Variables the session sets to an absolute path or a login name, neither of which begins with
 /// `-` or holds a blank. Trusted as the environment itself is (`$PATH` decides what `ls` runs); a
 /// rebinding inside the command is a binding, not this.
-pub(super) const TRUSTED_VARS: &[&str] = &["HOME", "LOGNAME", "PWD", "TMPDIR", "USER"];
+pub(crate) const TRUSTED_VARS: &[&str] = &["HOME", "LOGNAME", "PWD", "TMPDIR", "USER"];
 
 /// An unquoted expansion whose value holds one of these is globbed after it is substituted.
 pub(super) const GLOB_CHARS: [char; 3] = ['*', '?', '['];

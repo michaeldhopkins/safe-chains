@@ -48,7 +48,7 @@ pub fn is_safe_magick(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
     let inner = shell_words::join(std::iter::once("convert").chain(tokens[1..].iter().map(|t| t.as_str())));
-    crate::command_verdict(&inner)
+    crate::argv_verdict(&inner)
 }
 
 #[cfg(test)]

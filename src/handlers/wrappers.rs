@@ -3,12 +3,14 @@ use crate::verdict::{SafetyLevel, Verdict};
 
 pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     let mut cleared = false;
+    let mut unset = Vec::new();
     let mut i = 1;
     while i < tokens.len() && tokens[i].starts_with("-") {
         if tokens[i] == "-i" || tokens[i] == "--ignore-environment" {
             cleared = true;
             i += 1;
         } else if tokens[i] == "-u" || tokens[i] == "--unset" {
+            unset.extend(tokens.get(i + 1).map(|name| name.as_str().to_string()));
             i += 2;
         } else {
             return Verdict::Denied;
@@ -38,8 +40,12 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
         return if cleared && !expands { assigned } else { Verdict::Denied };
     }
     let _config = crate::pathctx::bind_ripgrep_config(config);
+    if cleared {
+        unset.extend(crate::cst::opaque::SESSION_VARS.iter().filter(|name| **name != "PWD").map(ToString::to_string));
+    }
+    let _unset = crate::cst::enter_unset(unset);
     let inner = shell_words::join(tokens[i..].iter().map(|t| t.as_str()));
-    assigned.combine(crate::command_verdict(&inner))
+    assigned.combine(crate::argv_verdict(&inner))
 }
 
 static HYPERFINE_INERT_VALUE_FLAGS: WordSet = WordSet::new(&[
@@ -256,7 +262,7 @@ pub fn is_safe_heavy_slot(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
     let inner = shell_words::join(tokens[i..].iter().map(Token::as_str));
-    crate::command_verdict(&inner)
+    crate::argv_verdict(&inner)
 }
 
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {

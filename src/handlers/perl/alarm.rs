@@ -23,7 +23,7 @@ pub(crate) fn alarm_exec_inner(tokens: &[Token]) -> Option<&[Token]> {
 
 pub(crate) fn alarm_exec_profile(inner: &[Token]) -> Profile {
     let rendered = shell_words::join(inner.iter().map(Token::as_str));
-    let verdict = crate::command_verdict(&rendered);
+    let verdict = crate::argv_verdict(&rendered);
     let because = format!("runs `{rendered}`");
     if let Some(profile) = crate::engine::resolve::resolve(inner)
         && crate::engine::bridge::project(&profile) == verdict

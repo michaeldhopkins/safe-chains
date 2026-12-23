@@ -129,7 +129,7 @@ pub(super) fn runner_verdict(tokens: &[Token], pkg_idx: usize) -> crate::verdict
     };
     let args: Vec<&str> = std::iter::once(pkg).chain(tokens[pkg_idx + 1..].iter().map(|t| t.as_str())).collect();
     let inner = shell_words::join(args);
-    crate::command_verdict(&inner)
+    crate::argv_verdict(&inner)
 }
 
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {

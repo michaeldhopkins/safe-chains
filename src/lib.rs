@@ -149,6 +149,8 @@ pub fn command_verdict(command: &str) -> Verdict {
     cst::command_verdict(command)
 }
 
+pub(crate) use cst::argv_verdict;
+
 /// Classify `command` against a named level. Every engine-resolved leaf is decided by
 /// `Level::admits` against `level` rather than by walking the band; a `Denied` on any segment
 /// dominates. Legacy (unresolved) leaves keep their local-safe `SafeWrite`-or-below verdict.

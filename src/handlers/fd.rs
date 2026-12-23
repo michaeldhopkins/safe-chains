@@ -56,7 +56,7 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
             words.push(bound.to_string());
         }
         let _mark = crate::cst::netargs::enter(true);
-        crate::command_verdict(&shell_words::join(&words))
+        crate::argv_verdict(&shell_words::join(&words))
     };
     let mut level = SafetyLevel::Inert;
     for base in &bases {
