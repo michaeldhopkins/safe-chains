@@ -32,6 +32,7 @@ mod loops;
 #[cfg(test)]
 mod loops_tests;
 pub(crate) mod netargs;
+mod new_process;
 #[cfg(test)]
 mod normalize_tests;
 pub(crate) mod opaque;
@@ -226,11 +227,10 @@ pub enum Redir {
     },
 }
 
-pub(crate) use check::argv_verdict;
 pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
 pub use explain::{Explanation, SegmentReport, explain, explain_with_coverage};
 pub(crate) use explain::{denied_inner_words, first_denied_stage, first_refused_command};
-pub(crate) use functions::enter_unset;
+pub(crate) use new_process::{argv_verdict, enter_unset};
 pub(crate) use pager_set::pager_may_be_set;
 pub use parse::parse;
 

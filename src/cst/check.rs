@@ -4,38 +4,13 @@ use super::cwd_flow::{Cwd, CwdFlow, statement_flow};
 pub(crate) use super::functions::calls_defined_function;
 use super::functions::{FuncScope, bind_definition};
 pub(super) use super::functions::{forget_poisoned_functions, lookup_function, poison_function};
+pub use super::new_process::command_verdict;
 pub(super) use super::scope_budget::scope_budget_spent;
 use super::scope_budget::{ScopeWalk, UNCERTAIN_VALUE, rebind_uncertain};
-use super::{Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, parse};
+use super::{Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart};
 use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 use crate::{handlers, pathctx::judging};
-
-/// The verdict for a command line a new process reads as a script.
-pub fn command_verdict(input: &str) -> Verdict {
-    new_process_verdict(input, true)
-}
-
-/// The verdict for the words a wrapper hands on as a command, which this shell already expanded.
-pub(crate) fn argv_verdict(input: &str) -> Verdict {
-    new_process_verdict(input, false)
-}
-
-fn new_process_verdict(input: &str, script_text: bool) -> Verdict {
-    let _rules = crate::allowlist::suspended();
-    let Some(_guard) = ClassifyGuard::enter(input.len()) else {
-        return Verdict::Denied; // classification budget spent — fail closed
-    };
-    let Some(script) = parse(input) else {
-        return Verdict::Denied;
-    };
-    let _own = super::functions::NewProcess::enter(script_text);
-    let verdict = script_verdict(&script);
-    if super::scope_budget::walk_untrusted() {
-        return Verdict::Denied; // shell state the walk could not track — fail closed
-    }
-    verdict
-}
 
 pub fn is_safe_command(input: &str) -> bool {
     command_verdict(input).is_allowed()
@@ -481,7 +456,7 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
         return Verdict::Denied;
     }
-    if super::rebinding::changes_a_value_in_front(cmd) || starts_a_shell_with_a_startup_file(cmd) {
+    if super::rebinding::changes_a_value_in_front(cmd) || super::new_process::starts_a_shell_with_a_startup_file(cmd) {
         return Verdict::Denied;
     }
     if super::opaque::glob::drops_a_pattern(cmd) {
@@ -545,13 +520,6 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 
     let cmd_v = super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), leaf_verdict)));
     sub_v.combine(cmd_v).combine(redir_v)
-}
-
-fn starts_a_shell_with_a_startup_file(cmd: &SimpleCmd) -> bool {
-    let words: Vec<String> = cmd.words.iter().map(Word::eval).collect();
-    cmd.env
-        .iter()
-        .any(|(name, value)| crate::envvars::runs_a_shell_with_a_startup_file(name, &value.eval(), words.iter().map(String::as_str)))
 }
 
 fn leaf_verdict(tokens: &[Token]) -> Verdict {
@@ -776,6 +744,7 @@ fn has_substitution(word: &Word) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cst::parse;
 
     fn check(cmd: &str) -> bool {
         is_safe_command(cmd)

@@ -78,6 +78,7 @@ owed = [
   "src/cst/arith_tests.rs::an_assignment_in_any_arithmetic_context_is_refused_and_a_comparison_is_not",
 ]
 "src/cst/shadow.rs" = ["documented_commands_and_script_paths_always_shadow"]
+"src/cst/new_process.rs" = ["a_child_script_never_reads_an_unexported_value"]
 "src/cst/rebinding.rs" = ["a_name_keeps_only_the_value_the_line_gave_it"]
 "src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
