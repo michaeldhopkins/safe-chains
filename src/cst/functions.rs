@@ -25,6 +25,36 @@ thread_local! {
 
 const MAX_FUNC_DEPTH: usize = 32;
 
+/// The line's functions and parameters, put away while a command that runs in a new process is
+/// judged: that process has neither. `env name`, `bash -c`, `xargs`, `find -exec` and every other
+/// wrapper judges what it runs with [`super::check::command_verdict`], which holds one of these.
+pub(super) struct NewProcess {
+    functions: Vec<(String, Script)>,
+    poisoned: Vec<String>,
+    defined: Vec<String>,
+    _parameters: Vec<crate::pathctx::VarGuard>,
+}
+
+impl NewProcess {
+    pub(super) fn enter() -> Self {
+        use crate::pathctx::item_shape::{Binding, binding};
+        let parameters = (1..=9)
+            .map(|i| i.to_string())
+            .filter(|name| !matches!(binding(name), Binding::Unbound))
+            .map(|name| crate::pathctx::enter_var(name, super::scope_budget::UNCERTAIN_VALUE.to_string()))
+            .collect();
+        NewProcess { functions: FUNCTIONS.take(), poisoned: POISONED_FUNCS.take(), defined: DEFINED.take(), _parameters: parameters }
+    }
+}
+
+impl Drop for NewProcess {
+    fn drop(&mut self) {
+        FUNCTIONS.set(std::mem::take(&mut self.functions));
+        POISONED_FUNCS.set(std::mem::take(&mut self.poisoned));
+        DEFINED.set(std::mem::take(&mut self.defined));
+    }
+}
+
 pub(super) struct FuncScope;
 impl Drop for FuncScope {
     fn drop(&mut self) {

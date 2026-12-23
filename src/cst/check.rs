@@ -19,6 +19,7 @@ pub fn command_verdict(input: &str) -> Verdict {
     let Some(script) = parse(input) else {
         return Verdict::Denied;
     };
+    let _own = super::functions::NewProcess::enter();
     let verdict = script_verdict(&script);
     if super::scope_budget::walk_untrusted() {
         return Verdict::Denied; // shell state the walk could not track — fail closed
