@@ -79,11 +79,7 @@ fn variable(after: &str) -> Option<(&str, &str)> {
     let positional = after.starts_with(|c: char| c.is_ascii_digit());
     let len = if positional { 1 } else { after.bytes().take_while(|&b| b.is_ascii_alphanumeric() || b == b'_').count() };
     let (name, rest) = after.split_at(len);
-    let more = if positional {
-        rest.starts_with(|c: char| c.is_ascii_digit())
-    } else {
-        rest.starts_with(|c: char| c.is_alphanumeric())
-    };
+    let more = if positional { rest.starts_with(|c: char| c.is_ascii_digit()) } else { rest.starts_with(|c: char| c.is_alphanumeric()) };
     let modified = rest.strip_prefix(':').is_some_and(|m| m.starts_with(|c: char| c.is_ascii_alphabetic() || c == '&'));
     (!name.is_empty() && !more && !modified && !rest.starts_with('[')).then_some((name, rest))
 }

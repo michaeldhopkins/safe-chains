@@ -200,7 +200,10 @@ pub(super) fn call_verdict(cmd: &SimpleCmd, name: &str) -> Option<Verdict> {
     };
     let values = argument_values(cmd);
     // A prefix such as `IFS=x f` or `HOME=x f` holds inside the body, with a value not followed.
-    let prefixed = cmd.env.iter().map(|(name, _)| (name.trim_end_matches('+').to_string(), super::scope_budget::UNCERTAIN_VALUE.to_string()));
+    let prefixed = cmd
+        .env
+        .iter()
+        .map(|(name, _)| (name.trim_end_matches('+').to_string(), super::scope_budget::UNCERTAIN_VALUE.to_string()));
     let positions = values.iter().enumerate().map(|(i, value)| ((i + 1).to_string(), value.clone()));
     let _bound: Vec<crate::pathctx::VarGuard> =
         prefixed.chain(positions).map(|(name, value)| crate::pathctx::enter_var(name, value)).collect();
