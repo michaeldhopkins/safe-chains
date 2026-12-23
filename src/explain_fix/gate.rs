@@ -204,6 +204,9 @@ fn is_assignment(word: &str) -> bool {
 fn grant_candidates(command: &str) -> Vec<String> {
     let mut out = Vec::new();
     for word in words(command) {
+        if crate::engine::resolve::locus::is_non_escaping_network_url(&word) {
+            continue;
+        }
         for part in path_parts(&word) {
             if part.starts_with(['~', '/', '.']) || part.contains('/') {
                 remember_path(&mut out, part);

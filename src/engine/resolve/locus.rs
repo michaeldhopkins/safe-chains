@@ -21,9 +21,10 @@ pub(crate) mod lookup_prefix;
 mod pinned_face;
 use pinned_face::{classify_pinned, classify_residue};
 #[path = "locus_url.rs"]
-mod url;
-pub(crate) use url::is_url;
-use url::{file_url_local, is_network_url};
+pub(crate) mod url;
+pub(crate) use url::{
+    ExpandedUrl, classify_url_or_path, file_url_local, is_network_url, is_non_escaping_network_url, is_url, local_expanded_path,
+};
 
 /// Temporary-directory recognition shared with `pathctx` and config-dir checks. Not a write admit.
 pub(crate) use crate::pathctx::under_temp;
@@ -87,43 +88,19 @@ pub(crate) fn face(path: &str, want_write: Face) -> LocalLocus {
     // operation — so it admits here (the command's own handler gates the network) and a URL's
     // `..` is never misread as a filesystem escape. This is the one place the notion of a URL
     // lives; individual command handlers no longer special-case `file:`.
-    if let Some(local) = file_url_local(path) {
-        return classify_local(local, want_write);
-    }
-    if is_network_url(path) {
-        // A URL consumed as network I/O admits at worktree — its handler gates the network, and a
-        // URL's own `..` (`https://host/a/../b`) is a path segment, not a filesystem escape. But a
-        // GENERIC read/write command (`cat`, `cp`, a redirect) treats `scheme://../../x` as a
-        // LITERAL local path and the OS walks the `..`, climbing out of the workspace. So admit
-        // only when the URL, read as a path, does NOT net-escape cwd (and carries no `$`/cmdsub).
-        if path.contains('$') || bears_a_substitution(path) || url_escapes_cwd(path) {
-            return LocalLocus::Machine;
-        }
-        return LocalLocus::Worktree;
+    if let Some(locus) = classify_url(path, want_write) {
+        return locus;
     }
     classify_local(path, want_write)
 }
 
-/// Whether a scheme-URL string, read as a LOCAL filesystem path (how a generic reader like `cat`
-/// treats it), would climb ABOVE cwd. The scheme label (`s3:`) and each normal segment are one
-/// level down; each `..` one up. If depth ever goes negative, the `..`s escape the workspace
-/// (`s3://../../x`) and it must not admit as a network endpoint. A real URL whose `..` stay
-/// within their own path (`https://host/a/../b`) never goes negative — safe to admit.
-fn url_escapes_cwd(url: &str) -> bool {
-    let mut depth: i32 = 0;
-    for seg in url.split('/') {
-        match seg {
-            "" | "." => {}
-            ".." => {
-                depth -= 1;
-                if depth < 0 {
-                    return true;
-                }
-            }
-            _ => depth += 1,
-        }
+fn classify_url(path: &str, want_write: Face) -> Option<LocalLocus> {
+    match classify_url_or_path(path) {
+        ExpandedUrl::File(local) => Some(classify_local(local, want_write)),
+        ExpandedUrl::NetworkAllowed => Some(LocalLocus::Worktree),
+        ExpandedUrl::NetworkDenied => Some(LocalLocus::Machine),
+        ExpandedUrl::Path => None,
     }
-    false
 }
 
 /// Default IFS. An UNQUOTED expansion whose value contains one of these is split by the shell into
@@ -144,6 +121,9 @@ fn classify_local(path: &str, want_write: Face) -> LocalLocus {
     // a value that happens to name a real file containing a space keeps whatever it classified as
     // before. Splitting terminates in one level — no piece contains whitespace.
     let expanded = crate::pathctx::expand_vars(path, want_write.mutates());
+    if let Some(locus) = classify_url(&expanded, want_write) {
+        return locus;
+    }
     if !expanded.contains(IFS_WHITESPACE) {
         return whole;
     }
@@ -158,6 +138,9 @@ fn classify_one(path: &str, want_write: Face) -> LocalLocus {
     // A bound `for`-loop variable expands to its list's representative item first (its read or
     // write representative), so `$f` inherits the list's locus; then the ambient cwd/root.
     let expanded = crate::pathctx::expand_vars(path, want_write.mutates());
+    if let Some(locus) = classify_url(&expanded, want_write) {
+        return locus;
+    }
 
     // An atom sentinel is `is_unpinnable` by default, so this is the ONLY thing that can neutralize
     // one — and it does so only where the atom is flanked by literal text in its own component.
@@ -219,11 +202,8 @@ pub(crate) fn read_is_unshieldable(path: &str) -> bool {
     // segment, and running it through canonicalization made it look unpinnable and denied a plain
     // GET. A `file:` URL names a real local file, so its local part is tested; any other scheme is
     // the handler's business, not the shield's.
-    if let Some(local) = file_url_local(path) {
-        return unshieldable_word(local);
-    }
-    if is_network_url(path) {
-        return false;
+    if let Some(res) = url_unshieldable(path) {
+        return res;
     }
     // WORD SPLITTING, for the same reason `classify_local` does it: an unquoted expansion whose
     // value holds whitespace becomes SEVERAL arguments at run time, and the classifier is looking at
@@ -247,8 +227,18 @@ pub(crate) fn read_is_unshieldable(path: &str) -> bool {
 }
 
 /// One already-split word: it names a credential store, or it cannot be pinned down at all.
+fn url_unshieldable(path: &str) -> Option<bool> {
+    match classify_url_or_path(path) {
+        ExpandedUrl::File(local) => Some(read_is_unshieldable(local)),
+        ExpandedUrl::NetworkAllowed => Some(false),
+        ExpandedUrl::NetworkDenied => Some(true),
+        ExpandedUrl::Path => None,
+    }
+}
+
 fn unshieldable_word(word: &str) -> bool {
-    names_credential_store(word) || unpinnable_after_resolution(word)
+    let expanded = crate::pathctx::expand_vars(word, false);
+    url_unshieldable(&expanded).unwrap_or_else(|| names_credential_store(word) || unpinnable_after_resolution(word))
 }
 
 fn unpinnable_after_resolution(path: &str) -> bool {
@@ -499,7 +489,10 @@ mod atom_backstop {
 /// half-built rule rots.
 pub(crate) fn names_credential_store(path: &str) -> bool {
     let expanded = crate::pathctx::expand_vars(path, false);
-    let neutralized = neutralize_atoms(&expanded);
+    let Some(local) = local_expanded_path(&expanded) else {
+        return false;
+    };
+    let neutralized = neutralize_atoms(local);
     classify_region(&crate::pathctx::place(&neutralized, None)).reads_secret
 }
 
@@ -511,7 +504,8 @@ pub(crate) fn names_credential_store(path: &str) -> bool {
 /// path", which for these paths is not merely unhelpful but false.
 pub(crate) fn frozen_write_kind(path: &str) -> Option<FrozenWrite> {
     let expanded = crate::pathctx::expand_vars(path, false);
-    let neutralized = neutralize_atoms(&expanded);
+    let local = local_expanded_path(&expanded)?;
+    let neutralized = neutralize_atoms(local);
     let role = classify_region(&crate::pathctx::place(&neutralized, None));
     match role.frozen {
         super::regions::Frozen::Write => Some(FrozenWrite::TrustFile),

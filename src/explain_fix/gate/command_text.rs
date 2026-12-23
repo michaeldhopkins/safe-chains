@@ -84,38 +84,104 @@ pub(super) fn text_is_opaque(text: &str) -> bool {
         })
 }
 
+fn split_preserving_urls(chunk: &str, out: &mut Vec<String>) {
+    use crate::engine::resolve::locus::{file_url_local, is_network_url};
+    let mut rest = chunk;
+    while !rest.is_empty() {
+        if let Some(local) = file_url_local(rest) {
+            split_colon_pieces(local, out);
+            return;
+        }
+        if is_network_url(rest) {
+            out.push(rest.to_string());
+            return;
+        }
+        let Some(colon) = rest.find(':') else {
+            out.push(rest.to_string());
+            return;
+        };
+        if colon > 0 {
+            out.push(rest[..colon].to_string());
+        }
+        rest = &rest[colon + 1..];
+    }
+}
+
+fn split_colon_pieces(chunk: &str, out: &mut Vec<String>) {
+    for part in chunk.split(':').filter(|s| !s.is_empty()) {
+        out.push(part.to_string());
+    }
+}
+
 /// The words of `text` as the shell would see their names: quotes and backslashes removed, then
 /// split on whitespace and on the operators, redirections and separators that end a word.
 pub(super) fn words(text: &str) -> impl Iterator<Item = String> + '_ {
     let dequoted: String = text.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
-    dequoted
-        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=' | ',' | ':'))
-        .filter(|word| !word.is_empty())
-        .map(str::to_string)
-        .collect::<Vec<_>>()
-        .into_iter()
+    let mut out = Vec::new();
+    for chunk in dequoted.split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=' | ',')) {
+        if !chunk.is_empty() {
+            split_preserving_urls(chunk, &mut out);
+        }
+    }
+    out.into_iter()
+}
+
+fn word_hits_hard_limit(word: &str) -> bool {
+    if crate::engine::resolve::locus::is_non_escaping_network_url(word) {
+        return false;
+    }
+    let name = word.rsplit('/').next().unwrap_or(word);
+    name == "safe-chains"
+        || crate::userconfig::runs_an_agent(name)
+        || names_an_agent_package(word)
+        || path_parts(word).any(names_a_protected_place)
+        || path_parts(word).any(names_a_place_that_runs_later_here)
+        || path_parts(word).chain(option_cluster_suffixes(word)).any(leads_out_through_a_link)
+}
+
+fn word_hits_boundary(word: &str) -> bool {
+    word_hits_hard_limit(word) || path_parts(word).any(leaves_the_workspace)
+}
+
+fn piece_matches(piece: &str, check_word: fn(&str) -> bool) -> bool {
+    if crate::engine::resolve::locus::is_non_escaping_network_url(piece) {
+        return false;
+    }
+    let mut expanded = Vec::new();
+    split_preserving_urls(piece, &mut expanded);
+    expanded.iter().any(|word| check_word(word))
+}
+
+fn any_command_piece(text: &str, check_word: fn(&str) -> bool) -> bool {
+    use crate::engine::resolve::locus::url::{is_command_remote_operand, is_env_assignment};
+    let dequoted: String = text.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
+    let chunks: Vec<&str> = dequoted
+        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | ','))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let verb_start = chunks.iter().position(|w| !is_env_assignment(w)).unwrap_or(chunks.len());
+    let cmd_parts: Vec<&str> = chunks[verb_start..].iter().flat_map(|c| c.split('=').filter(|p| !p.is_empty())).collect();
+    let verb = cmd_parts.first().map(|v| v.rsplit('/').next().unwrap_or(v)).unwrap_or_default();
+    let cmd_hit = cmd_parts
+        .iter()
+        .enumerate()
+        .any(|(cidx, &piece)| !(cidx > 0 && is_command_remote_operand(verb, &cmd_parts, piece, cidx)) && piece_matches(piece, check_word));
+    cmd_hit
+        || chunks[..verb_start]
+            .iter()
+            .flat_map(|c| c.split('=').filter(|p| !p.is_empty()))
+            .any(|piece| piece_matches(piece, check_word))
 }
 
 /// Whether any word of `text` names a protected place, a place outside the workspace, an AI agent
 /// (by its command or a package name holding it), or safe-chains itself.
 pub(super) fn words_name_a_boundary(text: &str) -> bool {
-    names_a_hard_limit(text) || words_leave_the_workspace(text)
+    any_command_piece(text, word_hits_boundary)
 }
 
+/// Whether any word of `text` names a hard boundary limit (protected place, agent, or link out).
 pub(super) fn names_a_hard_limit(text: &str) -> bool {
-    words(text).any(|word| {
-        let name = word.rsplit('/').next().unwrap_or(&word);
-        name == "safe-chains"
-            || crate::userconfig::runs_an_agent(name)
-            || names_an_agent_package(&word)
-            || path_parts(&word).any(names_a_protected_place)
-            || path_parts(&word).any(names_a_place_that_runs_later_here)
-            || path_parts(&word).chain(option_cluster_suffixes(&word)).any(leads_out_through_a_link)
-    })
-}
-
-fn words_leave_the_workspace(text: &str) -> bool {
-    words(text).any(|word| path_parts(&word).any(leaves_the_workspace))
+    any_command_piece(text, word_hits_hard_limit)
 }
 
 /// Names, as one part of a path, of what runs later from inside a project without anyone being

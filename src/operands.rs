@@ -34,13 +34,40 @@ pub(crate) fn operand_words(command: &str) -> Option<Vec<Operand>> {
 
 /// A variable or a `cd` the walk could not pin stands for a stand-in, not a place, so it is left as
 /// written: `M=$X; touch $M/x` names no more than `touch $X/x` does.
+fn expanded_text(word: &str) -> String {
+    let opaque = cst::check::is_opaque_value;
+    let expanded = pathctx::expand_vars(word, false).into_owned();
+    if opaque(&expanded) && !opaque(word) { word.to_string() } else { expanded }
+}
+
 fn operand(word: String) -> Operand {
     let opaque = cst::check::is_opaque_value;
-    let expanded = pathctx::expand_vars(&word, false).into_owned();
-    let text = if opaque(&expanded) && !opaque(&word) { word } else { expanded };
+    let text = expanded_text(&word);
     let resolved = pathctx::place(&text, None).into_judged();
     let resolved = if opaque(&resolved) && !opaque(&text) { text.clone() } else { resolved };
     Operand { text, resolved }
+}
+
+fn collect_simple_words(words: &[cst::Word], out: &mut Vec<Operand>) {
+    use crate::engine::resolve::locus::url::{is_command_remote_operand, is_env_assignment};
+    let mut expanded_words = Vec::new();
+    for w in words {
+        expanded_words.extend(w.expand());
+        for part in &w.0 {
+            collect_part_subs(part, out);
+        }
+    }
+    let texts: Vec<String> = expanded_words.iter().map(|w| expanded_text(w)).collect();
+    let verb_start = texts.iter().position(|t| !is_env_assignment(t)).unwrap_or(texts.len());
+    let cmd_texts: Vec<&str> = texts[verb_start..].iter().map(String::as_str).collect();
+    let verb = cmd_texts.first().map(|v| v.rsplit('/').next().unwrap_or(v)).unwrap_or_default();
+    for (pos, raw_word) in expanded_words.into_iter().enumerate() {
+        let cmd_idx = pos.checked_sub(verb_start);
+        let skip = cmd_idx.is_some_and(|idx| idx > 0 && is_command_remote_operand(verb, &cmd_texts, cmd_texts[idx], idx));
+        if !skip {
+            out.push(operand(raw_word));
+        }
+    }
 }
 
 /// A word contributes its own expansions AND the words of any command substitution inside it: the
@@ -112,7 +139,7 @@ fn collect_cmd_words(cmd: &cst::Cmd, out: &mut Vec<Operand>) {
     };
     match cmd {
         Cmd::Simple(s) => {
-            words(&s.words, out);
+            collect_simple_words(&s.words, out);
             collect_redir_words(&s.redirs, out);
         }
         Cmd::Subshell { body, redirs } | Cmd::BraceGroup { body, redirs } => {

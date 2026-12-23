@@ -151,11 +151,15 @@ fn through_a_link_in_here(cwd: &str, path: &str, follow_last: bool) -> Option<St
 /// Place `path` for `use_` against the ambient folder and project root. The result is judged as
 /// [`Placed::judged`] says; with no context at all it is the path as written.
 pub(crate) fn place(path: &str, use_: Option<anchor::Use>) -> Placed {
+    let path = crate::engine::resolve::locus::file_url_local(path).unwrap_or(path);
     if path.contains('$') {
         return Placed::unknown(path);
     }
     if path.is_empty() {
         return Placed::real(String::new(), String::new());
+    }
+    if crate::engine::resolve::locus::is_non_escaping_network_url(path) {
+        return Placed::real(path.to_string(), path.to_string());
     }
     let follow_last = use_ != Some(anchor::Use::Rebind) && !ON_THE_LINK.get();
     let root = CURRENT.with(|c| c.borrow().root.clone()).filter(|r| r.starts_with('/') && !folder::is_unknown(r));

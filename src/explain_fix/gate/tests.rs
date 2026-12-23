@@ -672,3 +672,29 @@ fn a_link_in_the_reported_folder_leads_out_from_an_unknown_one() {
         assert_eq!(gate_kind(cmd, &explanation, &|_| false, &|_| false), GateKind::Opaque, "spent budget");
     });
 }
+
+#[test]
+fn urls_of_any_scheme_and_git_scp_remotes_do_not_trigger_boundary_gate() {
+    let _ctx = enter(PathCtx::new(Some("/Users/me/proj".into()), crate::pathctx::Root::Unknown, None));
+    for cmd in [
+        "curl -X POST https://example.com", "curl -X POST ftp://example.com:8443/a/b", "curl -X POST s3://bucket/key",
+        "zzgatetool https://example.com/a/b", "zzgatetool blob:https://example.com/uuid", "open -e mailto:x@example.com",
+        "git clone git@github.com:o/r",
+    ] {
+        let explanation = crate::explain_with_coverage_at_level(cmd, None);
+        assert_eq!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::NotYet, "{cmd}");
+    }
+    for cmd in [
+        "curl -o /etc/passwd https://example.com",
+        "curl file:///etc/shadow",
+        "zzgatetool PATH=~/.local/bin:/usr/bin",
+        "zzgatetool host:/etc/passwd",
+        "zzgatetool https://example.com/../../../etc/passwd",
+    ] {
+        let explanation = crate::explain_with_coverage_at_level(cmd, None);
+        assert!(
+            matches!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::Boundary | GateKind::Opaque),
+            "{cmd}"
+        );
+    }
+}

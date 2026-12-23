@@ -118,18 +118,32 @@ fn cli_gate_fails_closed_on_malformed_invocation() {
 /// the actual `main.rs` flag plumbing (canonical-name resolution + `upper_level_by_name`).
 #[test]
 fn upper_band_level_thresholds_gate_through_the_cli() {
-    // git push origin — a network-admin operation.
-    assert_eq!(exit_code(&["git push origin main", "--level", "developer"]), 1, "developer denies push");
-    assert_eq!(exit_code(&["git push origin main", "--level", "network-admin"]), 0, "network-admin allows push");
-    assert_eq!(exit_code(&["git push origin main", "--level", "yolo"]), 0, "yolo allows push");
+    let base = hooks::canonical_tempdir();
+    let home = base.path().join("home");
+    let work = home.join("projects/app");
+    std::fs::create_dir_all(&work).expect("mkdir work");
+    std::fs::write(work.join("README.md"), "# app\n").expect("write readme");
+    let run_lvl = |args: &[&str]| {
+        spawn_in(&home)
+            .current_dir(&work)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run safe-chains")
+            .code()
+            .unwrap_or(-1)
+    };
+    assert_eq!(run_lvl(&["git push origin main", "--level", "developer"]), 1, "developer denies push");
+    assert_eq!(run_lvl(&["git push origin main", "--level", "network-admin"]), 0, "network-admin allows push");
+    assert_eq!(run_lvl(&["git push origin main", "--level", "yolo"]), 0, "yolo allows push");
 
-    // even yolo refuses the catastrophe corner and an unmodeled command (allowlist-only).
     assert_eq!(exit_code(&["rm -rf /", "--level", "yolo"]), 1, "yolo denies rm -rf /");
     assert_eq!(exit_code(&["frobnicate --wombat", "--level", "yolo"]), 1, "yolo denies an unmodeled command");
 
-    // a plain read is fine at an upper level; the lower band is unchanged.
-    assert_eq!(exit_code(&["cat ./README.md", "--level", "network-admin"]), 0, "reads pass at network-admin");
-    assert_eq!(exit_code(&["git push origin main", "--level", "reader"]), 1, "reader still denies push");
+    assert_eq!(run_lvl(&["cat ./README.md", "--level", "network-admin"]), 0, "reads pass at network-admin");
+    assert_eq!(run_lvl(&["git push origin main", "--level", "reader"]), 1, "reader still denies push");
 }
 
 /// `--suggest` asks for a TRUST DECISION — "add this to ~/.config/safe-chains.toml" — so its output

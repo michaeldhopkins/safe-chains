@@ -34,9 +34,11 @@ fn config_file(home: &Path) -> String {
 
 #[test]
 fn add_list_and_remove_an_entry() {
-    let home = tempfile::tempdir().unwrap();
-    let cwd = tempfile::tempdir().unwrap();
-    let (home, cwd) = (home.path(), cwd.path());
+    let base = tempfile::tempdir().unwrap();
+    let home = base.path().canonicalize().unwrap();
+    let work = home.join("projects/work");
+    std::fs::create_dir_all(&work).unwrap();
+    let (home, cwd) = (home.as_path(), work.as_path());
 
     let before = safe_chains(home, cwd, &["zzcfgtool status --env prod"], None);
     assert!(!before.ok, "an unknown command must start refused");
