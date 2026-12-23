@@ -882,6 +882,9 @@ mod tests {
             folder in "\\PC*",
             root in "/[a-zA-Z0-9_-]{1,8}(/[a-zA-Z0-9_-]{1,8}){0,2}",
         ) {
+            // `/[/*` is matched against the disk, and a unit test may not list the real `/home`.
+            // tests/pattern_paths.rs covers pattern-named folders on a disk of its own.
+            proptest::prop_assume!(!(folder.starts_with('/') && folder.contains(['*', '?', '['])));
             let permission = json!({
                 "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": { "command": "ls" }, "cwd": folder,
             })
