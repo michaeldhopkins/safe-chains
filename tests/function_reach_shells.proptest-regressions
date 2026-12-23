@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 17cbd7b3d9ae3f65cabf2ff91f388b244c92c58542df4f016aad51e5a5134c29 # shrinks to line = "x=1; sccanary(){ :; }; sccanary; env sccanary"
