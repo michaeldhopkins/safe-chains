@@ -110,6 +110,9 @@ owed = [
   "src/cst/escape_tests.rs::a_line_continuation_inside_a_word_never_changes_the_verdict",
 ]
 "src/cst/zsh.rs" = ["a_pattern_split_or_distribute_flag_is_seen_among_any_others", "a_parenthesized_flag_passes_only_when_every_flag_reshapes"]
+"src/cst/heredoc_place.rs" = ["src/cst/heredoc_place_tests.rs::combined_shapes_never_hide_a_line_a_shell_runs"]
+"src/cst/dollar.rs" = ["src/cst/split_tests.rs::a_substitution_after_a_special_parameter_is_judged"]
+"src/cst/double_paren.rs" = ["src/cst/split_tests.rs::a_substitution_quoted_inside_double_parens_is_never_approved"]
 "src/cst/sub_close.rs" = [
   "src/cst/parse.rs::a_random_unclosed_nest_parses_in_linear_work",
   "src/cst/proptests.rs::roundtrip",
@@ -789,7 +792,9 @@ owed = [
 "src/cst/loops_tests.rs" = "the loop-variable and unknown-content suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/opaque_tests.rs" = "the unknown-word suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/printed_tests.rs" = "the printed-item suite (#[cfg(test)] mod in cst/printed.rs)"
-"src/cst/heredocs_tests.rs" = "the heredoc queue suite (#[cfg(test)] mod in cst/heredocs.rs)"
+"src/cst/heredoc_place_tests.rs" = "the heredoc-or-shift suite against real shells (#[cfg(test)] mod in cst/mod.rs)"
+"src/cst/split_tests.rs" = "the random-token split suite against real shells (#[cfg(test)] mod in cst/mod.rs)"
+"src/cst/heredocs_tests.rs" ="the heredoc queue suite (#[cfg(test)] mod in cst/heredocs.rs)"
 "src/cst/escape_tests.rs" = "the escape and line-continuation suite (#[cfg(test)] mod in cst/escape.rs)"
 "src/handlers/vcs/jj_tests.rs" = "the jj suite (#[cfg(test)] mod in handlers/vcs/mod.rs)"
 "src/pathgate/handlers/jq_tests.rs" = "the jq-family program suite (#[cfg(test)] mod in pathgate/handlers/jq.rs)"

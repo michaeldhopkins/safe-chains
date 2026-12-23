@@ -4,7 +4,7 @@ use super::budget::{self, DepthGuard};
 use super::escape::{self, dq_escape, escaped, fd_target, join_continuation, only_continuations, skip_continuation};
 use super::sub_close::find_sub_close;
 use super::{Branch, CaseArm, Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Stmt, Word, WordPart, WriteMode};
-use super::{dollar, heredoc_place, heredocs};
+use super::{dollar, double_paren, heredoc_place, heredocs};
 use function::function_def;
 use winnow::ModalResult;
 use winnow::combinator::{alt, delimited, not, opt, preceded, repeat, separated, terminated};
@@ -276,7 +276,9 @@ fn trailing_redirs(input: &mut &str) -> ModalResult<Vec<Redir>> {
 }
 
 fn subshell(input: &mut &str) -> ModalResult<Cmd> {
+    let from = *input;
     let body = delimited(('(', ws), script, (ws, ')')).parse_next(input)?;
+    double_paren::command(&from[..from.len() - input.len()]);
     let redirs = trailing_redirs(input)?;
     Ok(Cmd::Subshell { body, redirs })
 }
@@ -331,6 +333,7 @@ fn simple_cmd(input: &mut &str) -> ModalResult<SimpleCmd> {
     if env.is_empty() && words.is_empty() && redirs.is_empty() {
         return backtrack();
     }
+    dollar::require_closed(env.iter().map(|(_, v)| v).chain(words.first()).chain(redirs.iter().filter_map(dollar::target)));
     Ok(SimpleCmd { env, words, redirs })
 }
 
@@ -388,19 +391,14 @@ fn heredoc(input: &mut &str) -> ModalResult<Redir> {
     let delimiter = heredoc_delimiter.parse_next(input);
     scan(if delimiter.is_ok() { before - input.len() } else { before })?;
     let (delimiter, expands) = delimiter?;
-    if delimiter.contains('\n') {
-        escape::refuse();
-    }
+    heredocs::require_whole_delimiter(&delimiter, input);
     // With a BARE delimiter the shell expands the body, so `cat <<EOF` with `$(rm -rf /)` in it
     // runs that command. The body is looked up now (it is already present in `input`, after this
     // line) rather than at drain time, so the expansions land on the redirect that owns them.
     let start = heredocs::expected_body_start(input);
     let body = if expands { heredoc_body_word(input, start, &delimiter, strip_tabs)? } else { Word(Vec::new()) };
-    // Bash semantics: the heredoc body lives on lines AFTER the
-    // command line is finished, not immediately after `<<DELIM`. The
-    // command line can continue with more redirects, a pipe, etc.
-    // Push the delimiter onto a thread-local queue; the body is
-    // drained at the next newline by heredocs::drain.
+    // The body follows the command line, which may go on with redirects or a pipe: the delimiter
+    // is queued, and `heredocs::drain` consumes the body at the next newline.
     let start = start.map_or(0, |s| s.as_ptr() as usize);
     heredocs::push(heredocs::Pending { delimiter: delimiter.clone(), strip_tabs, joins: expands, start });
     Ok(Redir::HereDoc { delimiter, strip_tabs, body })
@@ -451,10 +449,11 @@ fn heredoc_part(input: &mut &str) -> ModalResult<WordPart> {
 /// the body live. Reported as a flag because that single bit decides whether the body is data or
 /// code, and treating a quoted body as code would over-deny every ordinary commit message.
 fn heredoc_delimiter(input: &mut &str) -> ModalResult<(String, bool)> {
+    // The joining reader goes first (`'E'OF` is `EOF`); the next two take the empty delimiters.
     alt((
+        escaped_delimiter,
         delimited('\'', take_while(0.., |c| c != '\''), '\'').map(|s: &str| (s.to_string(), false)),
         delimited('"', take_while(0.., |c| c != '"'), '"').map(|s: &str| (s.to_string(), false)),
-        escaped_delimiter,
         take_while(1.., |c: char| c.is_ascii_alphanumeric() || c == '_').map(|s: &str| (s.to_string(), true)),
     ))
     .parse_next(input)
@@ -626,7 +625,10 @@ fn cmd_sub(input: &mut &str) -> ModalResult<WordPart> {
     if !input.starts_with("$(") {
         return backtrack();
     }
-    heredocs::own(|| sub_body(input, 2)).map(WordPart::CmdSub)
+    let from = *input;
+    let body = heredocs::own(|| sub_body(input, 2))?;
+    double_paren::command(&from[1..from.len() - input.len()]);
+    Ok(WordPart::CmdSub(body))
 }
 
 fn proc_sub(input: &mut &str) -> ModalResult<WordPart> {
@@ -679,23 +681,19 @@ fn arith_sub(input: &mut &str) -> ModalResult<WordPart> {
             b'(' => depth += 1,
             b')' => {
                 if depth == 1 && i + 1 < bytes.len() && bytes[i + 1] == b')' {
-                    // The body is PARSED, not kept as text. It used to backtrack whenever it held
-                    // a substitution, which handed `$((` to `cmd_sub` and re-read it as `$(` plus a
-                    // subshell — `--explain` rendered `$( (1 + …))`, a command nobody wrote, and
-                    // refused it because `(1` is not a command. That cost a false deny on the
-                    // everyday `$(( now - $(date +%s) ))`.
+                    // The body is PARSED, not kept as text: opaque text would hide an inner
+                    // command (a fail-OPEN), and handing it to `cmd_sub` instead re-read
+                    // `$(( now - $(date +%s) ))` as a subshell running `now`, a false deny.
                     //
-                    // The old backtrack was the conservative choice: treating the body as opaque
-                    // text would hide the inner command, a fail-OPEN. Parsing keeps it visible and
-                    // stops the misparse. `arith_body_part` deliberately excludes `arith_sub`, so
-                    // arithmetic is not a recursion source — nested `$(( ))` is literal text here,
-                    // which costs nothing since arithmetic is inert either way.
+                    // Nested `$(( ))` recurses through `arith_body_part`, bounded by the depth
+                    // guard above.
                     scan(i)?;
                     let mut body = &input[body_start..i];
                     let parts: Vec<WordPart> = repeat(0.., arith_body_part).parse_next(&mut body)?;
                     if !body.is_empty() {
                         return backtrack();
                     }
+                    double_paren::expansion(&input[body_start..i]);
                     *input = &input[i + 2..];
                     return Ok(WordPart::Arith(Word(parts)));
                 }
@@ -739,7 +737,7 @@ fn lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart>
 fn dollar_lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart> {
     move |input: &mut &str| {
         not(escape::opens_function_substitution).parse_next(input)?;
-        // Only quoted text takes a single quote as an ordinary character.
+        // Quoted text takes a single quote as an ordinary character.
         let token = dollar::token(input, pred('\''))?;
         let rest: &str = consumed(input, |i| take_while(0.., pred).parse_next(i))?;
         Ok(WordPart::Lit(format!("{token}{rest}")))

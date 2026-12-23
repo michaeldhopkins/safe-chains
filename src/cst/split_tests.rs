@@ -13,9 +13,30 @@ const CANARY: &str = "zz";
 
 /// No `>` and no `/`: nothing built from these writes a file or names one outside the test folder.
 const TOKENS: &[&str] = &[
-    "$", "$", "$$", "$#", "(", "(", "((", ")", ")", "))", "[", "]", "{", "}", "'", "'", "\"", "\"", "\\", "`", "<<", "<<-", "<<<", "#",
-    ";", ";", "\n", "\n", "\n", " ", " ", " ", " ", "a", "x", "x", "1", "=", ":", "-", "?", "!", "|", "&", "echo ", "cat ", "case ",
-    " in ", "esac", CANARY, CANARY, CANARY, CANARY,
+    "$", "$", "$$", "$$", "$#", "(", ")", "[", "]", "{", "}", "'", "\"", "\\", "`", "<<", "<<x", "<<x", "<<-x", "<< x", "<<'x'", "<<<",
+    "#", ";", "\n", "\n", " ", " ", " ", "a", "x", "1", "=", ":", "-", "?", "!", "|", "&", "echo ", "cat ", "case ", " in ", "esac",
+];
+
+/// The openers and closers that nest, so that a construct is often whole around random contents.
+const PAIRS: &[(&str, &str)] = &[
+    ("((", "))"),
+    ("$((", "))"),
+    ("(", ")"),
+    ("$(", ")"),
+    ("$$(", ")"),
+    ("$[", "]"),
+    ("[", "]"),
+    ("a[", "]=1"),
+    ("${a", "}"),
+    ("${a[", "]}"),
+    ("$${a:-", "}"),
+    ("{ ", "; }"),
+    ("'", "'"),
+    ("$'", "'"),
+    ("$$'", "'"),
+    ("\"", "\""),
+    ("`", "`"),
+    ("<<x\n", "\nx\n"),
 ];
 
 struct Draw(u64);
@@ -29,19 +50,29 @@ impl Draw {
     }
 }
 
-/// A random text whose canaries are numbered apart, and how many it holds.
-fn text(draw: &mut Draw) -> (String, usize) {
-    let mut out = String::from(["", "echo ", "echo \"", "cat <<x\n", "a=", "(( ", "echo ${a"][draw.below(7)]);
-    let mut canaries = 0;
-    for _ in 0..2 + draw.below(14) {
-        let token = TOKENS[draw.below(TOKENS.len())];
-        if token == CANARY && canaries < 9 {
-            canaries += 1;
-            out.push_str(&format!("{CANARY}{canaries}"));
-        } else if token != CANARY {
-            out.push_str(token);
+fn run(draw: &mut Draw, depth: usize, canaries: &mut usize, out: &mut String) {
+    for _ in 0..1 + draw.below(4) {
+        match draw.below(10) {
+            0..=2 if depth < 4 => {
+                let (open, close) = PAIRS[draw.below(PAIRS.len())];
+                out.push_str(open);
+                run(draw, depth + 1, canaries, out);
+                out.push_str(close);
+            }
+            3..=4 if *canaries < 8 => {
+                *canaries += 1;
+                out.push_str(&format!("{CANARY}{canaries}"));
+            }
+            _ => out.push_str(TOKENS[draw.below(TOKENS.len())]),
         }
     }
+}
+
+/// A random text whose canaries are numbered apart, and how many it holds.
+fn text(draw: &mut Draw) -> (String, usize) {
+    let mut out = String::from(["", "", "echo ", "echo \"", "cat <<x\n", "a="][draw.below(6)]);
+    let mut canaries = 0;
+    run(draw, 0, &mut canaries, &mut out);
     canaries += 1;
     out.push_str(&format!("\n{CANARY}0\nx\n"));
     (out, canaries)
@@ -134,7 +165,7 @@ impl Names {
 
 /// A name the shell builds or looks up when it runs, which safe-chains cannot know is safe.
 fn is_no_fixed_program(name: &str) -> bool {
-    name.starts_with(['=', '-']) || name.contains(['$', '?', '['])
+    name.starts_with(['=', '-', '{']) || name.contains(['$', '?', '['])
 }
 
 /// The programs each shell runs in `dir` that are no command of the parsed text.
@@ -164,9 +195,8 @@ fn unseen(dir: &Path, text: &str, canaries: usize) -> Vec<String> {
             .env("PATH", dir)
             .env("LC_ALL", "C")
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
+            // Piped, so this waits for background jobs too: a late one would mark the next case.
+            .output()
             .unwrap_or_else(|err| panic!("{shell}: {err}"));
         found.extend(
             missing
@@ -228,11 +258,68 @@ fn a_special_parameter_takes_the_character_after_its_dollar() {
 }
 
 #[test]
+fn a_delimiter_is_the_whole_word_the_shell_reads() {
+    for text in [
+        "cat <<'x'y\nxy\nunknown-program-zz\nx",
+        "a=<<'x'echo unknown-program-zz\nx",
+        "cat <<x-y\nx-y\nunknown-program-zz\nx",
+        "cat <<\"a\\\\b\"\na\\b\nunknown-program-zz\na\\\\b",
+    ] {
+        assert!(!crate::is_safe_command(text), "{text:?}");
+    }
+    for text in ["cat <<'x'y\nhi\nxy", "cat <<'END-OF'\nhi\nEND-OF", "cat <<E\"O\"F\nhi\nEOF", "cat <<''\n\n"] {
+        assert!(crate::is_safe_command(text), "{text:?}");
+    }
+}
+
+#[test]
+fn arithmetic_that_a_shell_reads_otherwise_is_not_approved() {
+    for text in [
+        "echo $((unknown-program-zz ]))", "echo \"$((unknown-program-zz ']'))\"", "echo $((unknown-program-zz [))",
+        "echo $((x=')' y='$(unknown-program-zz)'))", "((x='$(unknown-program-zz)'))", "((x=\")\" , y='$(unknown-program-zz)'))",
+        "x='a[$(unknown-program-zz)]'; ((y=x))", "x='a[$(unknown-program-zz)]'; ((y=x+1))", "((y=$x))",
+    ] {
+        assert!(!crate::is_safe_command(text), "{text:?}");
+    }
+    for text in ["((x=1))", "((echo hello))", "((echo \"$HOME\") )", "((echo hi); echo bye)", "echo $((1 + 2))", "echo $(( (1) * 2 ))"] {
+        assert!(crate::is_safe_command(text), "{text:?}");
+    }
+}
+
+#[test]
+fn an_expansion_the_grammar_would_cut_apart_is_not_approved() {
+    for text in [
+        "a=${x:- ls } unknown-program-zz", "a=${a[ ls ]} unknown-program-zz", "a=$[ ls + 0 ] unknown-program-zz",
+        "echo ${x:- #}; unknown-program-zz", "echo ${x// #/}; unknown-program-zz", "echo ${a[ '$(unknown-program-zz)' ]}",
+        "echo $[ '$(unknown-program-zz)' ]",
+    ] {
+        assert!(!crate::is_safe_command(text), "{text:?}");
+    }
+    for text in ["echo ${x:-a b}", "echo ${PATH//:/ }", "echo ${x// /_}", "echo ${#x} ${x#*/}", "a=${x:-\"b c\"} ls", "a=${x:-b} ls"] {
+        assert!(crate::is_safe_command(text), "{text:?}");
+    }
+}
+
+#[test]
 fn plain_special_parameters_stay_approved() {
     for text in [
         "echo $$", "echo \"pid $$\"", "ls /tmp/x.$$", "echo $$ $# $? $! $- $@ $* $0 $1 $9 $_", "echo \"$$: $?\"", "echo $#; echo $?",
         "echo \"'$$'\"", "echo \"$$(x)\"",
     ] {
         assert!(crate::is_safe_command(text), "{text:?}");
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_substitution_after_a_special_parameter_is_judged(special in "[$#?!@*0-9-]", before in "[a-z ]{0,6}") {
+        let text = format!("echo \"{before}${special}$(unknown-program-zz)\"");
+        proptest::prop_assert!(!crate::is_safe_command(&text), "{:?}", text);
+    }
+
+    #[test]
+    fn a_substitution_quoted_inside_double_parens_is_never_approved(name in "[a-z]{1,6}", op in "(=|\\+=| = |-)") {
+        let text = format!("(({name}{op}'$(unknown-program-zz)'))");
+        proptest::prop_assert!(!crate::is_safe_command(&text), "{:?}", text);
     }
 }

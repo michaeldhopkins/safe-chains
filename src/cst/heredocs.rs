@@ -82,6 +82,16 @@ pub(super) fn drain(input: &mut &str) {
     }
 }
 
+/// Refuse a delimiter the shells would end elsewhere. `rest` follows the word just read: anything
+/// but a blank or an operator there is still part of the shell's delimiter. A backslash left in one
+/// may be one the shell removes (`"a\\b"`), and a newline is never a delimiter line.
+pub(super) fn require_whole_delimiter(delimiter: &str, rest: &str) {
+    let ends = rest.chars().next().is_none_or(|c| " \t\n;|&)<>".contains(c));
+    if !ends || delimiter.contains(['\\', '\n']) {
+        escape::refuse();
+    }
+}
+
 /// Split at the delimiter line: `(body, rest-after-the-delimiter-line)`, or `None` when the
 /// delimiter never appears. `strip_tabs` (`<<-`) strips leading TABS only, matching the shell —
 /// spaces do not terminate a `<<-` body.

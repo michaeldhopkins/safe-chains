@@ -12,6 +12,7 @@ mod classify_budget_tests;
 mod cwd_flow;
 mod display;
 mod dollar;
+mod double_paren;
 mod echoed;
 pub(crate) mod escape;
 pub(crate) mod eval;

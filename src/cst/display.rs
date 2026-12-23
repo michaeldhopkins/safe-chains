@@ -93,7 +93,10 @@ impl fmt::Display for Cmd {
         match self {
             Cmd::Simple(s) => write!(f, "{s}"),
             Cmd::Subshell { body, redirs } => {
-                write!(f, "({body})")?;
+                // `((` opens arithmetic to a shell, so a subshell beginning with one is set apart.
+                let body = body.to_string();
+                let apart = if body.starts_with('(') { " " } else { "" };
+                write!(f, "({apart}{body})")?;
                 for r in redirs {
                     write!(f, " {r}")?;
                 }
