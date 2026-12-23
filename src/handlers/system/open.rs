@@ -39,7 +39,14 @@ fn launches_an_operand(tokens: &[Token]) -> bool {
         }
     }
     operands.iter().any(|operand| has_a_scheme(operand) && !is_web_address(operand))
-        || (!as_document && operands.iter().any(|operand| !is_web_address(operand)))
+        || (!as_document && operands.iter().any(|operand| !is_web_address(operand) || may_be_a_file_here(operand)))
+}
+
+fn may_be_a_file_here(address: &str) -> bool {
+    let Some((first, _)) = address.split_once('/') else {
+        return false;
+    };
+    crate::pathctx::folder_on_disk().is_some_and(|folder| std::fs::symlink_metadata(std::path::Path::new(&folder).join(first)).is_ok())
 }
 
 fn has_a_scheme(word: &str) -> bool {
@@ -125,6 +132,12 @@ mod tests {
     use super::{Token, Verdict, check_open};
     use proptest::prelude::*;
 
+    fn check_in(folder: &str, words: &[String]) -> Verdict {
+        let context = crate::pathctx::PathCtx::new(Some(folder.to_string()), crate::pathctx::Root::Known(folder.to_string()), None);
+        let _context = crate::pathctx::enter(context);
+        check_open(&toks(words))
+    }
+
     fn toks(words: &[String]) -> Vec<Token> {
         words.iter().map(|w| Token::from_test(w)).collect()
     }
@@ -182,6 +195,30 @@ mod tests {
             words.extend(document.map(str::to_string));
             words.push(format!("{scheme}:{slashes}{rest}"));
             prop_assert_eq!(check_open(&toks(&words)), Verdict::Denied);
+        }
+
+        #[test]
+        fn a_web_address_that_is_also_a_file_on_disk_is_not_opened_without_the_url_flag(
+            scheme in prop_oneof![Just("http"), Just("https")],
+            host in "[a-z]{1,8}",
+            leaf in "[a-z]{1,8}",
+            flag in prop_oneof![Just(None), Just(Some("-n")), Just(Some("-g")), Just(Some("-W"))],
+        ) {
+            let folder = tempfile::tempdir().expect("scratch folder");
+            let here = folder.path().to_str().expect("utf-8 scratch path");
+            let address = format!("{scheme}://{host}/{leaf}.command");
+            let mut words = vec!["open".to_string()];
+            words.extend(flag.map(str::to_string));
+            words.push(address.clone());
+            prop_assert!(check_in(here, &words).is_allowed(), "{}", address);
+
+            let below = folder.path().join(format!("{scheme}:")).join(&host);
+            std::fs::create_dir_all(&below).expect("planted folders");
+            std::fs::write(below.join(format!("{leaf}.command")), "true\n").expect("planted file");
+            prop_assert_eq!(check_in(here, &words), Verdict::Denied, "{}", address);
+
+            let forced = vec!["open".to_string(), "-u".to_string(), address.clone()];
+            prop_assert!(check_in(here, &forced).is_allowed(), "{}", address);
         }
     }
 }
