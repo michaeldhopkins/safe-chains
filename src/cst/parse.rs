@@ -739,9 +739,35 @@ fn lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart>
 fn dollar_lit(pred: fn(char) -> bool) -> impl FnMut(&mut &str) -> ModalResult<WordPart> {
     move |input: &mut &str| {
         (not(escape::opens_function_substitution), '$', not('(')).void().parse_next(input)?;
+        if zsh_reads_the_value_again(input) {
+            escape::refuse();
+        }
         let rest: &str = consumed(input, |i| take_while(0.., pred).parse_next(i))?;
         Ok(WordPart::Lit(format!("${rest}")))
     }
+}
+
+/// Whether the expansion written after a `$` is one only zsh has and may run or re-split what the
+/// variable holds: `~` reads the value as a pattern, whose glob qualifiers run code; `=` splits it;
+/// `^` distributes over it; a parenthesized flag can expand it again (`(e)`, `(P)`, `(%)`); and
+/// `::=` assigns, which can switch on an option that does the same to every later `$x`. bash
+/// reads these as text or refuses them, so the zsh reading stands.
+fn zsh_reads_the_value_again(after_dollar: &str) -> bool {
+    let braced = after_dollar.strip_prefix('{');
+    let body = braced.unwrap_or(after_dollar);
+    if braced.is_some() && (body.starts_with('(') || assigns_always(body)) {
+        return true;
+    }
+    let target = body.trim_start_matches(['#', '+', '^', '=', '~']);
+    body[..body.len() - target.len()].contains(['^', '=', '~'])
+        && (braced.is_some() || target.starts_with(|c: char| c.is_ascii_alphanumeric() || "_{*@$".contains(c)))
+}
+
+/// Whether a `${…}` body is `name::=value` or `name[key]::=value`.
+fn assigns_always(body: &str) -> bool {
+    let after_name = body.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_');
+    let after_key = after_name.strip_prefix('[').and_then(|key| key.split_once(']')).map_or(after_name, |(_, rest)| rest);
+    after_key.starts_with("::=")
 }
 
 // === Double-quoted parts ===

@@ -340,3 +340,60 @@ fn the_function_keyword_takes_one_name_and_a_compound_body() {
     ];
     assert_eq!(refused_of(&fine), Vec::<&str>::new());
 }
+
+const ZSH_ONLY_EXPANSIONS: &[&str] = &[
+    "$~x", "${~x}", "$~~x", "${~~x}", "$=x", "${=x}", "$==x", "$^x", "${^x}", "$^^x", "$=~x", "${=~x}", "${#=x}", "${+~x}", "$~1",
+    "$~*", "$~@", "$~{x}", "${~${x}}", "${x:-$~y}", "${(e)x}", "${(P)x}", "${(%)x}", "${(Q)x}", "${(@e)x}", "${x::=on}",
+    "${options[globsubst]::=on}", "$\\\n~x", "${\\\n~x}",
+];
+
+const EXPANSION_PLACES: &[&str] = &[
+    "echo {}",
+    "echo \"{}\"",
+    "echo a{}b",
+    "cat ./src/{}",
+    "echo hi > ./out/{}",
+    "cat < ./src/{}",
+    "for f in {}; do echo hi; done",
+    "y={}",
+    "y=\"{}\" echo hi",
+    "cat <<< {}",
+    "cat <<< \"{}\"",
+    "cat <<EOF\n{}\nEOF",
+    "echo $(echo {})",
+    "echo `echo {}`",
+    "echo $(( {} ))",
+    "[[ -n {} ]]",
+    "case {} in a) echo hi;; esac",
+    "bash -c 'echo {}'",
+    "helper_a() { echo {}; }",
+];
+
+#[test]
+fn zsh_only_expansions_are_refused_wherever_they_stand() {
+    let mut approved = Vec::new();
+    for place in EXPANSION_PLACES {
+        for expansion in ZSH_ONLY_EXPANSIONS {
+            let cmd = format!("x=a; {}", place.replace("{}", expansion));
+            if allowed(&cmd) {
+                approved.push(cmd);
+            }
+        }
+    }
+    assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
+    let fine = [
+        "ls ~/.cargo/registry",
+        "x=a; echo $x~",
+        "x=a; echo ${x#~}",
+        "x=a; echo \"${x%~}\"",
+        "x=a; echo ${x:-~}",
+        "echo \"cost$\" \"^foo$\" \"$\" \"$~\" \"a$=\" \"(x)$^|y\"",
+        "echo \"$#\" ${#} \"$?\" \"$=-\"",
+        "grep \"foo$\" ./src/lib.rs",
+        "sed -n 's/$~x/$=y/p' ./src/lib.rs",
+        "awk '$1 ~ /x/ {print $~y}' ./src/lib.rs",
+        "echo '${(e)x}' '$~x'",
+        "echo \\$~x",
+    ];
+    assert_eq!(refused_of(&fine), Vec::<&str>::new());
+}
