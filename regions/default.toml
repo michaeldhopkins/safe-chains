@@ -162,6 +162,12 @@ role = "worktree-trusted"
 note = "JSONC form of OpenCode project config (`opencode.json`); same plugin-disabling and code-execution surface. Nests at any depth."
 researched = "2026-12-22"
 
+[[region]]
+path = ".safe-chains.toml"
+role = "worktree-trusted"
+note = "Project-local safe-chains rule file; defines project command rules once trusted in user config. Nests at any depth."
+researched = "2026-12-22"
+
 # ── Scratch + standard streams: read/write ─────────────────────────────────────────────────
 [[region]]
 path = "/tmp/"

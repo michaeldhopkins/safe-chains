@@ -1,0 +1,126 @@
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+struct Fixture {
+    _tmp: tempfile::TempDir,
+    home: PathBuf,
+    project: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let tmp = tempfile::Builder::new().prefix("oc-edit").tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("tempdir");
+        let home = tmp.path().canonicalize().expect("canonicalize").join("home");
+        let project = home.join("projects/app");
+        std::fs::create_dir_all(&project).expect("mkdir project");
+        std::fs::create_dir_all(home.join(".config/opencode")).expect("mkdir config");
+        Self { _tmp: tmp, home, project }
+    }
+
+    fn effect(&self, process_dir: &Path, envs: &[(&str, &Path)], target: &str) -> String {
+        let envelope = serde_json::json!({ "cwd": self.project, "root": self.project, "paths": [target] }).to_string();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        command
+            .args(["hook", "opencode", "--check-edit"])
+            .current_dir(process_dir)
+            .env_clear()
+            .env("HOME", &self.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (name, value) in envs {
+            command.env(name, value);
+        }
+        let mut child = command.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        let decision: serde_json::Value = serde_json::from_slice(&output.stdout).expect("decision json");
+        decision["effect"].as_str().expect("effect").to_string()
+    }
+
+    fn check(&self, envs: &[(&str, &Path)], target: &str) -> String {
+        self.effect(&self.project, envs, target)
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_folding_character_in_any_folder_of_a_protected_path_asks() {
+    let fixture = Fixture::new();
+    let config_dir = fixture.project.join("my-settings/opencode-dir");
+    let envs = [("OPENCODE_CONFIG_DIR", config_dir.as_path())];
+    assert_eq!(fixture.check(&envs, "my-settings/opencode-dir/plugins/x.js"), "ask");
+    assert_eq!(fixture.check(&envs, "my-\u{17f}ettings/opencode-dir/plugins/x.js"), "ask");
+    assert_eq!(fixture.check(&envs, "MY-SETTINGS/opencode-d\u{131}r/plugins/x.js"), "ask");
+    assert_eq!(fixture.check(&envs, "my-settings/notes.txt"), "allow");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_decomposed_spelling_of_a_protected_folder_asks() {
+    let fixture = Fixture::new();
+    let config_dir = fixture.project.join("r\u{e9}glages");
+    let envs = [("OPENCODE_CONFIG_DIR", config_dir.as_path())];
+    assert_eq!(fixture.check(&envs, "re\u{301}glages/plugins/x.js"), "ask");
+    assert_eq!(fixture.check(&envs, "R\u{c9}GLAGES/plugins/x.js"), "ask");
+}
+
+#[test]
+fn an_edit_in_a_sibling_project_follows_the_shell_and_is_allowed() {
+    let fixture = Fixture::new();
+    std::fs::create_dir_all(fixture.home.join("projects/sibling")).expect("mkdir sibling");
+    assert_eq!(fixture.check(&[], "../sibling/notes.txt"), "allow");
+    assert_eq!(fixture.check(&[], "../sibling/.git/hooks/pre-commit"), "ask");
+    assert_eq!(fixture.check(&[], "../sibling/.safe-chains.toml"), "ask");
+    assert_eq!(fixture.check(&[], "~/notes.txt"), "ask");
+    assert_eq!(fixture.check(&[], "app/routes/$id.tsx"), "allow");
+    assert_eq!(fixture.check(&[], "app/[slug]/page.tsx"), "allow");
+}
+
+#[test]
+fn a_program_named_safe_chains_planted_on_the_path_asks() {
+    let fixture = Fixture::new();
+    let tools = fixture.project.join("tools");
+    let path = PathBuf::from(format!("{}:/usr/bin:/bin", tools.display()));
+    assert_eq!(fixture.check(&[("PATH", path.as_path())], "tools/safe-chains"), "ask");
+    assert_eq!(fixture.check(&[("PATH", path.as_path())], "tools/other"), "allow");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_file_behind_a_linked_project_rules_file_asks() {
+    let fixture = Fixture::new();
+    let shared = fixture.project.join("shared");
+    std::fs::create_dir_all(&shared).expect("mkdir shared");
+    std::fs::write(shared.join("rules.toml"), "").expect("write rules");
+    std::os::unix::fs::symlink(shared.join("rules.toml"), fixture.project.join(".safe-chains.toml")).expect("link");
+    assert_eq!(fixture.check(&[], "shared/rules.toml"), "ask");
+    assert_eq!(fixture.check(&[], "shared/other.toml"), "allow");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_file_behind_a_linked_opencode_config_asks() {
+    let fixture = Fixture::new();
+    let dotfiles = fixture.project.join("dotfiles");
+    std::fs::create_dir_all(&dotfiles).expect("mkdir dotfiles");
+    std::fs::write(dotfiles.join("oc.json"), "{}").expect("write config");
+    std::os::unix::fs::symlink(dotfiles.join("oc.json"), fixture.home.join(".config/opencode/opencode.json")).expect("link");
+    assert_eq!(fixture.check(&[], "dotfiles/oc.json"), "ask");
+}
+
+#[test]
+fn a_relative_opencode_config_is_protected_where_the_service_and_the_session_would_read_it() {
+    let fixture = Fixture::new();
+    let service = fixture.project.join("service");
+    std::fs::create_dir_all(&service).expect("mkdir service");
+    let envs = [("OPENCODE_CONFIG", Path::new("custom.json"))];
+    assert_eq!(fixture.effect(&service, &envs, "service/custom.json"), "ask");
+    assert_eq!(fixture.effect(&service, &envs, "custom.json"), "ask");
+    assert_eq!(fixture.effect(&service, &envs, "service/other.json"), "allow");
+}

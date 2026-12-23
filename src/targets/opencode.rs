@@ -6,8 +6,14 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+#[path = "opencode_config.rs"]
+mod config;
+#[path = "opencode_edit.rs"]
+mod edit;
+
 use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
 use crate::verdict::Verdict;
+use config::{ConfigDirDecision, find_disabling_config, resolve_config_dir, resolve_explicit_config_file};
 
 pub struct OpenCodeTarget;
 
@@ -30,13 +36,20 @@ impl Target for OpenCodeTarget {
     }
 
     fn detect_paths(&self, home: &Path) -> Vec<PathBuf> {
+        let cfg_dir = std::env::var_os("OPENCODE_CONFIG_DIR");
         let xdg = std::env::var_os("XDG_CONFIG_HOME");
-        vec![config_dir(home, xdg.as_deref())]
+        match resolve_config_dir(home, cfg_dir.as_deref(), xdg.as_deref()) {
+            ConfigDirDecision::Dir(dir) => vec![dir],
+            ConfigDirDecision::Skipped(_) => Vec::new(),
+        }
     }
 
     fn install(&self, home: &Path) -> Result<InstallOutcome, String> {
+        let cfg_dir = std::env::var_os("OPENCODE_CONFIG_DIR");
         let xdg = std::env::var_os("XDG_CONFIG_HOME");
-        self.install_with_xdg(home, xdg.as_deref())
+        let cfg_file = std::env::var_os("OPENCODE_CONFIG");
+        let cwd = std::env::current_dir().ok();
+        self.install_with(home, cfg_dir.as_deref(), xdg.as_deref(), cfg_file.as_deref(), cwd.as_deref())
     }
 
     fn hook_format(&self) -> Option<&dyn HookFormat> {
@@ -50,6 +63,16 @@ impl Target for OpenCodeTarget {
     fn hook_format_for_mode(&self, _stdin: &str, deny_unapproved: bool) -> Option<&dyn HookFormat> {
         Some(if deny_unapproved { &OPENCODE_DENY } else { &OPENCODE_ASK })
     }
+
+    fn check_edit_paths(
+        &self,
+        stdin: &str,
+        explicit_root: Option<&str>,
+        deny_unapproved: bool,
+    ) -> Result<Option<HookResponse>, ParseError> {
+        let format: &dyn HookFormat = if deny_unapproved { &OPENCODE_DENY } else { &OPENCODE_ASK };
+        edit::check_edit_paths(format, stdin, explicit_root, deny_unapproved)
+    }
 }
 
 const PLUGIN_SOURCE: &str = include_str!("../../opencode-plugin.js");
@@ -60,14 +83,8 @@ const LEGACY_PLUGIN_SHA256: &[&str] = &[
     "c65b2f6b34d060de99c295d89c34808ba5308342dbe8cb2426a415bc617691d2",
     "7fa6f39055fb30a81376a42ac7f8da6fb223b491cf80503608b2045f77539411",
     "6543e524245f179a2d7105ee14bd0575bf1fa5cdf50221e20fdac98c46e3f181",
+    "dda4019c540aa3ed5dcbc26af14ae87c91b05f0d74aca386b9ec7dc1276e5ed1",
 ];
-
-fn config_dir(home: &Path, xdg_config_home: Option<&OsStr>) -> PathBuf {
-    match xdg_config_home {
-        Some(xdg) if !xdg.is_empty() && Path::new(xdg).is_absolute() => PathBuf::from(xdg).join("opencode"),
-        _ => home.join(".config").join("opencode"),
-    }
-}
 
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
@@ -84,9 +101,24 @@ fn is_known_previous_plugin(bytes: &[u8]) -> bool {
 }
 
 impl OpenCodeTarget {
+    #[cfg(test)]
     fn install_with_xdg(&self, home: &Path, xdg_config_home: Option<&OsStr>) -> Result<InstallOutcome, String> {
+        self.install_with(home, None, xdg_config_home, None, None)
+    }
+
+    fn install_with(
+        &self,
+        home: &Path,
+        opencode_config_dir: Option<&OsStr>,
+        xdg_config_home: Option<&OsStr>,
+        opencode_config: Option<&OsStr>,
+        cwd: Option<&Path>,
+    ) -> Result<InstallOutcome, String> {
         let default_dir = home.join(".config").join("opencode");
-        let dir = config_dir(home, xdg_config_home);
+        let dir = match resolve_config_dir(home, opencode_config_dir, xdg_config_home) {
+            ConfigDirDecision::Dir(dir) => dir,
+            ConfigDirDecision::Skipped(reason) => return Ok(InstallOutcome::Skipped { reason }),
+        };
         if !dir.exists() {
             let reason = if dir == default_dir {
                 format!("~/.config/opencode not found at {} (OpenCode not installed)", dir.display())
@@ -94,6 +126,11 @@ impl OpenCodeTarget {
                 format!("{} not found (OpenCode not installed)", dir.display())
             };
             return Ok(InstallOutcome::Skipped { reason });
+        }
+
+        let explicit_file = resolve_explicit_config_file(opencode_config, cwd);
+        if let Some(cfg_path) = find_disabling_config(&dir, explicit_file.as_deref()) {
+            return Ok(InstallOutcome::Skipped { reason: format!("{} disables safe-chains in plugins", cfg_path.display()) });
         }
 
         let plugins_dir = dir.join("plugins");
@@ -278,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn install_honors_xdg_config_home_and_ignores_empty_or_relative() {
+    fn install_honors_xdg_config_home_empty_fallback_and_skips_relative() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = dir.path().join("custom-xdg");
         std::fs::create_dir_all(xdg.join("opencode")).unwrap();
@@ -289,12 +326,19 @@ mod tests {
         assert_eq!(path, xdg.join("opencode/plugins/safe-chains.js"));
 
         std::fs::create_dir_all(dir.path().join(".config/opencode")).unwrap();
-        let rel = std::ffi::OsString::from("relative-xdg");
-        let fallback = target().install_with_xdg(dir.path(), Some(rel.as_os_str())).unwrap();
+        let empty = std::ffi::OsString::from("");
+        let fallback = target().install_with_xdg(dir.path(), Some(empty.as_os_str())).unwrap();
         let InstallOutcome::Installed { path: default_path } = fallback else {
-            panic!("expected fallback Installed when XDG_CONFIG_HOME is relative");
+            panic!("expected fallback Installed when XDG_CONFIG_HOME is empty");
         };
         assert_eq!(default_path, dir.path().join(".config/opencode/plugins/safe-chains.js"));
+
+        let _ = std::fs::remove_file(&default_path);
+        let rel = std::ffi::OsString::from("relative-xdg");
+        let skipped = target().install_with_xdg(dir.path(), Some(rel.as_os_str())).unwrap();
+        assert!(matches!(skipped, InstallOutcome::Skipped { .. }));
+        assert!(!default_path.exists());
+        assert!(LEGACY_PLUGIN_SHA256.contains(&"dda4019c540aa3ed5dcbc26af14ae87c91b05f0d74aca386b9ec7dc1276e5ed1"));
     }
 
     #[cfg(unix)]

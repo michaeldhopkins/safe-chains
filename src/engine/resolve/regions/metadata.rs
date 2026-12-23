@@ -87,6 +87,18 @@ pub(crate) fn component_may_name(component: &str, name: &str, fold: bool) -> boo
     if fold { component.eq_ignore_ascii_case(name) } else { component == name }
 }
 
+/// [`component_may_name`] for a folder name that may itself be outside ASCII, so either side can be
+/// the folded spelling of the other.
+pub(crate) fn could_be_the_component(spelled: &str, protected: &str, fold: bool) -> bool {
+    if !fold {
+        return component_may_name(spelled, protected, fold);
+    }
+    let (spelled, protected) = (super::unicode_spelling::nfc(spelled), super::unicode_spelling::nfc(protected));
+    spelled.to_lowercase() == protected.to_lowercase()
+        || component_may_name(&spelled, &protected, fold)
+        || (!protected.is_ascii() && component_may_name(&protected, &spelled, fold))
+}
+
 pub(super) fn wildcard_may_match(pattern: &str, name: &str) -> bool {
     glob_may_match(pattern, name) && (name.starts_with('.') || ascii_glob_names_stem(pattern))
 }

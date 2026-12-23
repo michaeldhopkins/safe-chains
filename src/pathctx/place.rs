@@ -156,6 +156,10 @@ fn through_a_link_in_here(cwd: &str, path: &str, follow_last: bool) -> Option<St
         .then_some(real)
 }
 
+pub(crate) fn resolve_physical(raw: &str) -> String {
+    physical::resolve(raw, true).unwrap_or_else(|| physical::system_spelling(lexical_join("/", raw)))
+}
+
 /// Place `path` for `use_` against the ambient folder and project root. The result is judged as
 /// [`Placed::judged`] says; with no context at all it is the path as written.
 pub(crate) fn place(path: &str, use_: Option<anchor::Use>) -> Placed {

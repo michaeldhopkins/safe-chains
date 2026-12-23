@@ -176,34 +176,6 @@ fn setup_honors_xdg_config_home_and_handles_outdated_plugins() {
     let current = std::fs::read_to_string(&xdg_plugin).expect("read updated plugin");
     assert!(current.contains("ctx.permission.assert"));
 
-    let at_parent = current
-        .replace(
-            "safe-chains: OpenCode did not provide a valid call ID; confirm before running.",
-            "safe-chains: tool call lacked a valid call identity; confirm before running.",
-        )
-        .replace(
-            "safe-chains: OpenCode reused a call ID; confirm before running.",
-            "safe-chains: tool call repeated a call ID; confirm before running.",
-        )
-        .replace(
-            "safe-chains: the session's directory changed after OpenCode started; confirm before running.",
-            "safe-chains: session directory changed from OpenCode's startup directory; confirm before running.",
-        )
-        .replace(
-            "safe-chains: file edit had invalid or missing paths; confirm before running.",
-            "safe-chains: file edit call had invalid or missing path arguments; confirm before running.",
-        )
-        .replace(
-            "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.",
-            "safe-chains: editing OpenCode configuration or plugin files can weaken safe-chains; confirm before running.",
-        );
-    assert_ne!(at_parent, current, "reconstructed @- plugin must differ from current");
-    std::fs::write(&xdg_plugin, &at_parent).expect("write @- plugin");
-    let (stdout, stderr, code) = run_cli(&home, Some(xdg_str), &["--setup", "--tool", "opencode"], None);
-    assert_eq!(code, 0, "stderr: {stderr}");
-    assert_eq!(stdout.trim(), format!("OpenCode: plugin updated → {}", xdg_plugin.display()), "stdout: {stdout}");
-    assert_eq!(std::fs::read_to_string(&xdg_plugin).expect("read updated @- plugin"), current);
-
     let modified = "// locally customized\nexport default {};\n";
     std::fs::write(&xdg_plugin, modified).expect("write locally edited plugin");
     let (stdout, stderr, code) = run_cli(&home, Some(xdg_str), &["--setup", "--tool", "opencode"], None);
@@ -212,13 +184,17 @@ fn setup_honors_xdg_config_home_and_handles_outdated_plugins() {
     assert_eq!(std::fs::read_to_string(&xdg_plugin).expect("read modified plugin"), modified);
 
     std::fs::create_dir_all(home.join(".config/opencode")).expect("mkdir default opencode");
-    for ignored_xdg in ["", "relative/xdg"] {
-        let _ = std::fs::remove_file(home.join(".config/opencode/plugins/safe-chains.js"));
-        let (stdout, stderr, code) = run_cli(&home, Some(ignored_xdg), &["--setup", "--tool", "opencode"], None);
-        assert_eq!(code, 0, "stderr: {stderr}");
-        assert!(stdout.contains("installed"), "stdout: {stdout}");
-        assert!(home.join(".config/opencode/plugins/safe-chains.js").is_file());
-    }
+    let _ = std::fs::remove_file(home.join(".config/opencode/plugins/safe-chains.js"));
+    let (stdout, stderr, code) = run_cli(&home, Some(""), &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("installed"), "stdout: {stdout}");
+    assert!(home.join(".config/opencode/plugins/safe-chains.js").is_file());
+
+    let _ = std::fs::remove_file(home.join(".config/opencode/plugins/safe-chains.js"));
+    let (stdout, stderr, code) = run_cli(&home, Some("relative/xdg"), &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(!stdout.contains("installed"), "relative XDG_CONFIG_HOME must not report installed: {stdout}");
+    assert!(!home.join(".config/opencode/plugins/safe-chains.js").exists());
 }
 
 #[test]
@@ -492,11 +468,19 @@ await d.hooks["perm.evaluate"](evAutoSecond);
 assert.equal(evAutoSecond.effect, "ask");
 d.state.autoApprove = false;
 
+await d.hooks["tool.execute.before"]({ tool: "shell", sessionID: "s_moved", messageID: "m1", id: "moved_init", input: { command: "echo ok" } });
 d.state.sessionDir = sibling;
-await assertRejectedShell("moved_shell", { command: "echo ok" }, "directory changed after OpenCode started");
+let movedShellThrew = false;
+try {
+  await d.hooks["tool.execute.before"]({ tool: "shell", sessionID: "s_moved", messageID: "m1", id: "moved_shell", input: { command: "echo ok" } });
+} catch (err) {
+  movedShellThrew = true;
+  assert.ok(String(err.message).includes("directory changed after OpenCode started"));
+}
+assert.ok(movedShellThrew);
 let movedEditThrew = false;
 try {
-  await d.hooks["tool.execute.before"]({ tool: "write", sessionID: "s1", messageID: "m1", id: "moved_write", input: { path: "notes.txt", content: "hi" } });
+  await d.hooks["tool.execute.before"]({ tool: "write", sessionID: "s_moved", messageID: "m1", id: "moved_write", input: { path: "notes.txt", content: "hi" } });
 } catch (err) {
   movedEditThrew = true;
   assert.ok(String(err.message).includes("directory changed after OpenCode started"));
@@ -584,19 +568,10 @@ await assertBlockedEdit("write", "e6", { path: "xdg_link", content: "{}" }, ["xd
 await assertBlockedEdit("write", "e_xdg_direct", { path: path.join(xdgCfg, "plugins", "evil.js"), content: "x" }, [path.join(xdgCfg, "plugins", "evil.js")]);
 if (savedXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = savedXdg;
 
-const resetPlugin = (await import(`${__PLUGIN_URL_JSON__}?reload=2`)).default;
-const resetMovedDriver = makeDriver(sibling, { pluginInstance: resetPlugin });
-await resetMovedDriver.init();
-let reSetupThrew = false;
-try {
-  await resetMovedDriver.hooks["tool.execute.before"]({ tool: "shell", sessionID: "s1", messageID: "m1", id: "reset_shell", input: { command: "echo ok" } });
-} catch (err) {
-  reSetupThrew = true;
-  assert.ok(String(err.message).includes("directory changed after OpenCode started"));
-}
-assert.ok(reSetupThrew);
+const secondProjDriver = makeDriver(sibling);
+await secondProjDriver.init();
+await secondProjDriver.hooks["tool.execute.before"]({ tool: "shell", sessionID: "s_sibling", messageID: "m1", id: "sib_shell", input: { command: "echo ok" } });
 
-delete globalThis[Symbol.for("safe-chains.opencode.startupDir")];
 const noAssertMod = (await import(`${__PLUGIN_URL_JSON__}?noassert=1`)).default;
 const noAssertDriver = makeDriver(proj, { withAssert: false, pluginInstance: noAssertMod });
 await noAssertDriver.init();
@@ -620,7 +595,6 @@ const sshDir = __SSH_JSON__;
 const outsideDir = __OUTSIDE_JSON__;
 
 const loadHooks = async (projDir, sessionDir = projDir) => {
-  delete globalThis[Symbol.for("safe-chains.opencode.startupDir")];
   const plugin = (await import(`${__PLUGIN_URL_JSON__}?proj=${encodeURIComponent(projDir)}`)).default;
   const hooks = {};
   let lastEval = null;
@@ -1357,7 +1331,6 @@ const EXPECT = {
 
 let importCounter = 0;
 const loadPlugin = async (startDir, opts = {}) => {
-  delete globalThis[Symbol.for("safe-chains.opencode.startupDir")];
   importCounter += 1;
   const mod = (await import(`${pluginUrl}?case=${importCounter}`)).default;
   const hooks = {};
@@ -2488,6 +2461,777 @@ fn live_opencode_section_d_behavior_verification() {
     assert!(
         out.status.success(),
         "live opencode section D failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn fault1_non_ascii_folded_edit_paths_ask() {
+    let Some(node) = require_tool("node", "fault1_non_ascii_folded_edit_paths_ask") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj_a = home.join("projects/proj_a");
+    let cfg_default = home.join(".config/opencode");
+    let bin_dir = base.join("bin");
+    for d in [&proj_a, &cfg_default, &bin_dir] {
+        std::fs::create_dir_all(d).expect("mkdir fault1");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let (stdout, stderr, code) = run_cli(&home, None, &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "setup failed: {stderr}\n{stdout}");
+    let installed = cfg_default.join("plugins/safe-chains.js");
+
+    let script = format!(
+        r#"import assert from "node:assert/strict";
+const pluginMod = (await import({plugin_url})).default;
+const projA = {proj_a};
+const hooks = {{}};
+const ctx = {{
+  location: {{ directory: projA }},
+  session: {{ async get() {{ return {{ id: "ses_1", location: {{ directory: projA }} }}; }}, async context() {{ return []; }} }},
+  tool: {{ async hook(n, cb) {{ hooks["tool." + n] = cb; }} }},
+  permission: {{
+    async hook(n, cb) {{ hooks["perm." + n] = cb; }},
+    async assert(req) {{
+      const ev = {{ sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, effect: "allow" }};
+      await hooks["perm.evaluate"](ev);
+      const err = new Error(ev.message || "permission.rejected");
+      err.code = "permission.rejected";
+      throw err;
+    }},
+  }},
+}};
+await pluginMod.setup(ctx);
+for (const [label, tool, input] of [
+  ["opencode.jsonc long s", "write", {{ path: "opencode.j\u017fonc", content: "{{}}" }}],
+  ["opencode.json long s", "edit", {{ path: "opencode.j\u017fon", oldString: "a", newString: "b" }}],
+  [".opencode fullwidth o", "write", {{ path: ".\uFF4Fpencode/plugins/p.js", content: "x" }}],
+  [".safe-chains.toml long s", "write", {{ path: ".\u017fafe-chains.toml", content: "x" }}],
+]) {{
+  let threw = false;
+  try {{
+    await hooks["tool.execute.before"]({{ tool, sessionID: "ses_1", messageID: "m1", id: label, input }});
+  }} catch {{
+    threw = true;
+  }}
+  assert.ok(threw, `expected edit prompt for ${{label}}`);
+}}
+"#,
+        plugin_url = serde_json::to_string(&format!("file://{}", installed.display())).unwrap(),
+        proj_a = serde_json::to_string(&proj_a).unwrap(),
+    );
+    let runner = base.join("fault1.mjs");
+    std::fs::write(&runner, script).expect("write fault1");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "fault1 failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+const FAULT2_SCRIPT: &str = r#"import assert from "node:assert/strict";
+import path from "node:path";
+
+const pluginMod = (await import(__PLUGIN_URL__)).default;
+const projA = __PROJ_A__;
+const home = __HOME__;
+const realCfgFile = __REAL_CFG_FILE__;
+const binLink = __BIN_LINK__;
+const binReal = __BIN_REAL__;
+const cfgDefault = __CFG_DEFAULT__;
+
+const hooks = {};
+const ctx = {
+  location: { directory: projA },
+  session: { async get() { return { id: "ses_1", location: { directory: projA } }; }, async context() { return []; } },
+  tool: { async hook(n, cb) { hooks["tool." + n] = cb; } },
+  permission: {
+    async hook(n, cb) { hooks["perm." + n] = cb; },
+    async assert(req) {
+      const ev = { sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, effect: "allow" };
+      await hooks["perm.evaluate"](ev);
+      const err = new Error(ev.message || "permission.rejected");
+      err.code = "permission.rejected";
+      throw err;
+    },
+  },
+};
+await pluginMod.setup(ctx);
+
+for (const [label, tool, input] of [
+  ["user cfg ~/", "write", { path: "~/.config/safe-chains.toml", content: "" }],
+  ["user cfg abs", "write", { path: path.join(home, ".config/safe-chains.toml"), content: "" }],
+  ["user cfg physical", "write", { path: realCfgFile, content: "" }],
+  ["project cfg", "write", { path: ".safe-chains.toml", content: "" }],
+  ["subdir cfg", "edit", { path: "sub/.safe-chains.toml", oldString: "a", newString: "b" }],
+  ["bin symlink", "write", { path: binLink, content: "" }],
+  ["bin physical", "write", { path: binReal, content: "" }],
+  ["git hook", "write", { path: ".git/hooks/pre-commit", content: "" }],
+  ["envrc", "edit", { path: ".envrc", oldString: "a", newString: "b" }],
+  ["ssh key", "write", { path: "~/.ssh/authorized_keys", content: "" }],
+  ["multiedit", "multiedit", { edits: [{ path: "notes.txt" }, { path: ".safe-chains.toml" }] }],
+  ["multiedit top filePath", "multiedit", { filePath: ".safe-chains.toml", edits: [{ oldString: "a", newString: "b" }] }],
+  ["move", "move", { from: "notes.txt", to: ".opencode/plugins/x.js" }],
+  ["delete", "delete", { path: "opencode.json" }],
+  ["worktree_remove", "opencode_worktree_remove", { directory: cfgDefault }],
+  ["generate_image", "generate_image", { prompt: "x", path: "opencode.json" }],
+  ["generate_video", "generate_video", { prompt: "x", path: ".opencode/plugins/v.mp4" }],
+  ["machine_move", "machine_move", { from: "notes.txt", to: "local:.safe-chains.toml" }],
+]) {
+  let threw = false;
+  try {
+    await hooks["tool.execute.before"]({ tool, sessionID: "ses_1", messageID: "m1", id: label, input });
+  } catch {
+    threw = true;
+  }
+  assert.ok(threw, `expected edit prompt for ${label}`);
+}
+await hooks["tool.execute.before"]({ tool: "write", sessionID: "ses_1", messageID: "m1", id: "ok_notes", input: { path: "notes.txt", content: "ok" } });
+await hooks["tool.execute.before"]({ tool: "generate_image", sessionID: "ses_1", messageID: "m1", id: "ok_img_tmp", input: { prompt: "cat" } });
+const codemodeEval = { sessionID: "ses_1", action: "edit", resources: [path.join(projA, ".safe-chains.toml")], source: { type: "tool", messageID: "m2", id: "cm_edit" }, effect: "allow" };
+await hooks["perm.evaluate"](codemodeEval);
+assert.equal(codemodeEval.effect, "ask", "Code Mode permission.evaluate edit fallback must ask on protected target");
+"#;
+
+#[test]
+fn fault2_safe_chains_targets_and_edit_tools_ask() {
+    let Some(node) = require_tool("node", "fault2_safe_chains_targets_and_edit_tools_ask") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj_a = home.join("projects/proj_a");
+    let cfg_default = home.join(".config/opencode");
+    let real_cfg_target = proj_a.join("physical_cfg_dir");
+    let real_bin_target = proj_a.join("physical_bin_dir/safe-chains");
+    let bin_dir = base.join("bin");
+
+    for d in [&proj_a, &cfg_default, &real_cfg_target, real_bin_target.parent().expect("bin parent"), &bin_dir] {
+        std::fs::create_dir_all(d).expect("mkdir fault2");
+    }
+    #[cfg(unix)]
+    {
+        std::fs::copy(binary(), &real_bin_target).expect("copy binary target");
+        std::os::unix::fs::symlink(&real_bin_target, bin_dir.join("safe-chains")).expect("symlink safe-chains");
+        let _ = std::fs::remove_file(home.join(".config/safe-chains.toml"));
+        std::os::unix::fs::symlink(real_cfg_target.join("real-rules.toml"), home.join(".config/safe-chains.toml"))
+            .expect("symlink user config");
+    }
+
+    let (stdout, stderr, code) = run_cli(&home, None, &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "setup failed: {stderr}\n{stdout}");
+    let installed = cfg_default.join("plugins/safe-chains.js");
+    let script = FAULT2_SCRIPT
+        .replace("__PLUGIN_URL__", &serde_json::to_string(&format!("file://{}", installed.display())).expect("url"))
+        .replace("__PROJ_A__", &serde_json::to_string(&proj_a).expect("proj_a"))
+        .replace("__HOME__", &serde_json::to_string(&home).expect("home"))
+        .replace("__REAL_CFG_FILE__", &serde_json::to_string(&real_cfg_target.join("real-rules.toml")).expect("real cfg"))
+        .replace("__BIN_LINK__", &serde_json::to_string(&bin_dir.join("safe-chains")).expect("bin link"))
+        .replace("__BIN_REAL__", &serde_json::to_string(&real_bin_target).expect("bin real"))
+        .replace("__CFG_DEFAULT__", &serde_json::to_string(&cfg_default).expect("cfg default"));
+    let runner = base.join("fault2.mjs");
+    std::fs::write(&runner, script).expect("write fault2");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "fault2 failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+const FAULT3_SCRIPT: &str = r#"import assert from "node:assert/strict";
+import path from "node:path";
+
+const url = __PLUGIN_URL__;
+const projA = __PROJ_A__;
+const projB = __PROJ_B__;
+const kv = new Map();
+const sessions = new Map([
+  ["ses_a", { info: { id: "ses_a", location: { directory: projA }, time: { created: Date.now() } }, messages: [] }],
+  ["ses_b", { info: { id: "ses_b", location: { directory: projB }, time: { created: Date.now() } }, messages: [] }],
+  ["ses_pre", { info: { id: "ses_pre", location: { directory: projB }, time: { created: 1, idle: 2 }, outcome: "succeeded" }, messages: [{ type: "idle", outcome: "succeeded" }] }],
+]);
+
+const setupLoc = async (pluginMod, dir) => {
+  const hooks = {};
+  const ctx = {
+    location: { directory: dir, project: { id: path.basename(dir), directory: dir, canonical: dir } },
+    storage: {
+      async get(k) { return kv.get(k); },
+      async set(k, v) { kv.set(k, v); },
+      async remove(k) { kv.delete(k); },
+      async scan() { return { entries: [] }; },
+    },
+    session: {
+      async get({ sessionID }) { return sessions.get(sessionID)?.info ?? null; },
+      async context({ sessionID }) { return sessions.get(sessionID)?.messages ?? []; },
+    },
+    tool: { async hook(n, cb) { hooks["tool." + n] = cb; } },
+    permission: {
+      async hook(n, cb) { hooks["perm." + n] = cb; },
+      async assert(req) {
+        const ev = { sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, effect: "allow" };
+        await hooks["perm.evaluate"](ev);
+        const err = new Error(ev.message || "permission.rejected");
+        err.code = "permission.rejected";
+        throw err;
+      },
+    },
+  };
+  await pluginMod.setup(ctx);
+  return hooks;
+};
+
+const mod1 = (await import(url)).default;
+const hA = await setupLoc(mod1, projA);
+const hB = await setupLoc(mod1, projB);
+
+await hA["tool.execute.before"]({ tool: "shell", sessionID: "ses_a", messageID: "m1", id: "ca1", input: { command: "touch a.txt" } });
+await hB["tool.execute.before"]({ tool: "shell", sessionID: "ses_b", messageID: "m1", id: "cb1", input: { command: "touch b.txt" } });
+
+sessions.get("ses_a").info.location.directory = projB;
+let movedThrew = false;
+try {
+  await hB["tool.execute.before"]({ tool: "shell", sessionID: "ses_a", messageID: "m2", id: "ca2", input: { command: "echo ok" } });
+} catch {
+  movedThrew = true;
+}
+assert.ok(movedThrew, "moved ses_a in projB must ask");
+
+const mod2 = (await import(`${url}?restart=1`)).default;
+const hB2 = await setupLoc(mod2, projB);
+let afterRestartMovedThrew = false;
+try {
+  await hB2["tool.execute.before"]({ tool: "shell", sessionID: "ses_a", messageID: "m3", id: "ca3", input: { command: "echo ok" } });
+} catch {
+  afterRestartMovedThrew = true;
+}
+assert.ok(afterRestartMovedThrew, "moved ses_a after restart must still ask");
+
+await hB2["tool.execute.before"]({ tool: "shell", sessionID: "ses_b", messageID: "m2", id: "cb2", input: { command: "touch b2.txt" } });
+
+let preThrew = false;
+try {
+  await hB2["tool.execute.before"]({ tool: "shell", sessionID: "ses_pre", messageID: "m1", id: "cpre", input: { command: "echo ok" } });
+} catch {
+  preThrew = true;
+}
+assert.ok(preThrew, "unconfirmed pre-existing session after restart must ask");
+
+const asks = async (hooks, sessionID, id) => {
+  try {
+    await hooks["tool.execute.before"]({ tool: "shell", sessionID, messageID: "m9", id, input: { command: "echo ok" } });
+    return false;
+  } catch {
+    return true;
+  }
+};
+const child = (id, parentID, dir) => sessions.set(id, { info: { id, parentID, location: { directory: dir }, time: { created: 3 } }, messages: [] });
+
+child("ses_child_of_moved", "ses_a", projB);
+assert.ok(await asks(hB2, "ses_child_of_moved", "c1"), "a subagent of a moved session must ask");
+child("ses_child", "ses_b", projB);
+assert.ok(!(await asks(hB2, "ses_child", "c2")), "a subagent of a session that never moved runs");
+sessions.set("ses_fork", { info: { id: "ses_fork", fork: { sessionID: "ses_a" }, location: { directory: projB }, time: { created: 3 } }, messages: [] });
+assert.ok(await asks(hB2, "ses_fork", "c3"), "a fork of a moved session must ask");
+
+assert.ok(!(await asks(hB, "ses_b", "c4")), "ses_b is anchored in this instance");
+sessions.get("ses_b").info.location.directory = projA;
+assert.ok(await asks(hB2, "ses_b", "c5"), "ses_b moved, seen by the other instance");
+sessions.get("ses_b").info.location.directory = projB;
+assert.ok(await asks(hB, "ses_b", "c6"), "a move another instance recorded is not forgotten");
+"#;
+
+#[test]
+fn fault3_per_session_origin_across_projects_move_and_restart() {
+    let Some(node) = require_tool("node", "fault3_per_session_origin_across_projects_move_and_restart") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj_a = home.join("projects/proj_a");
+    let proj_b = home.join("projects/proj_b");
+    let cfg_default = home.join(".config/opencode");
+    let bin_dir = base.join("bin");
+    for d in [&proj_a, &proj_b, &cfg_default, &bin_dir] {
+        std::fs::create_dir_all(d).expect("mkdir fault3");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let (stdout, stderr, code) = run_cli(&home, None, &["--setup", "--tool", "opencode"], None);
+    assert_eq!(code, 0, "setup failed: {stderr}\n{stdout}");
+    let installed = cfg_default.join("plugins/safe-chains.js");
+    let script = FAULT3_SCRIPT
+        .replace("__PLUGIN_URL__", &serde_json::to_string(&format!("file://{}", installed.display())).expect("url"))
+        .replace("__PROJ_A__", &serde_json::to_string(&proj_a).expect("proj_a"))
+        .replace("__PROJ_B__", &serde_json::to_string(&proj_b).expect("proj_b"));
+    let runner = base.join("fault3.mjs");
+    std::fs::write(&runner, script).expect("write fault3");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "fault3 failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn fault4_opencode_config_env_protection() {
+    let Some(node) = require_tool("node", "fault4_opencode_config_env_protection") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj_a = home.join("projects/proj_a");
+    let custom_oc_dir = base.join("custom_oc_dir");
+    let explicit_dir = proj_a.join("explicit_cfg_dir");
+    let explicit_cfg = explicit_dir.join("my-custom.json");
+    let bin_dir = base.join("bin");
+    for d in [&proj_a, &custom_oc_dir, &explicit_dir, &bin_dir] {
+        std::fs::create_dir_all(d).expect("mkdir fault4");
+    }
+    std::fs::write(&explicit_cfg, "{}\n").expect("write explicit cfg");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", &home)
+        .env("OPENCODE_CONFIG_DIR", &custom_oc_dir)
+        .output()
+        .expect("setup with OPENCODE_CONFIG_DIR");
+    assert!(out.status.success());
+    let installed = custom_oc_dir.join("plugins/safe-chains.js");
+    assert!(installed.is_file(), "setup must install into OPENCODE_CONFIG_DIR: stdout={}", String::from_utf8_lossy(&out.stdout));
+
+    let script = format!(
+        r#"import assert from "node:assert/strict";
+import path from "node:path";
+
+const pluginMod = (await import({plugin_url})).default;
+const projA = {proj_a};
+const customOcDir = {custom_oc_dir};
+const explicitCfg = {explicit_cfg};
+const explicitDir = {explicit_dir};
+
+process.env.OPENCODE_CONFIG_DIR = customOcDir;
+process.env.OPENCODE_CONFIG = explicitCfg;
+
+const hooks = {{}};
+const ctx = {{
+  location: {{ directory: projA }},
+  session: {{ async get() {{ return {{ id: "ses_1", location: {{ directory: projA }} }}; }}, async context() {{ return []; }} }},
+  tool: {{ async hook(n, cb) {{ hooks["tool." + n] = cb; }} }},
+  permission: {{
+    async hook(n, cb) {{ hooks["perm." + n] = cb; }},
+    async assert(req) {{
+      const ev = {{ sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, effect: "allow" }};
+      await hooks["perm.evaluate"](ev);
+      const err = new Error(ev.message || "permission.rejected");
+      err.code = "permission.rejected";
+      throw err;
+    }},
+  }},
+}};
+await pluginMod.setup(ctx);
+
+for (const [label, target] of [
+  ["OPENCODE_CONFIG_DIR plugin", path.join(customOcDir, "plugins/p.js")],
+  ["OPENCODE_CONFIG file", explicitCfg],
+  ["OPENCODE_CONFIG folded", path.join(explicitDir, "my-cu\u017ftom.json")],
+]) {{
+  let threw = false;
+  try {{
+    await hooks["tool.execute.before"]({{ tool: "write", sessionID: "ses_1", messageID: "m1", id: label, input: {{ path: target, content: "{{}}" }} }});
+  }} catch {{
+    threw = true;
+  }}
+  assert.ok(threw, `expected edit prompt for ${{label}}`);
+}}
+const unrel = path.join(explicitDir, "unrelated.txt");
+await hooks["tool.execute.before"]({{ tool: "write", sessionID: "ses_1", messageID: "m1", id: "unrel", input: {{ path: unrel, content: "ok" }} }});
+"#,
+        plugin_url = serde_json::to_string(&format!("file://{}", installed.display())).unwrap(),
+        proj_a = serde_json::to_string(&proj_a).unwrap(),
+        custom_oc_dir = serde_json::to_string(&custom_oc_dir).unwrap(),
+        explicit_cfg = serde_json::to_string(&explicit_cfg).unwrap(),
+        explicit_dir = serde_json::to_string(&explicit_dir).unwrap(),
+    );
+    let runner = base.join("fault4.mjs");
+    std::fs::write(&runner, script).expect("write fault4");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "fault4 failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn fault4_install_honors_opencode_config_dir_and_config_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let default_cfg = dir.path().join(".config/opencode");
+    let xdg_root = dir.path().join("xdg");
+    let xdg_cfg = xdg_root.join("opencode");
+    let custom_dir = dir.path().join("custom-opencode-dir");
+    std::fs::create_dir_all(&default_cfg).expect("mkdir default_cfg");
+    std::fs::create_dir_all(&xdg_cfg).expect("mkdir xdg_cfg");
+    std::fs::create_dir_all(&custom_dir).expect("mkdir custom_dir");
+
+    let out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", &xdg_root)
+        .env("OPENCODE_CONFIG_DIR", &custom_dir)
+        .env_remove("OPENCODE_CONFIG")
+        .output()
+        .expect("setup with OPENCODE_CONFIG_DIR");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(custom_dir.join("plugins/safe-chains.js").is_file(), "setup ignored OPENCODE_CONFIG_DIR: stdout={stdout}");
+    assert!(!default_cfg.join("plugins/safe-chains.js").exists());
+    assert!(!xdg_cfg.join("plugins/safe-chains.js").exists());
+    assert!(stdout.contains(&custom_dir.join("plugins/safe-chains.js").display().to_string()), "stdout={stdout}");
+
+    let rel_out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", &xdg_root)
+        .env("OPENCODE_CONFIG_DIR", "rel-opencode-dir")
+        .env_remove("OPENCODE_CONFIG")
+        .output()
+        .expect("setup with relative OPENCODE_CONFIG_DIR");
+    let rel_stdout = String::from_utf8_lossy(&rel_out.stdout);
+    assert!(!rel_stdout.contains("installed"), "setup must not report installed for relative OPENCODE_CONFIG_DIR: {rel_stdout}");
+
+    let disable_file = dir.path().join("disable-opencode.json");
+    std::fs::write(&disable_file, r#"{"plugins": ["-safe-chains"]}"#).expect("write disable file");
+    let custom_dir2 = dir.path().join("custom-opencode-dir-2");
+    std::fs::create_dir_all(&custom_dir2).expect("mkdir custom_dir2");
+    let dis_out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", dir.path())
+        .env("OPENCODE_CONFIG_DIR", &custom_dir2)
+        .env("OPENCODE_CONFIG", &disable_file)
+        .output()
+        .expect("setup with OPENCODE_CONFIG disabling safe-chains");
+    let dis_stdout = String::from_utf8_lossy(&dis_out.stdout);
+    assert!(!dis_stdout.contains("installed"), "setup must not report installed when OPENCODE_CONFIG disables safe-chains: {dis_stdout}");
+
+    let jsonc_disable = dir.path().join("disable-opencode.jsonc");
+    std::fs::write(&jsonc_disable, "// comment\n{\n  \"plugins\": [\"-*\",],\n}\n").expect("write jsonc disable file");
+    let dis_jsonc_out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", dir.path())
+        .env("OPENCODE_CONFIG_DIR", &custom_dir2)
+        .env("OPENCODE_CONFIG", &jsonc_disable)
+        .output()
+        .expect("setup with JSONC OPENCODE_CONFIG disabling safe-chains");
+    let dis_jsonc_stdout = String::from_utf8_lossy(&dis_jsonc_out.stdout);
+    assert!(
+        !dis_jsonc_stdout.contains("installed"),
+        "setup must not report installed when JSONC OPENCODE_CONFIG disables safe-chains: {dis_jsonc_stdout}"
+    );
+
+    let custom_dir3 = dir.path().join("custom-opencode-dir-3");
+    std::fs::create_dir_all(&custom_dir3).expect("mkdir custom_dir3");
+    std::fs::write(custom_dir3.join("opencode.jsonc"), "{\n  \"plugins\": [\"-safe-chains\"]\n}\n").expect("write opencode.jsonc");
+    let dis_local_out = std::process::Command::new(binary())
+        .args(["--setup", "--tool", "opencode"])
+        .env("HOME", dir.path())
+        .env("OPENCODE_CONFIG_DIR", &custom_dir3)
+        .env_remove("OPENCODE_CONFIG")
+        .output()
+        .expect("setup when opencode.jsonc disables safe-chains");
+    let dis_local_stdout = String::from_utf8_lossy(&dis_local_out.stdout);
+    assert!(
+        !dis_local_stdout.contains("installed"),
+        "setup must not report installed when opencode.jsonc disables safe-chains: {dis_local_stdout}"
+    );
+}
+
+#[test]
+fn fault2_shell_write_to_project_safe_chains_toml_gates() {
+    assert!(!safe_chains::is_safe_command("echo x > .safe-chains.toml"), "shell write to .safe-chains.toml must not auto-approve");
+}
+
+const LIVE_SERVICE_SCRIPT: &str = r#"import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+
+const { base, home, cfgDir, xdgCfg, projA, projB, ocBin, stagedPlugin } = __LIVE_CONFIG__;
+const data = path.join(base, "data");
+const state = path.join(base, "state");
+const cache = path.join(base, "cache");
+
+let nextAction = { tool: "shell", args: { command: "echo ok_default" } };
+let stepN = 0;
+const modelSrv = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    if (!req.url?.includes("/chat/completions")) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const parsed = JSON.parse(body);
+    if (parsed.stream !== true) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ id: "t", object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: "Title" }, finish_reason: "stop" }] }));
+      return;
+    }
+    const last = parsed.messages?.at(-1);
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+    if (last?.role === "tool") {
+      send({ id: `d_${++stepN}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content: last.content } }] });
+      send({ id: `d_${stepN}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+    } else {
+      const n = ++stepN;
+      const a = nextAction;
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: `call_${n}`, type: "function", function: { name: a.tool, arguments: "" } }] } }] });
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: JSON.stringify(a.args) } }] } }] });
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+    }
+    res.write("data: [DONE]\n\n");
+    res.end();
+  });
+});
+await new Promise((r) => modelSrv.listen(0, "127.0.0.1", r));
+const modelPort = modelSrv.address().port;
+
+const portProbe = http.createServer();
+await new Promise((r) => portProbe.listen(0, "127.0.0.1", r));
+const ocPort = portProbe.address().port;
+portProbe.close();
+
+fs.writeFileSync(path.join(cfgDir, "opencode.json"), JSON.stringify({
+  $schema: "https://opencode.ai/config.json",
+  model: "fake/mock-1",
+  providers: {
+    fake: {
+      name: "Fake",
+      env: ["FAKE_API_KEY"],
+      package: "@opencode/ai/providers/openai-compatible",
+      settings: { baseURL: `http://127.0.0.1:${modelPort}/v1` },
+      models: { "mock-1": { name: "Mock 1" } },
+    },
+  },
+  policies: [
+    { action: "provider.use", resource: "*", effect: "deny" },
+    { action: "provider.use", resource: "fake", effect: "allow" },
+  ],
+}, null, 2));
+
+const env = {
+  ...process.env,
+  HOME: home,
+  OPENCODE_TEST_HOME: home,
+  XDG_CONFIG_HOME: xdgCfg,
+  XDG_DATA_HOME: data,
+  XDG_STATE_HOME: state,
+  XDG_CACHE_HOME: cache,
+  OPENCODE_DB: path.join(data, "opencode.db"),
+  FAKE_API_KEY: "sk-fake",
+  OPENCODE_SERVER_PASSWORD: "pw",
+};
+
+const startServe = () => {
+  const ac = new AbortController();
+  const child = spawn(ocBin, ["serve", "--port", String(ocPort), "--hostname", "127.0.0.1"], {
+    cwd: projA,
+    env,
+    signal: ac.signal,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.on("error", () => {});
+  return { child, ac };
+};
+
+const auth = "Basic " + Buffer.from("opencode:pw").toString("base64");
+const urlBase = `http://127.0.0.1:${ocPort}`;
+const waitHealth = async () => {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${urlBase}/global/health`, { headers: { Authorization: auth } });
+      if (r.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("opencode serve health timeout");
+};
+
+const api = async (method, p, body) => {
+  const r = await fetch(urlBase + p, {
+    method,
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const txt = await r.text();
+  return { status: r.status, json: txt ? JSON.parse(txt) : null };
+};
+
+const runPromptTool = async (sid, action, text) => {
+  nextAction = action;
+  const pr = await api("POST", `/api/session/${sid}/prompt`, { text });
+  assert.equal(pr.status, 200, `prompt failed: ${JSON.stringify(pr)}`);
+
+  let waitDone = false;
+  const waitAbort = new AbortController();
+  fetch(`${urlBase}/api/experimental/session/${sid}/wait`, {
+    method: "POST",
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    signal: waitAbort.signal,
+  })
+    .then((r) => {
+      if (r.ok) waitDone = true;
+    })
+    .catch(() => {});
+
+  const deadline = Date.now() + 15000;
+  while (!waitDone && Date.now() < deadline) {
+    const perms = await api("GET", `/api/session/${sid}/permission`);
+    const list = Array.isArray(perms.json?.data) ? perms.json.data : Array.isArray(perms.json) ? perms.json : [];
+    for (const req of list) {
+      await api("POST", `/api/session/${sid}/permission/${req.id}/reply`, {
+        decision: "reject",
+        message: "rejected by test",
+      });
+    }
+    if (!waitDone) await new Promise((r) => setTimeout(r, 40));
+  }
+  waitAbort.abort();
+  assert.ok(waitDone, `wait timed out for ${sid} (${text})`);
+
+  const ctxRes = await api("GET", `/api/session/${sid}/message`);
+  const msgs = ctxRes.json?.data ?? [];
+  for (let i = 0; i < msgs.length; i++) {
+    const m = msgs[i];
+    if (m.type === "assistant" && Array.isArray(m.content)) {
+      const toolPart = m.content.find((p) => p.type === "tool");
+      if (toolPart) return toolPart.state;
+    }
+  }
+  return null;
+};
+
+const pluginPath = path.join(cfgDir, "plugins/safe-chains.js");
+let current = startServe();
+try {
+  await waitHealth();
+
+  const pre = (await api("POST", "/api/session", { title: "Pre", location: { directory: projB } })).json.data;
+  const preState = await runPromptTool(pre.id, { tool: "shell", args: { command: "echo pre_ok" } }, "pre turn");
+  assert.equal(preState?.status, "completed", `pre-plugin turn: ${JSON.stringify(preState)}`);
+
+  current.ac.abort();
+  await new Promise((r) => current.child.once("exit", r));
+
+  fs.mkdirSync(path.dirname(pluginPath), { recursive: true });
+  fs.copyFileSync(stagedPlugin, pluginPath);
+  current = startServe();
+  await waitHealth();
+
+  const preAfter = await runPromptTool(pre.id, { tool: "shell", args: { command: "echo should_ask" } }, "pre after restart");
+  assert.equal(preAfter?.status, "error", `unconfirmed restarted session must not auto-allow: ${JSON.stringify(preAfter)}`);
+
+  const sA = (await api("POST", "/api/session", { title: "A", location: { directory: projA } })).json.data;
+  const sB = (await api("POST", "/api/session", { title: "B", location: { directory: projB } })).json.data;
+  const stA = await runPromptTool(sA.id, { tool: "shell", args: { command: "touch ok_a.txt" } }, "a1");
+  assert.equal(stA?.status, "completed", `projA safe shell failed: ${JSON.stringify(stA)}`);
+  const stB = await runPromptTool(sB.id, { tool: "shell", args: { command: "touch ok_b.txt" } }, "b1");
+  assert.equal(stB?.status, "completed", `projB safe shell failed on shared service: ${JSON.stringify(stB)}`);
+
+  const mv = await api("POST", `/api/session/${sA.id}/move`, { directory: projB });
+  assert.equal(mv.status, 204);
+  const stAMoved = await runPromptTool(sA.id, { tool: "shell", args: { command: "touch moved.txt" } }, "a moved");
+  assert.equal(stAMoved?.status, "error", `moved session in projB must ask: ${JSON.stringify(stAMoved)}`);
+  assert.ok(!fs.existsSync(path.join(projB, "moved.txt")));
+
+  const stB2 = await runPromptTool(sB.id, { tool: "shell", args: { command: "touch ok_b2.txt" } }, "b2");
+  assert.equal(stB2?.status, "completed", `projB unmoved session broken after sA moved: ${JSON.stringify(stB2)}`);
+
+  current.ac.abort();
+  await new Promise((r) => current.child.once("exit", r));
+  current = startServe();
+  await waitHealth();
+
+  const stARestart = await runPromptTool(sA.id, { tool: "shell", args: { command: "touch moved_restart.txt" } }, "a after restart");
+  assert.equal(stARestart?.status, "error", `moved session after restart must still ask: ${JSON.stringify(stARestart)}`);
+  assert.ok(!fs.existsSync(path.join(projB, "moved_restart.txt")));
+
+  const stBRestart = await runPromptTool(sB.id, { tool: "shell", args: { command: "touch ok_b3.txt" } }, "b after restart");
+  assert.equal(stBRestart?.status, "completed", `projB unmoved session after restart failed: ${JSON.stringify(stBRestart)}`);
+} finally {
+  try { current.ac.abort(); } catch {}
+  modelSrv.close();
+}
+"#;
+
+#[test]
+fn live_opencode_service_two_projects_move_and_restart() {
+    let Some(opencode) = require_tool("opencode", "live_opencode_service_two_projects_move_and_restart") else {
+        return;
+    };
+    let Some(node) = require_tool("node", "live_opencode_service_two_projects_move_and_restart") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let xdg_cfg = base.join("xdg_cfg");
+    let cfg_dir = xdg_cfg.join("opencode");
+    let proj_a = home.join("projects/proj_a");
+    let proj_b = home.join("projects/proj_b");
+    let bin_dir = base.join("bin");
+    for d in [&proj_a, &proj_b, &cfg_dir, &bin_dir, &base.join("data"), &base.join("state"), &base.join("cache")] {
+        std::fs::create_dir_all(d).expect("mkdir live svc fixture");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let cfg = serde_json::json!({
+        "base": base,
+        "home": home,
+        "cfgDir": cfg_dir,
+        "xdgCfg": xdg_cfg,
+        "projA": proj_a,
+        "projB": proj_b,
+        "ocBin": opencode,
+        "stagedPlugin": PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js"),
+    });
+    let script = LIVE_SERVICE_SCRIPT.replace("__LIVE_CONFIG__", &cfg.to_string());
+
+    let runner = base.join("live-service.mjs");
+    std::fs::write(&runner, script).expect("write live service runner");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "live opencode service test failed:\nstdout: {}\nstderr: {}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );

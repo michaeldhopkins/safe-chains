@@ -78,6 +78,15 @@ pub trait Target: Send + Sync {
         self.hook_format_for(stdin)
             .filter(|f| !deny_unapproved || (f.gated_policy() == GatedPolicy::Deny && !f.splits_by_kind()))
     }
+
+    fn check_edit_paths(
+        &self,
+        _stdin: &str,
+        _explicit_root: Option<&str>,
+        _deny_unapproved: bool,
+    ) -> Result<Option<HookResponse>, ParseError> {
+        Err(ParseError { message: "edit path checks are not supported for this tool".to_string() })
+    }
 }
 
 pub trait HookFormat: Send + Sync {

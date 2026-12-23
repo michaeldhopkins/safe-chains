@@ -24,6 +24,7 @@ use crate::hook_stdin::{self, HookStdin};
 pub enum HookMode {
     Classify,
     PrintCwd,
+    CheckEdit,
 }
 
 pub struct HookOptions {
@@ -47,6 +48,21 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     };
     if opts.mode == HookMode::PrintCwd {
         hook_stdin::print_accepted_cwd(target.as_ref(), default_format, opts.root.as_deref());
+    }
+    if opts.mode == HookMode::CheckEdit {
+        if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
+            eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
+            process::exit(1);
+        }
+        let buf = read_stdin_or_abstain();
+        let format = target.hook_format_for_mode(&buf, opts.deny_unapproved).unwrap_or(default_format);
+        let response = match target.check_edit_paths(&buf, opts.root.as_deref(), opts.deny_unapproved) {
+            Ok(Some(resp)) => resp,
+            Ok(None) => render_gated(format, "safe-chains: file edit had invalid or missing paths; confirm before running."),
+            Err(err) => render_gated(format, &err.message),
+        };
+        let _ = io::stdout().write_all(format!("{}\n", response.stdout).as_bytes());
+        process::exit(response.exit_code);
     }
     if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
         eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
@@ -107,6 +123,10 @@ fn panic_if_the_classify_seam_is_set(command: &str) {
     if std::env::var_os("SAFE_CHAINS_TEST_PANIC_CLASSIFY").is_some() {
         panic!("classification panicked: {command}");
     }
+}
+
+fn render_gated(format: &dyn HookFormat, reason: &str) -> targets::HookResponse {
+    if format.gated_policy() == targets::GatedPolicy::Deny { format.render_deny(reason) } else { format.render_ask(reason) }
 }
 
 /// The "outside the working directory" clause, NAMING the cwd when the harness reported one — so a

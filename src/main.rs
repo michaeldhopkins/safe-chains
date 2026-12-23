@@ -275,7 +275,7 @@ fn main() {
                 }
             }
             match cli.subcommand {
-                Some(Subcommand::Hook { tool, level, deny_unapproved, root, unknown_folder, sandboxed, print_cwd }) => {
+                Some(Subcommand::Hook { tool, level, deny_unapproved, root, unknown_folder, sandboxed, print_cwd, check_edit }) => {
                     hook_cli::run_hook_for(
                         &tool,
                         hook_cli::HookOptions {
@@ -285,7 +285,13 @@ fn main() {
                             sandboxed,
                             deny_unapproved,
                             root,
-                            mode: if print_cwd { hook_cli::HookMode::PrintCwd } else { hook_cli::HookMode::Classify },
+                            mode: if check_edit {
+                                hook_cli::HookMode::CheckEdit
+                            } else if print_cwd {
+                                hook_cli::HookMode::PrintCwd
+                            } else {
+                                hook_cli::HookMode::Classify
+                            },
                         },
                     )
                 }

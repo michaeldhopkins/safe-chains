@@ -280,11 +280,13 @@ As of v1.0.71, Copilot honors both `permissionDecision: "allow"` and `"deny"`. C
 
 ## OpenCode
 
-Run `safe-chains --setup --tool=opencode`. It installs a plugin at `~/.config/opencode/plugins/safe-chains.js`, or under `$XDG_CONFIG_HOME` if you set it. Running it again updates the plugin unless you have edited it. This needs OpenCode 2.
+Run `safe-chains --setup --tool=opencode`. It installs a plugin under `$OPENCODE_CONFIG_DIR/plugins/safe-chains.js` when `OPENCODE_CONFIG_DIR` is set, otherwise under `$XDG_CONFIG_HOME/opencode/plugins/` or `~/.config/opencode/plugins/safe-chains.js`. Setup skips installation if `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` is relative, or if `$OPENCODE_CONFIG` or OpenCode's config disables `safe-chains`. Running it again updates the plugin unless you have edited it. This needs OpenCode 2.
 
-Approved shell commands run without a prompt, and anything else asks. `opencode run` can't ask, so it refuses them. With `--auto`, OpenCode approves them itself.
+Approved shell commands run without a prompt, and anything else asks. `opencode run` can't ask, so it refuses them. With `--auto`, OpenCode approves them itself. Scheduled runs skip the plugin's pre-tool hook, so they rely on OpenCode's own rules instead.
 
-Edits to `opencode.json`, `opencode.jsonc`, `.opencode/` and OpenCode's config folder also ask, because they can turn the plugin off.
+Shell and edit calls also ask if a session has moved to another folder, or if safe-chains can't confirm the folder it started in, for example after a service restart.
+
+Edits through OpenCode's file and worktree tools ask wherever a shell command writing the same file would. They also ask for `opencode.json`, `opencode.jsonc`, `.opencode/`, OpenCode's config folder, `$OPENCODE_CONFIG`, `.safe-chains.toml`, `~/.config/safe-chains.toml` and the `safe-chains` program, including through links and other spellings of those names.
 
 A repository can ship its own `opencode.json` or `.opencode/plugins/`. OpenCode loads those first, and they can disable safe-chains. Check them before you open a repository you don't trust.
 

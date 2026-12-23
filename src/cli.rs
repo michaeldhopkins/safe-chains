@@ -158,6 +158,9 @@ pub enum Subcommand {
         /// Print the accepted directory decision (`{"cwd": ...}`) as JSON and exit 0.
         #[arg(long, hide = true)]
         print_cwd: bool,
+
+        #[arg(long, hide = true, conflicts_with = "print_cwd")]
+        check_edit: bool,
     },
     /// List or change the rules in ~/.config/safe-chains.toml. safe-chains never approves `add`,
     /// `remove` or `grant` by itself, so a person approves each change.

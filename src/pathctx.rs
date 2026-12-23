@@ -322,6 +322,10 @@ pub(crate) fn place_for_at(pos: crate::engine::resolve::locus::WordPosition<'_>,
     place_at(pos, path, Some(use_))
 }
 
+pub(crate) fn resolve_physical(raw: &str) -> String {
+    place::resolve_physical(raw)
+}
+
 /// The cwd after a `cd` whose target cannot be pinned. It looks like a path AND is unpinnable, so
 /// every later relative path resolved against it worst-cases in both gate layers.
 pub(crate) const UNRESOLVED_CWD: &str = crate::cst::eval::PATH_STANDIN;
