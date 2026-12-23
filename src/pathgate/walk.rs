@@ -191,3 +191,53 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
 pub(super) fn is_remote(operand: &str) -> bool {
     operand.find(':').is_some_and(|c| !operand[..c].contains('/'))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use proptest::prelude::*;
+
+    use super::{Role, RoleSpec, Shape, Token, walk_for};
+
+    fn toks(words: &[String]) -> Vec<Token> {
+        words.iter().map(|word| Token::from_raw(word.clone())).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn an_operand_is_judged_wherever_it_sits_among_unmapped_words(
+            before in proptest::collection::vec(prop_oneof![Just("-v"), Just("--quiet"), Just("notes.txt")], 0..4),
+            after in proptest::collection::vec(prop_oneof![Just("-v"), Just("--quiet"), Just("notes.txt")], 0..4),
+            separator in any::<bool>(),
+            leaf in "[a-z]{1,8}",
+        ) {
+            let spec = RoleSpec::simple(Role::Write, Shape::Plain);
+            let line = |operand: String| {
+                let mut words = vec!["tool".to_string()];
+                words.extend(before.iter().map(|word| (*word).to_string()));
+                if separator {
+                    words.push("--".to_string());
+                }
+                words.push(operand);
+                words.extend(after.iter().map(|word| (*word).to_string()));
+                toks(&words)
+            };
+            let (outside, inside) = (format!("/etc/{}", leaf), format!("./{}", leaf));
+            prop_assert!(walk_for(&spec, &line(outside), &|_| false));
+            prop_assert!(!walk_for(&spec, &line(inside), &|_| false));
+        }
+
+        #[test]
+        fn a_flag_that_stands_alone_never_takes_the_next_word_out_of_judgment(
+            flag in "--[a-z]{1,8}",
+            leaf in "[a-z]{1,8}",
+        ) {
+            let mut spec = RoleSpec::simple(Role::Write, Shape::Plain);
+            spec.flags = HashMap::from([(flag.clone(), Role::Ignore)]);
+            let tokens = toks(&["tool".to_string(), flag.clone(), format!("/etc/{leaf}")]);
+            prop_assert!(walk_for(&spec, &tokens, &|word| word == flag));
+            prop_assert!(!walk_for(&spec, &tokens, &|_| false));
+        }
+    }
+}

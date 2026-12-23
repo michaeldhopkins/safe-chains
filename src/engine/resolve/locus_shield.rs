@@ -143,3 +143,32 @@ pub(crate) fn frozen_write_kind_at(pos: WordPosition<'_>, path: &str) -> Option<
         WordReading::AddressAllowed | WordReading::AddressDenied { .. } => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::{names_credential_store, read_is_unshieldable};
+
+    proptest! {
+        #[test]
+        fn a_path_in_a_credential_store_is_named_whatever_else_in_it_is_unknown(
+            store in prop::sample::select(vec!["~/.ssh", "~/.aws", "~/.gnupg"]),
+            leaf in "[a-z]{1,8}",
+            unknown in prop::sample::select(vec!["", "/$X", "/$(id)"]),
+        ) {
+            let path = format!("{store}/{leaf}{unknown}");
+            prop_assert!(names_credential_store(&path), "{}", path);
+            prop_assert!(read_is_unshieldable(&path), "{}", path);
+        }
+
+        #[test]
+        fn a_read_is_unshieldable_when_the_path_cannot_be_pinned(leaf in "[a-z]{1,8}") {
+            let unknown = format!("${}/{leaf}", leaf.to_ascii_uppercase());
+            prop_assert!(read_is_unshieldable(&unknown), "{}", unknown);
+            let pinned = format!("./src/{leaf}.rs");
+            prop_assert!(!read_is_unshieldable(&pinned), "{}", pinned);
+            prop_assert!(!names_credential_store(&pinned), "{}", pinned);
+        }
+    }
+}
