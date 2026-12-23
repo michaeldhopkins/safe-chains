@@ -9,10 +9,16 @@ const SHELL_BUILTINS: &[&str] = &[
     "unalias", "unfunction", "unhash", "unlimit", "unsetopt", "vared", "whence", "where", "zle", "zmodload", "zstyle",
 ];
 
+/// Programs whose names are common for a line's own helper. A certain definition of one of these
+/// is what a direct call runs; a wrapped call, or one the definition may not reach, is judged or
+/// refused as for any other name.
+const HELPER_NAMES: &[&str] = &["log", "say", "size", "open", "view"];
+
 /// Whether defining a function named `name` shadows any program, builtin, or script that `cmd` invokes.
 pub(crate) fn shadows_callable(cmd: &SimpleCmd, name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    if name.contains('/') || crate::suggest::is_known(name) || crate::suggest::is_known(&lower) || SHELL_BUILTINS.contains(&lower.as_str())
+    let program = !HELPER_NAMES.contains(&name) && (crate::suggest::is_known(name) || crate::suggest::is_known(&lower));
+    if name.contains('/') || program || SHELL_BUILTINS.contains(&lower.as_str())
     {
         return true;
     }
@@ -70,7 +76,7 @@ mod tests {
             for builtin in ["eval", "source", ".", "set", "exec", "builtin"] {
                 prop_assert!(shadows_callable(&simple(builtin), builtin));
             }
-            for cmd in crate::registry::toml_command_names().into_iter().step_by(23) {
+            for cmd in crate::registry::toml_command_names().into_iter().step_by(23).filter(|c| !super::HELPER_NAMES.contains(c)) {
                 prop_assert!(shadows_callable(&simple(cmd), cmd), "missing built-in command: {}", cmd);
             }
         }
