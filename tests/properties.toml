@@ -80,6 +80,7 @@ owed = [
 "src/cst/shadow.rs" = ["documented_commands_and_script_paths_always_shadow"]
 "src/cst/new_process.rs" = ["a_child_script_never_reads_an_unexported_value"]
 "src/cst/rebinding.rs" = ["a_name_keeps_only_the_value_the_line_gave_it"]
+"src/cst/known_word.rs" = ["src/cst/known_word_tests.rs::a_known_word_is_the_one_word_the_shells_pass"]
 "src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",
@@ -767,6 +768,7 @@ owed = [
 "src/userconfig/mod.rs" = "reads and writes ~/.config/safe-chains.toml"
 
 [test_only]
+"src/cst/known_word_tests.rs" = "the one-known-word property against real shells (#[cfg(test)] mod in cst/mod.rs)"
 "src/registry/harness.rs" = "the in-process config harness (#[cfg(test)] mod in registry/custom.rs)"
 "src/cst/funsub_tests.rs" = "the function substitution suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/search_quote_tests.rs" = "the kept-dollar search path suite (#[cfg(test)] mod in cst/search_quote.rs)"
