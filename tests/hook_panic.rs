@@ -12,7 +12,7 @@
 //! | claude | Exit 2 blocks. Any other non-zero does not block unless `onFailure` is `block` (the default is `continue`). | `test_claude_panic_exits_2` |
 //! | cursor | Exit 0 with `permission: deny` blocks. Exit 2 denies. Any other non-zero fails open unless `failClosed`. | `test_cursor_panic_emits_deny` |
 //! | copilot | Any non-zero exit denies, including a crash. A timeout fails open. | `test_copilot_panic_exits_2` (locks the shared path: a panic must not become exit 0) |
-//! | droid | Exit 2 blocks and stderr is the reason. Any other non-zero does not block. | `test_droid_panic_exits_2` |
+//! | droid | `permissionDecision: deny` blocks, as does exit 2. Any other non-zero does not block. | `test_droid_panic_emits_deny` |
 //! | gemini | Exit 0 with `decision: deny` blocks (or exit 2 with stderr). Any other non-zero continues. | `test_gemini_panic_emits_deny` |
 //! | qwen | Exit 2 blocks and stderr is the reason. Any other non-zero continues. | `test_qwen_panic_exits_2` |
 //! | antigravity | `decision: deny` at exit 0 blocks. Any non-zero exit fails open, and an omitted decision defaults to allow. | `test_antigravity_panic_emits_deny` |
@@ -80,10 +80,10 @@ fn contracts() -> &'static [Contract] {
         },
         Contract {
             target: "droid",
-            test_name: "test_droid_panic_exits_2",
+            test_name: "test_droid_panic_emits_deny",
             payload: Some(r#"{"tool_name":"Execute","tool_input":{"command":"zz-panic-sentinel"}}"#),
-            exit_code: Some(2),
-            deny_pointer: None,
+            exit_code: Some(0),
+            deny_pointer: Some("/hookSpecificOutput/permissionDecision"),
         },
         Contract {
             target: "gemini",
@@ -207,7 +207,7 @@ fn test_copilot_panic_exits_2() {
 }
 
 #[test]
-fn test_droid_panic_exits_2() {
+fn test_droid_panic_emits_deny() {
     let _home = isolate_home::home();
     assert_panic_denies("droid");
 }

@@ -40,7 +40,7 @@ fn targets() -> Vec<Target> {
         Target { name: "antigravity", renders: true, payload: agy_payload, lone: GOES_TO_HUMAN, one_in_a_chain: GOES_TO_HUMAN },
         Target { name: "cursor", renders: true, payload: cursor_payload, lone: DID_NOT_RUN, one_in_a_chain: DID_NOT_RUN },
         Target { name: "qwen", renders: true, payload: qwen_payload, lone: "", one_in_a_chain: ONE_IN_A_CHAIN_CONTEXT },
-        Target { name: "droid", renders: true, payload: droid_payload, lone: "", one_in_a_chain: ONE_IN_A_CHAIN_CONTEXT },
+        Target { name: "droid", renders: true, payload: droid_payload, lone: DID_NOT_RUN, one_in_a_chain: DID_NOT_RUN },
         Target { name: "copilot", renders: false, payload: copilot_payload, lone: "", one_in_a_chain: "" },
         Target { name: "gemini", renders: false, payload: gemini_payload, lone: "", one_in_a_chain: "" },
     ]

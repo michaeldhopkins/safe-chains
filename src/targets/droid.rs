@@ -130,40 +130,30 @@ impl HookFormat for DroidHookFormat {
 
     fn render_response(&self, verdict: Verdict) -> HookResponse {
         if verdict.is_allowed() {
-            let reason = allow_reason(verdict);
-            // Droid mirrors Claude Code's hookSpecificOutput envelope.
-            let body = json!({
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "allow",
-                    "permissionDecisionReason": reason,
-                }
-            });
-            HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+            permission_envelope("allow", allow_reason(verdict))
         } else {
             HookResponse { stdout: String::new(), exit_code: 0 }
         }
     }
 
-    fn render_context(&self, context: &str) -> HookResponse {
-        // Droid mirrors Claude Code's hookSpecificOutput envelope, including
-        // additionalContext (injects model-visible text, no permission decision).
-        let body = json!({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "additionalContext": context,
-            }
-        });
-        HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    fn gated_policy(&self) -> super::GatedPolicy {
+        super::GatedPolicy::Deny
     }
 
-    fn has_ask(&self) -> bool {
-        true
+    fn render_deny(&self, reason: &str) -> HookResponse {
+        permission_envelope("deny", reason)
     }
+}
 
-    fn render_ask(&self, reason: &str) -> HookResponse {
-        super::claude_shaped_ask(reason)
-    }
+fn permission_envelope(decision: &str, reason: &str) -> HookResponse {
+    let body = json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": decision,
+            "permissionDecisionReason": reason,
+        }
+    });
+    HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
 }
 
 fn hook_entry(binary: &str) -> Value {

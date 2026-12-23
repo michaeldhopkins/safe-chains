@@ -24,17 +24,14 @@ independently exercised.
 | **Codex** | ✅ | 📄 **Docs-checked** CLI 0.172.0 (2026-11-28); hooks not re-driven | The 0.172.0 source pass found the hook input schemas unchanged: the top-level `cwd` of both events is the folder the command runs in (the model-chosen `workdir`, since 0.166), and the hook process runs in the turn's folder. `PreToolUse` `deny` is honored. A bare `allow` and `ask` fail open; `allow` with `updatedInput` rewrites. `PermissionRequest` `decision.behavior:"allow"` answers the approval. `PreModelRequest` and `PostModelRequest` (`model-request`) are observation-only and carry no command. A sandboxed `/etc/hosts` read completed under `read-only` and `workspace-write` (0.163.0). See §Codex. |
 | **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.0 (2026-12-18) | CLI `agy --version` is 1.6.0. `auto_approve` grants (including `BypassSandbox: true`) while honoring user `deny`/`ask`, `strict`, admin policies, and later hooks; `allow` delegates. `force_ask` forces a one-time prompt even in `auto`/sandbox/Always-Allow (yields under `always-proceed`). User/workspace hooks fail open on errors (v1.5.25+) and default missing `decision` to `allow` (v1.5.30+). Envelope carries top-level `cwd` (v1.5.4+), which safe-chains reads as the command's directory; v1.6.0 sends no `toolCall.args.Cwd`, and an absolute `Cwd` overrides that directory when present. `run_workflow` (v1.5.9+) is a second code-execution tool not hooked by safe-chains. See §Antigravity CLI. |
 | **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); binary not installed | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI. |
-| **Qwen** | ✅ | 📄 **Docs-checked** v0.25.3 (2026-10-21); binary not installed | English hooks doc: shell tool id is `run_shell_command`. `allow` does not skip the approval prompt. `ask` and `additionalContext` are documented. Not driven live. See §Qwen. |
-| **Droid** | ✅ | 📄 **Docs-checked** CLI v0.245.0 (2026-10-21); not installed, not driven live | `allow` can bypass the prompt; `deny` and `ask` are honored. Shell matcher is `Execute`. `additionalContext` is not listed on `PreToolUse`. See §Droid. |
+| **Qwen** | ✅ | ✅ **Verified live** v0.31.0 (2026-12-22) | `stream-json --approval-mode default` and `-p` verified `^run_shell_command$`, `QWEN_PROJECT_DIR`, `tool_input.directory`, `allow` still prompts (`can_use_tool`, denied in `-p` without `--allowed-tools`), `additionalContext` without decision reaches model `tool` message, exit 2 blocks with stderr while exit 1/missing continue, setup migrates `^Bash$`/`60000` and preserves existing hooks/settings. v0.31.0 also adds `monitor` (`SHELL_TOOL_NAMES`, not matched by `^run_shell_command$`) and `PermissionRequest` (`decision.behavior: "allow"`). See §Qwen. |
+| **Droid** | ✅ | ✅ **Verified live** CLI v1.39.0 (`exec`; interactive TUI requires Factory login) (2026-12-22) | Interactive `droid` TUI stops at "Please login with your Factory account" without contacting a custom endpoint; `droid exec` runs BYOK without login and defaults to `permission_mode: "auto-low"`. Silence or `ask` runs `riskLevel: "low"` unchecked, and `PreToolUse` `additionalContext` is dropped, so safe-chains now emits `deny` for gated commands (surfacing `permissionDecisionReason` as `Error: ...`) and emits no `additionalContext`. `allow` bypasses `auto-low` rejection of `riskLevel: "high"`. Exit 2 blocks with stderr; missing/exit 1 fail open unless stdout carries JSON `deny`. See §Droid. |
 | **Cursor** | ✅ | 📄 **Docs-checked** CLI v2026.10.08 (2026-10-21); last live drive `cursor-agent` v2026.07.16 | `cursor-agent --version` could not be run. The [CLI changelog](https://cursor.com/docs/cli/changelog) latest entry is v2026.10.08. Docs list `allow`, `deny`, and `ask` on `beforeShellExecution`. The v2026.07.16 drive found `deny` honored and `allow` ignored. No changelog entry through v2026.10.08 says `allow` is honored. See §Cursor. |
-| **Copilot** | ✅ | 📄 **Docs-checked** v1.0.101 (2026-10-21); last live drive v1.0.71 | CLI not installed. `allow`, `deny`, and `ask` are documented. Autopilot denies `ask`; the cloud agent treats `ask` as `deny`. A command `preToolUse` hook fails closed on any non-zero exit; a timeout fails open. See §Copilot. |
+| **Copilot** | ✅ | ✅ **Verified live** v1.0.129 (2026-12-22) | Live `-p` drive verified `toolArgs` as JSON object (parser accepts both object and string), `COPILOT_PROJECT_DIR` env var (equals session `cwd` in isolated temp repo subdirs), `allow` runs `mkdir`/`cat /etc/hosts` without prompt, silent gated `touch $HOME` is refused (`Permission denied`), crash/exit 1 fails closed even with `allow` stdout while timeout fails open, and setup merges into `~/.copilot/hooks/safe-chains.json` preserving existing hooks/settings. See §Copilot. |
 | **Grok** | ✅ | ✅ **ASK for not-yet, DENY for boundaries** (docs 1.0.112, 2026-12-18; live drive 1.0.62) | A command safe-chains has not approved yet gets `hookSpecificOutput.permissionDecision:"ask"` (top-level `decision:"deny"`, exit 0) in `default`/`auto`/`plan`. A boundary, or any command in `bypassPermissions` or an unknown mode, gets top-level `decision:"deny"` and exit 2. `allow` declines to deny. The installed hook sets `failClosed`. See §Grok. |
 | **opencode** | ❌ | 📄 **Docs-checked** v2.0.26 (2026-10-21); install still skipped | `opencode --version` is v2.0.26. v1 `permission.ask` does not fire ([#7006](https://github.com/anomalyco/opencode/issues/7006)). v2 documents `ctx.permission.hook("evaluate")`. safe-chains does not install a plugin. See §opencode. |
 
-**Remaining live-verification work:** Qwen is docs-checked at v0.25.3 and was not driven live (see §Qwen). Grok asks about not-yet commands and denies boundaries (live drive v1.0.62, 2026-10-21; docs rechecked at 1.0.112 on 2026-12-18 — see §Grok); Copilot's
-current contract is docs-checked at v1.0.101 (the v1.0.71 drive is the last live result — see §Copilot);
-Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor);
-Droid is docs-checked at CLI v0.245.0 and was not driven live (see §Droid); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
+**Remaining live-verification work:** Qwen v0.31.0, Copilot v1.0.129, and Droid CLI v1.39.0 (`exec`; interactive TUI requires Factory login) were verified live on 2026-12-22 (see §Qwen, §Copilot, §Droid). Grok asks about not-yet commands and denies boundaries (live drive v1.0.62, 2026-10-21; docs rechecked at 1.0.112 on 2026-12-18 — see §Grok); Cursor's schema is docs-checked at CLI v2026.10.08 (the v2026.07.16 drive is the last live result — see §Cursor); Gemini CLI v0.64.0 is docs-checked and not driven live (see §Gemini); `agy` 1.6.0 was verified live on 2026-12-18 (see §Antigravity CLI); Claude is verified live at v2.1.346 (2026-12-18 — see §Claude); Codex is docs-checked at CLI 0.172.0 and was not re-driven (see §Codex); opencode v2.0.26 documents `permission.evaluate` and safe-chains still skips install (see §opencode).
 
 ## The model we rely on
 
@@ -125,12 +122,12 @@ target looks like.
 | Claude  | `Bash` (exact match; also fires on `Monitor` shell commands since 2.1.314, where `allow` is ignored) | `{hookSpecificOutput: {...}}` | `permissionDecision`| `allow` / `deny` / `ask` / `defer`. Omit is the normal flow, not `defer` | seconds (command default 600) |
 | Codex `PreToolUse` | `Bash` (unified exec is reported as `Bash`); config nests under top-level `hooks` | `{hookSpecificOutput: {...}}` | `permissionDecision`| **deny** (gated); *silent* (safe). Bare `allow` and `ask` fail open (CLI 0.164.0). `allow` + `updatedInput` rewrites | seconds (default 600) |
 | Codex `PermissionRequest` | `Bash`; same file, same command; routed on `hook_event_name` | `{hookSpecificOutput: {...}}` | `decision.behavior` | **allow** (safe); *silent* otherwise (Codex's own prompt). `deny` is honored; safe-chains does not emit it | seconds (default 600) |
-| Qwen    | code matcher `^run_shell_command$` (regex); exact `Bash` is an alias; tool id `run_shell_command` | `{hookSpecificOutput: {...}}` | `permissionDecision` | `allow` (does not skip the prompt), **deny**, **ask** | seconds; a command value ≥ 1000 is still read as ms |
-| Droid   | `Execute` (regex or exact; optional `commandRegex` on the shell string) | `{hookSpecificOutput: {...}}` | `permissionDecision` | **allow** (can bypass the prompt), **deny**, **ask** | seconds (default 60) |
+| Qwen    | code matcher `^run_shell_command$` (regex); exact `Bash` is an alias; tool id `run_shell_command` (sibling `monitor` tool unhooked) | `{hookSpecificOutput: {...}}` | `permissionDecision` | `allow` (does not skip the prompt), **deny**, **ask** (plus `PermissionRequest` `decision.behavior: "allow"` in v0.31.0) | seconds; a command value ≥ 1000 is still read as ms |
+| Droid   | `Execute` (regex or exact; optional `commandRegex` on the shell string; `Script`/`WaitForScript` unhooked) | `{hookSpecificOutput: {...}}` | `permissionDecision` | **allow** (bypasses `auto-low` rejection on `riskLevel: "high"`), **deny** (blocks; silence and `ask` execute `riskLevel: "low"` in `auto-low`) | seconds (default 60) |
 | Gemini  | `^run_shell_command$` (`BeforeTool`) | `{decision: ...}` | `decision` | **allow** / **deny** (alias `block`). No `ask` | ms (examples use `5000`) |
 | agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve` (grant), `deny`, `ask`, `force_ask` (one-time prompt), `deny_unless_prior_grant` | seconds (default 30) |
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
-| Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; camelCase `toolArgs` is `unknown` | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`) | `timeoutSec`, seconds (default 30) |
+| Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; `toolArgs` is JSON object (v1.0.129) or JSON string | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`; `-p` denies non-allowed calls) | `timeoutSec`, seconds (default 30) |
 | Grok    | `Bash` (matches `run_terminal_command`, and `Shell` under the Cursor preset); config nests under `hooks` | camelCase `{toolInput: {command, cwd?}, workspaceRoot, permissionMode}` | top-level `decision`, or `hookSpecificOutput.permissionDecision` when present | **ask** (not-yet, in `default`/`auto`/`plan`, exit 0); **deny** (boundary, or any other mode); `allow` declines to deny. A failed run denies when `failClosed` is set. Exit 0 with empty stdout still allows | seconds (default 5) |
 
 Notes:
@@ -619,11 +616,14 @@ The live drive below is `cursor-agent` v2026.07.16 and was not repeated.
 
 Verified: cursor 2026.10.08 2026-10-21
 
-### Droid (Factory) — docs-checked CLI v0.245.0, 2026-10-21
+### Droid (Factory) — Verified live CLI v1.39.0, 2026-12-22
 
-The `droid` CLI is not installed. CLI v0.245.0 (2026-10-20) is the latest entry on the
-[release notes](https://docs.factory.com/changelog/release-notes). Current contract:
-[hooks reference](https://docs.factory.com/reference/hooks-reference.md). Not driven live.
+Driven live against Droid CLI v1.39.0 (`droid exec --model custom:Local-0` with BYOK
+`customModels` in `settings.json`; interactive `droid` TUI requires logging into a Factory
+account and could not reach a custom model endpoint without signing in, stopping at "Please login
+with your Factory account to continue."; `droid acp` also starts over stdio advertising login and
+`FACTORY_API_KEY` auth methods). Contract also checked against
+[docs.factory.ai](https://docs.factory.ai/reference/hooks-reference.md) and `droid exec --list-tools`.
 
 - **Config.** A standalone `~/.factory/hooks.json` or `.factory/hooks.json` is keyed
   by event name, with no outer `hooks` object. `settings.json` wraps the same map
@@ -632,25 +632,36 @@ The `droid` CLI is not installed. CLI v0.245.0 (2026-10-20) is the latest entry 
   case-sensitive regex; empty, omitted, or `*` matches every tool. `commandRegex`
   is a second regex against the Execute command string. safe-chains writes into
   `~/.factory/hooks.json`, unwrapped, when that file exists, and otherwise the
-  wrapped form in `~/.factory/settings.json`; matcher `Execute`, timeout 60.
-  Common tool matchers include `Execute`, `Read`, `Edit`, `Create`, `ApplyPatch`,
-  `LS`, `Glob`, `Grep`, `Task`, `FetchUrl`, and `WebSearch`. The changelog's Script
-  runs are a separate command surface; `Execute` does not name them.
+  wrapped form in `~/.factory/settings.json`; matcher `Execute`, timeout 60. Both
+  forms preserve existing settings (`customModels`, other keys) and hooks (`Edit`, `Stop`),
+  and both were verified firing in live v1.39.0 runs.
+  `droid exec --list-tools` includes `Execute` (`{command, fireAndForget, riskLevel, summary, timeout}`,
+  no directory parameter), `Script`, `WaitForScript`, `Edit`, `Create`, `Read`, `FetchUrl`, `WebSearch`,
+  `Skill`, and `ToolSearch`; `Script` and `WaitForScript` are separate command surfaces not matched by `Execute`.
 - **Input.** `session_id`, `transcript_path`, `cwd`, `permission_mode`
   (`off`, `spec`, `auto-low`, `auto-medium`, `auto-high`), `hook_event_name`,
-  and for tools `tool_name` plus `tool_input`. The project root is the
-  `FACTORY_PROJECT_DIR` environment variable.
-- **Decisions.** `hookSpecificOutput.permissionDecision`: `allow` (can bypass the
-  permission prompt), `deny` (the reason is sent to Droid), `ask` (forces a
-  confirmation). `updatedInput` rewrites tool parameters. Exit 0 is success. Exit 2
-  blocks `PreToolUse` and stderr is the reason. Any other non-zero exit is recorded
-  and does not block. `additionalContext` is documented for `PostToolUse`,
-  `UserPromptSubmit`, and `SessionStart`. It is not listed on `PreToolUse`.
-- **What safe-chains emits.** The Claude-shaped allow envelope for a safe command,
-  an empty body otherwise, exit 2 on unreadable or unparsed hook input, and `additionalContext` on `PreToolUse` for the
-  mixed-chain note. It does not emit `deny` or `ask`.
+  and for tools `tool_name` plus `tool_input`. `FACTORY_PROJECT_DIR` is exported in the hook
+  process environment; when `droid exec` ran with `--cwd <proj>/sub` inside a colocated repo,
+  both `cwd` and `FACTORY_PROJECT_DIR` were `<proj>/sub`.
+- **Decisions.** `droid exec` defaults to `permission_mode: "auto-low"` even without `--auto`.
+  In `auto-low`, `Execute` calls with `"riskLevel": "low"` (which Droid instructs the model to
+  label commands such as `cat` and `touch`) **execute unchecked** on empty hook stdout or on
+  `permissionDecision: "ask"`, whereas `"riskLevel": "high"` requires `"allow"` to run (rejected
+  with `permission_rejected` on silence). `hookSpecificOutput.permissionDecision: "deny"`
+  blocks both `low` and `high` calls and delivers `permissionDecisionReason` as `Error: <reason>`.
+  Exit 2 blocks `PreToolUse` and sends stderr (`Error: <stderr>`). Missing binaries and exit 1
+  with empty or `"allow"` stdout fail open (`riskLevel: "low"` executes); however, JSON
+  `permissionDecision: "deny"` on stdout with exit 1 still blocks (`Error: Tool execution blocked by hook`).
+  `additionalContext` on `PreToolUse` was confirmed dropped by v1.39.0 (`tool_result` omits it).
+- **What safe-chains emits.** `permissionDecision: "allow"` for a safe command, and
+  `permissionDecision: "deny"` (`DID_NOT_RUN`) for gated commands (including mixed chains),
+  with no `PreToolUse` `additionalContext`. Unreadable or unparsed hook input exits 2.
+- **Telemetry / update opt-outs (e2e).** `--no-telemetry --no-cloud-sync --disable-builtin-skills`,
+  `settings.json` (`telemetry.enabled: false`, `cloudSessionSync: false`, `disableAutoUpdate: true`,
+  `hideChangelog: true`), env `FACTORY_DISABLE_KEYRING=1`, `FACTORY_DROID_AUTO_UPDATE_ENABLED=false`,
+  `FACTORY_LAUNCH_TELEMETRY_OFF=1`, `FACTORY_LAUNCH_CLOUD_SYNC_OFF=1`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`.
 
-Verified: droid 0.245.0 2026-10-21
+Tested: droid 1.39.0 2026-12-22
 
 ### opencode — docs-checked v2.0.26, 2026-10-21
 
@@ -680,12 +691,11 @@ Verified: droid 0.245.0 2026-10-21
 
 Verified: opencode 2.0.26 2026-10-21
 
-### GitHub Copilot CLI — docs-checked v1.0.101, 2026-10-21
+### GitHub Copilot CLI — Verified live v1.0.129, 2026-12-22
 
-The `copilot` CLI is not installed. v1.0.101 (2026-10-20) is the latest
-[GitHub release](https://github.com/github/copilot-cli/releases/tag/v1.0.101) and the
-matching npm package. The live drive below is v1.0.71. Current contract:
-[hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference).
+Driven live against Copilot CLI v1.0.129 (`copilot -p ...` with BYOK OpenAI provider on loopback)
+and checked against `copilot help hooks`, `copilot help permissions`, `copilot help environment`,
+and `copilot help config`.
 
 - **Config.** `{version: 1, hooks.preToolUse[]}`. A command hook names its script in
   `bash`, `powershell`, `command`, or `exec`. `timeoutSec` is seconds, default 30
@@ -695,81 +705,82 @@ matching npm package. The live drive below is v1.0.71. Current contract:
   `.claude/settings.json`. The CLI does not read `~/.copilot/config.json` for hooks.
   An optional `matcher` is a regex anchored as `^(?:PATTERN)$` against the whole
   `toolName`. safe-chains writes `~/.copilot/hooks/safe-chains.json` with `bash`,
-  `timeoutSec` 60, and no matcher, and self-filters `toolName == "bash"`.
+  `timeoutSec` 60, and no matcher, preserves any existing hooks in that file
+  (`hooks.preToolUse` and other events), and self-filters `toolName == "bash"`.
 - **Input.** camelCase `preToolUse` carries `sessionId`, `timestamp` (a number),
-  `cwd`, `toolName`, and `toolArgs` typed `unknown`. The v1.0.71 drive saw `toolArgs`
-  as a JSON string, and the parser still double-decodes a string. PascalCase
-  `PreToolUse` uses snake_case, Claude tool names (`bash` is reported as `Bash`),
-  and `tool_input` parsed from a JSON string when that parse succeeds. No project-root
-  field is documented.
+  `cwd`, `toolCallId`, `toolName`, and `toolArgs`. In v1.0.129 live drives, `toolArgs`
+  is a JSON **object** (`{"command": "...", ...}`), whereas v1.0.71 sent a JSON string;
+  safe-chains accepts both object and JSON-encoded string forms. `COPILOT_PROJECT_DIR`
+  is now documented in `copilot help environment` ("the repository root, or the working
+  directory outside a repository") and exported in hook process env, and safe-chains
+  reads it as project root (in isolated temp colocated repos launched from `<proj>/sub`,
+  v1.0.129 still set `PWD` and `COPILOT_PROJECT_DIR` to `<proj>/sub`). `bash` tool
+  schema is `{command, description, detach, initial_wait, mode, shellId}` (no directory
+  parameter); sibling tools include `read_bash`, `list_bash`, `stop_bash`,
+  `run_dynamic_workflow`, `edit`, `create`, `view`, `grep`, `glob`, `sql`, `task`,
+  `read_agent`, `write_agent`, `list_agents`, and `skill`.
 - **Decisions.** `permissionDecision` is `allow`, `deny`, or `ask`. Empty output is
-  the default permission flow. `permissionDecisionReason` is required on `deny` and
-  is shown to the agent. `modifiedArgs` replaces the tool arguments. CLI autopilot
-  denies `ask` (no prompt). The cloud agent treats `ask` as `deny`. A hook `allow`
-  does not pre-approve a sandbox escape (`requestSandboxBypass: true`); only `deny`
-  propagates for that request.
-- **Exit codes.** A command `preToolUse` hook fails closed: a crash or any non-zero
-  exit, including exit 2, denies the call even when stdout says `allow`. A timeout
-  fails open and the call continues through the normal permission flow. HTTP
-  `preToolUse` hooks fail open. safe-chains exits 2 on a payload it cannot parse,
-  which is this deny. Empty input stays silent.
+  the default permission flow: in `-p` headless mode, safe-chains `allow` ran `mkdir`
+  and `cat /etc/hosts` without prompting, while silent gated `touch $HOME/gated-ran`
+  failed with `"Permission denied because no interactive user response was available"`.
+  `permissionDecisionReason` is required on `deny` and is shown to the agent. `modifiedArgs`
+  replaces tool arguments. Autopilot denies `ask` (no prompt); cloud agent treats `ask` as `deny`.
+- **Exit codes.** Verified live in v1.0.129: missing binaries and any non-zero exit
+  (tested exit 1 even with `"permissionDecision": "allow"` on stdout) fail closed; a
+  command timeout (`timeoutSec: 1` with `sleep 2`) fails open and runs through Copilot's
+  normal permission flow (`echo` succeeds under `-p`). safe-chains exits 2 on a payload it
+  cannot parse, which is this deny. Empty input stays silent.
 - **What safe-chains emits.** `allow` plus `permissionDecisionReason` for a safe
   command, an empty body for a gated command, and exit 2 on unreadable or unparsed
   hook input. It does not emit `ask`.
-  `additionalContext` is a `postToolUse`, `sessionStart`, and `subagentStart` field,
-  not a `preToolUse` field.
-- **Live drive (v1.0.71, 2026-07).** Per-repo `.github/hooks/*.json` fired on bash
-  calls. A forced `deny` blocked `echo` and showed the reason. A forced `allow` ran
-  `cat /etc/hosts` with no directory-access prompt. That is the last drive against
-  a running CLI.
+  `additionalContext` is documented on `postToolUse` and `userPromptSubmitted`, not `preToolUse`.
+- **Telemetry / update opt-outs (e2e).** `--no-auto-update --disable-client-telemetry
+  --disable-builtin-mcps --no-custom-instructions`, `COPILOT_OFFLINE=true`,
+  `COPILOT_TELEMETRY_DISABLED=true`, `COPILOT_AUTO_UPDATE=false`,
+  `COPILOT_DISABLE_LOGIN_SHELL_ENV=true`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`.
 
-Verified: copilot 1.0.101 2026-10-21
+Tested: copilot 1.0.129 2026-12-22
 
-### Qwen Code — docs-checked v0.25.3, 2026-10-21
+### Qwen Code — Verified live v0.31.0, 2026-12-22
 
-The `qwen` binary is not installed. Stable v0.25.3 (2026-10-19) is the latest
-release that is not a preview. A preview v0.25.4-preview.1 exists (2026-10-20).
-Contract read from the English source at tag v0.25.3:
-[hooks.md](https://github.com/QwenLM/qwen-code/blob/v0.25.3/docs/users/features/hooks.md).
-Translated mirrors describe `allow` as skipping the prompt. This section follows
-the English source. Not driven live.
+Driven live against Qwen Code v0.31.0 in both bidirectional `stream-json --approval-mode default`
+and `-p` headless modes against a loopback OpenAI endpoint, and checked against bundled
+`hooks.md` and `approval-mode.md` in v0.31.0.
 
-- **Config.** `hooks.PreToolUse` in settings. The matcher target for tool events
-  is the tool id. The shell tool id is `run_shell_command`. An exact comparison
-  runs first; otherwise the matcher is a regular expression, unanchored unless
-  it starts with `^` or `(`. `timeout` for a command hook is seconds, default 60.
-  A command-hook value of 1000 or more is still read as milliseconds, so an
-  older `60000` is 60 seconds. `QWEN_PROJECT_DIR`,
-  `CLAUDE_PROJECT_DIR`, and `GEMINI_PROJECT_DIR` are set on the hook process.
-- **Decisions.** `hookSpecificOutput.permissionDecision`: `allow`, `deny`, or
-  `ask`. `permissionDecisionReason` is required. `allow` lets the call continue
-  and the usual permission checks and approval prompt still apply. `deny` blocks
-  the tool and returns an error to the model. `ask` prompts in the TUI and no
-  permission rule, approval mode (including YOLO), or `PermissionRequest` hook
-  approves the call instead. A `PermissionRequest` hook can still deny it. In
-  headless `--prompt` runs, background subagents, and ACP sessions, `ask` is
-  treated as `deny`. `updatedInput` replaces the whole tool input. It is not a
-  merge. `additionalContext` is appended to the tool result the model sees.
-  It is delivered whatever the decision, and dropped when the user declines an
-  `ask` or the call is cancelled. The output options mark `permissionDecision`
-  and `permissionDecisionReason` required.
-- **Exit codes.** Exit 0 with a JSON object controls the call. Exit 2 ignores
-  stdout and passes stderr to the model as the block reason. Any other non-zero
-  exit continues.
-- **What safe-chains emits.** A Claude-shaped `permissionDecision: "allow"` for
-  a safe command, an empty body otherwise, exit 2 on unreadable or unparsed hook
-  input, and `additionalContext` with no
-  decision for the mixed-chain note. The installed matcher is
-  `^run_shell_command$`, with a `timeout` of `60`. Earlier releases installed
-  `^Bash$`, which never fired: a matcher that starts with `^` is only a regular
-  expression, and the `Bash` alias is compared exactly. Running setup again
-  rewrites that entry and its `60000` timeout in place. A present `tool_name`
-  must be `run_shell_command` or `Bash`.
-- **Other command surface.** In Code Mode, a call made from an `exec` script
-  returns its result to the script. Its `PreToolUse` context is appended to the
-  `exec` result.
+- **Config.** `hooks.PreToolUse` in `~/.qwen/settings.json`. The matcher target for tool events
+  is the tool id; the shell tool id is `run_shell_command`. Exact comparison runs first;
+  otherwise the matcher is a regular expression, unanchored unless starting with `^` or `(`.
+  `timeout` for a command hook is seconds (default 60; values ≥ 1000 still read as ms).
+  `QWEN_PROJECT_DIR`, `CLAUDE_PROJECT_DIR`, and `GEMINI_PROJECT_DIR` are set on the hook process.
+  v0.31.0 adds `onFailure: "continue" | "block"`, per-hook `if` rule filtering,
+  `PermissionRequest` (`hookSpecificOutput.decision.behavior: "allow" | "deny"`), `PermissionDenied`,
+  persistent `hooks.disabled` with session circuit breakers, and sibling shell tool `monitor`
+  (`SHELL_TOOL_NAMES = {"run_shell_command", "monitor"}`; `monitor` is not matched by `^run_shell_command$`).
+- **Decisions.** `hookSpecificOutput.permissionDecision`: `allow`, `deny`, or `ask`. Live-verified
+  in `stream-json --approval-mode default`: `allow` lets the call continue to Qwen's `can_use_tool`
+  prompt (declining stops execution), and in `-p` headless runs without `--allowed-tools run_shell_command`,
+  even an `allow` hook result is declined (`"Qwen Code requires permission to use \"run_shell_command\", but that permission was declined. Matching deny rule: \"run_shell_command\"."`).
+  `ask` forces prompt (falling back to deny in headless/`-p`). `updatedInput` replaces the whole
+  `tool_input`. `additionalContext` on `PreToolUse` (with no decision field) is verified live:
+  Qwen appends `"did not auto-approve 1 of 2 segments"` to the model's `tool` result message.
+  `tool_input.directory` overrides `cwd` when absolute (verified in-project allowed vs outside-project
+  abstained); a relative `directory` (`"sub"`) falls to `UNKNOWN_WORKDIR` (`declared_cwd`).
+- **Exit codes.** Verified live in v0.31.0: exit 0 JSON controls the call; exit 2 ignores
+  stdout and passes stderr to the model as the block reason; missing binaries and exit 1
+  (even with JSON `permissionDecision: "deny"` on stdout) continue: a tool already allowed
+  (`--allowed-tools run_shell_command`) executes, and without that `-p` still declines it.
+- **What safe-chains emits.** Claude-shaped `permissionDecision: "allow"` for a safe command,
+  an empty body otherwise, exit 2 on unreadable or unparsed hook input, and `additionalContext` with no
+  decision for the mixed-chain note. A present `tool_name` must be `run_shell_command` or `Bash`.
+  Installed matcher is `^run_shell_command$`, timeout `60`; setup preserves existing settings,
+  custom `PreToolUse`/`Stop` hooks, and rewrites legacy `^Bash$` / `60000` entries in place.
+- **Telemetry / update opt-outs (e2e).** `--chat-recording false`, settings `telemetry.enabled: false`,
+  `privacy.usageStatisticsEnabled: false`, `general.enableAutoUpdate: false`, env
+  `QWEN_CODE_SKIP_UPDATE_CHECK_ONCE=true`, `QWEN_CODE_MODELS_DEV_REFRESH=off`,
+  `QWEN_CODE_DISABLE_PRECONNECT=1`, plus loopback `HTTP_PROXY`/`HTTPS_PROXY`. Note: even with
+  `--chat-recording false`, Qwen issues a background `manage_memory` completion request after turns.
 
-Verified: qwen 0.25.3 2026-10-21
+Tested: qwen 0.31.0 2026-12-22
 
 #### Directory arguments on the shell tool (checked 2026-11-22)
 
@@ -781,10 +792,9 @@ in the envelope's top-level `cwd`, and the folder is unknown only when that is m
 - **Gemini CLI**: `run_shell_command` takes `dir_path`, "the absolute path or relative path from
   workspace root where the command runs"
   ([shell tool docs](https://geminicli.com/docs/tools/shell/)).
-- **Qwen Code**: `ShellToolParams` has `directory`, used as `this.params.directory ||
-  this.config.getTargetDir()`
-  ([shell.ts at v0.25.3](https://github.com/QwenLM/qwen-code/blob/v0.25.3/packages/core/src/tools/shell.ts)).
+- **Qwen Code**: `ShellToolParams` has `directory`, live-verified in v0.31.0 (`run_shell_command`: absolute `directory` overrides `cwd`; relative `directory` falls to `UNKNOWN_WORKDIR`).
 - **Antigravity**: top-level `cwd`, overridden by an absolute `toolCall.args.Cwd` when the envelope sends one (above).
+- **Copilot CLI (v1.0.129) / Factory Droid (v1.39.0)**: verified in schemas (`bash`, `Execute`) that neither shell tool accepts a directory argument.
 
 ## Model-visible context injection (`additionalContext`)
 
@@ -796,13 +806,13 @@ flow is untouched.
 |---------|-----------------------------|------------|
 | Claude  | Yes ([Hooks](https://code.claude.com/docs/en/hooks), verified live v2.1.346 on 2026-12-18) | emit on the mixed-chain case |
 | Grok    | Yes, on settings-file `PreToolUse` (`~/.grok/docs/user-guide/10-hooks.md`; clipped at 10,000 characters; dropped on hook deny, prompt reject, and `defer`) | default abstain |
-| Qwen    | Yes on `PreToolUse` ([hooks.md](https://github.com/QwenLM/qwen-code/blob/v0.25.3/docs/users/features/hooks.md) at v0.25.3). Output options also mark `permissionDecision` and `permissionDecisionReason` required | emit on the mixed-chain case, with no decision |
-| Droid   | Not listed on `PreToolUse` ([hooks reference](https://docs.factory.com/reference/hooks-reference.md) lists it on `PostToolUse`, `UserPromptSubmit`, `SessionStart`) | code still emits it on `PreToolUse` |
+| Qwen    | Yes on `PreToolUse` (verified live v0.31.0 on 2026-12-22) | emit on the mixed-chain case, with no decision |
+| Droid   | Dropped on `PreToolUse` (verified live CLI v1.39.0 on 2026-12-22; docs list `PostToolUse`, `UserPromptSubmit`, `SessionStart`) | default abstain; target emits `Deny` on gated/mixed chains |
 | Codex   | Yes on `PreToolUse` ([Hooks](https://learn.chatgpt.com/docs/hooks), CLI 0.164.0). `PermissionRequest`, `PreModelRequest`, and `PostModelRequest` have no `additionalContext` field | default abstain (emit nothing) |
 | Cursor  | No `additionalContext` on `beforeShellExecution` ([Hooks](https://cursor.com/docs/hooks): `permission`, `user_message`, `agent_message`) | default abstain |
 | Gemini  | Not a `BeforeTool` field ([hooks reference](https://geminicli.com/docs/hooks/reference/) puts `additionalContext` on `BeforeAgent`) | n/a |
 | agy     | No context field ([Hooks](https://antigravity.google/docs/hooks): `decision`, `reason`, `overwrite`, `permissionOverrides`) | n/a |
-| Copilot | Not a `preToolUse` field (v1.0.101 [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference): `postToolUse`, `sessionStart`, `subagentStart`) | default abstain |
+| Copilot | Not a `preToolUse` field (v1.0.129 `copilot help hooks`: `postToolUse`, `userPromptSubmitted`) | default abstain |
 
 Targets without verified support keep `HookFormat::render_context`'s default,
 which emits an empty body — i.e. exactly the prior abstain behavior, no
@@ -833,14 +843,14 @@ e2e note):
 | Gemini   | ✅ (also `GEMINI_CWD` env; `tool_input.dir_path` is read as the cwd when present) | ✅ | `GEMINI_PROJECT_DIR` env var |
 | agy      | ✅ (top-level `cwd`; absolute `toolCall.args.Cwd` overrides it; neither means unknown) | ✅ | `workspacePaths[0]` in the payload |
 | Grok     | ✅ (event `cwd` is the session directory on grok's own shell; an absolute `toolInput.cwd` that differs is where the command runs) | ✅ | `workspaceRoot` in the payload (also `GROK_WORKSPACE_ROOT` and `CLAUDE_PROJECT_DIR`) |
-| Droid    | ✅ | ✅ | `FACTORY_PROJECT_DIR` env var |
-| Qwen     | ✅ (`tool_input.directory` is read as the cwd when present) | ✅ | `QWEN_PROJECT_DIR` env var |
+| Droid    | ✅ (live-verified v1.39.0) | ✅ (live-verified v1.39.0; equals `--cwd`) | `FACTORY_PROJECT_DIR` env var |
+| Qwen     | ✅ (`tool_input.directory` live-verified v0.31.0) | ✅ (live-verified v0.31.0) | `QWEN_PROJECT_DIR` env var |
 | Codex    | ✅ (the command's own folder from 0.166, model-chosen; before, the turn's) | ❌ | no distinct project root; the hook process's own folder (the turn's) is the root |
-| Copilot  | ✅ | ❌ | cwd only — no documented root field/var |
+| Copilot  | ✅ (live-verified v1.0.129) | ✅ (live-verified v1.0.129; equals `cwd` in temp repo subdirs) | `COPILOT_PROJECT_DIR` env var |
 | opencode | ❌ in safe-chains | ❌ in safe-chains | v2 `permission.evaluate` receives the shell command as a resource; safe-chains installs no plugin |
 
-So **7 of 10 give a distinct project root** (env var for 4, payload for cursor,
-agy, and Grok); Codex/Copilot give `cwd` but no root; opencode's evaluate hook
+So **8 of 10 give a distinct project root** (env var for 5, payload for cursor,
+agy, and Grok); Codex gives `cwd` without a separate root; opencode's evaluate hook
 can see the command, and safe-chains installs no plugin so nothing arrives. When a hook reports a cwd but no root, that reported cwd becomes the root when it
 lies inside a known workspace. A directory the model names in place of that cwd
 (`Cwd`, `dir_path`, `directory`, grok `toolInput.cwd`) is where the command runs and does not become the
@@ -858,25 +868,21 @@ Kept as a menu for *future* safe-chains features, with the plausible use:
 | `command` / `tool_input.command` | all | the thing we classify (why we exist) |
 | `tool_name` | Claude, Gemini, Codex, Droid, Copilot, Qwen | scope the hook to the shell tool; skip non-shell tools |
 | `cwd` | all but opencode | cwd-aware classification (HP-19 #1) |
-| project root (env / `workspace_roots`) | Claude, Cursor, Gemini, Droid, Qwen | the root HP-19 needs |
+| project root (env / `workspace_roots`) | Claude, Cursor, Gemini, Droid, Qwen, Copilot | the root HP-19 needs |
 | `session_id` / `conversation_id` | all but opencode | **unforgeable session key for HP-17** session grants |
 | `transcript_path` | Claude, Gemini, Codex, Droid, Qwen | richer context; audit trail |
 | `hook_event_name` | most | confirm we're on the pre-exec event |
-| `tool_use_id` / `turn_id` / `generation_id` | Claude, Codex, Cursor | correlate a decision to a specific call |
+| `tool_use_id` / `turn_id` / `generation_id` | Claude, Codex, Cursor, Copilot (`toolCallId`), Qwen | correlate a decision to a specific call |
 | `model` | Claude (since v2.1.345), Codex, Cursor | per-model policy |
-| `permission_mode` | Claude (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`), Droid, Codex (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`) | respect the user's current mode |
+| `permission_mode` | Claude (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`), Droid, Qwen (`default`, `plan`, `auto_edit`, `auto`, `yolo`), Codex (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`) | respect the user's current mode |
 | `scratchpad_dir` | Claude (since v2.1.257; optional, absent in `-p` without a scratchpad) | session scratchpad recognition without path guessing |
 | `timestamp` | Gemini, Qwen, Copilot | logging |
 | `cursor_version` / cli version | Cursor | version-gate quirks |
 | `user_email` | Cursor | attribution |
 | `last_assistant_message` / `input_messages` | Codex (legacy notify) | intent context |
 
-**e2e testing (owed).** All of the above is derived from docs and our parsers, not
-observed on this machine. The env-var roots especially (`CLAUDE_PROJECT_DIR`,
-`GEMINI_PROJECT_DIR`, `FACTORY_PROJECT_DIR`, `QWEN_PROJECT_DIR`) must be confirmed
-to actually be present in the hook *process* environment at runtime before we
-depend on them. We should eventually stand up **end-to-end tests that install
-safe-chains into each harness on this computer** and capture a real payload +
-process env per harness — both to verify this table and to catch schema drift.
-Until then, treat every ✅ here as "documented, unverified," and keep the
-None-fallback so an absent field is never a security regression.
+**e2e testing.** Claude (`CLAUDE_PROJECT_DIR`, v2.1.346), `agy` (`workspacePaths[0]`, v1.6.0),
+Qwen (`QWEN_PROJECT_DIR`, v0.31.0), Copilot (`COPILOT_PROJECT_DIR`, v1.0.129), and Droid
+(`FACTORY_PROJECT_DIR`, v1.39.0) are now verified live in hook process environments; the remaining
+unmarked ✅ cells (`GEMINI_PROJECT_DIR`, Cursor `workspace_roots[]`, Grok `workspaceRoot`) are still
+from docs/parsers, so keep None-fallbacks so an absent field is never a security regression.

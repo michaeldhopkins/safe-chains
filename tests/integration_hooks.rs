@@ -768,6 +768,88 @@ fn droid_hook_allows_safe_command() {
     assert_eq!(v.pointer("/hookSpecificOutput/permissionDecision").and_then(|d| d.as_str()), Some("allow"),);
 }
 
+#[test]
+fn droid_hook_denies_gated_command_with_reason() {
+    for cmd in ["touch ~/.gated-ran", "zzgatedtool"] {
+        let payload = serde_json::json!({
+            "session_id": "abc",
+            "transcript_path": "/t",
+            "cwd": "/p",
+            "permission_mode": "auto-low",
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Execute",
+            "tool_input": {"command": cmd}
+        })
+        .to_string();
+        let (stdout, _stderr, code) = run_hook(&["hook", "droid"], &payload);
+        assert_eq!(code, 0);
+        let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap_or_default();
+        assert_eq!(v.pointer("/hookSpecificOutput/permissionDecision").and_then(|d| d.as_str()), Some("deny"), "{cmd}: {stdout}");
+        let reason = v
+            .pointer("/hookSpecificOutput/permissionDecisionReason")
+            .and_then(|d| d.as_str())
+            .unwrap_or_default();
+        assert!(reason.contains("did not run"), "unexpected deny reason for `{cmd}`: {reason}");
+    }
+}
+
+#[test]
+fn droid_hook_does_not_emit_ignored_additional_context_on_mixed_chain() {
+    let payload = r#"{
+        "session_id": "abc",
+        "transcript_path": "/t",
+        "cwd": "/p",
+        "permission_mode": "auto-low",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Execute",
+        "tool_input": {"command": "ls -la && zznoent_probe"}
+    }"#;
+    let (stdout, _stderr, code) = run_hook(&["hook", "droid"], payload);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+    assert!(v.pointer("/hookSpecificOutput/additionalContext").is_none(), "{stdout}");
+    assert_eq!(v.pointer("/hookSpecificOutput/permissionDecision").and_then(|d| d.as_str()), Some("deny"));
+}
+
+#[test]
+fn droid_hook_reads_factory_project_dir_env_root() {
+    let home = hooks::canonical_tempdir();
+    let project = home.path().join("projects/proj");
+    let sub = project.join("sub");
+    std::fs::create_dir_all(project.join(".git")).expect("mkdir .git");
+    std::fs::create_dir_all(project.join("other")).expect("mkdir other");
+    std::fs::create_dir_all(&sub).expect("mkdir sub");
+
+    let payload = serde_json::json!({
+        "session_id": "abc",
+        "transcript_path": "/t",
+        "cwd": sub.to_string_lossy(),
+        "permission_mode": "auto-low",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Execute",
+        "tool_input": { "command": "mkdir ../other/inside-root" }
+    })
+    .to_string();
+
+    let mut child = Command::new(binary())
+        .args(["hook", "droid"])
+        .current_dir(&sub)
+        .env("HOME", home.path())
+        .env("FACTORY_PROJECT_DIR", &project)
+        .env_remove("XDG_CONFIG_HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    child.stdin.take().expect("stdin").write_all(payload.as_bytes()).expect("write");
+    let out = child.wait_with_output().expect("wait");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).expect("expected allow json");
+    assert_eq!(v.pointer("/hookSpecificOutput/permissionDecision").and_then(|d| d.as_str()), Some("allow"), "{stdout}");
+}
+
 // ---------------------------------------------------------------
 // Copilot format — flat output, double-encoded toolArgs, `bash` field
 // ---------------------------------------------------------------
@@ -813,6 +895,57 @@ fn copilot_hook_denies_unsafe_via_double_decode() {
     let (stdout, _stderr, code) = run_hook(&["hook", "copilot"], payload);
     assert_eq!(code, 0);
     assert_eq!(stdout, "");
+}
+
+#[test]
+fn copilot_hook_allows_safe_command_with_object_tool_args() {
+    let payload = r#"{
+        "sessionId": "s1",
+        "timestamp": 1797986339076,
+        "cwd": "/path/to/project",
+        "toolCallId": "call_1",
+        "toolName": "bash",
+        "toolArgs": {"command": "ls -la"}
+    }"#;
+    let (stdout, _stderr, code) = run_hook(&["hook", "copilot"], payload);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).expect("expected allow json");
+    assert_eq!(v.get("permissionDecision").and_then(|s| s.as_str()), Some("allow"));
+}
+
+#[test]
+fn copilot_hook_reads_copilot_project_dir_env_root() {
+    let home = hooks::canonical_tempdir();
+    let proj = home.path().join("projects/proj");
+    let sub = proj.join("sub");
+    let sibling = proj.join("other");
+    std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
+    std::fs::create_dir_all(&sub).expect("mkdir sub");
+    std::fs::create_dir_all(&sibling).expect("mkdir sibling");
+    let payload = serde_json::json!({
+        "timestamp": 1,
+        "cwd": sub,
+        "toolName": "bash",
+        "toolArgs": { "command": "mkdir ../other/created" }
+    })
+    .to_string();
+    let mut child = Command::new(binary())
+        .args(["hook", "copilot"])
+        .current_dir(&sub)
+        .env("HOME", home.path())
+        .env("COPILOT_PROJECT_DIR", &proj)
+        .env_remove("XDG_CONFIG_HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    child.stdin.take().expect("stdin").write_all(payload.as_bytes()).expect("write");
+    let out = child.wait_with_output().expect("wait");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_str(stdout.trim()).expect("expected allow json");
+    assert_eq!(v.get("permissionDecision").and_then(|s| s.as_str()), Some("allow"));
 }
 
 /// Cross-target hook contract: for EVERY target with a runtime hook, the abstain path must be

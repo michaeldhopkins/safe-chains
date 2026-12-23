@@ -45,8 +45,8 @@ drift `HARNESS-BEHAVIORS.md` exists to prevent.
 
 Harness classes as of 2026-08 (see `HARNESS-BEHAVIORS.md`, which is authoritative):
 
-- **allow honored, abstain prompts**. Claude, Copilot, Qwen*, Droid*. Wording: "goes to a human"
-- **deny harnesses** (`allow` only declines to deny). Codex, Cursor, Grok, agy. Wording: "blocked"
+- **allow honored, abstain prompts**. Claude, Copilot, Qwen*. Wording: "goes to a human"
+- **deny harnesses** (`allow` only declines to deny). Codex, Cursor, Grok, agy, Droid (its `allow` is honored too). Wording: "blocked"
   WHEN we emit deny, still "goes to a human" when we abstain
 - **no harness**. Direct CLI, `--explain`, unrecognised target. See Rule 4
 
@@ -134,7 +134,7 @@ them, not to paraphrase them.
 
 ## Example outputs
 
-### 1. Unknown command, harness asks the human (Claude, Copilot, Qwen, Droid)
+### 1. Unknown command, harness asks the human (Claude, Copilot, Qwen)
 
 ```
 safe-chains has no entry for the command `warnings`, so it did not auto-approve this.
@@ -144,7 +144,7 @@ If `warnings` is a real command that should be approved, please open an issue:
 https://github.com/michaeldhopkins/safe-chains/issues
 ```
 
-### 2. Unknown command, we emit deny and the harness honours it (Codex, Cursor, Grok, agy)
+### 2. Unknown command, we emit deny and the harness honors it (Codex, Cursor, Grok, agy, Droid)
 
 ```
 safe-chains did not approve this, and the command did not run.

@@ -217,12 +217,12 @@ Run `safe-chains --setup --tool=qwen` to write `~/.qwen/settings.json`. Qwen mir
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^Bash$",
+        "matcher": "^run_shell_command$",
         "hooks": [
           {
             "type": "command",
             "command": "safe-chains hook qwen",
-            "timeout": 60000
+            "timeout": 60
           }
         ]
       }
@@ -256,7 +256,7 @@ Run `safe-chains --setup --tool=droid` to write `~/.factory/settings.json`. Droi
 
 ## GitHub Copilot CLI
 
-Copilot's hook config lives in `~/.copilot/hooks/*.json` (user-global, files merge). Run `safe-chains --setup --tool=copilot` to write `~/.copilot/hooks/safe-chains.json`. Copilot's quirks: the response is a flat object (no `hookSpecificOutput` wrapper), the script-path field is `bash` (not `command`), and `toolArgs` is a JSON-encoded *string* on stdin (the safe-chains adapter double-decodes it). Manual config (substitute absolute path):
+Copilot's hook config lives in `~/.copilot/hooks/*.json` (user-global, files merge). Run `safe-chains --setup --tool=copilot` to write `~/.copilot/hooks/safe-chains.json`. Copilot's quirks: the response is a flat object (no `hookSpecificOutput` wrapper), the script-path field is `bash` (not `command`), and `toolArgs` arrives on stdin as a JSON object (older builds sent a JSON-encoded string, and safe-chains reads both). Manual config (substitute absolute path):
 
 ```json
 {

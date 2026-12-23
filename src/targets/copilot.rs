@@ -63,13 +63,18 @@ impl CopilotTarget {
 
         if path.exists() {
             let contents = std::fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
-            let settings: Value = serde_json::from_str(&contents).map_err(|e| format!("Could not parse {}: {e}", path.display()))?;
+            let mut settings: Value = serde_json::from_str(&contents).map_err(|e| format!("Could not parse {}: {e}", path.display()))?;
             if has_safe_chains_hook(&settings) {
                 return Ok(InstallOutcome::AlreadyConfigured { path });
             }
+            add_hook(&mut settings, exe)?;
+            let output = serde_json::to_string_pretty(&settings).expect("serializing valid JSON");
+            std::fs::write(&path, format!("{output}\n")).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+            return Ok(InstallOutcome::Installed { path });
         }
 
-        let settings = build_settings(exe);
+        let mut settings = json!({ "version": 1 });
+        add_hook(&mut settings, exe)?;
         let output = serde_json::to_string_pretty(&settings).expect("serializing valid JSON");
         std::fs::write(&path, format!("{output}\n")).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
         Ok(InstallOutcome::Installed { path })
@@ -95,9 +100,22 @@ struct CopilotToolArgs {
     command: String,
 }
 
+fn parse_tool_args(raw: Option<Value>) -> Result<CopilotToolArgs, ParseError> {
+    match raw {
+        Some(Value::String(text)) => {
+            serde_json::from_str(&text).map_err(|e| ParseError::unparseable(format!("toolArgs not a parseable JSON string: {e}")))
+        }
+        Some(obj @ Value::Object(_)) => {
+            serde_json::from_value(obj).map_err(|e| ParseError::unparseable(format!("toolArgs object invalid: {e}")))
+        }
+        _ => Err(ParseError::unparseable("toolArgs missing or unexpected JSON type")),
+    }
+}
+
 impl HookFormat for CopilotHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        // Copilot's quirk: toolArgs is a JSON-encoded *string*, not a nested object.
+        // Copilot 1.0.129 sends `toolArgs` as an object; older builds sent a JSON-encoded string.
+        // Accept both so existing callers keep working alongside the current CLI.
         let envelope: CopilotHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
 
         // No matcher: every tool arrives here. A named non-bash tool abstains. A missing name is
@@ -110,14 +128,10 @@ impl HookFormat for CopilotHookFormat {
             Some(_) => {}
         }
 
-        let Some(Value::String(raw_args)) = envelope.tool_args else {
-            return Err(ParseError::unparseable("toolArgs not a JSON string"));
-        };
-        let inner: CopilotToolArgs =
-            serde_json::from_str(&raw_args).map_err(|e| ParseError::unparseable(format!("toolArgs not a parseable JSON string: {e}")))?;
+        let inner = parse_tool_args(envelope.tool_args)?;
         Ok(HookInput::new(
             inner.command,
-            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: None }, // copilot sends cwd but no documented project root
+            HookEnvelopeDirs { cwd: envelope.cwd, cwd_declared: false, root: super::env_root("COPILOT_PROJECT_DIR") },
             None,
             None,
         ))
@@ -159,7 +173,7 @@ impl HookFormat for CopilotHookFormat {
     }
 }
 
-fn build_settings(exe: Option<&Path>) -> Value {
+fn hook_entry(exe: Option<&Path>) -> Value {
     // Copilot's config: flat object with `version` and `hooks.preToolUse[]`.
     // No `matcher` in entries — script self-filters on `toolName`. Field
     // name is `bash` (the script path), NOT `command`. `None` means the
@@ -168,18 +182,18 @@ fn build_settings(exe: Option<&Path>) -> Value {
         .map(|p| format!("{} hook copilot", p.display()))
         .unwrap_or_else(|| "safe-chains hook copilot".to_string());
     json!({
-        "version": 1,
-        "hooks": {
-            "preToolUse": [
-                {
-                    "type": "command",
-                    "bash": resolved,
-                    "comment": "safe-chains: validate every Bash tool call before it runs.",
-                    "timeoutSec": 60,
-                }
-            ]
-        }
+        "type": "command",
+        "bash": resolved,
+        "comment": "safe-chains: validate every Bash tool call before it runs.",
+        "timeoutSec": 60,
     })
+}
+
+fn add_hook(settings: &mut Value, exe: Option<&Path>) -> Result<(), String> {
+    if let Some(obj) = settings.as_object_mut() {
+        obj.entry("version").or_insert_with(|| json!(1));
+    }
+    super::append_hook_entry(settings, "hooks", "preToolUse", hook_entry(exe))
 }
 
 fn has_safe_chains_hook(settings: &Value) -> bool {
@@ -339,5 +353,46 @@ mod tests {
     fn render_response_deny_emits_empty_body() {
         let r = CopilotHookFormat.render_response(Verdict::Denied);
         assert_eq!(r.stdout, "");
+    }
+
+    #[test]
+    fn parse_input_accepts_object_tool_args() {
+        let stdin = r#"{
+            "sessionId": "s1",
+            "timestamp": 1797986339076,
+            "cwd": "/path/to/project",
+            "toolCallId": "call_1",
+            "toolName": "bash",
+            "toolArgs": {"command": "ls -la"}
+        }"#;
+        let parsed = CopilotHookFormat.parse_input(stdin).unwrap();
+        assert_eq!(parsed.command, "ls -la");
+        assert_eq!(parsed.raw_cwd(), Some("/path/to/project"));
+    }
+
+    #[test]
+    fn install_preserves_existing_hooks_in_safe_chains_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let hooks_dir = dir.path().join(".copilot/hooks");
+        std::fs::create_dir_all(&hooks_dir).unwrap();
+        let path = hooks_dir.join("safe-chains.json");
+        let existing = r#"{
+            "version": 1,
+            "hooks": {
+                "preToolUse": [{"type": "command", "bash": "/usr/local/bin/other-guard.sh"}],
+                "postToolUse": [{"type": "command", "bash": "/usr/local/bin/audit.sh"}]
+            }
+        }"#;
+        std::fs::write(&path, existing).unwrap();
+
+        let outcome = target().install_with(dir.path(), Some(Path::new(EXE))).unwrap();
+        assert!(matches!(outcome, InstallOutcome::Installed { .. }));
+
+        let settings: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let pre = settings.pointer("/hooks/preToolUse").and_then(Value::as_array).unwrap();
+        assert_eq!(pre.len(), 2, "must append beside existing preToolUse hook: {settings}");
+        assert_eq!(pre[0]["bash"], "/usr/local/bin/other-guard.sh");
+        assert!(pre[1]["bash"].as_str().unwrap().contains("safe-chains"));
+        assert_eq!(settings.pointer("/hooks/postToolUse/0/bash").and_then(Value::as_str), Some("/usr/local/bin/audit.sh"));
     }
 }
