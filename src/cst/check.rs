@@ -54,7 +54,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let (_walk, _dot_names) = (ScopeWalk::enter(), super::opaque::glob::enter_dot_names(script));
     let _pager = super::pager_set::enter_pager_set(script);
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
-    let (mut previous, mut ran_in): (Option<ListOp>, Vec<Cwd>) = (None, Vec::new());
+    let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
     let mut out = Vec::with_capacity(script.0.len());
     for (at, stmt) in script.0.iter().enumerate() {
@@ -79,7 +79,10 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         for name in effects.funcs {
             poison_function(name);
         }
-        bind_definition(before, &script.0[at..], &mut _funcs);
+        bind_definition(before, &script.0[at..], &mut _funcs, &mut chained);
+        if stmt.op != Some(ListOp::And) {
+            chained.drain(..).for_each(poison_function);
+        }
     }
     out
 }

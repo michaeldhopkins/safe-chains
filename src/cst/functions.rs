@@ -72,19 +72,23 @@ pub(super) fn define_function(name: String, body: Script) -> FuncScope {
 
 /// Binds the function `rest` starts by defining, if it does, for the statements after it.
 ///
-/// A call is judged as the body only when the definition certainly ran in this shell. Behind `&&`
-/// or `||`, or in a list `&` sends to a subshell, the name may still be a program, so calls to it
-/// are refused.
-pub(super) fn bind_definition(previous: Option<ListOp>, rest: &[Stmt], scopes: &mut Vec<FuncScope>) {
+/// A call is judged as the body only when the definition certainly ran in this shell. Behind `||`,
+/// or in a list `&` sends to a subshell, the name may still be a program, so calls to it are
+/// refused. Behind `&&` it ran for as long as the unbroken `&&` chain goes on: its name is added
+/// to `chained`, and the walk makes it unknown where the chain ends.
+pub(super) fn bind_definition(previous: Option<ListOp>, rest: &[Stmt], scopes: &mut Vec<FuncScope>, chained: &mut Vec<String>) {
     let Some([Cmd::FunctionDef { name, body }]) = rest.first().map(|stmt| stmt.pipeline.commands.as_slice()) else {
         return;
     };
     let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
     let list_end = rest.iter().map(|stmt| stmt.op).find(|op| !conditional(op));
-    if conditional(&previous) || list_end == Some(Some(ListOp::Amp)) {
+    if previous == Some(ListOp::Or) || list_end == Some(Some(ListOp::Amp)) {
         poison_function(name.clone());
     } else {
         scopes.push(define_function(name.clone(), body.clone()));
+        if previous == Some(ListOp::And) {
+            chained.push(name.clone());
+        }
     }
 }
 
