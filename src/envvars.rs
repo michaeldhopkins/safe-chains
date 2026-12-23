@@ -72,6 +72,10 @@ pub(crate) enum Shape {
     /// The value names a rustup toolchain, as `cargo +name` does. A path selects a toolchain
     /// directory whose binaries then run, so only the name shape the `+name` selector admits passes.
     ToolchainName,
+    /// The value names at most a file in the folder the command runs in, which is the project's own
+    /// code: a word of letters, digits, `_` and `-`. A shell reads the file, so one in front of a
+    /// shell is refused (`runs_a_shell_with_a_startup_file`).
+    BareWord,
     /// The value names the shell a program starts (`SHELL`). Allowed only as one of the shells,
     /// named in full in a standard system bin directory.
     ShellProgram,
@@ -336,6 +340,13 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::CommandSearch => command_search::command_search_verdict(name, appends, value),
         Shape::Program => crate::pathgate::program_verdict(value),
         Shape::ShellText => shell_words::shell_text_verdict(value),
+        Shape::BareWord => {
+            if !appends && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')) {
+                Verdict::Allowed(SafetyLevel::Inert)
+            } else {
+                Verdict::Denied
+            }
+        }
         Shape::ToolchainName => {
             if is_toolchain_name(value) {
                 Verdict::Allowed(SafetyLevel::Inert)
@@ -344,6 +355,15 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
             }
         }
     }
+}
+
+const SHELLS: &[&str] = &["ash", "bash", "csh", "dash", "fish", "ksh", "sh", "tcsh", "zsh"];
+
+/// Whether `name` is given a startup file in front of a command line that names a shell.
+pub(crate) fn runs_a_shell_with_a_startup_file<'a>(name: &str, value: &str, mut words: impl Iterator<Item = &'a str>) -> bool {
+    !value.is_empty()
+        && shape_of(name) == Some(Shape::BareWord)
+        && words.any(|word| word.split_whitespace().any(|w| SHELLS.contains(&w.rsplit('/').next().unwrap_or(w))))
 }
 
 pub(crate) fn is_toolchain_name(name: &str) -> bool {

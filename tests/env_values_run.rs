@@ -26,7 +26,7 @@ fn routes(name: &str, value: &str) -> Vec<String> {
 #[test]
 fn a_value_that_is_run_or_expanded_asks_whatever_it_is() {
     for name in [
-        "BASH_ENV", "ENV", "NULLCMD", "READNULLCMD", "STTY", "MAILPATH", "TCLLIBPATH", "ERL_FLAGS", "ERL_AFLAGS", "ERL_ZFLAGS",
+        "BASH_ENV", "NULLCMD", "READNULLCMD", "STTY", "MAILPATH", "TCLLIBPATH", "ERL_FLAGS", "ERL_AFLAGS", "ERL_ZFLAGS",
         "ELIXIR_ERL_OPTIONS",
     ] {
         for value in ["`unknown-program-zz`", "$(unknown-program-zz)", "./x.sh", "plain", "cat"] {
@@ -97,5 +97,25 @@ fn a_function_taken_from_a_file_is_refused_in_every_flag_order() {
     }
     for line in ["typeset -f ls", "typeset -u NAME=x", "declare -F"] {
         assert!(ok(line), "{line}");
+    }
+}
+
+#[test]
+fn a_bare_word_for_env_names_at_most_a_project_file() {
+    for line in
+        ["ENV=production npm test", "ENV=test pytest", "export ENV=staging", "env ENV=test pytest", "ENV=pre_prod-2 ls", "ENV=staging; ls"]
+    {
+        assert!(ok(line), "{line}");
+    }
+    for value in ["$HOME", "`pwd`", "$(pwd)", "a/b", "/tmp/x", "~", "~x", ".", "./x", "..", "x.sh", "a b"] {
+        for line in [format!("ENV='{value}' ls"), format!("env ENV='{value}' ls"), format!("export ENV='{value}'")] {
+            assert!(!ok(&line), "{line}");
+        }
+    }
+    for line in [
+        "ENV=x sh", "ENV=x bash -c true", "ENV=x /bin/sh -c true", "env ENV=x zsh -c true", "ENV=x timeout 5 sh -c true",
+        "ENV=x env dash -c true", "ENV+=x ls", "BASH_ENV=x ls", "BASH_ENV=production npm test", "export BASH_ENV=staging",
+    ] {
+        assert!(!ok(line), "{line}");
     }
 }

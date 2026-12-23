@@ -52,6 +52,8 @@
 #                /usr/bin, /usr/local/bin, /opt/homebrew/bin, /sbin, /usr/sbin), or an absolute
 #                directory the exec-path rule admits (the project). An empty value or element, or a
 #                relative one, searches the working directory, which can change, so it is refused.
+#   bare-word    the value is a word of letters, digits, _ and -, naming at most a file in the
+#                folder the command runs in, which is the project's own. Refused in front of a shell.
 #   shell-text   the value is pasted into a shell command line the program evaluates (macOS man is a
 #                shell script that evaluates page paths and the output of `locale`) → refused when it
 #                holds a backtick, $, a double quote, a backslash, ; | & ( ) < > or a line break;
@@ -163,7 +165,7 @@ measured = false
 shape = "opaque"
 because = "non-interactive bash expands the value ($( ), backticks, parameters) and then sources the file it names (measured: executes)"
 [env.ENV]
-shape = "opaque"
+shape = "bare-word"
 because = "an interactive sh expands the value and then sources the file it names, as bash does with BASH_ENV"
 measured = false
 [env.NULLCMD]

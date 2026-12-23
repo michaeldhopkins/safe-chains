@@ -471,7 +471,7 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) {
         return Verdict::Denied;
     }
-    if super::rebinding::changes_a_value_in_front(cmd) {
+    if super::rebinding::changes_a_value_in_front(cmd) || starts_a_shell_with_a_startup_file(cmd) {
         return Verdict::Denied;
     }
 
@@ -532,6 +532,13 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 
     let cmd_v = super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), leaf_verdict)));
     sub_v.combine(cmd_v).combine(redir_v)
+}
+
+fn starts_a_shell_with_a_startup_file(cmd: &SimpleCmd) -> bool {
+    let words: Vec<String> = cmd.words.iter().map(Word::eval).collect();
+    cmd.env
+        .iter()
+        .any(|(name, value)| crate::envvars::runs_a_shell_with_a_startup_file(name, &value.eval(), words.iter().map(String::as_str)))
 }
 
 fn leaf_verdict(tokens: &[Token]) -> Verdict {
