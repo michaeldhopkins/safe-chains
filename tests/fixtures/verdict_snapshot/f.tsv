@@ -751,9 +751,9 @@ find . -exec cat {} \\;	safe-read
 find . -exec perl -ne 'print if /{}/' a.txt \\;	denied
 find . -exec rm -rf {} +	safe-write
 find . -exec rm {} \\;	safe-write
-find . -execdir cat {} \\;	safe-read
-find . -execdir grep pattern {} \\;	safe-read
-find . -execdir rm {} \\;	safe-write
+find . -execdir cat -- {} \\;	safe-read
+find . -execdir grep pattern ./{} \\;	safe-read
+find . -execdir rm -- {} \\;	safe-write
 find . -fls /tmp/list.txt	denied
 find . -fprint /tmp/list.txt	denied
 find . -fprint0 /tmp/list.txt	denied

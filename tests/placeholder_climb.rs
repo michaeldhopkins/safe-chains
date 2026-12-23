@@ -67,8 +67,8 @@ fn execdir_is_judged_beside_each_match() {
 fn ordinary_commands_on_each_match_still_work() {
     for command in [
         r"find . -name x -exec rm {} \;", r"find . -type f -exec grep -l foo {} +", r#"find "$(pwd)" -name x -exec cat {} \;"#,
-        r"find . -name '*.txt' -execdir cat {} \;", r"find sub -name x -execdir touch y \;", r"find . -name x -execdir mv {} {}.bak \;",
-        "fd -x cat {//}/{/}",
+        r"find . -name '*.txt' -execdir cat -- {} \;", r"find sub -name x -execdir touch y \;",
+        r"find . -name x -execdir mv -- {} {}.bak \;", "fd -x cat {//}/{/}",
     ] {
         assert!(approves(command), "refused {command}");
     }

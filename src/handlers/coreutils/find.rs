@@ -86,7 +86,16 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
                 }
                 for (dir, item_base) in runs_in {
                     let _there = crate::pathctx::enter_cwd(dir);
-                    match judge_exec(&exec, item_base, walk) {
+                    let mut verdict = judge_exec(&exec, item_base, walk);
+                    if s == "-execdir" {
+                        verdict = crate::handlers::fd::refused_as_an_option(
+                            verdict,
+                            &exec,
+                            |w| w.starts_with("{}"),
+                            |words| crate::argv_verdict(&shell_words::join(words)),
+                        );
+                    }
+                    match verdict {
                         Verdict::Denied => return Verdict::Denied,
                         Verdict::Allowed(l) => level = level.max(l),
                     }
@@ -220,8 +229,8 @@ mod tests {
         find_exec_grep_l: "find . -name '*.rb' -exec grep -l pattern {} \\;",
         find_exec_grep_l_plus: "find . -name '*.rb' -exec grep -l pattern {} +",
         find_exec_cat: "find . -exec cat {} \\;",
-        find_execdir_cat: "find . -execdir cat {} \\;",
-        find_execdir_grep: "find . -execdir grep pattern {} \\;",
+        find_execdir_cat: "find . -execdir cat -- {} \\;",
+        find_execdir_grep: "find . -execdir grep pattern ./{} \\;",
         find_exec_grep_safe: "find . -name '*.py' -exec grep pattern {} +",
         find_exec_nested_bash_safe: "find . -exec bash -c 'git status' \\;",
         // engine-authoritative: deleting WORKTREE files via -exec is admitted at developer
@@ -233,7 +242,7 @@ mod tests {
         find_delete: "find . -name '*.tmp' -delete",
         find_type_delete: "find . -type f -name '*.bak' -delete",
         find_delete_after_valued: "find . -mtime -7 -delete",
-        find_execdir_unsafe: "find . -execdir rm {} \\;",
+        find_execdir_unsafe: "find . -execdir rm -- {} \\;",
         // Allowlist coverage: `-`-prefixed VALUES of valued primaries aren't mistaken for primaries.
         find_size_negative: "find . -size -1M",
         find_mtime_negative: "find . -mtime -7 -type f",

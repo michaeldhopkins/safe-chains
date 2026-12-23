@@ -65,9 +65,34 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
             Verdict::Allowed(l) => level = level.max(l),
         }
     }
+    let level = refused_as_an_option(
+        Verdict::Allowed(level),
+        &exec,
+        |word| word.starts_with("{/}") || word.starts_with("{/.}"),
+        |words| crate::argv_verdict(&shell_words::join(words)),
+    );
     // A match's name is text nobody has seen, so the command must also stand one that is code.
     let embedded = exec.iter().any(|w| w.contains('{') && !matches!(*w, "{}" | "{/}" | "{//}" | "{.}" | "{/.}"));
-    crate::cst::opaque::refused_as_any_content(Verdict::Allowed(level), embedded, |probe| judge(probe, false))
+    crate::cst::opaque::refused_as_any_content(level, embedded, |probe| judge(probe, false))
+}
+
+/// `verdict`, refused when a flag nobody declares is refused where a word that is a bare file name
+/// stands.
+pub(crate) fn refused_as_an_option(
+    verdict: Verdict,
+    exec: &[&str],
+    is_bare_name: impl Fn(&str) -> bool,
+    judge: impl Fn(&[&str]) -> Verdict,
+) -> Verdict {
+    if !exec.iter().any(|word| is_bare_name(word)) {
+        return verdict;
+    }
+    [crate::cst::opaque::FLAG_PROBE, crate::cst::opaque::SHORT_PROBE]
+        .iter()
+        .fold(verdict, |verdict, probe| {
+            let words: Vec<&str> = exec.iter().map(|word| if is_bare_name(word) { *probe } else { *word }).collect();
+            crate::cst::opaque::refused_as_content(verdict, judge(&words))
+        })
 }
 
 /// A word built by GLUING a match onto a literal prefix is as unknowable as the bare match.
