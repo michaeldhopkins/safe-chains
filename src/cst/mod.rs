@@ -31,6 +31,9 @@ pub(crate) mod heredocs;
 mod known_word;
 #[cfg(test)]
 mod known_word_tests;
+mod leaf;
+#[cfg(test)]
+mod leaf_tests;
 mod loops;
 #[cfg(test)]
 mod loops_tests;
@@ -238,6 +241,7 @@ pub enum Redir {
 pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
 pub use explain::{Explanation, SegmentReport, explain, explain_with_coverage};
 pub(crate) use explain::{denied_inner_words, first_denied_stage, first_refused_command};
+pub(crate) use leaf::approved_by_an_entry;
 pub(crate) use new_process::{argv_verdict, enter_unset, line_is_a_lone_open};
 pub(crate) use pager_set::pager_may_be_set;
 pub use parse::parse;

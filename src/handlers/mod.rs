@@ -240,7 +240,8 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         _ => false,
     };
     specific
-        || response_files::hands_over_a_response_file(crate::registry::canonical_name(first.command_name()), tokens)
+        || (response_files::hands_over_a_response_file(crate::registry::canonical_name(first.command_name()), tokens)
+            && crate::cst::approved_by_an_entry(tokens).is_none())
         || followed_read::follows_a_secret(tokens)
 }
 

@@ -10,8 +10,8 @@ pub(super) use super::scope_budget::scope_budget_spent;
 use super::scope_budget::{ScopeWalk, UNCERTAIN_VALUE, rebind_uncertain};
 use super::{Cmd, ListOp, Pipeline, Script, SimpleCmd, Stmt, Word, WordPart};
 use crate::parse::Token;
+use crate::pathctx::judging;
 use crate::verdict::{SafetyLevel, Verdict};
-use crate::{handlers, pathctx::judging};
 
 pub fn is_safe_command(input: &str) -> bool {
     command_verdict(input).is_allowed()
@@ -455,7 +455,7 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     let redir_v = redirect_verdict(&cmd.redirs);
-    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) || super::secret_vars::simple_reveals(cmd) {
+    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) || super::leaf::reveals_a_secret(cmd) {
         return Verdict::Denied;
     }
     if super::rebinding::changes_a_value_in_front(cmd) || super::new_process::starts_a_shell_with_a_startup_file(cmd) {
@@ -520,18 +520,9 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
         return Verdict::Denied;
     }
 
-    let cmd_v = super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), leaf_verdict)));
+    let cmd_v =
+        super::netargs::with_args(cmd, || super::opaque::probed_verdict(cmd, &words, judging(!cmd.env.is_empty(), super::leaf::verdict)));
     sub_v.combine(cmd_v).combine(redir_v)
-}
-
-fn leaf_verdict(tokens: &[Token]) -> Verdict {
-    if crate::registry::is_custom_denied(tokens) {
-        return Verdict::Denied;
-    }
-    crate::handlers::direct_script::judged(tokens, |tokens| {
-        let legacy = handlers::dispatch(tokens);
-        super::netargs::with_egress(tokens, crate::engine::bridge::gated_engine_verdict(tokens).unwrap_or(legacy))
-    })
 }
 
 fn eval_verdict(cmd: &SimpleCmd) -> Verdict {

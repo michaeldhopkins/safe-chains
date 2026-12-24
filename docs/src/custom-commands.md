@@ -7,6 +7,12 @@ safe-chains ships definitions for hundreds of tools. To add an in-house CLI or d
 
 When a command is defined in both, a trusted project definition overrides the user-level one.
 
+## An entry does what it says
+
+An entry that approves a command is the answer for that command, the commands it wraps included. If your entry lets `sudo` take any words, `sudo rm -rf /` and `sudo cat /etc/shadow` are approved, because you wrote that they may be. The built-in rules do not read inside it.
+
+What the shell does around the command is still checked: redirects, variables set in front of it, command substitutions, and the other commands on the line. A `deny` rule still wins, and words an entry does not cover are judged as if the entry were not there.
+
 ## Project files must be trusted
 
 A repo's `.safe-chains.toml` sits inside the code safe-chains checks, and whatever edits the repo can edit that file. safe-chains ignores it until you pin the directory in your user config:
