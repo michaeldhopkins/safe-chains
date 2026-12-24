@@ -17,6 +17,7 @@ pub(crate) struct BehaviorSpec {
     pub long: Vec<String>,
     pub valued_long: Vec<String>,
     pub numeric_shorthand: bool,
+    pub max_operands: Option<usize>,
     /// Flags whose presence widens the scale to unbounded (`rm -r`, `grep -r`).
     pub unbounded_flags: Vec<String>,
     /// Valued flags whose VALUE is a path to gate (`touch -r REF` reads REF), with its role.

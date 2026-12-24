@@ -76,6 +76,7 @@ mod tests {
                 long: long.clone(),
                 valued_long: valued_long.clone(),
                 numeric_shorthand: false,
+                max_operands: None,
                 unbounded_flags: unbounded.clone(),
                 path_flags: Vec::new(),
                 transfer: None,
@@ -117,6 +118,7 @@ mod tests {
                 long: Vec::new(),
                 valued_long: Vec::new(),
                 numeric_shorthand: false,
+                max_operands: None,
                 unbounded_flags: Vec::new(),
                 path_flags: Vec::new(),
                 transfer: Some(TransferSpec {
@@ -144,6 +146,7 @@ mod tests {
                 long: Vec::new(),
                 valued_long: Vec::new(),
                 numeric_shorthand: false,
+                max_operands: None,
                 unbounded_flags: Vec::new(),
                 path_flags: Vec::new(),
                 transfer: None,

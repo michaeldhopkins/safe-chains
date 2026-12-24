@@ -1383,3 +1383,8 @@
 #
 # When commands are piped or chained, the highest level wins.
 # Unlisted commands are always denied regardless of level.
+
+# [command.behavior] max_operands: the most path operands the command takes. More than that is
+# refused. `unlink FILE` takes exactly one; the operand's presence is required by operation =
+# "destroy" itself.
+# max_operands = 1

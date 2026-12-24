@@ -276,3 +276,26 @@ proptest! {
         prop_assert!(!is_safe_command(&line), "{line}");
     }
 }
+
+proptest! {
+    #[test]
+    fn unlink_is_judged_as_rm_of_the_one_file(
+        path in proptest::sample::select(vec![
+            "./a.txt", "build/out.txt", ".git/config", ".envrc", "/etc/hosts", "~/notes.txt", "~/.ssh/id_rsa", "../sibling", "/tmp/x", "$HOME/x", ".",
+        ]),
+        other in "\\./[a-z]{1,8}",
+    ) {
+        prop_assert_eq!(command_verdict(&format!("unlink {path}")).is_allowed(), command_verdict(&format!("rm {path}")).is_allowed(), "{}", path);
+        let two = format!("unlink {other} {path}");
+        prop_assert!(!is_safe_command(&two), "{two}");
+    }
+}
+
+#[test]
+fn unlink_removes_one_project_file_and_takes_no_option() {
+    assert!(is_safe_command("unlink ./build/out.txt"));
+    assert!(is_safe_command("unlink -- ./build/out.txt"));
+    for line in ["unlink", "unlink -f ./a", "unlink -r ./a", "unlink ./a ./b", "unlink /etc/hosts"] {
+        assert!(!is_safe_command(line), "{line}");
+    }
+}

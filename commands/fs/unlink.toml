@@ -1,0 +1,30 @@
+[[command]]
+writes_cwd = "named"
+name = "unlink"
+description = "Calls unlink(2) on the one file named, removing that directory entry: a symbolic link is removed and what it points at is left alone. It takes no options beyond --help and --version (BSD also accepts --), refuses a directory, opens no network connection and runs no other program. The effect is destruction of the path given; the file's bytes come back only from a copy made beforehand. POSIX (Issue 8), GNU coreutils and BSD ship the same one-operand form, and it has not changed in years."
+url = "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/unlink.html"
+researched_version = "POSIX Issue 8 (2024) + GNU coreutils 9.12 + BSD unlink (macOS)"
+level = "Inert"
+bare = false
+require_any = ["--help", "--version"]
+max_positional = 0
+standalone = ["--help", "--version"]
+examples_safe = [
+    "unlink --help",
+    "unlink --version",
+]
+examples_denied = [
+    "unlink",
+    "unlink /etc/hosts",
+    "unlink ~/notes.txt",
+    "unlink ../outside",
+    "unlink .git/index",
+    "unlink ./a ./b",
+    "unlink -f ./a",
+]
+
+[command.behavior]
+operation = "destroy"
+positionals = "write"
+max_operands = 1
+standalone = ["--help", "--version"]

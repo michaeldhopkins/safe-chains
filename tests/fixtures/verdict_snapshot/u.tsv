@@ -301,6 +301,19 @@ units -t	inert
 units -v	inert
 units x	inert
 unknown-command subcommand --help	denied
+unlink	denied
+unlink --help	inert
+unlink --help --help	inert
+unlink --help --version	inert
+unlink --help x	safe-write
+unlink --version	inert
+unlink -f ./a	denied
+unlink ../outside	denied
+unlink ./a ./b	denied
+unlink .git/index	denied
+unlink /etc/hosts	denied
+unlink x	safe-write
+unlink ~/notes.txt	denied
 unlz4	safe-write
 unlz4 --best	safe-write
 unlz4 --best --block-size x	safe-write

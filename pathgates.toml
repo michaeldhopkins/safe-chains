@@ -87,7 +87,7 @@ write = [
   # file/node creators + single-file removers: the positional is the path they create/destroy.
   # (`gtruncate`/`gunlink`/`gmknod` are standalone GNU-form commands, not aliases, so they're
   #  listed by their own names; `mkfifo`/`gmkfifo` share a spec via the alias map.)
-  "mkfifo", "gmkfifo", "mknod", "gmknod", "unlink", "gunlink", "gtruncate",
+  "mkfifo", "gmkfifo", "mknod", "gmknod", "gunlink", "gtruncate",
   # gzip's `zforce` renames each operand to end in .gz
   "zforce",
   # in-place (re)compressors / optimizers that rewrite the file in its directory

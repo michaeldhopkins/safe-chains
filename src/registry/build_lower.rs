@@ -129,6 +129,7 @@ pub(super) fn lower_behavior(name: &str, b: Option<&TomlBehavior>) -> Result<Opt
         long,
         valued_long,
         numeric_shorthand: b.numeric_shorthand.unwrap_or(false),
+        max_operands: b.max_operands,
         unbounded_flags,
         path_flags,
         hook,

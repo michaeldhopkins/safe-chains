@@ -547,6 +547,9 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
     let Some(operands) = flags::walk_positionals(&spec.short, &spec.valued_short, &long, &vlong, spec.numeric_shorthand, tokens) else {
         return worst("behavior: unrecognized flag — worst-cased (§0)");
     };
+    if spec.max_operands.is_some_and(|max| operands.len() > max) {
+        return worst("behavior: more operands than the command takes — worst-cased (§0)");
+    }
     let scale = behavior_scale(spec, &operands, tokens);
     // Path-flag values (e.g. `touch -r REF`) are gated alongside the positional operands.
     let flag_caps = path_flag_caps(spec, tokens);
@@ -3444,10 +3447,10 @@ bare = true
     /// roster is that missing tripwire, and the guards below derive their non-vacuity floors from
     /// it so the floors track reality. Update deliberately when porting a command. `echo` is a
     /// none-role printer; `dd`/`tar`/`sed` are hook commands; `grep` is a hook + pattern-then-read;
-    /// the other 10 are the plain positional coreutils.
+    /// the rest are the plain positional coreutils.
     const EXPECTED_BEHAVIOR_COMMANDS: &[&str] = &[
         "cat", "chflags", "chmod", "cp", "dd", "echo", "grep", "head", "ln", "mkdir", "mv", "perl", "rm", "rmdir", "rustc", "sed", "tail",
-        "tar", "touch", "wc",
+        "tar", "touch", "unlink", "wc",
     ];
 
     /// The behavior roster is exactly `EXPECTED_BEHAVIOR_COMMANDS` — no command silently lost its

@@ -65,6 +65,9 @@ pub(in crate::registry) struct TomlBehavior {
     /// Accept the obsolete `-NUM` count shorthand (`head -20`).
     #[serde(default)]
     pub numeric_shorthand: Option<bool>,
+    /// The most operands the command takes; more than that is refused.
+    #[serde(default)]
+    pub max_operands: Option<usize>,
     /// Per-flag facet deltas — a flag whose presence widens scale (`"-r" = { scale =
     /// "unbounded" }`), consumes a path value, or supplies a pattern.
     #[serde(default)]
