@@ -187,3 +187,22 @@ proptest! {
         prop_assert!(!is_safe_command(&cmd), "token config key must not approve: {cmd}");
     }
 }
+
+proptest! {
+    #[test]
+    fn jq_never_runs_a_filter_it_has_not_read(
+        others in "[nrcsSaejMCR]{0,3}",
+        long in any::<bool>(),
+        attached in any::<bool>(),
+        file in "\\./[a-z]{1,8}\\.jq",
+    ) {
+        let option = if long { "--from-file".to_string() } else { format!("-{others}f") };
+        let joint = match (attached, long) {
+            (true, true) => "=",
+            (true, false) => "",
+            (false, _) => " ",
+        };
+        let line = format!("jq {option}{joint}{file} ./data.json");
+        prop_assert!(!is_safe_command(&line), "a filter file can read the environment: {line}");
+    }
+}

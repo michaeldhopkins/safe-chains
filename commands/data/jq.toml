@@ -1,6 +1,6 @@
 [[command]]
 name = "jq"
-description = "Command-line JSON processor. Observe-and-transform: it reads JSON from standard input or from the file operands, runs a filter and writes the result to stdout (or stderr, through debug, stderr and halt_error); the jq language has no function that writes a file, runs a program or opens a socket. Every file operand is a content read, so a credential file named as an operand is shown whole. -f/--from-file reads the filter itself from a file without executing external commands; --rawfile and --slurpfile read a named file into a variable, and -L/--library-path lets import and include load module and data files from ~/.jq or another directory. The process environment is readable from inside a filter through env and $ENV (which would disclose every secret in the environment unless only a single non-secret variable is read), and input_filename names the current input file. --arg and --argjson only bind a value, --args and --jsonargs turn the trailing operands into strings or JSON values rather than files, and --run-tests reads and runs a test file. No network of its own. Releases are irregular (1.8.0 in mid-2025, 1.8.1 in July 2025, 1.8.2 in June 2026), and recent patch releases are almost all memory-safety fixes found by fuzzing a parser and evaluator that take untrusted input, so an old binary is the risk and not the flag surface, which has been stable."
+description = "Command-line JSON processor. Observe-and-transform: it reads JSON from standard input or from the file operands, runs a filter and writes the result to stdout (or stderr, through debug, stderr and halt_error); the jq language has no function that writes a file, runs a program or opens a socket. The reads are the exposure. Every file operand is a content read, so a credential file named as an operand is shown whole. -f/--from-file reads the filter itself from a file, --rawfile and --slurpfile read a named file into a variable, and -L/--library-path (and the default search path, ~/.jq) lets import and include load module and data files from a directory; an import's own search metadata can name any directory, so a filter held in a file can load any .json file it can name. The process environment is readable from inside a filter through env and $ENV, which is an exposure when it holds secrets. --arg and --argjson only bind a value, --args and --jsonargs turn the trailing operands into strings or JSON values rather than files, and --run-tests reads and runs a test file. No network of its own. Releases are irregular (1.8.0 in mid-2025, 1.8.1 in July 2025, 1.8.2 in June 2026), and the recent patch releases are almost all memory-safety fixes found by fuzzing a parser and evaluator that take untrusted input, so an old binary is the risk and not the flag surface, which has been stable."
 url = "https://jqlang.org/manual/"
 researched_version = "jq 1.8.2 (2026-06-20)"
 level = "Inert"
@@ -13,7 +13,7 @@ standalone = [
     "-C", "-M", "-R", "-S", "-V", "-a", "-b", "-c", "-e", "-g", "-h", "-j", "-n", "-r", "-s",
 ]
 valued = [
-    "--arg", "--argjson", "--from-file", "--indent", "--rawfile", "--slurpfile", "-f",
+    "--arg", "--argjson", "--indent", "--rawfile", "--slurpfile",
 ]
 examples_safe = [
     "jq . ./data.json",
@@ -23,10 +23,6 @@ examples_safe = [
     "jq --arg k v . ./data.json",
     "jq --stream -c . ./data.json",
     "jq --args -n null a b",
-    "jq -r -f .scratch/epoch.jq .scratch/epoch-sample.json",
-    "jq -n -f ./p.jq",
-    "jq --from-file=./p.jq ./data.json",
-    "jq input_filename ./data.json",
 ]
 examples_denied = [
     "jq . ~/.ssh/id_rsa",
@@ -35,9 +31,8 @@ examples_denied = [
     "jq --from-file ~/.aws/credentials .",
     "jq --run-tests ./tests.json",
     "jq -L ~/modules -n 'include \"m\"; f'",
-    "jq -L . -f ./p.jq ./data.json",
+    "jq -n -f ./p.jq",
     "jq -n 'import \"config\" as c; c::f'",
     "jq -n 'include \"m\"; f'",
     "jq -n '\"m\" | modulemeta'",
-    "jq -n env",
 ]

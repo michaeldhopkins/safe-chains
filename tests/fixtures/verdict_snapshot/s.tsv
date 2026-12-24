@@ -6,7 +6,7 @@ SHELLOPTS=xtrace bash -c 'ls'	denied
 SWIFT_EXEC=../evil xcodebuild build	denied
 SWIFT_EXEC=/tmp/y/evil xcodebuild build	denied
 SWIFT_EXEC=notswift xcodebuild build	denied
-SWIFT_EXEC=swiftc xcodebuild build	safe-write
+SWIFT_EXEC=swiftc xcodebuild build	denied
 SetFile	denied
 SetFile --help	denied
 SetFile --version	denied

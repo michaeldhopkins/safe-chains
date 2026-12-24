@@ -682,7 +682,6 @@ owed = [
   "src/pathgate/handlers/jq_tests.rs::modulemeta_after_any_operator_is_seen",
   "src/pathgate/handlers/jq_tests.rs::a_field_or_a_longer_name_never_reads_as_a_directive",
   "src/pathgate/handlers/jq_tests.rs::every_short_cluster_holding_f_or_l_is_seen",
-  "src/pathgate/handlers/jq_tests.rs::every_short_cluster_holding_f_gates_its_filter_file_for_jq",
   "src/pathgate/handlers/jq_tests.rs::every_yq_loader_spelling_is_seen_outside_a_field",
   "src/pathgate/handlers/jq_tests.rs::checking_never_panics",
   "src/pathgate/handlers/jq_tests.rs::the_filter_is_found_behind_any_options",
