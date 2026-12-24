@@ -184,7 +184,12 @@ pub(super) fn check_spelling(command: &str, entry: &crate::suggest::GeneratedEnt
     let plain = entry.name.starts_with(|c: char| c.is_ascii_alphanumeric())
         && entry.name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
     if !plain {
-        return Err(EditError::OddName(entry.name.clone()));
+        // A path is drafted under its own spelling. The reader is told why that is no entry name,
+        // and not to reach for the plain name without thinking what it approves.
+        return Err(match entry.name.contains('/') {
+            true => EditError::PathSpelled(entry.name.clone()),
+            false => EditError::OddName(entry.name.clone()),
+        });
     }
     let words = shell_words::split(command).unwrap_or_default();
     for (at, word) in words.iter().enumerate() {

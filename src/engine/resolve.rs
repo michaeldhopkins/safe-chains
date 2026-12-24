@@ -39,7 +39,7 @@ use capability::{
     breadth_scale, creates, destroys, executes, mutates, observe_process, observes, observes_path, overwrites, reads_content, reads_path,
     reads_to_model, worst, writes_export_file,
 };
-use flags::{path_flag_caps, walk_positionals};
+use flags::path_flag_caps;
 pub(crate) use locus::{FrozenWrite, anchoring_of, frozen_write_kind, is_unpinnable, names_credential_store};
 use locus::{classify_locus, read_locus, write_locus};
 
@@ -1498,20 +1498,35 @@ fn sed_cluster<'a>(cluster: &'a str, next: Option<&'a str>, boolset: &[u8]) -> S
             // decided the locus. A JS comment did it in practice — the `//` in
             // `s|…|// TEMP: no-op|` read as the filesystem root and the edit denied at `machine`.
             //
-            // ONLY an empty next word is consumed. Under BSD the word after `-i` is a suffix, not a
-            // path, so accepting a non-empty one would let `-i /etc/passwd` swallow a real operand.
-            b'i' => return SedShort::InPlace { consumes_next: !has && next == Some("") },
+            // Consuming EVERY non-empty next word would mistake a real GNU script with no `/`
+            // (`sed -i y,a,b, f`, rare but legal) for a suffix — but leaving every non-empty word
+            // UNCONSUMED mistook BSD's suffix for the script, so `sed -i bak 'w FILE' f` ran `bak`
+            // (harmless) as the script and never scanned the real one. A word holding `/` is read
+            // as the script instead: sed's own delimiter convention almost always uses one, and
+            // `backup::in_place_backups` already applies the identical rule to this ambiguity.
+            b'i' => return SedShort::InPlace { consumes_next: !has && next.is_some_and(|w| !w.contains('/')) },
             b'e' => return SedShort::Script { consumes_next: !has },
             b'f' => {
                 let file = if has { Some(glued) } else { next };
                 return SedShort::ScriptFile { file, consumes_next: !has };
             }
-            b'l' if has || next.is_some() => return SedShort::SkipValue { consumes_next: !has }, // -l N
+            // GNU's `-l N` takes a numeric line-wrap length; BSD's `-l` takes none (line-buffered
+            // output). Consuming any non-empty next word as `N` — numeric or not — swallowed a
+            // real script or file standing there (`sed -l 'w FILE' f` ran `f` as the script and
+            // never scanned the real one); only a genuinely numeric word is GNU's value.
+            b'l' if has => return SedShort::SkipValue { consumes_next: false },
+            b'l' if next.is_some_and(is_sed_length) => return SedShort::SkipValue { consumes_next: true },
+            b'l' => k += 1, // BSD's standalone flag: no value at all
             b if boolset.contains(&b) => k += 1,
             _ => return SedShort::Bad,
         }
     }
     SedShort::Standalone
+}
+
+/// Whether `s` is a plausible GNU `-l` line-wrap length: digits only, and at least one.
+fn is_sed_length(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Parse a `sed` long option, returning how many tokens it consumed, or `None` if unknown.

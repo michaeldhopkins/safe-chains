@@ -122,7 +122,7 @@ owed = [
   "src/cst/netargs_tests.rs::a_quoted_dollar_never_trips_the_mark",
   "src/cst/netargs_tests.rs::a_request_item_reads_a_file_only_through_an_at_separator",
 ]
-"src/cst/parse/dollar.rs" = ["src/cst/proptests.rs::roundtrip", "src/cst/proptests.rs::parse_never_panics"]
+"src/cst/parse/dollar_lit.rs" = ["src/cst/proptests.rs::roundtrip", "src/cst/proptests.rs::parse_never_panics"]
 "src/cst/parse/function.rs" = ["src/cst/proptests.rs::roundtrip", "src/cst/proptests.rs::a_redirect_written_on_a_function_body_applies_to_each_call"]
 "src/cst/parse.rs" = [
   "a_random_unclosed_nest_parses_in_linear_work",
@@ -161,11 +161,6 @@ owed = [
 "src/cst/opaque/glob/extended.rs" = [
   "quoted_or_escaped_extended_glob_chars_are_never_flagged",
   "unquoted_extended_glob_chars_are_flagged_except_leading_hash_and_boundary_tilde",
-]
-"src/cst/opaque/glob.rs" = [
-  "literals_match_themselves",
-  "repeating_stars_never_changes_the_match",
-  "src/cst/glob_tests.rs::a_glob_is_approved_only_when_no_match_can_lead_with_a_dash",
 ]
 "src/handlers/pattern_flags.rs" = [
   "a_cluster_carrying_e_or_f_supplies_a_pattern",

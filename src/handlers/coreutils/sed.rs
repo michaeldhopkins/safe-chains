@@ -91,12 +91,21 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
                         break;
                     }
                     b'l' => {
-                        consumes_next = t[k + 1..].is_empty();
+                        // GNU's `-l N` takes a numeric line-wrap length; BSD's `-l` takes none
+                        // (line-buffered output). A non-digit next word is never a valid N — it is
+                        // sed's real script, not swallowed as this flag's value (the hole a bare
+                        // `-l` before a script left open).
+                        consumes_next = t[k + 1..].is_empty() && tokens.get(i + 1).is_some_and(|w| is_sed_length(w.as_str()));
                         break;
                     }
                     b'i' => {
-                        // BSD takes the next word as the suffix, so an empty one is not the script.
-                        consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| w.as_str().is_empty());
+                        // BSD always takes the next word as a suffix, even empty; GNU never does
+                        // (only glued, `-i.bak`). A word holding `/` is read as the script instead
+                        // — sed's own delimiter convention almost always uses one, and a suffix
+                        // naming nothing to write makes little sense with one (the same rule
+                        // `backup::in_place_backups` already applies to the identical ambiguity).
+                        consumes_next =
+                            k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| !w.as_str().contains('/'));
                         break;
                     }
                     _ => k += 1, // a bool short flag (or one the flag parser will reject)
@@ -118,6 +127,11 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
 // We walk command by command, skipping addresses and the delimited bodies of `s///`/`y///` and
 // `/regex/` addresses (so a `w`/`r`/`e` inside a regex or replacement is NOT mistaken for a command),
 // and record the file/exec commands. Unknown command letters fail closed.
+/// Whether `s` is a plausible GNU `-l` line-wrap length: digits only, and at least one.
+fn is_sed_length(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
 fn scan_script(b: &[u8], scan: &mut SedScan) {
     scan_reading(b, false, scan);
     if b.contains(&b'[') {
@@ -177,14 +191,32 @@ fn scan_reading(b: &[u8], brackets: bool, scan: &mut SedScan) {
                     i += 1;
                 }
             }
-            // a/i/c take text to end of line; b/t/T/: take a label; l/L/q/Q an optional number;
-            // v a version string. None can hide a file/exec command (their args run to EOL).
-            b'a' | b'i' | b'c' => {
+            // a/i/c take text to end of line, continued onto the next line by a trailing `\` (the
+            // classic `a\` form, and the one-line GNU form `a text\` alike) — so appended text that
+            // happens to read like a command (an `s///`, a `w`) is never scanned as one. l/L/q/Q
+            // take an optional number; v a version string. None can hide a file/exec command.
+            b'a' | b'i' | b'c' => loop {
                 while i < n && b[i] != b'\n' {
                     i += 1;
                 }
+                let continues = i > 0 && b[i - 1] == b'\\';
+                if i < n {
+                    i += 1;
+                }
+                if !continues || i >= n {
+                    break;
+                }
+            },
+            // GNU sed ends a branch target or label at the first BLANK, not just `;`/newline: a
+            // word after one is the next command, not part of the name (`bx w FILE` branches to
+            // `x`, then runs `w FILE`). `v`'s version argument has no such rule and keeps reading
+            // to `;`/newline.
+            b'b' | b't' | b'T' | b':' => {
+                while i < n && !matches!(b[i], b';' | b'\n' | b' ' | b'\t') {
+                    i += 1;
+                }
             }
-            b'b' | b't' | b'T' | b':' | b'v' => {
+            b'v' => {
                 while i < n && !matches!(b[i], b';' | b'\n') {
                     i += 1;
                 }
@@ -476,6 +508,10 @@ mod tests {
         sed_glued_e_quoted_allowed: "sed -e's/a/b/' input.txt",
         sed_cluster_ne_allowed: "sed -nes/a/b/p input.txt",
         sed_expression_equals_allowed: "sed --expression=s/a/b/ input.txt",
+        sed_label_loop_allowed: "sed ':a;N;$!ba;s/x/ /g' input.txt",
+        // The suffix reading BSD gives `-i` must not turn an ordinary file name into a command.
+        sed_inplace_file_named_like_a_command: "sed -i 's/a/b/' example.txt",
+        sed_inplace_file_named_like_a_write: "sed -i 's/a/b/' web.txt",
     }
 
     denied! {
@@ -509,5 +545,15 @@ mod tests {
         sed_file_long_denied: "sed --file script.sed input.txt",
         sed_f_glued_denied: "sed -fscript.sed input.txt",
         sed_file_equals_denied: "sed --file=script.sed input.txt",
+        // GNU sed ends a label at a blank, so what follows it is the next command.
+        sed_write_after_a_branch_label_denied: "sed 'bx w /etc/passwd\n:x' input.txt",
+        sed_write_after_a_test_label_denied: "sed 't w /etc/passwd' input.txt",
+        // Text appended by `a\` is text, however much it looks like the start of an `s` command.
+        sed_write_behind_appended_text_denied: "sed 'a\\\ns/\nw /etc/passwd' input.txt",
+        sed_write_behind_inserted_text_denied: "sed 'i\\\ny/\nw /etc/passwd' input.txt",
+        // BSD sed gives `-l` no value and takes the word after a bare `-i` as the suffix.
+        sed_bsd_line_buffered_write_denied: "sed -l 's/a/b/w /etc/passwd' p",
+        sed_bsd_suffix_write_denied: "sed -i bak 'w /etc/passwd' input.txt",
+        sed_bsd_capital_suffix_write_denied: "sed -I bak 's/a/b/w /etc/passwd' input.txt",
     }
 }

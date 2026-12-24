@@ -191,7 +191,8 @@ fn drafted(command: &str, level: &str, file: &Path) -> Result<Option<Draft>, Edi
         Outcome::RecognizedButDenied { names } => return Err(EditError::BuiltIn(names)),
         Outcome::Generated { entries, also_recognized } => (entries, also_recognized),
     };
-    if entries.len() != 1 || entries[0].name != basename {
+    // A path spelling is drafted under the path itself, so the file is compared by its last part.
+    if entries.len() != 1 || Path::new(&entries[0].name).file_name().and_then(|s| s.to_str()) != Some(basename) {
         return Ok(None);
     }
     guard::check_entry_name(basename)?;

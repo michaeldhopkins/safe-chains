@@ -60,8 +60,8 @@ fn contracts() -> &'static [Contract] {
         Contract {
             target: "droid",
             payload: Some(r#"{"tool_name":"Execute","tool_input":{"command":"zz-panic-sentinel"}}"#),
-            exit_code: Some(2),
-            deny_pointer: None,
+            exit_code: Some(0),
+            deny_pointer: Some("/hookSpecificOutput/permissionDecision"),
         },
         Contract {
             target: "gemini",

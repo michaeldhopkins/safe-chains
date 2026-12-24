@@ -249,10 +249,20 @@ fn judge_execdir_unknown_folder(exec: &[&str], base: &str) -> Verdict {
         _ if !base.starts_with(['/', '~', '$']) => (Some(VIRTUAL_WORK), format!("{VIRTUAL_WORK}/{PLACEHOLDER_NAME}")),
         _ => (None, format!("{}/{PLACEHOLDER_NAME}", base.trim_end_matches('/'))),
     };
-    let words: Vec<String> = exec.iter().map(|w| w.replace("{}", &placeholder)).collect();
+    let words: Vec<String> = exec.iter().map(|w| without_dot_before_placeholder(w).replace("{}", &placeholder)).collect();
     let _there = crate::pathctx::enter_unresolved_cwd(virtual_root);
     let _mark = crate::cst::netargs::enter(true);
     crate::command_verdict(&shell_words::join(&words))
+}
+
+/// `./{}` names the same file as `{}`. The stand-in put where `{}` stands is a whole path, so a
+/// `./` left in front of it would turn it back into a relative one.
+fn without_dot_before_placeholder(word: &str) -> &str {
+    let mut rest = word;
+    while let Some(shorter) = rest.strip_prefix("./").filter(|shorter| shorter.starts_with("{}") || shorter.starts_with("./")) {
+        rest = shorter;
+    }
+    rest
 }
 
 /// The directories `-execdir` runs its command in for one search path: the directory holding the

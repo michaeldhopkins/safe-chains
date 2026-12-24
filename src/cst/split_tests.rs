@@ -325,3 +325,11 @@ proptest::proptest! {
         proptest::prop_assert!(!crate::is_safe_command(&text), "{:?}", text);
     }
 }
+
+/// A default with blanks splits into the words the shell will run, so a path inside one is judged.
+#[test]
+fn a_default_with_blanks_never_creates_a_directory_outside() {
+    for text in ["mkdir ${X:- /etc/p }", "mkdir ${X:-/etc/p}", "mkdir -p ${X- /etc/p }", "mkdir a${X:- /etc/p }"] {
+        assert!(!crate::is_safe_command(text), "{text:?}");
+    }
+}

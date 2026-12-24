@@ -4,7 +4,7 @@ description = "Swift compiler driver (`swiftc`). By default it compiles and link
 url = "https://www.swift.org/documentation/swift-compiler/"
 researched_version = "Apple Swift 6.4.4 (swift-driver 1.168.6)"
 level = "SafeRead"
-bare = false
+bare = true
 require_any = ["--help", "--version", "-help", "-parse", "-typecheck", "-version"]
 standalone = [
     "--color-diagnostics", "--help", "--no-color-diagnostics", "--version",
@@ -28,6 +28,7 @@ valued = [
     "-sdk", "-strict-concurrency", "-swift-version", "-target",
 ]
 examples_safe = [
+    "swiftc",
     "swiftc --version",
     "swiftc -parse Sources/App.swift",
     "swiftc -typecheck -swift-version 6 Sources/App.swift",

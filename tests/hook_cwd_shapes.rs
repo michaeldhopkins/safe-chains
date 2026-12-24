@@ -114,8 +114,8 @@ const RECORDED: &[(&str, &str, RowAnswers)] = &[
     ("qwen", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Silent, Answer::Silent, Answer::Silent]),
     ("qwen", "rm -rf /etc", [Answer::Context, Answer::Deny, Answer::Deny, Answer::Context, Answer::Context, Answer::Context]),
     ("droid", "ls", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Allow, Answer::Allow, Answer::Allow]),
-    ("droid", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Silent, Answer::Silent, Answer::Silent]),
-    ("droid", "rm -rf /etc", [Answer::Context, Answer::Deny, Answer::Deny, Answer::Context, Answer::Context, Answer::Context]),
+    ("droid", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
+    ("droid", "rm -rf /etc", [Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
 ];
 
 const KNOWN_LOOSER: &[(&str, &str, CwdKind)] = &[];
