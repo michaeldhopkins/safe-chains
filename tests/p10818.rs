@@ -299,3 +299,29 @@ fn unlink_removes_one_project_file_and_takes_no_option() {
         assert!(!is_safe_command(line), "{line}");
     }
 }
+
+#[test]
+fn cargo_doc_takes_rustdoc_flags_through_config_and_nothing_else() {
+    for line in [
+        "cargo doc --config 'build.rustdocflags=[\"-D\", \"warnings\"]'",
+        "cargo doc --config 'build.rustdocflags=\"-Dwarnings\"' --no-deps",
+        "cargo doc --no-deps --config='build.rustdocflags=[\"--document-private-items\"]'",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+    for line in [
+        "cargo doc --config 'build.rustc-wrapper=\"/tmp/x\"'",
+        "cargo doc --config 'build.rustdoc=\"/tmp/x\"'",
+        "cargo doc --config 'target.x86_64-apple-darwin.runner=\"/tmp/x\"'",
+        "cargo doc --config ./config.toml",
+        "cargo doc --config 'build.rustdocflags=\"--test-runtool=/tmp/x\"'",
+        "cargo doc --config 'build.rustdocflags=[\"-D warnings\"]'",
+        "cargo doc --config 'build.rustdocflags=\"-Dwarnings\"' --config 'build.jobs=1'",
+        "cargo doc --config",
+        "cargo doc --config=",
+        "cargo --config 'build.rustdocflags=\"-Dwarnings\"' doc",
+        "cargo build --config 'build.rustdocflags=\"-Dwarnings\"'",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}

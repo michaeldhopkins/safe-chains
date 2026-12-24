@@ -988,6 +988,10 @@ cargo doc --all-features	safe-write
 cargo doc --bin x	safe-write
 cargo doc --bins	safe-write
 cargo doc --color x	safe-write
+cargo doc --config 'build.rustc-wrapper="sccache"'	denied
+cargo doc --config 'build.rustdocflags=["-D", "warnings"]'	safe-write
+cargo doc --config ./config.toml	denied
+cargo doc --config x	denied
 cargo doc --document-private-items	safe-write
 cargo doc --example x	safe-write
 cargo doc --examples	safe-write

@@ -1,10 +1,11 @@
 [[command]]
 name = "cargo"
-description = "Rust package manager and build system with a very large subcommand surface. Build operations (build, test, check, clippy, doc, bench, run) execute build scripts (build.rs) from every crate in the dependency tree, which can run arbitrary code. `--manifest-path DIR/Cargo.toml` points any of these at a DIFFERENT project, so it selects whose code runs. The `--config KEY=VALUE` flag sets arbitrary Cargo config on the command line, including code-execution keys like `target.<cfg>.runner`, `build.rustc-wrapper`, and `[alias]` shell escapes — it is a general command-injection surface, so it is not exposed here (use `.cargo/config.toml` instead). install builds a crate (from crates.io, a git repository or a local --path) and writes its executables into the cargo bin directory (~/.cargo/bin, or the directory --root names), outside the project, where they replace any program of the same name and run whenever that name is typed; `cargo install --list` only prints what is installed. fmt without --check rewrites files. publish without --dry-run uploads to a registry. Third-party subcommands (nextest, deny, clippy, etc.) are added via cargo plugins and each has its own flag surface. Cargo releases with each Rust release (every 6 weeks) and frequently adds new flags. `cargo help NAME` shows a manual page through man (and so whatever MANPAGER names), and for a NAME that is not built in it runs the external `cargo-NAME --help` found on PATH; a one-word alias in project config is expanded first, so `cargo help NAME` can run `cargo-<alias target> --help`; `cargo version` only prints. Among third-party plugins, `cargo binstall` downloads prebuilt executables from GitHub Releases or the quickinstall host and installs them into the cargo bin directory, and `cargo watch` (in maintenance mode since its last release in 2024) re-runs cargo commands or arbitrary shell commands on every file change."
+description = "Rust package manager and build system with a very large subcommand surface. Build operations (build, test, check, clippy, doc, bench, run) execute build scripts (build.rs) from every crate in the dependency tree, which can run arbitrary code. `--manifest-path DIR/Cargo.toml` points any of these at a DIFFERENT project, so it selects whose code runs. The `--config KEY=VALUE` flag sets arbitrary Cargo config on the command line, including code-execution keys like `target.<cfg>.runner`, `build.rustc-wrapper`, and `[alias]` shell escapes — it is a general command-injection surface, so it is not exposed here (use `.cargo/config.toml` instead), except on `cargo doc` for a TOML value holding `build.rustdocflags` alone, whose flags are held to the same rule as `RUSTDOCFLAGS`. install builds a crate (from crates.io, a git repository or a local --path) and writes its executables into the cargo bin directory (~/.cargo/bin, or the directory --root names), outside the project, where they replace any program of the same name and run whenever that name is typed; `cargo install --list` only prints what is installed. fmt without --check rewrites files. publish without --dry-run uploads to a registry. Third-party subcommands (nextest, deny, clippy, etc.) are added via cargo plugins and each has its own flag surface. Cargo releases with each Rust release (every 6 weeks) and frequently adds new flags. `cargo help NAME` shows a manual page through man (and so whatever MANPAGER names), and for a NAME that is not built in it runs the external `cargo-NAME --help` found on PATH; a one-word alias in project config is expanded first, so `cargo help NAME` can run `cargo-<alias target> --help`; `cargo version` only prints. Among third-party plugins, `cargo binstall` downloads prebuilt executables from GitHub Releases or the quickinstall host and installs them into the cargo bin directory, and `cargo watch` (in maintenance mode since its last release in 2024) re-runs cargo commands or arbitrary shell commands on every file change."
 url = "https://doc.rust-lang.org/cargo/commands/"
 researched_version = "Rust 1.99.0 / cargo 0.100.0 (2026-10-01)"
 bare_flags = ["--help", "--version", "-V", "-h"]
 examples_safe = [
+  "cargo doc --config 'build.rustdocflags=[\"-D\", \"warnings\"]'",
   "cargo fuzz --version",
   "cargo +nightly build",
   "cargo +nightly test",
@@ -48,6 +49,8 @@ examples_safe = [
   "cargo swift package --features foo --all-features",
 ]
 examples_denied = [
+  "cargo doc --config 'build.rustc-wrapper=\"sccache\"'",
+  "cargo doc --config ./config.toml",
   "cargo install --path .",
   "cargo install --path . --force --bin safe-chains",
   "cargo install --path . --root ./out",
@@ -299,7 +302,7 @@ standalone = [
     "-h", "--quiet", "-q", "-v",
 ]
 valued = [
-    "--bin", "--color", "--example",
+    "--bin", "--color", "--config", "--example",
     "--features", "--jobs", "--manifest-path", "--message-format",
     "--package", "--profile", "--target", "--target-dir",
     "-Z", "-j", "-p",

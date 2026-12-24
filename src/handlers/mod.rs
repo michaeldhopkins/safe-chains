@@ -22,6 +22,7 @@ macro_rules! handler_module {
 }
 
 pub mod android;
+mod cargo_doc_config;
 mod cargo_runs_this;
 pub mod coreutils;
 pub mod df;
@@ -196,7 +197,7 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         return false;
     };
     let specific = match crate::registry::canonical_name(first.command_name()) {
-        "cargo" => safe_chains::cargo_run_reaches_a_rule_change(tokens),
+        "cargo" => safe_chains::cargo_run_reaches_a_rule_change(tokens) || cargo_doc_config::sets_unvetted_config(tokens),
         "chmod" => coreutils::chmod_mode::sets_an_id_bit(tokens),
         "mkdir" => coreutils::chmod_mode::mkdir_mode_sets_an_id_bit(tokens),
         "rsync" => {
