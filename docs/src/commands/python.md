@@ -493,10 +493,10 @@ Aliases: `pip3`
 ### `uv`
 <p class="cmd-url"><a href="https://docs.astral.sh/uv/reference/cli/">https://docs.astral.sh/uv/reference/cli/</a></p>
 
-- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
-- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
-- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python, --config-file, --directory, --project
-- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
+- **pip check**: Flags: --help, --verbose, -h, -v. Valued: --python, -p, --config-file, --directory, --project
+- **pip freeze**: Flags: --help, --verbose, -h, -v. Valued: --python, -p, --config-file, --directory, --project
+- **pip list**: Flags: --editable, --exclude-editable, --help, --outdated, --strict, -h. Valued: --exclude, --format, --python, -p, --config-file, --directory, --project
+- **pip show**: Flags: --files, --help, --verbose, -h, -v. Valued: --python, -p, --config-file, --directory, --project
 - **pip**: Valued: --config-file, --directory, --project
 - **python list**: Flags: --help, --verbose, -h, -v. Valued: --python, --config-file, --directory, --project
 - **python**: Valued: --config-file, --directory, --project
@@ -518,6 +518,12 @@ Aliases: `pip3`
 - `UV_WORKING_DIRECTORY=. uv pip list`
 - `UV_PROJECT=. uv pip list`
 - `UV_CONFIG_FILE=./uv.toml uv pip list`
+- `uv pip list --python 3.12`
+- `uv pip list --python=python3`
+- `uv pip list -p 3.12`
+- `uv pip check --python .venv/bin/python`
+- `uv pip freeze -p .venv`
+- `uv pip show six --python 3.12`
 
 ### `vulture`
 <p class="cmd-url"><a href="https://github.com/jendrikseipp/vulture">https://github.com/jendrikseipp/vulture</a></p>

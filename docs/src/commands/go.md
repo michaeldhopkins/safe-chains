@@ -66,6 +66,15 @@
 - `go run main.go`
 - `go build ./...`
 - `go test ./...`
+- `go build -gcflags=-m ./...`
+- `go build -gcflags='all=-N -l' ./...`
+- `go build -gcflags=./...=-m ./...`
+- `go build -asmflags=-S ./...`
+- `go build -gcflags=example.com/m/...=-m ./...`
+- `go build -gccgoflags=all=-m ./...`
+- `go test -gcflags='-N -l' ./...`
+- `go vet -gcflags=all=-l ./...`
+- `go run -gcflags=-m .`
 
 ### `goenv`
 <p class="cmd-url"><a href="https://github.com/go-nv/goenv">https://github.com/go-nv/goenv</a></p>
