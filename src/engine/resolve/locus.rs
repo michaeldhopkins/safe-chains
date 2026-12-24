@@ -753,11 +753,20 @@ mod tests {
         assert!(!names_credential_store("~/projects/other/__SAFE_CHAINS_CMDSUB__"));
     }
 
+    /// A character outside ASCII is read as a wildcard, so this may name `/dev`: stricter than
+    /// `machine`, which is why the property below is a floor.
+    #[test]
+    fn a_dollar_path_that_may_name_dev_is_device() {
+        assert_eq!(read_locus("/d\u{a1}/\t$"), LocalLocus::Device);
+        assert_eq!(write_locus("/d\u{a1}/\t$"), LocalLocus::Device);
+    }
+
     proptest! {
         #[test]
         fn a_dollar_anywhere_forces_machine(s in ".{0,30}") {
-            prop_assert_eq!(read_locus(&format!("{s}$")), LocalLocus::Machine);
-            prop_assert_eq!(write_locus(&format!("{s}$")), LocalLocus::Machine);
+            let path = format!("{s}$");
+            prop_assert!(read_locus(&path) >= LocalLocus::Machine);
+            prop_assert!(write_locus(&path) >= LocalLocus::Machine);
         }
 
         #[test]
