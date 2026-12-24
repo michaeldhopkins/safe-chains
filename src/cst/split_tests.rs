@@ -291,7 +291,9 @@ fn an_expansion_the_grammar_would_cut_apart_is_not_approved() {
     for text in [
         "a=${x:- ls } unknown-program-zz", "a=${a[ ls ]} unknown-program-zz", "a=$[ ls + 0 ] unknown-program-zz",
         "echo ${x:- #}; unknown-program-zz", "echo ${x// #/}; unknown-program-zz", "echo ${a[ '$(unknown-program-zz)' ]}",
-        "echo $[ '$(unknown-program-zz)' ]",
+        "echo $[ '$(unknown-program-zz)' ]", "a=${x:-a b} ls", "a=${x:-a b}", "a=${x:- } ls", "a=x${x:-a\tb} ls", "a+=${x:-a b} ls",
+        "ls && a=${x:-a b} ls", "cat <<< ${x:-a b}", "for i in 1; do ls; done <<< ${x:-a b}", "case ${x:-a b} in a) ls;; esac",
+        "case x in ${x:-a b}) ls;; esac", "case x in a|${x:-a b}) ls;; esac",
     ] {
         assert!(!crate::is_safe_command(text), "{text:?}");
     }

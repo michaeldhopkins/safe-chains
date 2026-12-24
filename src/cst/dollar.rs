@@ -72,6 +72,14 @@ fn enclosed(text: &str) -> Option<&str> {
 /// command's name and a redirect's target must hold the whole of one.
 pub(super) fn require_closed<'a>(words: impl IntoIterator<Item = &'a Word>) {
     let open = |word: &Word| {
+        // A `${…}` held whole for its blanks is still refused in these places.
+        if word
+            .0
+            .iter()
+            .any(|part| matches!(part, WordPart::Lit(s) if s.starts_with("${") && s.contains([' ', '\t'])))
+        {
+            return true;
+        }
         let text: String = word
             .0
             .iter()

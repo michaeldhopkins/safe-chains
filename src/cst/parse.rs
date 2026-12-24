@@ -274,6 +274,7 @@ fn trailing_redirs(input: &mut &str) -> ModalResult<Vec<Redir>> {
             break;
         }
     }
+    dollar::require_closed(redirs.iter().filter_map(dollar::target));
     Ok(redirs)
 }
 
@@ -853,6 +854,7 @@ fn case_cmd(input: &mut &str) -> ModalResult<Cmd> {
     eat_keyword(input, "case")?;
     ws.parse_next(input)?;
     let subject = word.parse_next(input)?;
+    dollar::require_closed([&subject]);
     blank.parse_next(input)?;
     eat_keyword(input, "in")?;
 
@@ -891,6 +893,7 @@ fn case_arm(input: &mut &str) -> ModalResult<CaseArm> {
         }
     }
     ')'.parse_next(input)?;
+    dollar::require_closed(&patterns);
     let body = script.parse_next(input)?;
     blank.parse_next(input)?;
     Ok(CaseArm { patterns, body })
