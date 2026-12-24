@@ -113,7 +113,7 @@ fn panic_if_the_classify_seam_is_set(command: &str) {
 /// directory MISMATCH (the agent was launched from the wrong repo, a common and easy-to-forget
 /// mistake) is visible in the message. Without naming it, the user can't tell "I meant to be
 /// elsewhere" from "this command genuinely overreaches".
-pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode) -> ! {
+pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: safe_chains::decisionlog::Mode, asked_something: bool) -> ! {
     arm_failure_deny(format);
     let opts = HookOptions {
         log_mode,
@@ -125,6 +125,10 @@ pub fn run_hook_format(format: &dyn HookFormat, target_name: &str, log_mode: saf
         mode: HookMode::Classify,
     };
     match hook_stdin::read_hook_stdin() {
+        HookStdin::Empty if asked_something => {
+            eprintln!("Error: no command to check and no hook input on stdin.");
+            process::exit(1);
+        }
         HookStdin::Empty => crate::hook_fail::emit_abstain(format, RefusalCause::Unreadable.sentence()),
         HookStdin::Unreadable => crate::hook_fail::emit_refusal(format, RefusalCause::Unreadable),
         HookStdin::Text(buf) => run_hook_on(format, target_name, &buf, &opts),

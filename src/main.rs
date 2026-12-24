@@ -209,7 +209,52 @@ fn resolve_level(name: &str) -> (SafetyLevel, Option<&'static safe_chains::engin
     }
 }
 
+/// A command that starts with `-` reads as an option, and `-v; rm x` would print the version and
+/// exit 0, which a caller takes as approval. So before `--` or a subcommand, a dash-leading
+/// argument has to be an option spelled exactly.
+fn has_stray_option(args: impl Iterator<Item = std::ffi::OsString>) -> bool {
+    let mut cli = Cli::command();
+    cli.build();
+    let mut is_value = false;
+    for arg in args {
+        let word = arg.to_string_lossy();
+        let follows_a_valued_option = std::mem::take(&mut is_value);
+        if word == "--" {
+            return false;
+        }
+        if word == "-" || !word.starts_with('-') {
+            if !follows_a_valued_option && cli.find_subcommand(&*word).is_some() {
+                return false;
+            }
+            continue;
+        }
+        let (name, joined) = match word.split_once('=') {
+            Some((name, _)) => (name, true),
+            None => (&*word, false),
+        };
+        let option = cli.get_arguments().find(|option| {
+            let long = name.strip_prefix("--").is_some_and(|long| option.get_long() == Some(long));
+            let mut shorts = option.get_short().into_iter().chain(option.get_all_short_aliases().unwrap_or_default());
+            long || shorts.any(|short| name == format!("-{short}"))
+        });
+        let Some(option) = option else { return true };
+        let takes_value = option.get_action().takes_values();
+        if joined && !(takes_value && name.starts_with("--")) {
+            return true;
+        }
+        is_value = takes_value && !joined;
+    }
+    false
+}
+
 fn main() {
+    if has_stray_option(std::env::args_os().skip(1)) {
+        eprintln!(
+            "Error: an argument that starts with '-' is not one of safe-chains' options. To check a \
+             command that starts with '-', put -- before it."
+        );
+        process::exit(1);
+    }
     let cli = Cli::try_parse();
 
     match cli {
@@ -317,7 +362,8 @@ fn main() {
                 let format = claude.hook_format().expect("claude target has a hook format");
                 // The no-argument stdin path IS the Claude hook (see the CLI docs), so it keeps
                 // Claude's permission files as a trust source.
-                hook_cli::run_hook_format(format, "claude", log_mode);
+                let asked_something = std::env::args_os().skip(1).any(|arg| arg != "--log" && arg != "--log-everything");
+                hook_cli::run_hook_format(format, "claude", log_mode, asked_something);
             }
         }
         // A malformed CLI invocation — an unknown/typo'd flag (`--levle`), a bad value — must FAIL
