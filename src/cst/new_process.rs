@@ -1,10 +1,10 @@
 //! What a new process gets from the line: none of its functions or parameters, and, for a script
 //! it reads, none of its variables.
 
-use super::check::script_verdict;
+use super::check::{has_substitution, script_verdict};
 use super::classify_budget::ClassifyGuard;
 use super::functions::{SetAside, set_functions_aside};
-use super::{SimpleCmd, Word, parse};
+use super::{Cmd, Redir, Script, SimpleCmd, Word, parse};
 use crate::verdict::Verdict;
 
 thread_local! {
@@ -60,6 +60,47 @@ impl NewProcess {
     }
 }
 
+thread_local! {
+    /// Whether the line being judged is one `open` command and nothing else. `None` between lines.
+    static LONE_OPEN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+pub(super) struct LineGuard(bool);
+
+impl Drop for LineGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            LONE_OPEN.set(None);
+        }
+    }
+}
+
+/// Held while a line is judged. Only the outermost line counts: what a wrapper hands on is part of it.
+pub(super) fn enter_line(script: &Script) -> LineGuard {
+    let outermost = LONE_OPEN.get().is_none();
+    if outermost {
+        LONE_OPEN.set(Some(is_lone_open(script)));
+    }
+    LineGuard(outermost)
+}
+
+pub(crate) fn line_is_a_lone_open() -> bool {
+    LONE_OPEN.get() == Some(true)
+}
+
+fn is_lone_open(script: &Script) -> bool {
+    let [stmt] = script.0.as_slice() else { return false };
+    let [Cmd::Simple(command)] = stmt.pipeline.commands.as_slice() else { return false };
+    let named_open = command.words.first().is_some_and(|word| word.eval().rsplit('/').next() == Some("open"));
+    let redirected = command.redirs.iter().filter_map(|redir| match redir {
+        Redir::Write { target, .. } | Redir::Read { target, .. } | Redir::ReadWrite { target, .. } => Some(target),
+        Redir::HereStr(word) | Redir::HereDoc { body: word, .. } => Some(word),
+        Redir::DupFd { .. } => None,
+    });
+    let mut words = command.env.iter().map(|(_, value)| value).chain(&command.words).chain(redirected);
+    named_open && !words.any(has_substitution)
+}
+
 /// The verdict for a command line a new process reads as a script.
 pub fn command_verdict(input: &str) -> Verdict {
     new_process_verdict(input, true)
@@ -79,6 +120,7 @@ fn new_process_verdict(input: &str, script_text: bool) -> Verdict {
         return Verdict::Denied;
     };
     let _own = NewProcess::enter(script_text);
+    let _line = enter_line(&script);
     let verdict = script_verdict(&script);
     if super::scope_budget::walk_untrusted() {
         return Verdict::Denied; // shell state the walk could not track — fail closed

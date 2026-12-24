@@ -43,10 +43,13 @@ fn launches_an_operand(tokens: &[Token]) -> bool {
 }
 
 fn may_be_a_file_here(address: &str) -> bool {
+    if !crate::cst::line_is_a_lone_open() {
+        return true;
+    }
     let Some((first, _)) = address.split_once('/') else {
         return false;
     };
-    crate::pathctx::folder_on_disk().is_some_and(|folder| std::fs::symlink_metadata(std::path::Path::new(&folder).join(first)).is_ok())
+    crate::pathctx::folder_on_disk().is_none_or(|folder| std::fs::symlink_metadata(std::path::Path::new(&folder).join(first)).is_ok())
 }
 
 fn has_a_scheme(word: &str) -> bool {
@@ -70,9 +73,6 @@ mod tests {
     }
 
     safe! {
-        open_https: "open https://example.com",
-        open_http_localhost: "open http://localhost:8000/",
-        open_upper_scheme: "open HTTPS://example.com",
         open_reveal: "open -R target/release/app",
         open_reveal_app: "open -R Build/Foo.app",
         open_reveal_a_name_with_a_colon_after_a_digit: "open -R 1a:b",
@@ -82,9 +82,7 @@ mod tests {
         open_text_editor: "open -t script.sh",
         open_clustered_reveal: "open -gR x.command",
         open_stdin_in_editor: "open -f",
-        open_wait_url: "open -W https://example.com",
         open_url_flag_web: "open -u https://example.com",
-        open_new_url: "open -n https://example.com",
     }
 
     denied! {
@@ -132,10 +130,63 @@ mod tests {
     use super::{Token, Verdict, check_open};
     use proptest::prelude::*;
 
-    fn check_in(folder: &str, words: &[String]) -> Verdict {
+    fn in_folder<T>(folder: &str, judge: impl FnOnce() -> T) -> T {
         let context = crate::pathctx::PathCtx::new(Some(folder.to_string()), crate::pathctx::Root::Known(folder.to_string()), None);
         let _context = crate::pathctx::enter(context);
-        check_open(&toks(words))
+        judge()
+    }
+
+    fn line_in(folder: &str, line: &str) -> bool {
+        in_folder(folder, || is_safe_command(line))
+    }
+
+    #[test]
+    fn a_web_address_is_opened_when_it_is_the_only_command_in_a_known_folder() {
+        let folder = tempfile::tempdir().expect("scratch folder");
+        let here = folder.path().to_str().expect("utf-8 scratch path");
+        for line in [
+            "open https://example.com",
+            "open http://localhost:8000/",
+            "open HTTPS://example.com",
+            "open -W https://example.com",
+            "open -n https://example.com",
+            "/usr/bin/open 'https://en.wikipedia.org/wiki/A_(b)'",
+        ] {
+            assert!(line_in(here, line), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_web_address_beside_anything_else_or_in_an_unknown_folder_asks() {
+        let folder = tempfile::tempdir().expect("scratch folder");
+        let here = folder.path().to_str().expect("utf-8 scratch path");
+        let lines = [
+            "mkdir -p http:/h && open http://h/x.command",
+            "mkdir -p http:/h; open http://h/x.command",
+            "true && open https://example.com",
+            "open https://example.com; true",
+            "open https://example.com | cat",
+            "echo x | open https://example.com",
+            "(open https://example.com)",
+            "{ open https://example.com; }",
+            "if true; then open https://example.com; fi",
+            "cd sub && open https://example.com",
+            "bash -c 'open https://example.com'",
+            "bash -c 'mkdir -p http:/h; open http://h/x'",
+            "timeout 5 open https://example.com",
+            "open \"https://example.com/$(mkdir -p http:/h)\"",
+            "X=$(mkdir -p http:/h) open https://example.com",
+            "open https://example.com > \"$(date)\"",
+        ];
+        let approved: Vec<&str> = lines.into_iter().filter(|line| line_in(here, line)).collect();
+        assert!(approved.is_empty(), "approved: {approved:?}");
+        assert!(!is_safe_command("open https://example.com"), "no folder is known");
+        assert!(line_in(here, "ls && open -u https://example.com"), "-u takes a web address as one");
+        assert!(is_safe_command("open -u https://example.com"));
+    }
+
+    fn check_in(folder: &str, words: &[String]) -> Verdict {
+        in_folder(folder, || crate::command_verdict(&words.join(" ")))
     }
 
     fn toks(words: &[String]) -> Vec<Token> {

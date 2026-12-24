@@ -733,7 +733,7 @@ pub(crate) fn redirect_verdict(redirs: &[Redir]) -> Verdict {
     level
 }
 
-fn has_substitution(word: &Word) -> bool {
+pub(super) fn has_substitution(word: &Word) -> bool {
     word.0.iter().any(|p| match p {
         WordPart::CmdSub(_) | WordPart::ProcSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) => true,
         WordPart::DQuote(inner) => has_substitution(inner),

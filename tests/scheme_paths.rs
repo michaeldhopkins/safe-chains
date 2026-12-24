@@ -116,7 +116,7 @@ fn ordinary_addresses_in_address_positions_stay_approved() {
         "curl https://x.com/a/../b",
         "aria2c http://x.com/a/../b",
         "wget https://example.com/a.tar.gz",
-        "open https://example.com",
+        "open -u https://example.com",
         "git -c core.askPass=false ls-remote https://github.com/foo/bar",
     ] {
         assert!(command_verdict_in(cmd, PathCtx::new(None, Root::Unknown, None)).is_allowed(), "unknown root refused: {cmd}");

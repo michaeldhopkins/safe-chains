@@ -74,6 +74,7 @@ fn explain_inner(input: &str) -> Explanation {
         };
     };
 
+    let _line = super::new_process::enter_line(&script);
     // Walk with the SAME accumulated scope as `script_verdict` (cwd + `VAR=` bindings + function
     // definitions), so each segment is judged in the context of the ones before it. Without this the
     // per-segment view — and the hook's coverage fallback built on it — would re-allow a call whose

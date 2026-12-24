@@ -32,7 +32,7 @@ const FAMILIES: &[(&str, &[&str])] = &[
     ("cargo search serde", &["cargo search \"$(cat ./Cargo.toml)\""]),
     ("dscacheutil -q host -a name example.com", &["dscacheutil -q host -a name \"$X.example.com\""]),
     ("dns-sd -B _http._tcp", &["dns-sd -B \"_$X._tcp\""]),
-    ("open https://example.com", &["open \"https://example.com/?q=$HOME\""]),
+    ("open -u https://example.com", &["open -u \"https://example.com/?q=$HOME\""]),
     ("timeout 5 curl -s https://example.com", &["timeout 5 curl -s \"https://example.com/$HOME\""]),
     ("env curl -s https://example.com", &["env curl -s \"https://example.com/$HOME\""]),
     ("ls | xargs echo", &["ls | xargs -I{} curl -s https://example.com/{}", "ls | xargs dig", "ls | xargs -I{} ping -c 1 {}.example.com"]),

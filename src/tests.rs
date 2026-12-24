@@ -555,7 +555,7 @@ safe! {
     scutil_dns: "scutil --dns",
     smbutil_lookup: "smbutil lookup server",
     shazam_signature: "shazam signature --input audio.m4a --output sig.shazamsignature",
-    open_url: "open https://example.com",
+    open_url: "open -u https://example.com",
     osacompile_e: "osacompile -e 'beep' -o beep.scpt",
     osalang_list: "osalang -l",
     reset_terminal: "reset",
