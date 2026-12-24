@@ -907,7 +907,7 @@ positional = "read"
 
 [roles."git init"]
 positional = "write"
-flags = { "-b" = "ignore", "--initial-branch" = "ignore", "--object-format" = "ignore", "--ref-format" = "ignore", "--shared" = "ignore" }
+flags = { "-b" = "ignore", "--initial-branch" = "ignore", "--object-format" = "ignore", "--ref-format" = "ignore" }
 
 [roles."swift-format format"]
 positional = "write"

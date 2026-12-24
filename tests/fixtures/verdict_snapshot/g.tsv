@@ -7326,7 +7326,6 @@ git init --object-format x	safe-write
 git init --quiet	safe-write
 git init --ref-format x	safe-write
 git init --separate-git-dir=/tmp/g .scratch/repo	denied
-git init --shared	safe-write
 git init --template=/tmp/tmpl .scratch/repo	denied
 git init -b main .scratch/vcs/git-main	safe-write
 git init -b x	safe-write

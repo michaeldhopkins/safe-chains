@@ -383,7 +383,6 @@ writes_cwd = "named"
 max_positional = 1
 standalone = ["--bare", "--help", "--quiet", "-h", "-q"]
 valued = ["-b", "--initial-branch", "--object-format", "--ref-format"]
-optional_valued = ["--shared"]
 
 # `-O`/`--open-files-in-pager` runs its value as a command with the matching files as arguments,
 # so the grep sub takes neither.

@@ -264,3 +264,15 @@ fn a_response_file_is_refused_by_every_tool_that_expands_one() {
     assert!(!is_safe_command("ld -rpath @some/file -o out a.o"));
     assert!(!is_safe_command("ld -r -o out.o @rpath/../../etc/passwd"));
 }
+
+proptest! {
+    #[test]
+    fn git_init_never_changes_who_can_write_the_repository(
+        value in proptest::sample::select(vec!["", "=0666", "=0777", "=world", "=all", "=everybody", "=group", "=true", "=umask"]),
+        before in proptest::sample::select(vec!["", "-q ", "--bare ", "-b main "]),
+        directory in proptest::sample::select(vec!["", " repo", " .scratch/r"]),
+    ) {
+        let line = format!("git init {before}--shared{value}{directory}");
+        prop_assert!(!is_safe_command(&line), "{line}");
+    }
+}
