@@ -265,3 +265,15 @@ fn an_argument_is_one_known_word_only_when_listed_as_one() {
         "show() { cat \"$1\"; }; show 'a b'",
     ]);
 }
+
+#[test]
+fn an_argument_zsh_would_read_past_the_name_is_not_taken_as_the_value() {
+    refused(&["f(){ sort x \"$2\"; }; for v in ./a; do f \"$v:h\" -u; done", "f(){ cat \"$1\"; }; for v in a; do f \"$v:&\"; done"]);
+    approved(&["f(){ cat \"$1\"; }; for v in a; do f \"$v\"; done"]);
+}
+
+#[test]
+fn a_body_that_assigns_a_position_is_judged_with_it_unknown() {
+    refused(&["f(){ 1=/etc/shadow; cat \"$1\"; }; f a.txt"]);
+    approved(&["f(){ cat \"$1\"; }; f a.txt"]);
+}

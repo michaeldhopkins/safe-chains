@@ -101,4 +101,10 @@ mod tests {
             prop_assert!(rules.accepts("-x", &followed));
         }
     }
+
+    #[test]
+    fn a_substituted_value_may_hold_anything_past_a_dollar() {
+        let rules = ValueRules { ends_at_dollar: vec!["-P".into()], ..ValueRules::default() };
+        assert!(!rules.accepts("-P", &format!("{}0__", crate::cst::eval::TAGGED_PREFIX)));
+    }
 }

@@ -23,6 +23,10 @@ features = ["fuzz-gen"]
 # minutes (runs 38633541332, both attempts). The function's other mutants stay.
 # `HookFormat::extra_decision_pointers`'s default body is `&[]`, and the `Vec::leak(Vec::new())`
 # mutant returns the same empty slice, so no caller can tell them apart.
+# `walk_with_scope` reads a statement's `cwd` effect as true once the scope budget is spent. A spent
+# budget stays spent until the outermost walk ends, and both verdict entry points (`command_verdict`
+# and `explain`) then refuse the whole line through `walk_untrusted`, so dropping the field cannot
+# change an answer.
 # In the hook's `gated_policy`, `by_default` only lets `segment_kind` answer NotYet early. Every
 # Boundary `segment_kind` could give instead (an agent, an unconfined runner, a protected path, a
 # later run that writes) is already caught by `gate_kind`'s own word and reach checks, so `||` for
@@ -43,5 +47,6 @@ exclude_re = [
     'src/parse\.rs:\d+:\d+: replace \+= with (-=|\*=) in Token::content_outside_double_quotes$',
     "src/targets/mod\\.rs:\\d+:\\d+: replace HookFormat::extra_decision_pointers -> &'static\\[&'static str\\] with Vec::leak\\(Vec::new\\(\\)\\)$",
     'src/hook_cli\.rs:\d+:\d+: replace && with \|\| in gated_policy$',
+    'src/cst/check\.rs:\d+:\d+: delete field cwd from struct ShellEffects expression in walk_with_scope$',
     'src/targets/declared\.rs:11:\d+: replace \|\| with && in CanonPath::resolve_dir$',
 ]

@@ -51,6 +51,10 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   the two operators apart. The other three `||` in that guard are pinned by
   `resolve_dir_accepts_only_an_absolute_directory_with_an_ordinary_name`. Listed in
   `.cargo/mutants.toml`.
+- **Excluded:** the `cwd: true` that `walk_with_scope` reports once the scope budget is spent. A
+  spent budget stays spent until the outermost walk ends, and `command_verdict` and `explain` then
+  refuse the whole line through `walk_untrusted`, so no answer reads the folder it would have moved.
+  Listed in `.cargo/mutants.toml`.
 - **Findings of past runs** are in `docs/agents/mutation-slice-findings.md` (earlier slices) and
   `docs/agents/mutation-prerelease-findings.md` (pre-release runs); add an entry to the pre-release
   file when you kill a pre-release run's misses.

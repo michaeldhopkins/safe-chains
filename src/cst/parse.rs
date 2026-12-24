@@ -2016,4 +2016,10 @@ mod tests {
     fn proc_sub_with_only_a_quoted_paren_is_unclosed() {
         assert!(parse("cat <(grep ')").is_none());
     }
+    #[test]
+    fn an_arithmetic_closed_by_the_last_byte_alone_is_not_read_past() {
+        for line in ["echo $((1)", "echo \"$((1)\""] {
+            assert!(parse(line).is_none(), "{line}");
+        }
+    }
 }

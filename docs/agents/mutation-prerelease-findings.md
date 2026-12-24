@@ -65,3 +65,11 @@ What past pre-release runs and earlier slices found and which tests killed each 
   `UNRESOLVED_CWD` in `CanonPath::resolve_dir` moved from line 12 to line 11 and stays excluded:
   the constant contains `__SAFE_CHAINS_`, and turning that `||` into `&&` only also skips
   `UNKNOWN_WORKDIR`, which is not a directory.
+
+## 0.247.0
+
+The change tests over the release diff missed mutants in how a call's argument is read as one known
+word (`known_word::spliced` and `variable`), in the check for a body that assigns a position, in the
+substitutions a written-out parameter reaches (`positional::inside`), at the end of an unclosed
+`$((`, in `values` on a sub with sub-subs or a `first_arg`, and in two value readers. Each has a
+unit or verdict test beside the code it covers.

@@ -427,6 +427,14 @@ mod tests {
     }
 
     #[test]
+    fn a_valued_letter_in_a_cluster_looks_at_the_word_after_it() {
+        assert_eq!(
+            count_positionals(&toks(&["grep", "x", "-nm", "--"]), &TEST_POLICY.standalone, &TEST_POLICY.valued, TEST_POLICY.tolerance),
+            None
+        );
+    }
+
+    #[test]
     fn bare_denied_when_bare_false() {
         assert!(!check(&toks(&["grep"]), &TEST_POLICY));
     }

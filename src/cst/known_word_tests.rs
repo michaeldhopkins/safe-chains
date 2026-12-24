@@ -123,3 +123,35 @@ proptest! {
         }
     }
 }
+
+fn read_with(name: &str, value: &str, argument: &str) -> Option<String> {
+    let _value = enter_var(name.to_string(), value.to_string());
+    claimed(argument)
+}
+
+#[test]
+fn only_a_name_or_a_position_in_braces_is_read() {
+    for name in ["ab", "a_b", "a1", "12"] {
+        assert_eq!(read_with(name, "x", &format!("\"${{{name}}}\"")), Some("x".to_string()), "{name}");
+    }
+    for name in ["a-b", "1a", ""] {
+        assert_eq!(read_with(name, "x", &format!("\"${{{name}}}\"")), None, "{name}");
+    }
+}
+
+#[test]
+fn an_unbraced_name_stops_before_what_zsh_reads_into_it() {
+    assert_eq!(read_with("1", "x", "\"$1.\""), Some("x.".to_string()));
+    for argument in ["\"$10\"", "\"$1[1]\"", "\"$1:h\""] {
+        assert_eq!(read_with("1", "x", argument), None, "{argument}");
+    }
+}
+
+#[test]
+fn an_unquoted_value_comes_apart_once_ifs_is_set_or_it_is_a_stand_in() {
+    assert_eq!(read_with("q", "ax", "$q"), Some("ax".to_string()));
+    assert_eq!(read_with("q", "__SAFE_CHAINS_X", "$q"), None);
+    let _ifs = enter_var("IFS".to_string(), "x".to_string());
+    assert_eq!(read_with("q", "ax", "$q"), None);
+    assert_eq!(read_with("q", "ax", "\"$q\""), Some("ax".to_string()));
+}

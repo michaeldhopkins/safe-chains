@@ -857,6 +857,14 @@ mod tests {
             "[[command]]\nname = \"tc\"\n[[command.sub]]\nname = \"ls\"\nallow_all = true\nvalues = { short_value = \"next_word\" }\n",
             "values needs a flag policy",
         );
+        for branches in ["[[command.sub.sub]]\nname = \"all\"\n", "first_arg = [\"get-*\"]\n"] {
+            crate::registry::tests::assert_rejected(
+                &format!(
+                    "[[command]]\nname = \"tc\"\n[[command.sub]]\nname = \"ls\"\nvalues = {{ short_value = \"next_word\" }}\n{branches}"
+                ),
+                "values needs a flag policy",
+            );
+        }
     }
 
     #[test]

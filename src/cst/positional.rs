@@ -240,4 +240,17 @@ mod tests {
             prop_assert!(substituted(&body, &Args::Placeholder).is_none(), "{}", change);
         }
     }
+
+    #[test]
+    fn a_parameter_inside_a_substitution_becomes_the_argument_written_there() {
+        let values = ["a.txt".to_string()];
+        let call = Args::Call { values: &values, complete: true };
+        for (body, written) in [
+            ("echo $(cat \"$1\")", "echo $(cat 'a.txt')"),
+            ("cat <(cat \"$1\")", "cat <(cat 'a.txt')"),
+            ("echo \"$(cat \"$1\")\"", "echo \"$(cat 'a.txt')\""),
+        ] {
+            assert_eq!(substituted(&parsed(body), &call), Some(parsed(written)), "{body}");
+        }
+    }
 }
