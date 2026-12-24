@@ -97,13 +97,13 @@ fn registry() -> Vec<Tool> {
                           subcommand and flags, and up to as many other arguments. Use it only when the user asked for \
                           this, after check_command says an entry is the fix. It changes what runs without asking, so \
                           the client must ask the user first. It refuses \
-                          a built-in command and a command that runs an AI agent. level is inert, safe-read or \
-                          safe-write (default safe-write).",
+                          a built-in command and a command that runs an AI agent. level is paranoid, reader, editor or \
+                          developer (default safe-write). The older names inert, safe-read and safe-write still work.",
             schema: object(
                 json!({
                     "command": { "type": "string", "description": "The command as it should be approved, e.g. \"mytool sync --dry-run\"." },
-                    "level": { "type": "string", "enum": ["inert", "safe-read", "safe-write"], "default": "safe-write",
-                               "description": "inert: reads and changes nothing. safe-read: reads files in the project. safe-write: also writes them." }
+                    "level": { "type": "string", "enum": ["paranoid", "reader", "editor", "developer", "inert", "safe-read", "safe-write"], "default": "safe-write",
+                               "description": "paranoid or inert: reads and changes nothing. reader or safe-read: reads files in the project. editor, developer or safe-write: also writes them." }
                 }),
                 &["command"],
             ),

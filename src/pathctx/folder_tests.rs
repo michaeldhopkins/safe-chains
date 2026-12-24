@@ -228,3 +228,20 @@ fn with_no_known_root_folder_code_and_a_bundle_are_refused_on_their_own() {
     let tokens: Vec<crate::parse::Token> = ["bundle", "list"].iter().map(|w| crate::parse::Token::from_test(w)).collect();
     assert!(crate::handlers::ruby::gemfile::loads_a_gemfile_out_of_sight(&tokens));
 }
+
+#[test]
+fn delegating_find_inherits_nested_write_accounting_in_outside_folder() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let work = dir.path().join(".tmpdot/work");
+    let outside = dir.path().join(".tmpdot/outside");
+    std::fs::create_dir_all(&work).expect("work");
+    std::fs::create_dir_all(&outside).expect("outside");
+    let work_s = work.to_str().expect("utf8 work").to_string();
+    let outside_s = outside.to_str().expect("utf8 outside").to_string();
+    let _home = crate::pathctx::enter_home(dir.path().to_str().expect("utf8 home").to_string());
+    let ctx = PathCtx::new(Some(outside_s), crate::pathctx::Root::Known(work_s), None);
+    assert!(crate::command_verdict_in("find . -exec touch /tmp/ok \\;", ctx.clone()).is_allowed());
+    assert!(!crate::command_verdict_in("find . -exec touch local.txt \\;", ctx.clone()).is_allowed());
+    assert!(!crate::command_verdict_in("find . -exec cargo fmt \\;", ctx.clone()).is_allowed());
+    assert!(!crate::command_verdict_in("find . -delete", ctx).is_allowed());
+}

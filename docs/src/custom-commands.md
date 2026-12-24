@@ -84,7 +84,7 @@ bare = true
 max_positional = 0
 ```
 
-Names match the command's basename. `./generate-docs.sh`, `bin/generate-docs.sh`, and `generate-docs.sh` all look up the same entry.
+A relative path is its own program. `./generate-docs.sh` matches an entry named `./generate-docs.sh`, and `bin/generate-docs.sh` matches an entry named `bin/generate-docs.sh`. A bare name matches the program the shell finds.
 
 An entry `config add` writes for a path inside the project matches that file by its canonical path, not every program of the same name.
 

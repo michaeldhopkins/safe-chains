@@ -2,9 +2,10 @@ use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 mod credential_args;
 pub(super) mod delegate;
-pub(super) mod pre_flags;
+mod dpkg;
+pub(in crate::registry) mod pre_flags;
 mod wrapper;
-use super::policy::{check_owned, flag_given};
+use super::policy::check_owned;
 use super::types::{CommandSpec, DispatchKind, ExecutorKind, FallbackSpec, NameMatch, OwnedPolicy, SubSpec, VerbChainSpec};
 use super::{CMD_HANDLERS, SUB_HANDLERS};
 
@@ -55,22 +56,6 @@ fn dispatch_first_arg(
     Verdict::Allowed(level)
 }
 
-fn dispatch_require_any(
-    tokens: &[Token],
-    require_any: &[String],
-    policy: &OwnedPolicy,
-    level: SafetyLevel,
-    accept_bare_help: bool,
-) -> Verdict {
-    if tokens.len() == 2 {
-        let t = tokens[1].as_str();
-        if t == "--help" || t == "-h" || (accept_bare_help && t == "help") {
-            return Verdict::Allowed(SafetyLevel::Inert);
-        }
-    }
-    if flag_given(tokens, policy, require_any) && check_owned(tokens, policy) { Verdict::Allowed(level) } else { Verdict::Denied }
-}
-
 /// The first-positional GLOB arm of a `Branching`: which verbs it admits, at what level, the flags
 /// it accepts once admitted, and the verbs that instead mark the invocation a credential-read.
 struct GlobArm<'a> {
@@ -94,7 +79,8 @@ fn dispatch_branching(
     let (pre_standalone, pre_valued) = pre_flags;
     let start = pre_flags::skip_pre_flags(tokens, pre_standalone, pre_valued, toolchain_selector, 1);
     if start >= tokens.len() {
-        return if bare_ok { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
+        let saw_bare = tokens[1..].iter().any(|t| bare_flags.iter().any(|f| t.as_str() == f));
+        return if bare_ok || saw_bare { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
     }
     let arg = tokens[start].as_str();
     let is_bare_flag = bare_flags.iter().any(|f| f == arg) || (bare_flags.is_empty() && matches!(arg, "--help" | "-h"));
@@ -140,7 +126,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             dispatch_first_arg(tokens, patterns, *level, standalone, valued, loopback_valued)
         }
         DispatchKind::RequireAny { require_any, policy, level, accept_bare_help } => {
-            dispatch_require_any(tokens, require_any, policy, *level, *accept_bare_help)
+            pre_flags::dispatch_require_any(tokens, require_any, policy, *level, *accept_bare_help)
         }
         DispatchKind::Branching {
             subs,
@@ -205,7 +191,8 @@ pub fn dispatch_spec(tokens: &[Token], spec: &CommandSpec) -> Verdict {
     if spec.hooks.refuses(tokens) {
         return Verdict::Denied;
     }
-    crate::handlers::dotnet::dispatch_prepared(&spec.name, tokens, |tokens| {
+    let tokens = dpkg::rewritten(&spec.name, tokens);
+    crate::handlers::dotnet::dispatch_prepared(&spec.name, &tokens, |tokens| {
         spec.line_checks
             .judge(tokens, || spec.hooks.classify_exports(tokens, dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)))
     })
@@ -392,10 +379,7 @@ pub(super) fn dispatch_fallback(tokens: &[Token], spec: &FallbackSpec) -> Verdic
             spec.passes_argv,
         );
     }
-    if let Some(shape) = spec.positional_shape
-        && let Some(first) = super::policy::first_positional(tokens, &spec.policy)
-        && !shape.matches(first)
-    {
+    if super::types::misshapen(spec.positional_shape, tokens, &spec.policy) {
         return Verdict::Denied;
     }
     if !check_owned(tokens, &spec.policy) {
@@ -473,9 +457,14 @@ mod toolchain_selector_tests {
         for line in ["rustc +nightly --version", "rustc +stable -V", "rustc +1.99.1 --help", "rustc +nightly-2026-01-01 --version"] {
             assert_eq!(crate::command_verdict(line), crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert), "{line}");
         }
+        assert_eq!(
+            crate::command_verdict("rustc +nightly src/main.rs"),
+            crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::SafeWrite),
+            "rustc +nightly src/main.rs",
+        );
         for line in [
-            "rustc +nightly src/main.rs", "rustc +nightly --print sysroot", "rustc +", "rustc +nightly -o out.bin",
-            "rustc +nightly +stable --version", "rustc --version +nightly", "rustc +../x", "rustc +../x --version",
+            "rustc +nightly --print sysroot", "rustc +", "rustc +nightly -o out.bin", "rustc +nightly +stable --version",
+            "rustc --version +nightly", "rustc +../x", "rustc +../x --version",
         ] {
             assert_eq!(crate::command_verdict(line), crate::verdict::Verdict::Denied, "{line}");
         }

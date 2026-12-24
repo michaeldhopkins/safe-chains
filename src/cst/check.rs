@@ -37,7 +37,8 @@ pub(super) fn script_verdict(script: &Script) -> Verdict {
 /// fallback (which uses the explainer) would re-allow the very thing the whole-command verdict denied.
 pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt) -> T, merge: impl Fn(T, T) -> T) -> Vec<T> {
     let (_walk, _dot_names) = (ScopeWalk::enter(), super::opaque::glob::enter_dot_names(script));
-    let (_pager, _taint) = (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script));
+    let (_pager, _taint, _cdable_vars) =
+        (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script), super::cd::enter_cdable_vars(script));
     let _globs = super::opaque::glob::enter_dropped_patterns(script);
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
     let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
@@ -48,14 +49,13 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         let starts = flow.start(previous, &ran_in);
         let results = starts.iter().map(|cwd| {
             super::functions::offer_deferral(&script.0[at..]);
-            let _cwd = crate::pathctx::enter_cwd(cwd.clone());
-            per_stmt(stmt)
+            cwd.run(|| per_stmt(stmt))
         });
         out.extend(results.reduce(&merge));
-        let effects = if scope_budget_spent() { ShellEffects { cwd: true, ..Default::default() } } else { shell_effects(&stmt.pipeline) };
+        let effects = if scope_budget_spent() { super::cd::worst_effects() } else { shell_effects(&stmt.pipeline) };
         flow = flow.then(previous, statement_flow(stmt, &effects, &starts));
         let before = std::mem::replace(&mut previous, stmt.op);
-        let _cwd = crate::pathctx::enter_cwd(starts.first().cloned().flatten());
+        let _cwd = starts.first().map_or_else(|| crate::pathctx::enter_cwd(None), Cwd::enter);
         ran_in = starts;
         conditional.bind(before, &script.0[at..], statement_assignments(&stmt.pipeline), &mut _vars);
         // Rebinds the shell keeps but we cannot attribute — a `VAR=…` or `name() {…}` inside a
@@ -88,7 +88,7 @@ pub(super) const MAX_CD_SCAN_DEPTH: usize = 16;
 /// the caller marks the cwd and the named bindings UNCERTAIN rather than guessing a value.
 #[derive(Default)]
 pub(super) struct ShellEffects {
-    pub(super) cwd: bool,
+    pub(super) cwd: super::cd::CwdEffect,
     pub(super) vars: Vec<String>,
     pub(super) funcs: Vec<String>,
 }
@@ -121,7 +121,7 @@ fn pipeline_effects(pipeline: &Pipeline, depth: usize, seen: &mut Vec<String>, o
 
 fn scan_effects(cmd: &Cmd, depth: usize, seen: &mut Vec<String>, out: &mut ShellEffects) {
     let Some(depth) = depth.checked_sub(1) else {
-        out.cwd = true; // out of budget — assume the worst
+        out.cwd = super::cd::CwdEffect::ExtendedGlob; // out of budget — assume the worst
         return;
     };
     match cmd {
@@ -131,18 +131,19 @@ fn scan_effects(cmd: &Cmd, depth: usize, seen: &mut Vec<String>, out: &mut Shell
                 return; // a bare `VAR=x` — handled precisely by `statement_assignments`
             };
             out.vars.extend(super::opaque::declared_names(s));
-            if super::cd::moves_cwd(s) {
-                out.cwd = true;
+            if super::cd::record_cwd_effect(s, &mut out.cwd) {
                 return;
             }
             super::rebinding::scan_call(s, name, depth, seen, out);
         }
-        Cmd::FunctionDef { name, .. } => out.cwd |= super::cd::shadows_cd_or_time(name),
+        Cmd::FunctionDef { name, .. } => out.cwd.record_shadow(name),
         Cmd::Subshell { .. } | Cmd::DoubleBracket { .. } => {}
         Cmd::BraceGroup { body, .. } => scan_script_effects(body, depth, seen, out),
-        Cmd::For { var, body, .. } => {
+        Cmd::For { var, items, body, .. } => {
             out.vars.push(var.clone());
+            let before = out.cwd;
             scan_script_effects(body, depth, seen, out);
+            super::cd::promote_for_cwd(items, before, &mut out.cwd);
         }
         Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => {
             scan_script_effects(cond, depth, seen, out);

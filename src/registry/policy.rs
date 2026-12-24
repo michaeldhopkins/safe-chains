@@ -8,6 +8,7 @@ use super::types::{DispatchKind, PassthroughSpec, TomlLevel, TomlPassthrough};
 pub struct OwnedPolicy {
     pub standalone: Vec<String>,
     pub valued: Vec<String>,
+    pub optional_word: Vec<String>,
     pub bare: bool,
     pub max_positional: Option<usize>,
     pub min_positional: Option<usize>,
@@ -23,6 +24,7 @@ impl OwnedPolicy {
         OwnedPolicy {
             standalone: Vec::new(),
             valued: Vec::new(),
+            optional_word: Vec::new(),
             bare: true,
             max_positional: None,
             min_positional: None,
@@ -36,6 +38,7 @@ impl OwnedPolicy {
         OwnedPolicy {
             standalone: Vec::new(),
             valued: Vec::new(),
+            optional_word: Vec::new(),
             bare: false,
             max_positional: Some(0),
             min_positional: None,
@@ -78,10 +81,11 @@ impl DispatchKind {
 }
 
 pub(super) fn build_passthrough(toml: TomlPassthrough) -> Box<PassthroughSpec> {
-    let policy = super::build::build_policy(
+    let mut policy = super::build::build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
     );
+    super::optional_word::remember(&mut policy, toml.optional_word);
     let mut require_any = toml.require_any;
     if let Some(guard) = toml.guard {
         require_any.push(guard);
@@ -161,6 +165,8 @@ pub(super) fn check_with_passthrough(tokens: &[Token], policy: &OwnedPolicy, bas
 }
 
 pub(super) fn check_owned(tokens: &[Token], policy: &OwnedPolicy) -> bool {
+    let attached = super::optional_word::with_attached_count(tokens, &policy.optional_word);
+    let tokens = attached.as_deref().unwrap_or(tokens);
     let (standalone, valued) = (policy.standalone.as_slice(), policy.valued.as_slice());
     !(policy.tolerance.reads_commands.stdin && crate::cst::stdin_fed::fed())
         && check_flags(tokens, standalone, valued, policy.bare, policy.max_positional, policy.tolerance)
@@ -320,6 +326,7 @@ mod tests {
         OwnedPolicy {
             standalone: standalone.iter().map(|s| s.to_string()).collect(),
             valued: valued.iter().map(|s| s.to_string()).collect(),
+            optional_word: Vec::new(),
             bare: true,
             max_positional,
             min_positional: None,
@@ -549,6 +556,7 @@ mod flag_given_tests {
         OwnedPolicy {
             standalone: vec!["--quiet".into(), "-a".into(), "-k".into()],
             valued: vec!["--message".into(), "--revision".into(), "-m".into(), "-r".into()],
+            optional_word: Vec::new(),
             bare: true,
             max_positional: None,
             min_positional,
@@ -707,6 +715,7 @@ mod passthrough_tests {
         let inner = |standalone: &[&str], valued: &[&str]| OwnedPolicy {
             standalone: standalone.iter().map(|s| s.to_string()).collect(),
             valued: valued.iter().map(|s| s.to_string()).collect(),
+            optional_word: Vec::new(),
             bare: false,
             max_positional: Some(0),
             min_positional: None,

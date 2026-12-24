@@ -4963,11 +4963,12 @@ codesign --display --display	inert
 codesign --display --entitlements x	inert
 codesign --display --help	inert
 codesign --display --requirements x	inert
-codesign --display --verbose x	inert
+codesign --display --test-requirement x	inert
+codesign --display --verbose	inert
 codesign --display --verify	inert
 codesign --display --verify MyApp.app	inert
 codesign --display --xml	inert
-codesign --display -R	inert
+codesign --display -R x	inert
 codesign --display -d	inert
 codesign --display -h	inert
 codesign --display -r x	inert
@@ -4977,12 +4978,17 @@ codesign --help	inert
 codesign --remove-signature MyApp.app	denied
 codesign --requirements x	denied
 codesign --sign ident MyApp.app	denied
-codesign --verbose x	denied
+codesign --test-requirement x	denied
+codesign --verbose	denied
+codesign --verbose --sign --verify x	denied
+codesign --verbose --verify x	inert
 codesign --verify	inert
 codesign --verify --deep MyApp.app	inert
+codesign --verify -R requirement x	inert
 codesign --version	denied
 codesign --xml	denied
-codesign -R	denied
+codesign -R --verify x	denied
+codesign -R x	denied
 codesign -d	inert
 codesign -d --entitlements - MyApp.app	inert
 codesign -d --entitlements :- MyApp.app	inert
@@ -5396,6 +5402,8 @@ command -V	inert
 command -V git	inert
 command -V x	inert
 command -h	inert
+command -p	denied
+command -p git status	inert
 command -v	inert
 command -v --help	inert
 command -v --version	inert
@@ -5406,9 +5414,13 @@ command -v /usr/bin/git	inert
 command -v git	inert
 command -v git -v	inert
 command -v x	inert
-command curl https://example.com -v	denied
+command curl -X POST https://example.com	denied
+command curl example.com	denied
+command curl https://example.com -v	inert
 command git push -v	denied
-command git status	denied
+command git status	inert
+command make -n	inert
+command make A=1 -n	denied
 command rm -rf /	denied
 command rm ./x -V	denied
 command rm /etc/hosts -v	denied

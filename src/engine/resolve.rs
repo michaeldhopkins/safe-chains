@@ -15,11 +15,11 @@ use crate::parse::{Token, has_flag};
 mod backup;
 mod capability;
 mod path_verdicts;
+mod rustc;
 mod tar_paths;
 mod transfer;
 pub(crate) use path_verdicts::*;
 pub(crate) use tar_paths::tar_bound;
-use transfer::resolve_transfer;
 mod flags;
 pub(crate) mod frozen_reach;
 pub(crate) mod frozen_walk;
@@ -39,7 +39,6 @@ use capability::{
     breadth_scale, creates, destroys, executes, mutates, observe_process, observes, observes_path, overwrites, reads_content, reads_path,
     reads_to_model, worst, writes_export_file,
 };
-use flags::{walk_positionals, walk_value};
 pub(crate) use locus::{FrozenWrite, anchoring_of, frozen_write_kind, is_unpinnable, names_credential_store};
 use locus::{classify_locus, read_locus, write_locus};
 
@@ -77,12 +76,11 @@ pub(crate) fn loop_reprs(items: &[String]) -> Option<(String, String)> {
     // to the literal `/etc/*`, and the body then reads a path whose last component the glob will
     // choose — `/etc/shadow` among them — while the shield is asked about a string containing a
     // `*`, which names nothing and clears every time.
-    let read_repr = if crate::engine::resolve::locus::glob_above_workspace(&read_item) {
-        crate::engine::resolve::locus::UNKNOWABLE_ITEM.to_string()
-    } else {
-        crate::pathctx::expand_vars(&read_item, false).into_owned()
+    let repr = |item: &str, mutates: bool, hide: bool| {
+        if hide { locus::UNKNOWABLE_ITEM.to_string() } else { crate::pathctx::expand_vars(item, mutates).into_owned() }
     };
-    let write_repr = crate::pathctx::expand_vars(&write_item, true).into_owned();
+    let read_repr = repr(&read_item, false, locus::glob_above_workspace(&read_item));
+    let write_repr = repr(&write_item, true, crate::cst::opaque::glob::is_active_extended_glob(&write_item));
     Some((read_repr, write_repr))
 }
 
@@ -513,10 +511,10 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
             // operation + the builders supply the facets — the composition seam (§8). grep is
             // observe-only, so its operands become content reads.
             BehaviorHook::Grep => {
-                let Some(g) = grep_operands(tokens) else {
+                let Some(g) = grep_operands(tokens, tokens.first().is_some_and(|t| t.command_name() == "rgrep")) else {
                     return worst("grep: unrecognized flag or missing pattern — worst-cased (§0)");
                 };
-                let mut caps: Vec<Capability> = g
+                let mut caps: Vec<_> = g
                     .pattern_files
                     .iter()
                     .map(|f| reads_path(f, Scale::Single, "reads a grep -f pattern file"))
@@ -532,6 +530,7 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
             BehaviorHook::Tar => resolve_tar(tokens),
             BehaviorHook::Sed => resolve_sed(tokens),
             BehaviorHook::Perl => resolve_perl(tokens),
+            BehaviorHook::Rustc => rustc::resolve_rustc(tokens),
         };
     }
     // No path operands (echo): a pure stdout emitter, handled BEFORE the flag walk — echo has no
@@ -544,8 +543,8 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
         };
     }
     let long: Vec<&str> = spec.long.iter().map(String::as_str).collect();
-    let valued_long: Vec<&str> = spec.valued_long.iter().map(String::as_str).collect();
-    let Some(operands) = walk_positionals(&spec.short, &spec.valued_short, &long, &valued_long, spec.numeric_shorthand, tokens) else {
+    let vlong: Vec<&str> = spec.valued_long.iter().map(String::as_str).collect();
+    let Some(operands) = flags::walk_positionals(&spec.short, &spec.valued_short, &long, &vlong, spec.numeric_shorthand, tokens) else {
         return worst("behavior: unrecognized flag — worst-cased (§0)");
     };
     let scale = behavior_scale(spec, &operands, tokens);
@@ -585,7 +584,7 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
             caps.extend(flag_caps);
             Profile::of(caps)
         }
-        PositionalRole::Transfer => resolve_transfer(spec, operands, flag_caps, tokens),
+        PositionalRole::Transfer => transfer::resolve_transfer(spec, operands, flag_caps, tokens),
         // None is handled above (before the flag walk); pattern-then-read routes through a hook
         // (grep). Neither reaches here, so both fail closed.
         PositionalRole::None | PositionalRole::PatternThenRead => worst("behavior: operand role not resolvable without a hook (§0)"),
@@ -601,7 +600,7 @@ fn path_flag_caps(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token])
     for pf in &spec.path_flags {
         let short = pf.short.unwrap_or(0);
         let long = pf.long.as_deref().unwrap_or("");
-        if let Some(v) = walk_value(&spec.valued_short, tokens, short, long) {
+        if let Some(v) = flags::walk_value(&spec.valued_short, tokens, short, long) {
             caps.push(match pf.role {
                 PathRole::Read => observes_path(v, Scale::Single, "behavior: a flag value is a read path"),
                 PathRole::Write => mutates(write_locus(v), Scale::Single, "behavior: a flag value is a write path"),
@@ -806,10 +805,10 @@ struct GrepOperands<'a> {
 
 /// Walk a `grep` command into its `GrepOperands`, or `None` to fail closed (unrecognized flag,
 /// or no pattern operand). The behavior hook (`BehaviorHook::Grep`) for `commands/text/grep.toml`.
-fn grep_operands(tokens: &[Token]) -> Option<GrepOperands<'_>> {
-    // `-r` (or --recursive); `-R`/--dereference-recursive is not benign and worst-cases
-    // in the walk below, so it needn't be detected here.
-    let recursive = has_flag(tokens, Some("-r"), Some("--recursive"));
+fn grep_operands(tokens: &[Token], implied_recursive: bool) -> Option<GrepOperands<'_>> {
+    // `rgrep` is `grep -r`. `-R`/--dereference-recursive is not benign and worst-cases in the walk
+    // below, so it needn't be detected here.
+    let recursive = implied_recursive || has_flag(tokens, Some("-r"), Some("--recursive"));
     let scale = if recursive { Scale::Unbounded } else { Scale::Single };
 
     let mut files = Vec::new(); // positional file operands
@@ -3447,8 +3446,8 @@ bare = true
     /// none-role printer; `dd`/`tar`/`sed` are hook commands; `grep` is a hook + pattern-then-read;
     /// the other 10 are the plain positional coreutils.
     const EXPECTED_BEHAVIOR_COMMANDS: &[&str] = &[
-        "cat", "chflags", "chmod", "cp", "dd", "echo", "grep", "head", "ln", "mkdir", "mv", "perl", "rm", "rmdir", "sed", "tail", "tar",
-        "touch", "wc",
+        "cat", "chflags", "chmod", "cp", "dd", "echo", "grep", "head", "ln", "mkdir", "mv", "perl", "rm", "rmdir", "rustc", "sed", "tail",
+        "tar", "touch", "wc",
     ];
 
     /// The behavior roster is exactly `EXPECTED_BEHAVIOR_COMMANDS` — no command silently lost its
@@ -3501,6 +3500,12 @@ bare = true
             BehaviorHook::Perl => {
                 vec![inv(&["-pe", "s/x/y/", "@"]), inv(&["-pi", "-e", "s/x/y/", "@"])]
             }
+            BehaviorHook::Rustc => vec![
+                inv(&["-o", "@", "x.rs"]),
+                inv(&["--out-dir", "@", "x.rs"]),
+                inv(&["--emit=metadata=@", "x.rs"]),
+                inv(&["-o", "./out", "@"]),
+            ],
         }
     }
 

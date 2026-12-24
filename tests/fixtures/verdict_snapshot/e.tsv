@@ -681,6 +681,10 @@ env RSYNC_RSH=make rsync x:foo dst/	denied
 env RUST_BACKTRACE=1 cargo test	safe-read
 env bash -c 'ls && rm -rf /'	denied
 env ls -la	inert
+env make -j -n	inert
+env make -j A=1 -n	denied
+env make -n	inert
+env make A=1 -n	denied
 env python3 /tmp/evil.py	denied
 env rm -rf /	denied
 env rm -rf / --help	denied

@@ -12,7 +12,6 @@
 @herb-tools/linter	description,examples,version
 @htmlhint/htmlhint	description,examples,version
 @ibm/openapi-validator	examples,version
-@johnnymorganz/stylua-bin	description,examples,version
 @ls-lint/ls-lint	description,examples,version
 @manypkg/cli	description,examples,version
 @microsoft/api-extractor	examples,version
@@ -66,7 +65,6 @@ ansible-doc	examples,version
 ansible-galaxy	examples,version
 ansible-inventory	description,examples,version
 ansible-lint	description,examples,no-overlap
-ansible-playbook	examples,version
 ansible-vault	description,no-tolerance,profiled
 anvil	examples
 apkanalyzer	examples,version
@@ -213,7 +211,6 @@ cmp	examples,version
 cmpdylib	examples
 cockroach	examples,no-tolerance,profiled
 code	examples,no-overlap
-codesign	description
 codesign_allocate	description,examples
 codex	version
 col	description,examples,version
@@ -221,7 +218,6 @@ colordiff	examples,version
 colrm	description,examples
 column	description,examples,version
 comm	description,examples,version
-command	description,version
 composer	description,profiled,version
 compress	description,examples
 compression_tool	description,examples
@@ -287,7 +283,6 @@ degit	description,examples,no-overlap,no-tolerance
 delta	examples,version
 delv	examples
 demandoc	description,examples
-deno	examples,version
 depcheck	description,examples,version
 depcruise	description,examples,no-overlap
 deptry	description,examples,no-overlap
@@ -466,7 +461,6 @@ ghostty	profiled
 gif2webp	description,examples
 gifsicle	description,examples,no-overlap
 git	no-tolerance,profiled,version
-git-cliff	examples,version
 git-lfs	examples,version
 gitleaks	version
 gkill	description,examples
@@ -770,7 +764,6 @@ machine	description,examples
 madge	description,examples,version
 mage	description,examples
 magick	examples,no-tolerance,version
-make	version
 malloc_history	description,examples,no-tolerance
 man	description,examples,version
 mandoc	description,examples
@@ -799,7 +792,6 @@ minikube	examples,version
 mix	examples,version
 mkbom	description,examples
 mkcert	description,examples,no-overlap,no-tolerance
-mkdir	description,examples
 mkdocs	description,examples,no-tolerance,profiled
 mkfifo	examples
 mkfile	examples
@@ -889,7 +881,6 @@ nix-shell	examples
 nix-store	description,examples,profiled
 nixos-rebuild	description,examples,profiled
 nl	description,examples,version
-nm	description,examples,version
 nmap	examples,version
 nmedit	description,examples
 nodemon	description,examples
@@ -1068,7 +1059,6 @@ pr	description,examples,no-tolerance
 pre-commit	description,examples,no-tolerance,profiled
 prettier	description,examples,version
 printafm	description,examples
-printf	description,examples,version
 prisma	description,examples,profiled
 procs	description,examples,version
 productbuild	description,examples
@@ -1149,10 +1139,8 @@ restic	examples,no-tolerance,profiled
 rev	description,examples,version
 revive	description,examples
 rex	description,examples,no-tolerance
-rg	description,version
 rgb2ycbcr	description,examples
 ri	description,examples,version
-rm	examples
 rmdir	description
 roc	description,no-overlap,no-tolerance,profiled
 rollup	description,examples,no-overlap
@@ -1167,7 +1155,6 @@ ruby-audit	description,examples
 rubycritic	description,examples
 ruff	description,examples,version
 rufo	description,examples,no-tolerance
-rustc	description,version
 rustup	description,version
 rvm	examples,profiled
 s2p	description,examples,no-tolerance
@@ -1501,7 +1488,7 @@ xclip	description,examples,no-overlap,no-tolerance
 xcode-select	examples,version
 xcodebuild	description,no-tolerance
 xcresulttool	examples,profiled
-xcrun	description,no-tolerance,profiled
+xcrun	no-tolerance,profiled
 xctest	description,examples
 xctrace	description,examples,profiled
 xgettext	description,examples,no-tolerance

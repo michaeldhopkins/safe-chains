@@ -56,7 +56,10 @@ fn sub_scopes(words: &[String], list: &[TomlSub], globals: &Flags, out: &mut Vec
             out.push(Scope {
                 words: path.clone(),
                 patterns: sub.first_arg.clone(),
-                own: Flags { standalone: sub.standalone.iter().chain(&sub.optional_valued).cloned().collect(), valued: sub.valued.clone() },
+                own: Flags {
+                    standalone: sub.standalone.iter().chain(&sub.optional_valued).chain(&sub.optional_word).cloned().collect(),
+                    valued: sub.valued.clone(),
+                },
                 globals: Flags { standalone: globals.standalone.clone(), valued: globals.valued.clone() },
                 lists: if sub.tolerate_unknown_short.unwrap_or(false) || sub.tolerate_unknown_long.unwrap_or(false) {
                     Lists::Tolerant

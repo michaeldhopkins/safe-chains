@@ -283,6 +283,10 @@ impl Script {
         self.0.is_empty()
     }
 
+    pub(super) fn any_simple(&self, pred: &mut impl FnMut(&SimpleCmd) -> bool) -> bool {
+        self.0.iter().any(|stmt| stmt.pipeline.commands.iter().any(|cmd| cmd.any_simple(pred)))
+    }
+
     pub fn normalize(&self) -> Self {
         Script(self.0.iter().map(|stmt| Stmt { pipeline: stmt.pipeline.normalize(), op: stmt.op }).collect())
     }
@@ -305,6 +309,22 @@ impl Pipeline {
 }
 
 impl Cmd {
+    fn any_simple(&self, pred: &mut impl FnMut(&SimpleCmd) -> bool) -> bool {
+        match self {
+            Cmd::Simple(s) => pred(s),
+            Cmd::Subshell { body, .. } | Cmd::BraceGroup { body, .. } | Cmd::FunctionDef { body, .. } | Cmd::For { body, .. } => {
+                body.any_simple(pred)
+            }
+            Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => cond.any_simple(pred) || body.any_simple(pred),
+            Cmd::If { branches, else_body, .. } => {
+                branches.iter().any(|b| b.cond.any_simple(pred) || b.body.any_simple(pred))
+                    || else_body.as_ref().is_some_and(|e| e.any_simple(pred))
+            }
+            Cmd::Case { arms, .. } => arms.iter().any(|arm| arm.body.any_simple(pred)),
+            Cmd::DoubleBracket { .. } => false,
+        }
+    }
+
     fn normalize(&self) -> Self {
         match self {
             Cmd::Simple(s) => Cmd::Simple(s.normalize()),

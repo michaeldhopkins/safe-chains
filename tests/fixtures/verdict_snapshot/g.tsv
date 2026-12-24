@@ -6539,6 +6539,7 @@ git --help --version	denied
 git --help -C x	inert
 git --help x	denied
 git --version	inert
+git -C .scratch/explore/plain init -q	safe-write
 git -C /repo --version	inert
 git -C /repo -c core.askPass=false log	inert
 git -C /some/repo -C nested log	inert
@@ -6755,11 +6756,13 @@ git check-ignore .jj/	inert
 git check-ignore x	inert
 git cliff	denied
 git cliff --body x	denied
+git cliff --bump	denied
+git cliff --bump --body x	denied
+git cliff --bump --bumped-version	denied
+git cliff --bump --no-exec	inert
+git cliff --bump --output --no-exec	denied
 git cliff --bump x	denied
 git cliff --bumped-version	denied
-git cliff --bumped-version --body x	denied
-git cliff --bumped-version --current	denied
-git cliff --bumped-version x	denied
 git cliff --config x	denied
 git cliff --count-tags x	denied
 git cliff --current	denied
@@ -6771,6 +6774,7 @@ git cliff --include-path x	denied
 git cliff --latest	denied
 git cliff --no-exec	inert
 git cliff --no-exec --body x	inert
+git cliff --no-exec --bump	inert
 git cliff --no-exec --bump x	inert
 git cliff --no-exec --bumped-version	inert
 git cliff --no-exec --config x	inert
@@ -6875,57 +6879,29 @@ git commit -s	safe-write
 git commit -v	safe-write
 git commit x	safe-write
 git config	denied
-git config --blob HEAD:.gitmodules --get submodule.foo.url	inert
-git config --blob x	denied
-git config --file .gitconfig --list	inert
-git config --file x	denied
-git config --get	inert
-git config --get user.name	inert
+git config --blob HEAD:.gitmodules --get submodule.foo.url	safe-read
+git config --get --local user.name	safe-read
+git config --get http.extraheader	denied
+git config --get url.https://example.com/.insteadOf	denied
+git config --get user.name	safe-read
 git config --get user.name --evil	denied
-git config --get x	inert
-git config --get-all	inert
-git config --get-all remote.origin.url	inert
-git config --get-all x	inert
-git config --get-regexp	inert
-git config --get-regexp 'remote.*'	inert
-git config --get-regexp x	inert
-git config --global	denied
-git config --global --blob x	denied
-git config --global --list	inert
-git config --global --local	denied
-git config --global x	denied
-git config --help	inert
-git config --help x	denied
-git config --list	inert
+git config --get-all remote.origin.url	safe-read
+git config --get-regexp '^remote\\.'	safe-read
+git config --get-regexp 'remote.*'	denied
+git config --list	denied
 git config --list --evil	denied
-git config --list x	inert
-git config --local	denied
+git config --list --local	denied
+git config --list -f .gitmodules	safe-read
 git config --local --evil --list	denied
-git config --local --get user.name	inert
+git config --local --get user.name	safe-read
 git config --local --help	inert
-git config --local --list	inert
 git config --local --unset user.name	denied
 git config --local user.name foo	denied
-git config --name-only	denied
-git config --name-only --list	inert
-git config --show-origin	denied
-git config --show-origin --list	inert
-git config --show-scope	denied
-git config --show-scope --local --list	inert
-git config --system	denied
-git config --system -l	inert
+git config --name-only --list	denied
 git config --unset user.name	denied
-git config --worktree	denied
-git config --worktree -l	inert
-git config -f .gitconfig -l	inert
-git config -f .gitmodules --list	inert
-git config -f x	denied
+git config -f .gitmodules --list	safe-read
 git config -f ~/.aws/credentials --list	denied
-git config -h	inert
-git config -h x	denied
-git config -l	inert
-git config -l x	inert
-git config -z	denied
+git config get user.name	safe-read
 git config user.name foo	denied
 git config x	denied
 git count-objects	inert
@@ -7216,6 +7192,42 @@ git for-each-ref -p	inert
 git for-each-ref -s	inert
 git for-each-ref refs/heads	inert
 git for-each-ref x	inert
+git fsck	safe-read
+git fsck --cache	safe-read
+git fsck --cache --connectivity-only	safe-read
+git fsck --cache x	safe-read
+git fsck --connectivity-only	safe-read
+git fsck --dangling	safe-read
+git fsck --full	safe-read
+git fsck --help	safe-read
+git fsck --lost-found	denied
+git fsck --name-objects	safe-read
+git fsck --no-cache	safe-read
+git fsck --no-connectivity-only	safe-read
+git fsck --no-dangling	safe-read
+git fsck --no-full	safe-read
+git fsck --no-lost-found	safe-read
+git fsck --no-name-objects	safe-read
+git fsck --no-progress	safe-read
+git fsck --no-references	safe-read
+git fsck --no-reflogs	safe-read
+git fsck --no-root	safe-read
+git fsck --no-strict	safe-read
+git fsck --no-tags	safe-read
+git fsck --no-unreachable	safe-read
+git fsck --no-verbose	safe-read
+git fsck --progress	safe-read
+git fsck --references	safe-read
+git fsck --reflogs	safe-read
+git fsck --root	safe-read
+git fsck --strict	safe-read
+git fsck --tags	safe-read
+git fsck --unreachable	safe-read
+git fsck --unreachable --no-reflogs	safe-read
+git fsck --verbose	safe-read
+git fsck -h	safe-read
+git fsck -v	safe-read
+git fsck x	safe-read
 git grep	denied
 git grep --after-context x	inert
 git grep --all-match	inert
@@ -7303,6 +7315,25 @@ git grep x	inert
 git help	inert
 git help log	inert
 git help x	inert
+git init	safe-write
+git init --bare	safe-write
+git init --bare --help	inert
+git init --bare --initial-branch x	safe-write
+git init --bare x	safe-write
+git init --help	inert
+git init --initial-branch x	safe-write
+git init --object-format x	safe-write
+git init --quiet	safe-write
+git init --ref-format x	safe-write
+git init --separate-git-dir=/tmp/g .scratch/repo	denied
+git init --shared	safe-write
+git init --template=/tmp/tmpl .scratch/repo	denied
+git init -b main .scratch/vcs/git-main	safe-write
+git init -b x	safe-write
+git init -h	inert
+git init -q	safe-write
+git init /tmp/repo	denied
+git init x	safe-write
 git log	inert
 git log && git status	inert
 git log --abbrev x	inert
@@ -8261,11 +8292,14 @@ git worktree x	denied
 git x	denied
 git-cliff	denied
 git-cliff --body x	denied
+git-cliff --bump	denied
+git-cliff --bump --body x	denied
+git-cliff --bump --bumped-version	denied
+git-cliff --bump --no-exec	inert
+git-cliff --bump --output --no-exec	denied
+git-cliff --bump major --no-exec	inert
 git-cliff --bump x	denied
 git-cliff --bumped-version	denied
-git-cliff --bumped-version --body x	denied
-git-cliff --bumped-version --current	denied
-git-cliff --bumped-version x	denied
 git-cliff --config x	denied
 git-cliff --count-tags x	denied
 git-cliff --current	denied
@@ -8277,6 +8311,7 @@ git-cliff --include-path x	denied
 git-cliff --latest	denied
 git-cliff --no-exec	inert
 git-cliff --no-exec --body x	inert
+git-cliff --no-exec --bump	inert
 git-cliff --no-exec --bump x	inert
 git-cliff --no-exec --bumped-version	inert
 git-cliff --no-exec --config x	inert

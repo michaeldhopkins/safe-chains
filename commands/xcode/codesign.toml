@@ -1,6 +1,6 @@
 [[command]]
 name = "codesign"
-description = "macOS code signing and verification tool. In display mode (--display / -d), it reads and prints the signing identity, entitlements, requirements, and certificate chain of a binary — purely read-only. `-d --entitlements -` prints the entitlement plist to stdout. `-d --requirements -` prints the designated requirement. In verify mode (--verify / -v), it checks whether a signature is valid — also read-only. The signing mode (default, with --sign / -s) modifies the binary by embedding a cryptographic signature and is a write operation. --deep recurses into nested bundles. Part of Xcode command-line tools; versioning follows macOS/Xcode releases."
+description = "macOS code signing and verification tool. In display mode (--display / -d), it reads and prints the signing identity, entitlements, requirements, and certificate chain of a binary — purely read-only. `-d --entitlements -` prints the entitlement plist to stdout. `-d --requirements -` prints the designated requirement. In verify mode (--verify / -v), it checks whether a signature is valid — also read-only. The signing mode (default, with --sign / -s) modifies the binary by embedding a cryptographic signature and is a write operation. --deep recurses into nested bundles. `--verbose` sets or increments the verbosity level and takes a numeric level only in the joined form (`--verbose=4`); the codesign manual says the separated form `--name value` does not work for options with optional values. `-R` / `--test-requirement` takes a requirement argument: a path to a requirement file, `-` to read it from standard input, or a literal source that begins with `=`. Part of Xcode command-line tools; versioning follows macOS/Xcode releases. Source: https://ss64.com/mac/codesign.html (Apple codesign(1))."
 url = "https://ss64.com/mac/codesign.html"
 researched_version = "Xcode 16 / codesign 16.x"
 level = "Inert"
@@ -9,12 +9,14 @@ require_any = ["--display", "--verify", "-d", "-v"]
 standalone = [
     "--deep", "--display", "--verify",
     "--xml",
-    "-R", "-d", "-v", "--help", "-h",
+    "-d", "-v", "--help", "-h",
 ]
+optional_valued = ["--verbose"]
 valued = [
     "--entitlements",
     "--requirements",
-    "--verbose",
+    "--test-requirement",
+    "-R",
     "-r",
 ]
 examples_safe = [
@@ -26,9 +28,13 @@ examples_safe = [
     "codesign -d --requirements - MyApp.app",
     "codesign -d --xml --entitlements - MyApp.app",
     "codesign -dv --verbose=4 MyApp.app",
+    "codesign --verbose --verify x",
+    "codesign --verify -R requirement x",
 ]
 examples_denied = [
     "codesign -s ident MyApp.app",
     "codesign --sign ident MyApp.app",
     "codesign --remove-signature MyApp.app",
+    "codesign --verbose --sign --verify x",
+    "codesign -R --verify x",
 ]

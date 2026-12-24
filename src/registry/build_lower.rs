@@ -63,7 +63,8 @@ pub(super) fn lower_behavior(name: &str, b: Option<&TomlBehavior>) -> Result<Opt
         Some("tar") => Some(BehaviorHook::Tar),
         Some("sed") => Some(BehaviorHook::Sed),
         Some("perl") => Some(BehaviorHook::Perl),
-        Some(other) => fail!("command '{name}': unknown behavior hook `{other}` (known: grep, dd, tar, sed, perl)"),
+        Some("rustc") => Some(BehaviorHook::Rustc),
+        Some(other) => fail!("command '{name}': unknown behavior hook `{other}` (known: grep, dd, tar, sed, perl, rustc)"),
     };
     let (short, long) = split_flag_forms(&b.standalone);
     let (valued_short, valued_long) = split_flag_forms(&b.valued);

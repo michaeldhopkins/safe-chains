@@ -81,7 +81,7 @@ fn unshieldable_at(pos: WordPosition<'_>, path: &str) -> bool {
 /// do cat $f; done` reads `/etc/shadow` while the only string the shield ever sees is `/etc/*`,
 /// so the scale is unbounded no matter what the caller declared it to be.
 fn names_many(path: &str) -> bool {
-    path.contains(['*', '?', '['])
+    path.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(path)
 }
 
 /// As [`reads_path`], for the metadata-only observers (`find`, a `-f` script file, a tar member)
@@ -268,7 +268,11 @@ pub(super) fn worst(because: &str) -> Profile {
 pub(super) fn breadth_scale(operands: &[&str], recursive: bool) -> Scale {
     if recursive {
         Scale::Unbounded
-    } else if operands.len() > 1 || operands.iter().any(|p| p.contains(['*', '?', '['])) {
+    } else if operands.len() > 1
+        || operands
+            .iter()
+            .any(|p| p.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(p))
+    {
         Scale::Bounded
     } else {
         Scale::Single

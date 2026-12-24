@@ -152,8 +152,11 @@ fn to_legacy(level_name: &str) -> Option<SafetyLevel> {
 pub struct ProfileExplanation {
     /// One entry per capability: its `because` and the facets it sets.
     pub capabilities: Vec<(String, Vec<(&'static str, &'static str)>)>,
-    /// `(level name, why it refuses)` — absent when the band admits the profile.
+    /// `(level name, why it refuses)` — absent when the level being reported admits the profile.
     pub blocked_by: Option<(String, FacetMismatch)>,
+    /// The selected level, when it is not the top of the auto-approve band. The sentences that
+    /// call that top "the highest level" are true only while this is absent.
+    pub selected_level: Option<String>,
 }
 
 /// Resolve `tokens` and explain the result. `None` when no resolver claims the command, which is
@@ -165,13 +168,27 @@ pub fn explain_profile(tokens: &[Token]) -> Option<ProfileExplanation> {
     let profile = resolve::resolve(tokens)?;
     let capabilities = profile.capabilities.iter().map(|c| (c.because.clone(), c.set_facets())).collect();
 
-    // Report against the MOST PERMISSIVE level in the auto-approve band. If the top of the band
-    // refuses a capability, every level below it does too, so its complaint is the binding one —
-    // a lower level's would just be the first of several walls.
-    let blocked_by = default_band_top_level()
-        .and_then(|top| profile.capabilities.iter().find_map(|c| top.nearest_miss(c).map(|m| (top.name.clone(), m))));
+    // A selected `--level` is the wall that matters. With none selected, report the top of the
+    // auto-approve band: if it refuses a capability, every level below it does too.
+    let selected = EVAL_LEVEL.with(Cell::get);
+    let judge = selected.or_else(default_band_top_level);
+    let blocked_by =
+        judge.and_then(|level| profile.capabilities.iter().find_map(|c| level.nearest_miss(c).map(|m| (level.name.clone(), m))));
+    let selected_level = selected.filter(|level| level.name != default_band_top_name()).map(|level| level.name.clone());
 
-    Some(ProfileExplanation { capabilities, blocked_by })
+    Some(ProfileExplanation { capabilities, blocked_by, selected_level })
+}
+
+/// Whether a selected level refuses `command` while the default band approves it.
+pub(crate) fn selected_level_refuses_what_the_default_allows(command: &str) -> bool {
+    if EVAL_LEVEL.with(Cell::get).is_none() {
+        return false;
+    }
+    let refused_here = !crate::is_safe_command(command);
+    let previous = EVAL_LEVEL.with(|c| c.replace(None));
+    let allowed_by_default = crate::is_safe_command(command);
+    EVAL_LEVEL.with(|c| c.set(previous));
+    refused_here && allowed_by_default
 }
 
 #[cfg(test)]
@@ -412,7 +429,15 @@ mod tests {
                 // would carry — an informational flag laundering a real operand — is what
                 // `an_informational_flag_is_not_a_write_but_never_launders_an_operand` exists to
                 // rule out, and it is asserted over the whole registry rather than here.
-                if t.len() >= 2 && t[1..].iter().all(|x| matches!(x.as_str(), "--help" | "--version")) {
+                let info_start = if t.len() >= 3
+                    && crate::registry::tests::has_toolchain_selector(t[0].command_name())
+                    && t[1].as_str().strip_prefix('+').is_some_and(crate::envvars::is_toolchain_name)
+                {
+                    2
+                } else {
+                    1
+                };
+                if t.len() > info_start && t[info_start..].iter().all(|x| matches!(x.as_str(), "--help" | "--version")) {
                     continue;
                 }
                 let engine = project(&profile);
@@ -521,6 +546,52 @@ mod tests {
             }
         }
         Verdict::Denied
+    }
+
+    fn level_named(name: &str) -> &'static Level {
+        default_levels().iter().find(|l| l.name == name).unwrap_or_else(|| panic!("no level {name}"))
+    }
+
+    fn line(parts: &[&str]) -> Vec<Token> {
+        parts.iter().map(|p| Token::from_raw((*p).to_string())).collect()
+    }
+
+    /// `explain_profile` reports the level in force. With none selected it stays the top of the
+    /// auto-approve band. A selected level is the one named, including one that admits a profile
+    /// that band refuses.
+    #[test]
+    fn explain_profile_reports_the_level_in_force() {
+        let push = line(&["git", "push"]);
+        let unset = explain_profile(&push).expect("git push resolves");
+        assert_eq!(unset.blocked_by.as_ref().map(|(name, _)| name.as_str()), Some("developer"));
+
+        let _selected = enter_eval_level(level_named("network-admin"));
+        let admitted = explain_profile(&push).expect("git push resolves");
+        assert!(admitted.blocked_by.is_none(), "network-admin admits git push, got {:?}", admitted.blocked_by);
+        let text = crate::engine::plain::render(&admitted, false);
+        assert!(text.contains("admitted at `network-admin`"), "{text}");
+        assert!(!text.contains("auto-approve band"), "{text}");
+        assert!(!text.contains("the highest level"), "{text}");
+    }
+
+    /// A level stricter than the default names itself when it refuses a profile the default admits.
+    #[test]
+    fn explain_profile_names_a_stricter_selected_level() {
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
+        let write = line(&["touch", "notes.txt"]);
+        let unset = explain_profile(&write).expect("touch resolves");
+        assert!(unset.blocked_by.is_none(), "the default band admits touch notes.txt, got {:?}", unset.blocked_by);
+
+        let _selected = enter_eval_level(level_named("reader"));
+        let refused = explain_profile(&write).expect("touch resolves");
+        assert_eq!(refused.blocked_by.as_ref().map(|(name, _)| name.as_str()), Some("reader"), "{:?}", refused.blocked_by);
+        let text = crate::engine::plain::render(&refused, false);
+        assert!(text.contains("refused at `reader`"), "{text}");
+        assert!(!text.contains("the highest level"), "{text}");
     }
 
     proptest! {

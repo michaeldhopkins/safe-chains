@@ -614,6 +614,11 @@ mod tests {
         fn cwd_is_the_commands(&self) -> bool {
             false
         }
+
+        #[cfg(any(test, feature = "test-home"))]
+        fn cwd_envelope(&self, _command: &str, _cwd: Option<&serde_json::Value>) -> String {
+            String::new()
+        }
     }
 
     /// A relative name, a `$` in the name, and the marker the hook reserves are not directories it

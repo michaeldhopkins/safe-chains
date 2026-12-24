@@ -4559,11 +4559,12 @@ rex x	safe-write
 rg	denied
 rg -- -e ~/.ssh/id_rsa	denied
 rg --after-context x	inert
+rg --auto-hybrid-regex	inert
+rg --auto-hybrid-regex --after-context x	inert
+rg --auto-hybrid-regex --binary	inert
+rg --auto-hybrid-regex x	inert
 rg --before-context x	inert
 rg --binary	inert
-rg --binary --after-context x	inert
-rg --binary --block-buffered	inert
-rg --binary x	inert
 rg --block-buffered	inert
 rg --byte-offset	inert
 rg --case-sensitive	inert
@@ -4583,6 +4584,7 @@ rg --field-context-separator x	inert
 rg --field-match-separator x	inert
 rg --file x	inert
 rg --file ~/.ssh/id_rsa src	denied
+rg --file=~/.ssh/id_rsa src	denied
 rg --files	inert
 rg --files ./src	inert
 rg --files /etc/shadow	denied
@@ -4591,56 +4593,117 @@ rg --files-with-matches	inert
 rg --files-without-match	inert
 rg --fixed-strings	inert
 rg --follow	inert
+rg --generate x	inert
+rg --generate=man	inert
 rg --glob x	inert
 rg --glob-case-insensitive	inert
+rg --glob-not x	inert
 rg --heading	inert
 rg --help	inert
 rg --hidden	inert
+rg --hostname-bin hostname foo src	denied
+rg --hostname-bin hostname foo src/	denied
+rg --hostname-bin id foo ./src	denied
+rg --hostname-bin id src	denied
+rg --hyperlink-format x	inert
+rg --hyperlink-format=default foo src	inert
 rg --iglob x	inert
+rg --ignore	inert
 rg --ignore-case	inert
+rg --ignore-dot	inert
+rg --ignore-exclude	inert
+rg --ignore-file ./custom.ignore foo ./src	inert
 rg --ignore-file /etc/shadow foo	denied
 rg --ignore-file x	inert
 rg --ignore-file ~/.ssh/id_rsa foo	denied
 rg --ignore-file-case-insensitive	inert
+rg --ignore-files	inert
+rg --ignore-global	inert
+rg --ignore-messages	inert
+rg --ignore-parent	inert
+rg --ignore-vcs	inert
+rg --in files.txt token	denied
+rg --in paths.txt foo	denied
+rg --in0 paths.txt foo	denied
 rg --include-zero	inert
 rg --invert-match	inert
 rg --json	inert
 rg --line-buffered	inert
 rg --line-number	inert
 rg --line-regexp	inert
+rg --max-bytes x	inert
+rg --max-bytes=100 foo src	inert
 rg --max-columns x	inert
 rg --max-columns-preview	inert
 rg --max-count x	inert
 rg --max-depth x	inert
 rg --max-filesize x	inert
+rg --maxdepth x	inert
+rg --messages	inert
 rg --mmap	inert
 rg --multiline	inert
 rg --multiline-dotall	inert
+rg --no-auto-hybrid-regex	inert
+rg --no-binary	inert
+rg --no-block-buffered	inert
+rg --no-byte-offset	inert
+rg --no-column	inert
 rg --no-config	inert
+rg --no-context-separator	inert
+rg --no-crlf	inert
+rg --no-encoding	inert
 rg --no-filename	inert
+rg --no-fixed-strings	inert
+rg --no-follow	inert
+rg --no-follow --no-pre --no-hidden --ignore --require-git foo src	inert
+rg --no-glob-case-insensitive	inert
 rg --no-heading	inert
+rg --no-hidden	inert
 rg --no-ignore	inert
 rg --no-ignore-dot	inert
 rg --no-ignore-exclude	inert
+rg --no-ignore-file-case-insensitive	inert
 rg --no-ignore-files	inert
 rg --no-ignore-global	inert
 rg --no-ignore-messages	inert
 rg --no-ignore-parent	inert
 rg --no-ignore-vcs	inert
+rg --no-include-zero	inert
+rg --no-invert-match	inert
+rg --no-json	inert
+rg --no-line-buffered	inert
 rg --no-line-number	inert
+rg --no-max-columns-preview	inert
 rg --no-messages	inert
 rg --no-mmap	inert
+rg --no-multiline	inert
+rg --no-multiline-dotall	inert
+rg --no-one-file-system	inert
+rg --no-pcre2	inert
 rg --no-pcre2-unicode	inert
+rg --no-pre	inert
 rg --no-require-git	inert
+rg --no-search-zip	inert
+rg --no-sort-files	inert
+rg --no-stats	inert
+rg --no-text	inert
+rg --no-trim	inert
 rg --no-unicode	inert
 rg --null	inert
 rg --null-data	inert
 rg --one-file-system	inert
 rg --only-matching	inert
+rg --passthrough	inert
 rg --passthru	inert
 rg --path-separator x	inert
 rg --pcre2	inert
+rg --pcre2-unicode	inert
 rg --pcre2-version	inert
+rg --pre cat foo src	denied
+rg --pre cat foo src/	denied
+rg --pre id src	denied
+rg --pre sh foo ./src	denied
+rg --pre-glob '*.txt' foo src	denied
 rg --pretty	inert
 rg --quiet	inert
 rg --regex-size-limit x	inert
@@ -4648,14 +4711,17 @@ rg --regexp "$P" -- src	inert
 rg --regexp x	inert
 rg --regexp=x ~/.ssh/id_rsa	denied
 rg --replace x	inert
+rg --require-git	inert
 rg --search-zip	inert
 rg --smart-case	inert
 rg --sort x	inert
 rg --sort-files	inert
 rg --sortr x	inert
 rg --stats	inert
+rg --stop-on-nonmatch	inert
 rg --text	inert
 rg --threads x	inert
+rg --trace	inert
 rg --trim	inert
 rg --type x	inert
 rg --type-add x	inert
@@ -4668,11 +4734,21 @@ rg --version	inert
 rg --vimgrep	inert
 rg --with-filename	inert
 rg --word-regexp	inert
+rg -.	inert
+rg -. -0 --passthrough --stop-on-nonmatch --trace foo src	inert
+rg -.epat ~/.ssh/id_rsa	denied
+rg -.f ~/.ssh/id_rsa src	denied
+rg -0	inert
+rg -0epat ~/.ssh/id_rsa	denied
+rg -0f ~/.ssh/id_rsa src	denied
 rg -A x	inert
 rg -B x	inert
 rg -C x	inert
 rg -E x	inert
 rg -F	inert
+rg -G '*.lock' --max-bytes=1024 foo Cargo.toml	inert
+rg -G '*.lock' foo src	inert
+rg -G x	inert
 rg -H	inert
 rg -I	inert
 rg -L	inert
@@ -4686,6 +4762,9 @@ rg -V	inert
 rg -a	inert
 rg -b	inert
 rg -c	inert
+rg -d 2 --maxdepth 2 foo src	inert
+rg -d 2 -. -0 foo src/	inert
+rg -d x	inert
 rg -e "$PAT"	inert
 rg -e "$PAT" src	inert
 rg -e "$PAT" ~/.ssh/id_rsa	denied
@@ -4694,8 +4773,13 @@ rg -e TODO src	inert
 rg -e x	inert
 rg -e x -- -e ~/.ssh/id_rsa	denied
 rg -ex ~/.ssh/id_rsa	denied
+rg -f - src	inert
+rg -f ./patterns.txt ./src	inert
 rg -f x	inert
+rg -f ~/.ssh/id_rsa ./src	denied
 rg -f ~/.ssh/id_rsa src	denied
+rg -f ~/.ssh/id_rsa src/	denied
+rg -f~/.ssh/id_rsa src	denied
 rg -g x	inert
 rg -h	inert
 rg -i	inert
@@ -4705,6 +4789,9 @@ rg -j x	inert
 rg -l	inert
 rg -m x	inert
 rg -n	inert
+rg -n --no-heading foo ./src	inert
+rg -n TODO src	inert
+rg -n foo src/	inert
 rg -o	inert
 rg -p	inert
 rg -q	inert
@@ -4718,7 +4805,10 @@ rg -x	inert
 rg -z	inert
 rg /etc/passwd ./code.rs	inert
 rg foo ./src	inert
+rg foo ~/.ssh/id_rsa	denied
 rg secret ~/.ssh/id_rsa	denied
+rg token src/lib.rs	inert
+rg token ~/.ssh/id_rsa	denied
 rg x	inert
 rg x -Te /etc/shadow	denied
 rg x -ge ~/.ssh/id_rsa	denied
@@ -4739,7 +4829,7 @@ rgrep --help	denied
 rgrep --include '*.rs' pattern src/	safe-read
 rgrep --version	denied
 rgrep pattern src/	safe-read
-rgrep x	inert
+rgrep x	safe-read
 ri	inert
 ri --all	inert
 ri --all --format x	inert
@@ -4781,22 +4871,31 @@ rm --help -i	inert
 rm --help -r	inert
 rm --help -v	inert
 rm --interactive	denied
+rm --no-preserve-root ./tmp.txt	denied
+rm --no-preserve-root /	denied
 rm --one-file-system	denied
 rm --preserve-root	denied
 rm --recursive	denied
 rm --verbose	denied
 rm --version	inert
 rm -I	denied
+rm -P build/out.txt	denied
 rm -R	denied
 rm -d	denied
 rm -f	denied
 rm -i	denied
 rm -r	denied
 rm -rf $(echo /)	denied
+rm -rf ../outside	denied
+rm -rf .git/hooks	denied
 rm -rf /	denied
 rm -rf / --dry-run	denied
 rm -rf / --version	denied
+rm -rf ~	denied
+rm -rf ~/notes	denied
 rm -v	denied
+rm /etc/hosts	denied
+rm /etc/passwd	denied
 rm `echo -rf /etc`	denied
 rm x	safe-write
 rmdir	denied
@@ -5610,6 +5709,17 @@ ruby -c -X /root/.config/gh hosts.yml	denied
 ruby -c -X dir file	denied
 ruby -c -x dir file	denied
 ruby -c -x sub conf	denied
+ruby -c -C $HOME/.aws config	denied
+ruby -c -C ${HOME}/.kube config	denied
+ruby -c -C /Users/x/.config/gh hosts.yml	denied
+ruby -c -C /Users/x/.kube -- config	denied
+ruby -c -C /Users/x/.kube config	denied
+ruby -c -C /etc master.passwd	denied
+ruby -c -C dir file	denied
+ruby -c -X /Users/x/.config/gh hosts.yml	denied
+ruby -c -X dir file	denied
+ruby -c -x dir file	denied
+ruby -c -x sub conf	denied
 ruby -c /tmp/foo.rb	inert
 ruby -c file.rb /tmp/extra.rb	denied
 ruby -c script.rb	inert
@@ -5627,6 +5737,20 @@ ruby -cscript.rb	denied
 ruby -cw -C /root/.kube config	denied
 ruby -cw x	inert
 ruby -cwC/root/.kube config	denied
+ruby -cxsub conf	denied
+ruby -cC$HOME/.aws config	denied
+ruby -cC${HOME}/.kube config	denied
+ruby -cC/Users/x/.config/gh hosts.yml	denied
+ruby -cC/Users/x/.kube -- config	denied
+ruby -cC/Users/x/.kube config	denied
+ruby -cC/etc master.passwd	denied
+ruby -cE .env x.rb	denied
+ruby -cX/Users/x/.config/gh hosts.yml	denied
+ruby -ce .env	denied
+ruby -cscript.rb	denied
+ruby -cw -C /Users/x/.kube config	denied
+ruby -cw x	inert
+ruby -cwC/Users/x/.kube config	denied
 ruby -cxsub conf	denied
 ruby -e 'puts :hi'	denied
 ruby -e 'x'	denied
@@ -5816,17 +5940,25 @@ rustc +nightly +stable --version	denied
 rustc +nightly --print sysroot	denied
 rustc +nightly --version	inert
 rustc +nightly -o out.bin	denied
-rustc +nightly src/main.rs	denied
-rustc +nightly-2026-01-01 --version	inert
-rustc +stable -V	inert
+rustc --emit x	denied
+rustc --emit=metadata=foo.rmeta ./src/lib.rs	safe-write
 rustc --help	inert
+rustc --help --emit x	denied
 rustc --help --version	inert
 rustc --help x	denied
+rustc --out-dir ./target ./src/lib.rs	safe-write
+rustc --out-dir x	denied
 rustc --version	inert
 rustc --version +nightly	denied
+rustc -C linker=/tmp/evil ./src/main.rs	denied
 rustc -V	inert
+rustc -Z macro-backtrace ./src/main.rs	denied
 rustc -h	inert
-rustc x	denied
+rustc -o /etc/passwd ./src/main.rs	denied
+rustc -o out.bin ./src/main.rs	safe-write
+rustc -o x	denied
+rustc @args.txt	denied
+rustc x	safe-write
 rustup	denied
 rustup --help	inert
 rustup --help --version	denied

@@ -106,8 +106,8 @@ impl std::fmt::Display for EditError {
             EditError::UnknownLevel(level) => {
                 write!(
                     f,
-                    "{level} is not a level for an entry. Use inert, safe-read or safe-write, which are paranoid, \
-                     reader and editor in --level. {unchanged}"
+                    "{level} is not a level for an entry. Use paranoid, reader, editor or developer, or the older \
+                     names inert, safe-read and safe-write. {unchanged}"
                 )
             }
             EditError::NoAccess => write!(f, "Say what to grant: --read, --write, or both. {unchanged}"),
@@ -238,9 +238,9 @@ pub(crate) fn grant_refused(path: &str) -> bool {
 /// The level an added entry gets, as the CLI spells it and as the file spells it.
 pub fn entry_level(name: &str) -> Result<&'static str, EditError> {
     match name.trim().to_ascii_lowercase().replace('_', "-").as_str() {
-        "inert" => Ok("Inert"),
-        "safe-read" | "saferead" => Ok("SafeRead"),
-        "safe-write" | "safewrite" | "" => Ok("SafeWrite"),
+        "inert" | "paranoid" => Ok("Inert"),
+        "safe-read" | "saferead" | "reader" => Ok("SafeRead"),
+        "safe-write" | "safewrite" | "editor" | "developer" | "" => Ok("SafeWrite"),
         _ => Err(EditError::UnknownLevel(name.to_string())),
     }
 }

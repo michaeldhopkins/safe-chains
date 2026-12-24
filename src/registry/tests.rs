@@ -8,6 +8,14 @@ fn toks(words: &[&str]) -> Vec<Token> {
     words.iter().map(|s| Token::from_test(s)).collect()
 }
 
+pub(crate) fn has_toolchain_selector(cmd: &str) -> bool {
+    TOML_REGISTRY.get(canonical_name(cmd)).is_some_and(|spec| match &spec.kind {
+        DispatchKind::Policy { policy, .. } => policy.toolchain_selector,
+        DispatchKind::Branching { toolchain_selector, .. } => *toolchain_selector,
+        _ => false,
+    })
+}
+
 // Provenance + archetype validity are enforced at BUILD time (build::assert_sub_provenance),
 // reading the TOML — so the research is a validated part of the tree, and mis-authoring fails
 // CLOSED at registry load rather than silently under-recording. (This supersedes the earlier
@@ -3194,14 +3202,25 @@ fn optional_valued_is_not_also_declared_standalone_or_valued() {
 
     let mut declared = 0usize;
     let mut dupes: Vec<String> = Vec::new();
-    let mut check = |scope: String, opt: &[String], standalone: &[String], valued: &[String]| {
-        declared += opt.len();
+    let mut check = |scope: String, opt: &[String], word: &[String], standalone: &[String], valued: &[String]| {
+        declared += opt.len() + word.len();
         for flag in opt {
             if standalone.contains(flag) {
                 dupes.push(format!("  {scope}: `{flag}` in optional_valued AND standalone"));
             }
             if valued.contains(flag) {
                 dupes.push(format!("  {scope}: `{flag}` in optional_valued AND valued"));
+            }
+            if word.contains(flag) {
+                dupes.push(format!("  {scope}: `{flag}` in optional_valued AND optional_word"));
+            }
+        }
+        for flag in word {
+            if standalone.contains(flag) {
+                dupes.push(format!("  {scope}: `{flag}` in optional_word AND standalone"));
+            }
+            if valued.contains(flag) {
+                dupes.push(format!("  {scope}: `{flag}` in optional_word AND valued"));
             }
         }
     };
@@ -3210,12 +3229,12 @@ fn optional_valued_is_not_also_declared_standalone_or_valued() {
         let src = std::fs::read_to_string(file).expect("read toml");
         let parsed: TomlFile = toml::from_str(&src).expect("parse toml");
         for cmd in &parsed.command {
-            check(cmd.name.clone(), &cmd.optional_valued, &cmd.standalone, &cmd.valued);
+            check(cmd.name.clone(), &cmd.optional_valued, &cmd.optional_word, &cmd.standalone, &cmd.valued);
             for sub in &cmd.sub {
-                check(format!("{} {}", cmd.name, sub.name), &sub.optional_valued, &sub.standalone, &sub.valued);
+                check(format!("{} {}", cmd.name, sub.name), &sub.optional_valued, &sub.optional_word, &sub.standalone, &sub.valued);
             }
             if let Some(fb) = &cmd.fallback {
-                check(format!("{} [fallback]", cmd.name), &fb.optional_valued, &fb.standalone, &fb.valued);
+                check(format!("{} [fallback]", cmd.name), &fb.optional_valued, &fb.optional_word, &fb.standalone, &fb.valued);
             }
         }
     }
@@ -3495,6 +3514,13 @@ fn a_positional_gate_declares_a_role_for_every_valued_flag_in_its_scope() {
 /// So every candidate must declare its facet profile, and the vocabulary is validated against
 /// the engine's own enums — an unfilled or invented term is a build error rather than a vague
 /// "verified format-only" that nobody can re-check.
+struct PathFlagScope<'a> {
+    label: String,
+    valued: &'a [String],
+    optional: &'a [String],
+    word: &'a [String],
+}
+
 #[test]
 fn a_path_named_flag_records_its_facet_profile() {
     use super::types::TomlFile;
@@ -3527,22 +3553,38 @@ fn a_path_named_flag_records_its_facet_profile() {
             // Recurses into NESTED subs. Walking only one level left 32 path-named spellings
             // (across 2421 nested sub blocks) unswept — a guard that claims coverage has to
             // cover, or its green is a statement about its own reach rather than the tree's.
-            fn collect<'a>(prefix: &str, subs: &'a [TomlSub], out: &mut Vec<(String, &'a Vec<String>, &'a Vec<String>)>) {
+            fn collect<'a>(prefix: &str, subs: &'a [TomlSub], out: &mut Vec<PathFlagScope<'a>>) {
                 for sub in subs {
                     let label = format!("{prefix} {}", sub.name);
-                    out.push((label.clone(), &sub.valued, &sub.optional_valued));
+                    out.push(PathFlagScope {
+                        label: label.clone(),
+                        valued: &sub.valued,
+                        optional: &sub.optional_valued,
+                        word: &sub.optional_word,
+                    });
                     collect(&label, &sub.sub, out);
                 }
             }
-            let mut scopes: Vec<(String, &Vec<String>, &Vec<String>)> = vec![(cmd.name.clone(), &cmd.valued, &cmd.optional_valued)];
+            let mut scopes = vec![PathFlagScope {
+                label: cmd.name.clone(),
+                valued: &cmd.valued,
+                optional: &cmd.optional_valued,
+                word: &cmd.optional_word,
+            }];
             collect(&cmd.name, &cmd.sub, &mut scopes);
-            for (label, valued, optional) in scopes {
-                for (flag, sep) in valued.iter().map(|f| (f, ' ')).chain(optional.iter().map(|f| (f, '='))) {
+            for scope in scopes {
+                for (flag, sep) in scope
+                    .valued
+                    .iter()
+                    .map(|f| (f, ' '))
+                    .chain(scope.optional.iter().map(|f| (f, '=')))
+                    .chain(scope.word.iter().map(|f| (f, ' ')))
+                {
                     if !PATH_NAMED.iter().any(|s| flag.contains(s)) {
                         continue;
                     }
-                    if crate::is_safe_command(&format!("{label} {flag}{sep}{SENSITIVE}")) {
-                        candidates.push((label.clone(), flag.clone()));
+                    if crate::is_safe_command(&format!("{} {flag}{sep}{SENSITIVE}", scope.label)) {
+                        candidates.push((scope.label.clone(), flag.clone()));
                     }
                 }
             }
@@ -7144,7 +7186,14 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
                 }
             }
             let flags = leading.entry(cmd.name.clone()).or_default();
-            flags.extend(cmd.standalone.iter().chain(&cmd.optional_valued).chain(&cmd.valued).cloned());
+            flags.extend(
+                cmd.standalone
+                    .iter()
+                    .chain(&cmd.optional_valued)
+                    .chain(&cmd.optional_word)
+                    .chain(&cmd.valued)
+                    .cloned(),
+            );
         }
     }
 
@@ -7441,6 +7490,7 @@ fn positional_and_output_dir_writers_gate_sensitive_paths() {
 /// An alias is a pure synonym: it MUST classify identically to its canonical name for every
 /// input. A divergence is a bypass — the Homebrew g-alias path-gate hole was exactly this
 /// (`gcat /etc/shadow` allowed while `cat /etc/shadow` denied).
+/// `rgrep` is listed under `grep` and means `grep -r`, so that is what it must match.
 #[test]
 fn every_alias_matches_its_canonical_verdict() {
     const TAILS: &[&str] = &[
@@ -7452,9 +7502,10 @@ fn every_alias_matches_its_canonical_verdict() {
         if key == &spec.name {
             continue;
         }
+        let canonical = if key == "rgrep" { "grep -r" } else { spec.name.as_str() };
         for tail in TAILS {
             let av = crate::command_verdict(&format!("{key} {tail}"));
-            let cv = crate::command_verdict(&format!("{} {tail}", spec.name));
+            let cv = crate::command_verdict(&format!("{canonical} {tail}"));
             if av != cv {
                 failures.push(format!("  {key} vs {}: `{tail}` -> {av:?} != {cv:?}", spec.name));
             }

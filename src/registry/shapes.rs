@@ -32,10 +32,21 @@ pub(in crate::registry) fn sub_shape(parent: &str, toml: &TomlSub) -> Result<Opt
     Ok(Some(shape))
 }
 
-/// Whether the first positional fails the shape; a policy with no shape, or a line with no
-/// positional, never does.
+/// Whether a positional fails the shape. A policy with no shape, or a line with no positional,
+/// never does. `DebianPackage` checks every operand; the other shapes check the first only.
 pub(in crate::registry) fn misshapen(shape: Option<PositionalShape>, tokens: &[Token], policy: &OwnedPolicy) -> bool {
-    shape.is_some_and(|s| super::super::policy::first_positional(tokens, policy).is_some_and(|first| !s.matches(first)))
+    let Some(shape) = shape else { return false };
+    if shape.checks_every_positional() {
+        return crate::policy::every_positional_matches(
+            tokens,
+            policy.standalone.as_slice(),
+            policy.valued.as_slice(),
+            policy.tolerance,
+            |op| shape.matches(op),
+        )
+        .is_some_and(|ok| !ok);
+    }
+    super::super::policy::first_positional(tokens, policy).is_some_and(|first| !shape.matches(first))
 }
 
 #[cfg(test)]
@@ -54,6 +65,34 @@ mod tests {
             proptest::prop_assert!(!crate::is_safe_command(&remote), "{}", remote);
             let local = format!("kustomize build {flags}./{path}");
             proptest::prop_assert!(crate::is_safe_command(&local), "{}", local);
+        }
+
+        /// show, list, search, policy, showsrc, depends, rdepends, and madison keep a package name
+        /// and ask for a file operand, including one after a real package name.
+        #[test]
+        fn a_package_query_keeps_a_package_name_and_asks_for_a_file(
+            name in "[a-z][a-z0-9+.-]{1,12}",
+            query in proptest::sample::select(vec![
+                "apt show", "apt info", "apt list", "apt search", "apt policy",
+                "apt depends", "apt rdepends", "apt showsrc",
+                "apt-cache show", "apt-cache showsrc", "apt-cache depends", "apt-cache rdepends",
+                "apt-cache policy", "apt-cache madison", "apt-cache search",
+            ]),
+            file in proptest::sample::select(vec![
+                "./x.deb", "./x.ddeb", "./x.changes", "./x.deb/stable", "/tmp/x.deb",
+                "~/.ssh/id_ed25519", "'*.deb'",
+            ]),
+        ) {
+            let kept = format!("{query} {name}");
+            let pattern = format!("{query} '~i'");
+            let question = format!("{query} '?installed'");
+            let refused = format!("{query} {file}");
+            let both = format!("{query} {name} {file}");
+            proptest::prop_assert!(crate::is_safe_command(&kept), "{}", kept);
+            proptest::prop_assert!(crate::is_safe_command(&pattern), "{}", pattern);
+            proptest::prop_assert!(crate::is_safe_command(&question), "{}", question);
+            proptest::prop_assert!(!crate::is_safe_command(&refused), "{}", refused);
+            proptest::prop_assert!(!crate::is_safe_command(&both), "{}", both);
         }
     }
 }

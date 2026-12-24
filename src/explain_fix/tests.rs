@@ -70,6 +70,24 @@ fn a_stricter_level_is_named_rather_than_blamed_on_a_rule() {
     assert_eq!(fix_for("zzfixtool", &|_| false, true), Fix::RaiseLevel);
 }
 
+/// The level in force is read here, not only from the flag the caller passes. A command the
+/// default approves is a level change. An unknown command is still an entry.
+#[test]
+fn fix_for_honors_a_selected_level_that_the_caller_did_not_flag() {
+    let project = format!("{}/projects/fixprobe", home());
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
+    let reader = crate::engine::authoring::default_levels().iter().find(|l| l.name == "reader").unwrap();
+    let paranoid = crate::engine::authoring::default_levels().iter().find(|l| l.name == "paranoid").unwrap();
+    assert!(crate::is_safe_command("touch notes.txt"), "the default must approve touch notes.txt");
+    {
+        let _level = crate::engine::bridge::enter_eval_level(reader);
+        assert!(!crate::is_safe_command("touch notes.txt"), "reader must refuse the write");
+        assert_eq!(fix_for("touch notes.txt", &|_| false, false), Fix::RaiseLevel);
+    }
+    let _level = crate::engine::bridge::enter_eval_level(paranoid);
+    assert!(matches!(fix_for("zzfixtool", &|_| false, false), Fix::AddEntry { .. }));
+}
+
 /// The pairing the module exists for: a grant is offered only when it would work, which the
 /// classifier confirms with that grant in place, and never on a path `config grant` would refuse.
 #[test]
@@ -220,7 +238,7 @@ fn a_pipeline_or_chain_fix_targets_the_first_refused_stage() {
     }
     assert_eq!(
         fix("./my-script.sh | curl -X POST https://example.com"),
-        Fix::AddEntry { names: vec!["my-script.sh".into()], command: "./my-script.sh".into() }
+        Fix::AddEntry { names: vec!["./my-script.sh".into()], command: "./my-script.sh".into() }
     );
     let project = format!("{}/projects/fixprobe", home());
     let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));

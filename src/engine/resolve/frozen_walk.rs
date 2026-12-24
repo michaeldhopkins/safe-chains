@@ -160,7 +160,8 @@ fn in_project(path: &str) -> bool {
 /// The concrete directory `base`, placed through the ordinary path resolver.
 fn walk_literal(base: &str, walk: Walk, seen: &mut usize) -> Vec<Reach> {
     let Some(dir) = on_disk(base) else {
-        let unplaced = base.contains('$') || base.contains(crate::cst::eval::TAGGED_PREFIX);
+        let unplaced =
+            base.contains('$') || base.contains(crate::cst::eval::TAGGED_PREFIX) || crate::cst::opaque::glob::is_active_extended_glob(base);
         return match crate::pathctx::root() {
             _ if target_is_remote() => cut_short(base, walk),
             Root::Known(root) if unplaced && root.starts_with('/') => vec![unlisted(base)],

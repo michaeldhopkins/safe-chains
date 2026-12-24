@@ -22,7 +22,7 @@ mod root;
 mod temp_root;
 pub(crate) use folder::judging;
 pub use root::{Root, mark_target_is_remote, root};
-pub(crate) use root::{folder_on_disk, target_is_remote};
+pub(crate) use root::{enter_unresolved_cwd, folder_on_disk, target_is_remote};
 pub use temp_root::{under_temp, under_temp_root};
 mod home;
 pub mod item_shape;
@@ -99,7 +99,7 @@ pub fn enter(mut ctx: PathCtx) -> Guard {
     );
     physical::evaluation_begins();
     ctx.root = ctx.root.map(|root| physical::root(&root));
-    Guard(CURRENT.with(|c| c.replace(ctx)), Some((reported, raw, here, remote)))
+    Guard(CURRENT.with(|c| c.replace(ctx)), place::swap_extended_glob_cwd(false), Some((reported, raw, here, remote)))
 }
 
 /// Record the folder the harness reported. `runs_there` is whether the harness runs the command in
@@ -123,14 +123,15 @@ pub(crate) fn reported_is_secret() -> bool {
     spelled || here().is_some_and(|here| names_a_secret_text(&here.physical))
 }
 
-type Saved = (Option<String>, Option<String>, Option<Here>, bool);
+pub(super) type Saved = (Option<String>, Option<String>, Option<Here>, bool);
 
-pub struct Guard(PathCtx, Option<Saved>);
+pub struct Guard(pub(super) PathCtx, pub(super) bool, pub(super) Option<Saved>);
 
 impl Drop for Guard {
     fn drop(&mut self) {
         CURRENT.with(|c| *c.borrow_mut() = std::mem::replace(&mut self.0, PathCtx::no_context()));
-        if let Some((reported, raw, here, remote)) = self.1.take() {
+        place::swap_extended_glob_cwd(self.1);
+        if let Some((reported, raw, here, remote)) = self.2.take() {
             REPORTED.with(|r| *r.borrow_mut() = reported);
             REPORTED_RAW.with(|r| *r.borrow_mut() = raw);
             place::swap_here(here);
@@ -144,15 +145,18 @@ impl Drop for Guard {
 /// `cd` tracking as it walks a chain's statements. Restored on drop.
 #[must_use]
 pub fn enter_cwd(cwd: Option<String>) -> Guard {
-    Guard(
-        CURRENT.with(|c| {
-            let mut b = c.borrow_mut();
-            // `session_id` is carried through unchanged: a `cd` mid-chain must not drop scratchpad
-            // recognition (the session is the same session whatever directory it walks into).
-            PathCtx { cwd: std::mem::replace(&mut b.cwd, cwd), root: b.root.clone(), session_id: b.session_id.clone() }
-        }),
-        None,
-    )
+    enter_cwd_with_glob(cwd, false)
+}
+
+#[must_use]
+pub(crate) fn enter_cwd_with_glob(cwd: Option<String>, extended_glob: bool) -> Guard {
+    let prev = CURRENT.with(|c| {
+        let mut b = c.borrow_mut();
+        // `session_id` is carried through unchanged: a `cd` mid-chain must not drop scratchpad
+        // recognition (the session is the same session whatever directory it walks into).
+        PathCtx { cwd: std::mem::replace(&mut b.cwd, cwd), root: b.root.clone(), session_id: b.session_id.clone() }
+    });
+    Guard(prev, place::swap_extended_glob_cwd(extended_glob), None)
 }
 
 /// Whether a `cd` earlier on the line moved the working directory away from the one the harness
@@ -226,7 +230,7 @@ pub(crate) fn bind_ripgrep_config(follows: Option<bool>) -> RipgrepConfigGuard {
     if let Some(follows) = follows {
         RIPGREP_CONFIG.with(|v| v.borrow_mut().push(follows));
     }
-    RipgrepConfigGuard { pushed: follows.is_some() }
+    RipgrepConfigGuard(follows.is_some())
 }
 
 /// Whether rg's config file makes it follow links: the one its own prefix names, or else the one
@@ -239,9 +243,7 @@ pub(crate) fn ripgrep_config_follows() -> bool {
 
 /// A config file that cannot be read may say anything, so it counts as following.
 fn config_file_follows(path: Option<std::ffi::OsString>, cwd: Option<&str>) -> bool {
-    let Some(path) = path.filter(|path| !path.is_empty()).map(std::path::PathBuf::from) else {
-        return false;
-    };
+    let Some(path) = path.filter(|path| !path.is_empty()).map(std::path::PathBuf::from) else { return false };
     let path = match cwd {
         _ if path.is_absolute() => path,
         Some(cwd) => std::path::Path::new(cwd).join(path),
@@ -254,15 +256,13 @@ fn config_file_follows(path: Option<std::ffi::OsString>, cwd: Option<&str>) -> b
     })
 }
 
-pub(crate) struct RipgrepConfigGuard {
-    pushed: bool,
-}
+pub(crate) struct RipgrepConfigGuard(bool);
 
 impl Drop for RipgrepConfigGuard {
     fn drop(&mut self) {
-        if self.pushed {
+        if self.0 {
             RIPGREP_CONFIG.with(|v| {
-                v.borrow_mut().pop();
+                let _ = v.borrow_mut().pop();
             });
         }
     }

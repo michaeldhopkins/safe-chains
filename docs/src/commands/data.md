@@ -154,6 +154,12 @@ Aliases: `gprintf`
 
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `printf '%s\n' hello`
+- `printf -- '- %s\n' item`
+- `printf --version`
+
 ### `seq`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#seq-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#seq-invocation</a></p>
 

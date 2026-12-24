@@ -178,7 +178,7 @@ pub enum ConfigAction {
         /// The command, as one quoted string or as separate words.
         #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]
         command: Vec<String>,
-        /// How much the command may do: inert, safe-read or safe-write.
+        /// How much the command may do: paranoid, reader, editor or developer. The older names inert, safe-read and safe-write still work.
         #[arg(long, default_value = "safe-write")]
         level: String,
     },

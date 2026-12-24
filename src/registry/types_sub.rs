@@ -103,6 +103,8 @@ pub(in crate::registry) struct TomlSub {
     #[serde(default)]
     pub optional_valued: Vec<String>,
     #[serde(default)]
+    pub optional_word: Vec<String>,
+    #[serde(default)]
     pub guard: Option<String>,
     #[serde(default)]
     pub guard_short: Option<String>,

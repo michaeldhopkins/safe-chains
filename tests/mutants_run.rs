@@ -17,6 +17,7 @@ fn script() -> PathBuf {
 struct Case {
     rc: i32,
     missed: Option<&'static str>,
+    leftover_missed: Option<&'static str>,
     sleep: u32,
     ignore_term: bool,
     budget: String,
@@ -31,6 +32,7 @@ impl Case {
         Case {
             rc,
             missed: Some(missed),
+            leftover_missed: None,
             sleep: 0,
             ignore_term: false,
             budget: "60".into(),
@@ -51,10 +53,18 @@ impl Case {
 struct Run {
     code: i32,
     status: Option<String>,
+    stdout: String,
+    stderr: String,
+    results_exist: bool,
 }
 
 fn run(case: &Case) -> Run {
     let dir = tempfile::tempdir().expect("tempdir");
+    if let Some(leftover) = case.leftover_missed {
+        let out_dir = dir.path().join("mutants.out");
+        std::fs::create_dir_all(&out_dir).expect("leftover mutants.out");
+        std::fs::write(out_dir.join("missed.txt"), leftover).expect("leftover missed.txt");
+    }
     let bin = dir.path().join("bin");
     std::fs::create_dir(&bin).expect("bin dir");
     let cargo = bin.join("cargo");
@@ -110,6 +120,9 @@ fn run(case: &Case) -> Run {
         status: std::fs::read_to_string(dir.path().join("mutants-run-status.txt"))
             .ok()
             .map(|s| s.trim().to_string()),
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        results_exist: dir.path().join("mutants.out").exists(),
     }
 }
 
@@ -153,6 +166,81 @@ fn harness_faults_keep_their_code() {
     for rc in [1, 4, 5, 6, 70] {
         assert_eq!(run(&Case::new(rc, "")).code, rc);
     }
+}
+
+fn diagnostic_lines(r: &Run) -> Vec<&str> {
+    r.stdout.lines().chain(r.stderr.lines()).filter(|line| !line.trim().is_empty()).collect()
+}
+
+#[test]
+fn a_bad_diff_over_a_leftover_missed_file_exits_six_and_clears_old_results() {
+    let mut case = Case::new(6, "");
+    case.missed = None;
+    case.leftover_missed = Some(MISS);
+    let r = run(&case);
+    assert_eq!(r.code, 6, "stdout: {:?} stderr: {:?}", r.stdout, r.stderr);
+    assert!(!r.results_exist, "leftover mutants.out was not removed before running");
+    assert!(!r.stdout.contains("mutants MISSED"), "read leftover missed.txt: {}", r.stdout);
+    let lines = diagnostic_lines(&r);
+    assert_eq!(lines.len(), 1, "expected one plain diagnostic line, got: {lines:?}");
+    assert!(lines[0].to_ascii_lowercase().contains("diff"), "line should name bad diff: {}", lines[0]);
+}
+
+#[test]
+fn cargo_mutants_faults_report_one_plain_line_before_missed_txt_is_read() {
+    for (rc, word) in [(4, "baseline"), (5, "diff"), (6, "diff")] {
+        let mut with_leftover = Case::new(rc, "");
+        with_leftover.missed = None;
+        with_leftover.leftover_missed = Some(MISS);
+        let r = run(&with_leftover);
+        assert_eq!(r.code, rc, "leftover missed hid fault {rc}: stdout={:?}", r.stdout);
+        let lines = diagnostic_lines(&r);
+        assert_eq!(lines.len(), 1, "fault {rc}: expected one plain line, got {lines:?}");
+        assert!(lines[0].to_ascii_lowercase().contains(word), "fault {rc}: {:?}", lines[0]);
+
+        let with_new_miss = run(&Case::new(rc, MISS));
+        assert_eq!(with_new_miss.code, rc, "fault {rc} must exit before reading missed.txt");
+        let lines = diagnostic_lines(&with_new_miss);
+        assert_eq!(lines.len(), 1, "fault {rc}: expected one plain line, got {lines:?}");
+    }
+
+    let mut clean_after_leftover = Case::new(0, "");
+    clean_after_leftover.missed = None;
+    clean_after_leftover.leftover_missed = Some(MISS);
+    let r = run(&clean_after_leftover);
+    assert_eq!(r.code, 0, "leftover missed failed a clean run: stdout={:?}", r.stdout);
+    assert!(!r.results_exist);
+}
+
+#[test]
+fn a_symlink_at_the_output_path_is_refused_without_touching_its_target() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let target = dir.path().join("real-target");
+    std::fs::create_dir(&target).expect("target dir");
+    std::fs::write(target.join("missed.txt"), MISS).expect("write target missed.txt");
+    std::os::unix::fs::symlink(&target, dir.path().join("mutants.out")).expect("symlink");
+
+    let bin = dir.path().join("bin");
+    std::fs::create_dir(&bin).expect("bin dir");
+    let cargo = bin.join("cargo");
+    std::fs::write(&cargo, "#!/bin/bash\nexit 0\n").expect("write stub");
+    std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+
+    let out = Command::new("/bin/bash")
+        .arg(script())
+        .current_dir(dir.path())
+        .env_remove("MUTANTS_STATUS")
+        .env_remove("MUTANTS_BUDGET_PASSES")
+        .env_remove("CARGO_MUTANTS_OUTPUT")
+        .env("PATH", path)
+        .env("MUTANTS_BUDGET", "60")
+        .output()
+        .expect("run script");
+
+    assert_ne!(out.status.code().unwrap_or(-1), 0);
+    assert_ne!(out.status.code().unwrap_or(-1), 2);
+    assert!(target.join("missed.txt").exists(), "symlink target must remain untouched");
 }
 
 #[test]

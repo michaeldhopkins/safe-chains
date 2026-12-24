@@ -25,8 +25,8 @@ use path_text::{at_or_below, ci_starts_with, has_hidden_component};
 mod unicode_spelling;
 use protection::role_is_protective;
 pub(crate) use protection::{
-    WorkspaceRoot, granted_for_writing, home_nodes, is_explicit_workspace_root, is_workspace_root, keeps_absolute, lies_in_root,
-    names_a_region, names_a_secret_text, opens_for_reads, protection_covers, workspace_root_status,
+    WorkspaceRoot, comparable_under, granted_for_writing, home_nodes, is_explicit_workspace_root, is_workspace_root, keeps_absolute,
+    lies_in_root, names_a_region, names_a_secret_text, opens_for_reads, protection_covers, workspace_root_status,
 };
 #[cfg(test)]
 pub(crate) use protection::{anchored_protected_paths_here, with_repository_roots};
@@ -1352,6 +1352,21 @@ mod tests {
             // Two operands stay ambiguous, and the conservative reading is the safe one: this is
             // the spelling that actually relocates the trust root.
             assert!(!crate::is_safe_command("ln -s /tmp/evil ~/.config"), "the 2-operand form rebinds");
+        });
+    }
+
+    #[test]
+    fn a_tilde_after_equals_respects_grants_only_without_glob_wildcards() {
+        assert!(!crate::is_safe_command("ln --target-directory=~/.config a"));
+        with_grants(&[("~/.config", true, true)], || {
+            assert!(crate::is_safe_command("ln --target-directory=~/.config a"));
+            for refused in [
+                "ln --target-directory=*~/.config a", "ln --target-directory=~/.config~x a", "ln --target-directory=~/Cargo* a",
+                "ln --target-directory=~/.config/1# a", "ln --target-directory=~/.config/1~2 a", "ln --target-directory=./1~2 a",
+                "ln --target-directory=\"\"~/.config a",
+            ] {
+                assert!(!crate::is_safe_command(refused), "{refused} must stay refused");
+            }
         });
     }
 

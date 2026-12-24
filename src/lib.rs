@@ -346,8 +346,9 @@ pub fn sanitize_display(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            // C0/C1 controls, and the bidi overrides/isolates/marks.
-            c if c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}') => {
+            c if c.is_control()
+                || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{2713}' | '\u{2717}') =>
+            {
                 out.push_str(&format!("\\u{{{:04x}}}", c as u32));
             }
             c => out.push(c),
@@ -374,9 +375,18 @@ pub fn workspace_overreach(command: &str) -> Option<(String, ReachReason)> {
 
 /// Every reach [`workspace_overreach`] could report for `command`, in its order: it reports the
 /// first, and an earlier temporary path would hide a later credential from anything that asks it.
+/// A segment that runs after a `cd` also reaches the directory that `cd` set, when that directory
+/// is outside the workspace and the segment's own words do not name it.
 pub(crate) fn workspace_reaches(command: &str) -> impl Iterator<Item = (String, ReachReason)> {
+    let cd_dir = pathctx::moved_by_cd()
+        .then(pathctx::cwd)
+        .flatten()
+        .filter(|dir| dir.starts_with('/') && dir != pathctx::UNRESOLVED_CWD && !pathctx::folder::is_unknown(dir));
     let snapshot = reach::repository_snapshot(command);
-    let operands = operands::operand_words(command).unwrap_or_default();
+    let mut operands = operands::operand_words(command).unwrap_or_default();
+    if let Some(dir) = cd_dir {
+        operands.push(operands::Operand { text: dir.clone(), resolved: dir, moved_by_cd: true });
+    }
     let folder = reach::repository_folder(command);
     snapshot
         .into_iter()

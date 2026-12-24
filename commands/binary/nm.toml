@@ -1,16 +1,35 @@
 [[command]]
 name = "nm"
-description = "Lists symbols from object files, archives, and shared libraries. Read-only: parses binary formats (ELF, Mach-O, COFF) and writes symbol information to stdout without modifying input files. Included in GNU binutils and Xcode; both implementations have been stable for decades with minimal project velocity."
-url = "https://man7.org/linux/man-pages/man1/nm.1.html"
+description = "Lists symbols from object files, archives, and shared libraries. Parses binary formats (ELF, Mach-O, COFF, LLVM bitcode) and writes symbol names, addresses, and types to stdout without modifying input files or contacting the network; GNU binutils and Apple LLVM implementations differ on flags such as -U (defined-only on macOS) and --arch. Stable POSIX/binutils and Xcode toolchain utility across decades with slow release cadence (GNU binutils 2.46, Apple LLVM 21)."
+url = "https://sourceware.org/binutils/docs/binutils/nm.html"
+researched_version = "GNU binutils 2.46 / Apple LLVM 21.0.0"
 level = "Inert"
 bare = false
 standalone = [
-    "-A", "-B", "-C", "-D", "-P", "-S", "-V", "-a", "-g", "-h", "-j",
+    "-A", "-B", "-C", "-D", "-P", "-S", "-U", "-V", "-W", "-a", "-g", "-h", "-j",
     "-l", "-m", "-n", "-o", "-p", "-r", "-s", "-u", "-v", "-x",
-    "--debug-syms", "--defined-only", "--demangle", "--dynamic",
+    "--add-dyldinfo", "--add-inlinedinfo", "--debug-syms", "--defined-only",
+    "--demangle", "--dyldinfo-only", "--dynamic", "--export-symbols",
     "--extern-only", "--help", "--line-numbers", "--no-demangle",
-    "--no-llvm-bc", "--no-sort", "--numeric-sort", "--portability",
-    "--print-armap", "--print-file-name", "--print-size", "--reverse-sort",
-    "--special-syms", "--undefined-only", "--version",
+    "--no-llvm-bc", "--no-sort", "--no-weak", "--numeric-sort", "--portability",
+    "--print-armap", "--print-file-name", "--print-size", "--quiet",
+    "--reverse-sort", "--size-sort", "--special-syms", "--undefined-only",
+    "--version",
 ]
-valued = ["-f", "-t", "--format", "--radix", "--size-sort", "--target"]
+valued = ["-X", "-f", "-t", "--arch", "--format", "--radix", "--target"]
+examples_safe = [
+    "nm a.out",
+    "nm -gU /usr/lib/system/libsystem_malloc.dylib",
+    "nm --defined-only --numeric-sort ./target/debug/app",
+    "nm --arch arm64 ./foo.o",
+]
+examples_denied = [
+    "nm ~/.ssh/id_ed25519",
+    "nm -gU ~/.ssh/id_rsa",
+    "nm /etc/shadow",
+    "nm --unknown a.out",
+]
+
+[command.path_gate]
+positional = "read"
+flags = { "-X" = "ignore", "-f" = "ignore", "-t" = "ignore", "--arch" = "ignore", "--format" = "ignore", "--radix" = "ignore", "--target" = "ignore" }

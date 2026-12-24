@@ -131,11 +131,11 @@ fn run_explain(
 fn names_the_place(reason: &safe_chains::ReachReason) -> bool {
     use safe_chains::ReachReason::{
         Credential, ForeignTemp, FrozenSystemIntegrity, FrozenTrustFile, FrozenTrustRoot, OtherUsersHome, OutsideWorkspace, RawDevice,
-        RepositoryFolder, RepositorySnapshot, Unconfined,
+        RepositoryFolder, RepositorySnapshot, Unconfined, UnknownProject,
     };
     match reason {
         Credential | OtherUsersHome | FrozenTrustFile | FrozenTrustRoot | FrozenSystemIntegrity | RawDevice => true,
-        ForeignTemp | OutsideWorkspace | Unconfined | RepositoryFolder | RepositorySnapshot => false,
+        ForeignTemp | OutsideWorkspace | UnknownProject | Unconfined | RepositoryFolder | RepositorySnapshot => false,
     }
 }
 

@@ -154,6 +154,29 @@ fn levels_have_one_spelling_each_way() {
     assert!(entry_level("yolo").is_err());
 }
 
+/// An entry stores one of three bands. The current level names that land in those bands are
+/// accepted. Names above the band have no stored level, so they stay refused.
+#[test]
+fn entry_levels_accept_the_current_names_inside_the_stored_band() {
+    for (name, stored) in [
+        ("paranoid", "Inert"),
+        ("inert", "Inert"),
+        ("reader", "SafeRead"),
+        ("safe-read", "SafeRead"),
+        ("saferead", "SafeRead"),
+        ("editor", "SafeWrite"),
+        ("developer", "SafeWrite"),
+        ("safe-write", "SafeWrite"),
+        ("safewrite", "SafeWrite"),
+        ("", "SafeWrite"),
+    ] {
+        assert_eq!(entry_level(name).unwrap(), stored, "{name}");
+    }
+    for name in ["local-admin", "network-admin", "yolo", "nope"] {
+        assert!(entry_level(name).is_err(), "{name} is not an entry level");
+    }
+}
+
 #[test]
 fn every_error_says_nothing_changed() {
     let errors = [
@@ -174,6 +197,10 @@ fn every_error_says_nothing_changed() {
         EditError::NotFound { kind: "grant", key: "x".into(), present: vec![] },
         EditError::WriteFailed("x".into()),
         EditError::CannotEditCleanly,
+        EditError::OddName("/tmp/x".into()),
+        EditError::PathSpelled("/usr/bin/x".into()),
+        EditError::SubAfterFlags("x".into(), "run".into()),
+        EditError::LevelInCommand,
     ];
     for e in errors {
         let text = e.to_string();
@@ -335,8 +362,10 @@ fn an_entry_approves_no_more_than_the_command_shown() {
         ("Claude -p hi", "agent"),
         ("CODEX exec x", "agent"),
         ("q chat", "agent"),
-        ("/tmp/zzevil build", "PathSpelled"),
-        ("./zzevil.sh build", "PathSpelled"),
+        ("/tmp/zzevil build", "OddName"),
+        ("./zzevil.sh build", "OddName"),
+        ("scripts/zzevil.sh build", "OddName"),
+        ("/usr/bin/zzevil build", "PathSpelled"),
         ("zzmytool -o out.txt run", "SubAfterFlags"),
         ("zzmytool --config x.toml sync", "SubAfterFlags"),
         ("", "Unparseable"),
@@ -345,6 +374,7 @@ fn an_entry_approves_no_more_than_the_command_shown() {
         let kind = match &err {
             EditError::BuiltIn(_) => "BuiltIn",
             EditError::RunsAnAgent(_) => "agent",
+            EditError::OddName(_) => "OddName",
             EditError::PathSpelled(_) => "PathSpelled",
             EditError::AlreadyApproved => "AlreadyApproved",
             EditError::SubAfterFlags(..) => "SubAfterFlags",
@@ -354,8 +384,18 @@ fn an_entry_approves_no_more_than_the_command_shown() {
         let either = expected == "agent" && kind == "BuiltIn";
         assert!(kind == expected || either, "{command}: {err}");
     }
-    assert!(edit::add_entry("", "zzmytool --verbose", "SafeWrite").is_ok(), "a flag-only command is fine");
-    assert!(edit::add_entry("", "zzmytool run -o out.txt", "SafeWrite").is_ok(), "the subcommand first is fine");
+    let (flag_only, _) = edit::add_entry("", "zzmytool --verbose", "SafeWrite").expect("a flag-only command is fine");
+    crate::registry::with_test_commands(&flag_only, || {
+        assert!(crate::is_safe_command("zzmytool --verbose"));
+        assert!(!crate::is_safe_command("zzmytool --other"));
+        assert!(!crate::is_safe_command("zzmytool destroy"));
+    });
+    let (with_sub, _) = edit::add_entry("", "zzmytool run -o out.txt", "SafeWrite").expect("the subcommand first is fine");
+    crate::registry::with_test_commands(&with_sub, || {
+        assert!(crate::is_safe_command("zzmytool run -o out.txt"));
+        assert!(!crate::is_safe_command("zzmytool destroy -o out.txt"));
+        assert!(!crate::is_safe_command("zzmytool run -o out.txt extra"));
+    });
 }
 
 /// Found in review: removing a grant cut away a commented-out block above it, which the semantic
@@ -383,6 +423,6 @@ fn grants_written_inline_are_left_to_a_person_not_called_broken() {
 fn unknown_level_message_is_the_approved_copy() {
     assert_eq!(
         EditError::UnknownLevel("yolo".into()).to_string(),
-        "yolo is not a level for an entry. Use inert, safe-read or safe-write, which are paranoid, reader and editor in --level. Nothing was changed."
+        "yolo is not a level for an entry. Use paranoid, reader, editor or developer, or the older names inert, safe-read and safe-write. Nothing was changed."
     );
 }

@@ -159,7 +159,6 @@ impl HookFormat for CopilotHookFormat {
             HookResponse { stdout: String::new(), exit_code: 0 }
         }
     }
-
     fn has_ask(&self) -> bool {
         true
     }
@@ -170,6 +169,11 @@ impl HookFormat for CopilotHookFormat {
             "permissionDecisionReason": reason,
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(json!({"toolName": "bash", "toolArgs": json!({"command": command}).to_string()}), cwd)
     }
 }
 

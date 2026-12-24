@@ -6,6 +6,10 @@ pub(crate) fn supplies_pattern(tokens: &[Token]) -> bool {
     tokens.iter().skip(1).take_while(|t| t.as_str() != "--").any(|t| is_pattern_flag(t.as_str()))
 }
 
+fn is_cluster_char(b: u8) -> bool {
+    b.is_ascii_alphabetic() || matches!(b, b'.' | b'0')
+}
+
 fn is_pattern_flag(token: &str) -> bool {
     if let Some(long) = token.strip_prefix("--") {
         let name = long.split('=').next().unwrap_or(long);
@@ -13,7 +17,7 @@ fn is_pattern_flag(token: &str) -> bool {
     }
     token
         .strip_prefix('-')
-        .is_some_and(|cluster| cluster.bytes().take_while(u8::is_ascii_alphabetic).any(|b| b == b'e' || b == b'f'))
+        .is_some_and(|cluster| cluster.bytes().take_while(|&b| is_cluster_char(b)).any(|b| b == b'e' || b == b'f'))
 }
 
 /// How many leading positionals name the pattern. The words after them are what the search reads.
@@ -79,7 +83,7 @@ pub(crate) fn takes_next_word(token: &str) -> Option<PatternWord> {
         return ["regexp", "regex", "match"].iter().any(|f| f.starts_with(name)).then_some(PatternWord::Pattern);
     }
     let cluster = token.strip_prefix('-')?;
-    let at = cluster.bytes().take_while(u8::is_ascii_alphabetic).position(|b| b == b'e' || b == b'f')?;
+    let at = cluster.bytes().take_while(|&b| is_cluster_char(b)).position(|b| b == b'e' || b == b'f')?;
     if at + 1 != cluster.len() {
         return None;
     }
@@ -121,10 +125,13 @@ mod tests {
 
     #[test]
     fn the_pattern_flags_are_recognised_in_every_spelling() {
-        for flag in ["-e", "-ex", "-ie", "-f", "-fpats", "-if", "--regexp", "--regexp=x", "--reg=x", "--file=p", "--regex=x", "--match"] {
+        for flag in [
+            "-e", "-ex", "-ie", "-.e", "-0e", "-.epat", "-0epat", "-f", "-fpats", "-if", "-.f", "-0f", "--regexp", "--regexp=x", "--reg=x",
+            "--file=p", "--regex=x", "--match",
+        ] {
             assert!(is_pattern_flag(flag), "{flag}");
         }
-        for flag in ["-i", "-n", "-r", "-A3", "-E", "-F", "--ignore-case", "--", "-", "--color=always", "--context=3"] {
+        for flag in ["-i", "-n", "-r", "-A3", "-E", "-F", "-.", "-0", "--ignore-case", "--", "-", "--color=always", "--context=3"] {
             assert!(!is_pattern_flag(flag), "{flag}");
         }
     }
@@ -134,10 +141,12 @@ mod tests {
         for flag in ["-e", "--regexp", "--regex", "--reg", "--match", "--m"] {
             assert_eq!(takes_next_word(flag), Some(PatternWord::Pattern), "{flag}");
         }
-        for flag in ["-f", "-if", "-ie", "-wie", "-re", "-ge", "--file", "--fi"] {
+        for flag in ["-f", "-if", "-ie", "-wie", "-re", "-ge", "-.e", "-0e", "-.f", "-0f", "--file", "--fi"] {
             assert_eq!(takes_next_word(flag), Some(PatternWord::Read), "{flag}");
         }
-        for flag in ["-ex", "-fpats", "-ei", "--regexp=x", "--file=p", "-i", "-A3", "--", "-", "--ignore-case", "x"] {
+        for flag in [
+            "-ex", "-fpats", "-ei", "-.epat", "-0fpats", "--regexp=x", "--file=p", "-i", "-A3", "-.", "-0", "--", "-", "--ignore-case", "x",
+        ] {
             assert_eq!(takes_next_word(flag), None, "{flag}");
         }
     }
@@ -169,7 +178,7 @@ mod tests {
     proptest! {
         #[test]
         fn a_cluster_carrying_e_or_f_supplies_a_pattern(
-            before in "[a-dg-zA-Z]{0,3}",
+            before in "[a-dg-zA-Z.0]{0,3}",
             letter in prop::sample::select(vec!['e', 'f']),
             glued in "[a-z0-9./~]{0,8}",
         ) {
@@ -193,7 +202,7 @@ mod tests {
 
         #[test]
         fn a_letter_before_the_pattern_flag_gates_the_next_word_as_a_read(
-            before in "[a-zA-Z]{1,3}",
+            before in "[a-zA-Z.0]{1,3}",
             letter in prop::sample::select(vec!['e', 'f']),
         ) {
             let flag = format!("-{before}{letter}");

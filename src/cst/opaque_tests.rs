@@ -399,3 +399,27 @@ fn mapfile_and_readarray_count_as_setting_mapfile() {
         assert!(names.contains(&"MAPFILE".to_string()), "{text}: {names:?}");
     }
 }
+
+#[test]
+fn cd_to_literal_sub_allows_plain_work_while_extended_glob_cd_refuses() {
+    for allowed in [
+        "cd ./sub && cat f", "cd sub && cat f", "cd ./sub && echo x > f", "cd \"sub\" && cat f", "cd './sub' && cat f",
+        "cd \"./1#\" && cat f", "cd ./1# && cd /tmp && echo ok > ok.txt",
+    ] {
+        assert!(is_safe_command(allowed), "{allowed} should be approved");
+    }
+    for refused in [
+        "cd ./1# && echo x >> f",
+        "cd ./1# && cat f",
+        "cd ./1^ && echo x >> f",
+        "cd ./1~2 && echo x >> f",
+        "cd ./1# && cd ./sub && echo x >> f",
+        "{ cd ./1#; } && echo x >> f",
+        "f() { cd ./1#; }; f && echo x >> f",
+        "for d in ./1#; do cd \"$d\"; done && echo x >> f",
+        "cd ./sub && cargo build",
+        "cd ./sub && git status",
+    ] {
+        assert!(!is_safe_command(refused), "{refused} must stay refused");
+    }
+}

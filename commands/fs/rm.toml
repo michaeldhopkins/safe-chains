@@ -1,14 +1,31 @@
 [[command]]
 writes_cwd = "named"
 name = "rm"
-description = "Removes files and (with -r/-R) directory trees from the local filesystem. Operates under the user's permissions and cannot reach remote systems, but is catastrophic when targeted at the wrong path (rm -rf /, rm -rf ~, etc.) — the binary itself doesn't distinguish a safe target from a dangerous one. Coverage is therefore restricted to the two informational forms that never delete anything: --help prints the usage summary; --version prints the binary version. Every form that removes a file remains out of coverage. Extremely stable on both BSD and GNU; flag surface unchanged for years."
+description = "Removes each named file, and with -r, -R or --recursive the directory tree under that path, from the local filesystem. It opens no network connection and runs no other program. The effect is destruction of the paths it is given: an empty directory is trivial to recreate, and a file's bytes come back only from a copy made beforehand. GNU rm refuses to remove / unless --no-preserve-root is given; the default --preserve-root is what stops rm -rf /. --one-file-system keeps a recursive removal on the same filesystem as its argument, which is -x on BSD rm. -f skips prompts, -i asks for every file, and -I asks once before a large or recursive removal. BSD rm (macOS usage: rm [-f | -i] [-dIPRrvWx] file) also has -P, which overwrites the file before unlinking it, and -W, which tries to undelete whiteouts. GNU coreutils 9.12 (12 September 2026) is the long-option form of the same tool. The flag surface has been stable for years, and coreutils ships a release a few times a year."
 url = "https://www.gnu.org/software/coreutils/manual/coreutils.html#rm-invocation"
-researched_version = "GNU coreutils 9.x + BSD rm (macOS 15 / Sequoia)"
+researched_version = "GNU coreutils 9.12 (12 September 2026) + BSD rm (macOS)"
 level = "Inert"
 bare = false
 require_any = ["--help", "--version"]
 max_positional = 0
 standalone = ["--help", "--version"]
+examples_safe = [
+    "rm --help",
+    "rm --version",
+]
+examples_denied = [
+    "rm",
+    "rm -rf /",
+    "rm /etc/hosts",
+    "rm /etc/passwd",
+    "rm -rf ~",
+    "rm -rf ~/notes",
+    "rm -rf ../outside",
+    "rm -rf .git/hooks",
+    "rm --no-preserve-root ./tmp.txt",
+    "rm --no-preserve-root /",
+    "rm -P build/out.txt",
+]
 
 # Declarative facet behavior: rm DESTROYS each positional (effortful reversibility — a delete
 # is recoverable only from out-of-band backups), gated per-operand by locus so a worktree

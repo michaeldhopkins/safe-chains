@@ -247,7 +247,7 @@ fn denied_label_in(script: &Script) -> Option<String> {
 fn simple_cmd_name(s: &SimpleCmd) -> Option<String> {
     s.words
         .first()
-        .map(|w| Token::from_raw(w.eval()).command_name().to_string())
+        .map(|w| crate::engine::resolve::invocation_name(&Token::from_raw(w.eval())).to_string())
         .filter(|name| !name.is_empty())
 }
 

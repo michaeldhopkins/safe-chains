@@ -1,11 +1,48 @@
 [[command]]
 name = "swiftc"
-description = "Compiles Swift source into an executable or library, invoking the Clang C driver and linker; compilation plugins and macros can execute arbitrary code during builds. Compilation is offline unless build plugins or imported module tooling fetch resources. With no source file or only --help/--version/-h/-version it exits after local diagnostic or version output. Follows Swift's annual major release cadence with frequent point releases; top-level driver help and version flags have stayed stable."
+description = "Swift compiler driver (`swiftc`). By default it compiles and links source files into executables or object outputs and can load compiler macro plugins (`-load-plugin-executable`, `-load-plugin-library`, `-plugin-path`, `-external-plugin-path`), forward arbitrary flags to the frontend, C compiler, or linker (`-Xfrontend`, `-Xcc`, `-Xlinker`), override helper tool lookup (`-tools-directory`), or expand `@response` files that splice options from disk and disclose file contents in diagnostics. `--version`/`-version` and `--help`/`-help` print version or usage without compiling, `-parse` only lexes and parses named source files, and `-typecheck` parses, resolves module imports via `-I`/`-F`/`-sdk`, and type-checks without emitting build artifacts or loading plugins when compiler-plugin flags are absent. Offline local tool with no network access; follows Swift and Xcode toolchain releases (Swift 6.4.x)."
 url = "https://www.swift.org/documentation/swift-compiler/"
-researched_version = "6.4.4"
-level = "Inert"
-bare = true
-max_positional = 0
-standalone = ["--help", "--version", "-h", "-version"]
-examples_safe = ["swiftc", "swiftc --version"]
-examples_denied = ["swiftc main.swift"]
+researched_version = "Apple Swift 6.4.4 (swift-driver 1.168.6)"
+level = "SafeRead"
+bare = false
+require_any = ["--help", "--version", "-help", "-parse", "-typecheck", "-version"]
+standalone = [
+    "--color-diagnostics", "--help", "--no-color-diagnostics", "--version",
+    "-application-extension", "-application-extension-library",
+    "-color-diagnostics", "-continue-building-after-errors",
+    "-enable-bare-slash-regex", "-help",
+    "-no-color-diagnostics", "-no-warnings-as-errors", "-no-whole-module-optimization",
+    "-nostdimport", "-nostdlibimport",
+    "-parse", "-parse-as-library", "-parseable-output",
+    "-strict-memory-safety", "-suppress-notes", "-suppress-remarks", "-suppress-warnings",
+    "-typecheck", "-version",
+    "-warn-concurrency", "-warn-implicit-overrides", "-warnings-as-errors",
+    "-whole-module-optimization",
+]
+valued = [
+    "-D", "-F", "-Fsystem", "-I", "-Isystem",
+    "-default-isolation", "-diagnostic-style",
+    "-disable-experimental-feature", "-disable-upcoming-feature",
+    "-enable-experimental-feature", "-enable-upcoming-feature",
+    "-j", "-language-mode", "-module-name", "-package-name",
+    "-sdk", "-strict-concurrency", "-swift-version", "-target",
+]
+examples_safe = [
+    "swiftc --version",
+    "swiftc -parse Sources/App.swift",
+    "swiftc -typecheck -swift-version 6 Sources/App.swift",
+    "swiftc -parse -I ./Sources -F ./Frameworks Sources/App.swift",
+]
+examples_denied = [
+    "swiftc Sources/App.swift",
+    "swiftc -parse @args.txt Sources/App.swift",
+    "swiftc -parse -load-plugin-executable /tmp/plugin#Mod Sources/App.swift",
+    "swiftc -typecheck -plugin-path /tmp/plugins Sources/App.swift",
+    "swiftc -parse -Xfrontend -emit-sil Sources/App.swift",
+    "swiftc -parse ~/.ssh/id_rsa",
+    "swiftc -typecheck -I /tmp/evil Sources/App.swift",
+]
+
+[command.path_gate]
+positional = "read"
+flags = { "-D" = "ignore", "-F" = "exec", "-Fsystem" = "exec", "-I" = "exec", "-Isystem" = "exec", "-default-isolation" = "ignore", "-diagnostic-style" = "ignore", "-disable-experimental-feature" = "ignore", "-disable-upcoming-feature" = "ignore", "-enable-experimental-feature" = "ignore", "-enable-upcoming-feature" = "ignore", "-j" = "ignore", "-language-mode" = "ignore", "-module-name" = "ignore", "-package-name" = "ignore", "-sdk" = "exec", "-strict-concurrency" = "ignore", "-swift-version" = "ignore", "-target" = "ignore" }

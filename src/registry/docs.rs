@@ -131,20 +131,8 @@ fn describe_fallback(f: &FallbackSpec, with_header: bool) -> String {
     for note in &f.doc_also_allowed {
         lines.push(format!("- Also allowed: {note}"));
     }
-    match f.positional_shape {
-        Some(crate::policy::PositionalShape::Path) => {
-            lines.push("- First positional must look like a path (contains `/`, `.`, or is `-` for stdin)".to_string());
-        }
-        Some(crate::policy::PositionalShape::GoPackage) => {
-            lines.push("- First positional must be a local package path (`.`, `./…`, `/…`, or a `*.go` file)".to_string());
-        }
-        Some(crate::policy::PositionalShape::ToolchainName) => {
-            lines.push("- First positional must be a toolchain name (letters, digits, `.`, `_`, `-`)".to_string());
-        }
-        Some(crate::policy::PositionalShape::LocalPath) => {
-            lines.push("- First positional must be a local folder, not a repository address".to_string());
-        }
-        None => {}
+    if let Some(shape) = f.positional_shape {
+        lines.push(format!("- {}", shape.doc_sentence()));
     }
     lines.extend(f.policy.tolerance.doc_lines());
     lines.join("\n")
@@ -269,8 +257,14 @@ impl SubSpec {
     pub(super) fn doc_line(&self, prefix: &str, out: &mut Vec<String>) {
         let label = if prefix.is_empty() { self.name.clone() } else { format!("{prefix} {}", self.name) };
         match &self.kind {
-            DispatchKind::Policy { policy, .. } => {
-                let summary = policy.flag_summary();
+            DispatchKind::Policy { policy, shape, .. } => {
+                let mut summary = policy.flag_summary();
+                if let Some(shape) = shape {
+                    if !summary.is_empty() {
+                        summary.push(' ');
+                    }
+                    summary.push_str(shape.doc_sentence());
+                }
                 if summary.is_empty() {
                     out.push(format!("- **{label}**"));
                 } else {
@@ -388,6 +382,7 @@ mod tests {
         OwnedPolicy {
             standalone: standalone.iter().map(|s| (*s).to_string()).collect(),
             valued: Vec::new(),
+            optional_word: Vec::new(),
             bare: true,
             max_positional: None,
             min_positional: None,
@@ -420,8 +415,8 @@ mod tests {
             executor: None,
             executor_redirect_flag: None,
             passes_argv: false,
-            write_flags: Vec::new(),
             doc_also_allowed: Vec::new(),
+            write_flags: Vec::new(),
         };
         describe_fallback(&spec, false)
     }

@@ -215,3 +215,101 @@ fn the_same_refused_segment_twice_is_listed_twice() {
         assert!(second.contains("safe-chains config add zzrepeat"), "{second}");
     }
 }
+
+fn payload_in(name: &str, dir: &str, command: &str) -> String {
+    match name {
+        "grok" => json!({
+            "toolName": "run_terminal_command",
+            "toolInput": {"command": command},
+            "cwd": dir,
+            "workspaceRoot": dir,
+            "permissionMode": "default",
+        })
+        .to_string(),
+        "antigravity" => json!({
+            "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
+            "cwd": dir,
+            "workspacePaths": [dir],
+        })
+        .to_string(),
+        "cursor" => json!({"command": command, "cwd": dir, "workspace_roots": [dir]}).to_string(),
+        "copilot" => json!({"toolName": "bash", "toolArgs": json!({"command": command}).to_string(), "cwd": dir}).to_string(),
+        "qwen" => json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": dir}).to_string(),
+        "droid" => json!({"tool_name": "Execute", "tool_input": {"command": command}, "cwd": dir}).to_string(),
+        "gemini" => json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": dir}).to_string(),
+        _ => json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": dir}).to_string(),
+    }
+}
+
+#[test]
+fn two_segments_refused_only_by_the_ceiling_match_explain_count() {
+    let base = hooks::canonical_tempdir();
+    let grok_home = match base.path().strip_prefix("/private") {
+        Ok(rest) if rest.starts_with("var") => std::path::Path::new("/").join(rest),
+        _ => base.path().to_path_buf(),
+    };
+    let home_for = |name: &str| if name == "grok" { grok_home.as_path() } else { base.path() };
+    let proj_for = |name: &str| {
+        let proj = home_for(name).join("projects/proj");
+        std::fs::create_dir_all(&proj).expect("create proj dir");
+        proj
+    };
+    let command = "cargo fmt && tofu fmt";
+
+    // Prove the two segments are refused ONLY by the ceiling: at the default level, every
+    // rendering target approves (or for codex PreToolUse, stays silent rather than refusing).
+    for target in rendering() {
+        let home = home_for(target.name);
+        let proj = proj_for(target.name);
+        let proj_str = proj.to_str().expect("utf-8 proj");
+        let (stdout, stderr, code) =
+            hooks::run_hook_in(&["hook", target.name], &payload_in(target.name, proj_str, command), Some(&proj), Some(home));
+        assert_eq!(code, 0, "{} failed at default level (stderr={stderr}): {stdout}", target.name);
+        assert!(
+            !stdout.contains("deny") && !stdout.contains("ask") && !stdout.contains("did not auto-approve"),
+            "{} refused at default level (stderr={stderr}): {stdout}",
+            target.name
+        );
+    }
+
+    for level in ["reader", "paranoid"] {
+        let explain_proj = proj_for("claude");
+        let explain_out = std::process::Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+            .args(["--level", level, "--explain", command])
+            .current_dir(&explain_proj)
+            .env("HOME", home_for("claude"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("run safe-chains --explain");
+        let explain_text = String::from_utf8_lossy(&explain_out.stdout);
+        let explain_for_count = explain_text.matches("For `").count();
+        let explain_fix_count = explain_text.matches("Fix:").count();
+        assert_eq!(explain_for_count, 2, "{level} --explain For count:\n{explain_text}");
+        assert_eq!(explain_fix_count, 2, "{level} --explain Fix count:\n{explain_text}");
+
+        for target in rendering() {
+            let home = home_for(target.name);
+            let proj = proj_for(target.name);
+            let proj_str = proj.to_str().expect("utf-8 proj");
+            let (stdout, stderr, code) = hooks::run_hook_in(
+                &["hook", target.name, "--level", level],
+                &payload_in(target.name, proj_str, command),
+                Some(&proj),
+                Some(home),
+            );
+            let prose = prose_of(&stdout);
+            assert_eq!(
+                prose.matches("For `").count(),
+                explain_for_count,
+                "{} at {level} For count disagreed with --explain (exit {code}, stderr {stderr}):\n{prose}",
+                target.name
+            );
+            assert_eq!(
+                prose.matches("Fix:").count(),
+                explain_fix_count,
+                "{} at {level} Fix count disagreed with --explain (exit {code}, stderr {stderr}):\n{prose}",
+                target.name
+            );
+        }
+    }
+}

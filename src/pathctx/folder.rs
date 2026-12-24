@@ -159,7 +159,7 @@ pub(crate) fn judge_leaf(tokens: &[Token], with_env: bool, classify: impl FnOnce
     }
     let here_unknown = super::cwd().is_some_and(|c| is_unknown(&c));
     let Some(level) = level().filter(|l| *l > FolderLevel::Reads && here_unknown) else {
-        let verdict = verdict.combine(cwd_write_verdict(declared, frame.named_write));
+        let verdict = verdict.combine(cwd_write_verdict(declared, frame.named_write || frame.nested_accounted));
         if verdict.is_allowed() {
             mark_parent_accounted();
         }

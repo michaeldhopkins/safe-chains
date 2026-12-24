@@ -212,6 +212,14 @@ impl HookFormat for AntigravityHookFormat {
         // `deny` decision at exit 0, for an unreadable envelope, an unplaceable directory, and a crash.
         decision("deny", cause.sentence())
     }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(
+            json!({"hookEventName": "PreToolUse", "toolCall": {"name": "run_command", "args": {"CommandLine": command}}}),
+            cwd,
+        )
+    }
 }
 
 fn decision(kind: &str, reason: &str) -> HookResponse {

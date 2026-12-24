@@ -490,6 +490,37 @@ mod tests {
         assert!(super::fuzz_load_config(good, false) > 0, "a valid config must load; otherwise the fail-safe assertions prove nothing");
     }
 
+    /// `[[command]] level` takes the current level names that fit the three stored bands, and the
+    /// older spellings. A name above the band still fails the file closed.
+    #[test]
+    fn a_command_entry_accepts_the_current_level_names() {
+        use crate::verdict::{SafetyLevel, Verdict};
+        for (level, expect) in [
+            ("paranoid", SafetyLevel::Inert),
+            ("inert", SafetyLevel::Inert),
+            ("Inert", SafetyLevel::Inert),
+            ("reader", SafetyLevel::SafeRead),
+            ("safe-read", SafetyLevel::SafeRead),
+            ("SafeRead", SafetyLevel::SafeRead),
+            ("editor", SafetyLevel::SafeWrite),
+            ("developer", SafetyLevel::SafeWrite),
+            ("safe-write", SafetyLevel::SafeWrite),
+            ("SafeWrite", SafetyLevel::SafeWrite),
+        ] {
+            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
+            assert!(crate::registry::load_toml(&src, "probe").is_ok(), "{level} did not parse");
+            assert!(super::fuzz_load_config(&src, false) > 0, "{level} dropped the file");
+            crate::registry::with_test_commands(&src, || {
+                assert_eq!(crate::command_verdict("zzlevelprobe"), Verdict::Allowed(expect), "{level}");
+            });
+        }
+        for level in ["local-admin", "network-admin", "yolo", "not-a-level"] {
+            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
+            assert!(crate::registry::load_toml(&src, "probe").is_err(), "{level} parsed as an entry level");
+            assert_eq!(super::fuzz_load_config(&src, false), 0, "{level} loaded");
+        }
+    }
+
     #[test]
     fn an_invalid_custom_config_is_skipped_not_fatal() {
         let path = Path::new("/tmp/does-not-matter.toml");

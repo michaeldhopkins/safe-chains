@@ -1,0 +1,994 @@
+[[command]]
+name = "apt"
+description = "Debian and Ubuntu end-user interface to the package tools. list, search, show (also spelled info), policy, depends, rdepends, showsrc, and why print package names, records, dependency text, and pin priorities from lists already on disk and do not contact the network; a stale binary cache may be rebuilt from those same local lists. help prints usage and exits. A package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release, or an apt pattern such as ~i or ?installed. update downloads index files, and install, remove, purge, upgrade, full-upgrade, download, source, and changelog fetch archives or change what is installed. A configuration file named by the caller, including via APT_CONFIG, can set options that run programs. On a terminal, APT_PAGER or PAGER may receive the output. The apt command line is not a stable scripting interface: point releases land often and the flag surface moves. Researched against APT 3.3.9."
+url = "https://manpages.debian.org/unstable/apt/apt.8.en.html"
+researched_version = "APT 3.3.9"
+bare_flags = ["--help", "--version", "-h", "-v"]
+examples_safe = [
+    "apt list",
+    "apt list --installed",
+    "apt list --upgradable",
+    "apt list --upgradeable",
+    "apt list -a",
+    "apt list -v",
+    "apt list --verbose",
+    "apt list -q",
+    "apt list -qq",
+    "apt list -q=2",
+    "apt list --quiet=2",
+    "apt list --target-release=stable",
+    "apt list -tstable",
+    "apt -q list",
+    "apt --quiet list",
+    "apt -qq list",
+    "apt search editor",
+    "apt search --names-only editor",
+    "apt search -f",
+    "apt show bash",
+    "apt show --full bash",
+    "apt show --no-all-versions bash",
+    "apt info bash",
+    "apt policy",
+    "apt policy bash",
+    "apt policy --no-generate",
+    "apt show bash:amd64",
+    "apt show bash=1.2.3-1",
+    "apt show bash/stable",
+    "apt show ~i",
+    "apt show '?installed'",
+    "apt depends bash",
+    "apt rdepends bash",
+    "apt showsrc bash",
+    "apt showsrc src:bash",
+    "apt why bash",
+    "apt why-not bash",
+    "apt help list",
+    "apt --installed list",
+    "apt -a list bash",
+    "apt -t stable policy bash",
+    "apt -n search editor",
+    "apt -a show bash",
+    "apt list -q2",
+    "apt -q=2 list",
+    "apt --quiet=2 list",
+    "apt -v list",
+    "apt list --no-all-versions",
+    "apt list --color=false",
+    "apt --color=false list",
+    "apt --version",
+    "apt --help",
+    "apt --color list",
+    "apt list --color",
+    "apt --cli-version 0.1 list",
+    "apt list --cli-version=0.1",
+]
+examples_denied = [
+    "apt update",
+    "apt install curl",
+    "apt -oAPT::Update::Pre-Invoke=/tmp/x list",
+    "apt -o=APT::Update::Pre-Invoke=/tmp/x list",
+    "apt -o APT::Update::Pre-Invoke=/tmp/x list",
+    "apt --option=APT::Update::Pre-Invoke=/tmp/x list",
+    "apt --option APT::Update::Pre-Invoke=/tmp/x list",
+    "apt list -oAPT::Update::Pre-Invoke=/tmp/x",
+    "apt list -o=APT::Update::Pre-Invoke=/tmp/x",
+    "apt list -o APT::Update::Pre-Invoke=/tmp/x",
+    "apt list --option=APT::Update::Pre-Invoke=/tmp/x",
+    "apt list --option APT::Update::Pre-Invoke=/tmp/x",
+    "apt -c/tmp/apt.conf list",
+    "apt -c=/tmp/apt.conf list",
+    "apt -c /tmp/apt.conf list",
+    "apt --config-file=/tmp/apt.conf list",
+    "apt --config-file /tmp/apt.conf list",
+    "apt list -c/tmp/apt.conf",
+    "apt list -c=/tmp/apt.conf",
+    "apt list -c /tmp/apt.conf",
+    "apt list --config-file=/tmp/apt.conf",
+    "apt list --config-file /tmp/apt.conf",
+    "apt list -S 20240101T000000Z",
+    "apt list --snapshot=20240101T000000Z",
+    "apt list --with-source ./x.deb",
+    "apt show --with-source ./x.deb bash",
+    "apt show -t stable bash",
+    "apt search --print-uris editor",
+    "apt search -y editor",
+    "apt policy -p /tmp/cache",
+    "apt policy -s /tmp/src",
+    "apt policy -S 20240101T000000Z",
+    "apt show ./x.deb",
+    "apt show ./x.ddeb",
+    "apt show ./x.changes",
+    "apt show ./x.deb/stable",
+    "apt show /tmp/x.deb",
+    "apt show ~/.ssh/id_ed25519",
+    "apt info ./x.deb",
+    "apt show bash ./x.deb",
+    "apt list *.deb",
+    "apt show ?installed",
+    "apt search ~/.ssh/id_ed25519",
+    "apt policy /tmp/x.deb",
+    "apt depends ./x.deb",
+    "apt showsrc ./x.changes",
+    "APT_CONFIG=/tmp/apt.conf apt list",
+    "APT_PAGER='sh -c evil' apt list",
+]
+
+[command.wrapper]
+standalone = [
+    "--all-versions", "--audit", "--color", "--color=false", "--color=true",
+    "--installed", "--names-only", "--no-color", "--quiet", "--quiet=0",
+    "--quiet=1", "--quiet=2", "--silent", "--silent=0", "--silent=1",
+    "--silent=2",
+    "-a", "-n", "-q", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+
+[[command.sub]]
+name = "list"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--all-versions", "--audit", "--color", "--color=false", "--color=true",
+    "--help", "--installed", "--manual-installed", "--no-all-versions",
+    "--no-color", "--upgradable", "--upgradeable", "--verbose", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-a", "-h", "-i", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-u", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "search"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--full",
+    "--generate", "--help", "--names-only", "--no-color", "--no-generate",
+    "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-f", "-g", "-h", "-n", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "show"
+aliases = ["info"]
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--all-versions", "--audit", "--color", "--color=false", "--color=true",
+    "--full", "--help", "--no-all-versions", "--no-color", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-a", "-f", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "policy"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "depends"
+aliases = ["rdepends"]
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--breaks", "--color", "--color=false", "--color=true",
+    "--conflicts", "--depends", "--enhances", "--generate", "--help",
+    "--implicit", "--important", "--installed", "--no-breaks", "--no-color",
+    "--no-conflicts", "--no-depends", "--no-enhances", "--no-generate",
+    "--no-installed", "--no-pre-depends", "--no-recommends", "--no-replaces",
+    "--no-suggests", "--pre-depends", "--recommends", "--recurse", "--replaces",
+    "--suggests", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-i", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "showsrc"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--only-source", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version", "--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "why"
+aliases = ["why-not"]
+level = "SafeRead"
+bare = false
+min_positional = 1
+max_positional = 1
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--help",
+    "--no-color", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "help"
+level = "Inert"
+max_positional = 1
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--help",
+    "--no-color", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--cli-version"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command]]
+name = "apt-cache"
+description = "Queries the local APT package cache. showpkg, showsrc, stats, dump, dumpavail, unmet, search, depends, rdepends, dotty, xvcg, show, pkgnames, showauto, policy, and madison print metadata, dependency text, and pin data already stored on disk. dotty and xvcg print graph text for another program to draw and do not run that program. A package operand of show, showsrc, depends, rdepends, search, policy, and madison is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release, or an apt pattern such as ~i or ?installed. These queries work offline once the lists exist and do not download packages or change which packages are installed. gencaches is the explicit cache builder. A stale binary cache may be rebuilt from the local lists while answering. APT_CONFIG names a configuration file that can run programs. APT point releases are frequent and this command set has stayed recognizable across the 2.x and 3.x series. Researched against APT 3.3.9."
+url = "https://manpages.debian.org/unstable/apt/apt-cache.8.en.html"
+researched_version = "APT 3.3.9"
+bare_flags = ["--help", "--version", "-h", "-v"]
+examples_safe = [
+    "apt-cache policy",
+    "apt-cache policy bash",
+    "apt-cache show bash",
+    "apt-cache show --no-all-versions bash",
+    "apt-cache show -a bash",
+    "apt-cache show --generate bash",
+    "apt-cache show --no-generate bash",
+    "apt-cache show -t=stable bash",
+    "apt-cache search editor",
+    "apt-cache search --names-only editor",
+    "apt-cache search -f editor",
+    "apt-cache depends bash",
+    "apt-cache depends --recurse bash",
+    "apt-cache depends --no-recommends bash",
+    "apt-cache rdepends bash",
+    "apt-cache pkgnames",
+    "apt-cache pkgnames --all-names",
+    "apt-cache stats",
+    "apt-cache madison bash",
+    "apt-cache showpkg bash",
+    "apt-cache showsrc --only-source bash",
+    "apt-cache unmet",
+    "apt-cache dump",
+    "apt-cache dumpavail",
+    "apt-cache showauto",
+    "apt-cache dotty bash",
+    "apt-cache xvcg bash",
+    "apt-cache --version",
+    "apt-cache -q show bash",
+    "apt-cache show -q=2 bash",
+    "apt-cache show -q2 bash",
+    "apt-cache show ~i",
+    "apt-cache show '?installed'",
+    "apt-cache -n search editor",
+    "apt-cache --names-only search editor",
+    "apt-cache -a show bash",
+    "apt-cache --no-all-versions show bash",
+    "apt-cache -t stable policy bash",
+    "apt-cache --no-generate policy bash",
+    "apt-cache --recurse depends bash",
+    "apt-cache --installed rdepends bash",
+    "apt-cache depends --no-installed bash",
+    "apt-cache -q=2 show bash",
+]
+examples_denied = [
+    "apt-cache gencaches",
+    "apt-cache -oAPT::Update::Pre-Invoke=/tmp/x show bash",
+    "apt-cache -o=APT::Update::Pre-Invoke=/tmp/x show bash",
+    "apt-cache -o APT::Update::Pre-Invoke=/tmp/x show bash",
+    "apt-cache --option=APT::Update::Pre-Invoke=/tmp/x show bash",
+    "apt-cache --option APT::Update::Pre-Invoke=/tmp/x show bash",
+    "apt-cache show -oAPT::Update::Pre-Invoke=/tmp/x bash",
+    "apt-cache show -o=APT::Update::Pre-Invoke=/tmp/x bash",
+    "apt-cache show -o APT::Update::Pre-Invoke=/tmp/x bash",
+    "apt-cache show --option=APT::Update::Pre-Invoke=/tmp/x bash",
+    "apt-cache show --option APT::Update::Pre-Invoke=/tmp/x bash",
+    "apt-cache -c/tmp/apt.conf show bash",
+    "apt-cache -c=/tmp/apt.conf show bash",
+    "apt-cache -c /tmp/apt.conf show bash",
+    "apt-cache --config-file=/tmp/apt.conf show bash",
+    "apt-cache --config-file /tmp/apt.conf show bash",
+    "apt-cache show -c/tmp/apt.conf bash",
+    "apt-cache show -c=/tmp/apt.conf bash",
+    "apt-cache show -c /tmp/apt.conf bash",
+    "apt-cache show --config-file=/tmp/apt.conf bash",
+    "apt-cache show --config-file /tmp/apt.conf bash",
+    "apt-cache show --with-source ./x.deb bash",
+    "apt-cache show -p /tmp/cache bash",
+    "apt-cache show --pkg-cache=/tmp/cache bash",
+    "apt-cache show -s /tmp/src bash",
+    "apt-cache show --src-cache=/tmp/src bash",
+    "apt-cache show -S 20240101T000000Z bash",
+    "apt-cache show --snapshot=20240101T000000Z bash",
+    "apt-cache show ./x.deb",
+    "apt-cache show ./x.changes",
+    "apt-cache show ?installed",
+    "apt-cache show /tmp/x.deb",
+    "apt-cache show ~/.ssh/id_ed25519",
+    "apt-cache showsrc ./x.changes",
+    "apt-cache depends ./x.deb",
+    "apt-cache madison /tmp/x.deb",
+    "apt-cache search ~/.ssh/id_ed25519",
+    "apt-cache policy ./x.deb",
+    "apt-cache --cli-version 3.0 show bash",
+    "APT_CONFIG=/tmp/apt.conf apt-cache show bash",
+]
+
+[command.wrapper]
+standalone = [
+    "--all-versions", "--audit", "--color", "--color=false", "--color=true",
+    "--generate", "--installed", "--names-only", "--no-all-versions",
+    "--no-color", "--no-generate", "--quiet", "--quiet=0", "--quiet=1",
+    "--quiet=2", "--recurse", "--silent", "--silent=0", "--silent=1",
+    "--silent=2",
+    "-a", "-g", "-n", "-q", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2",
+]
+valued = ["--default-release", "--target-release", "-t"]
+
+[[command.sub]]
+name = "showpkg"
+level = "SafeRead"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "showsrc"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--only-source", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "stats"
+level = "SafeRead"
+max_positional = 0
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "dump"
+level = "SafeRead"
+max_positional = 0
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "dumpavail"
+level = "SafeRead"
+max_positional = 0
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "unmet"
+level = "SafeRead"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--important", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-i", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "search"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--full",
+    "--generate", "--help", "--names-only", "--no-color", "--no-generate",
+    "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-f", "-g", "-h", "-n", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "depends"
+aliases = ["rdepends"]
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--breaks", "--color", "--color=false", "--color=true",
+    "--conflicts", "--depends", "--enhances", "--generate", "--help",
+    "--implicit", "--important", "--installed", "--no-breaks", "--no-color",
+    "--no-conflicts", "--no-depends", "--no-enhances", "--no-generate",
+    "--no-installed", "--no-pre-depends", "--no-recommends", "--no-replaces",
+    "--no-suggests", "--pre-depends", "--recommends", "--recurse", "--replaces",
+    "--suggests", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-i", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "dotty"
+level = "SafeRead"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "xvcg"
+level = "SafeRead"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "show"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--all-versions", "--audit", "--color", "--color=false", "--color=true",
+    "--generate", "--help", "--no-all-versions", "--no-color", "--no-generate",
+    "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-a", "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "pkgnames"
+level = "SafeRead"
+standalone = [
+    "--all-names", "--audit", "--color", "--color=false", "--color=true",
+    "--generate", "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "showauto"
+level = "SafeRead"
+max_positional = 0
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "policy"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command.sub]]
+name = "madison"
+level = "SafeRead"
+positional_shape = "debian-package"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--generate",
+    "--help", "--no-color", "--no-generate", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-g", "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--default-release", "--target-release", "-t"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command]]
+name = "apt-get"
+description = "apt-get changes the installed system for almost every command. update fetches index files over the network, install and download retrieve package archives, remove and purge delete packages, and clean deletes cached archives. indextargets only prints, as deb822, the index targets an update would fetch, using lists and configuration already on disk, and does not itself download those files. Its format value is a display template. APT_CONFIG names a configuration file that can run programs, and APT_PAGER may receive output on a terminal. APT point releases are frequent; indextargets has been part of the tool since the 1.1 series and remains in 3.3.9."
+url = "https://manpages.debian.org/unstable/apt/apt-get.8.en.html"
+researched_version = "APT 3.3.9"
+bare_flags = ["--help", "--version", "-h", "-v"]
+examples_safe = [
+    "apt-get indextargets",
+    "apt-get indextargets --release-info",
+    "apt-get indextargets --no-release-info",
+    "apt-get indextargets --format=Codename",
+    "apt-get --format=Codename indextargets",
+    "apt-get indextargets 'Identifier: Packages'",
+    "apt-get -q indextargets",
+    "apt-get indextargets -q=2",
+    "apt-get -q=2 indextargets",
+    "apt-get indextargets -q2",
+    "apt-get --quiet=2 indextargets",
+    "apt-get indextargets --color=false",
+    "apt-get --version",
+]
+examples_denied = [
+    "apt-get update",
+    "apt-get install curl",
+    "apt-get download bash",
+    "apt-get source bash",
+    "apt-get clean",
+    "apt-get check",
+    "apt-get changelog bash",
+    "apt-get -oAPT::Update::Pre-Invoke=/tmp/x indextargets",
+    "apt-get -o=APT::Update::Pre-Invoke=/tmp/x indextargets",
+    "apt-get -o APT::Update::Pre-Invoke=/tmp/x indextargets",
+    "apt-get --option=APT::Update::Pre-Invoke=/tmp/x indextargets",
+    "apt-get --option APT::Update::Pre-Invoke=/tmp/x indextargets",
+    "apt-get indextargets -oAPT::Update::Pre-Invoke=/tmp/x",
+    "apt-get indextargets -o=APT::Update::Pre-Invoke=/tmp/x",
+    "apt-get indextargets -o APT::Update::Pre-Invoke=/tmp/x",
+    "apt-get indextargets --option=APT::Update::Pre-Invoke=/tmp/x",
+    "apt-get indextargets --option APT::Update::Pre-Invoke=/tmp/x",
+    "apt-get -c/tmp/apt.conf indextargets",
+    "apt-get -c=/tmp/apt.conf indextargets",
+    "apt-get -c /tmp/apt.conf indextargets",
+    "apt-get --config-file=/tmp/apt.conf indextargets",
+    "apt-get --config-file /tmp/apt.conf indextargets",
+    "apt-get indextargets -c/tmp/apt.conf",
+    "apt-get indextargets -c=/tmp/apt.conf",
+    "apt-get indextargets -c /tmp/apt.conf",
+    "apt-get indextargets --config-file=/tmp/apt.conf",
+    "apt-get indextargets --config-file /tmp/apt.conf",
+    "apt-get indextargets --print-uris",
+    "apt-get indextargets -s",
+    "apt-get indextargets --simulate",
+    "apt-get indextargets -y",
+    "apt-get indextargets -d",
+    "apt-get indextargets --download-only",
+    "apt-get indextargets -S 20240101T000000Z",
+    "apt-get indextargets --with-source ./x.deb",
+    "apt-get indextargets -t stable",
+    "apt-get --cli-version 0.1 indextargets",
+    "apt-get --format -c/tmp/apt.conf indextargets",
+    "APT_CONFIG=/tmp/apt.conf apt-get indextargets",
+]
+
+[command.wrapper]
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--no-color",
+    "--no-release-info", "--quiet", "--quiet=0", "--quiet=1", "--quiet=2",
+    "--release-info", "--silent", "--silent=0", "--silent=1", "--silent=2",
+    "-q", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2",
+]
+valued = ["--format"]
+
+[[command.sub]]
+name = "indextargets"
+level = "SafeRead"
+standalone = [
+    "--audit", "--color", "--color=false", "--color=true", "--help",
+    "--no-color", "--no-release-info", "--release-info", "--version",
+    "--quiet=0", "--quiet=1", "--quiet=2", "--silent=0", "--silent=1", "--silent=2",
+    "-h", "-q=0", "-q=1", "-q=2", "-q0", "-q1", "-q2", "-v",
+]
+valued = ["--format"]
+optional_valued = ["--quiet", "--silent", "-q"]
+
+[[command]]
+name = "dpkg"
+description = "dpkg installs, unpacks, configures, removes, and purges Debian packages, and those actions run maintainer scripts. The query and check actions print package lists, status, installed path names, selections, architecture, and a database audit, and compare or validate version and name strings with no package I/O. They read the local database and do not contact the network. Verifying installed files reads their contents and is a different action. DPKG_ADMINDIR and DPKG_ROOT retarget the database and the install tree. On a terminal, DPKG_PAGER or PAGER may receive the output. The query options are stable across releases. Researched against dpkg 1.23.12 (2026-11-13)."
+url = "https://manpages.debian.org/unstable/dpkg/dpkg.1.en.html"
+researched_version = "dpkg 1.23.12"
+bare_flags = ["--help", "--version", "-?"]
+examples_safe = [
+    "dpkg -l",
+    "dpkg --list",
+    "dpkg -l bash",
+    "dpkg -s bash",
+    "dpkg --status bash",
+    "dpkg -L bash",
+    "dpkg --listfiles bash",
+    "dpkg -S /bin/ls",
+    "dpkg --search /bin/ls",
+    "dpkg -p bash",
+    "dpkg --print-avail bash",
+    "dpkg --print-architecture",
+    "dpkg --print-foreign-architectures",
+    "dpkg --get-selections",
+    "dpkg --get-selections bash",
+    "dpkg --audit",
+    "dpkg -C",
+    "dpkg --compare-versions 1.0 lt 2.0",
+    "dpkg --validate-pkgname bash",
+    "dpkg --validate-version 1.0",
+    "dpkg --validate-archname amd64",
+    "dpkg --validate-trigname interest",
+    "dpkg --assert-multi-arch",
+    "dpkg --assert-help",
+    "dpkg --version",
+    "dpkg --version --robot",
+    "dpkg --robot --version",
+    "dpkg --help",
+    "dpkg -?",
+    "dpkg --no-pager -l",
+    "dpkg -l --no-pager",
+    "dpkg --yet-to-unpack",
+    "dpkg --predep-package",
+    "dpkg --force-help",
+    "dpkg --debug=help",
+    "dpkg -Dh",
+]
+examples_denied = [
+    "dpkg --set-selections",
+    "dpkg --clear-selections",
+    "dpkg -i foo.deb",
+    "dpkg --install foo.deb",
+    "dpkg -c foo.deb",
+    "dpkg --contents foo.deb",
+    "dpkg -I foo.deb",
+    "dpkg --info foo.deb",
+    "dpkg -f foo.deb Package",
+    "dpkg --field foo.deb",
+    "dpkg --verify",
+    "dpkg -V",
+    "dpkg --update-avail /tmp/Packages",
+    "dpkg --merge-avail /tmp/Packages",
+    "dpkg -A foo.deb",
+    "dpkg -r bash",
+    "dpkg --purge bash",
+    "dpkg --configure bash",
+    "dpkg --admindir=/tmp/db -l",
+    "dpkg --admindir /tmp/db -l",
+    "dpkg -l --admindir=/tmp/db",
+    "dpkg -l --admindir /tmp/db",
+    "dpkg --root=/tmp/r -l",
+    "dpkg --root /tmp/r -l",
+    "dpkg -l --root=/tmp/r",
+    "dpkg -l --root /tmp/r",
+    "dpkg --instdir=/tmp/i -l",
+    "dpkg --instdir /tmp/i -l",
+    "dpkg -l --instdir=/tmp/i",
+    "dpkg -l --instdir /tmp/i",
+    "dpkg -oAPT::Update::Pre-Invoke=/tmp/x -l",
+    "dpkg -o=APT::Update::Pre-Invoke=/tmp/x -l",
+    "dpkg -l -oAPT::Update::Pre-Invoke=/tmp/x",
+    "dpkg -l -o=APT::Update::Pre-Invoke=/tmp/x",
+    "dpkg -l --option=APT::Update::Pre-Invoke=/tmp/x",
+    "dpkg -c/tmp/apt.conf -l",
+    "dpkg -c=/tmp/apt.conf -l",
+    "dpkg -l -c/tmp/apt.conf",
+    "dpkg -l -c=/tmp/apt.conf",
+    "dpkg -l --config-file=/tmp/apt.conf",
+    "dpkg --pre-invoke=echo -l",
+    "dpkg -l --post-invoke=echo",
+    "dpkg --status-logger=echo -l",
+    "dpkg --log=/tmp/dpkg.log -l",
+    "dpkg --robot",
+    "dpkg -W bash",
+    "dpkg --showformat='${Package}' -l",
+    "DPKG_ADMINDIR=/tmp/db dpkg -l",
+    "DPKG_ROOT=/tmp/r dpkg -l",
+    "DPKG_PAGER='sh -c evil' dpkg -l",
+]
+
+[command.wrapper]
+standalone = ["--no-pager", "--robot"]
+
+[[command.sub]]
+name = "--list"
+aliases = ["-l"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--status"
+aliases = ["-s"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--listfiles"
+aliases = ["-L"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--search"
+aliases = ["-S"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--print-avail"
+aliases = ["-p"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--audit"
+aliases = ["-C"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--get-selections"
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--print-architecture"
+level = "SafeRead"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--print-foreign-architectures"
+level = "SafeRead"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--yet-to-unpack"
+level = "SafeRead"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--predep-package"
+level = "SafeRead"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--compare-versions"
+bare = false
+min_positional = 3
+max_positional = 3
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--validate-pkgname"
+bare = false
+min_positional = 1
+max_positional = 1
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--validate-trigname"
+bare = false
+min_positional = 1
+max_positional = 1
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--validate-archname"
+bare = false
+min_positional = 1
+max_positional = 1
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--validate-version"
+bare = false
+min_positional = 1
+max_positional = 1
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-support-predepends"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-working-epoch"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-long-filenames"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-multi-conrep"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-multi-arch"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-versioned-provides"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-protected-field"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--assert-help"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--force-help"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--debug=help"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "-Dh"
+max_positional = 0
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command]]
+name = "dpkg-query"
+description = "dpkg-query prints rows from the local dpkg database: matching packages, status, the path names a package installed, the package that owns a path pattern, available records, and the names of control files. It does not install or remove packages and does not contact the network. Printing a control file shows that file's text, which can include a maintainer script, and the control-path action names a file inside the database directory. DPKG_ADMINDIR and DPKG_ROOT retarget which database is read. On a terminal, DPKG_PAGER or PAGER may receive the output. The query set is stable across releases. Researched against dpkg 1.23.12 (2026-11-13)."
+url = "https://manpages.debian.org/unstable/dpkg/dpkg-query.1.en.html"
+researched_version = "dpkg 1.23.12"
+bare_flags = ["--help", "--version", "-?"]
+examples_safe = [
+    "dpkg-query --list",
+    "dpkg-query -l",
+    "dpkg-query -l bash",
+    "dpkg-query -W",
+    "dpkg-query --show bash",
+    "dpkg-query -W -f '${Package}' bash",
+    "dpkg-query --showformat='${Package}' -W bash",
+    "dpkg-query -f '${Package}' -W bash",
+    "dpkg-query -Wf '${Status}\\n' bash",
+    "dpkg-query -Wf'${Package}\\t${Version}\\n' bash",
+    "dpkg-query -Wf='${Package}' bash",
+    "dpkg-query --load-avail -W",
+    "dpkg-query -W --load-avail",
+    "dpkg-query -s bash",
+    "dpkg-query --status bash",
+    "dpkg-query -L bash",
+    "dpkg-query -S /bin/ls",
+    "dpkg-query -p bash",
+    "dpkg-query --print-avail bash",
+    "dpkg-query --control-list bash",
+    "dpkg-query --no-pager -l",
+    "dpkg-query -l --no-pager",
+    "dpkg-query --version",
+    "dpkg-query --help",
+    "dpkg-query -?",
+]
+examples_denied = [
+    "dpkg-query --control-show bash postinst",
+    "dpkg-query -c bash",
+    "dpkg-query --control-path bash",
+    "dpkg-query --admindir=/tmp/db -l",
+    "dpkg-query --admindir /tmp/db --list",
+    "dpkg-query -l --admindir=/tmp/db",
+    "dpkg-query -l --admindir /tmp/db",
+    "dpkg-query --root=/tmp/r -l",
+    "dpkg-query --root /tmp/r -W",
+    "dpkg-query -l --root=/tmp/r",
+    "dpkg-query -l --root /tmp/r",
+    "dpkg-query --instdir=/tmp/i -l",
+    "dpkg-query --instdir /tmp/i -l",
+    "dpkg-query -l -oAPT::Update::Pre-Invoke=/tmp/x",
+    "dpkg-query -l -o=APT::Update::Pre-Invoke=/tmp/x",
+    "dpkg-query -o=APT::Update::Pre-Invoke=/tmp/x -l",
+    "dpkg-query -oAPT::Update::Pre-Invoke=/tmp/x -l",
+    "dpkg-query -l --option=APT::Update::Pre-Invoke=/tmp/x",
+    "dpkg-query -l -c/tmp/apt.conf",
+    "dpkg-query -l -c=/tmp/apt.conf",
+    "dpkg-query -c/tmp/apt.conf -l",
+    "dpkg-query -c=/tmp/apt.conf -l",
+    "dpkg-query -l --config-file=/tmp/apt.conf",
+    "dpkg-query --status -f '${Package}' bash",
+    "dpkg-query -Wf --admindir=/tmp/db bash",
+    "DPKG_ADMINDIR=/tmp/db dpkg-query -l",
+    "DPKG_ROOT=/tmp/r dpkg-query -l",
+    "DPKG_PAGER='sh -c evil' dpkg-query -l",
+]
+
+[command.wrapper]
+standalone = ["--load-avail", "--no-pager"]
+valued = ["--showformat", "-f"]
+
+[[command.sub]]
+name = "--list"
+aliases = ["-l"]
+level = "SafeRead"
+standalone = ["--help", "--load-avail", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--show"
+aliases = ["-W", "-Wf"]
+level = "SafeRead"
+standalone = ["--help", "--load-avail", "--no-pager", "--version", "-?"]
+valued = ["--showformat", "-f"]
+
+[[command.sub]]
+name = "--status"
+aliases = ["-s"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--listfiles"
+aliases = ["-L"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--search"
+aliases = ["-S"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--print-avail"
+aliases = ["-p"]
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]
+
+[[command.sub]]
+name = "--control-list"
+level = "SafeRead"
+standalone = ["--help", "--no-pager", "--version", "-?"]

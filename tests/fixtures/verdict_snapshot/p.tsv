@@ -9466,6 +9466,7 @@ printf '%s' $(id)	denied
 printf '%s\\n' hello	inert
 printf 'abc%5n' count	denied
 printf -- '%1$n' count	denied
+printf -- '- %s\\n' item	inert
 printf --help	inert
 printf --help --version	inert
 printf --help x	inert

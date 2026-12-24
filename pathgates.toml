@@ -871,7 +871,7 @@ flags = { "--path" = "write", "-p" = "write", "--cd" = "write" }
 # count, a mode name, an enum or a display prefix, so each is `ignore`: an unlisted one would be
 # gated as a path and repeat that false deny.
 [roles."git diff"]
-positional = "read"
+handler = "git_diff"
 flags = { "-O" = "read", "--relative" = "read", "-S" = "ignore", "-G" = "ignore", "-U" = "ignore", "--unified" = "ignore", "--abbrev" = "ignore", "--color" = "ignore", "--color-moved" = "ignore", "--diff-algorithm" = "ignore", "--diff-filter" = "ignore", "--diff-merges" = "ignore", "--dirstat" = "ignore", "--src-prefix" = "ignore", "--dst-prefix" = "ignore", "--inter-hunk-context" = "ignore", "--line-prefix" = "ignore", "--output-indicator-new" = "ignore", "--output-indicator-old" = "ignore", "--stat-count" = "ignore", "--stat-graph-width" = "ignore", "--stat-name-width" = "ignore", "--stat-width" = "ignore", "--submodule" = "ignore", "--word-diff" = "ignore", "--word-diff-regex" = "ignore" }
 
 # `git grep -f FILE` reads its patterns from FILE, and a match against the tree then discloses what
@@ -901,6 +901,17 @@ flags = { "-F" = "read", "--file" = "read" }
 
 [roles."git config"]
 flags = { "-f" = "read", "--file" = "read" }
+
+[roles."git fsck"]
+positional = "read"
+
+[roles."git init"]
+positional = "write"
+flags = { "-b" = "ignore", "--initial-branch" = "ignore", "--object-format" = "ignore", "--ref-format" = "ignore", "--shared" = "ignore" }
+
+[roles."swift-format format"]
+positional = "write"
+flags = { "--assume-filename" = "read", "--configuration" = "read", "--enable-experimental-feature" = "ignore", "--lines" = "ignore", "--offsets" = "ignore" }
 
 # `jj git init DIR` and `jj workspace add DIR` create a repository or a workspace at DIR, and
 # `jj git init --git-repo DIR` attaches to the git repository there and writes refs into it, so
@@ -1449,16 +1460,31 @@ flags = { "--solution-folder" = "ignore", "-s" = "ignore" }
 positional = "ignore"
 flags = { "--project" = "exec", "--output" = "write", "-o" = "write" }
 
-# `deno test` runs each named file. `deno check` reads each named file. Config and import maps
-# select more code. The other deno subcommands keep their operands (a fmt path is not a program).
+# `deno test` executes project and test modules and reads config/import maps. `deno check`
+# shares the same module-loading, deno.json, network-fetch, and deno.lock surface plus secret
+# diagnostics, so it composes `deno test`'s exec limits with `syntax_read`. `lint`, `fmt`,
+# `doc` and `info` also gate operands via `syntax_read` while keeping `[command.path_gate]`.
 [roles."deno test"]
 positional = "exec"
 flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
 
-# `deno check` parses each named file and prints the offending source line of a type or syntax
-# error, so its operands are reads of a file a syntax checker reads, like `ruby -c` and
-# `node --check`: a secret name refuses.
 [roles."deno check"]
+handler = "deno_check"
+flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
+
+[roles."deno lint"]
+handler = "syntax_read"
+flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
+
+[roles."deno fmt"]
+handler = "syntax_read"
+flags = { "--config" = "exec", "-c" = "exec", "--ext" = "ignore", "--ignore" = "ignore", "--indent-width" = "ignore", "--line-width" = "ignore", "--log-level" = "ignore", "--prose-wrap" = "ignore" }
+
+[roles."deno doc"]
+handler = "syntax_read"
+flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
+
+[roles."deno info"]
 handler = "syntax_read"
 flags = { "--config" = "exec", "-c" = "exec", "--import-map" = "exec" }
 

@@ -1,7 +1,26 @@
 use super::check::ShellEffects;
 use super::{ListOp, Stmt};
 
-pub(super) type Cwd = Option<String>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Cwd {
+    pub(super) path: Option<String>,
+    pub(super) extended_glob: bool,
+}
+
+impl Cwd {
+    pub(super) fn enter(&self) -> crate::pathctx::Guard {
+        crate::pathctx::enter_cwd_with_glob(self.path.clone(), self.extended_glob)
+    }
+
+    pub(super) fn run<T>(&self, f: impl FnOnce() -> T) -> T {
+        let _cwd = self.enter();
+        f()
+    }
+
+    fn unresolved(extended_glob: bool) -> Self {
+        Self { path: Some(crate::pathctx::UNRESOLVED_CWD.to_string()), extended_glob }
+    }
+}
 
 const MAX_CANDIDATE_CWDS: usize = 4;
 const EXTRA_START_WORK: u32 = 8;
@@ -9,12 +28,14 @@ const EXTRA_START_WORK: u32 = 8;
 fn union(parts: &[&[Cwd]]) -> Vec<Cwd> {
     let mut out: Vec<Cwd> = Vec::new();
     for cwd in parts.iter().flat_map(|p| p.iter()) {
-        if !out.contains(cwd) {
+        if let Some(existing) = out.iter_mut().find(|existing| existing.path == cwd.path) {
+            existing.extended_glob |= cwd.extended_glob;
+        } else {
             out.push(cwd.clone());
         }
     }
     if out.len() > MAX_CANDIDATE_CWDS {
-        out = vec![Some(crate::pathctx::UNRESOLVED_CWD.to_string())];
+        out = vec![Cwd::unresolved(out.iter().any(|cwd| cwd.extended_glob))];
     }
     out
 }
@@ -25,14 +46,15 @@ pub(super) struct CwdFlow {
 }
 
 impl CwdFlow {
-    pub(super) fn begin(cwd: Cwd) -> CwdFlow {
+    pub(super) fn begin(path: Option<String>) -> CwdFlow {
+        let cwd = Cwd { path, extended_glob: false };
         CwdFlow { ok: vec![cwd.clone()], fail: vec![cwd] }
     }
 
     pub(super) fn start(&self, previous: Option<ListOp>, ran_in: &[Cwd]) -> Vec<Cwd> {
         let starts = self.starts(previous, ran_in);
         if starts.len() > 1 && !super::check::charge_classify_work(EXTRA_START_WORK) {
-            return vec![Some(crate::pathctx::UNRESOLVED_CWD.to_string())];
+            return vec![Cwd::unresolved(starts.iter().any(|cwd| cwd.extended_glob))];
         }
         starts
     }
@@ -64,10 +86,14 @@ fn unnegated_flow(stmt: &Stmt, effects: &ShellEffects, starts: &[Cwd]) -> CwdFlo
     let landed: Vec<Option<Cwd>> = starts
         .iter()
         .map(|cwd| {
-            let _cwd = crate::pathctx::enter_cwd(cwd.clone());
+            let _cwd = cwd.enter();
             super::cd::cd_target(&stmt.pipeline).map(|(target, physical)| {
-                crate::pathctx::join_cwd_mode(cwd.as_deref(), &target, physical)
-                    .or_else(|| Some(crate::pathctx::UNRESOLVED_CWD.to_string()))
+                let resolved = crate::pathctx::join_cwd_mode(cwd.path.as_deref(), &target, physical);
+                let unresolved = resolved.is_none() || resolved.as_deref() == Some(crate::pathctx::UNRESOLVED_CWD);
+                Cwd {
+                    path: resolved.or_else(|| Some(crate::pathctx::UNRESOLVED_CWD.to_string())),
+                    extended_glob: cwd.extended_glob && unresolved,
+                }
             })
         })
         .collect();
@@ -75,8 +101,8 @@ fn unnegated_flow(stmt: &Stmt, effects: &ShellEffects, starts: &[Cwd]) -> CwdFlo
         let landed: Vec<Cwd> = landed.into_iter().flatten().collect();
         return CwdFlow { ok: union(&[&landed]), fail: starts.to_vec() };
     }
-    if effects.cwd {
-        let unresolved = [Some(crate::pathctx::UNRESOLVED_CWD.to_string())];
+    if effects.cwd != super::cd::CwdEffect::Stay {
+        let unresolved = [Cwd::unresolved(effects.cwd == super::cd::CwdEffect::ExtendedGlob)];
         let anywhere = union(&[&unresolved, starts]);
         return CwdFlow { ok: anywhere.clone(), fail: anywhere };
     }
@@ -89,14 +115,14 @@ mod tests {
     use proptest::prelude::*;
 
     fn cwd() -> impl Strategy<Value = Cwd> {
-        prop_oneof![Just(None), "[a-c]{1,2}".prop_map(|name| Some(format!("/{name}")))]
+        prop_oneof![Just(None), "[a-c]{1,2}".prop_map(|name| Some(format!("/{name}")))].prop_map(|path| Cwd { path, extended_glob: false })
     }
 
     proptest! {
         #[test]
         fn a_union_keeps_every_folder_or_collapses_to_unknown(a in prop::collection::vec(cwd(), 0..4), b in prop::collection::vec(cwd(), 0..4)) {
             let merged = union(&[&a, &b]);
-            let unknown = vec![Some(crate::pathctx::UNRESOLVED_CWD.to_string())];
+            let unknown = vec![Cwd::unresolved(false)];
             if merged != unknown {
                 prop_assert!(merged.len() <= MAX_CANDIDATE_CWDS);
                 for cwd in a.iter().chain(b.iter()) {
@@ -107,12 +133,12 @@ mod tests {
 
         #[test]
         fn exactly_the_cap_of_distinct_folders_is_kept_and_one_more_collapses(names in prop::collection::hash_set("[a-z]{1,3}", 0..8)) {
-            let folders: Vec<Cwd> = names.iter().map(|name| Some(format!("/{name}"))).collect();
+            let folders: Vec<Cwd> = names.iter().map(|name| Cwd { path: Some(format!("/{name}")), extended_glob: false }).collect();
             let merged = union(&[&folders]);
             if folders.len() <= MAX_CANDIDATE_CWDS {
                 prop_assert_eq!(merged.len(), folders.len());
             } else {
-                prop_assert_eq!(merged, vec![Some(crate::pathctx::UNRESOLVED_CWD.to_string())]);
+                prop_assert_eq!(merged, vec![Cwd::unresolved(false)]);
             }
         }
 

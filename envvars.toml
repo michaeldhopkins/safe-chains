@@ -782,7 +782,7 @@ because = "a directory of additional php.ini files, same effect as PHPRC (measur
 # of `exec-path` with the same refusal added, since the executor rule alone admits the scratchpad.
 [env.HOME]
 shape = "config-dir"
-because = "git reads $HOME/.gitconfig and jj $HOME/.config/jj, and both can name programs to run; so does nearly every other tool's per-user config"
+because = "git reads $HOME/.gitconfig and jj $HOME/.config/jj, and both can name programs to run; so does nearly every other tool's per-user config. dpkg reads $HOME/.dpkg.cfg on every action and accepts admindir, root, and instdir there, then exports DPKG_ADMINDIR and DPKG_ROOT to dpkg-query; dpkg-query itself does not load that file"
 [env.XDG_CONFIG_HOME]
 shape = "config-dir"
 because = "git reads $XDG_CONFIG_HOME/git/config and jj $XDG_CONFIG_HOME/jj/config.toml"
@@ -961,7 +961,22 @@ because = "xcodebuild applies this xcconfig to every target it builds, and an xc
 measured = false
 [env.npm_config_registry]
 shape = "opaque"
-because = "the registry npm, npx and pnpm fetch packages from, whose install scripts and bins then run"
+because = "the registry npm, npx, pnpm and deno fetch packages from, whose install scripts and bins then run"
+measured = false
+# DENO_AUTH_TOKENS carries bearer auth tokens for remote hosts without selecting where code or
+# TLS trust roots come from (left unlisted like NPM_TOKEN/GITHUB_TOKEN).
+[env.DENO_DIR]
+shape = "exec-path"
+single_value = true
+because = "cache folder where Deno stores and loads downloaded remote modules, compiled JS/TS artifacts and cached npm packages"
+measured = false
+[env.DENO_TLS_CA_STORE]
+shape = "opaque"
+because = "comma-separated CA trust stores Deno uses for TLS (mozilla, system), altering which certificates pass for remote fetches"
+measured = false
+[env.JSR_URL]
+shape = "opaque"
+because = "registry URL Deno fetches jsr: modules from, exact peer of npm_config_registry"
 measured = false
 [env.npm_config_strict_ssl]
 shape = "allowed-values"
@@ -2414,4 +2429,36 @@ because = "selects the project directory whose pyproject.toml, uv.toml and .venv
 [env.UV_CONFIG_FILE]
 shape = "uv-config-file"
 because = "uv reads its index and build settings from this file"
+measured = false
+
+# Debian package queries. The flag spellings (-c/--config-file, --admindir, --root/--instdir)
+# are omitted from the query entries, so any value denies. These are the same capabilities under
+# the environment spelling: a config file can name a program to run, and the directory variables
+# retarget the database or the install tree. Opaque, so a worktree path does not become the
+# exception the flag spelling refuses.
+[env.APT_CONFIG]
+shape = "opaque"
+twin_flag = "apt -c {v} list"
+twin_base = "apt list"
+because = "apt reads this configuration file before its defaults; the file can set options that run programs (the -c/--config-file twin)"
+measured = false
+[env.DPKG_ADMINDIR]
+shape = "opaque"
+twin_flag = "dpkg --admindir {v} -l"
+twin_base = "dpkg -l"
+because = "dpkg and dpkg-query read the package database from this directory when --admindir and --root are absent (the --admindir twin)"
+measured = false
+[env.DPKG_ROOT]
+shape = "opaque"
+twin_flag = "dpkg --root {v} -l"
+twin_base = "dpkg -l"
+because = "dpkg uses this as the filesystem root when --instdir and --root are absent, and dpkg-query uses it as --root (the --root twin)"
+measured = false
+[env.APT_PAGER]
+shape = "command"
+because = "apt executes this pager when stdout is a terminal, directly when the value is a single path-like word and via the shell otherwise; PAGER is the fallback"
+measured = false
+[env.DPKG_PAGER]
+shape = "command"
+because = "dpkg and dpkg-query execute this pager via the shell when stdout is a terminal; PAGER is the fallback"
 measured = false

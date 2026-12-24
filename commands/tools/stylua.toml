@@ -1,18 +1,28 @@
 [[command]]
 name = "@johnnymorganz/stylua-bin"
-description = "Opinionated Lua code formatter written in Rust. --check reports whether files are already formatted without modifying them; --verify re-parses after formatting to detect AST changes. Without --check or --verify (not exposed here), it rewrites files in place. Actively maintained with several releases per year; currently at v2.4.x."
+description = "Opinionated Lua code formatter written in Rust. --check reports whether files are already formatted without modifying them; --verify re-parses after formatting to detect AST changes. Without --check or --verify (not exposed here), it rewrites files in place. `--search-parent-directories` is a boolean switch: search parent directories for a stylua.toml. Actively maintained; v2.7.0 shipped 2026-12-13. Source: https://github.com/JohnnyMorganz/StyLua/blob/v2.7.0/README.md."
 url = "https://github.com/JohnnyMorganz/StyLua"
+researched_version = "2.7.0"
 level = "Inert"
 bare = false
 require_any = ["--check", "--verify"]
 standalone = [
     "--allow-hidden", "--check", "--color",
     "--help", "--no-editorconfig", "--respect-ignores",
+    "--search-parent-directories",
     "--verbose", "--verify", "--version",
     "-V", "-h",
 ]
 valued = [
     "--config-path", "--glob", "--num-threads",
-    "--output-format", "--search-parent-directories",
+    "--output-format",
     "-f", "-g",
+]
+examples_safe = [
+    "@johnnymorganz/stylua-bin --search-parent-directories --check src",
+    "npx @johnnymorganz/stylua-bin --search-parent-directories --check src",
+]
+examples_denied = [
+    "@johnnymorganz/stylua-bin --search-parent-directories --foo --check src",
+    "npx @johnnymorganz/stylua-bin --search-parent-directories --foo --check src",
 ]

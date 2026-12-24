@@ -159,6 +159,8 @@ impl Shape {
 /// probed (an unknown name is refused as unknown).
 pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: impl Fn(&[Token]) -> Verdict) -> Verdict {
     let _config = crate::pathctx::bind_ripgrep_config(ripgrep_config(cmd));
+    let extended_words = collect_extended_globs(cmd, words);
+    let _extended = glob::enter_extended_globs(extended_words);
     let (tokens, expanded, harvest) = shell_tokens(cmd, words);
     let _expanded = glob::replace_expanded(expanded);
     let mut verdict = classify(&tokens);
@@ -217,6 +219,28 @@ fn ripgrep_config(cmd: &SimpleCmd) -> Option<bool> {
         }
     }
     follows
+}
+
+fn collect_extended_globs(cmd: &SimpleCmd, words: &[Vec<Token>]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, (word, toks)) in cmd.words.iter().zip(words).enumerate() {
+        if i == 0 || declares(cmd, word) || !glob::word_has_extended_glob(word) {
+            continue;
+        }
+        let empty_prefix = glob::starts_with_empty_quote(word);
+        for w in glob::extended_glob_words(word) {
+            if !out.contains(&w) {
+                out.push(w);
+            }
+        }
+        for tok in toks {
+            let s = tok.as_str();
+            if glob::text_has_extended_glob(s, empty_prefix) && !out.iter().any(|existing| existing == s) {
+                out.push(s.to_string());
+            }
+        }
+    }
+    out
 }
 
 /// Tokens the shell actually passes, and the matches an unquoted glob was replaced by. A result

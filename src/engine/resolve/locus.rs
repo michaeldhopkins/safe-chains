@@ -77,7 +77,7 @@ pub(crate) fn traversal_item(base: &str) -> String {
 /// A glob standing for files above the workspace: it names many paths and spells out none of
 /// them, so there is nothing for the shield to be asked about.
 pub(crate) fn glob_above_workspace(path: &str) -> bool {
-    path.contains(['*', '?', '[']) && read_locus(path) >= LocalLocus::User
+    (path.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(path)) && read_locus(path) >= LocalLocus::User
 }
 
 /// Stands for a path we cannot name. Unpinnable by construction, so every shield check over it

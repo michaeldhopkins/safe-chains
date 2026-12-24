@@ -34,7 +34,11 @@ owed = [
   "a_named_directory_is_used_only_when_absolute_and_otherwise_unknown",
   "explicit_root_rejects_any_non_directory_or_out_of_root_cwd_to_unknown",
 ]
-"src/cst/cd.rs" = ["cdpath_redirects_only_an_unanchored_name"]
+"src/targets/install.rs" = ["append_hook_entry_preserves_existing_hooks_and_rejects_wrong_types"]
+"src/cst/cd.rs" = [
+  "cdpath_redirects_only_an_unanchored_name",
+  "set_minus_t_turns_on_cdable_vars_for_unanchored_cd",
+]
 "src/cst/secret_vars.rs" = [
   "src/cst/secret_vars_tests.rs::no_revealing_form_of_a_secret_name_is_approved",
   "src/cst/secret_vars_tests.rs::a_quiet_form_stays_approved_for_any_secret_name",
@@ -149,6 +153,15 @@ owed = [
 "src/cst/opaque/declared.rs" = ["src/cst/opaque_tests.rs::a_rebound_variable_is_not_read_stale"]
 "src/cst/opaque/items.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
 "src/cst/opaque/walk.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
+"src/cst/opaque/glob/extended.rs" = [
+  "quoted_or_escaped_extended_glob_chars_are_never_flagged",
+  "unquoted_extended_glob_chars_are_flagged_except_leading_hash_and_boundary_tilde",
+]
+"src/cst/opaque/glob.rs" = [
+  "literals_match_themselves",
+  "repeating_stars_never_changes_the_match",
+  "src/cst/glob_tests.rs::a_glob_is_approved_only_when_no_match_can_lead_with_a_dash",
+]
 "src/handlers/pattern_flags.rs" = [
   "a_cluster_carrying_e_or_f_supplies_a_pattern",
   "every_prefix_of_a_pattern_long_flag_supplies_a_pattern",
@@ -190,7 +203,8 @@ owed = [
 "src/registry/build_lower.rs" = ["output_lowers_only_a_known_source"]
 "src/registry/glob_flags.rs" = ["an_undeclared_family_refuses_nothing", "only_an_undeclared_flag_refuses", "a_value_is_judged_alike_in_every_spelling", "ascii_letter_flag_admits_any_letter_word_in_every_spelling", "ascii_letter_flag_refuses_any_non_letter_in_every_spelling"]
 "src/registry/route/credential_args.rs" = ["a_credential_name_is_found_in_any_position", "a_pattern_that_could_spell_a_credential_name_is_one"]
-"src/registry/route/pre_flags.rs" = ["the_listed_flags_in_front_are_skipped_with_their_values"]
+"src/registry/route/dpkg.rs" = ["a_glued_showformat_is_rewritten_and_every_other_word_is_kept"]
+"src/registry/route/pre_flags.rs" = ["the_listed_flags_in_front_are_skipped_with_their_values", "a_valued_flag_does_not_consume_a_following_option"]
 "src/registry/route/delegate.rs" = ["only_listed_flags_pass_before_the_separator"]
 "src/engine/resolve/regions/role_merge.rs" = ["src/engine/resolve/locus.rs::a_temp_directory_is_not_lifted_into_the_worktree_by_a_substitution_tag"]
 "src/engine/resolve/regions/home_spelling.rs" = ["a_prefix_strips_in_any_case_only_at_a_component_boundary"]
@@ -358,14 +372,18 @@ owed = [
 ]
 "src/engine/resolve/link_mode.rs" = ["a_follow_flag_before_the_operands_end_always_follows", "a_flag_moved_behind_the_operands_never_drops_a_reading"]
 "src/engine/resolve/link_mode/flag_region.rs" = ["an_operand_ends_the_region"]
+"src/handlers/coreutils/awk_program.rs" = [
+  "src/handlers/coreutils/awk.rs::an_awk_program_that_runs_code_is_never_approved",
+]
 "src/engine/resolve/tar_paths.rs" = ["a_relative_path_lands_below_the_change_directory_and_an_anchored_one_ignores_it", "only_a_colon_before_the_first_slash_names_a_host"]
+"src/engine/resolve/rustc.rs" = ["every_write_flag_spelling_places_its_target_identically", "disallowed_codegen_and_exec_flags_always_deny"]
 "src/cst/pager_set.rs" = ["naming_the_pager_marks_the_line"]
 "src/cst/opaque/glob/dropped.rs" = ["a_pattern_is_dropped_only_on_a_line_that_turns_the_option_on"]
 "src/cst/opaque/glob/dot_names.rs" = [
   "src/engine/resolve/frozen_walk_tests.rs::a_glob_after_the_line_turns_on_dot_names_reaches_frozen_names",
   "src/cst/glob_tests.rs::no_quoting_of_dotglob_hides_it",
 ]
-"src/registry/shapes.rs" = ["a_shaped_sub_refuses_a_repository_address_and_keeps_a_local_folder"]
+"src/registry/shapes.rs" = ["a_shaped_sub_refuses_a_repository_address_and_keeps_a_local_folder", "a_package_query_keeps_a_package_name_and_asks_for_a_file"]
 "src/handlers/coreutils/find_skip.rs" = ["src/handlers/coreutils/find_skip_tests.rs::only_a_word_that_keeps_entries_away_keeps_any"]
 "src/handlers/coreutils/find.rs" = [
   "dispatch_routes_find_to_is_safe_find_with_some_wrapper",
@@ -511,6 +529,9 @@ owed = [
   "loop_control_other_inputs_are_denied",
   "dispatch_returns_none_for_unhandled_commands",
   "a_cluster_holding_any_letter_outside_the_policy_never_approves",
+  "set_allowed_options_approve_glued_apart_on_off_and_zsh_spellings",
+  "set_unlisted_letter_or_word_never_approves",
+  "set_prefix_never_approves_a_refused_command",
   "src/cst/printed_tests.rs::the_utility_is_never_replaced",
 ]
 "src/handlers/shell_text.rs" = [
@@ -577,6 +598,7 @@ owed = [
   "random_bare_word_is_denied",
 ]
 "src/handlers/vcs/git.rs" = ["no_route_to_git_config_switches_off_a_safety_check"]
+"src/handlers/vcs/git_config.rs" = ["arbitrary_token_sections_and_unanchored_regexes_are_refused"]
 "src/handlers/vcs/jj.rs" = ["src/handlers/vcs/jj_tests.rs::quoted_or_dotted_refused_jj_config_keys_stay_refused"]
 "src/handlers/wrappers.rs" = [
   "dispatch_unknown_command_returns_none",
@@ -650,6 +672,8 @@ owed = [
   "an_operand_is_judged_wherever_it_sits_among_unmapped_words",
   "a_flag_that_stands_alone_never_takes_the_next_word_out_of_judgment",
 ]
+"src/pathgate/handlers/deno.rs" = ["deno_check_always_denies_what_syntax_read_or_deno_test_denies"]
+"src/pathgate/handlers/git_diff.rs" = ["revision_suffixes_are_recognised_before_paths_and_slashes"]
 "src/pathgate/handlers/xcodebuild.rs" = ["build_settings_for_apple_dev_paths_match_apple_dev_path_verdict"]
 "src/pathgate/handlers/git_mv.rs" = ["git_flags_never_change_where_the_operands_land", "fewer_than_two_operands_is_never_judged_as_a_move"]
 "src/pathgate/handlers/jj.rs" = ["the_repository_is_read_only_with_the_flag_and_an_observing_sub"]
@@ -658,15 +682,22 @@ owed = [
   "src/pathgate/handlers/jq_tests.rs::modulemeta_after_any_operator_is_seen",
   "src/pathgate/handlers/jq_tests.rs::a_field_or_a_longer_name_never_reads_as_a_directive",
   "src/pathgate/handlers/jq_tests.rs::every_short_cluster_holding_f_or_l_is_seen",
+  "src/pathgate/handlers/jq_tests.rs::every_short_cluster_holding_f_gates_its_filter_file_for_jq",
   "src/pathgate/handlers/jq_tests.rs::every_yq_loader_spelling_is_seen_outside_a_field",
   "src/pathgate/handlers/jq_tests.rs::checking_never_panics",
   "src/pathgate/handlers/jq_tests.rs::the_filter_is_found_behind_any_options",
   "src/pathgate/handlers/jq_tests.rs::bracket_filters_approve_while_sensitive_file_operands_deny",
 ]
+"src/pathgate/handlers/jq_env.rs" = [
+  "src/pathgate/handlers/jq_tests.rs::every_env_reader_refuses_unless_naming_a_non_secret_var",
+]
 "src/pathgate/handlers/ncu.rs" = ["manifest_role_follows_upgrade_flag_in_every_position"]
 "src/pathgate/handlers/plist.rs" = ["plist_readers_are_never_laxer_than_cat", "a_non_option_dash_o_never_relaxes_a_rewrite"]
+"src/pathgate/handlers/xattr.rs" = ["bare_and_name_only_xattr_never_deny_while_writes_to_protected_paths_always_deny"]
 "src/policy.rs" = ["src/handler_property_tests.rs::flag_forms_classify_identically"]
 "src/value_rules.rs" = ["a_number_followed_by_an_option_is_never_accepted", "nothing_may_follow_a_dollar"]
+"src/policy/package.rs" = ["a_package_name_matches_and_a_path_spelling_does_not"]
+"src/policy/shape.rs" = ["a_repository_address_is_never_a_local_path"]
 "src/refusal.rs" = [
   "the_outcome_controls_which_consequence_phrase_a_refusal_names",
   "no_entry_after_a_single_assignment_names_program_and_assignment",
@@ -695,6 +726,7 @@ owed = [
   "has_flat_flag_grammar_is_true_iff_any_flat_field_is_declared",
 ]
 "src/registry/operands.rs" = ["an_operand_holding_a_marker_is_refused", "operands_without_a_marker_are_unaffected", "no_patterns_refuse_nothing", "glob_agrees_with_a_recursive_reading", "a_literal_name_matches_its_assignment_only"]
+"src/registry/optional_word.rs" = ["the_optional_form_never_approves_what_either_reading_refuses"]
 "src/registry/build.rs" = [
   "build_policy_optional_valued_mechanism_appends_to_both_lists",
   "build_policy_unknown_tolerance_tracks_the_boolean_pair",
@@ -822,6 +854,8 @@ owed = [
 "src/registry/mod.rs" = "the process-wide registries, including the one loaded from the user's config"
 "src/registry/flag_sets.rs" = "reads the process-wide registries in registry/mod.rs"
 "src/registry/types.rs" = "type declarations and their serde shapes only"
+"src/registry/types_dispatch.rs" = "type declarations only"
+"src/registry/types_facet.rs" = "type declarations and their serde shapes only"
 "src/registry/transfer.rs" = "type declarations and their serde shapes only"
 "src/registry/types_behavior.rs" = "type declarations only"
 "src/registry/types_sub.rs" = "type declarations and their serde shapes only"

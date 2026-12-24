@@ -84,10 +84,12 @@ pub fn is_safe_git(tokens: &[Token]) -> Verdict {
         filtered.push(t.clone());
         i += 1;
     }
-    if !saw_c {
-        return crate::registry::toml_dispatch(tokens).unwrap_or(Verdict::Denied);
+    let verdict =
+        if !saw_c { crate::registry::toml_dispatch(tokens) } else { crate::registry::toml_dispatch(&filtered) }.unwrap_or(Verdict::Denied);
+    if verdict.is_allowed() && parse_git_init(&filtered).is_some_and(|(_, _, saw_help)| saw_help) {
+        return Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
     }
-    crate::registry::toml_dispatch(&filtered).unwrap_or(Verdict::Denied)
+    verdict
 }
 
 /// Whether git runs in a folder outside the project, where the repository it finds carries
@@ -95,8 +97,13 @@ pub fn is_safe_git(tokens: &[Token]) -> Verdict {
 /// `--version`, which reads no repository, is left to run anywhere. A folder that cannot be placed
 /// counts as outside.
 pub(crate) fn runs_in_a_repository_outside_the_project(tokens: &[Token], reads_only: bool) -> bool {
-    !only_asks_the_version(tokens)
-        && lands_outside_the_project(crate::pathgate::chdir::landing("git", tokens), reads_only && is_a_local_observer(tokens))
+    if only_asks_the_version(tokens) {
+        return false;
+    }
+    if is_git_init(tokens) {
+        return init_reaches_outside_the_project(tokens);
+    }
+    lands_outside_the_project(crate::pathgate::chdir::landing("git", tokens), reads_only && is_a_local_observer(tokens))
 }
 
 const LOCAL_OBSERVERS: &[&str] =
@@ -210,6 +217,90 @@ fn only_asks_the_version(tokens: &[Token]) -> bool {
     asked
 }
 
+fn find_git_sub_and_c_dirs(tokens: &[Token]) -> (Option<usize>, Vec<&str>) {
+    let mut dirs = Vec::new();
+    let mut i = 1;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if t == "-C" {
+            if let Some(v) = tokens.get(i + 1).map(Token::as_str) {
+                dirs.push(v);
+            }
+            i += 2;
+        } else if let Some(v) = t.strip_prefix("-C=") {
+            dirs.push(v);
+            i += 1;
+        } else if t == "-c" {
+            i += 2;
+        } else if t.starts_with('-') {
+            i += 1;
+        } else {
+            return (Some(i), dirs);
+        }
+    }
+    (None, dirs)
+}
+
+fn parse_git_init(tokens: &[Token]) -> Option<(Vec<&str>, Option<&str>, bool)> {
+    let (Some(sub_at), c_dirs) = find_git_sub_and_c_dirs(tokens) else {
+        return None;
+    };
+    if tokens.get(sub_at).map(Token::as_str) != Some("init") {
+        return None;
+    }
+    let mut pos_dir = None;
+    let mut saw_help = false;
+    let mut i = sub_at + 1;
+    let mut after_sep = false;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if !after_sep && t == "--" {
+            after_sep = true;
+            i += 1;
+            continue;
+        }
+        if !after_sep && t.starts_with('-') && t != "-" {
+            if matches!(t, "-h" | "--help") {
+                saw_help = true;
+            }
+            let takes_next = matches!(t, "-b" | "--initial-branch" | "--object-format" | "--ref-format");
+            i += if takes_next { 2 } else { 1 };
+            continue;
+        }
+        pos_dir = Some(t);
+        break;
+    }
+    Some((c_dirs, pos_dir, saw_help))
+}
+
+fn is_git_init(tokens: &[Token]) -> bool {
+    parse_git_init(tokens).is_some()
+}
+
+fn init_reaches_outside_the_project(tokens: &[Token]) -> bool {
+    let Some((c_dirs, pos_dir, saw_help)) = parse_git_init(tokens) else {
+        return true;
+    };
+    for explicit in c_dirs.into_iter().chain(pos_dir) {
+        if !crate::engine::resolve::execute_file_verdict(explicit).is_allowed() {
+            return true;
+        }
+    }
+    let landing = crate::pathgate::chdir::landing("git", tokens);
+    if let Some(dir) = pos_dir {
+        let target = crate::pathgate::chdir::moved_into(landing, dir);
+        return lands_outside_the_project(target, false);
+    }
+    if lands_outside_the_project(landing.clone(), false) {
+        return true;
+    }
+    if !saw_help {
+        let _here = crate::pathctx::enter_cwd(landing);
+        return !crate::engine::resolve::write_target_verdict(".").is_allowed();
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use crate::is_safe_command;
@@ -319,23 +410,21 @@ mod tests {
         git_tag_list: "git tag",
         git_tag_list_pattern: "git tag -l 'v1.*'",
         git_tag_list_long: "git tag --list",
-        git_config_list: "git config --list",
         git_config_get: "git config --get user.name",
+        git_config_get_local_after: "git config --get --local user.name",
+        git_config_sub_get: "git config get user.name",
         git_config_get_all: "git config --get-all remote.origin.url",
-        git_config_get_regexp: "git config --get-regexp 'remote.*'",
-        git_config_l: "git config -l",
-        git_config_local_list: "git config --local --list",
-        git_config_global_list: "git config --global --list",
-        git_config_system_l: "git config --system -l",
+        git_config_get_regexp_anchored: "git config --get-regexp '^remote\\.'",
         git_config_local_get: "git config --local --get user.name",
-        git_config_file_list: "git config --file .gitconfig --list",
-        git_config_f_list: "git config -f .gitconfig -l",
-        git_config_show_origin_list: "git config --show-origin --list",
-        git_config_show_scope_local_list: "git config --show-scope --local --list",
-        git_config_name_only_list: "git config --name-only --list",
-        git_config_worktree_list: "git config --worktree -l",
+        git_config_gitmodules_list: "git config -f .gitmodules --list",
+        git_config_list_gitmodules_after: "git config --list -f .gitmodules",
         git_config_blob_get: "git config --blob HEAD:.gitmodules --get submodule.foo.url",
         git_config_local_help: "git config --local --help",
+        git_fsck_bare: "git fsck",
+        git_fsck_unreachable_no_reflogs: "git fsck --unreachable --no-reflogs",
+        git_init_bare: "git init",
+        git_init_branch_sub: "git init -b main .scratch/vcs/git-main",
+        git_c_init_quiet: "git -C .scratch/explore/plain init -q",
         git_worktree_list: "git worktree list",
         git_worktree_list_porcelain: "git worktree list --porcelain",
         git_worktree_list_verbose: "git worktree list -v",
@@ -378,6 +467,15 @@ mod tests {
         git_tag_sign_denied: "git tag -s v1.0",
         git_tag_force_denied: "git tag -f v1.0",
         git_config_set_denied: "git config user.name foo",
+        git_config_list_denied: "git config --list",
+        git_config_local_list_denied: "git config --list --local",
+        git_config_name_only_list_denied: "git config --name-only --list",
+        git_config_http_extraheader_denied: "git config --get http.extraheader",
+        git_config_url_insteadof_denied: "git config --get url.https://example.com/.insteadOf",
+        git_config_get_regexp_unanchored_denied: "git config --get-regexp 'remote.*'",
+        git_fsck_lost_found_denied: "git fsck --lost-found",
+        git_init_template_denied: "git init --template=/tmp/tmpl .scratch/repo",
+        git_init_separate_git_dir_denied: "git init --separate-git-dir=/tmp/g .scratch/repo",
         git_config_unset_denied: "git config --unset user.name",
         git_config_local_set_denied: "git config --local user.name foo",
         git_config_local_unset_denied: "git config --local --unset user.name",

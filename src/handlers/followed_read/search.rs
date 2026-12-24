@@ -13,7 +13,14 @@ struct Kind {
     rc_files: bool,
 }
 
-const RG: Kind = Kind { follow_shorts: &['L'], follow: &["follow"], nofollow: &[], optional_number: &[], config: true, rc_files: false };
+const RG: Kind = Kind {
+    follow_shorts: &['L'],
+    follow: &["follow"],
+    nofollow: &["no-follow"],
+    optional_number: &[],
+    config: true,
+    rc_files: false,
+};
 
 const AG: Kind = Kind {
     follow_shorts: &['f'],
@@ -278,7 +285,6 @@ mod tests {
         let tokens = ["ag", "-f", "-A", "3", "sub"].map(|word| Token::from_raw(word.to_string()));
         assert_eq!(ag(&tokens), Some(vec![".".to_string()]));
     }
-
     #[test]
     fn files_keeps_the_directory_when_ripgrep_follows() {
         let tokens = ["rg", "-L", "--files", "~/.ssh"].map(|word| Token::from_raw(word.to_string()));
@@ -295,5 +301,13 @@ mod tests {
     fn listing_files_on_ack_keeps_the_directory() {
         let tokens = ["ack", "--follow", "-f", "~/.ssh"].map(|word| Token::from_raw(word.to_string()));
         assert_eq!(ack(&tokens), Some(vec!["~/.ssh".to_string()]));
+    }
+
+    #[test]
+    fn ripgrep_no_follow_cancels_an_earlier_follow_flag() {
+        let cancelled = ["rg", "-L", "--no-follow", "needle"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(rg(&cancelled), None);
+        let reenabled = ["rg", "--no-follow", "-L", "needle"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(rg(&reenabled), Some(vec![".".to_string()]));
     }
 }

@@ -22,32 +22,7 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
     // bare worktree name: `find /etc -exec rm {}` deletes /etc files, not `./file`. Bind `{}`
     // to a path under each find operand and delegate once per operand (deny-absorbing), so a
     // system/home traversal denies. Default operand `.` when none is given (find's default).
-    let bases: Vec<&str> = {
-        // Skip the leading GLOBAL options (`-H`/`-L`/`-P`/`-D debugopts`/`-O[level]`), which
-        // precede the path operand — otherwise `find -L /etc -exec …` stops at `-L`, defaults
-        // the base to the cwd, and binds `{}` to a *worktree* path while find actually
-        // traverses /etc. Collect ALL leading path operands (deny-absorbing below), so even a
-        // mis-counted option arg still surfaces the real path.
-        let mut i = 1;
-        while i < tokens.len() {
-            match tokens[i].as_str() {
-                "-H" | "-L" | "-P" => i += 1,
-                "-D" => i += 2,
-                s if s.starts_with("-O") => i += 1,
-                _ => break,
-            }
-        }
-        // `-D` advances by 2 (option + debugopts arg); a TRAILING `-D` with no arg pushes `i` past
-        // the end, so slice with `get` rather than `tokens[i..]` (which would panic out of range).
-        let leading: Vec<&str> = tokens
-            .get(i..)
-            .unwrap_or(&[])
-            .iter()
-            .take_while(|t| !t.as_str().starts_with('-'))
-            .map(Token::as_str)
-            .collect();
-        if leading.is_empty() { vec!["."] } else { leading }
-    };
+    let (expr_start, bases) = leading_bases(tokens);
 
     // The primary vocabulary is DATA and lives in commands/search/find.toml. Absent it, nothing is
     // recognised, so fail closed rather than fall through to the deny-by-omission arm and pretend
@@ -56,6 +31,7 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         return Verdict::Denied;
     };
 
+    let maxdepth_zero = maxdepth_is_zero(tokens.get(expr_start..).unwrap_or(&[]), safe_standalone, safe_valued);
     let words: Vec<&str> = tokens[1..].iter().map(Token::as_str).collect();
     let skip = crate::handlers::coreutils::find_skip::skip_of(&words);
     let walk = Walk { skip: &skip, ..Walk::items(true, frozen_reach::find_follows(&words)) };
@@ -72,34 +48,12 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
                 .map(|p| cmd_start + p)
                 .unwrap_or(tokens.len());
             let exec: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
-            if cmd_start >= cmd_end || crate::handlers::fd::climbs_past_placeholder(&exec) {
+            if cmd_start >= cmd_end {
                 return Verdict::Denied;
             }
-            for base in &bases {
-                let mut runs_in = vec![(crate::pathctx::cwd(), *base)];
-                if s == "-execdir" {
-                    if base.trim_end_matches('/').rsplit('/').next() == Some("..") {
-                        return Verdict::Denied;
-                    }
-                    let item_base = if base.starts_with(['/', '~', '$']) { *base } else { "." };
-                    runs_in.extend(execdir_directories(base).into_iter().map(|dir| (dir, item_base)));
-                }
-                for (dir, item_base) in runs_in {
-                    let _there = crate::pathctx::enter_cwd(dir);
-                    let mut verdict = judge_exec(&exec, item_base, walk);
-                    if s == "-execdir" {
-                        verdict = crate::handlers::fd::refused_as_an_option(
-                            verdict,
-                            &exec,
-                            |w| w.starts_with("{}"),
-                            |words| crate::argv_verdict(&shell_words::join(words)),
-                        );
-                    }
-                    match verdict {
-                        Verdict::Denied => return Verdict::Denied,
-                        Verdict::Allowed(l) => level = level.max(l),
-                    }
-                }
+            match judge_exec_action(&exec, &bases, s == "-execdir", maxdepth_zero, walk) {
+                Verdict::Denied => return Verdict::Denied,
+                Verdict::Allowed(l) => level = level.max(l),
             }
             i = cmd_end + 1;
             continue;
@@ -170,13 +124,144 @@ fn judge_exec(exec: &[&str], base: &str, walk: Walk) -> Verdict {
     crate::cst::opaque::refused_as_any_content(verdict, embedded, |probe| judge(probe, false))
 }
 
+fn leading_bases(tokens: &[Token]) -> (usize, Vec<&str>) {
+    let mut i = 1;
+    while i < tokens.len() {
+        match tokens[i].as_str() {
+            "-H" | "-L" | "-P" => i += 1,
+            "-D" => i += 2,
+            s if s.starts_with("-O") => i += 1,
+            _ => break,
+        }
+    }
+    let leading: Vec<&str> = tokens
+        .get(i..)
+        .unwrap_or(&[])
+        .iter()
+        .take_while(|t| !t.as_str().starts_with('-') && !matches!(t.as_str(), "(" | ")" | "!" | ","))
+        .map(Token::as_str)
+        .collect();
+    let start = i + leading.len();
+    let bases = if leading.is_empty() { vec!["."] } else { leading };
+    (start, bases)
+}
+
+fn judge_exec_action(exec: &[&str], bases: &[&str], execdir: bool, maxdepth_zero: bool, walk: Walk) -> Verdict {
+    if crate::handlers::fd::climbs_past_placeholder(exec) {
+        return Verdict::Denied;
+    }
+    let _execdir_guard = execdir.then(|| crate::handlers::direct_script::enter_execdir(env_path_includes_cwd()));
+    let mut level = SafetyLevel::Inert;
+    for base in bases {
+        let mut runs_in = vec![(crate::pathctx::cwd(), (*base).to_string())];
+        if execdir {
+            if base.trim_end_matches('/').rsplit('/').next() == Some("..") {
+                return Verdict::Denied;
+            }
+            runs_in.extend(execdir_directories(base));
+            if !maxdepth_zero {
+                match judge_execdir_unknown_folder(exec, base) {
+                    Verdict::Denied => return Verdict::Denied,
+                    Verdict::Allowed(l) => level = level.max(l),
+                }
+            }
+        }
+        for (dir, item_base) in runs_in {
+            let _there = crate::pathctx::enter_cwd(dir);
+            let mut verdict = judge_exec(exec, &item_base, walk);
+            if execdir {
+                verdict = crate::handlers::fd::refused_as_an_option(
+                    verdict,
+                    exec,
+                    |w| w.starts_with("{}"),
+                    |words| crate::argv_verdict(&shell_words::join(words)),
+                );
+            }
+            match verdict {
+                Verdict::Denied => return Verdict::Denied,
+                Verdict::Allowed(l) => level = level.max(l),
+            }
+        }
+    }
+    Verdict::Allowed(level)
+}
+
+fn env_path_includes_cwd() -> bool {
+    std::env::var_os("PATH").is_some_and(|raw| raw.is_empty() || std::env::split_paths(&raw).any(|dir| !dir.is_absolute()))
+}
+
+fn maxdepth_is_zero(expr: &[Token], safe_standalone: &(impl FlagSet + ?Sized), safe_valued: &(impl FlagSet + ?Sized)) -> bool {
+    let mut last_maxdepth: Option<&str> = None;
+    let mut i = 0;
+    while i < expr.len() {
+        let s = expr[i].as_str();
+        if matches!(s, "-exec" | "-execdir" | "-ok" | "-okdir") {
+            let cmd_end = expr[i + 1..].iter().position(|t| *t == ";" || *t == "+").map_or(expr.len(), |p| i + 1 + p + 1);
+            i = cmd_end;
+            continue;
+        }
+        if s == "-maxdepth" {
+            let Some(val) = expr.get(i + 1) else {
+                return false;
+            };
+            last_maxdepth = Some(val.as_str());
+            i += 2;
+            continue;
+        }
+        if !s.starts_with('-') || s.starts_with("-O") {
+            i += 1;
+            continue;
+        }
+        if crate::policy::takes_next_word(safe_standalone, safe_valued, s) || s.starts_with("-newer") {
+            i += 2;
+            continue;
+        }
+        i += 1;
+    }
+    last_maxdepth == Some("0")
+}
+
+fn judge_execdir_unknown_folder(exec: &[&str], base: &str) -> Verdict {
+    let has_placeholder = exec.iter().any(|w| w.contains("{}"));
+    if !has_placeholder {
+        let _there = crate::pathctx::enter_unresolved_cwd(None);
+        let _mark = crate::cst::netargs::enter(true);
+        return crate::command_verdict(&shell_words::join(exec));
+    }
+    let cwd = crate::pathctx::cwd();
+    let resolved_base = if base.starts_with('/') {
+        Some(base.to_string())
+    } else if let Some(cur) = cwd
+        .as_deref()
+        .filter(|c| c.starts_with('/') && !crate::pathctx::folder::is_unknown(c) && *c != crate::pathctx::UNRESOLVED_CWD)
+    {
+        crate::pathctx::join_cwd_chdir(Some(cur), base)
+    } else {
+        None
+    };
+    const VIRTUAL_WORK: &str = "/__SAFE_CHAINS_EXECDIR_WORK__";
+    const PLACEHOLDER_NAME: &str = "__safe_chains_execdir_placeholder";
+    let (virtual_root, placeholder) = match resolved_base.as_deref() {
+        Some(b) if !b.starts_with(['~', '$']) && b != crate::pathctx::UNRESOLVED_CWD && !crate::pathctx::folder::is_unknown(b) => {
+            let prefix = b.trim_end_matches('/');
+            (None, format!("{prefix}/{PLACEHOLDER_NAME}"))
+        }
+        _ if !base.starts_with(['/', '~', '$']) => (Some(VIRTUAL_WORK), format!("{VIRTUAL_WORK}/{PLACEHOLDER_NAME}")),
+        _ => (None, format!("{}/{PLACEHOLDER_NAME}", base.trim_end_matches('/'))),
+    };
+    let words: Vec<String> = exec.iter().map(|w| w.replace("{}", &placeholder)).collect();
+    let _there = crate::pathctx::enter_unresolved_cwd(virtual_root);
+    let _mark = crate::cst::netargs::enter(true);
+    crate::command_verdict(&shell_words::join(&words))
+}
+
 /// The directories `-execdir` runs its command in for one search path: the directory holding the
 /// path itself (`dirname`, as find spells it, so `..` and `.` both run in `.`), and the path, which
 /// holds its first level of matches. Deeper matches run further down the same tree. A path whose
 /// parent cannot be named gives a directory no relative path resolves in.
 /// The caller also judges from the working directory, since implementations differ on where the
 /// search path itself runs.
-fn execdir_directories(base: &str) -> Vec<Option<String>> {
+fn execdir_directories(base: &str) -> Vec<(Option<String>, String)> {
     let cwd = crate::pathctx::cwd();
     let unnamed = || Some(crate::pathctx::UNRESOLVED_CWD.to_string());
     let trimmed = base.trim_end_matches('/');
@@ -192,7 +277,13 @@ fn execdir_directories(base: &str) -> Vec<Option<String>> {
     };
     let parent = parent.map_or_else(unnamed, |p| crate::pathctx::join_cwd_chdir(cwd.as_deref(), p).or_else(|| cwd.clone()));
     let own = crate::pathctx::join_cwd_chdir(cwd.as_deref(), base).or_else(|| cwd.clone());
-    vec![parent, own]
+    if base.starts_with(['/', '~', '$']) {
+        vec![(parent, base.to_string()), (own, base.to_string())]
+    } else {
+        let leaf = trimmed.rsplit('/').next().unwrap_or(".");
+        let parent_item = if leaf.is_empty() || leaf == "." { "." } else { leaf };
+        vec![(parent, parent_item.to_string()), (own, ".".to_string())]
+    }
 }
 
 pub(in crate::handlers::coreutils) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {

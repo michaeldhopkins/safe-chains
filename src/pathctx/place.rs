@@ -17,6 +17,11 @@ pub(in crate::pathctx) mod physical;
 thread_local! {
     static ON_THE_LINK: Cell<bool> = const { Cell::new(false) };
     static HERE: RefCell<Option<Here>> = const { RefCell::new(None) };
+    static EXTENDED_GLOB_CWD: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn swap_extended_glob_cwd(ext: bool) -> bool {
+    EXTENDED_GLOB_CWD.with(|c| c.replace(ext))
 }
 
 /// A path as the kernel will take it and as it was written.
@@ -183,6 +188,9 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
     if path.contains('$') {
         return Placed::unknown(path);
     }
+    if crate::cst::opaque::glob::is_active_extended_glob(path) {
+        return Placed::unknown(super::UNRESOLVED_CWD);
+    }
     if path.is_empty() {
         return Placed::real(String::new(), String::new());
     }
@@ -243,6 +251,9 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
                     Some(real) => Placed::real(express_relative_to_root(&real, root), lexical),
                     None => Placed::real(lexical.clone(), lexical),
                 }
+            }
+            _ if ctx.cwd.as_deref() == Some(super::UNRESOLVED_CWD) && EXTENDED_GLOB_CWD.with(Cell::get) && !path.starts_with('/') => {
+                Placed::unknown(super::UNRESOLVED_CWD)
             }
             _ if path.starts_with('/') => {
                 Placed::real(physical::resolve(path, follow_last).unwrap_or_else(|| path.to_string()), path.to_string())
@@ -316,6 +327,8 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         expanded.into_owned()
     } else if expanded.starts_with('/') {
         expanded.into_owned()
+    } else if cur == Some(UNRESOLVED_CWD) {
+        return Some(UNRESOLVED_CWD.to_string());
     } else {
         let c = cur.filter(|c| c.starts_with('/'))?;
         format!("{}/{expanded}", c.trim_end_matches('/'))
@@ -352,3 +365,4 @@ fn declared_substitution_directory(cur: Option<&str>, expanded: &str) -> Option<
     let rel = tail.trim_start_matches('/').to_string();
     Some((base.to_string(), rel))
 }
+

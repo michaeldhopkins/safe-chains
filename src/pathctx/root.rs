@@ -47,7 +47,6 @@ pub(crate) fn folder_on_disk() -> Option<String> {
     }
     super::place::folder_below(&cwd)
 }
-
 thread_local! {
     static TARGET_IS_REMOTE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -62,4 +61,25 @@ pub(crate) fn target_is_remote() -> bool {
 
 pub(super) fn swap_remote(remote: bool) -> bool {
     TARGET_IS_REMOTE.with(|r| r.replace(remote))
+}
+
+#[must_use]
+pub(crate) fn enter_unresolved_cwd(virtual_root: Option<&str>) -> super::Guard {
+    let next_root = match root() {
+        Root::Known(r) if !r.is_empty() => Some(r),
+        Root::Known(_) => virtual_root.map(str::to_string),
+        Root::Unknown => None,
+    };
+    let saved_ext = super::place::swap_extended_glob_cwd(false);
+    super::place::swap_extended_glob_cwd(saved_ext);
+    super::Guard(
+        CURRENT.with(|c| {
+            let mut b = c.borrow_mut();
+            let prev = b.clone();
+            *b = super::PathCtx { cwd: Some(UNRESOLVED_CWD.to_string()), root: next_root, session_id: b.session_id.clone() };
+            prev
+        }),
+        saved_ext,
+        None,
+    )
 }

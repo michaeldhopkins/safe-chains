@@ -5,6 +5,8 @@ use crate::verdict::SafetyLevel;
 
 #[path = "types_behavior.rs"]
 mod behavior;
+#[path = "types_dispatch.rs"]
+mod dispatch;
 #[path = "shapes.rs"]
 mod shapes;
 #[path = "types_sub.rs"]
@@ -14,6 +16,7 @@ mod tables;
 #[path = "transfer.rs"]
 mod transfer;
 pub(crate) use behavior::*;
+pub(super) use dispatch::*;
 pub(super) use shapes::{misshapen, sub_shape};
 pub(super) use sub::*;
 pub(super) use tables::*;
@@ -21,6 +24,9 @@ pub(super) use transfer::TomlTransfer;
 pub(crate) use transfer::{TransferSource, TransferSpec};
 mod hooks;
 pub(super) use hooks::SpecHooks;
+#[path = "types_facet.rs"]
+mod facet;
+pub(super) use facet::{TomlBehavior, TomlOutput};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,11 +84,11 @@ pub(super) struct TomlCommand {
     pub standalone: Vec<String>,
     #[serde(default)]
     pub valued: Vec<String>,
-    /// Flags that take a value OPTIONALLY: `--long` and `--long=27` are both real spellings.
-    /// See `build_policy` for why this compiles down to the other two lists rather than adding
-    /// a state to the walk.
     #[serde(default)]
     pub optional_valued: Vec<String>,
+    /// Optional value from the next word when it is not a flag. See `optional_word`.
+    #[serde(default)]
+    pub optional_word: Vec<String>,
     #[serde(default)]
     pub bare_flags: Vec<String>,
     #[serde(default)]
@@ -217,97 +223,6 @@ pub(super) struct TomlCommand {
     pub output_dirs: Vec<String>,
 }
 
-/// `[command.output]` — a researched claim about where this command's stdout can POINT. It is a
-/// separate axis from every facet: how safe a command is to RUN says nothing about what its output
-/// names (`echo` is inert and `$(echo /etc/shadow)` names a credential file), so this is declared
-/// per command or not at all.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TomlOutput {
-    /// `operands` — output names paths beneath the command's own path operands (`fd`, `git
-    /// ls-files`); `cwd` — output names the working directory (`pwd`).
-    pub locus_from: String,
-    /// Flags under which the claim does NOT hold, because they change what stdout CONTAINS.
-    /// `fd -x cat {}` prints file contents rather than paths, and `fd -l` prints `ls -l` rows —
-    /// neither is a path any more, so the locus rule cannot describe them. Any of these present
-    /// makes the substitution unpinnable again.
-    #[serde(default)]
-    pub invalidated_by: Vec<String>,
-    /// Value-taking flags, so their VALUE is not mistaken for an operand (`head -n 5` takes no
-    /// file). Carried here rather than read off the legacy top-level `valued` for the same reason
-    /// `[command.behavior]` carries its own grammar: this claim is researched as a unit, and a
-    /// silently-shared list would let an unrelated edit change what counts as a root.
-    #[serde(default)]
-    pub valued: Vec<String>,
-    /// Flags of which at least ONE must be present, or the claim does not hold. The inverse of
-    /// `invalidated_by`, and needed by any command whose default output is not paths at all:
-    /// `git diff` prints a PATCH, and only `--name-only` turns it into a list of paths. Empty
-    /// (the normal case) means the claim holds for the bare invocation.
-    #[serde(default)]
-    pub requires: Vec<String>,
-}
-
-/// A command's declarative facet behavior (`[command.behavior]`). Field values that name a
-/// facet term are the kebab strings from `engine::facet` (`operation = "observe"`); the build
-/// maps them via `FacetTerm::from_term` and PANICS (naming the command) on an unknown term, so
-/// a typo can't silently mis-classify. The behavior carries its OWN flag grammar
-/// (`standalone`/`valued`), independent of the legacy top-level `standalone` — `rm`'s legacy
-/// flag set is restricted to `--help`/`--version` (so the legacy fallback can't fail-open on
-/// `rm -rf`), while its behavior grammar is the full destructive set.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TomlBehavior {
-    /// The act each operand capability performs — an `Operation` term
-    /// (`observe`/`create`/`mutate`/`destroy`/…).
-    pub operation: String,
-    /// How bare positionals are touched: `none` | `read` | `write` | `pattern-then-read` |
-    /// `transfer` (the closed set the `Operands` enum encodes).
-    pub positionals: String,
-    /// Scale model: `single` (every read is one item — cat/head) or `breadth`
-    /// (count/glob/recursion widen it — rm/mkdir). Defaults to `single`.
-    #[serde(default)]
-    pub scale: Option<String>,
-    /// Boolean flags this command accepts (behavior's own grammar). Single-dash single-char
-    /// tokens (`-r`) cluster; `--long` tokens are matched whole.
-    #[serde(default)]
-    pub standalone: Vec<String>,
-    /// Value-taking flags (consume the next token or a glued `=value`).
-    #[serde(default)]
-    pub valued: Vec<String>,
-    /// Accept the obsolete `-NUM` count shorthand (`head -20`).
-    #[serde(default)]
-    pub numeric_shorthand: Option<bool>,
-    /// Per-flag facet deltas — a flag whose presence widens scale (`"-r" = { scale =
-    /// "unbounded" }`), consumes a path value, or supplies a pattern.
-    #[serde(default)]
-    pub flags: std::collections::HashMap<String, TomlBehaviorFlag>,
-    /// Thin custom hook for the irreducible token logic a declaration can't express
-    /// (`grep`'s pattern-vs-file disambiguation). Composes: it returns the classified operand
-    /// set; the facets + level projection stay declarative. Absent = pure declarative.
-    #[serde(default)]
-    pub hook: Option<String>,
-    /// Transfer semantics (`[command.behavior.transfer]`), REQUIRED when `positionals =
-    /// "transfer"` — the source-operand operation and the clobber/recursion flag sets that a
-    /// `cp`/`mv`/`ln`-shaped command differs on.
-    #[serde(default)]
-    pub transfer: Option<TomlTransfer>,
-}
-
-/// One flag's contribution to a `[command.behavior]` profile: a scale bump when present, and/or
-/// a path role on the flag's VALUE (a valued flag whose value is a path safe-chains must gate,
-/// e.g. `touch -r REF` reads REF's timestamp — folds the `[command.path_gate]` idea into behavior).
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TomlBehaviorFlag {
-    /// Scale bump when present (`"-r" = { scale = "unbounded" }`).
-    #[serde(default)]
-    pub scale: Option<String>,
-    /// The flag's VALUE is a path with this role: `read` (gated by its read locus) or `write`
-    /// (gated by its write locus). The flag must be a valued flag (in `valued`).
-    #[serde(default)]
-    pub kind: Option<String>,
-}
-
 /// A `verb-chain` command grammar: `CMD [main-flags…] verb [args…] then verb [args…] …`
 /// (`mlr`). The main-flag region is a STRICT allowlist (an unlisted flag denies — so a
 /// mutating flag like mlr's `-I`/`--in-place`, omitted, is caught by omission); the verb
@@ -339,8 +254,11 @@ pub(super) struct TomlVerbChain {
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub(super) enum TomlLevel {
+    #[serde(alias = "paranoid", alias = "inert")]
     Inert,
+    #[serde(alias = "reader", alias = "safe-read", alias = "saferead")]
     SafeRead,
+    #[serde(alias = "editor", alias = "developer", alias = "safe-write", alias = "safewrite")]
     SafeWrite,
 }
 
@@ -407,140 +325,4 @@ pub struct CommandSpec {
     pub(super) kind: DispatchKind,
 }
 
-#[derive(Debug, Clone)]
-pub(super) enum DispatchKind {
-    Policy {
-        policy: OwnedPolicy,
-        level: SafetyLevel,
-        /// A predicate the first positional must meet, from the sub's `positional_shape`.
-        shape: Option<crate::policy::PositionalShape>,
-    },
-    FirstArg {
-        patterns: Vec<String>,
-        level: SafetyLevel,
-        /// Flags the glob family accepts. Empty = not yet researched (grandfathered); see
-        /// `glob_presents_unlisted_flag`.
-        standalone: Vec<String>,
-        valued: Vec<String>,
-        /// Flags admitted only when their value is a loopback endpoint.
-        loopback_valued: Vec<String>,
-    },
-    RequireAny {
-        require_any: Vec<String>,
-        policy: OwnedPolicy,
-        level: SafetyLevel,
-        accept_bare_help: bool,
-    },
-    Branching {
-        subs: Vec<SubSpec>,
-        bare_flags: Vec<String>,
-        bare_ok: bool,
-        pre_standalone: Vec<String>,
-        pre_valued: Vec<String>,
-        first_arg: Vec<String>,
-        first_arg_level: SafetyLevel,
-        /// Flags the `first_arg` glob family accepts, as in `DispatchKind::FirstArg`.
-        first_arg_standalone: Vec<String>,
-        first_arg_valued: Vec<String>,
-        first_arg_loopback_valued: Vec<String>,
-        /// First-positional globs that classify the invocation as a credential-read (deny), checked
-        /// after explicit subs and before the allow-glob. Empty for almost every command.
-        credential_first_arg: Vec<String>,
-        /// Accept one leading rustup toolchain selector (`cargo +nightly build`), stripped before
-        /// sub dispatch. From `[command.wrapper] toolchain_selector = true`.
-        toolchain_selector: bool,
-    },
-    WriteFlagged {
-        policy: OwnedPolicy,
-        base_level: SafetyLevel,
-        write_flags: Vec<String>,
-    },
-    DelegateAfterSeparator(DelegateAfter),
-    DelegateSkip {
-        skip: usize,
-        shape: Option<crate::policy::PositionalShape>,
-    },
-    Wrapper {
-        standalone: Vec<String>,
-        valued: Vec<String>,
-        positional_skip: usize,
-        separator: Option<String>,
-        bare_ok: bool,
-        bare_flags: Vec<String>,
-    },
-    /// A `verb-chain` grammar (`mlr`): a strict main-flag region + a `then`-chain of
-    /// allowlisted verbs. See `route::dispatch_verb_chain`.
-    VerbChain(VerbChainSpec),
-    /// A code-execution command whose verdict is the execution-origin gate (worktree code
-    /// allows, foreign denies), not a flat level. See `route::dispatch_executor` and
-    /// docs/design/behavioral-taxonomy-execution-origin.md.
-    Executor {
-        policy: OwnedPolicy,
-        /// Verdict for a flag-only invocation with no executor (`python3 --version`).
-        level: SafetyLevel,
-        kind: ExecutorKind,
-        /// A valued flag whose value REDIRECTS the executor out of the project
-        /// (`cargo run --manifest-path DIR/Cargo.toml`) — its value is locus-gated like a
-        /// file executor. Only meaningful for `ExecutorKind::Project`.
-        redirect_flag: Option<String>,
-        /// A predicate the executor path must satisfy, else deny (`ExecutorKind::File`).
-        /// `go run` uses `go-package` so a remote import path (`rsc.io/x@latest`) is not
-        /// treated as a worktree executor.
-        shape: Option<crate::policy::PositionalShape>,
-        /// Whether the tokens AFTER the executor path are the SCRIPT's argv rather than this
-        /// command's own arguments. `python3 ./task.py --flag arg` passes them; `karma start
-        /// ./a.conf.js` does not, and a second path there is a second CONFIG it will load.
-        ///
-        /// Decides how much of the invocation the flag policy governs, so it defaults to FALSE —
-        /// the enforcing answer. See `route::dispatch_executor`.
-        passes_argv: bool,
-    },
-    Custom {
-        #[allow(dead_code)]
-        handler_name: String,
-        doc_body: Option<String>,
-        /// TOML-declared subs the handler may consult via
-        /// `registry::try_sub_dispatch()`. Empty unless the handler
-        /// uses the helper.
-        subs: Vec<SubSpec>,
-        /// TOML-declared alternate grammar the handler may consult
-        /// via `registry::try_fallback_grammar()`. `None` unless the
-        /// handler uses the helper.
-        fallback: Option<FallbackSpec>,
-        /// Named flag policies the handler consults via
-        /// `registry::check_handler_policy()`. Empty unless the handler
-        /// has dispatch logic that picks a policy by name at runtime.
-        handler_policies: std::collections::HashMap<String, OwnedPolicy>,
-        /// Sub × action matrices the handler walks via
-        /// `registry::try_matrix_dispatch()`.
-        matrices: Vec<MatrixSpec>,
-    },
-}
-
 pub use super::policy::OwnedPolicy;
-
-#[derive(Debug, Clone)]
-pub(super) struct VerbChainSpec {
-    pub level: SafetyLevel,
-    pub separator: String,
-    pub main_standalone: Vec<String>,
-    pub main_valued: Vec<String>,
-    pub main_variadic: Vec<String>,
-    pub verbs: std::collections::HashSet<String>,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct FallbackSpec {
-    pub policy: OwnedPolicy,
-    pub level: SafetyLevel,
-    pub positional_shape: Option<crate::policy::PositionalShape>,
-    /// When set, the first positional is an EXECUTOR (a script/package the command runs), gated by the
-    /// execution-origin engine instead of the flat `level`; only `File` is used here. See `route::dispatch_executor`.
-    pub executor: Option<ExecutorKind>,
-    /// See `DispatchKind::Executor::redirect_flag` (unused for `File` fallbacks).
-    pub executor_redirect_flag: Option<String>,
-    /// See `DispatchKind::Executor::passes_argv`, set by interpreters, whose trailing tokens are argv.
-    pub passes_argv: bool,
-    pub doc_also_allowed: Vec<String>,
-    pub write_flags: Vec<String>,
-}

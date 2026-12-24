@@ -1,21 +1,27 @@
 [[command]]
 name = "xcrun"
-description = "macOS developer tool dispatcher that locates and executes tools within the active Xcode toolchain. The query flags (--find, --show-sdk-path, --show-sdk-version, --show-sdk-build-version, --show-sdk-platform-path, --show-sdk-platform-version, --show-toolchain-path) are read-only — they print paths or version strings. When used as a wrapper (`xcrun <tool> ...`), it exec's the inner tool, so safety is delegated to that tool's allowlist. --sdk and --toolchain select which toolchain to search. Part of Xcode command-line tools; versioning follows Xcode releases."
+description = "macOS developer tool dispatcher that locates and executes tools within the active Xcode developer directory, toolchain, or SDK. Query flags (--find, --show-sdk-path, --show-sdk-version, --show-sdk-build-version, --show-sdk-platform-path, --show-sdk-platform-version, --show-toolchain-path) print paths or SDK version metadata without running external payloads; when wrapping a tool (`xcrun <tool> ...`), execution passes to that inner tool's policy. `DEVELOPER_DIR` (and `xcode-select`), `--toolchain`/`TOOLCHAINS`, and `--sdk`/`SDKROOT` select which developer directory, toolchain bundle, or SDK directory (`SDKSettings.plist` and tools) `xcrun` dispatches into. Operates locally with no network access; ships with macOS/Xcode command-line tools following Xcode releases."
 url = "https://ss64.com/mac/xcrun.html"
-researched_version = "Xcode 16 / xcrun 16.x"
+researched_version = "Xcode 16+ / xcrun 72"
 bare_flags = ["--help", "--version", "-h"]
 examples_safe = [
   "xcrun --find clang",
   "xcrun --show-sdk-path",
   "xcrun --toolchain default --find swift",
   "xcrun --toolchain ./Toolchains/Local.xctoolchain --find swift",
+  "xcrun --sdk macosx swift-format lint Sources/",
   "xcrun swift-format lint Sources/",
+  "xcrun swift-format format -i Sources/App.swift",
+  "xcrun swiftc --version",
+  "xcrun swiftc -parse Sources/App.swift",
 ]
 examples_denied = [
   "xcrun --toolchain /tmp/evil --find clang",
   "xcrun --toolchain=/tmp/evil --show-sdk-path",
   "xcrun --toolchain /tmp/evil swift-format lint Sources/",
   "xcrun --toolchain=/tmp/evil swift-format lint Sources/",
+  "xcrun --sdk /tmp/evil.sdk swift-format lint Sources/",
+  "xcrun --sdk=/tmp/evil.sdk --find swift",
 ]
 
 [command.path_gate]
@@ -115,6 +121,10 @@ delegate_skip = 0
 
 [[command.sub]]
 name = "swift-format"
+delegate_skip = 0
+
+[[command.sub]]
+name = "swiftc"
 delegate_skip = 0
 
 [[command.sub]]

@@ -46,23 +46,8 @@ use lower::{build_matrix, lower_behavior, lower_output};
 use sub::build_subs;
 use validate::read_values_by;
 
-/// `optional_valued` compiles down to membership in BOTH other lists, and that is the whole
-/// mechanism — the walk needs no third state.
-///
-/// Measured before choosing this (`policy::tests::a_flag_declared_in_both_lists_…`): `check_flags`
-/// consults `standalone` first, so the BARE spelling matches there and cannot swallow the next
-/// token; its `=` branch consults `valued`, so the GLUED spelling matches too. Both are honoured,
-/// for different spellings, which is exactly what an optional-value flag means — and it matches
-/// getopt, where an optional argument must be glued (`--flag=x`, never `--flag x`).
-///
-/// So this field buys INTENT, not behaviour. That distinction is the point: the same pair of
-/// memberships previously meant either "a deliberate optional-value flag" or "somebody made a
-/// mistake", and nothing could tell those apart — which is why the overlap audit was blocked on
-/// this. Declaring it here says which one it is, and leaves a raw `standalone`+`valued` overlap
-/// free to become a build error once the existing scopes are sorted.
-///
-/// NOT covered: the short glued form (`-r0`). That reaches the cluster loop, which walks byte by
-/// byte and has no notion of "the rest of this token is my value". Recorded in TODO.md.
+/// Compiles `optional_valued` into both flag lists. `optional_word::remember` does the same
+/// for the next-word form. That module is the only description of either optional form.
 pub(super) fn build_policy(
     standalone: Vec<String>,
     valued: Vec<String>,
@@ -87,6 +72,7 @@ pub(super) fn build_policy(
     OwnedPolicy {
         standalone,
         valued,
+        optional_word: Vec::new(),
         bare: bare.unwrap_or(true),
         max_positional,
         min_positional: None,
@@ -97,10 +83,12 @@ pub(super) fn build_policy(
 }
 
 fn build_handler_policy(toml: types::TomlHandlerPolicy) -> OwnedPolicy {
-    build_policy(
+    let mut policy = build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
-    )
+    );
+    super::optional_word::remember(&mut policy, toml.optional_word);
+    policy
 }
 
 fn build_verb_chain(toml: types::TomlVerbChain) -> types::VerbChainSpec {
@@ -115,10 +103,11 @@ fn build_verb_chain(toml: types::TomlVerbChain) -> types::VerbChainSpec {
 }
 
 fn build_fallback(parent: &str, toml: types::TomlFallback) -> Result<types::FallbackSpec, String> {
-    let policy = build_policy(
+    let mut policy = build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
     );
+    super::optional_word::remember(&mut policy, toml.optional_word);
     let positional_shape = crate::policy::PositionalShape::from_toml(toml.positional_shape.as_deref(), &format!("{parent} fallback"))?;
     let executor = match toml.executor.as_deref() {
         None => None,
@@ -336,6 +325,7 @@ fn build_policy_sub_kind(
         )
     };
     read_values_by(&mut policy, &format!("{parent} {}", toml.name), toml.values)?;
+    super::optional_word::remember(&mut policy, toml.optional_word);
     policy.min_positional = toml.min_positional;
     policy.passthrough = toml.passthrough.map(super::policy::build_passthrough);
     let level: SafetyLevel = toml.level.unwrap_or(TomlLevel::Inert).into();
@@ -645,6 +635,7 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
     }
     super::policy::reads_commands_from(&mut policy.tolerance, &toml.name, &toml.reads_commands_from)?;
     read_values_by(&mut policy, &toml.name, toml.values)?;
+    super::optional_word::remember(&mut policy, toml.optional_word);
 
     let level = toml.level.unwrap_or(TomlLevel::Inert).into();
 

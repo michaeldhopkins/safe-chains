@@ -1,0 +1,65 @@
+[[command]]
+name = "set"
+description = "POSIX, bash, and zsh shell builtin that configures shell execution options and sets positional parameters within the current shell process. Offline and process-local: it makes no network requests and modifies no filesystem paths. With no arguments, it prints the names and values of all shell variables and functions (exposing environment credentials); with bare -o or +o, or zsh +, it prints option settings or variable names. Non-option operands, or operands after -- or -, overwrite $1..$N. Options -e/-o errexit (zsh err_exit), -u/-o nounset (zsh no_unset / inverted unset), and -o pipefail (zsh pipe_fail) govern exit-on-error, unset-variable errors, and pipeline exit status; -E and -T control ERR/DEBUG/RETURN trap inheritance (errtrace, functrace) in bash, while in zsh -E sets pushdsilent and -T sets cdablevars (making unanchored cd targets expand as ~name). Option -a/allexport exports subsequent variable assignments to child processes; -f, -k, -B, -H, -n, -p, -P, -m, -b, -t, -C, posix, vi, and emacs change globbing, keyword assignment, brace/history expansion, execution, privileges, symlink handling, job control, one-command mode, noclobber, or line editing. Options -x/xtrace and -v/verbose print traced commands or input lines; -x expands $PS4 (which can execute command substitutions) and prints expanded values of variables and substitutions. Built into POSIX sh, bash, and zsh with a stable, largely unchanged flag surface across releases."
+url = "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+researched_version = "POSIX.1-2024 set; GNU bash 5.3 patch 20; zsh 5.9.2"
+handler = "set"
+examples_safe = [
+    "set -euo pipefail",
+    "set -e",
+    "set +e",
+    "set -eu",
+    "set +euo pipefail",
+    "set -E -T",
+    "set -o errexit -o nounset -o pipefail",
+    "set -o err_exit -o no_unset -o pipe_fail",
+    "set -o unset",
+    "set -o errtrace",
+    "set -o functrace",
+]
+examples_denied = [
+    "set",
+    "set -o",
+    "set +o",
+    "set -",
+    "set +",
+    "set --",
+    "set -- a b",
+    "set -a",
+    "set -o allexport",
+    "set -x",
+    "set -v",
+    "set -o xtrace",
+    "set -o verbose",
+    "set -f",
+    "set -k",
+    "set -B",
+    "set -H",
+    "set -n",
+    "set -p",
+    "set -P",
+    "set -m",
+    "set -b",
+    "set -t",
+    "set -C",
+    "set -o posix",
+    "set -o vi",
+    "set -o emacs",
+    "set -e foo",
+    "set -o errexit nounset",
+    "set -opipefail",
+    "set -oerrexit",
+    "set $X",
+    "set $(echo -e)",
+    "set *",
+]
+
+[command.handler_policy.options]
+standalone = ["+E", "+T", "+e", "+u", "-E", "-T", "-e", "-u"]
+valued = ["+o", "-o"]
+
+[command.handler_policy.set_options]
+standalone = ["errtrace", "functrace"]
+
+[command.handler_policy.zsh_set_options]
+standalone = ["errexit", "noerrexit", "nopipefail", "nounset", "pipefail", "unset"]

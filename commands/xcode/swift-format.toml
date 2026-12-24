@@ -13,21 +13,42 @@ examples_safe = [
     "xcrun swift-format lint --lines 10:25 --offsets 0:120 --assume-filename Main.swift",
     "swift-format lint -r Sources/",
     "swift-format --version",
-]
-examples_denied = [
     "xcrun swift-format format -i Sources/App.swift",
     "xcrun swift-format format --in-place -r Sources/",
+    "swift-format format --in-place --configuration .swift-format.json Sources/App.swift",
+]
+examples_denied = [
     "xcrun swift-format -i Sources/App.swift",
     "xcrun swift-format format Sources/App.swift",
+    "xcrun swift-format format -i ~/.ssh/id_rsa",
+    "xcrun swift-format format --in-place --follow-symlinks -r Sources/",
+    "xcrun swift-format format -i --configuration ~/.ssh/id_rsa Sources/App.swift",
     "xcrun swift-format dump-configuration",
     "xcrun swift-format lint ~/.ssh/id_rsa",
     "xcrun swift-format lint --configuration ~/.ssh/id_rsa Sources/",
-    "swift-format format -i Sources/App.swift",
 ]
 
 [command.path_gate]
 positional = "read"
 flags = { "--assume-filename" = "read", "--configuration" = "read", "--enable-experimental-feature" = "ignore", "--lines" = "ignore", "--offsets" = "ignore" }
+
+[[command.sub]]
+name = "format"
+level = "SafeWrite"
+writes_cwd = "source"
+bare = false
+min_positional = 1
+require_any = ["--in-place", "-i"]
+standalone = [
+    "--color-diagnostics", "--help",
+    "--ignore-unparsable-files", "--in-place",
+    "--no-color-diagnostics", "--parallel", "--recursive",
+    "-h", "-i", "-p", "-r",
+]
+valued = [
+    "--assume-filename", "--configuration",
+    "--enable-experimental-feature", "--lines", "--offsets",
+]
 
 [[command.sub]]
 name = "lint"

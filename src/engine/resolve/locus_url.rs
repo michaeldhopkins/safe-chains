@@ -96,7 +96,10 @@ fn url_escapes_cwd(url: &str) -> bool {
 }
 
 fn is_clean_url(word: &str) -> bool {
-    !word.contains('$') && !word.contains("__SAFE_CHAINS_") && !url_escapes_cwd(word)
+    !word.contains('$')
+        && !word.contains("__SAFE_CHAINS_")
+        && !word.contains(crate::cst::eval::PATH_STANDIN)
+        && !url_escapes_cwd(word)
 }
 
 fn scheme_in(scheme: &str, allowed: &[&str]) -> bool {

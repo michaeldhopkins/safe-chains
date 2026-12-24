@@ -39,12 +39,14 @@
 <p class="cmd-url"><a href="https://docs.ansible.com/ansible/latest/cli/ansible-playbook.html">https://docs.ansible.com/ansible/latest/cli/ansible-playbook.html</a></p>
 
 - Requires --list-hosts, --list-tasks, --list-tags, --syntax-check.
-- Allowed standalone flags: --help, --list-hosts, --list-tags, --list-tasks, --syntax-check, --version, -h
-- Allowed valued flags: --connection, --extra-vars, --inventory, --limit, --tags, --skip-tags, -C, -c, -e, -i, -l, -t
+- Allowed standalone flags: --check, --help, --list-hosts, --list-tags, --list-tasks, --syntax-check, --version, -C, -h
+- Allowed valued flags: --connection, --extra-vars, --inventory, --limit, --tags, --skip-tags, -c, -e, -i, -l, -t
 
 **Examples:**
 
 - `ansible-playbook --syntax-check site.yml -i ./inventory/hosts.yml`
+- `ansible-playbook -C --list-hosts play.yml`
+- `ansible-playbook --check --list-hosts play.yml`
 
 ### `ansible-vault`
 <p class="cmd-url"><a href="https://docs.ansible.com/ansible/latest/cli/ansible-vault.html">https://docs.ansible.com/ansible/latest/cli/ansible-vault.html</a></p>

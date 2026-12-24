@@ -2732,6 +2732,54 @@ serverless uninstall x	denied
 serverless update	denied
 serverless update x	denied
 serverless x	denied
+set	denied
+set $(echo -e)	denied
+set $X	denied
+set *	denied
+set +	denied
+set +e	inert
+set +euo pipefail	inert
+set +o	denied
+set -	denied
+set --	denied
+set -- a b	denied
+set --help	denied
+set --version	denied
+set -B	denied
+set -C	denied
+set -E -T	inert
+set -H	denied
+set -P	denied
+set -a	denied
+set -b	denied
+set -e	inert
+set -e foo	denied
+set -eu	inert
+set -euo pipefail	inert
+set -f	denied
+set -k	denied
+set -m	denied
+set -n	denied
+set -o	denied
+set -o allexport	denied
+set -o emacs	denied
+set -o err_exit -o no_unset -o pipe_fail	inert
+set -o errexit -o nounset -o pipefail	inert
+set -o errexit nounset	denied
+set -o errtrace	inert
+set -o functrace	inert
+set -o posix	denied
+set -o unset	inert
+set -o verbose	denied
+set -o vi	denied
+set -o xtrace	denied
+set -oerrexit	denied
+set -opipefail	denied
+set -p	denied
+set -t	denied
+set -v	denied
+set -x	denied
+set x	denied
 sfdp	denied
 sfdp --help	safe-write
 sfdp --help -?	safe-write
@@ -9521,7 +9569,45 @@ swift-format --offsets x	denied
 swift-format --version	inert
 swift-format -h	inert
 swift-format -v	inert
-swift-format format -i Sources/App.swift	denied
+swift-format format	denied
+swift-format format --assume-filename x	denied
+swift-format format --color-diagnostics	denied
+swift-format format --color-diagnostics --assume-filename x	denied
+swift-format format --color-diagnostics --help	denied
+swift-format format --color-diagnostics x	denied
+swift-format format --configuration x	denied
+swift-format format --enable-experimental-feature x	denied
+swift-format format --help	inert
+swift-format format --ignore-unparsable-files	denied
+swift-format format --in-place	denied
+swift-format format --in-place --assume-filename x	denied
+swift-format format --in-place --color-diagnostics	denied
+swift-format format --in-place --configuration .swift-format.json Sources/App.swift	safe-write
+swift-format format --in-place --configuration x	denied
+swift-format format --in-place --enable-experimental-feature x	denied
+swift-format format --in-place --help	denied
+swift-format format --in-place --ignore-unparsable-files	denied
+swift-format format --in-place --in-place	denied
+swift-format format --in-place --lines x	denied
+swift-format format --in-place --no-color-diagnostics	denied
+swift-format format --in-place --offsets x	denied
+swift-format format --in-place --parallel	denied
+swift-format format --in-place --recursive	denied
+swift-format format --in-place -h	denied
+swift-format format --in-place -i	denied
+swift-format format --in-place -p	denied
+swift-format format --in-place -r	denied
+swift-format format --lines x	denied
+swift-format format --no-color-diagnostics	denied
+swift-format format --offsets x	denied
+swift-format format --parallel	denied
+swift-format format --recursive	denied
+swift-format format -h	inert
+swift-format format -i	denied
+swift-format format -i Sources/App.swift	safe-write
+swift-format format -p	denied
+swift-format format -r	denied
+swift-format format x	denied
 swift-format lint	safe-read
 swift-format lint --assume-filename x	safe-read
 swift-format lint --color-diagnostics	safe-read
@@ -9547,14 +9633,114 @@ swift-format lint -s	safe-read
 swift-format lint Sources/	safe-read
 swift-format lint x	safe-read
 swift-format x	denied
-swiftc	inert
+swiftc	denied
+swiftc --color-diagnostics	denied
+swiftc --color-diagnostics --help	safe-read
+swiftc --color-diagnostics -D x	denied
+swiftc --color-diagnostics x	denied
 swiftc --help	inert
-swiftc --help --version	inert
-swiftc --help x	denied
-swiftc --version	inert
-swiftc -h	inert
-swiftc -version	inert
-swiftc main.swift	denied
+swiftc --help --color-diagnostics	safe-read
+swiftc --help --help	safe-read
+swiftc --help --no-color-diagnostics	safe-read
+swiftc --help --version	safe-read
+swiftc --help -D x	safe-read
+swiftc --help -F x	safe-read
+swiftc --help -Fsystem x	safe-read
+swiftc --help -I x	safe-read
+swiftc --help -Isystem x	safe-read
+swiftc --help -application-extension	safe-read
+swiftc --help -application-extension-library	safe-read
+swiftc --help -color-diagnostics	safe-read
+swiftc --help -continue-building-after-errors	safe-read
+swiftc --help -default-isolation x	safe-read
+swiftc --help -diagnostic-style x	safe-read
+swiftc --help -disable-experimental-feature x	safe-read
+swiftc --help -disable-upcoming-feature x	safe-read
+swiftc --help -enable-bare-slash-regex	safe-read
+swiftc --help -enable-experimental-feature x	safe-read
+swiftc --help -enable-upcoming-feature x	safe-read
+swiftc --help -help	safe-read
+swiftc --help -j x	safe-read
+swiftc --help -language-mode x	safe-read
+swiftc --help -module-name x	safe-read
+swiftc --help -no-color-diagnostics	safe-read
+swiftc --help -no-warnings-as-errors	safe-read
+swiftc --help -no-whole-module-optimization	safe-read
+swiftc --help -nostdimport	safe-read
+swiftc --help -nostdlibimport	safe-read
+swiftc --help -package-name x	safe-read
+swiftc --help -parse	safe-read
+swiftc --help -parse-as-library	safe-read
+swiftc --help -parseable-output	safe-read
+swiftc --help -sdk x	safe-read
+swiftc --help -strict-concurrency x	safe-read
+swiftc --help -strict-memory-safety	safe-read
+swiftc --help -suppress-notes	safe-read
+swiftc --help -suppress-remarks	safe-read
+swiftc --help -suppress-warnings	safe-read
+swiftc --help -swift-version x	safe-read
+swiftc --help -target x	safe-read
+swiftc --help -typecheck	safe-read
+swiftc --help -version	safe-read
+swiftc --help -warn-concurrency	safe-read
+swiftc --help -warn-implicit-overrides	safe-read
+swiftc --help -warnings-as-errors	safe-read
+swiftc --help -whole-module-optimization	safe-read
+swiftc --no-color-diagnostics	denied
+swiftc --version	safe-read
+swiftc -D x	denied
+swiftc -F x	denied
+swiftc -Fsystem x	denied
+swiftc -I x	denied
+swiftc -Isystem x	denied
+swiftc -application-extension	denied
+swiftc -application-extension-library	denied
+swiftc -color-diagnostics	denied
+swiftc -continue-building-after-errors	denied
+swiftc -default-isolation x	denied
+swiftc -diagnostic-style x	denied
+swiftc -disable-experimental-feature x	denied
+swiftc -disable-upcoming-feature x	denied
+swiftc -enable-bare-slash-regex	denied
+swiftc -enable-experimental-feature x	denied
+swiftc -enable-upcoming-feature x	denied
+swiftc -help	safe-read
+swiftc -j x	denied
+swiftc -language-mode x	denied
+swiftc -module-name x	denied
+swiftc -no-color-diagnostics	denied
+swiftc -no-warnings-as-errors	denied
+swiftc -no-whole-module-optimization	denied
+swiftc -nostdimport	denied
+swiftc -nostdlibimport	denied
+swiftc -package-name x	denied
+swiftc -parse	safe-read
+swiftc -parse -I ./Sources -F ./Frameworks Sources/App.swift	safe-read
+swiftc -parse -Xfrontend -emit-sil Sources/App.swift	denied
+swiftc -parse -load-plugin-executable /tmp/plugin#Mod Sources/App.swift	denied
+swiftc -parse @args.txt Sources/App.swift	denied
+swiftc -parse Sources/App.swift	safe-read
+swiftc -parse ~/.ssh/id_rsa	denied
+swiftc -parse-as-library	denied
+swiftc -parseable-output	denied
+swiftc -sdk x	denied
+swiftc -strict-concurrency x	denied
+swiftc -strict-memory-safety	denied
+swiftc -suppress-notes	denied
+swiftc -suppress-remarks	denied
+swiftc -suppress-warnings	denied
+swiftc -swift-version x	denied
+swiftc -target x	denied
+swiftc -typecheck	safe-read
+swiftc -typecheck -I /tmp/evil Sources/App.swift	denied
+swiftc -typecheck -plugin-path /tmp/plugins Sources/App.swift	denied
+swiftc -typecheck -swift-version 6 Sources/App.swift	safe-read
+swiftc -version	safe-read
+swiftc -warn-concurrency	denied
+swiftc -warn-implicit-overrides	denied
+swiftc -warnings-as-errors	denied
+swiftc -whole-module-optimization	denied
+swiftc Sources/App.swift	denied
 swiftc x	denied
 swiftformat	denied
 swiftformat --config .swiftformat Sources/	safe-write

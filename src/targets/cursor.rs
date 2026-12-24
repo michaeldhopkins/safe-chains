@@ -140,7 +140,6 @@ impl HookFormat for CursorHookFormat {
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
     }
-
     fn has_ask(&self) -> bool {
         true
     }
@@ -152,6 +151,11 @@ impl HookFormat for CursorHookFormat {
             "agent_message": reason,
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(json!({"hook_event_name": "beforeShellExecution", "command": command}), cwd)
     }
 }
 

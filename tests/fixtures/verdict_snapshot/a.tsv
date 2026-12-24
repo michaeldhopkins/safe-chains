@@ -3,6 +3,10 @@ ACK_OPTIONS=--pager=/tmp/x ack foo	denied
 ACK_PAGER=/tmp/x ack foo	denied
 ACK_PAGER_COLOR=/tmp/x ack foo	denied
 ANSIBLE_VAULT_PASSWORD_FILE=./pw.sh ansible-vault encrypt ./a.yml	denied
+APT_CONFIG=/tmp/apt.conf apt list	denied
+APT_CONFIG=/tmp/apt.conf apt-cache show bash	denied
+APT_CONFIG=/tmp/apt.conf apt-get indextargets	denied
+APT_PAGER='sh -c evil' apt list	denied
 a2p	inert
 a2p --help	denied
 a2p --version	denied
@@ -1625,15 +1629,19 @@ ansible-lint -w x	safe-write
 ansible-lint -x x	safe-read
 ansible-lint x	safe-read
 ansible-playbook	denied
+ansible-playbook --check	denied
+ansible-playbook --check --become --list-hosts play.yml	denied
+ansible-playbook --check --connection x	denied
+ansible-playbook --check --help	denied
+ansible-playbook --check --list-hosts play.yml	inert
+ansible-playbook --check x	denied
 ansible-playbook --connection x	denied
 ansible-playbook --extra-vars x	denied
 ansible-playbook --help	inert
-ansible-playbook --help --connection x	denied
-ansible-playbook --help --list-hosts	inert
-ansible-playbook --help x	denied
 ansible-playbook --inventory x	denied
 ansible-playbook --limit x	denied
 ansible-playbook --list-hosts	inert
+ansible-playbook --list-hosts --check	inert
 ansible-playbook --list-hosts --connection x	inert
 ansible-playbook --list-hosts --extra-vars x	inert
 ansible-playbook --list-hosts --help	inert
@@ -1646,7 +1654,7 @@ ansible-playbook --list-hosts --skip-tags x	inert
 ansible-playbook --list-hosts --syntax-check	inert
 ansible-playbook --list-hosts --tags x	inert
 ansible-playbook --list-hosts --version	inert
-ansible-playbook --list-hosts -C x	inert
+ansible-playbook --list-hosts -C	inert
 ansible-playbook --list-hosts -c x	inert
 ansible-playbook --list-hosts -e x	inert
 ansible-playbook --list-hosts -h	inert
@@ -1660,7 +1668,9 @@ ansible-playbook --syntax-check	inert
 ansible-playbook --syntax-check site.yml -i ./inventory/hosts.yml	inert
 ansible-playbook --tags x	denied
 ansible-playbook --version	denied
-ansible-playbook -C x	denied
+ansible-playbook -C	denied
+ansible-playbook -C --become --list-hosts play.yml	denied
+ansible-playbook -C --list-hosts play.yml	inert
 ansible-playbook -c x	denied
 ansible-playbook -e x	denied
 ansible-playbook -h	inert
@@ -2064,6 +2074,1397 @@ apropos -s 1 grep	inert
 apropos -s x	inert
 apropos foo	inert
 apropos x	inert
+apt	denied
+apt --all-versions	denied
+apt --all-versions --audit	denied
+apt --all-versions --cli-version x	denied
+apt --all-versions x	denied
+apt --audit	denied
+apt --cli-version 0.1 list	safe-read
+apt --cli-version x	denied
+apt --color	denied
+apt --color list	safe-read
+apt --color=false	denied
+apt --color=false list	safe-read
+apt --color=true	denied
+apt --config-file /tmp/apt.conf list	denied
+apt --config-file=/tmp/apt.conf list	denied
+apt --default-release x	denied
+apt --help	inert
+apt --installed	denied
+apt --installed list	safe-read
+apt --names-only	denied
+apt --no-color	denied
+apt --option APT::Update::Pre-Invoke=/tmp/x list	denied
+apt --option=APT::Update::Pre-Invoke=/tmp/x list	denied
+apt --quiet	denied
+apt --quiet list	safe-read
+apt --quiet=0	denied
+apt --quiet=1	denied
+apt --quiet=2	denied
+apt --quiet=2 list	safe-read
+apt --silent	denied
+apt --silent=0	denied
+apt --silent=1	denied
+apt --silent=2	denied
+apt --target-release x	denied
+apt --version	inert
+apt -a	denied
+apt -a list bash	safe-read
+apt -a show bash	safe-read
+apt -c /tmp/apt.conf list	denied
+apt -c/tmp/apt.conf list	denied
+apt -c=/tmp/apt.conf list	denied
+apt -h	inert
+apt -n	denied
+apt -n search editor	safe-read
+apt -o APT::Update::Pre-Invoke=/tmp/x list	denied
+apt -o=APT::Update::Pre-Invoke=/tmp/x list	denied
+apt -oAPT::Update::Pre-Invoke=/tmp/x list	denied
+apt -q	denied
+apt -q list	safe-read
+apt -q0	denied
+apt -q1	denied
+apt -q2	denied
+apt -q=0	denied
+apt -q=1	denied
+apt -q=2	denied
+apt -q=2 list	safe-read
+apt -qq list	safe-read
+apt -t stable policy bash	safe-read
+apt -t x	denied
+apt -v	inert
+apt -v list	safe-read
+apt depends	safe-read
+apt depends --audit	safe-read
+apt depends --audit --breaks	safe-read
+apt depends --audit --cli-version x	safe-read
+apt depends --audit x	denied
+apt depends --breaks	safe-read
+apt depends --cli-version x	safe-read
+apt depends --color	safe-read
+apt depends --color=false	safe-read
+apt depends --color=true	safe-read
+apt depends --conflicts	safe-read
+apt depends --default-release x	safe-read
+apt depends --depends	safe-read
+apt depends --enhances	safe-read
+apt depends --generate	safe-read
+apt depends --help	safe-read
+apt depends --implicit	safe-read
+apt depends --important	safe-read
+apt depends --installed	safe-read
+apt depends --no-breaks	safe-read
+apt depends --no-color	safe-read
+apt depends --no-conflicts	safe-read
+apt depends --no-depends	safe-read
+apt depends --no-enhances	safe-read
+apt depends --no-generate	safe-read
+apt depends --no-installed	safe-read
+apt depends --no-pre-depends	safe-read
+apt depends --no-recommends	safe-read
+apt depends --no-replaces	safe-read
+apt depends --no-suggests	safe-read
+apt depends --pre-depends	safe-read
+apt depends --quiet	safe-read
+apt depends --quiet=0	safe-read
+apt depends --quiet=1	safe-read
+apt depends --quiet=2	safe-read
+apt depends --recommends	safe-read
+apt depends --recurse	safe-read
+apt depends --replaces	safe-read
+apt depends --silent	safe-read
+apt depends --silent=0	safe-read
+apt depends --silent=1	safe-read
+apt depends --silent=2	safe-read
+apt depends --suggests	safe-read
+apt depends --target-release x	safe-read
+apt depends --version	safe-read
+apt depends -g	safe-read
+apt depends -h	safe-read
+apt depends -i	safe-read
+apt depends -q	safe-read
+apt depends -q0	safe-read
+apt depends -q1	safe-read
+apt depends -q2	safe-read
+apt depends -q=0	safe-read
+apt depends -q=1	safe-read
+apt depends -q=2	safe-read
+apt depends -t x	safe-read
+apt depends -v	safe-read
+apt depends ./x.deb	denied
+apt depends bash	safe-read
+apt depends x	denied
+apt help	inert
+apt help --audit	inert
+apt help --audit --cli-version x	inert
+apt help --audit --color	inert
+apt help --audit x	denied
+apt help --cli-version x	inert
+apt help --color	inert
+apt help --color=false	inert
+apt help --color=true	inert
+apt help --help	inert
+apt help --no-color	inert
+apt help --quiet	inert
+apt help --quiet=0	inert
+apt help --quiet=1	inert
+apt help --quiet=2	inert
+apt help --silent	inert
+apt help --silent=0	inert
+apt help --silent=1	inert
+apt help --silent=2	inert
+apt help --version	inert
+apt help -h	inert
+apt help -q	inert
+apt help -q0	inert
+apt help -q1	inert
+apt help -q2	inert
+apt help -q=0	inert
+apt help -q=1	inert
+apt help -q=2	inert
+apt help -v	inert
+apt help list	inert
+apt help x	denied
+apt info	safe-read
+apt info --all-versions	safe-read
+apt info --all-versions --audit	safe-read
+apt info --all-versions --cli-version x	safe-read
+apt info --all-versions x	denied
+apt info --audit	safe-read
+apt info --cli-version x	safe-read
+apt info --color	safe-read
+apt info --color=false	safe-read
+apt info --color=true	safe-read
+apt info --full	safe-read
+apt info --help	safe-read
+apt info --no-all-versions	safe-read
+apt info --no-color	safe-read
+apt info --quiet	safe-read
+apt info --quiet=0	safe-read
+apt info --quiet=1	safe-read
+apt info --quiet=2	safe-read
+apt info --silent	safe-read
+apt info --silent=0	safe-read
+apt info --silent=1	safe-read
+apt info --silent=2	safe-read
+apt info --version	safe-read
+apt info -a	safe-read
+apt info -f	safe-read
+apt info -h	safe-read
+apt info -q	safe-read
+apt info -q0	safe-read
+apt info -q1	safe-read
+apt info -q2	safe-read
+apt info -q=0	safe-read
+apt info -q=1	safe-read
+apt info -q=2	safe-read
+apt info -v	safe-read
+apt info ./x.deb	denied
+apt info bash	safe-read
+apt info x	denied
+apt install curl	denied
+apt list	safe-read
+apt list *.deb	denied
+apt list --all-versions	safe-read
+apt list --all-versions --audit	safe-read
+apt list --all-versions --cli-version x	safe-read
+apt list --all-versions x	denied
+apt list --audit	safe-read
+apt list --cli-version x	safe-read
+apt list --cli-version=0.1	safe-read
+apt list --color	safe-read
+apt list --color=false	safe-read
+apt list --color=true	safe-read
+apt list --config-file /tmp/apt.conf	denied
+apt list --config-file=/tmp/apt.conf	denied
+apt list --default-release x	safe-read
+apt list --help	safe-read
+apt list --installed	safe-read
+apt list --manual-installed	safe-read
+apt list --no-all-versions	safe-read
+apt list --no-color	safe-read
+apt list --option APT::Update::Pre-Invoke=/tmp/x	denied
+apt list --option=APT::Update::Pre-Invoke=/tmp/x	denied
+apt list --quiet	safe-read
+apt list --quiet=0	safe-read
+apt list --quiet=1	safe-read
+apt list --quiet=2	safe-read
+apt list --silent	safe-read
+apt list --silent=0	safe-read
+apt list --silent=1	safe-read
+apt list --silent=2	safe-read
+apt list --snapshot=20240101T000000Z	denied
+apt list --target-release x	safe-read
+apt list --target-release=stable	safe-read
+apt list --upgradable	safe-read
+apt list --upgradeable	safe-read
+apt list --verbose	safe-read
+apt list --version	safe-read
+apt list --with-source ./x.deb	denied
+apt list -S 20240101T000000Z	denied
+apt list -a	safe-read
+apt list -c /tmp/apt.conf	denied
+apt list -c/tmp/apt.conf	denied
+apt list -c=/tmp/apt.conf	denied
+apt list -h	safe-read
+apt list -i	safe-read
+apt list -o APT::Update::Pre-Invoke=/tmp/x	denied
+apt list -o=APT::Update::Pre-Invoke=/tmp/x	denied
+apt list -oAPT::Update::Pre-Invoke=/tmp/x	denied
+apt list -q	safe-read
+apt list -q0	safe-read
+apt list -q1	safe-read
+apt list -q2	safe-read
+apt list -q=0	safe-read
+apt list -q=1	safe-read
+apt list -q=2	safe-read
+apt list -qq	safe-read
+apt list -t x	safe-read
+apt list -tstable	safe-read
+apt list -u	safe-read
+apt list -v	safe-read
+apt list x	denied
+apt policy	safe-read
+apt policy --audit	safe-read
+apt policy --audit --cli-version x	safe-read
+apt policy --audit --color	safe-read
+apt policy --audit x	denied
+apt policy --cli-version x	safe-read
+apt policy --color	safe-read
+apt policy --color=false	safe-read
+apt policy --color=true	safe-read
+apt policy --default-release x	safe-read
+apt policy --generate	safe-read
+apt policy --help	safe-read
+apt policy --no-color	safe-read
+apt policy --no-generate	safe-read
+apt policy --quiet	safe-read
+apt policy --quiet=0	safe-read
+apt policy --quiet=1	safe-read
+apt policy --quiet=2	safe-read
+apt policy --silent	safe-read
+apt policy --silent=0	safe-read
+apt policy --silent=1	safe-read
+apt policy --silent=2	safe-read
+apt policy --target-release x	safe-read
+apt policy --version	safe-read
+apt policy -S 20240101T000000Z	denied
+apt policy -g	safe-read
+apt policy -h	safe-read
+apt policy -p /tmp/cache	denied
+apt policy -q	safe-read
+apt policy -q0	safe-read
+apt policy -q1	safe-read
+apt policy -q2	safe-read
+apt policy -q=0	safe-read
+apt policy -q=1	safe-read
+apt policy -q=2	safe-read
+apt policy -s /tmp/src	denied
+apt policy -t x	safe-read
+apt policy -v	safe-read
+apt policy /tmp/x.deb	denied
+apt policy bash	safe-read
+apt policy x	denied
+apt rdepends	safe-read
+apt rdepends --audit	safe-read
+apt rdepends --audit --breaks	safe-read
+apt rdepends --audit --cli-version x	safe-read
+apt rdepends --audit x	denied
+apt rdepends --breaks	safe-read
+apt rdepends --cli-version x	safe-read
+apt rdepends --color	safe-read
+apt rdepends --color=false	safe-read
+apt rdepends --color=true	safe-read
+apt rdepends --conflicts	safe-read
+apt rdepends --default-release x	safe-read
+apt rdepends --depends	safe-read
+apt rdepends --enhances	safe-read
+apt rdepends --generate	safe-read
+apt rdepends --help	safe-read
+apt rdepends --implicit	safe-read
+apt rdepends --important	safe-read
+apt rdepends --installed	safe-read
+apt rdepends --no-breaks	safe-read
+apt rdepends --no-color	safe-read
+apt rdepends --no-conflicts	safe-read
+apt rdepends --no-depends	safe-read
+apt rdepends --no-enhances	safe-read
+apt rdepends --no-generate	safe-read
+apt rdepends --no-installed	safe-read
+apt rdepends --no-pre-depends	safe-read
+apt rdepends --no-recommends	safe-read
+apt rdepends --no-replaces	safe-read
+apt rdepends --no-suggests	safe-read
+apt rdepends --pre-depends	safe-read
+apt rdepends --quiet	safe-read
+apt rdepends --quiet=0	safe-read
+apt rdepends --quiet=1	safe-read
+apt rdepends --quiet=2	safe-read
+apt rdepends --recommends	safe-read
+apt rdepends --recurse	safe-read
+apt rdepends --replaces	safe-read
+apt rdepends --silent	safe-read
+apt rdepends --silent=0	safe-read
+apt rdepends --silent=1	safe-read
+apt rdepends --silent=2	safe-read
+apt rdepends --suggests	safe-read
+apt rdepends --target-release x	safe-read
+apt rdepends --version	safe-read
+apt rdepends -g	safe-read
+apt rdepends -h	safe-read
+apt rdepends -i	safe-read
+apt rdepends -q	safe-read
+apt rdepends -q0	safe-read
+apt rdepends -q1	safe-read
+apt rdepends -q2	safe-read
+apt rdepends -q=0	safe-read
+apt rdepends -q=1	safe-read
+apt rdepends -q=2	safe-read
+apt rdepends -t x	safe-read
+apt rdepends -v	safe-read
+apt rdepends bash	safe-read
+apt rdepends x	denied
+apt search	safe-read
+apt search --audit	safe-read
+apt search --audit --cli-version x	safe-read
+apt search --audit --color	safe-read
+apt search --audit x	denied
+apt search --cli-version x	safe-read
+apt search --color	safe-read
+apt search --color=false	safe-read
+apt search --color=true	safe-read
+apt search --default-release x	safe-read
+apt search --full	safe-read
+apt search --generate	safe-read
+apt search --help	safe-read
+apt search --names-only	safe-read
+apt search --names-only editor	safe-read
+apt search --no-color	safe-read
+apt search --no-generate	safe-read
+apt search --print-uris editor	denied
+apt search --quiet	safe-read
+apt search --quiet=0	safe-read
+apt search --quiet=1	safe-read
+apt search --quiet=2	safe-read
+apt search --silent	safe-read
+apt search --silent=0	safe-read
+apt search --silent=1	safe-read
+apt search --silent=2	safe-read
+apt search --target-release x	safe-read
+apt search --version	safe-read
+apt search -f	safe-read
+apt search -g	safe-read
+apt search -h	safe-read
+apt search -n	safe-read
+apt search -q	safe-read
+apt search -q0	safe-read
+apt search -q1	safe-read
+apt search -q2	safe-read
+apt search -q=0	safe-read
+apt search -q=1	safe-read
+apt search -q=2	safe-read
+apt search -t x	safe-read
+apt search -v	safe-read
+apt search -y editor	denied
+apt search editor	safe-read
+apt search x	denied
+apt search ~/.ssh/id_ed25519	denied
+apt show	safe-read
+apt show '?installed'	safe-read
+apt show --all-versions	safe-read
+apt show --all-versions --audit	safe-read
+apt show --all-versions --cli-version x	safe-read
+apt show --all-versions x	denied
+apt show --audit	safe-read
+apt show --cli-version x	safe-read
+apt show --color	safe-read
+apt show --color=false	safe-read
+apt show --color=true	safe-read
+apt show --full	safe-read
+apt show --full bash	safe-read
+apt show --help	safe-read
+apt show --no-all-versions	safe-read
+apt show --no-all-versions bash	safe-read
+apt show --no-color	safe-read
+apt show --quiet	safe-read
+apt show --quiet=0	safe-read
+apt show --quiet=1	safe-read
+apt show --quiet=2	safe-read
+apt show --silent	safe-read
+apt show --silent=0	safe-read
+apt show --silent=1	safe-read
+apt show --silent=2	safe-read
+apt show --version	safe-read
+apt show --with-source ./x.deb bash	denied
+apt show -a	safe-read
+apt show -f	safe-read
+apt show -h	safe-read
+apt show -q	safe-read
+apt show -q0	safe-read
+apt show -q1	safe-read
+apt show -q2	safe-read
+apt show -q=0	safe-read
+apt show -q=1	safe-read
+apt show -q=2	safe-read
+apt show -t stable bash	denied
+apt show -v	safe-read
+apt show ./x.changes	denied
+apt show ./x.ddeb	denied
+apt show ./x.deb	denied
+apt show ./x.deb/stable	denied
+apt show /tmp/x.deb	denied
+apt show ?installed	denied
+apt show bash	safe-read
+apt show bash ./x.deb	denied
+apt show bash/stable	safe-read
+apt show bash:amd64	safe-read
+apt show bash=1.2.3-1	safe-read
+apt show x	denied
+apt show ~/.ssh/id_ed25519	denied
+apt show ~i	safe-read
+apt showsrc	safe-read
+apt showsrc --audit	safe-read
+apt showsrc --audit --cli-version x	safe-read
+apt showsrc --audit --color	safe-read
+apt showsrc --audit x	denied
+apt showsrc --cli-version x	safe-read
+apt showsrc --color	safe-read
+apt showsrc --color=false	safe-read
+apt showsrc --color=true	safe-read
+apt showsrc --default-release x	safe-read
+apt showsrc --generate	safe-read
+apt showsrc --help	safe-read
+apt showsrc --no-color	safe-read
+apt showsrc --no-generate	safe-read
+apt showsrc --only-source	safe-read
+apt showsrc --quiet	safe-read
+apt showsrc --quiet=0	safe-read
+apt showsrc --quiet=1	safe-read
+apt showsrc --quiet=2	safe-read
+apt showsrc --silent	safe-read
+apt showsrc --silent=0	safe-read
+apt showsrc --silent=1	safe-read
+apt showsrc --silent=2	safe-read
+apt showsrc --target-release x	safe-read
+apt showsrc --version	safe-read
+apt showsrc -g	safe-read
+apt showsrc -h	safe-read
+apt showsrc -q	safe-read
+apt showsrc -q0	safe-read
+apt showsrc -q1	safe-read
+apt showsrc -q2	safe-read
+apt showsrc -q=0	safe-read
+apt showsrc -q=1	safe-read
+apt showsrc -q=2	safe-read
+apt showsrc -t x	safe-read
+apt showsrc -v	safe-read
+apt showsrc ./x.changes	denied
+apt showsrc bash	safe-read
+apt showsrc src:bash	safe-read
+apt showsrc x	denied
+apt update	denied
+apt why	denied
+apt why --audit	denied
+apt why --audit --cli-version x	denied
+apt why --audit --color	denied
+apt why --audit x	denied
+apt why --cli-version x	denied
+apt why --color	denied
+apt why --color=false	denied
+apt why --color=true	denied
+apt why --help	denied
+apt why --no-color	denied
+apt why --quiet	denied
+apt why --quiet=0	denied
+apt why --quiet=1	denied
+apt why --quiet=2	denied
+apt why --silent	denied
+apt why --silent=0	denied
+apt why --silent=1	denied
+apt why --silent=2	denied
+apt why --version	denied
+apt why -h	denied
+apt why -q	denied
+apt why -q0	denied
+apt why -q1	denied
+apt why -q2	denied
+apt why -q=0	denied
+apt why -q=1	denied
+apt why -q=2	denied
+apt why -v	denied
+apt why bash	safe-read
+apt why x	denied
+apt why-not	denied
+apt why-not --audit	denied
+apt why-not --audit --cli-version x	denied
+apt why-not --audit --color	denied
+apt why-not --audit x	denied
+apt why-not --cli-version x	denied
+apt why-not --color	denied
+apt why-not --color=false	denied
+apt why-not --color=true	denied
+apt why-not --help	denied
+apt why-not --no-color	denied
+apt why-not --quiet	denied
+apt why-not --quiet=0	denied
+apt why-not --quiet=1	denied
+apt why-not --quiet=2	denied
+apt why-not --silent	denied
+apt why-not --silent=0	denied
+apt why-not --silent=1	denied
+apt why-not --silent=2	denied
+apt why-not --version	denied
+apt why-not -h	denied
+apt why-not -q	denied
+apt why-not -q0	denied
+apt why-not -q1	denied
+apt why-not -q2	denied
+apt why-not -q=0	denied
+apt why-not -q=1	denied
+apt why-not -q=2	denied
+apt why-not -v	denied
+apt why-not bash	safe-read
+apt why-not x	denied
+apt x	denied
+apt-cache	denied
+apt-cache --all-versions	denied
+apt-cache --all-versions --audit	denied
+apt-cache --all-versions --default-release x	denied
+apt-cache --all-versions x	denied
+apt-cache --audit	denied
+apt-cache --cli-version 3.0 show bash	denied
+apt-cache --color	denied
+apt-cache --color=false	denied
+apt-cache --color=true	denied
+apt-cache --config-file /tmp/apt.conf show bash	denied
+apt-cache --config-file=/tmp/apt.conf show bash	denied
+apt-cache --default-release x	denied
+apt-cache --generate	denied
+apt-cache --help	inert
+apt-cache --installed	denied
+apt-cache --installed rdepends bash	safe-read
+apt-cache --names-only	denied
+apt-cache --names-only search editor	safe-read
+apt-cache --no-all-versions	denied
+apt-cache --no-all-versions show bash	safe-read
+apt-cache --no-color	denied
+apt-cache --no-generate	denied
+apt-cache --no-generate policy bash	safe-read
+apt-cache --option APT::Update::Pre-Invoke=/tmp/x show bash	denied
+apt-cache --option=APT::Update::Pre-Invoke=/tmp/x show bash	denied
+apt-cache --quiet	denied
+apt-cache --quiet=0	denied
+apt-cache --quiet=1	denied
+apt-cache --quiet=2	denied
+apt-cache --recurse	denied
+apt-cache --recurse depends bash	safe-read
+apt-cache --silent	denied
+apt-cache --silent=0	denied
+apt-cache --silent=1	denied
+apt-cache --silent=2	denied
+apt-cache --target-release x	denied
+apt-cache --version	inert
+apt-cache -a	denied
+apt-cache -a show bash	safe-read
+apt-cache -c /tmp/apt.conf show bash	denied
+apt-cache -c/tmp/apt.conf show bash	denied
+apt-cache -c=/tmp/apt.conf show bash	denied
+apt-cache -g	denied
+apt-cache -h	inert
+apt-cache -n	denied
+apt-cache -n search editor	safe-read
+apt-cache -o APT::Update::Pre-Invoke=/tmp/x show bash	denied
+apt-cache -o=APT::Update::Pre-Invoke=/tmp/x show bash	denied
+apt-cache -oAPT::Update::Pre-Invoke=/tmp/x show bash	denied
+apt-cache -q	denied
+apt-cache -q show bash	safe-read
+apt-cache -q0	denied
+apt-cache -q1	denied
+apt-cache -q2	denied
+apt-cache -q=0	denied
+apt-cache -q=1	denied
+apt-cache -q=2	denied
+apt-cache -q=2 show bash	safe-read
+apt-cache -t stable policy bash	safe-read
+apt-cache -t x	denied
+apt-cache -v	inert
+apt-cache depends	safe-read
+apt-cache depends --audit	safe-read
+apt-cache depends --audit --breaks	safe-read
+apt-cache depends --audit --default-release x	safe-read
+apt-cache depends --audit x	denied
+apt-cache depends --breaks	safe-read
+apt-cache depends --color	safe-read
+apt-cache depends --color=false	safe-read
+apt-cache depends --color=true	safe-read
+apt-cache depends --conflicts	safe-read
+apt-cache depends --default-release x	safe-read
+apt-cache depends --depends	safe-read
+apt-cache depends --enhances	safe-read
+apt-cache depends --generate	safe-read
+apt-cache depends --help	safe-read
+apt-cache depends --implicit	safe-read
+apt-cache depends --important	safe-read
+apt-cache depends --installed	safe-read
+apt-cache depends --no-breaks	safe-read
+apt-cache depends --no-color	safe-read
+apt-cache depends --no-conflicts	safe-read
+apt-cache depends --no-depends	safe-read
+apt-cache depends --no-enhances	safe-read
+apt-cache depends --no-generate	safe-read
+apt-cache depends --no-installed	safe-read
+apt-cache depends --no-installed bash	safe-read
+apt-cache depends --no-pre-depends	safe-read
+apt-cache depends --no-recommends	safe-read
+apt-cache depends --no-recommends bash	safe-read
+apt-cache depends --no-replaces	safe-read
+apt-cache depends --no-suggests	safe-read
+apt-cache depends --pre-depends	safe-read
+apt-cache depends --quiet	safe-read
+apt-cache depends --quiet=0	safe-read
+apt-cache depends --quiet=1	safe-read
+apt-cache depends --quiet=2	safe-read
+apt-cache depends --recommends	safe-read
+apt-cache depends --recurse	safe-read
+apt-cache depends --recurse bash	safe-read
+apt-cache depends --replaces	safe-read
+apt-cache depends --silent	safe-read
+apt-cache depends --silent=0	safe-read
+apt-cache depends --silent=1	safe-read
+apt-cache depends --silent=2	safe-read
+apt-cache depends --suggests	safe-read
+apt-cache depends --target-release x	safe-read
+apt-cache depends --version	safe-read
+apt-cache depends -g	safe-read
+apt-cache depends -h	safe-read
+apt-cache depends -i	safe-read
+apt-cache depends -q	safe-read
+apt-cache depends -q0	safe-read
+apt-cache depends -q1	safe-read
+apt-cache depends -q2	safe-read
+apt-cache depends -q=0	safe-read
+apt-cache depends -q=1	safe-read
+apt-cache depends -q=2	safe-read
+apt-cache depends -t x	safe-read
+apt-cache depends -v	safe-read
+apt-cache depends ./x.deb	denied
+apt-cache depends bash	safe-read
+apt-cache depends x	denied
+apt-cache dotty	safe-read
+apt-cache dotty --audit	safe-read
+apt-cache dotty --audit --color	safe-read
+apt-cache dotty --audit --default-release x	safe-read
+apt-cache dotty --audit x	safe-read
+apt-cache dotty --color	safe-read
+apt-cache dotty --color=false	safe-read
+apt-cache dotty --color=true	safe-read
+apt-cache dotty --default-release x	safe-read
+apt-cache dotty --generate	safe-read
+apt-cache dotty --help	safe-read
+apt-cache dotty --no-color	safe-read
+apt-cache dotty --no-generate	safe-read
+apt-cache dotty --quiet	safe-read
+apt-cache dotty --quiet=0	safe-read
+apt-cache dotty --quiet=1	safe-read
+apt-cache dotty --quiet=2	safe-read
+apt-cache dotty --silent	safe-read
+apt-cache dotty --silent=0	safe-read
+apt-cache dotty --silent=1	safe-read
+apt-cache dotty --silent=2	safe-read
+apt-cache dotty --target-release x	safe-read
+apt-cache dotty --version	safe-read
+apt-cache dotty -g	safe-read
+apt-cache dotty -h	safe-read
+apt-cache dotty -q	safe-read
+apt-cache dotty -q0	safe-read
+apt-cache dotty -q1	safe-read
+apt-cache dotty -q2	safe-read
+apt-cache dotty -q=0	safe-read
+apt-cache dotty -q=1	safe-read
+apt-cache dotty -q=2	safe-read
+apt-cache dotty -t x	safe-read
+apt-cache dotty -v	safe-read
+apt-cache dotty bash	safe-read
+apt-cache dotty x	safe-read
+apt-cache dump	safe-read
+apt-cache dump --audit	safe-read
+apt-cache dump --audit --color	safe-read
+apt-cache dump --audit --default-release x	safe-read
+apt-cache dump --audit x	denied
+apt-cache dump --color	safe-read
+apt-cache dump --color=false	safe-read
+apt-cache dump --color=true	safe-read
+apt-cache dump --default-release x	safe-read
+apt-cache dump --generate	safe-read
+apt-cache dump --help	safe-read
+apt-cache dump --no-color	safe-read
+apt-cache dump --no-generate	safe-read
+apt-cache dump --quiet	safe-read
+apt-cache dump --quiet=0	safe-read
+apt-cache dump --quiet=1	safe-read
+apt-cache dump --quiet=2	safe-read
+apt-cache dump --silent	safe-read
+apt-cache dump --silent=0	safe-read
+apt-cache dump --silent=1	safe-read
+apt-cache dump --silent=2	safe-read
+apt-cache dump --target-release x	safe-read
+apt-cache dump --version	safe-read
+apt-cache dump -g	safe-read
+apt-cache dump -h	safe-read
+apt-cache dump -q	safe-read
+apt-cache dump -q0	safe-read
+apt-cache dump -q1	safe-read
+apt-cache dump -q2	safe-read
+apt-cache dump -q=0	safe-read
+apt-cache dump -q=1	safe-read
+apt-cache dump -q=2	safe-read
+apt-cache dump -t x	safe-read
+apt-cache dump -v	safe-read
+apt-cache dump x	denied
+apt-cache dumpavail	safe-read
+apt-cache dumpavail --audit	safe-read
+apt-cache dumpavail --audit --color	safe-read
+apt-cache dumpavail --audit --default-release x	safe-read
+apt-cache dumpavail --audit x	denied
+apt-cache dumpavail --color	safe-read
+apt-cache dumpavail --color=false	safe-read
+apt-cache dumpavail --color=true	safe-read
+apt-cache dumpavail --default-release x	safe-read
+apt-cache dumpavail --generate	safe-read
+apt-cache dumpavail --help	safe-read
+apt-cache dumpavail --no-color	safe-read
+apt-cache dumpavail --no-generate	safe-read
+apt-cache dumpavail --quiet	safe-read
+apt-cache dumpavail --quiet=0	safe-read
+apt-cache dumpavail --quiet=1	safe-read
+apt-cache dumpavail --quiet=2	safe-read
+apt-cache dumpavail --silent	safe-read
+apt-cache dumpavail --silent=0	safe-read
+apt-cache dumpavail --silent=1	safe-read
+apt-cache dumpavail --silent=2	safe-read
+apt-cache dumpavail --target-release x	safe-read
+apt-cache dumpavail --version	safe-read
+apt-cache dumpavail -g	safe-read
+apt-cache dumpavail -h	safe-read
+apt-cache dumpavail -q	safe-read
+apt-cache dumpavail -q0	safe-read
+apt-cache dumpavail -q1	safe-read
+apt-cache dumpavail -q2	safe-read
+apt-cache dumpavail -q=0	safe-read
+apt-cache dumpavail -q=1	safe-read
+apt-cache dumpavail -q=2	safe-read
+apt-cache dumpavail -t x	safe-read
+apt-cache dumpavail -v	safe-read
+apt-cache dumpavail x	denied
+apt-cache gencaches	denied
+apt-cache madison	safe-read
+apt-cache madison --audit	safe-read
+apt-cache madison --audit --color	safe-read
+apt-cache madison --audit --default-release x	safe-read
+apt-cache madison --audit x	denied
+apt-cache madison --color	safe-read
+apt-cache madison --color=false	safe-read
+apt-cache madison --color=true	safe-read
+apt-cache madison --default-release x	safe-read
+apt-cache madison --generate	safe-read
+apt-cache madison --help	safe-read
+apt-cache madison --no-color	safe-read
+apt-cache madison --no-generate	safe-read
+apt-cache madison --quiet	safe-read
+apt-cache madison --quiet=0	safe-read
+apt-cache madison --quiet=1	safe-read
+apt-cache madison --quiet=2	safe-read
+apt-cache madison --silent	safe-read
+apt-cache madison --silent=0	safe-read
+apt-cache madison --silent=1	safe-read
+apt-cache madison --silent=2	safe-read
+apt-cache madison --target-release x	safe-read
+apt-cache madison --version	safe-read
+apt-cache madison -g	safe-read
+apt-cache madison -h	safe-read
+apt-cache madison -q	safe-read
+apt-cache madison -q0	safe-read
+apt-cache madison -q1	safe-read
+apt-cache madison -q2	safe-read
+apt-cache madison -q=0	safe-read
+apt-cache madison -q=1	safe-read
+apt-cache madison -q=2	safe-read
+apt-cache madison -t x	safe-read
+apt-cache madison -v	safe-read
+apt-cache madison /tmp/x.deb	denied
+apt-cache madison bash	safe-read
+apt-cache madison x	denied
+apt-cache pkgnames	safe-read
+apt-cache pkgnames --all-names	safe-read
+apt-cache pkgnames --all-names --audit	safe-read
+apt-cache pkgnames --all-names --default-release x	safe-read
+apt-cache pkgnames --all-names x	safe-read
+apt-cache pkgnames --audit	safe-read
+apt-cache pkgnames --color	safe-read
+apt-cache pkgnames --color=false	safe-read
+apt-cache pkgnames --color=true	safe-read
+apt-cache pkgnames --default-release x	safe-read
+apt-cache pkgnames --generate	safe-read
+apt-cache pkgnames --help	safe-read
+apt-cache pkgnames --no-color	safe-read
+apt-cache pkgnames --no-generate	safe-read
+apt-cache pkgnames --quiet	safe-read
+apt-cache pkgnames --quiet=0	safe-read
+apt-cache pkgnames --quiet=1	safe-read
+apt-cache pkgnames --quiet=2	safe-read
+apt-cache pkgnames --silent	safe-read
+apt-cache pkgnames --silent=0	safe-read
+apt-cache pkgnames --silent=1	safe-read
+apt-cache pkgnames --silent=2	safe-read
+apt-cache pkgnames --target-release x	safe-read
+apt-cache pkgnames --version	safe-read
+apt-cache pkgnames -g	safe-read
+apt-cache pkgnames -h	safe-read
+apt-cache pkgnames -q	safe-read
+apt-cache pkgnames -q0	safe-read
+apt-cache pkgnames -q1	safe-read
+apt-cache pkgnames -q2	safe-read
+apt-cache pkgnames -q=0	safe-read
+apt-cache pkgnames -q=1	safe-read
+apt-cache pkgnames -q=2	safe-read
+apt-cache pkgnames -t x	safe-read
+apt-cache pkgnames -v	safe-read
+apt-cache pkgnames x	safe-read
+apt-cache policy	safe-read
+apt-cache policy --audit	safe-read
+apt-cache policy --audit --color	safe-read
+apt-cache policy --audit --default-release x	safe-read
+apt-cache policy --audit x	denied
+apt-cache policy --color	safe-read
+apt-cache policy --color=false	safe-read
+apt-cache policy --color=true	safe-read
+apt-cache policy --default-release x	safe-read
+apt-cache policy --generate	safe-read
+apt-cache policy --help	safe-read
+apt-cache policy --no-color	safe-read
+apt-cache policy --no-generate	safe-read
+apt-cache policy --quiet	safe-read
+apt-cache policy --quiet=0	safe-read
+apt-cache policy --quiet=1	safe-read
+apt-cache policy --quiet=2	safe-read
+apt-cache policy --silent	safe-read
+apt-cache policy --silent=0	safe-read
+apt-cache policy --silent=1	safe-read
+apt-cache policy --silent=2	safe-read
+apt-cache policy --target-release x	safe-read
+apt-cache policy --version	safe-read
+apt-cache policy -g	safe-read
+apt-cache policy -h	safe-read
+apt-cache policy -q	safe-read
+apt-cache policy -q0	safe-read
+apt-cache policy -q1	safe-read
+apt-cache policy -q2	safe-read
+apt-cache policy -q=0	safe-read
+apt-cache policy -q=1	safe-read
+apt-cache policy -q=2	safe-read
+apt-cache policy -t x	safe-read
+apt-cache policy -v	safe-read
+apt-cache policy ./x.deb	denied
+apt-cache policy bash	safe-read
+apt-cache policy x	denied
+apt-cache rdepends	safe-read
+apt-cache rdepends --audit	safe-read
+apt-cache rdepends --audit --breaks	safe-read
+apt-cache rdepends --audit --default-release x	safe-read
+apt-cache rdepends --audit x	denied
+apt-cache rdepends --breaks	safe-read
+apt-cache rdepends --color	safe-read
+apt-cache rdepends --color=false	safe-read
+apt-cache rdepends --color=true	safe-read
+apt-cache rdepends --conflicts	safe-read
+apt-cache rdepends --default-release x	safe-read
+apt-cache rdepends --depends	safe-read
+apt-cache rdepends --enhances	safe-read
+apt-cache rdepends --generate	safe-read
+apt-cache rdepends --help	safe-read
+apt-cache rdepends --implicit	safe-read
+apt-cache rdepends --important	safe-read
+apt-cache rdepends --installed	safe-read
+apt-cache rdepends --no-breaks	safe-read
+apt-cache rdepends --no-color	safe-read
+apt-cache rdepends --no-conflicts	safe-read
+apt-cache rdepends --no-depends	safe-read
+apt-cache rdepends --no-enhances	safe-read
+apt-cache rdepends --no-generate	safe-read
+apt-cache rdepends --no-installed	safe-read
+apt-cache rdepends --no-pre-depends	safe-read
+apt-cache rdepends --no-recommends	safe-read
+apt-cache rdepends --no-replaces	safe-read
+apt-cache rdepends --no-suggests	safe-read
+apt-cache rdepends --pre-depends	safe-read
+apt-cache rdepends --quiet	safe-read
+apt-cache rdepends --quiet=0	safe-read
+apt-cache rdepends --quiet=1	safe-read
+apt-cache rdepends --quiet=2	safe-read
+apt-cache rdepends --recommends	safe-read
+apt-cache rdepends --recurse	safe-read
+apt-cache rdepends --replaces	safe-read
+apt-cache rdepends --silent	safe-read
+apt-cache rdepends --silent=0	safe-read
+apt-cache rdepends --silent=1	safe-read
+apt-cache rdepends --silent=2	safe-read
+apt-cache rdepends --suggests	safe-read
+apt-cache rdepends --target-release x	safe-read
+apt-cache rdepends --version	safe-read
+apt-cache rdepends -g	safe-read
+apt-cache rdepends -h	safe-read
+apt-cache rdepends -i	safe-read
+apt-cache rdepends -q	safe-read
+apt-cache rdepends -q0	safe-read
+apt-cache rdepends -q1	safe-read
+apt-cache rdepends -q2	safe-read
+apt-cache rdepends -q=0	safe-read
+apt-cache rdepends -q=1	safe-read
+apt-cache rdepends -q=2	safe-read
+apt-cache rdepends -t x	safe-read
+apt-cache rdepends -v	safe-read
+apt-cache rdepends bash	safe-read
+apt-cache rdepends x	denied
+apt-cache search	safe-read
+apt-cache search --audit	safe-read
+apt-cache search --audit --color	safe-read
+apt-cache search --audit --default-release x	safe-read
+apt-cache search --audit x	denied
+apt-cache search --color	safe-read
+apt-cache search --color=false	safe-read
+apt-cache search --color=true	safe-read
+apt-cache search --default-release x	safe-read
+apt-cache search --full	safe-read
+apt-cache search --generate	safe-read
+apt-cache search --help	safe-read
+apt-cache search --names-only	safe-read
+apt-cache search --names-only editor	safe-read
+apt-cache search --no-color	safe-read
+apt-cache search --no-generate	safe-read
+apt-cache search --quiet	safe-read
+apt-cache search --quiet=0	safe-read
+apt-cache search --quiet=1	safe-read
+apt-cache search --quiet=2	safe-read
+apt-cache search --silent	safe-read
+apt-cache search --silent=0	safe-read
+apt-cache search --silent=1	safe-read
+apt-cache search --silent=2	safe-read
+apt-cache search --target-release x	safe-read
+apt-cache search --version	safe-read
+apt-cache search -f	safe-read
+apt-cache search -f editor	safe-read
+apt-cache search -g	safe-read
+apt-cache search -h	safe-read
+apt-cache search -n	safe-read
+apt-cache search -q	safe-read
+apt-cache search -q0	safe-read
+apt-cache search -q1	safe-read
+apt-cache search -q2	safe-read
+apt-cache search -q=0	safe-read
+apt-cache search -q=1	safe-read
+apt-cache search -q=2	safe-read
+apt-cache search -t x	safe-read
+apt-cache search -v	safe-read
+apt-cache search editor	safe-read
+apt-cache search x	denied
+apt-cache search ~/.ssh/id_ed25519	denied
+apt-cache show	safe-read
+apt-cache show '?installed'	safe-read
+apt-cache show --all-versions	safe-read
+apt-cache show --all-versions --audit	safe-read
+apt-cache show --all-versions --default-release x	safe-read
+apt-cache show --all-versions x	denied
+apt-cache show --audit	safe-read
+apt-cache show --color	safe-read
+apt-cache show --color=false	safe-read
+apt-cache show --color=true	safe-read
+apt-cache show --config-file /tmp/apt.conf bash	denied
+apt-cache show --config-file=/tmp/apt.conf bash	denied
+apt-cache show --default-release x	safe-read
+apt-cache show --generate	safe-read
+apt-cache show --generate bash	safe-read
+apt-cache show --help	safe-read
+apt-cache show --no-all-versions	safe-read
+apt-cache show --no-all-versions bash	safe-read
+apt-cache show --no-color	safe-read
+apt-cache show --no-generate	safe-read
+apt-cache show --no-generate bash	safe-read
+apt-cache show --option APT::Update::Pre-Invoke=/tmp/x bash	denied
+apt-cache show --option=APT::Update::Pre-Invoke=/tmp/x bash	denied
+apt-cache show --pkg-cache=/tmp/cache bash	denied
+apt-cache show --quiet	safe-read
+apt-cache show --quiet=0	safe-read
+apt-cache show --quiet=1	safe-read
+apt-cache show --quiet=2	safe-read
+apt-cache show --silent	safe-read
+apt-cache show --silent=0	safe-read
+apt-cache show --silent=1	safe-read
+apt-cache show --silent=2	safe-read
+apt-cache show --snapshot=20240101T000000Z bash	denied
+apt-cache show --src-cache=/tmp/src bash	denied
+apt-cache show --target-release x	safe-read
+apt-cache show --version	safe-read
+apt-cache show --with-source ./x.deb bash	denied
+apt-cache show -S 20240101T000000Z bash	denied
+apt-cache show -a	safe-read
+apt-cache show -a bash	safe-read
+apt-cache show -c /tmp/apt.conf bash	denied
+apt-cache show -c/tmp/apt.conf bash	denied
+apt-cache show -c=/tmp/apt.conf bash	denied
+apt-cache show -g	safe-read
+apt-cache show -h	safe-read
+apt-cache show -o APT::Update::Pre-Invoke=/tmp/x bash	denied
+apt-cache show -o=APT::Update::Pre-Invoke=/tmp/x bash	denied
+apt-cache show -oAPT::Update::Pre-Invoke=/tmp/x bash	denied
+apt-cache show -p /tmp/cache bash	denied
+apt-cache show -q	safe-read
+apt-cache show -q0	safe-read
+apt-cache show -q1	safe-read
+apt-cache show -q2	safe-read
+apt-cache show -q2 bash	safe-read
+apt-cache show -q=0	safe-read
+apt-cache show -q=1	safe-read
+apt-cache show -q=2	safe-read
+apt-cache show -q=2 bash	safe-read
+apt-cache show -s /tmp/src bash	denied
+apt-cache show -t x	safe-read
+apt-cache show -t=stable bash	safe-read
+apt-cache show -v	safe-read
+apt-cache show ./x.changes	denied
+apt-cache show ./x.deb	denied
+apt-cache show /tmp/x.deb	denied
+apt-cache show ?installed	denied
+apt-cache show bash	safe-read
+apt-cache show x	denied
+apt-cache show ~/.ssh/id_ed25519	denied
+apt-cache show ~i	safe-read
+apt-cache showauto	safe-read
+apt-cache showauto --audit	safe-read
+apt-cache showauto --audit --color	safe-read
+apt-cache showauto --audit --default-release x	safe-read
+apt-cache showauto --audit x	denied
+apt-cache showauto --color	safe-read
+apt-cache showauto --color=false	safe-read
+apt-cache showauto --color=true	safe-read
+apt-cache showauto --default-release x	safe-read
+apt-cache showauto --generate	safe-read
+apt-cache showauto --help	safe-read
+apt-cache showauto --no-color	safe-read
+apt-cache showauto --no-generate	safe-read
+apt-cache showauto --quiet	safe-read
+apt-cache showauto --quiet=0	safe-read
+apt-cache showauto --quiet=1	safe-read
+apt-cache showauto --quiet=2	safe-read
+apt-cache showauto --silent	safe-read
+apt-cache showauto --silent=0	safe-read
+apt-cache showauto --silent=1	safe-read
+apt-cache showauto --silent=2	safe-read
+apt-cache showauto --target-release x	safe-read
+apt-cache showauto --version	safe-read
+apt-cache showauto -g	safe-read
+apt-cache showauto -h	safe-read
+apt-cache showauto -q	safe-read
+apt-cache showauto -q0	safe-read
+apt-cache showauto -q1	safe-read
+apt-cache showauto -q2	safe-read
+apt-cache showauto -q=0	safe-read
+apt-cache showauto -q=1	safe-read
+apt-cache showauto -q=2	safe-read
+apt-cache showauto -t x	safe-read
+apt-cache showauto -v	safe-read
+apt-cache showauto x	denied
+apt-cache showpkg	safe-read
+apt-cache showpkg --audit	safe-read
+apt-cache showpkg --audit --color	safe-read
+apt-cache showpkg --audit --default-release x	safe-read
+apt-cache showpkg --audit x	safe-read
+apt-cache showpkg --color	safe-read
+apt-cache showpkg --color=false	safe-read
+apt-cache showpkg --color=true	safe-read
+apt-cache showpkg --default-release x	safe-read
+apt-cache showpkg --generate	safe-read
+apt-cache showpkg --help	safe-read
+apt-cache showpkg --no-color	safe-read
+apt-cache showpkg --no-generate	safe-read
+apt-cache showpkg --quiet	safe-read
+apt-cache showpkg --quiet=0	safe-read
+apt-cache showpkg --quiet=1	safe-read
+apt-cache showpkg --quiet=2	safe-read
+apt-cache showpkg --silent	safe-read
+apt-cache showpkg --silent=0	safe-read
+apt-cache showpkg --silent=1	safe-read
+apt-cache showpkg --silent=2	safe-read
+apt-cache showpkg --target-release x	safe-read
+apt-cache showpkg --version	safe-read
+apt-cache showpkg -g	safe-read
+apt-cache showpkg -h	safe-read
+apt-cache showpkg -q	safe-read
+apt-cache showpkg -q0	safe-read
+apt-cache showpkg -q1	safe-read
+apt-cache showpkg -q2	safe-read
+apt-cache showpkg -q=0	safe-read
+apt-cache showpkg -q=1	safe-read
+apt-cache showpkg -q=2	safe-read
+apt-cache showpkg -t x	safe-read
+apt-cache showpkg -v	safe-read
+apt-cache showpkg bash	safe-read
+apt-cache showpkg x	safe-read
+apt-cache showsrc	safe-read
+apt-cache showsrc --audit	safe-read
+apt-cache showsrc --audit --color	safe-read
+apt-cache showsrc --audit --default-release x	safe-read
+apt-cache showsrc --audit x	denied
+apt-cache showsrc --color	safe-read
+apt-cache showsrc --color=false	safe-read
+apt-cache showsrc --color=true	safe-read
+apt-cache showsrc --default-release x	safe-read
+apt-cache showsrc --generate	safe-read
+apt-cache showsrc --help	safe-read
+apt-cache showsrc --no-color	safe-read
+apt-cache showsrc --no-generate	safe-read
+apt-cache showsrc --only-source	safe-read
+apt-cache showsrc --only-source bash	safe-read
+apt-cache showsrc --quiet	safe-read
+apt-cache showsrc --quiet=0	safe-read
+apt-cache showsrc --quiet=1	safe-read
+apt-cache showsrc --quiet=2	safe-read
+apt-cache showsrc --silent	safe-read
+apt-cache showsrc --silent=0	safe-read
+apt-cache showsrc --silent=1	safe-read
+apt-cache showsrc --silent=2	safe-read
+apt-cache showsrc --target-release x	safe-read
+apt-cache showsrc --version	safe-read
+apt-cache showsrc -g	safe-read
+apt-cache showsrc -h	safe-read
+apt-cache showsrc -q	safe-read
+apt-cache showsrc -q0	safe-read
+apt-cache showsrc -q1	safe-read
+apt-cache showsrc -q2	safe-read
+apt-cache showsrc -q=0	safe-read
+apt-cache showsrc -q=1	safe-read
+apt-cache showsrc -q=2	safe-read
+apt-cache showsrc -t x	safe-read
+apt-cache showsrc -v	safe-read
+apt-cache showsrc ./x.changes	denied
+apt-cache showsrc x	denied
+apt-cache stats	safe-read
+apt-cache stats --audit	safe-read
+apt-cache stats --audit --color	safe-read
+apt-cache stats --audit --default-release x	safe-read
+apt-cache stats --audit x	denied
+apt-cache stats --color	safe-read
+apt-cache stats --color=false	safe-read
+apt-cache stats --color=true	safe-read
+apt-cache stats --default-release x	safe-read
+apt-cache stats --generate	safe-read
+apt-cache stats --help	safe-read
+apt-cache stats --no-color	safe-read
+apt-cache stats --no-generate	safe-read
+apt-cache stats --quiet	safe-read
+apt-cache stats --quiet=0	safe-read
+apt-cache stats --quiet=1	safe-read
+apt-cache stats --quiet=2	safe-read
+apt-cache stats --silent	safe-read
+apt-cache stats --silent=0	safe-read
+apt-cache stats --silent=1	safe-read
+apt-cache stats --silent=2	safe-read
+apt-cache stats --target-release x	safe-read
+apt-cache stats --version	safe-read
+apt-cache stats -g	safe-read
+apt-cache stats -h	safe-read
+apt-cache stats -q	safe-read
+apt-cache stats -q0	safe-read
+apt-cache stats -q1	safe-read
+apt-cache stats -q2	safe-read
+apt-cache stats -q=0	safe-read
+apt-cache stats -q=1	safe-read
+apt-cache stats -q=2	safe-read
+apt-cache stats -t x	safe-read
+apt-cache stats -v	safe-read
+apt-cache stats x	denied
+apt-cache unmet	safe-read
+apt-cache unmet --audit	safe-read
+apt-cache unmet --audit --color	safe-read
+apt-cache unmet --audit --default-release x	safe-read
+apt-cache unmet --audit x	safe-read
+apt-cache unmet --color	safe-read
+apt-cache unmet --color=false	safe-read
+apt-cache unmet --color=true	safe-read
+apt-cache unmet --default-release x	safe-read
+apt-cache unmet --generate	safe-read
+apt-cache unmet --help	safe-read
+apt-cache unmet --important	safe-read
+apt-cache unmet --no-color	safe-read
+apt-cache unmet --no-generate	safe-read
+apt-cache unmet --quiet	safe-read
+apt-cache unmet --quiet=0	safe-read
+apt-cache unmet --quiet=1	safe-read
+apt-cache unmet --quiet=2	safe-read
+apt-cache unmet --silent	safe-read
+apt-cache unmet --silent=0	safe-read
+apt-cache unmet --silent=1	safe-read
+apt-cache unmet --silent=2	safe-read
+apt-cache unmet --target-release x	safe-read
+apt-cache unmet --version	safe-read
+apt-cache unmet -g	safe-read
+apt-cache unmet -h	safe-read
+apt-cache unmet -i	safe-read
+apt-cache unmet -q	safe-read
+apt-cache unmet -q0	safe-read
+apt-cache unmet -q1	safe-read
+apt-cache unmet -q2	safe-read
+apt-cache unmet -q=0	safe-read
+apt-cache unmet -q=1	safe-read
+apt-cache unmet -q=2	safe-read
+apt-cache unmet -t x	safe-read
+apt-cache unmet -v	safe-read
+apt-cache unmet x	safe-read
+apt-cache x	denied
+apt-cache xvcg	safe-read
+apt-cache xvcg --audit	safe-read
+apt-cache xvcg --audit --color	safe-read
+apt-cache xvcg --audit --default-release x	safe-read
+apt-cache xvcg --audit x	safe-read
+apt-cache xvcg --color	safe-read
+apt-cache xvcg --color=false	safe-read
+apt-cache xvcg --color=true	safe-read
+apt-cache xvcg --default-release x	safe-read
+apt-cache xvcg --generate	safe-read
+apt-cache xvcg --help	safe-read
+apt-cache xvcg --no-color	safe-read
+apt-cache xvcg --no-generate	safe-read
+apt-cache xvcg --quiet	safe-read
+apt-cache xvcg --quiet=0	safe-read
+apt-cache xvcg --quiet=1	safe-read
+apt-cache xvcg --quiet=2	safe-read
+apt-cache xvcg --silent	safe-read
+apt-cache xvcg --silent=0	safe-read
+apt-cache xvcg --silent=1	safe-read
+apt-cache xvcg --silent=2	safe-read
+apt-cache xvcg --target-release x	safe-read
+apt-cache xvcg --version	safe-read
+apt-cache xvcg -g	safe-read
+apt-cache xvcg -h	safe-read
+apt-cache xvcg -q	safe-read
+apt-cache xvcg -q0	safe-read
+apt-cache xvcg -q1	safe-read
+apt-cache xvcg -q2	safe-read
+apt-cache xvcg -q=0	safe-read
+apt-cache xvcg -q=1	safe-read
+apt-cache xvcg -q=2	safe-read
+apt-cache xvcg -t x	safe-read
+apt-cache xvcg -v	safe-read
+apt-cache xvcg bash	safe-read
+apt-cache xvcg x	safe-read
+apt-get	denied
+apt-get --audit	denied
+apt-get --audit --color	denied
+apt-get --audit --format x	denied
+apt-get --audit x	denied
+apt-get --cli-version 0.1 indextargets	denied
+apt-get --color	denied
+apt-get --color=false	denied
+apt-get --color=true	denied
+apt-get --config-file /tmp/apt.conf indextargets	denied
+apt-get --config-file=/tmp/apt.conf indextargets	denied
+apt-get --format -c/tmp/apt.conf indextargets	denied
+apt-get --format x	denied
+apt-get --format=Codename indextargets	safe-read
+apt-get --help	inert
+apt-get --no-color	denied
+apt-get --no-release-info	denied
+apt-get --option APT::Update::Pre-Invoke=/tmp/x indextargets	denied
+apt-get --option=APT::Update::Pre-Invoke=/tmp/x indextargets	denied
+apt-get --quiet	denied
+apt-get --quiet=0	denied
+apt-get --quiet=1	denied
+apt-get --quiet=2	denied
+apt-get --quiet=2 indextargets	safe-read
+apt-get --release-info	denied
+apt-get --silent	denied
+apt-get --silent=0	denied
+apt-get --silent=1	denied
+apt-get --silent=2	denied
+apt-get --version	inert
+apt-get -c /tmp/apt.conf indextargets	denied
+apt-get -c/tmp/apt.conf indextargets	denied
+apt-get -c=/tmp/apt.conf indextargets	denied
+apt-get -h	inert
+apt-get -o APT::Update::Pre-Invoke=/tmp/x indextargets	denied
+apt-get -o=APT::Update::Pre-Invoke=/tmp/x indextargets	denied
+apt-get -oAPT::Update::Pre-Invoke=/tmp/x indextargets	denied
+apt-get -q	denied
+apt-get -q indextargets	safe-read
+apt-get -q0	denied
+apt-get -q1	denied
+apt-get -q2	denied
+apt-get -q=0	denied
+apt-get -q=1	denied
+apt-get -q=2	denied
+apt-get -q=2 indextargets	safe-read
+apt-get -v	inert
+apt-get changelog bash	denied
+apt-get check	denied
+apt-get clean	denied
+apt-get download bash	denied
+apt-get indextargets	safe-read
+apt-get indextargets 'Identifier: Packages'	safe-read
+apt-get indextargets --audit	safe-read
+apt-get indextargets --audit --color	safe-read
+apt-get indextargets --audit --format x	safe-read
+apt-get indextargets --audit x	safe-read
+apt-get indextargets --color	safe-read
+apt-get indextargets --color=false	safe-read
+apt-get indextargets --color=true	safe-read
+apt-get indextargets --config-file /tmp/apt.conf	denied
+apt-get indextargets --config-file=/tmp/apt.conf	denied
+apt-get indextargets --download-only	denied
+apt-get indextargets --format x	safe-read
+apt-get indextargets --format=Codename	safe-read
+apt-get indextargets --help	safe-read
+apt-get indextargets --no-color	safe-read
+apt-get indextargets --no-release-info	safe-read
+apt-get indextargets --option APT::Update::Pre-Invoke=/tmp/x	denied
+apt-get indextargets --option=APT::Update::Pre-Invoke=/tmp/x	denied
+apt-get indextargets --print-uris	denied
+apt-get indextargets --quiet	safe-read
+apt-get indextargets --quiet=0	safe-read
+apt-get indextargets --quiet=1	safe-read
+apt-get indextargets --quiet=2	safe-read
+apt-get indextargets --release-info	safe-read
+apt-get indextargets --silent	safe-read
+apt-get indextargets --silent=0	safe-read
+apt-get indextargets --silent=1	safe-read
+apt-get indextargets --silent=2	safe-read
+apt-get indextargets --simulate	denied
+apt-get indextargets --version	safe-read
+apt-get indextargets --with-source ./x.deb	denied
+apt-get indextargets -S 20240101T000000Z	denied
+apt-get indextargets -c /tmp/apt.conf	denied
+apt-get indextargets -c/tmp/apt.conf	denied
+apt-get indextargets -c=/tmp/apt.conf	denied
+apt-get indextargets -d	denied
+apt-get indextargets -h	safe-read
+apt-get indextargets -o APT::Update::Pre-Invoke=/tmp/x	denied
+apt-get indextargets -o=APT::Update::Pre-Invoke=/tmp/x	denied
+apt-get indextargets -oAPT::Update::Pre-Invoke=/tmp/x	denied
+apt-get indextargets -q	safe-read
+apt-get indextargets -q0	safe-read
+apt-get indextargets -q1	safe-read
+apt-get indextargets -q2	safe-read
+apt-get indextargets -q=0	safe-read
+apt-get indextargets -q=1	safe-read
+apt-get indextargets -q=2	safe-read
+apt-get indextargets -s	denied
+apt-get indextargets -t stable	denied
+apt-get indextargets -v	safe-read
+apt-get indextargets -y	denied
+apt-get indextargets x	safe-read
+apt-get install curl	denied
+apt-get source bash	denied
+apt-get update	denied
+apt-get x	denied
 ar	denied
 ar --help	safe-write
 ar --help --plugin	safe-write

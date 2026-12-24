@@ -1,0 +1,189 @@
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
+use proptest::prelude::*;
+use safe_chains::pathctx::{self, PathCtx, Root};
+use safe_chains::verdict::{SafetyLevel, Verdict};
+use safe_chains::{command_verdict, is_safe_command};
+
+#[test]
+fn nm_accepts_macos_flags_and_gates_sensitive_paths() {
+    for line in [
+        "nm -gU /usr/lib/system/libsystem_malloc.dylib", "nm -gU ./target/libfoo.a", "nm --arch arm64 ./foo.o", "nm --size-sort -n a.out",
+        "nm -WX any ./foo.o",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+    for line in ["nm ~/.ssh/id_ed25519", "nm -gU ~/.ssh/id_rsa", "nm -gU /etc/shadow"] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn swiftc_allows_version_parse_typecheck_and_refuses_code_loaders_and_response_files() {
+    for line in [
+        "swiftc --version",
+        "swiftc -version",
+        "xcrun swiftc --version",
+        "swiftc -parse Sources/App.swift",
+        "xcrun swiftc -parse ios/App/Sources/Sync.swift ios/App/Sources/Upload.swift",
+        "swiftc -typecheck -swift-version 6 Sources/App.swift",
+        "xcrun --sdk macosx swiftc -typecheck -module-name App -target arm64-apple-macosx15.0 Sources/App.swift",
+        "swiftc -parse -I ./Sources -F ./Frameworks Sources/App.swift",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+    for line in [
+        "swiftc Sources/App.swift",
+        "swiftc -o /tmp/a.out Sources/App.swift",
+        "swiftc -emit-executable Sources/App.swift",
+        "swiftc -parse @args.txt Sources/App.swift",
+        "xcrun swiftc -parse @~/.ssh/id_rsa Sources/App.swift",
+        "swiftc -typecheck @./flags.txt Sources/App.swift",
+        "swiftc -parse -load-plugin-executable /tmp/plugin#Mod Sources/App.swift",
+        "swiftc -typecheck -load-plugin-library /tmp/lib.dylib Sources/App.swift",
+        "swiftc -typecheck -plugin-path /tmp/plugins Sources/App.swift",
+        "swiftc -typecheck -external-plugin-path /tmp/plugins#/tmp/server Sources/App.swift",
+        "swiftc -parse -Xfrontend -load-plugin-library -Xfrontend /tmp/lib.dylib Sources/App.swift",
+        "swiftc -typecheck -Xcc -fplugin=/tmp/p.so Sources/App.swift",
+        "swiftc -parse ~/.ssh/id_rsa",
+        "swiftc -typecheck -I /tmp/evil Sources/App.swift",
+        "swiftc -typecheck -sdk /tmp/evil.sdk Sources/App.swift",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn xcrun_swift_format_format_in_place_and_xcrun_env_sdkroot() {
+    for line in [
+        "xcrun swift-format format --in-place ios/WeirPodcasts/Tests/ScrollInsetLayoutTests.swift",
+        "xcrun swift-format format --in-place --recursive ios/WeirPodcasts/Sources ios/WeirPodcasts/Tests ios/WeirPodcasts/UITests",
+        "xcrun swift-format format -i ios/WeirPodcasts/Sources/ShowEpisodeRowView.swift ios/WeirPodcasts/Sources/QueueView.swift",
+        "swift-format format --in-place --configuration .swift-format.json Sources/App.swift",
+        "SDKROOT=macosx xcrun swift-format lint Sources/",
+        "DEVELOPER_DIR=./Developer xcrun swift-format lint Sources/",
+        "TOOLCHAINS=default xcrun swift-format lint Sources/",
+        "xcrun --sdk macosx swift-format format -i Sources/App.swift",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+    assert_eq!(command_verdict("xcrun swift-format format -i Sources/App.swift"), Verdict::Allowed(SafetyLevel::SafeWrite));
+    for line in [
+        "xcrun swift-format format -i ~/.ssh/id_rsa",
+        "xcrun swift-format format --in-place /etc/hosts",
+        "xcrun swift-format format -i Sources/App.swift ~/.zshrc",
+        "xcrun swift-format format --in-place --follow-symlinks -r Sources/",
+        "xcrun swift-format format -i --configuration ~/.ssh/id_rsa Sources/App.swift",
+        "xcrun --sdk /tmp/evil.sdk swift-format lint Sources/",
+        "xcrun --sdk=/tmp/evil.sdk swift-format lint Sources/",
+        "SDKROOT=/tmp/evil.sdk xcrun swift-format lint Sources/",
+        "DEVELOPER_DIR=/tmp/evil xcrun swift-format lint Sources/",
+        "TOOLCHAINS=/tmp/evil xcrun swift-format lint Sources/",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn git_fsck_config_and_init_inside_project() {
+    for line in [
+        "git fsck",
+        "git fsck --unreachable --no-reflogs",
+        "git fsck --connectivity-only --strict",
+        "git config --get user.name",
+        "git config --get --local user.name",
+        "git config --local --get user.name",
+        "git config get user.name",
+        "git config get --local user.name",
+        "git config --get-all remote.origin.fetch",
+        "git config --get-regexp '^user\\.'",
+        "git config --get-regexp '^branch\\.'",
+        "git config -f .gitmodules --list",
+        "git config --list -f .gitmodules",
+        "git config --blob HEAD:.gitmodules --get submodule.foo.url",
+        "git config -h",
+        "git config --help",
+        "git init",
+        "git init -b main .scratch/vcs/git-main",
+        "git -C .scratch/explore/plain init -q",
+    ] {
+        assert!(is_safe_command(line), "{line} must approve");
+    }
+    for line in [
+        "git fsck --lost-found",
+        "git config --list",
+        "git config -l",
+        "git config --list --local",
+        "git config --local --list",
+        "git config --global --list",
+        "git config --name-only --list",
+        "git config list",
+        "git config --get http.extraheader",
+        "git config --get http.https://github.com/.extraheader",
+        "git config --get url.https://example.com/.insteadOf",
+        "git config --get credential.helper",
+        "git config --get-regexp '.*'",
+        "git config --get-regexp 'http.*'",
+        "git config --get-regexp 'remote.*'",
+        "git config --get-regexp '^user\\.|http\\.'",
+        "git config -f .gitmodules --includes --list",
+        "git config -f .gitconfig --list",
+        "git config -f ~/.aws/credentials --list",
+        "git init --template=/tmp/tmpl .scratch/repo",
+        "git init --separate-git-dir=/tmp/g .scratch/repo",
+        "git init --separate-git-dir=./hooks-dir .scratch/repo",
+        "git init /tmp/repo",
+        "git -C /tmp/repo init -q",
+        "git init ~/.ssh",
+        "git init .git",
+        "git init sub/.git",
+        "git -c init.templateDir=/tmp/tmpl init .scratch/repo",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn git_init_stays_inside_known_project_root() {
+    let _ctx = pathctx::enter(PathCtx::new(
+        Some("/work/u/proj".to_string()),
+        Root::Known("/work/u/proj".to_string()),
+        None,
+    ));
+    assert!(is_safe_command("git init"));
+    assert!(is_safe_command("git init -b main .scratch/vcs/git-main"));
+    assert!(is_safe_command("git -C .scratch/explore/plain init -q"));
+    assert!(!is_safe_command("git init /tmp/repo"));
+    assert!(!is_safe_command("git init ../sibling"));
+    assert!(!is_safe_command("git -C /tmp/repo init -q"));
+    assert!(!is_safe_command("git -C .. init -q"));
+}
+
+proptest! {
+    #[test]
+    fn swiftc_response_file_refused_in_every_position(
+        prefix in proptest::sample::select(vec!["", "-parse ", "-typecheck ", "-parse -suppress-warnings "]),
+        path in "[a-zA-Z0-9_./~-]{1,20}",
+    ) {
+        let cmd = format!("swiftc {prefix}@{path} Sources/App.swift");
+        prop_assert!(!is_safe_command(&cmd), "response file must be refused: {cmd}");
+    }
+
+    #[test]
+    fn git_config_token_sections_never_approve_in_any_case_or_form(
+        section in proptest::sample::select(vec!["url", "URL", "http", "HTTP", "https", "credential", "Credential", "sendemail"]),
+        key_tail in proptest::sample::select(vec!["extraheader", "insteadOf", "pushInsteadOf", "helper", "smtppass"]),
+        action in proptest::sample::select(vec!["--get", "--get-all", "get"]),
+        scope in proptest::sample::select(vec!["", "--local ", "--global ", "--worktree "]),
+        order_after in any::<bool>(),
+    ) {
+        let key = format!("{section}.https://example.com/.{key_tail}");
+        let cmd = if order_after {
+            format!("git config {action} {scope}{key}")
+        } else {
+            format!("git config {scope}{action} {key}")
+        };
+        prop_assert!(!is_safe_command(&cmd), "token config key must not approve: {cmd}");
+    }
+}

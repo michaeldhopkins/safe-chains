@@ -233,6 +233,10 @@ fn under(inner: &str, outer: &str) -> bool {
     outer == "/" || inner == outer || inner.strip_prefix(outer).is_some_and(|r| r.starts_with('/'))
 }
 
+pub(crate) fn comparable_under(inner: &str, outer: &str) -> bool {
+    under(&comparable(inner), &comparable(outer))
+}
+
 pub(super) fn holds_a_home(root: &str, home: Option<&str>) -> bool {
     ["/Users", "/home", "/private"].into_iter().chain(home).map(comparable).any(|h| under(&h, root))
 }

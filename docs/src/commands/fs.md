@@ -326,6 +326,16 @@ Aliases: `gmkdir`
 - Allowed standalone flags: --context, --help, --parents, --verbose, --version, -Z, -p, -v
 - Allowed valued flags: --mode, -m
 
+**Examples:**
+
+- `mkdir ./build`
+- `mkdir build/out`
+- `mkdir -p ./a/b/c`
+- `mkdir -p build/a/b`
+- `mkdir -m 755 ./out`
+- `mkdir --context=ctx ./labeled`
+- `mkdir --help`
+
 ### `mkfifo`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#mkfifo-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#mkfifo-invocation</a></p>
 
@@ -422,6 +432,11 @@ Aliases: `grealpath`
 - Deletes its file operands within your workspace.
 - Allowed standalone flags: --dir, --force, --help, --interactive, --one-file-system, --preserve-root, --recursive, --verbose, --version, -I, -R, -d, -f, -i, -r, -v
 - Recurses into directory trees with: --recursive, -R, -r
+
+**Examples:**
+
+- `rm --help`
+- `rm --version`
 
 ### `rmdir`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#rmdir-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#rmdir-invocation</a></p>

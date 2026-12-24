@@ -1,21 +1,32 @@
 [[command]]
 name = "command"
-description = "Resolves and describes how a command name would be interpreted by the shell. With -v/-V before the command name it only performs lookup, printing the path or type to stdout without executing anything. Without those flags, or with them only after the name (`command rm x -v` runs `rm x -v`), it executes the named command, bypassing shell functions. POSIX builtin; no independent release cycle."
+description = "POSIX builtin that either looks up a name or runs it, bypassing shell functions. `command [-p] command_name [argument…]` executes that command: `-p` searches a default PATH. `command [-p] [-v|-V] command_name` only prints how the name would be resolved and does not execute it. `-v` or `-V` after the name is an argument of the named command (`command rm x -v` runs `rm x -v`). `--help` and `--version` with no command name print usage. No independent release cycle. Source: https://man7.org/linux/man-pages/man1/command.1p.html."
 url = "https://man7.org/linux/man-pages/man1/command.1p.html"
+researched_version = "POSIX.1-2024 command(1p)"
 level = "Inert"
 bare = false
-require_any = ["-v", "-V", "--version"]
-standalone = ["--help", "--version", "-h"]
-valued = ["-v", "-V"]
-max_positional = 0
+standalone = ["--help", "--version", "-h", "-p", "-v", "-V"]
 examples_safe = [
   "command -v git",
   "command -V git",
   "command -v git -v",
+  "command -v x",
+  "command -V x",
+  "command -v --help",
+  "command -v --version",
+  "command -v -V x",
+  "command -v -h",
+  "command -v -v x",
+  "command --help -V x",
+  "command make -n",
+  "command -p git status",
+  "command curl https://example.com -v",
 ]
 examples_denied = [
   "command rm /etc/hosts -v",
   "command rm ./x -V",
-  "command curl https://example.com -v",
+  "command curl -X POST https://example.com",
+  "command curl example.com",
   "command git push -v",
+  "command make A=1 -n",
 ]

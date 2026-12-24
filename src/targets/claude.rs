@@ -138,13 +138,17 @@ impl HookFormat for ClaudeHookFormat {
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
     }
-
     fn has_ask(&self) -> bool {
         true
     }
 
     fn render_ask(&self, reason: &str) -> HookResponse {
         super::claude_shaped_ask(reason)
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(json!({"tool_name": "Bash", "tool_input": {"command": command}}), cwd)
     }
 }
 

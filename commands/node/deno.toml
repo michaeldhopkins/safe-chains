@@ -1,7 +1,8 @@
 [[command]]
 name = "deno"
-description = "Secure JavaScript/TypeScript runtime with a granular permissions model. deno check and deno lint perform static analysis without executing user code. deno doc and deno info are read-only introspection commands. deno fmt with --check only reports formatting issues without modifying files. deno test executes test code but Deno's permission sandbox limits filesystem, network, and subprocess access by default. Actively developed with minor releases every few weeks."
+description = "JavaScript/TypeScript runtime with a granular permissions sandbox. deno check resolves and type-checks the entire import graph without executing user code or package lifecycle scripts, auto-discovers deno.json upward (whose imports and settings expand what modules load), fetches https, npm, and jsr dependencies over the network into DENO_DIR, may write deno.lock unless --no-lock or --frozen is set, and prints offending source lines in diagnostics. deno lint reads files, discovers deno.json (which can load lint plugins), and prints source excerpts. deno fmt with --check reads files and prints formatting diffs without rewriting files, also reading deno.json. deno doc and deno info inspect local files or remote specifiers (reading deno.json and fetching uncached dependencies) without executing module code. deno test resolves imports, may fetch remote dependencies and write deno.lock, and executes test code inside Deno's permission sandbox (no filesystem, network, or subprocess flags unless granted). Actively developed (Deno 2.x minor and patch releases every few weeks)."
 url = "https://docs.deno.com/runtime/reference/cli/"
+researched_version = "Deno v2.9.9 (from published docs; not installed locally)"
 bare_flags = ["--help", "--version", "-V", "-h"]
 examples_safe = [
   "deno test",
@@ -10,6 +11,11 @@ examples_safe = [
   "deno fmt --check src/main.ts",
   "deno lint src/main.ts",
   "deno info",
+]
+examples_denied = [
+  "deno test /tmp/evil_test.ts",
+  "deno check /tmp/evil.ts",
+  "deno check ~/.ssh/id_ed25519",
 ]
 
 # `--config`/`-c` and `--import-map` select code deno loads. Test-file positionals are gated on

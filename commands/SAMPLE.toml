@@ -198,6 +198,16 @@
 # `glued` and `glued_number` flags are declared there only. `number` and
 # `ends_at_dollar` flags must be in `valued`. A valued flag followed by `--` is
 # never approved, on any command: getopt takes the `--` as the value.
+#
+# optional_word = [                      # optional value that may be the NEXT word
+#     "-j", "--jobs",                     #   when that word is not itself a flag
+# ]
+#
+# Use `optional_word` when the tool accepts `--flag`, `--flag=value`, and
+# `--flag value` for a value that is absent when the next word is a flag.
+# Declare it only there. The verdict rule for both optional forms — joined
+# only, next word when it is not a flag, and a required `valued` flag still
+# taking a dash-word — is `src/registry/optional_word.rs`.
 
 # ─────────────────────────────────────────────────────────────────────
 # STRUCTURED COMMAND — has subcommands
@@ -882,7 +892,15 @@
 #                                       # "local-path" a folder no tool could read
 #                                       # as a repository address (no scheme, `:`,
 #                                       # `@`, `?`, `//`, `.git`, or host-like first
-#                                       # component). A [[command.sub]] takes it too,
+#                                       # component);
+#                                       # "debian-package" a Debian package name
+#                                       # (lowercase letters, digits, +, -, ., at
+#                                       # least two characters, starting with a
+#                                       # letter or digit), optionally :arch,
+#                                       # =version, or /release, or an apt pattern
+#                                       # such as ~i or ?installed. This one is
+#                                       # checked on every operand, not only the
+#                                       # first. A [[command.sub]] takes it too,
 #                                       # on a plain flag policy or an executor.
 # executor = "file"                     # the command runs code — gate the EXECUTOR
 #                                       # through the execution-origin engine instead

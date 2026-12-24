@@ -229,6 +229,7 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     // At the default band both are no-ops (no engine level, coverage `<= SafeWrite`).
     let _budget = safe_chains::enter_classify_budget(&input.command);
     let explanation = safe_chains::explain_with_coverage_at_level(&input.command, engine_level);
+    let explanation = crate::folder_cli::under_threshold(explanation, threshold);
 
     if !confined_unknown
         && let Verdict::Allowed(level) = explanation.overall
@@ -287,6 +288,11 @@ mod tests {
         fn render_deny(&self, reason: &str) -> HookResponse {
             HookResponse { stdout: format!("deny:{reason}"), exit_code: 0 }
         }
+
+        #[cfg(any(test, feature = "test-home"))]
+        fn cwd_envelope(&self, _command: &str, _cwd: Option<&serde_json::Value>) -> String {
+            String::new()
+        }
     }
 
     #[test]
@@ -330,5 +336,85 @@ mod tests {
             gated_response(&FixedPolicyFormat(GatedPolicy::Deny), &input, &explanation, SafetyLevel::SafeWrite, None, false, false);
         assert!(placed.stdout.contains("no entry for the command `frobnicate`"), "{}", placed.stdout);
         assert!(!placed.stdout.contains("working directory is missing"), "{}", placed.stdout);
+    }
+
+    fn response_decision(format: &dyn HookFormat, response: &HookResponse) -> String {
+        if response.exit_code == 1 {
+            return "exit1".to_string();
+        }
+        let trimmed = response.stdout.trim();
+        if trimmed.is_empty() {
+            return "defer".to_string();
+        }
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+            return format!("raw:{trimmed}");
+        };
+        format
+            .extra_decision_pointers()
+            .iter()
+            .chain(std::iter::once(&format.decision_pointer()))
+            .find_map(|ptr| value.pointer(ptr).and_then(serde_json::Value::as_str))
+            .unwrap_or("defer")
+            .to_string()
+    }
+
+    #[test]
+    fn under_threshold_keeps_every_hook_decision_identical_across_all_levels() {
+        let levels = ["paranoid", "reader", "editor", "developer", "local-admin", "network-admin", "yolo"];
+        let commands = [
+            "", "ls", "echo hi", "cat README.md", "git status", "cargo fmt", "tofu fmt", "cargo fmt && tofu fmt", "cargo fmt && ls",
+            "touch a.txt", "echo a > a.txt && ls", "rm -rf /", "zzonlytool", "echo hi && zzonlytool",
+            "zzfirsttool && git push origin main", "cargo fmt && zzonlytool", "git push origin main", "echo 'unterminated",
+        ];
+        let registry_targets = safe_chains::targets::registry();
+        let fixed = [
+            ("fixed:deny", FixedPolicyFormat(GatedPolicy::Deny)),
+            ("fixed:ask", FixedPolicyFormat(GatedPolicy::Ask)),
+            ("fixed:defer", FixedPolicyFormat(GatedPolicy::Defer)),
+        ];
+
+        for level_name in levels {
+            let (threshold, engine_level) = safe_chains::level_ceiling(level_name).expect("known level");
+            for cmd in commands {
+                let raw = safe_chains::explain_with_coverage_at_level(cmd, engine_level);
+                let capped = crate::folder_cli::under_threshold(raw.clone(), threshold);
+                let raw_allowed = matches!(raw.overall, safe_chains::verdict::Verdict::Allowed(l) if l <= threshold);
+                let capped_allowed = matches!(capped.overall, safe_chains::verdict::Verdict::Allowed(l) if l <= threshold);
+                assert_eq!(raw_allowed, capped_allowed, "approval changed at {level_name} for `{cmd}`");
+                if raw_allowed {
+                    continue;
+                }
+                let input = HookInput::for_command(cmd.to_string());
+                for target in &registry_targets {
+                    for format in target.hook_formats() {
+                        for deny_unapproved in [false, true] {
+                            let before = gated_response(format, &input, &raw, threshold, engine_level, deny_unapproved, false);
+                            let after = gated_response(format, &input, &capped, threshold, engine_level, deny_unapproved, false);
+                            assert_eq!(
+                                response_decision(format, &before),
+                                response_decision(format, &after),
+                                "decision changed for {} (deny_unapproved={deny_unapproved}) at {level_name} on `{cmd}`",
+                                target.name()
+                            );
+                        }
+                    }
+                }
+                for (name, format) in &fixed {
+                    for deny_unapproved in [false, true] {
+                        let before = gated_response(format, &input, &raw, threshold, engine_level, deny_unapproved, false);
+                        let after = gated_response(format, &input, &capped, threshold, engine_level, deny_unapproved, false);
+                        assert_eq!(
+                            before.exit_code, after.exit_code,
+                            "exit_code changed for {name} (deny_unapproved={deny_unapproved}) at {level_name} on `{cmd}`"
+                        );
+                        assert_eq!(
+                            before.stdout.split(':').next(),
+                            after.stdout.split(':').next(),
+                            "decision prefix changed for {name} at {level_name} on `{cmd}`"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

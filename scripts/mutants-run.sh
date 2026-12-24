@@ -15,10 +15,11 @@
 #   MUTANTS_GRACE          seconds between TERM and KILL when stopping at the budget (default 30)
 #   MUTANTS_STATUS         file that receives "complete" or "budget" (default mutants-run-status.txt)
 #
-# Exit 2: missed.txt is non-empty, always. Exit 0: nothing missed (a TIMEOUT counts as caught).
-# Exit 124 (or 0 with MUTANTS_BUDGET_PASSES=1): stopped at the budget. Anything else is
-# cargo-mutants' own code for a harness fault (4 baseline failed, 5 and 6 bad diff), or 1 when it
-# exits 2 yet reports no missed mutant.
+# Exit 2: missed.txt is non-empty (unless cargo-mutants exited with a fault). Exit 0: nothing
+# missed (a TIMEOUT counts as caught). Exit 124 (or 0 with MUTANTS_BUDGET_PASSES=1): stopped at
+# the budget. Cargo-mutants faults (4: baseline failed; 5 and 6: bad diff) print one plain line
+# and keep their exit before missed.txt is read; any previous mutants.out is cleared beforehand.
+# Anything else is cargo-mutants' own code, or 1 when it exits 2 yet reports no missed mutant.
 #
 # Why: a mutant that hangs (a `+=` made `-=` never advances its loop) runs until the test timeout,
 # and several of them in one diff can stall an unattended check unless bounded; stopping at the
@@ -35,6 +36,22 @@ fi
 status_file="${MUTANTS_STATUS:-mutants-run-status.txt}"
 hit_budget="$(mktemp -u)"
 results=mutants.out
+
+if [ "$results" != "mutants.out" ]; then
+  echo "::error::unexpected mutants output folder '$results'"
+  exit 70
+fi
+if [ -L "$results" ]; then
+  echo "::error::refusing to remove symlink '$results'"
+  exit 70
+fi
+if [ -e "$results" ] && [ ! -d "$results" ]; then
+  echo "::error::expected '$results' to be a directory"
+  exit 70
+fi
+if [ -d "$results" ]; then
+  rm -rf ./mutants.out
+fi
 
 # An explicit --output outranks CARGO_MUTANTS_OUTPUT, the config's `output`, --dir and
 # --manifest-path, any of which would otherwise leave this script reading an empty folder and
@@ -72,6 +89,19 @@ if [ "$stopped" -eq 1 ]; then
   echo "::warning::cargo-mutants stopped after ${budget}s; the rest of this run went untested. Outcomes so far are in $results."
 else
   echo "complete" > "$status_file"
+fi
+
+if [ "$stopped" -eq 0 ]; then
+  case "$rc" in
+    4)
+      echo "::error::cargo-mutants baseline tests failed (exit 4)"
+      exit 4
+      ;;
+    5 | 6)
+      echo "::error::cargo-mutants bad diff (exit $rc)"
+      exit "$rc"
+      ;;
+  esac
 fi
 
 if [ -s "$results/missed.txt" ]; then

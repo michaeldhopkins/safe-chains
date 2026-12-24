@@ -140,14 +140,16 @@ pub(crate) fn is_sub_word(word: &str) -> bool {
         && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'))
 }
 
-/// The basename of a simple command's name word (`/usr/bin/foo` → `foo`), or `None` for an env-only
-/// command with no name word.
+/// The registry key for a simple command's name word, or `None` for an env-only command with no
+/// name word. A trusted spelling is the tool it names (`/usr/bin/foo` → `foo`). Any other spelling
+/// (`./foo`, `scripts/foo`) is its own program.
 fn command_basename(sc: &SimpleCmd) -> Option<String> {
     let raw = sc.words.first()?.eval();
     if raw.is_empty() {
         return None;
     }
-    Some(crate::parse::Token::from_raw(raw).command_name().to_string())
+    let token = crate::parse::Token::from_raw(raw);
+    Some(crate::engine::resolve::invocation_name(&token).to_string())
 }
 
 /// The observed flags (each `-`-prefixed argument, but not a lone `-`) and the count of positional

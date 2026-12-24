@@ -86,6 +86,8 @@ fn each_value(var: &str, items: &[Word], body: &Script, values: &[String]) -> Ve
 }
 
 fn opaque_items(var: &str, items: &[Word], body: &Script) -> Verdict {
+    let ext: Vec<String> = items.iter().flat_map(super::opaque::glob::extended_glob_words).collect();
+    let _ext = super::opaque::glob::enter_extended_globs(ext);
     let item_strs: Vec<String> = items.iter().map(Word::eval).collect();
     match crate::engine::resolve::loop_reprs(&item_strs) {
         Some((read_repr, write_repr)) => {
@@ -108,7 +110,7 @@ pub(super) fn literal_values(items: &[Word]) -> Option<Vec<String>> {
     let mut values: Vec<String> = Vec::new();
     for item in items {
         let words = if literal_word(item) { item.expand() } else { super::opaque::known_words(item)? };
-        if words.iter().any(|w| w.contains(['*', '?', '['])) {
+        if words.iter().any(|w| w.contains(['*', '?', '['])) || super::opaque::glob::word_has_extended_glob(item) {
             return None;
         }
         for value in words {
@@ -175,7 +177,12 @@ impl Carried {
         }
         let mut vars = Vec::new();
         super::scope_budget::rebind_uncertain(effects.vars.into_iter().filter(|n| Some(n.as_str()) != loop_var), &mut vars);
-        let cwd = effects.cwd.then(|| crate::pathctx::enter_cwd(Some(crate::pathctx::UNRESOLVED_CWD.to_string())));
+        let cwd = (effects.cwd != super::cd::CwdEffect::Stay).then(|| {
+            crate::pathctx::enter_cwd_with_glob(
+                Some(crate::pathctx::UNRESOLVED_CWD.to_string()),
+                effects.cwd == super::cd::CwdEffect::ExtendedGlob,
+            )
+        });
         Carried { _vars: vars, _cwd: cwd }
     }
 }

@@ -4,8 +4,13 @@
 //! walk gates each one. The filter can also read files that no operand names, and those reads are
 //! the ones this gate exists for:
 //!
-//! - **A program file** (`-f`/`--from-file`). The filter is read from a file this classifier
-//!   cannot see, so nothing below can be checked. It is refused wherever it points.
+//! - **A program file** (`-f`/`--from-file`). For `jq`, `-f`/`--from-file` reads its filter from a
+//!   named file; jq has no way to run external programs, write files, or open sockets, and
+//!   `input_filename`, `--rawfile` and `--slurpfile` match what plain `jq` accepts.
+//!   The filter file itself (and every `--rawfile`, `--slurpfile`, and data operand) is gated as a
+//!   disclosing read so credential paths stay refused, while `-L`/`--library-path`, `import`,
+//!   `include`, `modulemeta`, `env` and `$ENV` remain refused. Sibling tools (`gojq`, `jaq`, `xq`,
+//!   `tomlq`, `yq`) keep `-f`/`--from-file` refused.
 //! - **Modules** (`import`, `include`, and `modulemeta`, which loads a module to describe it).
 //!   `import "config" as $c;` loads `config.json` as data, from `~/.jq`, `$ORIGIN/../lib/jq`,
 //!   `$ORIGIN/../lib`, any `-L`/`--library-path` directory, or a directory the directive's own
@@ -90,7 +95,14 @@ pub(super) fn jq_program(tokens: &[Token]) -> bool {
     let arities = if matches!(name.as_str(), "xq" | "tomlq") { &PY_YQ } else { &JQ };
     let args = words(tokens);
     let parsed = parse_args(&args, arities, false);
-    jq_reads_beyond_operands(&args, &parsed.filters) || read_files(&parsed.files)
+    if name == "jq" {
+        jq_reads_modules(&args, &parsed.filters)
+            || parsed.filters.iter().any(|w| reads_the_environment(w))
+            || parsed.missing_program_file
+            || read_files(&parsed.files)
+    } else {
+        jq_reads_beyond_operands(&args, &parsed.filters) || read_files(&parsed.files)
+    }
 }
 
 /// `[roles."yq"]`: yq's load operators, jq's reads (the Python `yq` is jq), then every operand.
@@ -111,6 +123,7 @@ fn read_files(files: &[&str]) -> bool {
 struct ParsedArgs<'a> {
     filters: Vec<&'a str>,
     files: Vec<&'a str>,
+    missing_program_file: bool,
 }
 
 fn parse_args<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> ParsedArgs<'a> {
@@ -118,6 +131,7 @@ fn parse_args<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Par
     let mut files = Vec::new();
     let mut operands = Vec::new();
     let mut has_program_flag = false;
+    let mut missing_program_file = false;
     let mut null_input = false;
     let mut i = 0;
     let mut options_end = false;
@@ -134,6 +148,12 @@ fn parse_args<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Par
             if is_null_input_flag(w, arities) {
                 null_input = true;
             }
+            if let Some(found) = program_file_value(w, args.get(i).copied(), arities) {
+                match found {
+                    Some(path) => files.push(path),
+                    None => missing_program_file = true,
+                }
+            }
             files.extend(option_file_value(w, args.get(i).copied(), args.get(i + 1).copied()));
             i += option_values(w, arities);
         } else {
@@ -144,7 +164,7 @@ fn parse_args<'a>(args: &[&'a str], arities: &Arities, subcommands: bool) -> Par
     filters.extend(operands.iter().copied().take(leading + 1));
     let file_start = if has_program_flag || (subcommands && !null_input && operands.len() == leading + 1) { leading } else { leading + 1 };
     files.extend(operands.into_iter().skip(file_start));
-    ParsedArgs { filters, files }
+    ParsedArgs { filters, files, missing_program_file }
 }
 
 fn is_program_option(word: &str, arities: &Arities) -> bool {
@@ -222,11 +242,40 @@ fn option_values(word: &str, arities: &Arities) -> usize {
     }
 }
 
-/// Whether a jq invocation lets the filter read a file no operand names: a program file or a
-/// module path among `args`, or a module directive in any of `filters`.
+fn program_file_value<'a>(word: &'a str, next: Option<&'a str>, arities: &Arities) -> Option<Option<&'a str>> {
+    if word == "--from-file" {
+        return Some(next.filter(|v| !v.is_empty()));
+    }
+    if let Some(value) = word.strip_prefix("--from-file=") {
+        return Some((!value.is_empty()).then_some(value));
+    }
+    let rest = word.strip_prefix('-').filter(|r| !r.starts_with('-'))?;
+    for (at, c) in rest.char_indices() {
+        let mut buf = [b'-', 0, 0, 0, 0];
+        let len = 1 + c.encode_utf8(&mut buf[1..]).len();
+        let flag = std::str::from_utf8(&buf[..len]).unwrap_or("");
+        if c == 'f' {
+            let tail = &rest[at + c.len_utf8()..];
+            return Some(if tail.is_empty() { next.filter(|v| !v.is_empty()) } else { Some(tail) });
+        }
+        if arities.one.contains(&flag) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Whether a jq invocation loads modules or names a module path (`-L`).
+pub(crate) fn jq_reads_modules(args: &[&str], filters: &[&str]) -> bool {
+    args.iter().any(|w| names_module_path(w)) || filters.iter().any(|w| loads_module(w))
+}
+
+/// Whether a jq-family invocation lets the filter read a file no operand names: a program file or
+/// a module path among `args`, or a module directive in any of `filters`.
 pub(crate) fn jq_reads_beyond_operands(args: &[&str], filters: &[&str]) -> bool {
-    args.iter().any(|w| names_program_file(w) || names_module_path(w))
-        || filters.iter().any(|w| loads_module(w) || reads_the_environment(w))
+    args.iter().any(|w| names_program_file(w))
+        || jq_reads_modules(args, filters)
+        || filters.iter().any(|w| reads_the_environment(w))
 }
 
 /// Whether a yq invocation reads its expression from a file or uses an operator that reads a file
@@ -275,11 +324,11 @@ fn yq_loads(word: &str) -> bool {
         .any(|op| occurrences(&lower, op).any(|at| !is_field_or_variable(&lower, name_start(&lower, at))))
 }
 
-fn occurrences<'a>(hay: &'a str, needle: &'a str) -> impl Iterator<Item = usize> + 'a {
+pub(super) fn occurrences<'a>(hay: &'a str, needle: &'a str) -> impl Iterator<Item = usize> + 'a {
     hay.match_indices(needle).map(|(at, _)| at)
 }
 
-fn is_name_byte(b: u8) -> bool {
+pub(super) fn is_name_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
@@ -301,7 +350,7 @@ fn directive_could_start(s: &str, at: usize, len: usize) -> bool {
 
 /// A function name at `at`: a whole name, and not a field (`.modulemeta`) or a variable. Unlike a
 /// directive it can follow any operator, so only those two exemptions hold.
-fn name_could_start(s: &str, at: usize, len: usize) -> bool {
+pub(super) fn name_could_start(s: &str, at: usize, len: usize) -> bool {
     let bytes = s.as_bytes();
     if bytes.get(at + len).copied().is_some_and(is_name_byte) {
         return false;
@@ -337,43 +386,11 @@ fn is_single_dot_before(bytes: &[u8], at: usize) -> bool {
     at >= 1 && bytes[at - 1] == b'.' && (at < 2 || bytes[at - 2] != b'.')
 }
 
+#[path = "jq_env.rs"]
+mod jq_env;
+
 #[cfg(test)]
 #[path = "jq_tests.rs"]
 mod tests;
 
-const ENV_READERS: &[&str] = &["env", "$ENV", "strenv"];
-
-/// Whether `word` reads the process environment other than one named variable that does not look
-/// like a secret: `env.HOME`, `$ENV.LANG` and yq's `env(HOME)` and `strenv(HOME)` pass, while
-/// `env`, `$ENV`, `env | keys` and `env.GITHUB_TOKEN` do not.
-fn reads_the_environment(word: &str) -> bool {
-    ENV_READERS.iter().any(|reader| {
-        occurrences(word, reader).any(|at| {
-            let whole = if reader.starts_with('$') {
-                !word.as_bytes().get(at + reader.len()).copied().is_some_and(is_name_byte)
-            } else {
-                name_could_start(word, at, reader.len()) || (*reader == "env" && word[..at].ends_with("str"))
-            };
-            whole && !names_one_plain_variable(&word[at + reader.len()..])
-        })
-    })
-}
-
-fn names_one_plain_variable(after: &str) -> bool {
-    let (name, close) = if let Some(rest) = after.strip_prefix('.') {
-        (rest, None)
-    } else if let Some(rest) = after.strip_prefix('(') {
-        (rest, Some(')'))
-    } else {
-        return false;
-    };
-    let len = name.bytes().take_while(|b| is_name_byte(*b)).count();
-    let (name, rest) = name.split_at(len);
-    if name.is_empty() || name.as_bytes()[0].is_ascii_digit() || crate::cst::secret_vars::is_secret_in_scope(name) {
-        return false;
-    }
-    match close {
-        Some(c) => rest.starts_with(c),
-        None => true,
-    }
-}
+pub(super) use jq_env::reads_the_environment;

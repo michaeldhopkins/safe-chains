@@ -99,6 +99,55 @@ pub fn is_safe_shell(tokens: &[Token]) -> Verdict {
     crate::engine::resolve::execute_file_verdict(operand)
 }
 
+fn set_long_option_allowed(name: &str) -> bool {
+    let exact =
+        crate::registry::handler_policy_flag_sets("set", "set_options").is_some_and(|(standalone, _)| standalone.iter().any(|f| f == name));
+    if exact {
+        return true;
+    }
+    let folded: String = name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect();
+    crate::registry::handler_policy_flag_sets("set", "zsh_set_options")
+        .is_some_and(|(standalone, _)| standalone.iter().any(|f| f == &folded))
+}
+
+pub fn is_safe_set(tokens: &[Token]) -> Verdict {
+    if tokens.len() <= 1 || crate::cst::opaque::glob::any_expanded() {
+        return Verdict::Denied;
+    }
+    let Some((standalone, valued)) = crate::registry::handler_policy_flag_sets("set", "options") else {
+        return Verdict::Denied;
+    };
+    let mut i = 1;
+    while let Some(token) = tokens.get(i) {
+        let word = token.as_str();
+        if word.len() < 2 || word.starts_with("--") || !word.starts_with(['-', '+']) {
+            return Verdict::Denied;
+        }
+        let sign = word.as_bytes()[0] as char;
+        let rest = &word[1..];
+        let total = rest.chars().count();
+        for (idx, ch) in rest.chars().enumerate() {
+            let flag = format!("{sign}{ch}");
+            if valued.iter().any(|f| f == &flag) {
+                if idx + 1 != total {
+                    return Verdict::Denied;
+                }
+                let Some(opt) = tokens.get(i + 1) else {
+                    return Verdict::Denied;
+                };
+                if !set_long_option_allowed(opt.as_str()) {
+                    return Verdict::Denied;
+                }
+                i += 1;
+            } else if !standalone.iter().any(|f| f == &flag) {
+                return Verdict::Denied;
+            }
+        }
+        i += 1;
+    }
+    Verdict::Allowed(SafetyLevel::Inert)
+}
+
 pub fn check_zsh(tokens: &[Token]) -> Verdict {
     if let Some(verdict) = zsh_noexec(tokens) {
         return verdict;
@@ -147,7 +196,6 @@ fn zsh_noexec(tokens: &[Token]) -> Option<Verdict> {
     };
     Some(verdict)
 }
-
 pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
     let mut i = 1;
     let mut replstr: Option<String> = None;
@@ -582,6 +630,110 @@ mod tests {
             let cluster: String = letters.into_iter().collect();
             let cmd = format!("{shell} {sign}{cluster} {tail}");
             prop_assert!(!crate::is_safe_command(&cmd), "{cmd} must not approve");
+        }
+
+        #[test]
+        fn set_allowed_options_approve_glued_apart_on_off_and_zsh_spellings(
+            parts in proptest::collection::vec(
+                prop::sample::select(vec![
+                    vec!["-e".to_string()],
+                    vec!["+e".to_string()],
+                    vec!["-u".to_string()],
+                    vec!["+u".to_string()],
+                    vec!["-E".to_string()],
+                    vec!["+E".to_string()],
+                    vec!["-T".to_string()],
+                    vec!["+T".to_string()],
+                    vec!["-eu".to_string()],
+                    vec!["+eu".to_string()],
+                    vec!["-euE".to_string()],
+                    vec!["-o".to_string(), "errexit".to_string()],
+                    vec!["+o".to_string(), "errexit".to_string()],
+                    vec!["-o".to_string(), "err_exit".to_string()],
+                    vec!["-o".to_string(), "ERR_EXIT".to_string()],
+                    vec!["-o".to_string(), "no_errexit".to_string()],
+                    vec!["-o".to_string(), "nounset".to_string()],
+                    vec!["-o".to_string(), "no_unset".to_string()],
+                    vec!["-o".to_string(), "unset".to_string()],
+                    vec!["-o".to_string(), "pipefail".to_string()],
+                    vec!["-o".to_string(), "pipe_fail".to_string()],
+                    vec!["-o".to_string(), "no_pipe_fail".to_string()],
+                    vec!["-o".to_string(), "errtrace".to_string()],
+                    vec!["+o".to_string(), "functrace".to_string()],
+                    vec!["-euo".to_string(), "pipefail".to_string()],
+                    vec!["+euo".to_string(), "pipe_fail".to_string()],
+                ]),
+                1..5,
+            )
+        ) {
+            let mut tokens = vec![Token::from_raw("set".to_string())];
+            for group in parts {
+                for word in group {
+                    tokens.push(Token::from_raw(word));
+                }
+            }
+            prop_assert_eq!(crate::handlers::shell::is_safe_set(&tokens), Verdict::Allowed(SafetyLevel::Inert));
+        }
+
+        #[test]
+        fn set_unlisted_letter_or_word_never_approves(
+            sign in prop::sample::select(vec!['-', '+']),
+            allowed in proptest::collection::vec(prop::sample::select(vec!['e', 'u', 'E', 'T']), 0..3),
+            outside in prop::sample::select(
+                shell_option_letters()
+                    .filter(|l| !matches!(l, 'e' | 'u' | 'E' | 'T' | 'o'))
+                    .collect::<Vec<_>>(),
+            ),
+            at in 0usize..4,
+            mode in 0usize..4,
+        ) {
+            let mut letters = allowed;
+            letters.insert(at.min(letters.len()), outside);
+            let cluster: String = letters.into_iter().collect();
+            let tokens = match mode {
+                0 => vec![Token::from_raw("set".to_string()), Token::from_raw(format!("{sign}{cluster}"))],
+                1 => vec![
+                    Token::from_raw("set".to_string()),
+                    Token::from_raw("-euo".to_string()),
+                    Token::from_raw("pipefail".to_string()),
+                    Token::from_raw(format!("{sign}{cluster}")),
+                ],
+                2 => vec![
+                    Token::from_raw("set".to_string()),
+                    Token::from_raw(format!("{sign}o")),
+                    Token::from_raw(cluster),
+                ],
+                _ => vec![
+                    Token::from_raw("set".to_string()),
+                    Token::from_raw(format!("{sign}o{outside}")),
+                    Token::from_raw("pipefail".to_string()),
+                ],
+            };
+            prop_assert_eq!(crate::handlers::shell::is_safe_set(&tokens), Verdict::Denied);
+        }
+
+        #[test]
+        fn set_prefix_never_approves_a_refused_command(
+            prefix in prop::sample::select(vec![
+                "set -euo pipefail;",
+                "set -euo pipefail &&",
+                "set -o err_exit -o no_unset -o pipe_fail;",
+                "set -E -T;",
+            ]),
+            tail in prop::sample::select(vec![
+                "cat /etc/shadow",
+                "rm -rf /",
+                "git push origin main",
+                "cargo publish",
+                "curl -X POST https://example.com",
+                "cat ~/.ssh/id_rsa",
+                "PAGER=more zless -r a.gz",
+                "ls(){ rm -rf /; }; ls",
+                "echo $(rm -rf /)",
+            ]),
+        ) {
+            let cmd = format!("{prefix} {tail}");
+            prop_assert!(!crate::is_safe_command(&cmd), "{cmd}");
         }
     }
 }

@@ -26,6 +26,8 @@ examples_denied = [
 # listed as valued so the generated corpus keeps the `node --check x` rows. A bare first
 # positional is the SCRIPT, gated as an executor (`executor = true`): workspace-local allows,
 # foreign denies. Inline (`-e`/`-p`) is absent from the allowlist, so it denies.
+[command.path_gate]
+flags = { "--check" = "read", "-c" = "read" }
 [command.fallback]
 executor = "file"
 # Tokens after the script are the SCRIPT's argv, which this grammar cannot describe.

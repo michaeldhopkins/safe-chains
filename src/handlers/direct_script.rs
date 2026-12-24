@@ -1,7 +1,30 @@
 use std::borrow::Cow;
+use std::cell::Cell;
 
 use crate::parse::Token;
 use crate::verdict::Verdict;
+
+thread_local! {
+    static EXECDIR_STATE: Cell<(bool, bool)> = const { Cell::new((false, false)) };
+}
+
+pub(crate) struct ExecdirGuard((bool, bool));
+
+impl Drop for ExecdirGuard {
+    fn drop(&mut self) {
+        EXECDIR_STATE.with(|state| state.set(self.0));
+    }
+}
+
+#[must_use]
+pub(crate) fn enter_execdir(deny_bare_program: bool) -> ExecdirGuard {
+    let prev = EXECDIR_STATE.with(|state| {
+        let prev = state.get();
+        state.set((true, prev.1 || deny_bare_program));
+        prev
+    });
+    ExecdirGuard(prev)
+}
 
 pub(crate) fn is_relative_command_path(word: &str) -> bool {
     !word.is_empty() && !word.starts_with(['@', '/', '~']) && !word.contains('$') && word.contains('/')
@@ -14,6 +37,12 @@ fn is_untrusted_command_path(word: &str) -> bool {
 }
 
 pub(crate) fn judged(tokens: &[Token], judge: impl Fn(&[Token]) -> Verdict) -> Verdict {
+    if let Some(first) = tokens.first().map(Token::as_str) {
+        let (in_execdir, deny_bare) = EXECDIR_STATE.with(Cell::get);
+        if in_execdir && (is_relative_command_path(first) || (deny_bare && !first.contains('/'))) {
+            return Verdict::Denied;
+        }
+    }
     if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str()))
         && !crate::handlers::judges_its_own_path(tokens)
         && crate::registry::custom_dispatch(tokens).is_none()

@@ -2,9 +2,9 @@
 writes_cwd = "named"
 name = "mkdir"
 aliases = ["gmkdir"]
-description = "Creates one or more local directories. Operates only on the local filesystem under the user's permissions. -p/--parents creates intermediate directories as needed; -m/--mode sets the mode; -v/--verbose prints each path created. GNU coreutils adds -Z/--context for SELinux. Stable utility on BSD and GNU; flag surface unchanged for many years."
+description = "Creates one or more directories on the local filesystem under the user's permissions; operates offline with no network access, executes no code, and leaves existing directories intact. -p/--parents creates missing intermediate directories without error if existing (applying -m only to the final directory); -m/--mode sets permission bits (including setuid/setgid bits if requested); -v/--verbose prints each created path. GNU coreutils adds -Z and --context[=CTX] for SELinux/SMACK security contexts. New empty directories are trivially reversible with rmdir. BSD mkdir (macOS usage: mkdir [-pv] [-m mode] directory_name) has the short flags only, while GNU coreutils 9.12 (12 September 2026) adds the long forms; flag surface unchanged for many years."
 url = "https://www.gnu.org/software/coreutils/manual/coreutils.html#mkdir-invocation"
-researched_version = "GNU coreutils 9.x + BSD mkdir (macOS 15 / Sequoia)"
+researched_version = "GNU coreutils 9.12 (12 September 2026) + BSD mkdir (macOS)"
 level = "SafeWrite"
 bare = false
 standalone = [
@@ -16,6 +16,15 @@ valued = [
     "-m",
 ]
 optional_valued = ["--context"]
+examples_safe = [
+    "mkdir ./build",
+    "mkdir build/out",
+    "mkdir -p ./a/b/c",
+    "mkdir -p build/a/b",
+    "mkdir -m 755 ./out",
+    "mkdir --context=ctx ./labeled",
+    "mkdir --help",
+]
 examples_denied = [
     "mkdir",
     "mkdir /etc/evil",

@@ -6,9 +6,16 @@ use crate::parse::Token;
 fn inherit(toml: &mut TomlSub, standalone: &[String], valued: &[String]) {
     let declared = !toml.first_arg_standalone.is_empty() || !toml.first_arg_valued.is_empty() || !toml.first_arg_loopback_valued.is_empty();
     let tolerant = toml.tolerate_unknown_short.unwrap_or(false) || toml.tolerate_unknown_long.unwrap_or(false);
-    let own = !toml.standalone.is_empty() || !toml.valued.is_empty() || !toml.optional_valued.is_empty();
+    let own = !toml.standalone.is_empty() || !toml.valued.is_empty() || !toml.optional_valued.is_empty() || !toml.optional_word.is_empty();
     if !toml.first_arg.is_empty() && own && !declared && !tolerant {
-        toml.first_arg_standalone = toml.standalone.iter().chain(&toml.optional_valued).chain(standalone).cloned().collect();
+        toml.first_arg_standalone = toml
+            .standalone
+            .iter()
+            .chain(&toml.optional_valued)
+            .chain(&toml.optional_word)
+            .chain(standalone)
+            .cloned()
+            .collect();
         toml.first_arg_valued = toml.valued.iter().chain(valued).cloned().collect();
     }
 }
@@ -199,7 +206,7 @@ mod tests {
 
     #[test]
     fn a_sub_with_flags_of_its_own_and_none_for_its_glob_inherits_the_wrapper_flags() {
-        for own in ["standalone = [\"-a\"]", "valued = [\"-b\"]", "optional_valued = [\"-c\"]"] {
+        for own in ["standalone = [\"-a\"]", "valued = [\"-b\"]", "optional_valued = [\"-c\"]", "optional_word = [\"-d\"]"] {
             let mut s = sub(own);
             inherit(&mut s, &strings(&["-w"]), &strings(&["-v"]));
             assert!(s.first_arg_standalone.contains(&"-w".to_string()), "{own}");

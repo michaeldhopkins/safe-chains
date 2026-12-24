@@ -71,7 +71,11 @@ pub(in crate::registry) fn skip_pre_flags(
             break;
         }
         if pre_valued.contains_flag(s) {
-            i += 2;
+            if crate::policy::consumes_next_value(tokens.get(i + 1)) {
+                i += 2;
+            } else {
+                i += 1;
+            }
             continue;
         }
         if let Some((flag, _)) = s.split_once('=')
@@ -105,6 +109,26 @@ pub(in crate::registry) fn skip_pre_flags(
         break;
     }
     i
+}
+
+pub(super) fn dispatch_require_any(
+    tokens: &[Token],
+    require_any: &[String],
+    policy: &super::super::policy::OwnedPolicy,
+    level: crate::verdict::SafetyLevel,
+    accept_bare_help: bool,
+) -> crate::verdict::Verdict {
+    if tokens.len() == 2 {
+        let t = tokens[1].as_str();
+        if t == "--help" || t == "-h" || (accept_bare_help && t == "help") {
+            return crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
+        }
+    }
+    if super::super::policy::flag_given(tokens, policy, require_any) && super::super::policy::check_owned(tokens, policy) {
+        crate::verdict::Verdict::Allowed(level)
+    } else {
+        crate::verdict::Verdict::Denied
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +183,20 @@ mod tests {
             prop_assert_eq!(skip_pre_flags(&tokens, &standalone, &valued, false, 1), at, "{:?}", words);
             let glued: Vec<Token> = ["borg", &format!("{dual}=5"), "info"].iter().map(|w| Token::from_test(w)).collect();
             prop_assert_eq!(skip_pre_flags(&glued, &standalone, &valued, false, 1), 2);
+        }
+
+        /// A valued flag consumes the next word only when that word is a value, the same rule as
+        /// `consumes_next_value`. A following option stays in place so it is not skipped as data.
+        #[test]
+        fn a_valued_flag_does_not_consume_a_following_option(
+            word in prop::sample::select(vec!["-c", "-c/tmp/apt.conf", "--config-file=/tmp/apt.conf", "--admindir=/tmp/db"]),
+        ) {
+            let standalone = vec!["-q".to_string(), "--quiet".to_string()];
+            let valued = vec!["--cli-version".to_string(), "-f".to_string(), "--format".to_string()];
+            let tokens: Vec<Token> = ["apt", "--cli-version", word, "list"].iter().map(|w| Token::from_test(w)).collect();
+            prop_assert_eq!(skip_pre_flags(&tokens, &standalone, &valued, false, 1), 2, "{}", word);
+            let negative: Vec<Token> = ["apt", "--cli-version", "-5", "list"].iter().map(|w| Token::from_test(w)).collect();
+            prop_assert_eq!(skip_pre_flags(&negative, &standalone, &valued, false, 1), 3);
         }
     }
 }

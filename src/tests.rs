@@ -946,6 +946,7 @@ safe! {
     command_v: "command -v git",
     command_v_upper: "command -V git",
     command_v_path: "command -v /usr/bin/git",
+    command_runs_the_named_command: "command git status",
 
     networksetup_listallhardwareports: "networksetup -listallhardwareports",
     networksetup_listallnetworkservices: "networksetup -listallnetworkservices",
@@ -1437,14 +1438,11 @@ denied! {
     stapler_validate_bare: "stapler validate",
     stapler_staple_two_paths: "stapler staple a.app b.app",
 
-    xcrun_swift_format_format_in_place_short: "xcrun swift-format format -i Sources/App.swift",
-    xcrun_swift_format_format_in_place_long: "xcrun swift-format format --in-place -r Sources/",
     xcrun_swift_format_implicit_in_place: "xcrun swift-format -i Sources/App.swift",
     xcrun_swift_format_format_stdout: "xcrun swift-format format Sources/App.swift",
     xcrun_swift_format_dump_config: "xcrun swift-format dump-configuration",
     xcrun_swift_format_lint_sensitive_path: "xcrun swift-format lint ~/.ssh/id_rsa",
     xcrun_swift_format_lint_sensitive_config: "xcrun swift-format lint --configuration ~/.ssh/id_rsa Sources/",
-    swift_format_format_in_place_direct: "swift-format format -i Sources/App.swift",
     cargo_fmt_passthrough_no_check: "cargo fmt --all -- -l",
     cargo_fmt_passthrough_emit_files: "cargo fmt --all -- --emit files",
     cargo_fmt_passthrough_backup: "cargo fmt -p foo -- --backup",
@@ -1674,7 +1672,6 @@ denied! {
     stray_fi: "fi",
 
     command_bare_denied: "command",
-    command_exec_denied: "command git status",
     command_exec_rm_denied: "command rm -rf /",
 
     networksetup_setdnsservers_denied: "networksetup -setdnsservers Wi-Fi 8.8.8.8",
@@ -1814,6 +1811,9 @@ safe_read! {
 
 safe_write! {
     level_cargo_init: "cargo init",
+    xcrun_swift_format_format_in_place_short: "xcrun swift-format format -i Sources/App.swift",
+    xcrun_swift_format_format_in_place_long: "xcrun swift-format format --in-place -r Sources/",
+    swift_format_format_in_place_direct: "swift-format format -i Sources/App.swift",
     level_cargo_init_named: "cargo init --name myapp --vcs none",
     level_cargo_new: "cargo new myproj --lib",
     level_workon_create: "workon create --name feat -c layout",
@@ -2392,6 +2392,45 @@ fn workspace_overreach_reports_an_absolute_path_as_written() {
         let reach = crate::workspace_overreach(&format!("cat {path}"));
         assert_eq!(reach.map(|(named, _)| named).as_deref(), Some(path), "{path} must be named as written");
     }
+}
+
+fn reach_paths(command: &str) -> Vec<String> {
+    crate::workspace_reaches(command).map(|(path, _)| path).collect()
+}
+
+/// Reaches of one later segment, read in the `cd` scope the segments before it leave.
+fn later_segment_reaches(command: &str, prefix: &str) -> Vec<String> {
+    crate::explain_fix::in_segment_scope(command, |_, text| text.starts_with(prefix).then(|| reach_paths(text)))
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .next()
+        .unwrap_or_default()
+}
+
+/// A segment that runs after `cd` reaches the directory that `cd` set, when that directory is
+/// outside the workspace. A path-shaped relative read is already the place it names. A bare word
+/// with no `cd`, and a `cd` that stays in the project, add no outside reach.
+#[test]
+fn a_later_segment_reaches_the_directory_a_cd_set() {
+    use crate::pathctx::{PathCtx, Root, enter};
+    let _g = enter(PathCtx::new(Some("/work".into()), Root::Known("/work".into()), None));
+    let dotted = reach_paths("cd /etc && cat ./shadow");
+    assert!(dotted.iter().any(|p| p == "/etc/shadow"), "a relative path after cd is the place it names: {dotted:?}");
+    for (dir, outside) in [("/etc", true), ("/opt/foreign", true), ("/var/log", true), ("/work/src", false), ("/work", false)] {
+        let command = format!("cd {dir} && ls");
+        let paths = later_segment_reaches(&command, "ls");
+        assert_eq!(paths.iter().any(|p| p == dir), outside, "{command} -> {paths:?}");
+    }
+    let cat = later_segment_reaches("cd /etc && cat shadow", "cat");
+    assert!(cat.iter().any(|p| p == "/etc"), "cat shadow after cd /etc: {cat:?}");
+    let git = later_segment_reaches("cd /opt/foreign && git status", "git");
+    assert!(git.iter().any(|p| p == "/opt/foreign"), "git status after cd: {git:?}");
+    assert!(!reach_paths("cat shadow").iter().any(|p| p.contains("shadow")), "a bare word with no cd is not a reach");
+    assert!(later_segment_reaches("ls", "ls").is_empty(), "ls in the project reaches nothing outside");
+    let explanation = crate::cst::explain("cd /etc && cat shadow");
+    let text = crate::explain_fix::fixes_for("cd /etc && cat shadow", &explanation, None);
+    assert!(text.contains('`') && text.contains("/etc"), "{text}");
 }
 
 proptest::proptest! {

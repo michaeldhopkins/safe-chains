@@ -100,7 +100,7 @@ pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
         },
         _ => None,
     };
-    if path.contains(['*', '?', '[']) {
+    if path.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(path) {
         return crate::engine::bridge::project(&worst("glob executor — the code that would run is unknown (§6)"));
     }
     if path.contains(crate::cst::eval::PROCSUB_SENTINEL) {

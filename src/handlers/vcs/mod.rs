@@ -1,4 +1,5 @@
 pub(crate) mod git;
+pub(crate) mod git_config;
 pub(crate) mod jj;
 #[cfg(test)]
 mod jj_tests;

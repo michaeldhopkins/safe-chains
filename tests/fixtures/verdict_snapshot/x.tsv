@@ -512,8 +512,11 @@ xcrun --help --sdk x	inert
 xcrun --help x	denied
 xcrun --log	denied
 xcrun --no-cache	denied
+xcrun --sdk /tmp/evil.sdk swift-format lint Sources/	denied
 xcrun --sdk macosx swift-format lint --recursive --strict Sources/	safe-read
+xcrun --sdk macosx swift-format lint Sources/	safe-read
 xcrun --sdk x	denied
+xcrun --sdk=/tmp/evil.sdk --find swift	denied
 xcrun --show-sdk-build-version	inert
 xcrun --show-sdk-build-version x	inert
 xcrun --show-sdk-path	inert
@@ -549,6 +552,7 @@ xcrun codesign	denied
 xcrun codesign x	denied
 xcrun devicectl	denied
 xcrun devicectl device install app --device 00008132-0001 /tmp/My.app	denied
+xcrun devicectl list devices	inert
 xcrun devicectl x	denied
 xcrun ibtool	denied
 xcrun ibtool x	safe-write
@@ -573,8 +577,11 @@ xcrun swift x	denied
 xcrun swift-format	denied
 xcrun swift-format -i Sources/App.swift	denied
 xcrun swift-format dump-configuration	denied
-xcrun swift-format format --in-place -r Sources/	denied
-xcrun swift-format format -i Sources/App.swift	denied
+xcrun swift-format format --in-place --follow-symlinks -r Sources/	denied
+xcrun swift-format format --in-place -r Sources/	safe-write
+xcrun swift-format format -i --configuration ~/.ssh/id_rsa Sources/App.swift	denied
+xcrun swift-format format -i Sources/App.swift	safe-write
+xcrun swift-format format -i ~/.ssh/id_rsa	denied
 xcrun swift-format format Sources/App.swift	denied
 xcrun swift-format lint --color-diagnostics --follow-symlinks --ignore-unparsable-files Sources/	safe-read
 xcrun swift-format lint --configuration .swift-format.json Sources/App.swift	safe-read
@@ -587,6 +594,10 @@ xcrun swift-format lint -r Sources/	safe-read
 xcrun swift-format lint Sources/	safe-read
 xcrun swift-format lint ~/.ssh/id_rsa	denied
 xcrun swift-format x	denied
+xcrun swiftc	denied
+xcrun swiftc --version	safe-read
+xcrun swiftc -parse Sources/App.swift	safe-read
+xcrun swiftc x	denied
 xcrun x	denied
 xcrun xcodebuild	denied
 xcrun xcodebuild x	safe-write

@@ -227,6 +227,11 @@ impl HookFormat for CodexHookFormat {
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
     }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(json!({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}), cwd)
+    }
 }
 
 /// Codex's `PermissionRequest` event (v0.122.0 and later): it fires only when Codex is about to
@@ -324,6 +329,18 @@ impl HookFormat for CodexPermissionRequestFormat {
             }
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(
+            json!({
+                "hook_event_name": "PermissionRequest",
+                "tool_name": "Bash",
+                "tool_input": {"command": command, "description": "run outside the sandbox"}
+            }),
+            cwd,
+        )
     }
 }
 
@@ -1024,6 +1041,8 @@ mod tests {
             root in "/[a-zA-Z0-9_-]{1,8}(/[a-zA-Z0-9_-]{1,8}){0,2}",
             review_only in proptest::bool::ANY,
         ) {
+            // A pattern-named folder is matched against the disk; a unit test may not list `/home`.
+            proptest::prop_assume!(!(folder.starts_with('/') && folder.contains(['*', '?', '['])));
             let plain = json!({
                 "hook_event_name": "PreToolUse",
                 "tool_name": "Bash",

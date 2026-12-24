@@ -508,7 +508,7 @@ ${cmd} log	denied
 @johnnymorganz/stylua-bin --check --num-threads x	inert
 @johnnymorganz/stylua-bin --check --output-format x	inert
 @johnnymorganz/stylua-bin --check --respect-ignores	inert
-@johnnymorganz/stylua-bin --check --search-parent-directories x	inert
+@johnnymorganz/stylua-bin --check --search-parent-directories	inert
 @johnnymorganz/stylua-bin --check --verbose	inert
 @johnnymorganz/stylua-bin --check --verify	inert
 @johnnymorganz/stylua-bin --check --version	inert
@@ -524,7 +524,9 @@ ${cmd} log	denied
 @johnnymorganz/stylua-bin --num-threads x	denied
 @johnnymorganz/stylua-bin --output-format x	denied
 @johnnymorganz/stylua-bin --respect-ignores	denied
-@johnnymorganz/stylua-bin --search-parent-directories x	denied
+@johnnymorganz/stylua-bin --search-parent-directories	denied
+@johnnymorganz/stylua-bin --search-parent-directories --check src	inert
+@johnnymorganz/stylua-bin --search-parent-directories --foo --check src	denied
 @johnnymorganz/stylua-bin --verbose	denied
 @johnnymorganz/stylua-bin --verify	inert
 @johnnymorganz/stylua-bin --version	denied

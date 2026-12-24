@@ -1,29 +1,38 @@
 [[command]]
+writes_cwd = "named"
 name = "rustc"
-description = "The Rust compiler. With no positional arguments, only --help and --version are exposed here, making it purely informational. Compiling source files (not exposed here) executes build scripts and proc macros, which can run arbitrary code. A leading +toolchain is rustup's proxy selector — a channel such as nightly, a version such as 1.99.1, or a dated channel such as nightly-2026-01-01 — and only chooses which installed compiler runs. Rust follows a six-week release train with high predictability."
+description = "The Rust compiler. Compiles Rust source files locally with no network access and writes output binaries or intermediate artifacts via -o, --out-dir, and --emit=kind=path. Plain source code can read files or environment variables at compile time via include!, include_str!, #[path], and env!. Flags that invoke external linkers, proc-macro plugins, search paths, unstable passes, response files, or alternate sysroots (-C linker=, -C link-arg=, --codegen, -Z, --extern, -L, -l, @argfile, --sysroot, --target JSON specs) execute or load arbitrary code. A leading +toolchain is rustup's selector choosing which installed toolchain runs. Rust follows a six-week release cadence."
 url = "https://doc.rust-lang.org/rustc/"
-level = "Inert"
+researched_version = "Rust 1.100.1"
+level = "SafeWrite"
 bare = false
-max_positional = 0
 standalone = ["--help", "--version", "-V", "-h"]
+valued = ["--emit", "--out-dir", "-o"]
 examples_safe = [
-  "rustc +nightly --version",
-  "rustc +stable -V",
-  "rustc +1.99.1 --help",
-  "rustc +nightly-2026-01-01 --version",
+    "rustc +nightly --version",
+    "rustc +1.99.1 --help",
+    "rustc -o out.bin ./src/main.rs",
+    "rustc --out-dir ./target ./src/lib.rs",
+    "rustc --emit=metadata=foo.rmeta ./src/lib.rs",
 ]
 examples_denied = [
-  "rustc +nightly src/main.rs",
-  "rustc +nightly --print sysroot",
-  "rustc +",
-  "rustc +nightly -o out.bin",
-  "rustc +nightly +stable --version",
-  "rustc --version +nightly",
-  "rustc +../x",
-  "rustc +../x --version",
+    "rustc +nightly --print sysroot",
+    "rustc +",
+    "rustc +nightly -o out.bin",
+    "rustc +nightly +stable --version",
+    "rustc --version +nightly",
+    "rustc +../x",
+    "rustc +../x --version",
+    "rustc -C linker=/tmp/evil ./src/main.rs",
+    "rustc -Z macro-backtrace ./src/main.rs",
+    "rustc -o /etc/passwd ./src/main.rs",
+    "rustc @args.txt",
 ]
-# `rustc +nightly --version` picks WHICH rustup toolchain runs the inert flags. The selector is the
-# same one cargo strips (`toolchain_selector`): one leading `+name`, and only a toolchain name.
-# Compiling (`src/main.rs`, `-o`) stays off this entry.
+
 [command.wrapper]
 toolchain_selector = true
+
+[command.behavior]
+operation = "create"
+positionals = "none"
+hook = "rustc"

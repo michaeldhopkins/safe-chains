@@ -75,6 +75,7 @@ pub fn custom_cmd_handlers() -> HashMap<&'static str, HandlerFn> {
     HashMap::from([
         ("gh", forges::gh::is_safe_gh as HandlerFn),
         ("bash", shell::is_safe_shell as HandlerFn),
+        ("set", shell::is_safe_set as HandlerFn),
         ("zsh", shell::check_zsh as HandlerFn),
         ("glab", forges::glab::is_safe_glab as HandlerFn),
         ("interpreter", interpreter::check_interpreter as HandlerFn),
@@ -105,6 +106,7 @@ pub fn custom_sub_handlers() -> HashMap<&'static str, HandlerFn> {
         ("bundle_config", ruby::bundle::check_bundle_config as HandlerFn),
         ("bundle_exec", ruby::bundle::check_bundle_exec as HandlerFn),
         ("gh_api", forges::gh::is_safe_gh_api as HandlerFn),
+        ("git_config", vcs::git_config::check_git_config as HandlerFn),
         ("laravel_cache_clear", php::check_laravel_cache_clear as HandlerFn),
         ("plutil_convert", system::plutil::check_plutil_convert as HandlerFn),
         ("plutil_extract", system::plutil::check_plutil_extract as HandlerFn),
@@ -137,6 +139,10 @@ fn named_verdict(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
 }
 
 pub fn dispatch(tokens: &[Token]) -> Verdict {
+    crate::registry::optional_word::judge(tokens, dispatch_leaf)
+}
+
+pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
     let cmd = crate::engine::resolve::dispatch_name(&tokens[0]);
     let verdict = named_verdict(cmd, tokens).unwrap_or(Verdict::Denied);
     // Cross-cutting path-operand gate (audit fix): a legacy content-reader/writer must not
@@ -229,6 +235,7 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         "bash" | "sh" | "zsh" | "dash" | "ksh" => direct_script::runs_packaged_or_frozen(tokens),
         "leaks" => runs_after_the_separator(tokens, &["--atExit", "-atExit"]),
         "gotestsum" => gotestsum_runs_unreviewed(tokens),
+        "swiftc" => tokens[1..].iter().any(|t| t.as_str().starts_with('@')),
         _ => false,
     };
     specific || followed_read::follows_a_secret(tokens)

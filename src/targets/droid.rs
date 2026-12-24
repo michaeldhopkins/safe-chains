@@ -143,6 +143,11 @@ impl HookFormat for DroidHookFormat {
     fn render_deny(&self, reason: &str) -> HookResponse {
         permission_envelope("deny", reason)
     }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(json!({"hook_event_name": "PreToolUse", "tool_name": "Execute", "tool_input": {"command": command}}), cwd)
+    }
 }
 
 fn permission_envelope(decision: &str, reason: &str) -> HookResponse {

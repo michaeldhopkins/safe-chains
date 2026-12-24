@@ -22,6 +22,8 @@ pub(in crate::registry) struct TomlHandlerPolicy {
     #[serde(default)]
     pub optional_valued: Vec<String>,
     #[serde(default)]
+    pub optional_word: Vec<String>,
+    #[serde(default)]
     pub bare: Option<bool>,
     #[serde(default)]
     pub max_positional: Option<usize>,
@@ -48,6 +50,8 @@ pub(in crate::registry) struct TomlFallback {
     pub valued: Vec<String>,
     #[serde(default)]
     pub optional_valued: Vec<String>,
+    #[serde(default)]
+    pub optional_word: Vec<String>,
     #[serde(default)]
     pub tolerate_unknown_short: Option<bool>,
     #[serde(default)]
@@ -122,6 +126,7 @@ pub(in crate::registry) fn has_flat_flag_grammar(toml: &super::TomlCommand) -> b
     !toml.standalone.is_empty()
         || !toml.valued.is_empty()
         || !toml.optional_valued.is_empty()
+        || !toml.optional_word.is_empty()
         || toml.bare.is_some()
         || toml.max_positional.is_some()
         || toml.tolerate_unknown_short.is_some()
@@ -152,6 +157,8 @@ pub(in crate::registry) struct TomlPassthrough {
     pub valued: Vec<String>,
     #[serde(default)]
     pub optional_valued: Vec<String>,
+    #[serde(default)]
+    pub optional_word: Vec<String>,
     #[serde(default)]
     pub tolerate_unknown_short: Option<bool>,
     #[serde(default)]
@@ -306,9 +313,9 @@ mod tests {
         let base: TomlCommand = toml::from_str("name = \"tool\"\n").expect("base command");
         assert!(!has_flat_flag_grammar(&base));
         for field in [
-            "standalone = [\"-v\"]", "valued = [\"-o\"]", "optional_valued = [\"--color\"]", "bare = false", "max_positional = 1",
-            "tolerate_unknown_short = true", "tolerate_unknown_long = true", "numeric_dash = true", "single_dash_words = true",
-            "reads_commands_from = [\"-f\"]",
+            "standalone = [\"-v\"]", "valued = [\"-o\"]", "optional_valued = [\"--color\"]", "optional_word = [\"-j\"]", "bare = false",
+            "max_positional = 1", "tolerate_unknown_short = true", "tolerate_unknown_long = true", "numeric_dash = true",
+            "single_dash_words = true", "reads_commands_from = [\"-f\"]",
         ] {
             let cmd: TomlCommand = toml::from_str(&format!("name = \"tool\"\n{field}\n")).expect("field command");
             assert!(has_flat_flag_grammar(&cmd), "{field} must count as a flat flag grammar");
@@ -343,11 +350,12 @@ mod tests {
         }
 
         #[test]
-        fn has_flat_flag_grammar_is_true_iff_any_flat_field_is_declared(mask in 0u16..(1u16 << 10)) {
+        fn has_flat_flag_grammar_is_true_iff_any_flat_field_is_declared(mask in 0u16..(1u16 << 11)) {
             let fields = [
                 "standalone = [\"-v\"]",
                 "valued = [\"-o\"]",
                 "optional_valued = [\"--color\"]",
+                "optional_word = [\"-j\"]",
                 "bare = false",
                 "max_positional = 1",
                 "tolerate_unknown_short = true",

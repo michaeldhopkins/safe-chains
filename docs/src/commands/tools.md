@@ -77,8 +77,13 @@
 <p class="cmd-url"><a href="https://github.com/JohnnyMorganz/StyLua">https://github.com/JohnnyMorganz/StyLua</a></p>
 
 - Requires --check, --verify.
-- Allowed standalone flags: --allow-hidden, --check, --color, --help, --no-editorconfig, --respect-ignores, --verbose, --verify, --version, -V, -h
-- Allowed valued flags: --config-path, --glob, --num-threads, --output-format, --search-parent-directories, -f, -g
+- Allowed standalone flags: --allow-hidden, --check, --color, --help, --no-editorconfig, --respect-ignores, --search-parent-directories, --verbose, --verify, --version, -V, -h
+- Allowed valued flags: --config-path, --glob, --num-threads, --output-format, -f, -g
+
+**Examples:**
+
+- `@johnnymorganz/stylua-bin --search-parent-directories --check src`
+- `npx @johnnymorganz/stylua-bin --search-parent-directories --check src`
 
 ### `@ls-lint/ls-lint`
 <p class="cmd-url"><a href="https://ls-lint.org/">https://ls-lint.org/</a></p>
@@ -1567,14 +1572,16 @@ Aliases: `python`
 ### `rustc`
 <p class="cmd-url"><a href="https://doc.rust-lang.org/rustc/">https://doc.rust-lang.org/rustc/</a></p>
 
-- Allowed standalone flags: --help, --version, -V, -h
+- Creates or updates its file operands within your workspace.
+- Flag handling follows the command's own grammar (see examples).
 
 **Examples:**
 
 - `rustc +nightly --version`
-- `rustc +stable -V`
 - `rustc +1.99.1 --help`
-- `rustc +nightly-2026-01-01 --version`
+- `rustc -o out.bin ./src/main.rs`
+- `rustc --out-dir ./target ./src/lib.rs`
+- `rustc --emit=metadata=foo.rmeta ./src/lib.rs`
 
 ### `safe-chains`
 <p class="cmd-url"><a href="https://github.com/michaeldhopkins/safe-chains">https://github.com/michaeldhopkins/safe-chains</a></p>
@@ -1978,7 +1985,6 @@ Aliases: `python`
 - `tilt -l`
 - `tilt template.erb`
 - `tilt views/index.haml`
-- `tilt -`
 - `tilt --type erb template.erb`
 - `tilt -t erb template.erb`
 - `tilt --type=erb template.erb`

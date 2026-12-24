@@ -1,8 +1,12 @@
 [[command]]
 name = "git-cliff"
-description = "Changelog generator that reads git history and renders formatted changelogs via a template engine. The cliff.toml config file supports replace_command fields in commit_preprocessors and postprocessors, which execute arbitrary shell commands via sh -c. The --no-exec flag disables this. Without --no-exec, a malicious cliff.toml in a repository can run arbitrary code. --output and --prepend write/modify files. --init creates a config file. Remote flags (--github-token, --gitlab-token, etc.) make API calls to external services. Also invocable as `git cliff` (git subcommand). Actively maintained with releases roughly every 1-2 months."
+description = "Changelog generator that reads git history and renders formatted changelogs via a template engine. The cliff.toml config file supports replace_command fields in commit_preprocessors and postprocessors, which execute arbitrary shell commands via sh -c. The --no-exec flag disables this. Without --no-exec, a malicious cliff.toml in a repository can run arbitrary code. --output and --prepend write/modify files. --init creates a config file. Remote flags (--github-token, --gitlab-token, etc.) make API calls to external services. `--bump` takes an optional bump kind (`auto`, `major`, `minor`, `patch`): the bare flag, `--bump=kind`, or a following word when that word is not a flag. A following flag is not the bump kind. Also invocable as `git cliff` (git subcommand). Actively maintained with releases roughly every 1-2 months. Source: https://github.com/orhun/git-cliff/blob/v2.14.0/git-cliff/src/args.rs (`num_args = 0..=1`, no `allow_hyphen_values`) and https://git-cliff.org/docs/usage/args/."
 url = "https://git-cliff.org/"
+researched_version = "2.14.0"
 require_any = ["--no-exec"]
+optional_word = ["--bump"]
+examples_safe = ["git-cliff --bump --no-exec", "git-cliff --bump major --no-exec"]
+examples_denied = ["git-cliff --bump --output --no-exec"]
 standalone = [
     "--bumped-version", "--current",
     "--help", "--latest",
@@ -14,7 +18,7 @@ standalone = [
     "-V", "-h", "-l", "-u", "-v",
 ]
 valued = [
-    "--body", "--bump",
+    "--body",
     "--config", "--count-tags",
     "--exclude-path",
     "--from-context",

@@ -1,6 +1,6 @@
 [[command]]
 name = "git"
-description = "Distributed version control system. git has a huge surface area — hundreds of subcommands and flags, with new ones added regularly. Read-only operations (log, diff, status, blame, show, branch listing) are safe. Write operations (push, commit, merge, rebase, reset, checkout) modify the repo or communicate with remotes. fetch contacts the network but only downloads; it does not modify the working tree. diff and show have 50+ display flags that are all safe but easy to miss. git releases roughly every 2-3 months (e.g. 2.48 through 2.53 shipped between Jan 2025 and Feb 2026), with git 3.0 expected late 2026; flag coverage needs periodic review."
+description = "Distributed version control system. git has a huge surface area — hundreds of subcommands and flags, with new ones added regularly. Read-only operations (log, diff, status, blame, show, branch listing, fsck) are local reads, though `fsck --lost-found` writes dangling objects under `.git/lost-found/`. Write operations (push, commit, merge, rebase, init) modify the repo or communicate with remotes; `git config` reads `.gitconfig`, `.git/config`, or named INI/blob files whose `url.*.insteadOf` keys and `http.extraheader` or credential values can embed tokens; `git init` creates a `.git` repository where `--template` copies hooks and `--separate-git-dir` can place git state outside `.git/`. fetch contacts the network but only downloads; it does not modify the working tree. diff and show have 50+ display flags. Documentation at git-scm.com/docs/git-fsck, git-config, and git-init; git releases roughly every 2-3 months (2.54 as of early 2026), so flag coverage needs periodic review."
 url = "https://git-scm.com/docs"
 bare_flags = ["--help", "--version", "-V", "-h"]
 examples_safe = [
@@ -19,9 +19,14 @@ examples_safe = [
     "git commit -F msg.txt",
     "git blame --contents edited.rs edited.rs",
     "git config -f .gitmodules --list",
+    "git config --get --local user.name",
+    "git fsck --unreachable --no-reflogs",
+    "git init -b main .scratch/vcs/git-main",
+    "git -C .scratch/explore/plain init -q",
     "git add --pathspec-from-file=paths.txt",
     "git grep --file=patterns.txt -n",
     "git -C sub diff src/x.rs",
+    "git cliff --bump --no-exec",
 ]
 examples_denied = [
     # `git diff` renders file CONTENT. Given paths outside the tree it is a file reader rather than
@@ -37,6 +42,7 @@ examples_denied = [
     # `-O` names a file git READS; its flag name would never have caught the path-named heuristic.
     "git diff -O /etc/shadow",
     # `-f` reads the pattern file, and the matches disclose it a line at a time.
+    "git cliff --bump --output --no-exec",
     "git grep -f ~/.ssh/id_rsa",
     "git grep --file=/etc/shadow",
     "git grep -nf/etc/shadow",
@@ -48,6 +54,13 @@ examples_denied = [
     "git blame --contents ~/.ssh/id_rsa a.rs",
     "git config -f ~/.aws/credentials --list",
     "git blame -S ~/.ssh/id_rsa a.rs",
+    "git config --list",
+    "git config --list --local",
+    "git config --get http.extraheader",
+    "git fsck --lost-found",
+    "git init --template=/tmp/tmpl .scratch/repo",
+    "git init --separate-git-dir=/tmp/g .scratch/repo",
+    "git init /tmp/repo",
     "git add --pathspec-from-file=~/.ssh/id_rsa",
     "git add --pathspec-from-file /etc/shadow",
 ]
@@ -161,26 +174,8 @@ standalone = [
 
 [[command.sub]]
 name = "config"
-standalone = [
-    "--global", "--local", "--name-only", "--show-origin", "--show-scope",
-    "--system", "--worktree",
-    "-z",
-]
-valued = ["--blob", "--file", "-f"]
-[[command.sub.sub]]
-name = "--get"
-[[command.sub.sub]]
-name = "--get-all"
-[[command.sub.sub]]
-name = "--get-regexp"
-[[command.sub.sub]]
-name = "--help"
-[[command.sub.sub]]
-name = "--list"
-[[command.sub.sub]]
-name = "-h"
-[[command.sub.sub]]
-name = "-l"
+handler = "git_config"
+doc_body = "Allows reading non-credential configuration keys (`--get`, `--get-all`, `get`, or anchored `--get-regexp` over vetted sections such as `user.`, `init.`, `core.`, `branch.`, `diff.`, `merge.`, `rebase.`, `pull.`, `push.`, `fetch.`, `remote.`, `status.`, `tag.`, `log.`, `color.`, `advice.`, `submodule.`, `safe.`), or listing `.gitmodules` via `-f .gitmodules --list` / `--blob *:.gitmodules --list`, with scope and display flags (`--local`, `--global`, `--system`, `--worktree`, `--name-only`, `--show-origin`, `--show-scope`, `--show-names`, `-z`, `--null`, `--no-includes`, `--help`, `-h`) in any order."
 
 [[command.sub]]
 name = "count-objects"
@@ -362,6 +357,33 @@ valued = [
     "--merged", "--no-contains", "--no-merged",
     "--points-at", "--sort",
 ]
+
+[[command.sub]]
+name = "fsck"
+level = "SafeRead"
+standalone = [
+    "--cache", "--connectivity-only", "--dangling", "--full", "--help",
+    "--name-objects", "--no-cache", "--no-connectivity-only", "--no-dangling",
+    "--no-full", "--no-lost-found", "--no-name-objects", "--no-progress",
+    "--no-references", "--no-reflogs", "--no-root", "--no-strict", "--no-tags",
+    "--no-unreachable", "--no-verbose", "--progress", "--references", "--reflogs",
+    "--root", "--strict", "--tags", "--unreachable", "--verbose",
+    "-h", "-v",
+]
+
+# Creates a fresh Git repository or reinitializes an existing one inside the current directory or
+# named `<directory>` without altering existing history or working-tree files
+# (https://git-scm.com/docs/git-init). `--template` copies hooks/config from a template directory and
+# `--separate-git-dir` places git metadata and hooks outside `.git/` (or moves an existing repo's git
+# directory); both are omitted so hooks cannot be copied or planted outside `.git/`.
+[[command.sub]]
+name = "init"
+level = "SafeWrite"
+writes_cwd = "named"
+max_positional = 1
+standalone = ["--bare", "--help", "--quiet", "-h", "-q"]
+valued = ["-b", "--initial-branch", "--object-format", "--ref-format"]
+optional_valued = ["--shared"]
 
 # `-O`/`--open-files-in-pager` runs its value as a command with the matching files as arguments,
 # so the grep sub takes neither.
@@ -889,7 +911,9 @@ max_positional = 0
 
 [[command.sub]]
 name = "cliff"
+# `--bump` is optional (`num_args = 0..=1`, no hyphen values): https://github.com/orhun/git-cliff/blob/v2.14.0/git-cliff/src/args.rs
 require_any = ["--no-exec"]
+optional_word = ["--bump"]
 standalone = [
     "--bumped-version", "--current",
     "--help", "--latest",
@@ -901,7 +925,7 @@ standalone = [
     "-V", "-h", "-l", "-u", "-v",
 ]
 valued = [
-    "--body", "--bump",
+    "--body",
     "--config", "--count-tags",
     "--exclude-path",
     "--from-context",

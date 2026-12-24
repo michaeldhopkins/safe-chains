@@ -343,7 +343,7 @@ fn apply(spec: &RoleSpec, tokens: &[Token]) -> bool {
     apply_for(spec, tokens, &|_| false)
 }
 
-fn apply_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool) -> bool {
+pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool) -> bool {
     match &spec.handler {
         // A handler used to REPLACE the walk, which silently discarded the spec's flag map. No spec
         // declares both today, so nothing was mis-gated — but it is a trap laid for whoever needs
@@ -1232,6 +1232,14 @@ mod behavior_specs {
         spec_rg_separate_ignore_case_regexp_variable_pattern: "rg -i -e \"$PAT\" src",
         spec_rg_long_regexp_variable_pattern: "rg --regexp \"$P\" -- src",
         spec_rg_regexp_pattern_spelled_like_a_path: "rg -e /etc/passwd src",
+        spec_rg_max_bytes_worktree: "rg --max-bytes=100 foo src",
+        spec_rg_glob_not_worktree: "rg -G '*.lock' foo src",
+        spec_rg_max_depth_short_worktree: "rg -d 2 --maxdepth 2 foo src",
+        spec_rg_hidden_dot_null_zero_worktree: "rg -. -0 --passthrough --stop-on-nonmatch --trace foo src",
+        spec_rg_generate_stdout: "rg --generate=man",
+        spec_rg_hyperlink_format_worktree: "rg --hyperlink-format=default foo src",
+        spec_rg_negations_worktree: "rg --no-follow --no-pre --no-hidden --ignore --require-git foo src",
+        spec_rg_pattern_file_stdin: "rg -f - src",
     }
 
     denied! {
@@ -1331,5 +1339,16 @@ mod behavior_specs {
         spec_zgrep_regexp_after_double_dash_then_secret: "zgrep -- -e ~/.ssh/id_rsa",
         spec_bzgrep_regexp_after_double_dash_then_secret: "bzgrep -- -e ~/.ssh/id_rsa",
         spec_zgrep_abbreviated_file_secret: "zgrep --fil=~/.ssh/id_rsa x",
+        spec_rg_glued_pattern_file_secret: "rg -f~/.ssh/id_rsa src",
+        spec_rg_long_eq_pattern_file_secret: "rg --file=~/.ssh/id_rsa src",
+        spec_rg_hidden_short_cluster_regexp_secret: "rg -.epat ~/.ssh/id_rsa",
+        spec_rg_null_short_cluster_regexp_secret: "rg -0epat ~/.ssh/id_rsa",
+        spec_rg_hidden_short_cluster_file_secret: "rg -.f ~/.ssh/id_rsa src",
+        spec_rg_null_short_cluster_file_secret: "rg -0f ~/.ssh/id_rsa src",
+        spec_rg_pre_command_denied: "rg --pre cat foo src",
+        spec_rg_pre_glob_denied: "rg --pre-glob '*.txt' foo src",
+        spec_rg_hostname_bin_denied: "rg --hostname-bin hostname foo src",
+        spec_rg_in_file_denied: "rg --in paths.txt foo",
+        spec_rg_in0_file_denied: "rg --in0 paths.txt foo",
     }
 }

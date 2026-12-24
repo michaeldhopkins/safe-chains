@@ -19,8 +19,8 @@ pub const PLACEHOLDER: &str = "x";
 
 const LOOPBACK: &str = "http://localhost:8000";
 
-const STANDALONE_KEYS: &[&str] = &["standalone", "bare_flags", "optional_valued", "first_arg_standalone", "write_flags"];
-const VALUED_KEYS: &[&str] = &["valued", "first_arg_valued", "output_path_flags"];
+const STANDALONE_KEYS: &[&str] = &["standalone", "bare_flags", "optional_valued", "optional_word", "first_arg_standalone", "write_flags"];
+const VALUED_KEYS: &[&str] = &["valued", "optional_word", "first_arg_valued", "output_path_flags"];
 const LOOPBACK_KEYS: &[&str] = &["loopback_valued", "first_arg_loopback_valued"];
 const NESTED_GRAMMARS: &[&str] = &["behavior", "fallback", "wrapper"];
 

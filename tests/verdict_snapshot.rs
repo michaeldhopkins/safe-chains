@@ -82,7 +82,7 @@ fn verdicts(invocations: &BTreeSet<String>) -> Snapshot {
         .args(["--exact", "verdict_worker", "--nocapture", "--test-threads=1"])
         .env_clear()
         .env("HOME", "/nonexistent/verdict-snapshot-home")
-        .env("TMPDIR", "/tmp")
+        .env("TMPDIR", dir.path())
         .env("SAFE_CHAINS_NO_LOCAL", "1")
         .env(WORKER_IN, &input)
         .env(WORKER_OUT, &output)

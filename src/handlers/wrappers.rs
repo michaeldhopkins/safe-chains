@@ -161,13 +161,13 @@ fn strip_env_home(s: &str) -> Option<&str> {
     (!canon.is_empty() && canon.starts_with('/')).then(|| s.strip_prefix(canon)?.strip_prefix('/'))?
 }
 
-const HOME_HEAVY_SLOT_INSTALLS: &[&str] = &["bin/heavy-slot.sh", "runner-scripts/lib/heavy-slot.sh"];
+const HOME_QUEUE_RUN_INSTALLS: &[&str] = &["bin/queue-run.sh", "tools/lib/queue-run.sh"];
 
-fn valid_home_rel_heavy_slot(rel: &str) -> bool {
-    HOME_HEAVY_SLOT_INSTALLS.contains(&rel)
+fn valid_home_rel_queue_run(rel: &str) -> bool {
+    HOME_QUEUE_RUN_INSTALLS.contains(&rel)
 }
 
-fn trusted_heavy_slot_path(arg0: &str) -> bool {
+fn trusted_queue_run_path(arg0: &str) -> bool {
     if !matches!(crate::pathctx::binding("HOME"), crate::pathctx::Binding::Unbound) {
         return false;
     }
@@ -180,14 +180,14 @@ fn trusted_heavy_slot_path(arg0: &str) -> bool {
             || resolved
                 .strip_prefix("~/")
                 .or_else(|| strip_env_home(&resolved))
-                .is_some_and(valid_home_rel_heavy_slot);
+                .is_some_and(valid_home_rel_queue_run);
     }
     let raw_rel = arg0
         .strip_prefix("~/")
         .or_else(|| arg0.strip_prefix("$HOME/"))
         .or_else(|| arg0.strip_prefix("${HOME}/"))
         .or_else(|| strip_env_home(arg0));
-    let Some(rel) = raw_rel.filter(|r| valid_home_rel_heavy_slot(r)) else {
+    let Some(rel) = raw_rel.filter(|r| valid_home_rel_queue_run(r)) else {
         return false;
     };
     let tilde = format!("~/{rel}");
@@ -195,10 +195,10 @@ fn trusted_heavy_slot_path(arg0: &str) -> bool {
     resolved
         .strip_prefix("~/")
         .or_else(|| strip_env_home(&resolved))
-        .is_some_and(valid_home_rel_heavy_slot)
+        .is_some_and(valid_home_rel_queue_run)
 }
 
-fn valid_heavy_slot_label(val: &str) -> bool {
+fn valid_queue_run_label(val: &str) -> bool {
     !val.is_empty()
         && val != "--"
         && !crate::cst::check::is_opaque_value(val)
@@ -206,18 +206,18 @@ fn valid_heavy_slot_label(val: &str) -> bool {
         && !val.contains(['\n', '\r', '\0'])
 }
 
-fn valid_heavy_slot_wait(val: &str) -> bool {
+fn valid_queue_run_wait(val: &str) -> bool {
     !val.is_empty()
         && !crate::cst::check::is_opaque_value(val)
         && !val.contains("__SAFE_CHAINS_")
         && val.bytes().all(|b| b.is_ascii_digit())
 }
 
-pub fn is_safe_heavy_slot(tokens: &[Token]) -> Verdict {
+pub fn is_safe_queue_run(tokens: &[Token]) -> Verdict {
     let Some(arg0) = tokens.first() else {
         return Verdict::Denied;
     };
-    if !trusted_heavy_slot_path(arg0.as_str()) {
+    if !trusted_queue_run_path(arg0.as_str()) {
         return Verdict::Denied;
     }
     if tokens.get(1).map(Token::as_str) != Some("run") {
@@ -236,7 +236,7 @@ pub fn is_safe_heavy_slot(tokens: &[Token]) -> Verdict {
             let Some(val) = tokens.get(i + 1) else {
                 return Verdict::Denied;
             };
-            if !valid_heavy_slot_label(val.as_str()) {
+            if !valid_queue_run_label(val.as_str()) {
                 return Verdict::Denied;
             }
             i += 2;
@@ -246,13 +246,13 @@ pub fn is_safe_heavy_slot(tokens: &[Token]) -> Verdict {
             let Some(val) = tokens.get(i + 1) else {
                 return Verdict::Denied;
             };
-            if !valid_heavy_slot_wait(val.as_str()) {
+            if !valid_queue_run_wait(val.as_str()) {
                 return Verdict::Denied;
             }
             i += 2;
             continue;
         }
-        if t.strip_prefix("--label=").is_some_and(valid_heavy_slot_label) || t.strip_prefix("--wait=").is_some_and(valid_heavy_slot_wait) {
+        if t.strip_prefix("--label=").is_some_and(valid_queue_run_label) || t.strip_prefix("--wait=").is_some_and(valid_queue_run_wait) {
             i += 1;
             continue;
         }
@@ -265,10 +265,39 @@ pub fn is_safe_heavy_slot(tokens: &[Token]) -> Verdict {
     crate::argv_verdict(&inner)
 }
 
+fn is_safe_command_builtin(tokens: &[Token]) -> Verdict {
+    let mut i = 1;
+    let mut lookup = false;
+    let mut help = false;
+    while i < tokens.len() {
+        match tokens[i].as_str() {
+            "-p" => i += 1,
+            "-v" | "-V" => {
+                lookup = true;
+                i += 1;
+            }
+            "--help" | "-h" | "--version" => {
+                help = true;
+                i += 1;
+            }
+            _ => break,
+        }
+    }
+    if lookup {
+        return Verdict::Allowed(SafetyLevel::Inert);
+    }
+    if i >= tokens.len() {
+        return if help { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
+    }
+    let inner = shell_words::join(tokens[i..].iter().map(Token::as_str));
+    crate::command_verdict(&inner)
+}
+
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
     match cmd {
+        "command" => Some(is_safe_command_builtin(tokens)),
         "env" => Some(is_safe_env(tokens)),
-        "heavy-slot.sh" => Some(is_safe_heavy_slot(tokens)),
+        "queue-run.sh" => Some(is_safe_queue_run(tokens)),
         "hyperfine" => Some(is_safe_hyperfine(tokens)),
         _ => None,
     }
@@ -314,6 +343,8 @@ mod tests {
         // engine-authoritative: `time rm file` deletes a WORKTREE file → developer.
         time_worktree_rm: "time rm file",
         env_safe_command: "env ls -la",
+        env_make_dry_run: "env make -n",
+        env_make_jobs_dry_run: "env make -j -n",
         env_with_var: "env FOO=bar ls -la",
         env_multiple_vars: "env FOO=bar BAZ=qux git status",
         env_ignore_flag: "env -i PATH=/usr/bin ls",
@@ -339,6 +370,8 @@ mod tests {
         timeout_rm_denied: "timeout 60 rm -rf /",
         time_git_push_denied: "time git push",
         env_rm_denied: "env rm -rf /",
+        env_make_assignment_denied: "env make A=1 -n",
+        env_make_jobs_assignment_denied: "env make -j A=1 -n",
         env_prints_the_environment: "env",
         env_prints_with_an_added_var: "env FOO=bar",
         env_prints_after_unset: "env -u FOO",
@@ -411,21 +444,21 @@ mod tests {
     }
 
     #[test]
-    fn heavy_slot_wrapper_cases() {
+    fn queue_run_wrapper_cases() {
         let mut paths = vec![
-            "heavy-slot.sh".to_string(),
-            tilde("/bin/heavy-slot.sh"),
-            "$HOME/bin/heavy-slot.sh".to_string(),
-            "${HOME}/bin/heavy-slot.sh".to_string(),
-            "/opt/bin/heavy-slot.sh".to_string(),
-            tilde("/runner-scripts/lib/heavy-slot.sh"),
-            "$HOME/runner-scripts/lib/heavy-slot.sh".to_string(),
+            "queue-run.sh".to_string(),
+            tilde("/bin/queue-run.sh"),
+            "$HOME/bin/queue-run.sh".to_string(),
+            "${HOME}/bin/queue-run.sh".to_string(),
+            "/opt/bin/queue-run.sh".to_string(),
+            tilde("/tools/lib/queue-run.sh"),
+            "$HOME/tools/lib/queue-run.sh".to_string(),
         ];
         if let Ok(home) = crate::process_home::var()
             && home.starts_with('/')
         {
-            paths.push(format!("{}/bin/heavy-slot.sh", home.trim_end_matches('/')));
-            paths.push(format!("{}/runner-scripts/lib/heavy-slot.sh", home.trim_end_matches('/')));
+            paths.push(format!("{}/bin/queue-run.sh", home.trim_end_matches('/')));
+            paths.push(format!("{}/tools/lib/queue-run.sh", home.trim_end_matches('/')));
         }
         for p in &paths {
             assert_eq!(
@@ -480,40 +513,40 @@ mod tests {
             }
         }
         for untrusted_path in [
-            "./heavy-slot.sh".to_string(),
-            "../heavy-slot.sh".to_string(),
-            "scripts/heavy-slot.sh".to_string(),
-            "/tmp/heavy-slot.sh".to_string(),
-            "/var/tmp/heavy-slot.sh".to_string(),
-            tilde("/heavy-slot.sh"),
-            tilde("/projects/repo/heavy-slot.sh"),
-            tilde("/Downloads/heavy-slot.sh"),
-            tilde("/bin/../tmp/heavy-slot.sh"),
-            tilde("/$(pwd)/heavy-slot.sh"),
-            tilde("/.worktrees/evil/heavy-slot.sh"),
-            tilde("/Library/Caches/evil/heavy-slot.sh"),
-            tilde("/code/evil/heavy-slot.sh"),
-            tilde("/bin/evil/heavy-slot.sh"),
-            tilde("/runner-scripts/heavy-slot.sh"),
-            tilde("/runner-scripts/evil/heavy-slot.sh"),
-            tilde("/runner-scripts/lib/evil/heavy-slot.sh"),
-            "$HOME/.worktrees/evil/heavy-slot.sh".to_string(),
-            "/opt/bin/evil/heavy-slot.sh".to_string(),
+            "./queue-run.sh".to_string(),
+            "../queue-run.sh".to_string(),
+            "scripts/queue-run.sh".to_string(),
+            "/tmp/queue-run.sh".to_string(),
+            "/var/tmp/queue-run.sh".to_string(),
+            tilde("/queue-run.sh"),
+            tilde("/projects/repo/queue-run.sh"),
+            tilde("/Downloads/queue-run.sh"),
+            tilde("/bin/../tmp/queue-run.sh"),
+            tilde("/$(pwd)/queue-run.sh"),
+            tilde("/.worktrees/evil/queue-run.sh"),
+            tilde("/Library/Caches/evil/queue-run.sh"),
+            tilde("/code/evil/queue-run.sh"),
+            tilde("/bin/evil/queue-run.sh"),
+            tilde("/tools/queue-run.sh"),
+            tilde("/tools/evil/queue-run.sh"),
+            tilde("/tools/lib/evil/queue-run.sh"),
+            "$HOME/.worktrees/evil/queue-run.sh".to_string(),
+            "/opt/bin/evil/queue-run.sh".to_string(),
         ] {
             let cmd = format!("{untrusted_path} run -- git status");
             assert_eq!(crate::command_verdict(&cmd), Verdict::Denied, "{cmd}");
         }
-        assert_eq!(crate::command_verdict("HOME=/tmp; $HOME/bin/heavy-slot.sh run -- git status"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HOME=./evil; $HOME/bin/heavy-slot.sh run -- git status"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_PERL=/tmp/evil heavy-slot.sh run -- ls"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_DIR=/etc heavy-slot.sh run -- ls"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_DIR=./slots heavy-slot.sh run -- ls"), Verdict::Allowed(SafetyLevel::SafeWrite));
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_HELD=/tmp/slot-0 heavy-slot.sh run -- ls"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_FD=9 heavy-slot.sh run -- ls"), Verdict::Denied);
-        assert_eq!(crate::command_verdict("HEAVY_SLOT_FD_BASE=9 heavy-slot.sh run -- ls"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("HOME=/tmp; $HOME/bin/queue-run.sh run -- git status"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("HOME=./evil; $HOME/bin/queue-run.sh run -- git status"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("QUEUE_RUN_PERL=/tmp/evil queue-run.sh run -- ls"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("QUEUE_RUN_DIR=/etc queue-run.sh run -- ls"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("QUEUE_RUN_DIR=./slots queue-run.sh run -- ls"), Verdict::Allowed(SafetyLevel::SafeWrite));
+        assert_eq!(crate::command_verdict("QUEUE_RUN_HELD=/tmp/slot-0 queue-run.sh run -- ls"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("QUEUE_RUN_FD=9 queue-run.sh run -- ls"), Verdict::Denied);
+        assert_eq!(crate::command_verdict("QUEUE_RUN_FD_BASE=9 queue-run.sh run -- ls"), Verdict::Denied);
     }
 
-    fn arb_heavy_slot_flag() -> impl Strategy<Value = String> {
+    fn arb_queue_run_flag() -> impl Strategy<Value = String> {
         prop_oneof![
             "[a-zA-Z0-9._-]{1,10}".prop_filter("not --", |l| l != "--").prop_map(|l| format!("--label {l}")),
             "[a-zA-Z0-9._-]{1,10}".prop_filter("not --", |l| l != "--").prop_map(|l| format!("--label={l}")),
@@ -525,15 +558,15 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(500))]
 
-        /// INVARIANT: a `heavy-slot.sh` under the home folder is trusted at its installed
+        /// INVARIANT: a `queue-run.sh` under the home folder is trusted at its installed
         /// locations only. Any other folder under `~`, however plain its segments, is refused.
         #[test]
-        fn a_heavy_slot_under_home_is_trusted_only_where_it_is_installed(
+        fn a_queue_run_under_home_is_trusted_only_where_it_is_installed(
             segments in prop::collection::vec("[a-zA-Z0-9._-]{1,8}", 1..4),
         ) {
             let rel = segments.join("/");
-            let installed = rel == "bin" || rel == "runner-scripts/lib";
-            for spelled in [format!("~/{rel}/heavy-slot.sh"), format!("$HOME/{rel}/heavy-slot.sh")] {
+            let installed = rel == "bin" || rel == "tools/lib";
+            for spelled in [format!("~/{rel}/queue-run.sh"), format!("$HOME/{rel}/queue-run.sh")] {
                 let verdict = crate::command_verdict(&format!("{spelled} run -- git status"));
                 if installed {
                     prop_assert_eq!(verdict, Verdict::Allowed(SafetyLevel::Inert), "{}", spelled);
@@ -544,7 +577,7 @@ mod tests {
         }
 
         /// INVARIANT (dispatch-table closure). `dispatch` only forwards to the wrapper
-        /// handlers it is wired to (`env`, `heavy-slot.sh`, and `hyperfine`). For every OTHER
+        /// handlers it is wired to (`env`, `queue-run.sh`, and `hyperfine`). For every OTHER
         /// command name — any ASCII string the gate might be asked about — it returns `None`,
         /// leaving the verdict to the engine / registry. A regression that added or removed a
         /// wired name without updating both the dispatch arm and the handlers that match it
@@ -554,7 +587,7 @@ mod tests {
             name in "[a-zA-Z][a-zA-Z0-9_-]{0,12}",
             tail in proptest::collection::vec(any::<String>(), 0..4),
         ) {
-            prop_assume!(name != "env" && name != "hyperfine" && name != "heavy-slot.sh");
+            prop_assume!(name != "env" && name != "hyperfine" && name != "queue-run.sh");
             let tokens: Vec<Token> = std::iter::once(Token::from_test(&name))
                 .chain(tail.into_iter().map(|s| Token::from_test(&s)))
                 .collect();
@@ -601,16 +634,16 @@ mod tests {
         }
 
         #[test]
-        fn dispatch_heavy_slot_matches_is_safe_heavy_slot(
+        fn dispatch_queue_run_matches_is_safe_queue_run(
             tail in proptest::collection::vec(any::<String>(), 0..6),
         ) {
-            let tokens: Vec<Token> = std::iter::once(Token::from_test("heavy-slot.sh"))
+            let tokens: Vec<Token> = std::iter::once(Token::from_test("queue-run.sh"))
                 .chain(tail.into_iter().map(|s| Token::from_test(&s)))
                 .collect();
             prop_assert_eq!(
-                super::dispatch("heavy-slot.sh", &tokens),
-                Some(super::is_safe_heavy_slot(&tokens)),
-                "dispatch(\"heavy-slot.sh\", …) drifted from is_safe_heavy_slot"
+                super::dispatch( "queue-run.sh", &tokens),
+                Some(super::is_safe_queue_run(&tokens)),
+                "dispatch(\"queue-run.sh\", …) drifted from is_safe_queue_run"
             );
         }
 
@@ -646,9 +679,9 @@ mod tests {
         }
 
         #[test]
-        fn heavy_slot_verdict_matches_inner(
+        fn queue_run_verdict_matches_inner(
             prefix in prop::sample::select(vec!["".to_string(), tilde("/bin/"), "$HOME/bin/".to_string(), "/opt/bin/".to_string()]),
-            flags in proptest::collection::vec(arb_heavy_slot_flag(), 0..4),
+            flags in proptest::collection::vec(arb_queue_run_flag(), 0..4),
             inner in prop::sample::select(vec![
                 "git status",
                 "ls -la",
@@ -664,9 +697,9 @@ mod tests {
         ) {
             let flag_str = flags.join(" ");
             let wrapped = if flag_str.is_empty() {
-                format!("{prefix}heavy-slot.sh run -- {inner}")
+                format!("{prefix}queue-run.sh run -- {inner}")
             } else {
-                format!("{prefix}heavy-slot.sh run {flag_str} -- {inner}")
+                format!("{prefix}queue-run.sh run {flag_str} -- {inner}")
             };
             prop_assert_eq!(
                 crate::command_verdict(&wrapped),
@@ -678,18 +711,18 @@ mod tests {
         }
 
         #[test]
-        fn heavy_slot_rejects_bad_preamble_or_missing_separator(
+        fn queue_run_rejects_bad_preamble_or_missing_separator(
             prefix in prop::sample::select(vec!["".to_string(), tilde("/bin/"), "$HOME/bin/".to_string(), "/opt/bin/".to_string()]),
             bad in prop_oneof![
                 prop::sample::select(vec!["status", "gc", "acquire", "release"]).prop_map(|s| format!("{s} -- git status")),
                 "[a-zA-Z0-9_-]{1,8}".prop_filter("not run", |s| s != "run").prop_map(|s| format!("{s} -- git status")),
                 "--[a-z]{1,8}".prop_filter("not allowed flag", |f| f != "--label" && f != "--wait").prop_map(|f| format!("run {f} -- git status")),
                 "[a-z]{1,8}".prop_map(|pos| format!("run {pos} -- git status")),
-                arb_heavy_slot_flag().prop_map(|f| format!("run {f} git status")),
-                arb_heavy_slot_flag().prop_map(|f| format!("run {f} --")),
+                arb_queue_run_flag().prop_map(|f| format!("run {f} git status")),
+                arb_queue_run_flag().prop_map(|f| format!("run {f} --")),
             ],
         ) {
-            let cmd = format!("{prefix}heavy-slot.sh {bad}");
+            let cmd = format!("{prefix}queue-run.sh {bad}");
             prop_assert_eq!(crate::command_verdict(&cmd), Verdict::Denied, "expected Denied for `{}`", cmd);
         }
     }

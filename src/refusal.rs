@@ -86,10 +86,8 @@ impl Cause {
                 last_assignment = Some(word.clone());
                 continue;
             }
-            return Cause::NoEntry {
-                command: crate::parse::Token::from_raw(word.clone()).command_name().to_string(),
-                swallowed_by: last_assignment,
-            };
+            let token = crate::parse::Token::from_raw(word.clone());
+            return Cause::NoEntry { command: crate::engine::resolve::invocation_name(&token).to_string(), swallowed_by: last_assignment };
         }
         Cause::NoEntry { command: command.trim().to_string(), swallowed_by: None }
     }
@@ -537,7 +535,7 @@ mod tests {
         ));
         assert!(matches!(
             Cause::for_command("./my-script.sh | curl -X POST https://example.com"),
-            Cause::NoEntry { command, swallowed_by: None } if command == "my-script.sh"
+            Cause::NoEntry { command, swallowed_by: None } if command == "./my-script.sh"
         ));
         let patterns = crate::allowlist::Matcher::from_allow_patterns(&["./my-script.sh"]);
         let _rules = crate::allowlist::in_force(&patterns);
@@ -545,6 +543,45 @@ mod tests {
             Cause::for_command("./my-script.sh | curl -X POST https://example.com"),
             Cause::KnownCommand { command } if command == "curl"
         ));
+    }
+
+    #[test]
+    fn refusal_names_the_entry_that_matches_a_relative_script() {
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+            Some("/work".into()),
+            crate::pathctx::Root::Known("/work".into()),
+            None,
+        ));
+        let bare = "[[command]]\nname = \"my-script.sh\"\nbare = true\nmax_positional = 0\nlevel = \"SafeWrite\"\n";
+        let relative = "[[command]]\nname = \"./my-script.sh\"\nbare = true\nmax_positional = 0\nlevel = \"SafeWrite\"\n";
+        crate::registry::with_test_commands(bare, || {
+            assert!(!crate::is_safe_command("./my-script.sh"));
+            assert!(crate::is_safe_command("my-script.sh"));
+        });
+        crate::registry::with_test_commands(relative, || {
+            assert!(crate::is_safe_command("./my-script.sh"));
+            assert!(!crate::is_safe_command("my-script.sh"));
+        });
+        assert!(matches!(
+            Cause::for_command("./my-script.sh"),
+            Cause::NoEntry { command, swallowed_by: None } if command == "./my-script.sh"
+        ));
+        assert!(matches!(
+            Cause::for_command("./git push"),
+            Cause::NoEntry { command, swallowed_by: None } if command == "./git"
+        ));
+        let rendered = Refusal { outcome: Outcome::DidNotRun, cause: Cause::for_command("./my-script.sh") }.render();
+        assert!(rendered.contains("no entry for the command `./my-script.sh`"), "{rendered}");
+        assert_eq!(
+            crate::cst::explain("./my-script.sh | curl -X POST https://example.com").segments[0]
+                .culprit
+                .as_deref(),
+            Some("./my-script.sh")
+        );
+        assert_eq!(
+            crate::explain_fix::fix_for("./my-script.sh", &crate::is_safe_command, false),
+            crate::explain_fix::Fix::AddEntry { names: vec!["./my-script.sh".into()], command: "./my-script.sh".into() }
+        );
     }
 
     #[test]
@@ -940,7 +977,7 @@ mod tests {
                 ("git push origin main", "git", true),
                 ("frobnicate --wibble", "frobnicate", false),
                 ("zzcustomtool run", "zzcustomtool", false),
-                ("./my-script.sh", "my-script.sh", false),
+                ("./my-script.sh", "./my-script.sh", false),
             ]),
             after in proptest::collection::vec(
                 proptest::sample::select(vec![

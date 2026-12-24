@@ -382,7 +382,7 @@ mod tests {
                 "{listy} stopped splitting; an out-of-workspace element now rides in behind a prefix"
             );
         }
-        for single in ["BORG_RSH", "RSYNC_RSH", "BORG_REMOTE_PATH", "RUSTFMT", "DEVELOPER_DIR", "TOOLCHAINS"] {
+        for single in ["BORG_RSH", "RSYNC_RSH", "BORG_REMOTE_PATH", "RUSTFMT", "DEVELOPER_DIR", "TOOLCHAINS", "SDKROOT"] {
             assert!(!assignment_verdict(single, "/tmp/evil").is_allowed(), "{single} must still refuse a foreign executor");
             assert!(assignment_verdict(single, "ssh").is_allowed(), "{single} must still accept a bare name on $PATH");
         }

@@ -33,6 +33,8 @@ pub enum ReachReason {
     RawDevice,
     /// Genuinely above/outside the working directory.
     OutsideWorkspace,
+    /// A path inside a working directory safe-chains does not recognize as a project.
+    UnknownProject,
     /// A path built by an interpolation that nothing confines (`./out/$i`, `> $(cmd)`). It is not
     /// outside anything — it names WHATEVER the value turns out to be, which is why it cannot be
     /// admitted — so the remedy is to constrain the spelling, not to grant a directory.
@@ -74,7 +76,7 @@ impl ReachReason {
             // A grant that NAMES the store clears the shield for reading it.
             ReachReason::Credential | ReachReason::OtherUsersHome | ReachReason::RawDevice => true,
             // "That IS my working directory" is the usual answer here.
-            ReachReason::ForeignTemp | ReachReason::OutsideWorkspace | ReachReason::RepositoryFolder => true,
+            ReachReason::ForeignTemp | ReachReason::OutsideWorkspace | ReachReason::UnknownProject | ReachReason::RepositoryFolder => true,
             // Frozen faces stay frozen however specifically they are named: an agent that can edit
             // the trust file decides what is approved next, and one that can write `/etc/sudoers`
             // owns the machine's authorization substrate.
@@ -163,6 +165,18 @@ impl ReachReason {
                 None => format!(
                     "it reaches `{path}`, outside the working directory. To allow it, grant that \
                      path in ~/.config/safe-chains.toml"
+                ),
+            },
+            ReachReason::UnknownProject => match pathctx::display_cwd().map(|c| sanitize_display(&c)) {
+                Some(cwd) => format!(
+                    "it reaches `{path}` in `{cwd}`, a folder safe-chains does not know as a \
+                     project. If the agent is running from the wrong directory, relaunch it where \
+                     you meant to be. To allow it from here, grant that path in \
+                     ~/.config/safe-chains.toml"
+                ),
+                None => format!(
+                    "it reaches `{path}`, a folder safe-chains does not know as a project. To \
+                     allow it, grant that path in ~/.config/safe-chains.toml"
                 ),
             },
         }
@@ -273,9 +287,33 @@ pub(crate) fn classify(resolved: &str) -> ReachReason {
         // problem the user does not have and a remedy (grant the path) that cannot work,
         // since the path is not a fixed path at all.
         ReachReason::Unconfined
+    } else if is_inside_working_directory(resolved) {
+        ReachReason::UnknownProject
     } else {
         ReachReason::OutsideWorkspace
     }
+}
+
+fn is_inside_working_directory(resolved: &str) -> bool {
+    let Some(cwd) = pathctx::display_cwd().filter(|c| c.starts_with('/')) else {
+        return false;
+    };
+    let abs = if resolved == "~" || resolved.starts_with("~/") {
+        let Some(home) = pathctx::home_dir() else {
+            return false;
+        };
+        match resolved.strip_prefix("~/") {
+            Some(rest) => format!("{}/{rest}", home.trim_end_matches('/')),
+            None => home,
+        }
+    } else if resolved.starts_with('/') {
+        resolved.to_string()
+    } else {
+        return false;
+    };
+    let cwd_phys = pathctx::physical_directory(&cwd);
+    let base = if cwd_phys == pathctx::UNRESOLVED_CWD { &cwd } else { &cwd_phys };
+    crate::engine::resolve::regions::comparable_under(&abs, base)
 }
 
 pub(crate) fn without_snapshot(command: &str) -> Option<String> {
@@ -383,6 +421,7 @@ pub(crate) mod tests {
         ReachReason::FrozenSystemIntegrity,
         ReachReason::RawDevice,
         ReachReason::OutsideWorkspace,
+        ReachReason::UnknownProject,
         ReachReason::Unconfined,
         ReachReason::ForeignTemp,
         ReachReason::RepositorySnapshot,

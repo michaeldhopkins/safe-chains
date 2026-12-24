@@ -264,6 +264,14 @@ impl HookFormat for GrokHookFormat {
         });
         HookResponse { stdout: body.to_string(), exit_code: 0 }
     }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(
+            json!({"hookEventName": "pre_tool_use", "toolName": "run_terminal_command", "toolInput": {"command": command}}),
+            cwd,
+        )
+    }
 }
 
 fn hook_file(binary: &str) -> Value {

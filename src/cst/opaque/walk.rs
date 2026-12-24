@@ -32,6 +32,7 @@ const RESPLIT: Facts<Progress> = Facts::bit(4);
 /// Something in the command may have set `IFS`, so an unquoted expansion splits at characters
 /// nobody can name, and even a value known in full can come apart into a flag or another path.
 const IFS_CHANGED: Facts<Progress> = Facts::bit(5);
+const AFTER_EQ: Facts<Progress> = Facts::bit(6);
 
 /// What `word` can turn into at run time. `expanded` is how many tokens brace expansion made of
 /// it; a fanned-out word holding anything unknown is treated as wholly unknown.
@@ -80,11 +81,22 @@ struct Walk {
     state: Facts<Progress>,
 }
 
+#[derive(Clone, Copy)]
+enum TextContext {
+    Quoted,
+    Unquoted { first: bool, last: bool },
+}
+
 impl Walk {
     fn parts(&mut self, parts: &[WordPart], quoted: bool) {
-        for part in parts {
+        let total = parts.len();
+        for (idx, part) in parts.iter().enumerate() {
+            if !matches!(part, WordPart::Lit(_)) {
+                self.state.clear(AFTER_EQ);
+            }
+            let ctx = if quoted { TextContext::Quoted } else { TextContext::Unquoted { first: idx == 0, last: idx + 1 == total } };
             match part {
-                WordPart::Lit(s) => self.text_part(s, quoted),
+                WordPart::Lit(s) => self.text_part(s, ctx),
                 WordPart::Escape(c) => self.quoted_known(&c.to_string()),
                 WordPart::SQuote(s) => self.quoted_known(s),
                 WordPart::AnsiC(raw) => self.quoted_known(&crate::cst::ansi_c::decode(raw)),
@@ -120,7 +132,7 @@ impl Walk {
         }
         self.text.push_str(s);
         self.content.push_str(s);
-        self.state.clear(AT_START | VANISHABLE);
+        self.state.clear(AT_START | VANISHABLE | AFTER_EQ);
     }
 
     /// An unknown part. `facts` says whether it may split ([`SPLIT`]), expand to nothing
@@ -137,6 +149,7 @@ impl Walk {
         if !facts.has(VANISH) {
             self.state.clear(VANISHABLE);
         }
+        self.state.clear(AFTER_EQ);
         self.text.push_str(spelled);
     }
 
@@ -148,7 +161,8 @@ impl Walk {
         self.shape.lead = self.shape.lead.max(lead);
     }
 
-    fn text_part(&mut self, s: &str, quoted: bool) {
+    fn text_part(&mut self, s: &str, ctx: TextContext) {
+        let quoted = matches!(ctx, TextContext::Quoted);
         let mut i = 0;
         while let Some(c) = s[i..].chars().next() {
             if c == '$'
@@ -157,19 +171,24 @@ impl Walk {
                 i += 1 + used;
                 continue;
             }
-            if !quoted {
-                self.glob(c, &s[i + c.len_utf8()..]);
+            if let TextContext::Unquoted { first, last } = ctx {
+                let is_start = first && i == 0;
+                let is_end = last && i + c.len_utf8() == s.len();
+                self.glob(c, &s[i + c.len_utf8()..], is_start, is_end);
             }
             self.known(&s[i..i + c.len_utf8()]);
+            self.state.set(AFTER_EQ, !quoted && c == '=');
             i += c.len_utf8();
         }
     }
 
     /// A glob that can match a name beginning with `-`, or a brace sequence that can count
     /// through negative numbers. Either may also become several words.
-    fn glob(&mut self, c: char, rest: &str) {
-        let pattern = matches!(c, '*' | '?') || (c == '[' && rest.contains(']'));
-        self.shape.facts.set(GLOB, pattern);
+    fn glob(&mut self, c: char, rest: &str, is_start: bool, is_end: bool) {
+        let pattern = matches!(c, '*' | '?' | '^') || (c == '[' && rest.contains(']'));
+        let tilde = super::glob::TildeContext::from_flags(self.state.has(AFTER_EQ), false);
+        let extended = super::glob::is_extended_glob_char(c, is_start, is_end, tilde);
+        self.shape.facts.set(GLOB, pattern || extended);
         let sequence = c == '{' && rest.find('}').is_some_and(|close| rest[..close].contains(".."));
         if self.state.has(AT_START) && (pattern || sequence) {
             self.lead(if pattern { Lead::Any } else { Lead::Number });

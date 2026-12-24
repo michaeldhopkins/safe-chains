@@ -7,26 +7,32 @@
 use super::{Role, gate};
 use crate::parse::Token;
 
+mod deno;
+mod git_diff;
 mod git_mv;
 pub(crate) mod jj;
 mod jq;
 mod ncu;
 mod pax;
 mod plist;
+mod xattr;
+mod xcodebuild;
 
 /// Names known to `dispatch` — the test guard checks the TOML uses exactly these.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
-    "ar_archive", "defaults_domain", "exiftool_mode", "git_mv", "jj_destination", "jj_repository", "jq_program", "jupytext_mode",
-    "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read", "textutil_mode", "tsc_response_file", "xattr_mode",
-    "xcodebuild_settings", "yq_program",
+    "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "jj_destination", "jj_repository",
+    "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read",
+    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program",
 ];
 
 pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
     match name {
         "ar_archive" => ar_archive(tokens),
         "defaults_domain" => plist::defaults_domain(tokens),
+        "deno_check" => deno::check(tokens),
         "exiftool_mode" => exiftool_mode(tokens),
+        "git_diff" => git_diff::git_diff(tokens),
         "git_mv" => git_mv::git_mv(tokens),
         "jj_destination" => jj::jj_destination(tokens),
         "jj_repository" => jj::jj_repository(tokens),
@@ -37,10 +43,10 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "pax_mode" => pax::pax_mode(tokens),
         "plutil_mode" => plist::plutil_mode(tokens),
         "rdfind_mode" => rdfind_mode(tokens),
-        "syntax_read" => crate::handlers::interpreter::syntax_check_operand(tokens),
+        "syntax_read" => deno::syntax_read(tokens) || crate::handlers::interpreter::syntax_check_operand(tokens),
         "textutil_mode" => textutil_mode(tokens),
         "tsc_response_file" => tsc_response_file(tokens),
-        "xattr_mode" => xattr_mode(tokens),
+        "xattr_mode" => xattr::mode(tokens),
         "xcodebuild_settings" => xcodebuild_settings(tokens),
         "yq_program" => jq::yq_program(tokens),
         _ => true,
@@ -109,50 +115,6 @@ fn ar_archive(tokens: &[Token]) -> bool {
 /// declared as data in `commands/tools/tsc.toml`.
 fn tsc_response_file(tokens: &[Token]) -> bool {
     tokens[1..].iter().filter_map(|t| t.as_str().strip_prefix('@')).any(|path| gate(Role::Read, path))
-}
-
-/// `xattr [-lrsvx] [-p NAME | -w NAME VALUE | -d NAME | -c] file…` — the extended-attribute
-/// operation sets the files' role: `-w`/`-d`/`-c` MUTATE each file's attributes (write),
-/// everything else (a bare listing, or `-p NAME`) reads them.
-///
-/// Operation-aware rather than a blanket `positional = "write"` because the read form is the
-/// common one — checking `com.apple.quarantine` on a download — and write-gating it would
-/// over-deny every inspection of a file outside the workspace. The write form is the one that
-/// matters: `xattr -w com.apple.quarantine … ~/.ssh/id_rsa` auto-approved before this.
-///
-/// A BARE listing is not gated at all, which follows this file's standing policy rather than
-/// inventing one: metadata-only commands (`ls`, `stat`, `file`, `du`) are deliberately excluded
-/// because they reveal names and sizes, not content. `xattr FILE` prints attribute NAMES and is
-/// exactly that shape; `-p NAME` and `-l` print attribute VALUES, which is content, so those
-/// read-gate like `cat` does. The valued flags consume their operands so a NAME or VALUE is never mistaken for a file:
-/// `-w` takes two, `-p`/`-d` take one.
-fn xattr_mode(tokens: &[Token]) -> bool {
-    let args: Vec<&str> = tokens[1..].iter().map(Token::as_str).collect();
-    let writes = args.iter().any(|a| matches!(*a, "-w" | "-d" | "-c"));
-    let reads_values = args.iter().any(|a| matches!(*a, "-p" | "-l"));
-    if !writes && !reads_values {
-        return false; // name-only listing: metadata, not content
-    }
-    let role = if writes { Role::Write } else { Role::Read };
-    let mut it = args.iter().copied();
-    while let Some(t) = it.next() {
-        if t == "-w" {
-            it.next();
-            it.next();
-            continue;
-        }
-        if t == "-p" || t == "-d" {
-            it.next();
-            continue;
-        }
-        if t.starts_with('-') {
-            continue;
-        }
-        if gate(role, t) {
-            return true;
-        }
-    }
-    false
 }
 
 /// `exiftool [-TAG=VALUE …] files…` — a tag ASSIGNMENT rewrites the file's metadata in place;
@@ -419,20 +381,17 @@ const XCODEBUILD_VALUED: &[&str] = &[
 
 /// `xcodebuild` takes actions and `KEY=VALUE` build settings as bare words. Every bare word is
 /// judged by its shape: a setting that names a tool runs it, `install` / `installsrc` write the
-mod xcodebuild;
-
 /// product to `$DSTROOT`, and a word that reaches outside the project points the build at files
 /// nobody has seen. A default package registry is a remote whose packages the build runs.
 fn xcodebuild_settings(tokens: &[Token]) -> bool {
     xcodebuild::xcodebuild_settings(tokens)
 }
-
 /// `Some(true)` when `token` is `flag=value`; `Some(false)` when it is a valued flag whose
 /// value is the next token.
 fn valued_assignment(token: &str, valued: &[&str]) -> Option<bool> {
-    valued.iter().find_map(|flag| {
-        if token == *flag { Some(false) } else { token.strip_prefix(flag).filter(|rest| rest.starts_with('=')).map(|_| true) }
-    })
+    valued
+        .iter()
+        .find_map(|f| if token == *f { Some(false) } else { token.strip_prefix(f).filter(|r| r.starts_with('=')).map(|_| true) })
 }
 
 #[cfg(test)]

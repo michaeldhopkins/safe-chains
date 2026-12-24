@@ -1,9 +1,15 @@
 [[command]]
 name = "printf"
 aliases = ["gprintf"]
-description = "Formats and prints data according to a format string, writing to stdout. No filesystem writes, no network access, and no ability to execute commands. Output destination is controlled by shell redirection, not by printf itself. Ships with GNU coreutils and macOS."
+description = "Formats arguments according to a C-style format string and writes the result to stdout. Performs no filesystem reads or writes, makes no network connections, accesses no credentials, and cannot execute commands on its own; output destination is controlled by shell redirection. GNU coreutils 9.12 (12 September 2026) accepts only --help and --version as options and treats other dash-prefixed tokens as format strings; its conversions are diouxXfaAeEgGcs plus %b (backslash escapes) and %q (shell quoting), omitting C's %n. The macOS binary takes a format and arguments. The Bash and Zsh shell builtins supersede the external utility and add -v VAR to assign output into a shell variable (where array subscripts can evaluate expressions) and a %n conversion that writes a character count to a named variable. Part of POSIX and GNU coreutils (releases once or twice a year); the format language has remained stable for decades."
 url = "https://www.gnu.org/software/coreutils/manual/coreutils.html#printf-invocation"
+researched_version = "GNU coreutils 9.12 (12 September 2026); BSD printf (macOS); Bash and Zsh builtins"
 handler = "printf"
+examples_safe = [
+    "printf '%s\\n' hello",
+    "printf -- '- %s\\n' item",
+    "printf --version",
+]
 examples_denied = [
     "printf",
     "printf -v name value",

@@ -33,8 +33,8 @@
 <p class="cmd-url"><a href="https://ss64.com/mac/codesign.html">https://ss64.com/mac/codesign.html</a></p>
 
 - Requires --display, --verify, -d, -v.
-- Allowed standalone flags: --deep, --display, --verify, --xml, -R, -d, -v, --help, -h
-- Allowed valued flags: --entitlements, --requirements, --verbose, -r
+- Allowed standalone flags: --deep, --display, --verify, --xml, -d, -v, --help, -h, --verbose
+- Allowed valued flags: --entitlements, --requirements, --test-requirement, -R, -r, --verbose
 
 **Examples:**
 
@@ -46,6 +46,8 @@
 - `codesign -d --requirements - MyApp.app`
 - `codesign -d --xml --entitlements - MyApp.app`
 - `codesign -dv --verbose=4 MyApp.app`
+- `codesign --verbose --verify x`
+- `codesign --verify -R requirement x`
 
 ### `devicectl`
 <p class="cmd-url"><a href="https://theapplewiki.com/wiki/Devicectl">https://theapplewiki.com/wiki/Devicectl</a></p>
@@ -60,6 +62,16 @@
 - **list devices**: Positional args accepted
 - **list preferredDDI**: Positional args accepted
 - Allowed standalone flags: --help, --version, -h
+
+**Examples:**
+
+- `devicectl list devices`
+- `devicectl list preferredDDI`
+- `devicectl device info details --device 00008132-0001`
+- `devicectl device info apps -d 00008132-0001`
+- `devicectl device info processes --device 00008132-0001`
+- `devicectl device info files --device 00008132-0001`
+- `xcrun devicectl list devices`
 
 ### `gen_bridge_metadata`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/gen_bridge_metadata.1.html">https://keith.github.io/xcode-man-pages/gen_bridge_metadata.1.html</a></p>

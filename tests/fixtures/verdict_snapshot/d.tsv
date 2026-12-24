@@ -1,3 +1,9 @@
+DPKG_ADMINDIR=/tmp/db dpkg -l	denied
+DPKG_ADMINDIR=/tmp/db dpkg-query -l	denied
+DPKG_PAGER='sh -c evil' dpkg -l	denied
+DPKG_PAGER='sh -c evil' dpkg-query -l	denied
+DPKG_ROOT=/tmp/r dpkg -l	denied
+DPKG_ROOT=/tmp/r dpkg-query -l	denied
 DeRez	denied
 DeRez --help	denied
 DeRez --version	denied
@@ -1228,8 +1234,10 @@ deno check --unstable	safe-read
 deno check -c x	safe-read
 deno check -h	safe-read
 deno check -q	safe-read
+deno check /tmp/evil.ts	denied
 deno check src/main.ts	safe-read
 deno check x	safe-read
+deno check ~/.ssh/id_ed25519	denied
 deno doc	inert
 deno doc --config x	inert
 deno doc --help	inert
@@ -1311,6 +1319,7 @@ deno test --unstable	safe-read
 deno test -c x	safe-read
 deno test -h	safe-read
 deno test -q	safe-read
+deno test /tmp/evil_test.ts	denied
 deno test src/app_test.ts	safe-read
 deno test x	safe-read
 deno x	denied
@@ -1640,18 +1649,22 @@ devicectl device info	inert
 devicectl device info appIcon	denied
 devicectl device info appIcon x	denied
 devicectl device info apps	inert
+devicectl device info apps -d 00008132-0001	inert
 devicectl device info apps x	inert
 devicectl device info ddiServices	inert
 devicectl device info ddiServices x	inert
 devicectl device info details	inert
+devicectl device info details --device 00008132-0001	inert
 devicectl device info details x	inert
 devicectl device info displays	inert
 devicectl device info displays x	inert
 devicectl device info files	inert
+devicectl device info files --device 00008132-0001	inert
 devicectl device info files x	inert
 devicectl device info lockState	inert
 devicectl device info lockState x	inert
 devicectl device info processes	inert
+devicectl device info processes --device 00008132-0001	inert
 devicectl device info processes x	inert
 devicectl device info x	denied
 devicectl device install	denied
@@ -4627,6 +4640,523 @@ doxygen -v	safe-write
 doxygen -w x	safe-write
 doxygen -x x	safe-write
 doxygen x	safe-write
+dpkg	denied
+dpkg --admindir /tmp/db -l	denied
+dpkg --admindir=/tmp/db -l	denied
+dpkg --assert-help	inert
+dpkg --assert-help --help	inert
+dpkg --assert-help --help --no-pager	inert
+dpkg --assert-help --help x	denied
+dpkg --assert-help --no-pager	inert
+dpkg --assert-help --version	inert
+dpkg --assert-help -?	inert
+dpkg --assert-help x	denied
+dpkg --assert-long-filenames	inert
+dpkg --assert-long-filenames --help	inert
+dpkg --assert-long-filenames --help --no-pager	inert
+dpkg --assert-long-filenames --help x	denied
+dpkg --assert-long-filenames --no-pager	inert
+dpkg --assert-long-filenames --version	inert
+dpkg --assert-long-filenames -?	inert
+dpkg --assert-long-filenames x	denied
+dpkg --assert-multi-arch	inert
+dpkg --assert-multi-arch --help	inert
+dpkg --assert-multi-arch --help --no-pager	inert
+dpkg --assert-multi-arch --help x	denied
+dpkg --assert-multi-arch --no-pager	inert
+dpkg --assert-multi-arch --version	inert
+dpkg --assert-multi-arch -?	inert
+dpkg --assert-multi-arch x	denied
+dpkg --assert-multi-conrep	inert
+dpkg --assert-multi-conrep --help	inert
+dpkg --assert-multi-conrep --help --no-pager	inert
+dpkg --assert-multi-conrep --help x	denied
+dpkg --assert-multi-conrep --no-pager	inert
+dpkg --assert-multi-conrep --version	inert
+dpkg --assert-multi-conrep -?	inert
+dpkg --assert-multi-conrep x	denied
+dpkg --assert-protected-field	inert
+dpkg --assert-protected-field --help	inert
+dpkg --assert-protected-field --help --no-pager	inert
+dpkg --assert-protected-field --help x	denied
+dpkg --assert-protected-field --no-pager	inert
+dpkg --assert-protected-field --version	inert
+dpkg --assert-protected-field -?	inert
+dpkg --assert-protected-field x	denied
+dpkg --assert-support-predepends	inert
+dpkg --assert-support-predepends --help	inert
+dpkg --assert-support-predepends --help --no-pager	inert
+dpkg --assert-support-predepends --help x	denied
+dpkg --assert-support-predepends --no-pager	inert
+dpkg --assert-support-predepends --version	inert
+dpkg --assert-support-predepends -?	inert
+dpkg --assert-support-predepends x	denied
+dpkg --assert-versioned-provides	inert
+dpkg --assert-versioned-provides --help	inert
+dpkg --assert-versioned-provides --help --no-pager	inert
+dpkg --assert-versioned-provides --help x	denied
+dpkg --assert-versioned-provides --no-pager	inert
+dpkg --assert-versioned-provides --version	inert
+dpkg --assert-versioned-provides -?	inert
+dpkg --assert-versioned-provides x	denied
+dpkg --assert-working-epoch	inert
+dpkg --assert-working-epoch --help	inert
+dpkg --assert-working-epoch --help --no-pager	inert
+dpkg --assert-working-epoch --help x	denied
+dpkg --assert-working-epoch --no-pager	inert
+dpkg --assert-working-epoch --version	inert
+dpkg --assert-working-epoch -?	inert
+dpkg --assert-working-epoch x	denied
+dpkg --audit	safe-read
+dpkg --audit --help	safe-read
+dpkg --audit --help --no-pager	safe-read
+dpkg --audit --help x	safe-read
+dpkg --audit --no-pager	safe-read
+dpkg --audit --version	safe-read
+dpkg --audit -?	safe-read
+dpkg --audit x	safe-read
+dpkg --clear-selections	denied
+dpkg --compare-versions	denied
+dpkg --compare-versions --help	denied
+dpkg --compare-versions --help --no-pager	denied
+dpkg --compare-versions --help x	denied
+dpkg --compare-versions --no-pager	denied
+dpkg --compare-versions --version	denied
+dpkg --compare-versions -?	denied
+dpkg --compare-versions 1.0 lt 2.0	inert
+dpkg --compare-versions x	denied
+dpkg --configure bash	denied
+dpkg --contents foo.deb	denied
+dpkg --debug=help	inert
+dpkg --debug=help --help	inert
+dpkg --debug=help --help --no-pager	inert
+dpkg --debug=help --help x	denied
+dpkg --debug=help --no-pager	inert
+dpkg --debug=help --version	inert
+dpkg --debug=help -?	inert
+dpkg --debug=help x	denied
+dpkg --field foo.deb	denied
+dpkg --force-help	inert
+dpkg --force-help --help	inert
+dpkg --force-help --help --no-pager	inert
+dpkg --force-help --help x	denied
+dpkg --force-help --no-pager	inert
+dpkg --force-help --version	inert
+dpkg --force-help -?	inert
+dpkg --force-help x	denied
+dpkg --get-selections	safe-read
+dpkg --get-selections --help	safe-read
+dpkg --get-selections --help --no-pager	safe-read
+dpkg --get-selections --help x	safe-read
+dpkg --get-selections --no-pager	safe-read
+dpkg --get-selections --version	safe-read
+dpkg --get-selections -?	safe-read
+dpkg --get-selections bash	safe-read
+dpkg --get-selections x	safe-read
+dpkg --help	inert
+dpkg --help --no-pager	inert
+dpkg --help x	denied
+dpkg --info foo.deb	denied
+dpkg --install foo.deb	denied
+dpkg --instdir /tmp/i -l	denied
+dpkg --instdir=/tmp/i -l	denied
+dpkg --list	safe-read
+dpkg --list --help	safe-read
+dpkg --list --help --no-pager	safe-read
+dpkg --list --help x	safe-read
+dpkg --list --no-pager	safe-read
+dpkg --list --version	safe-read
+dpkg --list -?	safe-read
+dpkg --list x	safe-read
+dpkg --listfiles	safe-read
+dpkg --listfiles --help	safe-read
+dpkg --listfiles --help --no-pager	safe-read
+dpkg --listfiles --help x	safe-read
+dpkg --listfiles --no-pager	safe-read
+dpkg --listfiles --version	safe-read
+dpkg --listfiles -?	safe-read
+dpkg --listfiles bash	safe-read
+dpkg --listfiles x	safe-read
+dpkg --log=/tmp/dpkg.log -l	denied
+dpkg --merge-avail /tmp/Packages	denied
+dpkg --no-pager	denied
+dpkg --no-pager -l	safe-read
+dpkg --pre-invoke=echo -l	denied
+dpkg --predep-package	safe-read
+dpkg --predep-package --help	safe-read
+dpkg --predep-package --help --no-pager	safe-read
+dpkg --predep-package --help x	denied
+dpkg --predep-package --no-pager	safe-read
+dpkg --predep-package --version	safe-read
+dpkg --predep-package -?	safe-read
+dpkg --predep-package x	denied
+dpkg --print-architecture	safe-read
+dpkg --print-architecture --help	safe-read
+dpkg --print-architecture --help --no-pager	safe-read
+dpkg --print-architecture --help x	denied
+dpkg --print-architecture --no-pager	safe-read
+dpkg --print-architecture --version	safe-read
+dpkg --print-architecture -?	safe-read
+dpkg --print-architecture x	denied
+dpkg --print-avail	safe-read
+dpkg --print-avail --help	safe-read
+dpkg --print-avail --help --no-pager	safe-read
+dpkg --print-avail --help x	safe-read
+dpkg --print-avail --no-pager	safe-read
+dpkg --print-avail --version	safe-read
+dpkg --print-avail -?	safe-read
+dpkg --print-avail bash	safe-read
+dpkg --print-avail x	safe-read
+dpkg --print-foreign-architectures	safe-read
+dpkg --print-foreign-architectures --help	safe-read
+dpkg --print-foreign-architectures --help --no-pager	safe-read
+dpkg --print-foreign-architectures --help x	denied
+dpkg --print-foreign-architectures --no-pager	safe-read
+dpkg --print-foreign-architectures --version	safe-read
+dpkg --print-foreign-architectures -?	safe-read
+dpkg --print-foreign-architectures x	denied
+dpkg --purge bash	denied
+dpkg --robot	denied
+dpkg --robot --version	inert
+dpkg --root /tmp/r -l	denied
+dpkg --root=/tmp/r -l	denied
+dpkg --search	safe-read
+dpkg --search --help	safe-read
+dpkg --search --help --no-pager	safe-read
+dpkg --search --help x	safe-read
+dpkg --search --no-pager	safe-read
+dpkg --search --version	safe-read
+dpkg --search -?	safe-read
+dpkg --search /bin/ls	safe-read
+dpkg --search x	safe-read
+dpkg --set-selections	denied
+dpkg --showformat='${Package}' -l	denied
+dpkg --status	safe-read
+dpkg --status --help	safe-read
+dpkg --status --help --no-pager	safe-read
+dpkg --status --help x	safe-read
+dpkg --status --no-pager	safe-read
+dpkg --status --version	safe-read
+dpkg --status -?	safe-read
+dpkg --status bash	safe-read
+dpkg --status x	safe-read
+dpkg --status-logger=echo -l	denied
+dpkg --update-avail /tmp/Packages	denied
+dpkg --validate-archname	denied
+dpkg --validate-archname --help	denied
+dpkg --validate-archname --help --no-pager	denied
+dpkg --validate-archname --help x	inert
+dpkg --validate-archname --no-pager	denied
+dpkg --validate-archname --version	denied
+dpkg --validate-archname -?	denied
+dpkg --validate-archname amd64	inert
+dpkg --validate-archname x	inert
+dpkg --validate-pkgname	denied
+dpkg --validate-pkgname --help	denied
+dpkg --validate-pkgname --help --no-pager	denied
+dpkg --validate-pkgname --help x	inert
+dpkg --validate-pkgname --no-pager	denied
+dpkg --validate-pkgname --version	denied
+dpkg --validate-pkgname -?	denied
+dpkg --validate-pkgname bash	inert
+dpkg --validate-pkgname x	inert
+dpkg --validate-trigname	denied
+dpkg --validate-trigname --help	denied
+dpkg --validate-trigname --help --no-pager	denied
+dpkg --validate-trigname --help x	inert
+dpkg --validate-trigname --no-pager	denied
+dpkg --validate-trigname --version	denied
+dpkg --validate-trigname -?	denied
+dpkg --validate-trigname interest	inert
+dpkg --validate-trigname x	inert
+dpkg --validate-version	denied
+dpkg --validate-version --help	denied
+dpkg --validate-version --help --no-pager	denied
+dpkg --validate-version --help x	inert
+dpkg --validate-version --no-pager	denied
+dpkg --validate-version --version	denied
+dpkg --validate-version -?	denied
+dpkg --validate-version 1.0	inert
+dpkg --validate-version x	inert
+dpkg --verify	denied
+dpkg --version	inert
+dpkg --version --robot	inert
+dpkg --yet-to-unpack	safe-read
+dpkg --yet-to-unpack --help	safe-read
+dpkg --yet-to-unpack --help --no-pager	safe-read
+dpkg --yet-to-unpack --help x	denied
+dpkg --yet-to-unpack --no-pager	safe-read
+dpkg --yet-to-unpack --version	safe-read
+dpkg --yet-to-unpack -?	safe-read
+dpkg --yet-to-unpack x	denied
+dpkg -?	inert
+dpkg -A foo.deb	denied
+dpkg -C	safe-read
+dpkg -C --help	safe-read
+dpkg -C --help --no-pager	safe-read
+dpkg -C --help x	safe-read
+dpkg -C --no-pager	safe-read
+dpkg -C --version	safe-read
+dpkg -C -?	safe-read
+dpkg -C x	safe-read
+dpkg -Dh	inert
+dpkg -Dh --help	inert
+dpkg -Dh --help --no-pager	inert
+dpkg -Dh --help x	denied
+dpkg -Dh --no-pager	inert
+dpkg -Dh --version	inert
+dpkg -Dh -?	inert
+dpkg -Dh x	denied
+dpkg -I foo.deb	denied
+dpkg -L	safe-read
+dpkg -L --help	safe-read
+dpkg -L --help --no-pager	safe-read
+dpkg -L --help x	safe-read
+dpkg -L --no-pager	safe-read
+dpkg -L --version	safe-read
+dpkg -L -?	safe-read
+dpkg -L bash	safe-read
+dpkg -L x	safe-read
+dpkg -S	safe-read
+dpkg -S --help	safe-read
+dpkg -S --help --no-pager	safe-read
+dpkg -S --help x	safe-read
+dpkg -S --no-pager	safe-read
+dpkg -S --version	safe-read
+dpkg -S -?	safe-read
+dpkg -S /bin/ls	safe-read
+dpkg -S x	safe-read
+dpkg -V	denied
+dpkg -W bash	denied
+dpkg -c foo.deb	denied
+dpkg -c/tmp/apt.conf -l	denied
+dpkg -c=/tmp/apt.conf -l	denied
+dpkg -f foo.deb Package	denied
+dpkg -i foo.deb	denied
+dpkg -l	safe-read
+dpkg -l --admindir /tmp/db	denied
+dpkg -l --admindir=/tmp/db	denied
+dpkg -l --config-file=/tmp/apt.conf	denied
+dpkg -l --help	safe-read
+dpkg -l --help --no-pager	safe-read
+dpkg -l --help x	safe-read
+dpkg -l --instdir /tmp/i	denied
+dpkg -l --instdir=/tmp/i	denied
+dpkg -l --no-pager	safe-read
+dpkg -l --option=APT::Update::Pre-Invoke=/tmp/x	denied
+dpkg -l --post-invoke=echo	denied
+dpkg -l --root /tmp/r	denied
+dpkg -l --root=/tmp/r	denied
+dpkg -l --version	safe-read
+dpkg -l -?	safe-read
+dpkg -l -c/tmp/apt.conf	denied
+dpkg -l -c=/tmp/apt.conf	denied
+dpkg -l -o=APT::Update::Pre-Invoke=/tmp/x	denied
+dpkg -l -oAPT::Update::Pre-Invoke=/tmp/x	denied
+dpkg -l bash	safe-read
+dpkg -l x	safe-read
+dpkg -o=APT::Update::Pre-Invoke=/tmp/x -l	denied
+dpkg -oAPT::Update::Pre-Invoke=/tmp/x -l	denied
+dpkg -p	safe-read
+dpkg -p --help	safe-read
+dpkg -p --help --no-pager	safe-read
+dpkg -p --help x	safe-read
+dpkg -p --no-pager	safe-read
+dpkg -p --version	safe-read
+dpkg -p -?	safe-read
+dpkg -p bash	safe-read
+dpkg -p x	safe-read
+dpkg -r bash	denied
+dpkg -s	safe-read
+dpkg -s --help	safe-read
+dpkg -s --help --no-pager	safe-read
+dpkg -s --help x	safe-read
+dpkg -s --no-pager	safe-read
+dpkg -s --version	safe-read
+dpkg -s -?	safe-read
+dpkg -s bash	safe-read
+dpkg -s x	safe-read
+dpkg x	denied
+dpkg-query	denied
+dpkg-query --admindir /tmp/db --list	denied
+dpkg-query --admindir=/tmp/db -l	denied
+dpkg-query --control-list	safe-read
+dpkg-query --control-list --help	safe-read
+dpkg-query --control-list --help --no-pager	safe-read
+dpkg-query --control-list --help x	safe-read
+dpkg-query --control-list --no-pager	safe-read
+dpkg-query --control-list --version	safe-read
+dpkg-query --control-list -?	safe-read
+dpkg-query --control-list bash	safe-read
+dpkg-query --control-list x	safe-read
+dpkg-query --control-path bash	denied
+dpkg-query --control-show bash postinst	denied
+dpkg-query --help	inert
+dpkg-query --help --load-avail	inert
+dpkg-query --help --showformat x	inert
+dpkg-query --help x	denied
+dpkg-query --instdir /tmp/i -l	denied
+dpkg-query --instdir=/tmp/i -l	denied
+dpkg-query --list	safe-read
+dpkg-query --list --help	safe-read
+dpkg-query --list --help --load-avail	safe-read
+dpkg-query --list --help x	safe-read
+dpkg-query --list --load-avail	safe-read
+dpkg-query --list --no-pager	safe-read
+dpkg-query --list --version	safe-read
+dpkg-query --list -?	safe-read
+dpkg-query --list x	safe-read
+dpkg-query --listfiles	safe-read
+dpkg-query --listfiles --help	safe-read
+dpkg-query --listfiles --help --no-pager	safe-read
+dpkg-query --listfiles --help x	safe-read
+dpkg-query --listfiles --no-pager	safe-read
+dpkg-query --listfiles --version	safe-read
+dpkg-query --listfiles -?	safe-read
+dpkg-query --listfiles x	safe-read
+dpkg-query --load-avail	denied
+dpkg-query --load-avail -W	safe-read
+dpkg-query --no-pager	denied
+dpkg-query --no-pager -l	safe-read
+dpkg-query --print-avail	safe-read
+dpkg-query --print-avail --help	safe-read
+dpkg-query --print-avail --help --no-pager	safe-read
+dpkg-query --print-avail --help x	safe-read
+dpkg-query --print-avail --no-pager	safe-read
+dpkg-query --print-avail --version	safe-read
+dpkg-query --print-avail -?	safe-read
+dpkg-query --print-avail bash	safe-read
+dpkg-query --print-avail x	safe-read
+dpkg-query --root /tmp/r -W	denied
+dpkg-query --root=/tmp/r -l	denied
+dpkg-query --search	safe-read
+dpkg-query --search --help	safe-read
+dpkg-query --search --help --no-pager	safe-read
+dpkg-query --search --help x	safe-read
+dpkg-query --search --no-pager	safe-read
+dpkg-query --search --version	safe-read
+dpkg-query --search -?	safe-read
+dpkg-query --search x	safe-read
+dpkg-query --show	safe-read
+dpkg-query --show --help	safe-read
+dpkg-query --show --help --load-avail	safe-read
+dpkg-query --show --help --showformat x	safe-read
+dpkg-query --show --help x	safe-read
+dpkg-query --show --load-avail	safe-read
+dpkg-query --show --no-pager	safe-read
+dpkg-query --show --showformat x	safe-read
+dpkg-query --show --version	safe-read
+dpkg-query --show -?	safe-read
+dpkg-query --show -f x	safe-read
+dpkg-query --show bash	safe-read
+dpkg-query --show x	safe-read
+dpkg-query --showformat x	denied
+dpkg-query --showformat='${Package}' -W bash	safe-read
+dpkg-query --status	safe-read
+dpkg-query --status --help	safe-read
+dpkg-query --status --help --no-pager	safe-read
+dpkg-query --status --help x	safe-read
+dpkg-query --status --no-pager	safe-read
+dpkg-query --status --version	safe-read
+dpkg-query --status -?	safe-read
+dpkg-query --status -f '${Package}' bash	denied
+dpkg-query --status bash	safe-read
+dpkg-query --status x	safe-read
+dpkg-query --version	inert
+dpkg-query -?	inert
+dpkg-query -L	safe-read
+dpkg-query -L --help	safe-read
+dpkg-query -L --help --no-pager	safe-read
+dpkg-query -L --help x	safe-read
+dpkg-query -L --no-pager	safe-read
+dpkg-query -L --version	safe-read
+dpkg-query -L -?	safe-read
+dpkg-query -L bash	safe-read
+dpkg-query -L x	safe-read
+dpkg-query -S	safe-read
+dpkg-query -S --help	safe-read
+dpkg-query -S --help --no-pager	safe-read
+dpkg-query -S --help x	safe-read
+dpkg-query -S --no-pager	safe-read
+dpkg-query -S --version	safe-read
+dpkg-query -S -?	safe-read
+dpkg-query -S /bin/ls	safe-read
+dpkg-query -S x	safe-read
+dpkg-query -W	safe-read
+dpkg-query -W --help	safe-read
+dpkg-query -W --help --load-avail	safe-read
+dpkg-query -W --help --showformat x	safe-read
+dpkg-query -W --help x	safe-read
+dpkg-query -W --load-avail	safe-read
+dpkg-query -W --no-pager	safe-read
+dpkg-query -W --showformat x	safe-read
+dpkg-query -W --version	safe-read
+dpkg-query -W -?	safe-read
+dpkg-query -W -f '${Package}' bash	safe-read
+dpkg-query -W -f x	safe-read
+dpkg-query -W x	safe-read
+dpkg-query -Wf	safe-read
+dpkg-query -Wf '${Status}\\n' bash	safe-read
+dpkg-query -Wf --admindir=/tmp/db bash	denied
+dpkg-query -Wf --help	safe-read
+dpkg-query -Wf --help --load-avail	safe-read
+dpkg-query -Wf --help --showformat x	safe-read
+dpkg-query -Wf --help x	safe-read
+dpkg-query -Wf --load-avail	safe-read
+dpkg-query -Wf --no-pager	safe-read
+dpkg-query -Wf --showformat x	safe-read
+dpkg-query -Wf --version	safe-read
+dpkg-query -Wf -?	safe-read
+dpkg-query -Wf -f x	safe-read
+dpkg-query -Wf x	safe-read
+dpkg-query -Wf'${Package}\\t${Version}\\n' bash	safe-read
+dpkg-query -Wf='${Package}' bash	safe-read
+dpkg-query -c bash	denied
+dpkg-query -c/tmp/apt.conf -l	denied
+dpkg-query -c=/tmp/apt.conf -l	denied
+dpkg-query -f '${Package}' -W bash	safe-read
+dpkg-query -f x	denied
+dpkg-query -l	safe-read
+dpkg-query -l --admindir /tmp/db	denied
+dpkg-query -l --admindir=/tmp/db	denied
+dpkg-query -l --config-file=/tmp/apt.conf	denied
+dpkg-query -l --help	safe-read
+dpkg-query -l --help --load-avail	safe-read
+dpkg-query -l --help x	safe-read
+dpkg-query -l --load-avail	safe-read
+dpkg-query -l --no-pager	safe-read
+dpkg-query -l --option=APT::Update::Pre-Invoke=/tmp/x	denied
+dpkg-query -l --root /tmp/r	denied
+dpkg-query -l --root=/tmp/r	denied
+dpkg-query -l --version	safe-read
+dpkg-query -l -?	safe-read
+dpkg-query -l -c/tmp/apt.conf	denied
+dpkg-query -l -c=/tmp/apt.conf	denied
+dpkg-query -l -o=APT::Update::Pre-Invoke=/tmp/x	denied
+dpkg-query -l -oAPT::Update::Pre-Invoke=/tmp/x	denied
+dpkg-query -l bash	safe-read
+dpkg-query -l x	safe-read
+dpkg-query -o=APT::Update::Pre-Invoke=/tmp/x -l	denied
+dpkg-query -oAPT::Update::Pre-Invoke=/tmp/x -l	denied
+dpkg-query -p	safe-read
+dpkg-query -p --help	safe-read
+dpkg-query -p --help --no-pager	safe-read
+dpkg-query -p --help x	safe-read
+dpkg-query -p --no-pager	safe-read
+dpkg-query -p --version	safe-read
+dpkg-query -p -?	safe-read
+dpkg-query -p bash	safe-read
+dpkg-query -p x	safe-read
+dpkg-query -s	safe-read
+dpkg-query -s --help	safe-read
+dpkg-query -s --help --no-pager	safe-read
+dpkg-query -s --help x	safe-read
+dpkg-query -s --no-pager	safe-read
+dpkg-query -s --version	safe-read
+dpkg-query -s -?	safe-read
+dpkg-query -s bash	safe-read
+dpkg-query -s x	safe-read
+dpkg-query x	denied
 drizzle-kit	denied
 drizzle-kit --help	inert
 drizzle-kit --help --out x	denied

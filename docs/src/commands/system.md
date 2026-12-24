@@ -1,5 +1,169 @@
 # System
 
+### `apt`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt.8.en.html">https://manpages.debian.org/unstable/apt/apt.8.en.html</a></p>
+
+- **depends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **help**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **info**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --full, --help, --no-all-versions, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -f, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **list**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --help, --installed, --manual-installed, --no-all-versions, --no-color, --upgradable, --upgradeable, --verbose, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -u, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **policy**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **rdepends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **search**: Flags: --audit, --color, --color=false, --color=true, --full, --generate, --help, --names-only, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -f, -g, -h, -n, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **show**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --full, --help, --no-all-versions, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -f, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **showsrc**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --only-source, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **why**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q. At least 1 positional argument Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **why-not**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q. At least 1 positional argument Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt list`
+- `apt list --installed`
+- `apt list --upgradable`
+- `apt list --upgradeable`
+- `apt list -a`
+- `apt list -v`
+- `apt list --verbose`
+- `apt list -q`
+- `apt list -qq`
+- `apt list -q=2`
+- `apt list --quiet=2`
+- `apt list --target-release=stable`
+- `apt list -tstable`
+- `apt -q list`
+- `apt --quiet list`
+- `apt -qq list`
+- `apt search editor`
+- `apt search --names-only editor`
+- `apt search -f`
+- `apt show bash`
+- `apt show --full bash`
+- `apt show --no-all-versions bash`
+- `apt info bash`
+- `apt policy`
+- `apt policy bash`
+- `apt policy --no-generate`
+- `apt show bash:amd64`
+- `apt show bash=1.2.3-1`
+- `apt show bash/stable`
+- `apt show ~i`
+- `apt show '?installed'`
+- `apt depends bash`
+- `apt rdepends bash`
+- `apt showsrc bash`
+- `apt showsrc src:bash`
+- `apt why bash`
+- `apt why-not bash`
+- `apt help list`
+- `apt --installed list`
+- `apt -a list bash`
+- `apt -t stable policy bash`
+- `apt -n search editor`
+- `apt -a show bash`
+- `apt list -q2`
+- `apt -q=2 list`
+- `apt --quiet=2 list`
+- `apt -v list`
+- `apt list --no-all-versions`
+- `apt list --color=false`
+- `apt --color=false list`
+- `apt --version`
+- `apt --help`
+- `apt --color list`
+- `apt list --color`
+- `apt --cli-version 0.1 list`
+- `apt list --cli-version=0.1`
+
+### `apt-cache`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt-cache.8.en.html">https://manpages.debian.org/unstable/apt/apt-cache.8.en.html</a></p>
+
+- **depends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **dotty**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **dump**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **dumpavail**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **madison**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **pkgnames**: Flags: --all-names, --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **policy**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **rdepends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **search**: Flags: --audit, --color, --color=false, --color=true, --full, --generate, --help, --names-only, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -f, -g, -h, -n, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **show**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --generate, --help, --no-all-versions, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **showauto**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **showpkg**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **showsrc**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --only-source, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **stats**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **unmet**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --important, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **xvcg**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt-cache policy`
+- `apt-cache policy bash`
+- `apt-cache show bash`
+- `apt-cache show --no-all-versions bash`
+- `apt-cache show -a bash`
+- `apt-cache show --generate bash`
+- `apt-cache show --no-generate bash`
+- `apt-cache show -t=stable bash`
+- `apt-cache search editor`
+- `apt-cache search --names-only editor`
+- `apt-cache search -f editor`
+- `apt-cache depends bash`
+- `apt-cache depends --recurse bash`
+- `apt-cache depends --no-recommends bash`
+- `apt-cache rdepends bash`
+- `apt-cache pkgnames`
+- `apt-cache pkgnames --all-names`
+- `apt-cache stats`
+- `apt-cache madison bash`
+- `apt-cache showpkg bash`
+- `apt-cache showsrc --only-source bash`
+- `apt-cache unmet`
+- `apt-cache dump`
+- `apt-cache dumpavail`
+- `apt-cache showauto`
+- `apt-cache dotty bash`
+- `apt-cache xvcg bash`
+- `apt-cache --version`
+- `apt-cache -q show bash`
+- `apt-cache show -q=2 bash`
+- `apt-cache show -q2 bash`
+- `apt-cache show ~i`
+- `apt-cache show '?installed'`
+- `apt-cache -n search editor`
+- `apt-cache --names-only search editor`
+- `apt-cache -a show bash`
+- `apt-cache --no-all-versions show bash`
+- `apt-cache -t stable policy bash`
+- `apt-cache --no-generate policy bash`
+- `apt-cache --recurse depends bash`
+- `apt-cache --installed rdepends bash`
+- `apt-cache depends --no-installed bash`
+- `apt-cache -q=2 show bash`
+
+### `apt-get`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt-get.8.en.html">https://manpages.debian.org/unstable/apt/apt-get.8.en.html</a></p>
+
+- **indextargets**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --no-release-info, --release-info, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --format, --quiet, --silent, -q
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt-get indextargets`
+- `apt-get indextargets --release-info`
+- `apt-get indextargets --no-release-info`
+- `apt-get indextargets --format=Codename`
+- `apt-get --format=Codename indextargets`
+- `apt-get indextargets 'Identifier: Packages'`
+- `apt-get -q indextargets`
+- `apt-get indextargets -q=2`
+- `apt-get -q=2 indextargets`
+- `apt-get indextargets -q2`
+- `apt-get --quiet=2 indextargets`
+- `apt-get indextargets --color=false`
+- `apt-get --version`
+
 ### `asdf`
 <p class="cmd-url"><a href="https://asdf-vm.com/manage/commands.html">https://asdf-vm.com/manage/commands.html</a></p>
 
@@ -343,6 +507,130 @@
 - **list**: Flags: --help, -h, -plist
 - **listFilesystems**: Flags: --help, -h, -plist
 - Allowed standalone flags: --help, --version, -V, -h
+
+### `dpkg`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/dpkg/dpkg.1.en.html">https://manpages.debian.org/unstable/dpkg/dpkg.1.en.html</a></p>
+
+- **--assert-help**: Flags: --help, --no-pager, --version, -?
+- **--assert-long-filenames**: Flags: --help, --no-pager, --version, -?
+- **--assert-multi-arch**: Flags: --help, --no-pager, --version, -?
+- **--assert-multi-conrep**: Flags: --help, --no-pager, --version, -?
+- **--assert-protected-field**: Flags: --help, --no-pager, --version, -?
+- **--assert-support-predepends**: Flags: --help, --no-pager, --version, -?
+- **--assert-versioned-provides**: Flags: --help, --no-pager, --version, -?
+- **--assert-working-epoch**: Flags: --help, --no-pager, --version, -?
+- **--audit**: Flags: --help, --no-pager, --version, -?
+- **--compare-versions**: Flags: --help, --no-pager, --version, -?. At least 3 positional arguments
+- **--debug=help**: Flags: --help, --no-pager, --version, -?
+- **--force-help**: Flags: --help, --no-pager, --version, -?
+- **--get-selections**: Flags: --help, --no-pager, --version, -?
+- **--list**: Flags: --help, --no-pager, --version, -?
+- **--listfiles**: Flags: --help, --no-pager, --version, -?
+- **--predep-package**: Flags: --help, --no-pager, --version, -?
+- **--print-architecture**: Flags: --help, --no-pager, --version, -?
+- **--print-avail**: Flags: --help, --no-pager, --version, -?
+- **--print-foreign-architectures**: Flags: --help, --no-pager, --version, -?
+- **--search**: Flags: --help, --no-pager, --version, -?
+- **--status**: Flags: --help, --no-pager, --version, -?
+- **--validate-archname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-pkgname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-trigname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-version**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--yet-to-unpack**: Flags: --help, --no-pager, --version, -?
+- **-C**: Flags: --help, --no-pager, --version, -?
+- **-Dh**: Flags: --help, --no-pager, --version, -?
+- **-L**: Flags: --help, --no-pager, --version, -?
+- **-S**: Flags: --help, --no-pager, --version, -?
+- **-l**: Flags: --help, --no-pager, --version, -?
+- **-p**: Flags: --help, --no-pager, --version, -?
+- **-s**: Flags: --help, --no-pager, --version, -?
+- Allowed standalone flags: --help, --version, -?
+
+**Examples:**
+
+- `dpkg -l`
+- `dpkg --list`
+- `dpkg -l bash`
+- `dpkg -s bash`
+- `dpkg --status bash`
+- `dpkg -L bash`
+- `dpkg --listfiles bash`
+- `dpkg -S /bin/ls`
+- `dpkg --search /bin/ls`
+- `dpkg -p bash`
+- `dpkg --print-avail bash`
+- `dpkg --print-architecture`
+- `dpkg --print-foreign-architectures`
+- `dpkg --get-selections`
+- `dpkg --get-selections bash`
+- `dpkg --audit`
+- `dpkg -C`
+- `dpkg --compare-versions 1.0 lt 2.0`
+- `dpkg --validate-pkgname bash`
+- `dpkg --validate-version 1.0`
+- `dpkg --validate-archname amd64`
+- `dpkg --validate-trigname interest`
+- `dpkg --assert-multi-arch`
+- `dpkg --assert-help`
+- `dpkg --version`
+- `dpkg --version --robot`
+- `dpkg --robot --version`
+- `dpkg --help`
+- `dpkg -?`
+- `dpkg --no-pager -l`
+- `dpkg -l --no-pager`
+- `dpkg --yet-to-unpack`
+- `dpkg --predep-package`
+- `dpkg --force-help`
+- `dpkg --debug=help`
+- `dpkg -Dh`
+
+### `dpkg-query`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/dpkg/dpkg-query.1.en.html">https://manpages.debian.org/unstable/dpkg/dpkg-query.1.en.html</a></p>
+
+- **--control-list**: Flags: --help, --no-pager, --version, -?
+- **--list**: Flags: --help, --load-avail, --no-pager, --version, -?
+- **--listfiles**: Flags: --help, --no-pager, --version, -?
+- **--print-avail**: Flags: --help, --no-pager, --version, -?
+- **--search**: Flags: --help, --no-pager, --version, -?
+- **--show**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **--status**: Flags: --help, --no-pager, --version, -?
+- **-L**: Flags: --help, --no-pager, --version, -?
+- **-S**: Flags: --help, --no-pager, --version, -?
+- **-W**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **-Wf**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **-l**: Flags: --help, --load-avail, --no-pager, --version, -?
+- **-p**: Flags: --help, --no-pager, --version, -?
+- **-s**: Flags: --help, --no-pager, --version, -?
+- Allowed standalone flags: --help, --version, -?
+
+**Examples:**
+
+- `dpkg-query --list`
+- `dpkg-query -l`
+- `dpkg-query -l bash`
+- `dpkg-query -W`
+- `dpkg-query --show bash`
+- `dpkg-query -W -f '${Package}' bash`
+- `dpkg-query --showformat='${Package}' -W bash`
+- `dpkg-query -f '${Package}' -W bash`
+- `dpkg-query -Wf '${Status}\n' bash`
+- `dpkg-query -Wf'${Package}\t${Version}\n' bash`
+- `dpkg-query -Wf='${Package}' bash`
+- `dpkg-query --load-avail -W`
+- `dpkg-query -W --load-avail`
+- `dpkg-query -s bash`
+- `dpkg-query --status bash`
+- `dpkg-query -L bash`
+- `dpkg-query -S /bin/ls`
+- `dpkg-query -p bash`
+- `dpkg-query --print-avail bash`
+- `dpkg-query --control-list bash`
+- `dpkg-query --no-pager -l`
+- `dpkg-query -l --no-pager`
+- `dpkg-query --version`
+- `dpkg-query --help`
+- `dpkg-query -?`
 
 ### `dtruss`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/dtruss.1m.html">https://keith.github.io/xcode-man-pages/dtruss.1m.html</a></p>
@@ -834,13 +1122,17 @@ Aliases: `fly`
 <p class="cmd-url"><a href="https://www.gnu.org/software/make/manual/make.html">https://www.gnu.org/software/make/manual/make.html</a></p>
 
 - Requires -n, --dry-run, --just-print, --recon.
-- Allowed standalone flags: --dry-run, --help, --just-print, --question, --recon, --version, -V, -h, -n, -q
-- Allowed valued flags: --directory, --file, --jobs, --makefile, -C, -f, -j
+- Allowed standalone flags: --dry-run, --help, --just-print, --question, --recon, --version, -V, -h, -n, -q, -j, --jobs
+- Allowed valued flags: --directory, --file, --makefile, -C, -f, -j, --jobs
 
 **Examples:**
 
 - `make -n`
 - `make -n -j 4`
+- `make -j -n`
+- `make -j 4 -n`
+- `make -j4 -n`
+- `make --jobs -n`
 - `make -n -C .`
 - `make -n -C src`
 - `make -n -f Makefile`

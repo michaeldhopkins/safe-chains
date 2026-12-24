@@ -45,15 +45,24 @@ Aliases: `sh`
 ### `command`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/command.1p.html">https://man7.org/linux/man-pages/man1/command.1p.html</a></p>
 
-- Requires -v, -V, --version.
-- Allowed standalone flags: --help, --version, -h
-- Allowed valued flags: -v, -V
+- Allowed standalone flags: --help, --version, -h, -p, -v, -V
 
 **Examples:**
 
 - `command -v git`
 - `command -V git`
 - `command -v git -v`
+- `command -v x`
+- `command -V x`
+- `command -v --help`
+- `command -v --version`
+- `command -v -V x`
+- `command -v -h`
+- `command -v -v x`
+- `command --help -V x`
+- `command make -n`
+- `command -p git status`
+- `command curl https://example.com -v`
 
 ### `declare`
 <p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html">https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html</a></p>

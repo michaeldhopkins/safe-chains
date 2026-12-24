@@ -16,6 +16,7 @@ mod route;
 pub(crate) use flag_sets::{command_flag_sets, command_valued_flags, fallback_flag_sets, handler_policy_flag_sets, sub_valued_flags};
 mod glob_flags;
 mod operands;
+pub(crate) mod optional_word;
 mod passthrough_gate;
 pub(crate) mod policy;
 pub(crate) mod types;
@@ -702,4 +703,4 @@ mod guard_values;
 #[cfg(test)]
 mod overlap_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

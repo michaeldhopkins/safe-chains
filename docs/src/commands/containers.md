@@ -330,7 +330,7 @@
 ### `kustomize`
 <p class="cmd-url"><a href="https://kubectl.docs.kubernetes.io/references/kustomize/">https://kubectl.docs.kubernetes.io/references/kustomize/</a></p>
 
-- **build**: Flags: --help, -h. Valued: --env, --helm-command, --load-restrictor, --mount, --output, -o
+- **build**: Flags: --help, -h. Valued: --env, --helm-command, --load-restrictor, --mount, --output, -o First positional must be a local folder, not a repository address
 - **version**: Flags: --help, --short, -h
 - Allowed standalone flags: --help, -h
 

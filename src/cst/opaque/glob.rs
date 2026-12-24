@@ -13,9 +13,14 @@
 
 mod dot_names;
 mod dropped;
+mod extended;
 use crate::cst::{Word, WordPart};
 pub(crate) use dot_names::{dot_names_matched, enter_dot_names};
 pub(crate) use dropped::{drops_a_pattern, enter_dropped_patterns};
+pub(crate) use extended::{
+    TildeContext, enter_extended_globs, extended_glob_words, is_active_extended_glob, is_extended_glob_char, starts_with_empty_quote,
+    text_has_extended_glob, without_extended_glob, word_has_extended_glob,
+};
 
 /// More entries than this across the walk, or more matches in all, and the word stays unknown.
 const MAX_ENTRIES: usize = 4096;
@@ -129,6 +134,10 @@ fn already_expanded(path: &str) -> bool {
     EXPANDED.with(|cell| cell.borrow().iter().any(|name| name == path))
 }
 
+pub(crate) fn any_expanded() -> bool {
+    EXPANDED.with(|cell| !cell.borrow().is_empty())
+}
+
 pub(crate) struct TokenGuard(Vec<String>);
 
 impl Drop for TokenGuard {
@@ -179,6 +188,9 @@ pub(crate) fn unresolved_glob(path: &str) -> bool {
     // A sequence we did not expand (`{1..10000}`) has no glob metacharacter. It is still not a
     // path the walk can judge, and a destructive write of it is refused.
     if path.contains(crate::cst::eval::UNRESOLVED_BRACE) {
+        return true;
+    }
+    if is_active_extended_glob(path) && !crate::engine::resolve::locus::url::is_whole_address(path) {
         return true;
     }
     if already_expanded(path) || !path.contains(['*', '?', '[']) {

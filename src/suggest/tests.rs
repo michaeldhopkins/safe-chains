@@ -292,12 +292,39 @@ fn unknown_command_nested_in_substitution_is_found() {
 
 #[test]
 fn path_basename_is_used_for_the_name() {
-    // `/opt/bin/zztool-42` classifies under its basename.
-    match analyze("/opt/bin/zztool-42 --flag") {
-        Outcome::Generated { entries, .. } => {
-            assert!(entries.iter().any(|e| e.name == "zztool-42"), "entries: {entries:?}");
+    // A trusted install path classifies under its basename. A relative spelling is a different
+    // program, and the entry has to carry that spelling or the registry never finds it.
+    for command in ["/opt/bin/zztool-42 --flag", "/usr/bin/zztool-42 --flag"] {
+        match analyze(command) {
+            Outcome::Generated { entries, .. } => {
+                assert!(entries.iter().any(|e| e.name == "zztool-42"), "{command}: {entries:?}");
+            }
+            other => panic!("{command}: expected Generated, got {other:?}"),
         }
-        other => panic!("expected Generated, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_relative_path_is_named_by_its_invocation() {
+    for invocation in ["./zzrelscript-42", "scripts/zzrelscript-42", "bin/zzrelscript-42"] {
+        let command = format!("{invocation} --flag");
+        let entry = only_entry(&command);
+        assert_eq!(entry.name, invocation, "{command}");
+        let toml = render_toml(std::slice::from_ref(&entry));
+        crate::registry::with_test_commands(&toml, || {
+            let argv = vec![invocation.to_string(), "--flag".to_string()];
+            let verdict = crate::registry::custom_dispatch(&tokens(&argv));
+            assert!(verdict.is_some_and(|v| v.is_allowed()), "{command}\n{toml}\n{verdict:?}");
+        });
+    }
+    for invocation in ["./cat", "./git", "bin/curl"] {
+        let command = format!("{invocation} --flag");
+        match analyze(&command) {
+            Outcome::Generated { entries, .. } => {
+                assert!(entries.iter().any(|e| e.name == invocation), "{command}: {entries:?}");
+            }
+            other => panic!("{command} is its own program, got {other:?}"),
+        }
     }
 }
 

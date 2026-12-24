@@ -53,6 +53,18 @@ fn each_tool_runs_the_matching_cli_command() {
         ("list_rules", json!({}), vec!["config", "list"]),
         ("add_command_entry", json!({"command": "mytool sync"}), vec!["config", "add", "--level", "safe-write", "--", "mytool sync"]),
         ("add_command_entry", json!({"command": "mytool", "level": "inert"}), vec!["config", "add", "--level", "inert", "--", "mytool"]),
+        ("add_command_entry", json!({"command": "mytool", "level": "reader"}), vec!["config", "add", "--level", "reader", "--", "mytool"]),
+        (
+            "add_command_entry",
+            json!({"command": "mytool", "level": "developer"}),
+            vec!["config", "add", "--level", "developer", "--", "mytool"],
+        ),
+        (
+            "add_command_entry",
+            json!({"command": "mytool", "level": "paranoid"}),
+            vec!["config", "add", "--level", "paranoid", "--", "mytool"],
+        ),
+        ("add_command_entry", json!({"command": "mytool", "level": "editor"}), vec!["config", "add", "--level", "editor", "--", "mytool"]),
         ("grant_path", json!({"path": "~/notes", "access": "read"}), vec!["config", "grant", "--read", "--", "~/notes"]),
         ("grant_path", json!({"path": "~/notes", "access": "read_write"}), vec!["config", "grant", "--read", "--write", "--", "~/notes"]),
         ("remove_rule", json!({"kind": "grant", "name": "~/notes"}), vec!["config", "remove", "grant", "--", "~/notes"]),
@@ -111,6 +123,7 @@ fn bad_arguments_never_reach_the_cli() {
     for (tool, args, says) in [
         ("grant_path", json!({"path": "~/x"}), "needs access"),
         ("grant_path", json!({"path": "~/x", "access": "all"}), "must be one of read, write, read_write"),
+        ("add_command_entry", json!({"command": "mytool", "level": "yolo"}), "must be one of"),
         ("grant_path", json!({"path": 3, "access": "read"}), "wrong type"),
         ("remove_rule", json!({"kind": "command", "name": "x", "force": true}), "does not take force"),
         ("nope", json!({}), "There is no tool"),

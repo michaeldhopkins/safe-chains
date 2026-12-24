@@ -2496,7 +2496,9 @@ jq --build-configuration	inert
 jq --color-output	inert
 jq --compact-output	inert
 jq --exit-status	inert
+jq --from-file x	inert
 jq --from-file ~/.aws/credentials .	denied
+jq --from-file=./p.jq ./data.json	inert
 jq --help	inert
 jq --indent x	inert
 jq --join-output	inert
@@ -2520,6 +2522,7 @@ jq --tab	inert
 jq --unbuffered	inert
 jq --version	inert
 jq -C	inert
+jq -L . -f ./p.jq ./data.json	denied
 jq -L ~/modules -n 'include "m"; f'	denied
 jq -M	inert
 jq -R	inert
@@ -2530,6 +2533,7 @@ jq -b	inert
 jq -c	inert
 jq -c '.items[] | select(.ok)' ./data.json	inert
 jq -e	inert
+jq -f x	inert
 jq -f ~/.ssh/id_rsa .	denied
 jq -g	inert
 jq -h	inert
@@ -2539,12 +2543,15 @@ jq -n '"m" | modulemeta'	denied
 jq -n '[1,2,3] | add'	inert
 jq -n 'import "config" as c; c::f'	denied
 jq -n 'include "m"; f'	denied
-jq -n -f ./p.jq	denied
+jq -n -f ./p.jq	inert
+jq -n env	inert
 jq -r	inert
+jq -r -f .scratch/epoch.jq .scratch/epoch-sample.json	inert
 jq -r .name ./package.json	inert
 jq -s	inert
 jq . ./data.json	inert
 jq . ~/.ssh/id_rsa	denied
+jq input_filename ./data.json	inert
 jq x	inert
 json_pp	inert
 json_pp --help	denied

@@ -419,6 +419,10 @@ Aliases: `pip3`
 ### `pytest`
 <p class="cmd-url"><a href="https://docs.pytest.org/">https://docs.pytest.org/</a></p>
 
+- Allowed `-o` / `--override-ini` options: console_output_style, empty_parameter_set_mark, junit_duration_report, junit_family, junit_log_passing_tests, junit_logging, log_cli, log_cli_level, log_level, strict_markers, strict_xfail, tmp_path_retention_policy, verbosity_assertions, verbosity_test_cases, xfail_strict.
+
+- **Without a subcommand:**
+- Bare invocation allowed
 - Allowed standalone flags: --cache-clear, --cache-show, --co, --collect-only, --doctest-modules, --help, --last-failed, --lf, --markers, --new-first, --nf, --no-header, --quiet, --showlocals, --stepwise, --strict-markers, --verbose, --version, -h, -l, -q, -v, -x
 - Allowed valued flags: --basetemp, --color, --confcutdir, --deselect, --durations, --ignore, --import-mode, --junitxml, --log-cli-level, --maxfail, --rootdir, --timeout, -c, -k, -m, -r, -W
 - Bare invocation allowed

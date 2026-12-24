@@ -109,8 +109,13 @@ Aliases: `7zz`, `7za`
 <p class="cmd-url"><a href="https://github.com/JohnnyMorganz/StyLua">https://github.com/JohnnyMorganz/StyLua</a></p>
 
 - Requires --check, --verify.
-- Allowed standalone flags: --allow-hidden, --check, --color, --help, --no-editorconfig, --respect-ignores, --verbose, --verify, --version, -V, -h
-- Allowed valued flags: --config-path, --glob, --num-threads, --output-format, --search-parent-directories, -f, -g
+- Allowed standalone flags: --allow-hidden, --check, --color, --help, --no-editorconfig, --respect-ignores, --search-parent-directories, --verbose, --verify, --version, -V, -h
+- Allowed valued flags: --config-path, --glob, --num-threads, --output-format, -f, -g
+
+**Examples:**
+
+- `@johnnymorganz/stylua-bin --search-parent-directories --check src`
+- `npx @johnnymorganz/stylua-bin --search-parent-directories --check src`
 
 ### `@ls-lint/ls-lint`
 <p class="cmd-url"><a href="https://ls-lint.org/">https://ls-lint.org/</a></p>
@@ -558,12 +563,14 @@ Aliases: `muse`
 <p class="cmd-url"><a href="https://docs.ansible.com/ansible/latest/cli/ansible-playbook.html">https://docs.ansible.com/ansible/latest/cli/ansible-playbook.html</a></p>
 
 - Requires --list-hosts, --list-tasks, --list-tags, --syntax-check.
-- Allowed standalone flags: --help, --list-hosts, --list-tags, --list-tasks, --syntax-check, --version, -h
-- Allowed valued flags: --connection, --extra-vars, --inventory, --limit, --tags, --skip-tags, -C, -c, -e, -i, -l, -t
+- Allowed standalone flags: --check, --help, --list-hosts, --list-tags, --list-tasks, --syntax-check, --version, -C, -h
+- Allowed valued flags: --connection, --extra-vars, --inventory, --limit, --tags, --skip-tags, -c, -e, -i, -l, -t
 
 **Examples:**
 
 - `ansible-playbook --syntax-check site.yml -i ./inventory/hosts.yml`
+- `ansible-playbook -C --list-hosts play.yml`
+- `ansible-playbook --check --list-hosts play.yml`
 
 ### `ansible-vault`
 <p class="cmd-url"><a href="https://docs.ansible.com/ansible/latest/cli/ansible-vault.html">https://docs.ansible.com/ansible/latest/cli/ansible-vault.html</a></p>
@@ -642,6 +649,170 @@ Aliases: `whatis`
 
 - Allowed standalone flags: -d
 - Allowed valued flags: -s
+
+### `apt`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt.8.en.html">https://manpages.debian.org/unstable/apt/apt.8.en.html</a></p>
+
+- **depends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **help**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **info**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --full, --help, --no-all-versions, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -f, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **list**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --help, --installed, --manual-installed, --no-all-versions, --no-color, --upgradable, --upgradeable, --verbose, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -u, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **policy**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **rdepends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **search**: Flags: --audit, --color, --color=false, --color=true, --full, --generate, --help, --names-only, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -f, -g, -h, -n, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **show**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --full, --help, --no-all-versions, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -f, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **showsrc**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --only-source, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **why**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q. At least 1 positional argument Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **why-not**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --cli-version, --quiet, --silent, -q. At least 1 positional argument Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt list`
+- `apt list --installed`
+- `apt list --upgradable`
+- `apt list --upgradeable`
+- `apt list -a`
+- `apt list -v`
+- `apt list --verbose`
+- `apt list -q`
+- `apt list -qq`
+- `apt list -q=2`
+- `apt list --quiet=2`
+- `apt list --target-release=stable`
+- `apt list -tstable`
+- `apt -q list`
+- `apt --quiet list`
+- `apt -qq list`
+- `apt search editor`
+- `apt search --names-only editor`
+- `apt search -f`
+- `apt show bash`
+- `apt show --full bash`
+- `apt show --no-all-versions bash`
+- `apt info bash`
+- `apt policy`
+- `apt policy bash`
+- `apt policy --no-generate`
+- `apt show bash:amd64`
+- `apt show bash=1.2.3-1`
+- `apt show bash/stable`
+- `apt show ~i`
+- `apt show '?installed'`
+- `apt depends bash`
+- `apt rdepends bash`
+- `apt showsrc bash`
+- `apt showsrc src:bash`
+- `apt why bash`
+- `apt why-not bash`
+- `apt help list`
+- `apt --installed list`
+- `apt -a list bash`
+- `apt -t stable policy bash`
+- `apt -n search editor`
+- `apt -a show bash`
+- `apt list -q2`
+- `apt -q=2 list`
+- `apt --quiet=2 list`
+- `apt -v list`
+- `apt list --no-all-versions`
+- `apt list --color=false`
+- `apt --color=false list`
+- `apt --version`
+- `apt --help`
+- `apt --color list`
+- `apt list --color`
+- `apt --cli-version 0.1 list`
+- `apt list --cli-version=0.1`
+
+### `apt-cache`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt-cache.8.en.html">https://manpages.debian.org/unstable/apt/apt-cache.8.en.html</a></p>
+
+- **depends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **dotty**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **dump**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **dumpavail**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **madison**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **pkgnames**: Flags: --all-names, --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **policy**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **rdepends**: Flags: --audit, --breaks, --color, --color=false, --color=true, --conflicts, --depends, --enhances, --generate, --help, --implicit, --important, --installed, --no-breaks, --no-color, --no-conflicts, --no-depends, --no-enhances, --no-generate, --no-installed, --no-pre-depends, --no-recommends, --no-replaces, --no-suggests, --pre-depends, --recommends, --recurse, --replaces, --suggests, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **search**: Flags: --audit, --color, --color=false, --color=true, --full, --generate, --help, --names-only, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -f, -g, -h, -n, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **show**: Flags: --all-versions, --audit, --color, --color=false, --color=true, --generate, --help, --no-all-versions, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -a, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **showauto**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **showpkg**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **showsrc**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --only-source, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q Each package operand is a Debian package name (lowercase letters, digits, +, -, and ., at least two characters, starting with a letter or digit), optionally followed by :arch, =version, or /release. An apt pattern such as ~i or ?installed is also accepted
+- **stats**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **unmet**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --important, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -i, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- **xvcg**: Flags: --audit, --color, --color=false, --color=true, --generate, --help, --no-color, --no-generate, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -g, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --default-release, --target-release, -t, --quiet, --silent, -q
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt-cache policy`
+- `apt-cache policy bash`
+- `apt-cache show bash`
+- `apt-cache show --no-all-versions bash`
+- `apt-cache show -a bash`
+- `apt-cache show --generate bash`
+- `apt-cache show --no-generate bash`
+- `apt-cache show -t=stable bash`
+- `apt-cache search editor`
+- `apt-cache search --names-only editor`
+- `apt-cache search -f editor`
+- `apt-cache depends bash`
+- `apt-cache depends --recurse bash`
+- `apt-cache depends --no-recommends bash`
+- `apt-cache rdepends bash`
+- `apt-cache pkgnames`
+- `apt-cache pkgnames --all-names`
+- `apt-cache stats`
+- `apt-cache madison bash`
+- `apt-cache showpkg bash`
+- `apt-cache showsrc --only-source bash`
+- `apt-cache unmet`
+- `apt-cache dump`
+- `apt-cache dumpavail`
+- `apt-cache showauto`
+- `apt-cache dotty bash`
+- `apt-cache xvcg bash`
+- `apt-cache --version`
+- `apt-cache -q show bash`
+- `apt-cache show -q=2 bash`
+- `apt-cache show -q2 bash`
+- `apt-cache show ~i`
+- `apt-cache show '?installed'`
+- `apt-cache -n search editor`
+- `apt-cache --names-only search editor`
+- `apt-cache -a show bash`
+- `apt-cache --no-all-versions show bash`
+- `apt-cache -t stable policy bash`
+- `apt-cache --no-generate policy bash`
+- `apt-cache --recurse depends bash`
+- `apt-cache --installed rdepends bash`
+- `apt-cache depends --no-installed bash`
+- `apt-cache -q=2 show bash`
+
+### `apt-get`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/apt/apt-get.8.en.html">https://manpages.debian.org/unstable/apt/apt-get.8.en.html</a></p>
+
+- **indextargets**: Flags: --audit, --color, --color=false, --color=true, --help, --no-color, --no-release-info, --release-info, --version, --quiet=0, --quiet=1, --quiet=2, --silent=0, --silent=1, --silent=2, -h, -q=0, -q=1, -q=2, -q0, -q1, -q2, -v, --quiet, --silent, -q. Valued: --format, --quiet, --silent, -q
+- Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `apt-get indextargets`
+- `apt-get indextargets --release-info`
+- `apt-get indextargets --no-release-info`
+- `apt-get indextargets --format=Codename`
+- `apt-get --format=Codename indextargets`
+- `apt-get indextargets 'Identifier: Packages'`
+- `apt-get -q indextargets`
+- `apt-get indextargets -q=2`
+- `apt-get -q=2 indextargets`
+- `apt-get indextargets -q2`
+- `apt-get --quiet=2 indextargets`
+- `apt-get indextargets --color=false`
+- `apt-get --version`
 
 ### `ar`
 <p class="cmd-url"><a href="https://sourceware.org/binutils/docs/binutils/ar.html">https://sourceware.org/binutils/docs/binutils/ar.html</a></p>
@@ -3184,8 +3355,8 @@ Aliases: `code-insiders`, `codium`
 <p class="cmd-url"><a href="https://ss64.com/mac/codesign.html">https://ss64.com/mac/codesign.html</a></p>
 
 - Requires --display, --verify, -d, -v.
-- Allowed standalone flags: --deep, --display, --verify, --xml, -R, -d, -v, --help, -h
-- Allowed valued flags: --entitlements, --requirements, --verbose, -r
+- Allowed standalone flags: --deep, --display, --verify, --xml, -d, -v, --help, -h, --verbose
+- Allowed valued flags: --entitlements, --requirements, --test-requirement, -R, -r, --verbose
 
 **Examples:**
 
@@ -3197,6 +3368,8 @@ Aliases: `code-insiders`, `codium`
 - `codesign -d --requirements - MyApp.app`
 - `codesign -d --xml --entitlements - MyApp.app`
 - `codesign -dv --verbose=4 MyApp.app`
+- `codesign --verbose --verify x`
+- `codesign --verify -R requirement x`
 
 ### `codesign_allocate`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/codesign_allocate.1.html">https://keith.github.io/xcode-man-pages/codesign_allocate.1.html</a></p>
@@ -3266,15 +3439,24 @@ Aliases: `gcomm`
 ### `command`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/command.1p.html">https://man7.org/linux/man-pages/man1/command.1p.html</a></p>
 
-- Requires -v, -V, --version.
-- Allowed standalone flags: --help, --version, -h
-- Allowed valued flags: -v, -V
+- Allowed standalone flags: --help, --version, -h, -p, -v, -V
 
 **Examples:**
 
 - `command -v git`
 - `command -V git`
 - `command -v git -v`
+- `command -v x`
+- `command -V x`
+- `command -v --help`
+- `command -v --version`
+- `command -v -V x`
+- `command -v -h`
+- `command -v -v x`
+- `command --help -V x`
+- `command make -n`
+- `command -p git status`
+- `command curl https://example.com -v`
 
 ### `composer`
 <p class="cmd-url"><a href="https://getcomposer.org/doc/03-cli.md">https://getcomposer.org/doc/03-cli.md</a></p>
@@ -4089,6 +4271,16 @@ Aliases: `dependency-cruise`
 - **list preferredDDI**: Positional args accepted
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `devicectl list devices`
+- `devicectl list preferredDDI`
+- `devicectl device info details --device 00008132-0001`
+- `devicectl device info apps -d 00008132-0001`
+- `devicectl device info processes --device 00008132-0001`
+- `devicectl device info files --device 00008132-0001`
+- `xcrun devicectl list devices`
+
 ### `df`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#df-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#df-invocation</a></p>
 
@@ -4574,6 +4766,130 @@ Aliases: `neato`, `twopi`, `circo`, `fdp`, `sfdp`, `patchwork`, `osage`, `nop`
 - Allowed standalone flags: --help, --version, -?, -h, -v
 - Allowed valued flags: -d, -e, -f, -g, -l, -q, -s, -t, -u, -w, -x
 - Bare invocation allowed
+
+### `dpkg`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/dpkg/dpkg.1.en.html">https://manpages.debian.org/unstable/dpkg/dpkg.1.en.html</a></p>
+
+- **--assert-help**: Flags: --help, --no-pager, --version, -?
+- **--assert-long-filenames**: Flags: --help, --no-pager, --version, -?
+- **--assert-multi-arch**: Flags: --help, --no-pager, --version, -?
+- **--assert-multi-conrep**: Flags: --help, --no-pager, --version, -?
+- **--assert-protected-field**: Flags: --help, --no-pager, --version, -?
+- **--assert-support-predepends**: Flags: --help, --no-pager, --version, -?
+- **--assert-versioned-provides**: Flags: --help, --no-pager, --version, -?
+- **--assert-working-epoch**: Flags: --help, --no-pager, --version, -?
+- **--audit**: Flags: --help, --no-pager, --version, -?
+- **--compare-versions**: Flags: --help, --no-pager, --version, -?. At least 3 positional arguments
+- **--debug=help**: Flags: --help, --no-pager, --version, -?
+- **--force-help**: Flags: --help, --no-pager, --version, -?
+- **--get-selections**: Flags: --help, --no-pager, --version, -?
+- **--list**: Flags: --help, --no-pager, --version, -?
+- **--listfiles**: Flags: --help, --no-pager, --version, -?
+- **--predep-package**: Flags: --help, --no-pager, --version, -?
+- **--print-architecture**: Flags: --help, --no-pager, --version, -?
+- **--print-avail**: Flags: --help, --no-pager, --version, -?
+- **--print-foreign-architectures**: Flags: --help, --no-pager, --version, -?
+- **--search**: Flags: --help, --no-pager, --version, -?
+- **--status**: Flags: --help, --no-pager, --version, -?
+- **--validate-archname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-pkgname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-trigname**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--validate-version**: Flags: --help, --no-pager, --version, -?. At least 1 positional argument
+- **--yet-to-unpack**: Flags: --help, --no-pager, --version, -?
+- **-C**: Flags: --help, --no-pager, --version, -?
+- **-Dh**: Flags: --help, --no-pager, --version, -?
+- **-L**: Flags: --help, --no-pager, --version, -?
+- **-S**: Flags: --help, --no-pager, --version, -?
+- **-l**: Flags: --help, --no-pager, --version, -?
+- **-p**: Flags: --help, --no-pager, --version, -?
+- **-s**: Flags: --help, --no-pager, --version, -?
+- Allowed standalone flags: --help, --version, -?
+
+**Examples:**
+
+- `dpkg -l`
+- `dpkg --list`
+- `dpkg -l bash`
+- `dpkg -s bash`
+- `dpkg --status bash`
+- `dpkg -L bash`
+- `dpkg --listfiles bash`
+- `dpkg -S /bin/ls`
+- `dpkg --search /bin/ls`
+- `dpkg -p bash`
+- `dpkg --print-avail bash`
+- `dpkg --print-architecture`
+- `dpkg --print-foreign-architectures`
+- `dpkg --get-selections`
+- `dpkg --get-selections bash`
+- `dpkg --audit`
+- `dpkg -C`
+- `dpkg --compare-versions 1.0 lt 2.0`
+- `dpkg --validate-pkgname bash`
+- `dpkg --validate-version 1.0`
+- `dpkg --validate-archname amd64`
+- `dpkg --validate-trigname interest`
+- `dpkg --assert-multi-arch`
+- `dpkg --assert-help`
+- `dpkg --version`
+- `dpkg --version --robot`
+- `dpkg --robot --version`
+- `dpkg --help`
+- `dpkg -?`
+- `dpkg --no-pager -l`
+- `dpkg -l --no-pager`
+- `dpkg --yet-to-unpack`
+- `dpkg --predep-package`
+- `dpkg --force-help`
+- `dpkg --debug=help`
+- `dpkg -Dh`
+
+### `dpkg-query`
+<p class="cmd-url"><a href="https://manpages.debian.org/unstable/dpkg/dpkg-query.1.en.html">https://manpages.debian.org/unstable/dpkg/dpkg-query.1.en.html</a></p>
+
+- **--control-list**: Flags: --help, --no-pager, --version, -?
+- **--list**: Flags: --help, --load-avail, --no-pager, --version, -?
+- **--listfiles**: Flags: --help, --no-pager, --version, -?
+- **--print-avail**: Flags: --help, --no-pager, --version, -?
+- **--search**: Flags: --help, --no-pager, --version, -?
+- **--show**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **--status**: Flags: --help, --no-pager, --version, -?
+- **-L**: Flags: --help, --no-pager, --version, -?
+- **-S**: Flags: --help, --no-pager, --version, -?
+- **-W**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **-Wf**: Flags: --help, --load-avail, --no-pager, --version, -?. Valued: --showformat, -f
+- **-l**: Flags: --help, --load-avail, --no-pager, --version, -?
+- **-p**: Flags: --help, --no-pager, --version, -?
+- **-s**: Flags: --help, --no-pager, --version, -?
+- Allowed standalone flags: --help, --version, -?
+
+**Examples:**
+
+- `dpkg-query --list`
+- `dpkg-query -l`
+- `dpkg-query -l bash`
+- `dpkg-query -W`
+- `dpkg-query --show bash`
+- `dpkg-query -W -f '${Package}' bash`
+- `dpkg-query --showformat='${Package}' -W bash`
+- `dpkg-query -f '${Package}' -W bash`
+- `dpkg-query -Wf '${Status}\n' bash`
+- `dpkg-query -Wf'${Package}\t${Version}\n' bash`
+- `dpkg-query -Wf='${Package}' bash`
+- `dpkg-query --load-avail -W`
+- `dpkg-query -W --load-avail`
+- `dpkg-query -s bash`
+- `dpkg-query --status bash`
+- `dpkg-query -L bash`
+- `dpkg-query -S /bin/ls`
+- `dpkg-query -p bash`
+- `dpkg-query --print-avail bash`
+- `dpkg-query --control-list bash`
+- `dpkg-query --no-pager -l`
+- `dpkg-query -l --no-pager`
+- `dpkg-query --version`
+- `dpkg-query --help`
+- `dpkg-query -?`
 
 ### `drizzle-kit`
 <p class="cmd-url"><a href="https://orm.drizzle.team/docs/kit-overview">https://orm.drizzle.team/docs/kit-overview</a></p>
@@ -6155,7 +6471,7 @@ Aliases: `g++`, `cc`, `c++`
 - **branch**: Flags: --all, --help, --ignore-case, --list, --no-abbrev, --no-color, --no-column, --omit-empty, --remotes, --show-current, --verbose, -a, -h, -i, -l, -r, -v, -vv. Valued: --abbrev, --color, --column, --contains, --format, --merged, --no-contains, --no-merged, --points-at, --sort
 - **cat-file**: Flags: --batch-all-objects, --buffer, --filters, --follow-symlinks, --help, --mailmap, --textconv, --unordered, --use-mailmap, -Z, -e, -h, -p, -s, -t. Valued: --batch, --batch-check, --batch-command, --filter, --path
 - **check-ignore**: Flags: --help, --no-index, --non-matching, --quiet, --stdin, --verbose, -h, -n, -q, -v, -z
-- **cliff** (requires --no-exec): Flags: --bumped-version, --current, --help, --latest, --no-exec, --offline, --topo-order, --unreleased, --use-branch-tags, --verbose, --version, -V, -h, -l, -u, -v. Valued: --body, --bump, --config, --count-tags, --exclude-path, --from-context, --ignore-tags, --include-path, --repository, --skip-commit, --skip-tags, --sort, --strip, --tag, --tag-pattern, --with-commit, --with-tag-message, --workdir, -b, -c, -r, -s, -t, -w
+- **cliff** (requires --no-exec): Flags: --bumped-version, --current, --help, --latest, --no-exec, --offline, --topo-order, --unreleased, --use-branch-tags, --verbose, --version, -V, -h, -l, -u, -v, --bump. Valued: --body, --config, --count-tags, --exclude-path, --from-context, --ignore-tags, --include-path, --repository, --skip-commit, --skip-tags, --sort, --strip, --tag, --tag-pattern, --with-commit, --with-tag-message, --workdir, -b, -c, -r, -s, -t, -w, --bump
 - **commit**
 - **config --get**
 - **config --get-all**
@@ -6229,14 +6545,20 @@ Aliases: `g++`, `cc`, `c++`
 - `git add --pathspec-from-file=paths.txt`
 - `git grep --file=patterns.txt -n`
 - `git -C sub diff src/x.rs`
+- `git cliff --bump --no-exec`
 
 ### `git-cliff`
 <p class="cmd-url"><a href="https://git-cliff.org/">https://git-cliff.org/</a></p>
 
 - Requires --no-exec.
-- Allowed standalone flags: --bumped-version, --current, --help, --latest, --no-exec, --offline, --topo-order, --unreleased, --use-branch-tags, --verbose, --version, -V, -h, -l, -u, -v
-- Allowed valued flags: --body, --bump, --config, --count-tags, --exclude-path, --from-context, --ignore-tags, --include-path, --repository, --skip-commit, --skip-tags, --sort, --strip, --tag, --tag-pattern, --with-commit, --with-tag-message, --workdir, -b, -c, -r, -s, -t, -w
+- Allowed standalone flags: --bumped-version, --current, --help, --latest, --no-exec, --offline, --topo-order, --unreleased, --use-branch-tags, --verbose, --version, -V, -h, -l, -u, -v, --bump
+- Allowed valued flags: --body, --config, --count-tags, --exclude-path, --from-context, --ignore-tags, --include-path, --repository, --skip-commit, --skip-tags, --sort, --strip, --tag, --tag-pattern, --with-commit, --with-tag-message, --workdir, -b, -c, -r, -s, -t, -w, --bump
 - Bare invocation allowed
+
+**Examples:**
+
+- `git-cliff --bump --no-exec`
+- `git-cliff --bump major --no-exec`
 
 ### `git-lfs`
 <p class="cmd-url"><a href="https://git-lfs.com/">https://git-lfs.com/</a></p>
@@ -8491,7 +8813,7 @@ Aliases: `nbconvert`
 ### `kustomize`
 <p class="cmd-url"><a href="https://kubectl.docs.kubernetes.io/references/kustomize/">https://kubectl.docs.kubernetes.io/references/kustomize/</a></p>
 
-- **build**: Flags: --help, -h. Valued: --env, --helm-command, --load-restrictor, --mount, --output, -o
+- **build**: Flags: --help, -h. Valued: --env, --helm-command, --load-restrictor, --mount, --output, -o First positional must be a local folder, not a repository address
 - **version**: Flags: --help, --short, -h
 - Allowed standalone flags: --help, -h
 
@@ -9366,13 +9688,17 @@ Aliases: `lunzip`, `plzip`
 <p class="cmd-url"><a href="https://www.gnu.org/software/make/manual/make.html">https://www.gnu.org/software/make/manual/make.html</a></p>
 
 - Requires -n, --dry-run, --just-print, --recon.
-- Allowed standalone flags: --dry-run, --help, --just-print, --question, --recon, --version, -V, -h, -n, -q
-- Allowed valued flags: --directory, --file, --jobs, --makefile, -C, -f, -j
+- Allowed standalone flags: --dry-run, --help, --just-print, --question, --recon, --version, -V, -h, -n, -q, -j, --jobs
+- Allowed valued flags: --directory, --file, --makefile, -C, -f, -j, --jobs
 
 **Examples:**
 
 - `make -n`
 - `make -n -j 4`
+- `make -j -n`
+- `make -j 4 -n`
+- `make -j4 -n`
+- `make --jobs -n`
 - `make -n -C .`
 - `make -n -C src`
 - `make -n -f Makefile`
@@ -9737,6 +10063,16 @@ Aliases: `gmkdir`
 - Creates or updates its file operands within your workspace.
 - Allowed standalone flags: --context, --help, --parents, --verbose, --version, -Z, -p, -v
 - Allowed valued flags: --mode, -m
+
+**Examples:**
+
+- `mkdir ./build`
+- `mkdir build/out`
+- `mkdir -p ./a/b/c`
+- `mkdir -p build/a/b`
+- `mkdir -m 755 ./out`
+- `mkdir --context=ctx ./labeled`
+- `mkdir --help`
 
 ### `mkdocs`
 <p class="cmd-url"><a href="https://www.mkdocs.org/">https://www.mkdocs.org/</a></p>
@@ -12559,6 +12895,12 @@ Aliases: `gprintf`
 
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `printf '%s\n' hello`
+- `printf -- '- %s\n' item`
+- `printf --version`
+
 ### `prisma`
 <p class="cmd-url"><a href="https://www.prisma.io/docs/orm/reference/prisma-cli-reference">https://www.prisma.io/docs/orm/reference/prisma-cli-reference</a></p>
 
@@ -12902,6 +13244,10 @@ Aliases: `gpwd`
 ### `pytest`
 <p class="cmd-url"><a href="https://docs.pytest.org/">https://docs.pytest.org/</a></p>
 
+- Allowed `-o` / `--override-ini` options: console_output_style, empty_parameter_set_mark, junit_duration_report, junit_family, junit_log_passing_tests, junit_logging, log_cli, log_cli_level, log_level, strict_markers, strict_xfail, tmp_path_retention_policy, verbosity_assertions, verbosity_test_cases, xfail_strict.
+
+- **Without a subcommand:**
+- Bare invocation allowed
 - Allowed standalone flags: --cache-clear, --cache-show, --co, --collect-only, --doctest-modules, --help, --last-failed, --lf, --markers, --new-first, --nf, --no-header, --quiet, --showlocals, --stepwise, --strict-markers, --verbose, --version, -h, -l, -q, -v, -x
 - Allowed valued flags: --basetemp, --color, --confcutdir, --deselect, --durations, --ignore, --import-mode, --junitxml, --log-cli-level, --maxfail, --rootdir, --timeout, -c, -k, -m, -r, -W
 - Bare invocation allowed
@@ -13516,14 +13862,26 @@ Aliases: `grealpath`
 ### `rg`
 <p class="cmd-url"><a href="https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md">https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md</a></p>
 
-- Allowed standalone flags: --binary, --block-buffered, --byte-offset, --case-sensitive, --column, --count, --count-matches, --crlf, --debug, --files, --files-with-matches, --files-without-match, --fixed-strings, --follow, --glob-case-insensitive, --heading, --help, --hidden, --ignore-case, --ignore-file-case-insensitive, --include-zero, --invert-match, --json, --line-buffered, --line-number, --line-regexp, --max-columns-preview, --mmap, --multiline, --multiline-dotall, --no-config, --no-filename, --no-heading, --no-ignore, --no-ignore-dot, --no-ignore-exclude, --no-ignore-files, --no-ignore-global, --no-ignore-messages, --no-ignore-parent, --no-ignore-vcs, --no-line-number, --no-messages, --no-mmap, --no-pcre2-unicode, --no-require-git, --no-unicode, --null, --null-data, --one-file-system, --only-matching, --passthru, --pcre2, --pcre2-version, --pretty, --quiet, --search-zip, --smart-case, --sort-files, --stats, --text, --trim, --type-list, --unicode, --unrestricted, --version, --vimgrep, --with-filename, --word-regexp, -F, -H, -I, -L, -N, -P, -S, -U, -V, -a, -b, -c, -h, -i, -l, -n, -o, -p, -q, -s, -u, -v, -w, -x, -z
-- Allowed valued flags: --after-context, --before-context, --color, --colors, --context, --context-separator, --dfa-size-limit, --encoding, --engine, --field-context-separator, --field-match-separator, --file, --glob, --iglob, --ignore-file, --max-columns, --max-count, --max-depth, --max-filesize, --path-separator, --regex-size-limit, --regexp, --replace, --sort, --sortr, --threads, --type, --type-add, --type-clear, --type-not, -A, -B, -C, -E, -M, -T, -e, -f, -g, -j, -m, -r, -t
+- Allowed standalone flags: --auto-hybrid-regex, --binary, --block-buffered, --byte-offset, --case-sensitive, --column, --count, --count-matches, --crlf, --debug, --files, --files-with-matches, --files-without-match, --fixed-strings, --follow, --glob-case-insensitive, --heading, --help, --hidden, --ignore, --ignore-case, --ignore-dot, --ignore-exclude, --ignore-file-case-insensitive, --ignore-files, --ignore-global, --ignore-messages, --ignore-parent, --ignore-vcs, --include-zero, --invert-match, --json, --line-buffered, --line-number, --line-regexp, --max-columns-preview, --messages, --mmap, --multiline, --multiline-dotall, --no-auto-hybrid-regex, --no-binary, --no-block-buffered, --no-byte-offset, --no-column, --no-config, --no-context-separator, --no-crlf, --no-encoding, --no-filename, --no-fixed-strings, --no-follow, --no-glob-case-insensitive, --no-heading, --no-hidden, --no-ignore, --no-ignore-dot, --no-ignore-exclude, --no-ignore-file-case-insensitive, --no-ignore-files, --no-ignore-global, --no-ignore-messages, --no-ignore-parent, --no-ignore-vcs, --no-include-zero, --no-invert-match, --no-json, --no-line-buffered, --no-line-number, --no-max-columns-preview, --no-messages, --no-mmap, --no-multiline, --no-multiline-dotall, --no-one-file-system, --no-pcre2, --no-pcre2-unicode, --no-pre, --no-require-git, --no-search-zip, --no-sort-files, --no-stats, --no-text, --no-trim, --no-unicode, --null, --null-data, --one-file-system, --only-matching, --passthrough, --passthru, --pcre2, --pcre2-unicode, --pcre2-version, --pretty, --quiet, --require-git, --search-zip, --smart-case, --sort-files, --stats, --stop-on-nonmatch, --text, --trace, --trim, --type-list, --unicode, --unrestricted, --version, --vimgrep, --with-filename, --word-regexp, -., -0, -F, -H, -I, -L, -N, -P, -S, -U, -V, -a, -b, -c, -h, -i, -l, -n, -o, -p, -q, -s, -u, -v, -w, -x, -z
+- Allowed valued flags: --after-context, --before-context, --color, --colors, --context, --context-separator, --dfa-size-limit, --encoding, --engine, --field-context-separator, --field-match-separator, --file, --generate, --glob, --glob-not, --hyperlink-format, --iglob, --ignore-file, --max-bytes, --max-columns, --max-count, --max-depth, --max-filesize, --maxdepth, --path-separator, --regex-size-limit, --regexp, --replace, --sort, --sortr, --threads, --type, --type-add, --type-clear, --type-not, -A, -B, -C, -E, -G, -M, -T, -d, -e, -f, -g, -j, -m, -r, -t
+
+**Examples:**
+
+- `rg -n foo src/`
+- `rg -G '*.lock' --max-bytes=1024 foo Cargo.toml`
+- `rg -d 2 -. -0 foo src/`
+- `rg --generate=man`
 
 **Examples:**
 
 - `rg foo ./src`
 - `rg --files ./src`
-
+- `rg token src/lib.rs`
+- `rg -n --no-heading foo ./src`
+- `rg -n TODO src`
+- `rg --ignore-file ./custom.ignore foo ./src`
+- `rg -f ./patterns.txt ./src`
+- `rg --version`
 ### `rgb2ycbcr`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html">https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html</a></p>
 
@@ -13543,6 +13901,11 @@ Aliases: `grealpath`
 - Deletes its file operands within your workspace.
 - Allowed standalone flags: --dir, --force, --help, --interactive, --one-file-system, --preserve-root, --recursive, --verbose, --version, -I, -R, -d, -f, -i, -r, -v
 - Recurses into directory trees with: --recursive, -R, -r
+
+**Examples:**
+
+- `rm --help`
+- `rm --version`
 
 ### `rmdir`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#rmdir-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#rmdir-invocation</a></p>
@@ -13695,14 +14058,16 @@ Aliases: `grmdir`
 ### `rustc`
 <p class="cmd-url"><a href="https://doc.rust-lang.org/rustc/">https://doc.rust-lang.org/rustc/</a></p>
 
-- Allowed standalone flags: --help, --version, -V, -h
+- Creates or updates its file operands within your workspace.
+- Flag handling follows the command's own grammar (see examples).
 
 **Examples:**
 
 - `rustc +nightly --version`
-- `rustc +stable -V`
 - `rustc +1.99.1 --help`
-- `rustc +nightly-2026-01-01 --version`
+- `rustc -o out.bin ./src/main.rs`
+- `rustc --out-dir ./target ./src/lib.rs`
+- `rustc --emit=metadata=foo.rmeta ./src/lib.rs`
 
 ### `rustup`
 <p class="cmd-url"><a href="https://rust-lang.github.io/rustup/">https://rust-lang.github.io/rustup/</a></p>
@@ -14260,6 +14625,25 @@ Aliases: `gseq`
 <p class="cmd-url"><a href="https://github.com/vercel/serve">https://github.com/vercel/serve</a></p>
 
 - Allowed standalone flags: --help, --version, -h, -v
+
+### `set`
+<p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html">https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html</a></p>
+
+
+
+**Examples:**
+
+- `set -euo pipefail`
+- `set -e`
+- `set +e`
+- `set -eu`
+- `set +euo pipefail`
+- `set -E -T`
+- `set -o errexit -o nounset -o pipefail`
+- `set -o err_exit -o no_unset -o pipe_fail`
+- `set -o unset`
+- `set -o errtrace`
+- `set -o functrace`
 
 ### `SetFile`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/SetFile.1.html">https://keith.github.io/xcode-man-pages/SetFile.1.html</a></p>
@@ -16037,7 +16421,6 @@ Aliases: `[`
 - `tilt -l`
 - `tilt template.erb`
 - `tilt views/index.haml`
-- `tilt -`
 - `tilt --type erb template.erb`
 - `tilt -t erb template.erb`
 - `tilt --type=erb template.erb`

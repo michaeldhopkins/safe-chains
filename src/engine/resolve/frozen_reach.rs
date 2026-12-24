@@ -102,7 +102,7 @@ fn removal_keeps(operand: &str, reach: &Reach) -> bool {
         return true;
     }
     let last = operand.trim_end_matches('/').rsplit('/').next().unwrap_or(operand);
-    last.contains(['*', '?', '['])
+    last.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(operand)
 }
 
 /// Where a recursive copy of `source` into `dest` writes what it reaches below `source`:

@@ -130,7 +130,6 @@ impl HookFormat for GeminiHookFormat {
             HookResponse { stdout: String::new(), exit_code: 0 }
         }
     }
-
     /// Gemini's gated policy defers, and it still has a real `deny`. Unreadable hook bytes use it.
     /// Text that is not this envelope stays silent: denying that would block every command if the
     /// envelope changed, and Gemini has no ask to fall back to.
@@ -144,6 +143,14 @@ impl HookFormat for GeminiHookFormat {
             "reason": reason,
         });
         HookResponse { stdout: serde_json::to_string(&body).unwrap_or_default(), exit_code: 0 }
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&Value>) -> String {
+        super::with_cwd_field(
+            json!({"hook_event_name": "BeforeTool", "tool_name": "run_shell_command", "tool_input": {"command": command}}),
+            cwd,
+        )
     }
 }
 

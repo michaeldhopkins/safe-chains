@@ -91,7 +91,7 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
     let Some(script) = crate::cst::parse(command) else {
         return Fix::Nothing(Because::Unparseable);
     };
-    if approved_by_default {
+    if approved_by_default || crate::engine::bridge::selected_level_refuses_what_the_default_allows(command) {
         return Fix::RaiseLevel;
     }
     let stage = first_refused_stage(&script, approved);
@@ -113,7 +113,7 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
     };
     let reason = reason.settled(command, approved);
     match reason {
-        ReachReason::OutsideWorkspace | ReachReason::ForeignTemp => {
+        ReachReason::OutsideWorkspace | ReachReason::UnknownProject | ReachReason::ForeignTemp => {
             let resolved = crate::pathctx::place(&path, None).into_judged();
             let candidates = [folder_of(&resolved), Some(resolved.clone())];
             let grantable: Vec<String> = candidates

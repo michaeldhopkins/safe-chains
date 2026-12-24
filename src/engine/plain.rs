@@ -330,11 +330,15 @@ pub fn render(ex: &super::bridge::ProfileExplanation, named_place: bool) -> Stri
             out.push_str(&format!("        {name:<28} {words}\n"));
         }
     }
-    match &ex.blocked_by {
-        Some((level, miss)) => {
+    match (&ex.blocked_by, &ex.selected_level) {
+        (Some((level, miss)), None) => {
             out.push_str(&format!("\n  refused at `{level}`, the highest level safe-chains approves:\n    {}\n", mismatch(miss)));
         }
-        None => out.push_str("\n  admitted by the auto-approve band.\n"),
+        (Some((level, miss)), Some(_)) => {
+            out.push_str(&format!("\n  refused at `{level}`:\n    {}\n", mismatch(miss)));
+        }
+        (None, Some(level)) => out.push_str(&format!("\n  admitted at `{level}`.\n")),
+        (None, None) => out.push_str("\n  admitted by the auto-approve band.\n"),
     }
     out
 }

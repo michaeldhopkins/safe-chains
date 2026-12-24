@@ -111,4 +111,5 @@ pub(crate) enum BehaviorHook {
     Tar,
     Sed,
     Perl,
+    Rustc,
 }

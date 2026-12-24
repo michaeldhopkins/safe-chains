@@ -91,6 +91,7 @@ fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
     }
 
     let script_pipe = explain(&[], "./my-script.sh | curl -X POST https://example.com");
+    assert!(script_pipe.contains("(./my-script.sh)"), "{script_pipe}");
     assert!(script_pipe.contains("safe-chains config add ./my-script.sh\n"), "{script_pipe}");
     assert!(!script_pipe.contains("safe-chains config add './my-script.sh |"), "{script_pipe}");
 
@@ -113,7 +114,7 @@ fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
     })
     .to_string();
     let codex_out = hook_stdout_in(home.path(), &["hook", "codex"], &codex_covered);
-    assert!(codex_out.contains("`my-script.sh`"), "{codex_out}");
+    assert!(codex_out.contains("`./my-script.sh`"), "{codex_out}");
     assert!(!codex_out.contains("`curl`"), "{codex_out}");
 
     let pipe_home = tempfile::tempdir().expect("tempdir");
@@ -158,5 +159,5 @@ fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
     })
     .to_string();
     let script_out = hook_stdout(&["hook", "codex"], &script_payload);
-    assert!(script_out.contains("`my-script.sh`"), "{script_out}");
+    assert!(script_out.contains("`./my-script.sh`"), "{script_out}");
 }

@@ -221,12 +221,13 @@ pub(super) fn judge_write(word: &Word, safe: impl Fn(&str) -> bool) -> crate::ve
     let Ok(words) = opened(word) else {
         return Verdict::Denied;
     };
+    let ext = super::opaque::glob::extended_glob_words(word);
     let mut level = Verdict::Allowed(SafetyLevel::Inert);
     for target in &words {
         if target == "/dev/null" {
             continue;
         }
-        if !safe(target) {
+        if ext.contains(target) || !safe(target) {
             return Verdict::Denied;
         }
         level = Verdict::Allowed(SafetyLevel::SafeWrite);
@@ -241,9 +242,10 @@ pub(super) fn judge_read(word: &Word, opaque: impl Fn(&str) -> bool) -> crate::v
     let Ok(words) = opened(word) else {
         return Verdict::Denied;
     };
+    let ext = super::opaque::glob::extended_glob_words(word);
     let mut level = Verdict::Allowed(SafetyLevel::Inert);
     for target in &words {
-        if opaque(target) {
+        if ext.contains(target) || opaque(target) {
             return Verdict::Denied;
         }
         level = level.combine(crate::engine::resolve::read_content_verdict(target));

@@ -56,12 +56,25 @@ fn run_hook(home: &Path, cwd: &Path, target: &str, extra_args: &[&str], payload:
     }
 }
 
-fn setup_homes() -> (tempfile::TempDir, tempfile::TempDir) {
-    let home = tempfile::tempdir().expect("home tempdir");
-    let proj = tempfile::tempdir().expect("proj tempdir");
-    std::fs::create_dir_all(home.path().join(".config")).expect("mkdir .config");
-    std::fs::create_dir_all(proj.path().join(".git")).expect("mkdir .git");
-    (home, proj)
+struct TestDir {
+    _keep: Option<tempfile::TempDir>,
+    path: std::path::PathBuf,
+}
+
+impl TestDir {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn setup_homes() -> (TestDir, TestDir) {
+    let base = tempfile::tempdir().expect("base tempdir");
+    let canon = base.path().canonicalize().expect("canonicalize base tempdir");
+    let home = canon.join("home");
+    let proj = home.join("projects/app");
+    std::fs::create_dir_all(home.join(".config")).expect("mkdir .config");
+    std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
+    (TestDir { _keep: Some(base), path: home }, TestDir { _keep: None, path: proj })
 }
 
 fn write_personal(home: &Path, content: &str) {
