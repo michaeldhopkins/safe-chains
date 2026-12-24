@@ -43,6 +43,8 @@ pub(crate) enum Role {
     /// The `-ldflags` of `go`, where `-extld` names the linker to run and `-extldflags` its flags.
     #[serde(rename = "go_ldflags")]
     GoLdflags,
+    #[serde(rename = "uv_config_file")]
+    UvConfigFile,
     /// Any value is refused: the flag runs code and takes nothing that can be judged.
     Refused,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
@@ -65,7 +67,7 @@ impl Role {
             Role::ReadTree => 2,
             Role::Write => 3,
             Role::AppleDevPath => 4,
-            Role::Exec | Role::RemoteShell | Role::GoLdflags => 5,
+            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::UvConfigFile => 5,
             Role::Plugin => 6,
             Role::Refused => 7,
         }
@@ -90,6 +92,7 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
         Role::Plugin => plugin_verdict(path),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
         Role::GoLdflags => go_ldflags_verdict(path),
+        Role::UvConfigFile => crate::envvars::uv_config_file_verdict(path),
         Role::Refused => Verdict::Denied,
     }
 }
@@ -102,11 +105,63 @@ pub(crate) fn plugin_verdict(path: &str) -> Verdict {
 }
 
 pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
-    if value.contains("-extld") || value.contains("__SAFE_CHAINS_") {
-        Verdict::Denied
-    } else {
+    let hidden = value.contains("__SAFE_CHAINS_") || value.contains(['$', '`']);
+    if !hidden && go_flag_list(value).is_some_and(|words| only_inert_linker_words(&words)) {
         Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
+    } else {
+        Verdict::Denied
     }
+}
+
+const fn is_go_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+fn go_flag_list(value: &str) -> Option<Vec<&str>> {
+    let mut rest = value.trim_start_matches(is_go_space);
+    if !rest.is_empty() && !rest.starts_with('-') {
+        return None;
+    }
+    let mut words = Vec::new();
+    while !rest.is_empty() {
+        let (word, tail) = match rest.chars().next() {
+            Some(quote @ ('\'' | '"')) => rest[1..].split_once(quote)?,
+            _ => rest.split_at(rest.find(is_go_space).unwrap_or(rest.len())),
+        };
+        words.push(word);
+        rest = tail.trim_start_matches(is_go_space);
+    }
+    Some(words)
+}
+
+fn only_inert_linker_words(words: &[&str]) -> bool {
+    let mut words = words.iter();
+    while let Some(&word) = words.next() {
+        let inert = match word {
+            "-s" | "-w" => true,
+            "-X" => words.next().is_some_and(|definition| is_string_definition(definition)),
+            _ => false,
+        };
+        if !inert {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_string_definition(word: &str) -> bool {
+    let Some((symbol, _)) = word.split_once('=') else {
+        return false;
+    };
+    let Some((import_path, name)) = symbol.rsplit_once('.') else {
+        return false;
+    };
+    import_path.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && import_path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '~' | '+' | '/'))
+        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 /// How many leading positionals are the pattern rather than a path. A search given no path searches
@@ -139,7 +194,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 10] = [
+    const ALL: [(Role, &str); 11] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -150,6 +205,7 @@ mod tests {
         (Role::GoLdflags, "go_ldflags"),
         (Role::Refused, "refused"),
         (Role::Plugin, "plugin"),
+        (Role::UvConfigFile, "uv_config_file"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -157,6 +213,7 @@ mod tests {
         match index {
             8 => 7,
             9 => 6,
+            10 => 5,
             i => i.min(5),
         }
     }
@@ -166,7 +223,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..10, b in 0usize..10) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..11, b in 0usize..11) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

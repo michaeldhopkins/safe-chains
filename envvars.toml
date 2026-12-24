@@ -2412,6 +2412,6 @@ twin_flag = "uv pip list --project {v}"
 twin_base = "uv pip list"
 because = "selects the project directory whose pyproject.toml, uv.toml and .venv uv uses (the --project twin)"
 [env.UV_CONFIG_FILE]
-shape = "config-file"
+shape = "uv-config-file"
 because = "uv reads its index and build settings from this file"
 measured = false

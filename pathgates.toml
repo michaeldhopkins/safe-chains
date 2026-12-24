@@ -938,7 +938,7 @@ stacks = false
 role = "exec"
 
 [roles."uv"]
-flags = { "--project" = "exec", "--config-file" = "exec" }
+flags = { "--project" = "exec", "--config-file" = "uv_config_file" }
 
 # `-w`/`--write` do NOT take a value — they rewrite every file OPERAND in place. Gating them as
 # path-valued flags looked right on a one-operand probe (`shfmt -w ~/.ssh/config` denied, because

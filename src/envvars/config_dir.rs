@@ -6,6 +6,14 @@ pub(super) fn config_dir_verdict(value: &str) -> Verdict {
     if in_scratch(value) || !in_a_normal_folder(value) { Verdict::Denied } else { Verdict::Allowed(SafetyLevel::Inert) }
 }
 
+pub(crate) fn uv_config_file_verdict(value: &str) -> Verdict {
+    if matches!(value.strip_prefix("./").unwrap_or(value), "uv.toml" | "pyproject.toml") {
+        crate::engine::resolve::execute_file_verdict(value)
+    } else {
+        Verdict::Denied
+    }
+}
+
 pub(super) fn config_file_verdict(value: &str) -> Verdict {
     if in_scratch(value) {
         return Verdict::Denied;

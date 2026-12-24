@@ -34,12 +34,10 @@ standalone = [
     "-a", "-asan", "-cover", "-h", "-linkshared", "-modcacherw",
     "-msan", "-n", "-race", "-trimpath", "-v", "-work", "-x",
 ]
-# `-ldflags` is left out across build/list/run/test/vet: `-ldflags=-extld=...` names an
-# arbitrary external linker binary to execute, matching GOFLAGS in envvars.toml.
 valued = [
     "-asmflags", "-buildmode", "-buildvcs", "-compiler", "-covermode",
     "-coverpkg", "-gccgoflags", "-gcflags", "-installsuffix",
-    "-mod", "-modfile", "-o", "-overlay", "-p",
+    "-ldflags", "-mod", "-modfile", "-o", "-overlay", "-p",
     "-pgo", "-pkgdir", "-tags",
 ]
 
@@ -67,7 +65,7 @@ standalone = [
 valued = [
     "-asmflags", "-buildmode", "-buildvcs", "-compiler", "-covermode",
     "-coverpkg", "-f", "-gccgoflags", "-gcflags", "-installsuffix",
-    "-json", "-mod", "-modfile", "-overlay", "-p",
+    "-json", "-ldflags", "-mod", "-modfile", "-overlay", "-p",
     "-pgo", "-pkgdir", "-reuse", "-tags",
 ]
 
@@ -105,7 +103,7 @@ standalone = [
 valued = [
     "-asmflags", "-buildmode", "-buildvcs", "-compiler", "-covermode",
     "-coverpkg", "-gccgoflags", "-gcflags", "-installsuffix",
-    "-mod", "-modfile", "-overlay", "-p",
+    "-ldflags", "-mod", "-modfile", "-overlay", "-p",
     "-pgo", "-pkgdir", "-tags",
 ]
 
@@ -125,7 +123,7 @@ valued = [
     "-count", "-covermode", "-coverpkg", "-coverprofile",
     "-cpu", "-cpuprofile", "-fuzz", "-fuzzminimizetime", "-fuzztime",
     "-gccgoflags", "-gcflags", "-installsuffix",
-    "-list", "-memprofile", "-memprofilerate",
+    "-ldflags", "-list", "-memprofile", "-memprofilerate",
     "-mod", "-modfile", "-mutexprofile", "-mutexprofilefraction",
     "-o", "-outputdir", "-overlay", "-p", "-parallel",
     "-pgo", "-pkgdir", "-run", "-shuffle", "-skip",
@@ -147,6 +145,6 @@ standalone = [
 valued = [
     "-asmflags", "-buildmode", "-buildvcs", "-c", "-compiler",
     "-covermode", "-coverpkg", "-gccgoflags", "-gcflags",
-    "-installsuffix", "-mod", "-modfile", "-overlay",
+    "-installsuffix", "-ldflags", "-mod", "-modfile", "-overlay",
     "-p", "-pgo", "-pkgdir", "-tags",
 ]

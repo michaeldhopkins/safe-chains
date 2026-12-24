@@ -28,6 +28,7 @@ use crate::verdict::{SafetyLevel, Verdict};
 
 mod apple_dev;
 pub(crate) use apple_dev::apple_dev_path_verdict;
+pub(crate) use config_dir::uv_config_file_verdict;
 mod command_search;
 pub(crate) use command_search::names_command_search;
 mod config_dir;
@@ -80,6 +81,7 @@ pub(crate) enum Shape {
     OptionString,
     ConfigDir,
     ConfigFile,
+    UvConfigFile,
     /// The value names a rustup toolchain, as `cargo +name` does. A path selects a toolchain
     /// directory whose binaries then run, so only the name shape the `+name` selector admits passes.
     ToolchainName,
@@ -162,6 +164,8 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::OptionString => option_string_verdict(value, &rule.allowed, &rule.path_flags, &rule.value_flags, rule.syntax),
         Shape::ConfigDir => worst_element(value, config_dir::config_dir_verdict, !rule.single_value),
         Shape::ConfigFile => worst_element(value, config_dir::config_file_verdict, !rule.single_value),
+        Shape::UvConfigFile if appends => Verdict::Denied,
+        Shape::UvConfigFile => config_dir::uv_config_file_verdict(value),
         Shape::ShellProgram => shell_words::shell_program_verdict(value),
         Shape::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(value),
         Shape::CommandSearch => command_search::command_search_verdict(name, appends, value),

@@ -182,9 +182,6 @@ const CASES: &[&str] = &[
     "uv pip list --project {d}",
     "uv pip list --project={d}",
     "uv --project {d} pip list",
-    "uv pip list --config-file {d}/uv.toml",
-    "uv pip list --config-file={d}/uv.toml",
-    "uv --config-file {d}/uv.toml pip list",
 ];
 
 #[test]
@@ -324,6 +321,7 @@ proptest! {
         sub in prop::sample::select(&["build", "list", "run", "test", "vet"][..]),
         flag in "[a-zA-Z0-9_./=-]{1,12}",
     ) {
+        prop_assume!(flag != "-s" && flag != "-w");
         let target = if sub == "run" { "." } else { "./..." };
         for command in [
             format!("go {sub} -ldflags={flag} {target}"),
@@ -709,7 +707,7 @@ fn uv_environment_and_repeated_directory_options_gate_foreign_code() {
     ] {
         assert!(approved_in_project(command), "{command}");
     }
-    assert!(!approved_in_project("UV_CONFIG_FILE=./uv.toml uv pip list"));
+    assert!(approved_in_project("UV_CONFIG_FILE=./uv.toml uv pip list"));
     for command in [
         "cd sub && uv --directory .. --config-file ../../uv.toml pip list",
         "cd sub && uv --directory .. --project ../.. pip list",
@@ -731,4 +729,98 @@ fn a_gated_flag_followed_by_an_option_like_word_is_never_approved() {
     ] {
         assert!(!approved_in_project(command), "{command}");
     }
+}
+
+#[test]
+fn go_ldflags_passes_only_strip_flags_and_string_definitions() {
+    for command in [
+        "go build -ldflags=-s ./...",
+        "go build -ldflags=-w ./...",
+        "go build -ldflags='-s -w' ./...",
+        "go build -ldflags=\"-s -w\" -o ./bin/app ./cmd/app",
+        "go build -ldflags='-X main.version=1.2' ./...",
+        "go build -ldflags=\"-s -w -X main.version=1.2 -X example.com/a/b.commit=abc123\" ./...",
+        "go build -ldflags=\"-X 'main.built=Mon 2 Jan' -w\" ./...",
+        "go build -ldflags='-X \"main.note=it is\" -s' ./...",
+        "go build -ldflags= ./...",
+        "go test -ldflags='-X main.version=1.2' ./...",
+        "go vet -ldflags=-s ./...",
+        "go list -ldflags=-s ./...",
+        "go run -ldflags='-X main.version=1.2' .",
+    ] {
+        assert!(approved_in_project(command), "{command}");
+    }
+}
+
+#[test]
+fn go_ldflags_asks_about_every_other_word() {
+    for value in [
+        "-extld=cc", "-extld cc", "-extldflags=-static", "-extldflags -static", "-linkmode=external", "-linkmode external", "-r ./lib",
+        "-r=./lib", "-o ./x", "-s -w -extld=cc", "@flags.txt", "-s @flags.txt", "-X @flags.txt", "-X", "-s -X", "-X -extld=cc",
+        "-X main.version", "-X version=1", "-X =1", "-X=main.version=1", "-Xmain.version=1", "-X main.version=1 2", "-X main.msg='a b'",
+        "-X main.msg=\"a -extld=cc\"", "-X 'main.msg=a", "-X \"main.msg=a", "'-s'", "\"-s -w\"", "-s\\ -w", "-s '' -w", "'-s'-extld=cc",
+        "-X 'main.a=1'-extld=cc", "all=-s", "main=-X main.version=1", "-s\u{b}-extld=cc", "-S", "--s",
+    ] {
+        for quoted in [shell_quoted(value)] {
+            for command in [
+                format!("go build -ldflags={quoted} ./..."),
+                format!("go build -ldflags {quoted} ./..."),
+                format!("go build -ldflags=-s -ldflags={quoted} ./..."),
+                format!("go test -ldflags={quoted} ./..."),
+            ] {
+                assert!(!approved_in_project(&command), "{command}");
+            }
+        }
+    }
+    for command in [
+        "go build -ldflags=\"-X main.version=$VERSION\" ./...",
+        "go build -ldflags \"-X main.version=$(git describe)\" ./...",
+        "go build -ldflags=\"-X main.version=`date`\" ./...",
+        "go build -ldflags=\"$LDFLAGS\" ./...",
+        "go build -ldflags $LDFLAGS ./...",
+        "go build -ldflags '-X main.version=$HOME' ./...",
+        "go build --ldflags=-s ./...",
+        "go build -ldflags -extld=cc ./...",
+        "go build -tags -ldflags -ldflags=-extld=cc ./...",
+    ] {
+        assert!(!approved_in_project(command), "{command}");
+    }
+}
+
+fn shell_quoted(value: &str) -> String {
+    format!("'{}'", value.replace('\'', r"'\''"))
+}
+
+#[test]
+fn a_uv_config_file_is_only_the_one_uv_reads_by_itself() {
+    let spellings = |file: &str| {
+        [
+            format!("uv pip list --config-file {file}"),
+            format!("uv pip list --config-file={file}"),
+            format!("uv --config-file {file} pip list"),
+            format!("UV_CONFIG_FILE={file} uv pip list"),
+            format!("env UV_CONFIG_FILE={file} uv pip list"),
+            format!("export UV_CONFIG_FILE={file} && uv pip list"),
+        ]
+    };
+    for file in ["uv.toml", "./uv.toml", "pyproject.toml", "./pyproject.toml"] {
+        for command in spellings(file) {
+            assert!(approved_in_project(&command), "{command}");
+        }
+        for folder in ["/tmp/y", "~"] {
+            for command in spellings(file) {
+                let moved = format!("cd {folder} && {command}");
+                assert!(!approved_in_project(&moved), "{moved}");
+            }
+        }
+    }
+    for file in [
+        "sub/uv.toml", "./sub/uv.toml", "../uv.toml", "./other.toml", "./uv.toml.bak", "./sub/pyproject.toml", "/tmp/y/uv.toml",
+        "~/uv.toml", "~/.config/uv/uv.toml", "\"$F\"", "uv.toml:/tmp/y/uv.toml",
+    ] {
+        for command in spellings(file) {
+            assert!(!approved_in_project(&command), "{command}");
+        }
+    }
+    assert!(!approved_in_project("export UV_CONFIG_FILE+=uv.toml && uv pip list"));
 }

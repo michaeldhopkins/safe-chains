@@ -1,6 +1,6 @@
 [[command]]
 name = "uv"
-description = "Extremely fast Python package manager and resolver written in Rust (by Astral). All exposed subcommands are read-only. uv pip list, uv pip show, uv pip check, and uv pip freeze inspect locally installed packages without modification. uv python list queries locally available Python interpreters. uv tool list shows installed CLI tools. None of these subcommands install packages, make network requests, or execute arbitrary code. --directory (UV_WORKING_DIR, and the older UV_WORKING_DIRECTORY) changes into a directory before the command, so relative paths resolve from there. --project (UV_PROJECT) selects the project whose pyproject.toml and configuration are discovered. --config-file (UV_CONFIG_FILE) names the uv.toml whose indexes and settings apply. These options are global in uv 0.14.0 and are accepted before or after the subcommand. -C sets a config value and is not a directory. Actively developed with very frequent releases."
+description = "Extremely fast Python package manager and resolver written in Rust (by Astral). All exposed subcommands are read-only. uv pip list, uv pip show, uv pip check, and uv pip freeze inspect locally installed packages without modification. uv python list queries locally available Python interpreters. uv tool list shows installed CLI tools. None of these subcommands install packages, make network requests, or execute arbitrary code. --directory (UV_WORKING_DIR, and the older UV_WORKING_DIRECTORY) changes into a directory before the command, so relative paths resolve from there. --project (UV_PROJECT) selects the project whose pyproject.toml and configuration are discovered. --config-file (UV_CONFIG_FILE) names the uv.toml whose indexes and settings apply, and only the project's own uv.toml or pyproject.toml is approved there.These options are global in uv 0.14.0 and are accepted before or after the subcommand. -C sets a config value and is not a directory. Actively developed with very frequent releases."
 url = "https://docs.astral.sh/uv/reference/cli/"
 researched_version = "0.14.0"
 bare_flags = ["--help", "--version", "-V", "-h"]
@@ -16,6 +16,7 @@ examples_safe = [
     "UV_WORKING_DIR=. uv pip list",
     "UV_WORKING_DIRECTORY=. uv pip list",
     "UV_PROJECT=. uv pip list",
+    "UV_CONFIG_FILE=./uv.toml uv pip list",
 ]
 examples_denied = [
     "uv pip list --directory /tmp/y",
@@ -33,7 +34,8 @@ examples_denied = [
     "UV_WORKING_DIRECTORY=/tmp/y uv pip list",
     "UV_PROJECT=/tmp/y uv pip list",
     "UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list",
-    "UV_CONFIG_FILE=./uv.toml uv pip list",
+    "uv pip list --config-file ./other.toml",
+    "UV_CONFIG_FILE=./other.toml uv pip list",
 ]
 
 # uv 0.14.0 global options (docs.astral.sh/uv/reference/cli and the environment page).

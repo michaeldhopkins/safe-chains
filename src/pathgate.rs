@@ -453,10 +453,10 @@ fn gate_at(pos: crate::engine::resolve::locus::WordPosition<'_>, role: Role, pat
 
 pub(crate) mod chdir;
 mod role;
-use role::{judge, judge_at};
 pub(crate) use role::Role;
 #[cfg(test)]
 pub(crate) use role::{go_ldflags_verdict, plugin_verdict};
+use role::{judge, judge_at};
 mod flag_match;
 mod walk;
 #[cfg(test)]

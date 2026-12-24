@@ -106,12 +106,12 @@ fn a_workflow_from_a_temp_folder_asks() {
 #[test]
 fn honest_uses_stay_approved() {
     for line in [
-        "go build ./...", "helm template x ./chart",
-        "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap", "mypy --python-executable .venv/bin/python a.py",
-        "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l", "mypy --python-executable=python3 a.py",
-        "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint", "helmfile -b helm lint",
-        "helmfile -b ./bin/helm lint", "kustomize build --helm-command helm .", "steep check --steep-command steep",
-        "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip", "gotestsum --raw-command ./script.sh",
+        "go build ./...", "helm template x ./chart", "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap",
+        "mypy --python-executable .venv/bin/python a.py", "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l",
+        "mypy --python-executable=python3 a.py", "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint",
+        "helmfile -b helm lint", "helmfile -b ./bin/helm lint", "kustomize build --helm-command helm .",
+        "steep check --steep-command steep", "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip",
+        "gotestsum --raw-command ./script.sh",
     ] {
         assert!(ok(line), "{line}");
     }

@@ -165,7 +165,9 @@ impl HookFormat for GrokHookFormat {
             .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"))
             .map(|dir| {
                 let climbs = std::path::Path::new(&dir).components().any(|part| part == std::path::Component::ParentDir);
-                super::CanonPath::resolve_dir(&dir).filter(|_| !climbs).map_or(dir, |real| real.as_str().to_string())
+                super::CanonPath::resolve_dir(&dir)
+                    .filter(|_| !climbs)
+                    .map_or(dir, |real| real.as_str().to_string())
             });
         Ok(HookInput::new(
             tool_input.command,
