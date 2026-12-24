@@ -2075,6 +2075,7 @@ security verify-cert x	inert
 security x	denied
 sed	inert
 sed '$e'	denied
+sed '/foo/Md' input.txt	safe-read
 sed '/pattern/e'	denied
 sed '/w /d' input.txt	safe-read
 sed '1,5e'	denied
@@ -2129,6 +2130,7 @@ sed -i 's/foo/bar/' file.txt	safe-write
 sed -i s/a/b/ $(echo /etc/sudoers)	denied
 sed -i.bak 's/foo/bar/' file.txt	safe-write
 sed -in 's/foo/bar/' file.txt	safe-write
+sed -n '/foo/Ip' input.txt	safe-read
 sed -n 's/foo/bar/p'	inert
 sed -n 1,10p ./file.txt	safe-read
 sed -ne'w /etc/passwd' input.txt	denied

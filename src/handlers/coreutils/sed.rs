@@ -94,8 +94,12 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
                         consumes_next = t[k + 1..].is_empty();
                         break;
                     }
-                    b'i' => break, // -i[SUFFIX]: the rest of the cluster is the backup suffix
-                    _ => k += 1,   // a bool short flag (or one the flag parser will reject)
+                    b'i' => {
+                        // BSD takes the next word as the suffix, so an empty one is not the script.
+                        consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| w.as_str().is_empty());
+                        break;
+                    }
+                    _ => k += 1, // a bool short flag (or one the flag parser will reject)
                 }
             }
             i += 1 + usize::from(consumes_next);
@@ -115,6 +119,15 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
 // `/regex/` addresses (so a `w`/`r`/`e` inside a regex or replacement is NOT mistaken for a command),
 // and record the file/exec commands. Unknown command letters fail closed.
 fn scan_script(b: &[u8], scan: &mut SedScan) {
+    scan_reading(b, false, scan);
+    if b.contains(&b'[') {
+        scan_reading(b, true, scan);
+    }
+}
+
+// GNU sed ends a regex at the first unescaped delimiter; BSD sed lets a bracket expression hold one.
+// Both readings are scanned, and whatever either would run, write or read counts.
+fn scan_reading(b: &[u8], brackets: bool, scan: &mut SedScan) {
     if b.windows(crate::parse::UNKNOWN_CONTENT.len())
         .any(|w| w == crate::parse::UNKNOWN_CONTENT.as_bytes())
     {
@@ -136,7 +149,7 @@ fn scan_script(b: &[u8], scan: &mut SedScan) {
             }
             continue;
         }
-        i = skip_addresses(b, i);
+        i = skip_addresses(b, i, brackets);
         while i < n && matches!(b[i], b'!' | b' ' | b'\t') {
             i += 1;
         }
@@ -146,7 +159,7 @@ fn scan_script(b: &[u8], scan: &mut SedScan) {
         let cmd = b[i];
         i += 1;
         match cmd {
-            b's' => i = scan_s_command(b, i, scan),
+            b's' => i = scan_s_command(b, i, brackets, scan),
             b'y' => i = skip_two_delims(b, i),
             b'w' | b'W' => {
                 let (f, ni) = read_filename(b, i);
@@ -190,8 +203,8 @@ fn scan_script(b: &[u8], scan: &mut SedScan) {
     }
 }
 
-fn skip_addresses(b: &[u8], mut i: usize) -> usize {
-    i = skip_one_address(b, i);
+fn skip_addresses(b: &[u8], mut i: usize, brackets: bool) -> usize {
+    i = skip_one_address(b, i, brackets);
     while i < b.len() && matches!(b[i], b' ' | b'\t') {
         i += 1;
     }
@@ -200,12 +213,12 @@ fn skip_addresses(b: &[u8], mut i: usize) -> usize {
         while i < b.len() && matches!(b[i], b' ' | b'\t') {
             i += 1;
         }
-        i = skip_one_address(b, i);
+        i = skip_one_address(b, i, brackets);
     }
     i
 }
 
-fn skip_one_address(b: &[u8], mut i: usize) -> usize {
+fn skip_one_address(b: &[u8], mut i: usize, brackets: bool) -> usize {
     let n = b.len();
     if i >= n {
         return i;
@@ -225,39 +238,28 @@ fn skip_one_address(b: &[u8], mut i: usize) -> usize {
             }
             i
         }
-        b'/' => skip_regex(b, i + 1, b'/'),
-        b'\\' if i + 1 < n => skip_regex(b, i + 2, b[i + 1]),
+        b'/' => skip_regex(b, i + 1, b'/', brackets),
+        b'\\' if i + 1 < n => skip_regex(b, i + 2, b[i + 1], brackets),
         _ => i,
     }
 }
 
-fn skip_regex(b: &[u8], mut i: usize, delim: u8) -> usize {
-    let n = b.len();
-    while i < n {
-        if b[i] == b'\\' {
-            i += 2;
-            continue;
-        }
-        if b[i] == delim {
-            i += 1;
-            break;
-        }
-        i += 1;
-    }
-    while i < n && matches!(b[i], b'I' | b'M') {
+fn skip_regex(b: &[u8], i: usize, delim: u8, brackets: bool) -> usize {
+    let mut i = body_end(b, i, delim, brackets);
+    while i < b.len() && matches!(b[i], b'I' | b'M') {
         i += 1;
     }
     i
 }
 
-fn scan_s_command(b: &[u8], i: usize, scan: &mut SedScan) -> usize {
+fn scan_s_command(b: &[u8], i: usize, brackets: bool, scan: &mut SedScan) -> usize {
     let n = b.len();
     if i >= n {
         return i;
     }
     let delim = b[i];
-    let mut j = skip_delim_body(b, i + 1, delim); // past the regex's closing delim
-    j = skip_delim_body(b, j, delim); // past the replacement's closing delim
+    let mut j = body_end(b, i + 1, delim, brackets); // past the regex's closing delim
+    j = body_end(b, j, delim, false); // past the replacement's closing delim
     while j < n {
         match b[j] {
             b'e' => {
@@ -277,19 +279,44 @@ fn scan_s_command(b: &[u8], i: usize, scan: &mut SedScan) -> usize {
     j
 }
 
-fn skip_delim_body(b: &[u8], mut i: usize, delim: u8) -> usize {
+/// Just past the delimiter closing a regex or replacement, or the end of the script. With
+/// `brackets`, a delimiter inside a bracket expression does not close it.
+fn body_end(b: &[u8], mut i: usize, delim: u8, brackets: bool) -> usize {
     let n = b.len();
     while i < n {
-        if b[i] == b'\\' {
-            i += 2;
-            continue;
+        match b[i] {
+            b'\\' => i += 2,
+            c if c == delim => return i + 1,
+            b'[' if brackets => match bracket_close(b, i + 1) {
+                Some(next) => i = next,
+                None => return n,
+            },
+            _ => i += 1,
         }
-        if b[i] == delim {
-            return i + 1;
-        }
+    }
+    n
+}
+
+/// Just past the `]` closing the bracket expression whose `[` precedes `i`. A `]` first (after an
+/// optional `^`) is literal, a backslash is literal, and `[:class:]`, `[.x.]` and `[=x=]` nest.
+fn bracket_close(b: &[u8], mut i: usize) -> Option<usize> {
+    if b.get(i) == Some(&b'^') {
         i += 1;
     }
-    i
+    if b.get(i) == Some(&b']') {
+        i += 1;
+    }
+    while i < b.len() {
+        match (b[i], b.get(i + 1)) {
+            (b']', _) => return Some(i + 1),
+            (b'[', Some(&kind @ (b':' | b'.' | b'='))) => {
+                let close = b.get(i + 2..)?.windows(2).position(|w| w == [kind, b']'])?;
+                i += close + 4;
+            }
+            _ => i += 1,
+        }
+    }
+    None
 }
 
 fn skip_two_delims(b: &[u8], i: usize) -> usize {
@@ -298,8 +325,8 @@ fn skip_two_delims(b: &[u8], i: usize) -> usize {
         return i;
     }
     let delim = b[i];
-    let j = skip_delim_body(b, i + 1, delim);
-    skip_delim_body(b, j, delim)
+    let j = body_end(b, i + 1, delim, false);
+    body_end(b, j, delim, false)
 }
 
 fn read_filename(b: &[u8], mut i: usize) -> (String, usize) {
@@ -368,6 +395,47 @@ mod tests {
         is_safe_command(cmd)
     }
 
+    #[test]
+    fn a_bracket_expression_ends_at_its_own_closing_bracket() {
+        for (rest, end) in [
+            ("a]x", Some(2)),
+            ("]a]x", Some(3)),
+            ("^]a]x", Some(4)),
+            ("^a]x", Some(3)),
+            ("\\]x", Some(2)),
+            ("[a]x", Some(3)),
+            ("[:alpha:]/]x", Some(11)),
+            ("[.].]/]x", Some(7)),
+            ("[=]=]/]x", Some(7)),
+            ("abc[:alpha:]]x", Some(13)),
+            ("", None),
+            ("]", None),
+            ("abc", None),
+            ("a[", None),
+            ("[:", None),
+            ("[:alpha]", None),
+            ("[:alpha:]", None),
+        ] {
+            assert_eq!(super::bracket_close(rest.as_bytes(), 0), end, "[{rest}");
+        }
+        assert_eq!(super::bracket_close(b"x[ab]y", 2), Some(5));
+    }
+
+    #[test]
+    fn a_body_ends_just_past_its_delimiter() {
+        for (script, brackets, end) in [
+            ("a/b", false, 2),
+            ("abc", false, 3),
+            ("\\/a/b", false, 4),
+            ("[/]/x", false, 2),
+            ("[/]/x", true, 4),
+            ("[/", true, 2),
+            ("a\\", false, 2),
+        ] {
+            assert_eq!(super::body_end(script.as_bytes(), 0, b'/', brackets), end, "{script}");
+        }
+    }
+
     safe! {
         sed_substitute: "sed 's/foo/bar/'",
         sed_n_flag: "sed -n 's/foo/bar/p'",
@@ -399,6 +467,9 @@ mod tests {
         sed_w_inside_address_regex_allowed: "sed '/w /d' input.txt",
         sed_r_inside_replacement_allowed: "sed 's/x/r /' input.txt",
         sed_transliterate_allowed: "sed 'y/abcde/wxyzr/' input.txt",
+        // GNU's `I` and `M` after an address regex modify the regex; neither is a command.
+        sed_address_ignore_case_flag_allowed: "sed -n '/foo/Ip' input.txt",
+        sed_address_multiline_flag_allowed: "sed '/foo/Md' input.txt",
         // Every -e form must recognize the SCRIPT (and not scan the input file as one).
         sed_glued_e_allowed: "sed -es/a/b/ input.txt",
         sed_glued_e_quoted_allowed: "sed -e's/a/b/' input.txt",
