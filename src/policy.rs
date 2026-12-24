@@ -435,6 +435,15 @@ mod tests {
     }
 
     #[test]
+    fn a_glued_number_is_stepped_over_and_the_letters_after_it_are_read() {
+        let rules = Box::leak(Box::new(ValueRules { glued_number: vec!["-b".into()], ..ValueRules::default() }));
+        let tolerance = FlagTolerance { values: Some(rules), ..FlagTolerance::strict() };
+        let count = |word: &str| count_positionals(&toks(&["grep", word]), &TEST_POLICY.standalone, &TEST_POLICY.valued, tolerance);
+        assert_eq!(count("-b12n"), Some(0));
+        assert_eq!(count("-b12x"), None);
+    }
+
+    #[test]
     fn bare_denied_when_bare_false() {
         assert!(!check(&toks(&["grep"]), &TEST_POLICY));
     }
