@@ -92,3 +92,66 @@ fn suggest_leaves_an_unparseable_config_byte_identical() {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+const INVENTED: &str = "invented-token-5d1e";
+
+fn printed(out: &std::process::Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+}
+
+fn project(tmp: &std::path::Path) -> std::path::PathBuf {
+    let proj = tmp.join("proj");
+    std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
+    proj
+}
+
+/// The error for a broken file names where and why, and never the text of the line.
+#[test]
+fn suggest_never_prints_the_text_of_a_config_it_cannot_parse() {
+    let cases = [
+        (format!("token {INVENTED}\n"), 1),
+        (format!("# ok\ntoken = {INVENTED}\n"), 2),
+        (format!("a = 1\na = \"{INVENTED}\"\n"), 2),
+        (format!("# one\n\n# three\ntoken = {INVENTED}\n"), 4),
+    ];
+    for (broken, line) in cases {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let proj = project(tmp.path());
+        std::fs::write(proj.join(".safe-chains.toml"), &broken).expect("write");
+
+        let out = suggest_in(&proj);
+
+        let said = printed(&out);
+        assert!(!out.status.success(), "{broken:?}: {said}");
+        assert!(!said.contains(INVENTED), "{broken:?} was quoted: {said}");
+        assert!(said.contains(&format!("isn't valid TOML (line {line}: ")), "{broken:?}: {said}");
+    }
+}
+
+/// A project file that leads out of its folder, or is not a regular file, is not read.
+#[cfg(unix)]
+#[test]
+fn suggest_does_not_read_a_link_out_of_the_folder() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let elsewhere = tmp.path().join("credentials");
+    std::fs::write(&elsewhere, format!("token = \"{INVENTED}\"\n")).expect("write");
+    for target in [elsewhere.clone(), std::path::PathBuf::from("../credentials"), tmp.path().join("missing")] {
+        let case = tempfile::tempdir_in(tmp.path()).expect("tempdir");
+        let proj = case.path().join("proj");
+        std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
+        let link_target = if target.is_relative() { std::path::PathBuf::from("../../credentials") } else { target };
+        std::os::unix::fs::symlink(&link_target, proj.join(".safe-chains.toml")).expect("symlink");
+
+        let out = suggest_in(&proj);
+
+        let said = printed(&out);
+        assert!(!out.status.success(), "{link_target:?}: {said}");
+        assert!(said.contains("so safe-chains will not read it"), "{link_target:?}: {said}");
+        assert!(!said.contains("sha256"), "{link_target:?} was pinned: {said}");
+    }
+
+    let proj = project(tmp.path());
+    std::fs::create_dir(proj.join(".safe-chains.toml")).expect("mkdir");
+    let out = suggest_in(&proj);
+    assert!(printed(&out).contains("so safe-chains will not read it"), "{}", printed(&out));
+}

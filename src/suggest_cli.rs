@@ -117,6 +117,29 @@ fn repo_config_path_from(start: &std::path::Path) -> std::path::PathBuf {
     root.join(REPO_FILENAME)
 }
 
+/// The project file's text, or `None` when what stands at that name is a link out of its folder
+/// or not a regular file: what it leads to is not this project's to show.
+fn read_project_file(target: &std::path::Path) -> Option<String> {
+    if std::fs::symlink_metadata(target).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        return Some(String::new());
+    }
+    let resolved = std::fs::canonicalize(target).ok()?;
+    let folder = std::fs::canonicalize(target.parent()?).ok()?;
+    if resolved.parent() != Some(folder.as_path()) || !resolved.is_file() {
+        return None;
+    }
+    Some(std::fs::read_to_string(resolved).unwrap_or_default())
+}
+
+/// Where and why a file failed to parse. The parser's own display quotes the line, and the line
+/// may hold a secret.
+fn parse_failure(source: &str, error: &toml::de::Error) -> String {
+    let start = error.span().map_or(0, |span| span.start);
+    let line = source.bytes().take(start).filter(|&b| b == b'\n').count() + 1;
+    let reason = error.message().lines().collect::<Vec<_>>().join("; ");
+    format!("line {line}: {}", safe_chains::sanitize_display(&reason))
+}
+
 /// Print the entry a command would need, where it goes, and the pin that activates it. Writes
 /// NOTHING.
 ///
@@ -137,14 +160,7 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     use safe_chains::suggest;
 
     let target = repo_config_path();
-    let existing = std::fs::read_to_string(&target).unwrap_or_default();
-    let merged = suggest::merged_content(&existing, entries);
-    let hash = suggest::config_hash(merged.as_bytes());
     let block = suggest::render_toml(entries);
-
-    let dir = target.parent().unwrap_or_else(|| std::path::Path::new("."));
-    let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    let pin = suggest::pin_block(&canonical.to_string_lossy(), &hash);
 
     // This path comes from the CWD, so a directory name chosen by whoever wrote the project picks
     // the bytes. `--suggest` is exactly what someone runs inside an unfamiliar checkout, and its
@@ -153,6 +169,18 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     // the real one, in our voice. `pin_block` escapes its own TOML; the prose around it did not.
     let shown = safe_chains::sanitize_display(&target.display().to_string());
 
+    let Some(existing) = read_project_file(&target) else {
+        eprintln!(
+            "{shown} is a link out of its folder or is not a regular file, so safe-chains will not \
+             read it. Replace it with a plain file, then re-run. The block to add is:\n\n{block}"
+        );
+        process::exit(1);
+    };
+    let hash = suggest::config_hash(suggest::merged_content(&existing, entries).as_bytes());
+    let dir = target.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let pin = suggest::pin_block(&canonical.to_string_lossy(), &hash);
+
     // Appending to a file that is not valid TOML produces a file that is still not valid TOML —
     // and safe-chains cannot load one, so the block would never take effect. Reporting "Added
     // this to …" and handing over a pin for it sends the reader off to approve something that
@@ -160,8 +188,9 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     if !existing.trim().is_empty()
         && let Err(e) = toml::from_str::<toml::Value>(&existing)
     {
+        let why = parse_failure(&existing, &e);
         eprintln!(
-            "{shown} isn't valid TOML ({e}), so adding to it would leave a file safe-chains can't \
+            "{shown} isn't valid TOML ({why}), so adding to it would leave a file safe-chains can't \
              load. Fix or move that file, then re-run. The block to add is:\n\n{block}"
         );
         process::exit(1);
