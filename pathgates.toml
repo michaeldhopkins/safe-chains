@@ -54,6 +54,8 @@ read = [
   "funzip",
   # visible-encoding filters (`vis`/`unvis` print their file operands transformed)
   "vis", "unvis",
+  # checkers that quote the lines they report on
+  "shellcheck",
 ]
 
 # ── grep-like tools: `CMD [flags] PATTERN [flags] files…` — gate the FILE operands, skipping
