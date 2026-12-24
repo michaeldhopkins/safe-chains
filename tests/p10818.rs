@@ -148,11 +148,7 @@ fn git_fsck_config_and_init_inside_project() {
 
 #[test]
 fn git_init_stays_inside_known_project_root() {
-    let _ctx = pathctx::enter(PathCtx::new(
-        Some("/work/u/proj".to_string()),
-        Root::Known("/work/u/proj".to_string()),
-        None,
-    ));
+    let _ctx = pathctx::enter(PathCtx::new(Some("/work/u/proj".to_string()), Root::Known("/work/u/proj".to_string()), None));
     assert!(is_safe_command("git init"));
     assert!(is_safe_command("git init -b main .scratch/vcs/git-main"));
     assert!(is_safe_command("git -C .scratch/explore/plain init -q"));
