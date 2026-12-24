@@ -251,14 +251,22 @@ fn a_response_file_is_refused_by_every_tool_that_expands_one() {
         }
     }
     assert!(approved.is_empty(), "{approved:#?}");
-    assert!(is_safe_command("ld -install_name @rpath/libfoo.dylib -o out a.o"));
-    assert!(is_safe_command("ld -rpath @loader_path/../lib -o out a.o"));
-    assert!(is_safe_command("ld -rpath @executable_path/../../Frameworks -o out a.o"));
-    assert!(!is_safe_command("ld -rpath @loader_path/../../etc/passwd -o out a.o"));
-    assert!(is_safe_command("ld -rpath @rpath/Frameworks -o out a.o"));
-    assert!(!is_safe_command("ld -rpath @/etc/passwd -o out a.o"));
-    assert!(!is_safe_command("ld -rpath @some/file -o out a.o"));
-    assert!(!is_safe_command("ld -r -o out.o @rpath/../../etc/passwd"));
+}
+
+/// GNU ld and lld expand every argument that starts with `@` before they read their options, the
+/// value of `-rpath` included, so a file in the project can hand them further options there.
+#[test]
+fn a_linker_expands_a_dyld_anchored_word_like_any_response_file() {
+    for linker in ["ld", "lld", "ld.lld", "ld64.lld", "wasm-ld"] {
+        for flag in ["-rpath", "--rpath", "-install_name"] {
+            for word in ["@loader_path/x", "@executable_path/../lib", "@rpath/libfoo.dylib", "@rpath"] {
+                let line = format!("{linker} {flag} {word} -o out a.o");
+                assert!(!is_safe_command(&line), "{line}");
+            }
+        }
+    }
+    assert!(!is_safe_command("ld -r -o out.o @rpath/x"));
+    assert!(is_safe_command("ld -rpath /usr/local/lib -o out a.o"));
 }
 
 proptest! {
@@ -353,7 +361,8 @@ fn git_worktree_add_makes_a_new_folder_inside_the_project() {
 
 #[test]
 fn git_worktree_add_refuses_a_folder_that_holds_files() {
-    let repository = std::env::temp_dir().join(format!("safe-chains-worktree-{}", std::process::id()));
+    let folder = tempfile::tempdir().unwrap();
+    let repository = folder.path();
     let taken = repository.join("taken");
     std::fs::create_dir_all(&taken).unwrap();
     std::fs::write(taken.join("kept.txt"), "kept\n").unwrap();
@@ -361,7 +370,7 @@ fn git_worktree_add_refuses_a_folder_that_holds_files() {
         std::process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"])
             .args(arguments)
-            .current_dir(&repository)
+            .current_dir(repository)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env_remove("GIT_DIR")
@@ -375,7 +384,6 @@ fn git_worktree_add_refuses_a_folder_that_holds_files() {
     assert!(git(&["commit", "-q", "--allow-empty", "-m", "first"]));
     let added = git(&["worktree", "add", "-q", "--detach", "taken"]);
     let kept = std::fs::read_to_string(taken.join("kept.txt")).unwrap();
-    std::fs::remove_dir_all(&repository).unwrap();
     assert!(!added, "git wrote into a folder that held a file");
     assert_eq!(kept, "kept\n");
 }
