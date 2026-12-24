@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::policy::{FlagTolerance, UnknownTolerance};
 use crate::verdict::SafetyLevel;
 
-use super::types::{self, CommandSpec, DispatchKind, OwnedPolicy, SubSpec, TomlCommand, TomlLevel, TomlMatrixAction, TomlSub};
+use super::types::{self, CommandSpec, DispatchKind, OwnedPolicy, SubSpec, TomlCommand, TomlLevel, TomlSub};
 
 /// A command definition is invalid. Returns `Err` from the enclosing function instead of panicking.
 ///
@@ -42,8 +42,9 @@ mod sub;
 #[path = "build_validate.rs"]
 mod validate;
 pub(crate) use archetype_flags::ArchetypeFlags;
-use lower::{lower_behavior, lower_output};
+use lower::{build_matrix, lower_behavior, lower_output};
 use sub::build_subs;
+use validate::read_values_by;
 
 /// `optional_valued` compiles down to membership in BOTH other lists, and that is the whole
 /// mechanism — the walk needs no third state.
@@ -93,42 +94,6 @@ pub(super) fn build_policy(
         passthrough: None,
         toolchain_selector: false,
     }
-}
-
-fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<(), String> {
-    let Some(rules) = rules else { return Ok(()) };
-    for flag in rules.glued.iter().chain(&rules.glued_number) {
-        let short = flag.len() == 2 && flag.starts_with('-');
-        if !short || policy.standalone.contains(flag) || policy.valued.contains(flag) {
-            fail!("'{owner}': `{flag}` in values.glued or values.glued_number must be a short flag declared nowhere else");
-        }
-    }
-    for flag in rules.number.iter().chain(&rules.ends_at_dollar) {
-        if !policy.valued.contains(flag) {
-            fail!("'{owner}': `{flag}` in values.number or values.ends_at_dollar must be in `valued`");
-        }
-    }
-    for flag in rules.glued.iter().chain(&rules.glued_number) {
-        policy.standalone.push(flag.clone());
-        policy.valued.push(flag.clone());
-    }
-    policy.tolerance.values = Some(Box::leak(Box::new(rules)));
-    Ok(())
-}
-
-fn build_matrix(toml: types::TomlMatrix) -> types::MatrixSpec {
-    let actions = toml
-        .actions
-        .into_iter()
-        .map(|(name, action)| {
-            let built = match action {
-                TomlMatrixAction::Policy(policy_key) => types::MatrixAction { policy_key, guard: None, guard_short: None },
-                TomlMatrixAction::Detailed(d) => types::MatrixAction { policy_key: d.policy, guard: d.guard, guard_short: d.guard_short },
-            };
-            (name, built)
-        })
-        .collect();
-    types::MatrixSpec { parents: toml.parents, level: toml.level.into(), actions }
 }
 
 fn build_handler_policy(toml: types::TomlHandlerPolicy) -> OwnedPolicy {

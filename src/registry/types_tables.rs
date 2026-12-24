@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use super::TomlLevel;
-use crate::verdict::Verdict;
+use crate::verdict::{SafetyLevel, Verdict};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::registry) enum ExecutorKind {
@@ -161,6 +161,13 @@ pub struct PassthroughSpec {
     pub policy: super::OwnedPolicy,
     pub require_any: Vec<String>,
     pub level: crate::verdict::SafetyLevel,
+}
+
+#[derive(Debug, Clone)]
+pub(in crate::registry) struct MatrixSpec {
+    pub parents: Vec<String>,
+    pub level: SafetyLevel,
+    pub actions: std::collections::HashMap<String, MatrixAction>,
 }
 
 #[derive(Debug, Clone)]

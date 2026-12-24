@@ -549,13 +549,6 @@ pub(super) enum DispatchKind {
 pub use super::policy::OwnedPolicy;
 
 #[derive(Debug, Clone)]
-pub(super) struct MatrixSpec {
-    pub parents: Vec<String>,
-    pub level: SafetyLevel,
-    pub actions: std::collections::HashMap<String, MatrixAction>,
-}
-
-#[derive(Debug, Clone)]
 pub(super) struct VerbChainSpec {
     pub level: SafetyLevel,
     pub separator: String,

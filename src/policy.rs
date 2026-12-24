@@ -1,5 +1,5 @@
 use crate::parse::{Token, WordSet};
-use crate::value_rules::{ShortValue, ValueRules};
+use crate::value_rules::{ValueRules, short_value_words, value_words};
 
 /// Whether unrecognized flag-shaped tokens are denied or silently accepted
 /// as positional arguments. The default (Strict) makes the allowlist
@@ -263,31 +263,6 @@ pub(crate) fn consumes_next_value(next: Option<&Token>) -> bool {
             !(b.len() > 1 && b[0] == b'-' && !b[1].is_ascii_digit())
         }
     }
-}
-
-/// How many of the following words the valued `flag` takes, or `None` where the line cannot be
-/// read. A `--` there is the value to getopt and the end of the options to every later reader, so
-/// it is read as neither.
-fn value_words(rules: Option<&ValueRules>, flag: &str, next: Option<&Token>) -> Option<usize> {
-    if next.is_some_and(|word| *word == "--") {
-        return None;
-    }
-    match next {
-        Some(word) if consumes_next_value(next) => rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1),
-        _ => Some(0),
-    }
-}
-
-/// [`value_words`] for the valued letter at byte `at` of the joined word `token`.
-fn short_value_words(rules: Option<&ValueRules>, token: &str, at: usize, next: Option<&Token>) -> Option<usize> {
-    let flag = format!("-{}", char::from(token.as_bytes()[at]));
-    let rest = &token[at + 1..];
-    match rules.map(|r| r.short_value) {
-        Some(ShortValue::FirstLetter) if at != 1 => return None,
-        Some(ShortValue::NextWord) if !rest.is_empty() => return rest.bytes().all(|b| b.is_ascii_digit()).then_some(0),
-        _ => {}
-    }
-    if rest.is_empty() { value_words(rules, &flag, next) } else { rules.is_none_or(|r| r.accepts(&flag, rest)).then_some(0) }
 }
 
 pub fn check_flags<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(

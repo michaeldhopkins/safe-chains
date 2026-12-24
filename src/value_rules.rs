@@ -1,5 +1,8 @@
 use serde::Deserialize;
 
+use crate::parse::Token;
+use crate::policy::consumes_next_value;
+
 /// Where a program takes the value of a valued short letter from. `rest_of_word` is getopt.
 /// `next_word` takes the following word and goes on reading letters from the same one, so only
 /// digits may follow the letter. `first_letter` reads one option per word, so the letter counts
@@ -47,6 +50,31 @@ fn is_number(value: &str) -> bool {
 fn ends_only_at_the_end(value: &str) -> bool {
     let unknown = value.contains(crate::cst::eval::TAGGED_PREFIX) || crate::cst::opaque::is_flag_probe(value);
     !unknown && value.find('$').is_none_or(|at| at + 1 == value.len())
+}
+
+/// How many of the following words the valued `flag` takes, or `None` where the line cannot be
+/// read. A `--` there is the value to getopt and the end of the options to every later reader, so
+/// it is read as neither.
+pub(crate) fn value_words(rules: Option<&ValueRules>, flag: &str, next: Option<&Token>) -> Option<usize> {
+    if next.is_some_and(|word| *word == "--") {
+        return None;
+    }
+    match next {
+        Some(word) if consumes_next_value(next) => rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1),
+        _ => Some(0),
+    }
+}
+
+/// [`value_words`] for the valued letter at byte `at` of the joined word `token`.
+pub(crate) fn short_value_words(rules: Option<&ValueRules>, token: &str, at: usize, next: Option<&Token>) -> Option<usize> {
+    let flag = format!("-{}", char::from(token.as_bytes()[at]));
+    let rest = &token[at + 1..];
+    match rules.map(|r| r.short_value) {
+        Some(ShortValue::FirstLetter) if at != 1 => return None,
+        Some(ShortValue::NextWord) if !rest.is_empty() => return rest.bytes().all(|b| b.is_ascii_digit()).then_some(0),
+        _ => {}
+    }
+    if rest.is_empty() { value_words(rules, &flag, next) } else { rules.is_none_or(|r| r.accepts(&flag, rest)).then_some(0) }
 }
 
 #[cfg(test)]

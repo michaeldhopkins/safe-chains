@@ -2,9 +2,24 @@
 //! specs. A child of `build`, whose `fail!` it uses.
 
 use super::super::types::{
-    BehaviorHook, BehaviorSpec, OutputLocus, OutputSpec, PathFlag, PathRole, PositionalRole, ScaleModel, TomlBehavior, TomlOutput,
-    TomlTransfer, TransferSource, TransferSpec,
+    self, BehaviorHook, BehaviorSpec, OutputLocus, OutputSpec, PathFlag, PathRole, PositionalRole, ScaleModel, TomlBehavior,
+    TomlMatrixAction, TomlOutput, TomlTransfer, TransferSource, TransferSpec,
 };
+
+pub(super) fn build_matrix(toml: types::TomlMatrix) -> types::MatrixSpec {
+    let actions = toml
+        .actions
+        .into_iter()
+        .map(|(name, action)| {
+            let built = match action {
+                TomlMatrixAction::Policy(policy_key) => types::MatrixAction { policy_key, guard: None, guard_short: None },
+                TomlMatrixAction::Detailed(d) => types::MatrixAction { policy_key: d.policy, guard: d.guard, guard_short: d.guard_short },
+            };
+            (name, built)
+        })
+        .collect();
+    types::MatrixSpec { parents: toml.parents, level: toml.level.into(), actions }
+}
 
 /// Lower a `[command.behavior]` block into a typed `BehaviorSpec`. Every facet string is
 /// resolved to its enum here (via `FacetTerm::from_term`); an unknown term PANICS naming the

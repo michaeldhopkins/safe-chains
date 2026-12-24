@@ -1,4 +1,25 @@
-use super::super::types::{TomlCommand, TomlMatrixAction};
+use super::super::types::{OwnedPolicy, TomlCommand, TomlMatrixAction};
+
+pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<(), String> {
+    let Some(rules) = rules else { return Ok(()) };
+    for flag in rules.glued.iter().chain(&rules.glued_number) {
+        let short = flag.len() == 2 && flag.starts_with('-');
+        if !short || policy.standalone.contains(flag) || policy.valued.contains(flag) {
+            fail!("'{owner}': `{flag}` in values.glued or values.glued_number must be a short flag declared nowhere else");
+        }
+    }
+    for flag in rules.number.iter().chain(&rules.ends_at_dollar) {
+        if !policy.valued.contains(flag) {
+            fail!("'{owner}': `{flag}` in values.number or values.ends_at_dollar must be in `valued`");
+        }
+    }
+    for flag in rules.glued.iter().chain(&rules.glued_number) {
+        policy.standalone.push(flag.clone());
+        policy.valued.push(flag.clone());
+    }
+    policy.tolerance.values = Some(Box::leak(Box::new(rules)));
+    Ok(())
+}
 
 pub(super) fn assert_flat_or_structured(toml: &TomlCommand) -> Result<(), String> {
     if toml.sub.is_empty() {
