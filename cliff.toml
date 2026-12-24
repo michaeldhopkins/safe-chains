@@ -23,7 +23,13 @@ conventional_commits = true
 filter_unconventional = true
 require_conventional = true
 split_commits = false
-commit_preprocessors = []
+commit_preprocessors = [
+    # Four commits already on main when 0.247.0 was released carry no type. Give the next one a type.
+    { pattern = "^(agy hook: a wrong-typed|A folder's own name is never|A path is judged by one function|shell functions are judged by)", replace = "fix: ${1}" },
+    # Our own item numbers mean nothing to a reader of the notes.
+    { pattern = " \\(P\\d+[^)]*\\)", replace = "" },
+    { pattern = " P\\d{3,}\\b", replace = "" },
+]
 protect_breaking_commits = false
 exclude_paths = ["TODO.md"]
 commit_parsers = [

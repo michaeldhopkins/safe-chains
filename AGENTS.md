@@ -163,6 +163,8 @@ Examples of what should NOT be one commit:
 
 One version bump per release (i.e. per push), not per commit. A "release" is the batch of commits being pushed together; intermediate commits in the stack must not bump `Cargo.toml`.
 
+Every commit title starts with a type (`fix:`, `test:`, `docs:` …): `git cliff` writes the release notes from the titles and refuses one without. Before pushing a release run `git cliff v<last release>..main --tag v<new version> --strip all`, read the notes, and reword what it refuses while it is still unpushed.
+
 The bump level reflects the highest-impact change in the batch:
 - **patch** if every commit in the batch is a bug fix
 - **minor** if any commit adds a new command, flag, or feature

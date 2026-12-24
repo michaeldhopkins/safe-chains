@@ -41,6 +41,19 @@ jobs:
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # A commit the changelog refuses fails here, before half an hour of tests and builds.
+      - uses: taiki-e/install-action@git-cliff
+        if: steps.check.outputs.should_release == 'true'
+
+      - name: Check the release notes
+        if: steps.check.outputs.should_release == 'true'
+        run: |
+          previous=$(gh release view --json tagName --jq .tagName)
+          git cliff "${previous}..HEAD" --tag "v${{ steps.check.outputs.version }}" --strip all > "$RUNNER_TEMP/RELEASE_NOTES.md"
+          test -s "$RUNNER_TEMP/RELEASE_NOTES.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   ci:
     name: CI checks
     needs: check-version
