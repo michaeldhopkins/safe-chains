@@ -22,14 +22,14 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   A MISSED mutant blocks the release until killed by a test or excluded with its reason. Nothing
   runs in CI after the push, and the old post-push workflow (`mutants.yml`) and rotating whole-tree
   `--shard` slices are retired (2026-11-23).
-- **Test-bound, and the profile is the lever.** A mutant's rebuild is 2-5s locally; its test run is
-  the full suite. The integration tests spawn the debug binary a few hundred times, and unoptimized
-  each spawn spent ~0.4s parsing the registry TOML inside the dependencies. `.cargo/mutants.toml`
-  selects the `mutants` profile (Cargo.toml), which optimizes dependencies only: suite 124s to 45s,
-  rebuild cost unchanged. Restricting the test command was not an option: `cli_gate`, `path_policy`
-  and the hook tests drive the real binary (`CARGO_BIN_EXE_safe-chains`), which is built from the
-  mutated tree, so they catch mutants the lib tests do not. If the baseline test step slows down,
-  find the slowest test with `cargo nextest run --cargo-profile mutants --features fuzz-gen`
+- **Test-bound, and the dependencies' opt-level is the lever.** A mutant's rebuild is 2-5s locally;
+  its test run is the full suite. The integration tests start the debug binary thousands of times,
+  and each start parses the registry TOML inside the dependencies, so Cargo.toml's
+  `[profile.dev.package."*"]` optimizes dependencies only, for every test run including this one.
+  Restricting the test command was not an option: `cli_gate`, `path_policy` and the hook tests drive
+  the real binary (`CARGO_BIN_EXE_safe-chains`), which is built from the mutated tree, so they catch
+  mutants the lib tests do not. If the baseline test step slows down, find the slowest test with
+  `cargo nextest run --features fuzz-gen`
   (`substitution_is_never_more_permissive_than_a_path_it_could_produce` in
   `src/substitution_property_tests.rs` classifies each abstraction once per root and suffix across
   threads after a serial pass grew the baseline to 149s).

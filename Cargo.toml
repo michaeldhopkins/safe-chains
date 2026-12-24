@@ -90,12 +90,9 @@ dbg_macro = "deny"
 wildcard_imports = "deny"
 disallowed_methods = "deny"
 
-# For cargo-mutants only (`.cargo/mutants.toml` selects it). Every mutant reruns the whole suite, and
-# the integration tests spawn the debug binary a few hundred times; unoptimized, each spawn spends
-# ~0.4s parsing the registry TOML inside the dependencies. Optimizing the dependencies alone took the
-# suite from 124s to 45s while this crate stays at opt-level 0, so a mutant's rebuild costs no more.
-[profile.mutants]
-inherits = "test"
-
-[profile.mutants.package."*"]
+# Dependencies optimized, this crate not; `test` inherits it, so `cargo test`, `cargo nextest` and
+# cargo-mutants all get it. The integration tests start the debug binary thousands of times, and each
+# start parses the registry TOML inside the dependencies: unoptimized, the suite cost 2.3 times the
+# processor time. This crate stays at opt-level 0, so a rebuild after a source edit costs no more.
+[profile.dev.package."*"]
 opt-level = 3
