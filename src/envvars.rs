@@ -314,6 +314,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_negated_program_is_not_a_program_name() {
+        assert!(program_with_unknown_args_verdict("echo").is_allowed());
+        assert!(!program_with_unknown_args_verdict("! echo").is_allowed());
+    }
+
+    #[test]
+    fn a_project_program_path_need_not_start_with_a_dot() {
+        for path in ["bin/java", "tools/jdk/bin/java", "./bin/java"] {
+            assert!(assignment_verdict("JAVACMD", path).is_allowed(), "{path}");
+        }
+        for foreign in ["/tmp/java", "~/java", "../java"] {
+            assert!(!assignment_verdict("JAVACMD", foreign).is_allowed(), "{foreign}");
+        }
+    }
+
+    #[test]
+    fn a_single_program_path_is_not_split_at_a_colon() {
+        assert!(assignment_verdict("JAVACMD", "./vendor:/bin/java").is_allowed());
+    }
+
     /// The shared list rule: split only when asked, and never split a URL.
     #[test]
     fn worst_path_element_splits_only_a_list_and_never_a_url() {

@@ -285,6 +285,67 @@ mod tests {
             .then_some((1, Verdict::Allowed(SafetyLevel::Inert)))
     }
 
+    fn standard(value: &str, path_flags: &[PathFlagEntry]) -> Verdict {
+        option_string_verdict(value, &["-O".into()], path_flags, &[], OptionSyntax::Standard)
+    }
+
+    fn ruby(value: &str) -> Verdict {
+        option_string_verdict(value, &["-E*".into()], &[], &[], OptionSyntax::Ruby)
+    }
+
+    #[test]
+    fn the_separating_control_characters_are_the_only_ones_accepted() {
+        for separator in ['\t', '\n', '\r', '\x1f'] {
+            assert!(standard(&format!("-O{separator}-O"), &[]).is_allowed(), "{separator:?}");
+        }
+        assert_eq!(standard("-O\x01-O", &[]), Verdict::Denied);
+    }
+
+    #[test]
+    fn a_path_flag_needs_a_path_that_is_not_a_response_file() {
+        let flags = [PathFlagEntry { flag: "--dir".into(), role: PathRole::Exec, sep: Sep::Equals }];
+        assert!(standard("--dir=./lib", &flags).is_allowed());
+        for value in ["--dir=", "--dir=./a@b", "--dir=@flags"] {
+            assert_eq!(standard(value, &flags), Verdict::Denied, "{value}");
+        }
+    }
+
+    #[test]
+    fn a_value_joined_to_its_path_flag_must_not_be_empty() {
+        let flags = [PathFlagEntry { flag: "--dir".into(), role: PathRole::Exec, sep: Sep::Equals }];
+        let joined = |value| option_string_verdict(value, &["--dir".into()], &flags, &["--dir".into()], OptionSyntax::Standard);
+        assert!(joined("--dir =./lib").is_allowed());
+        assert_eq!(joined("--dir ="), Verdict::Denied);
+    }
+
+    #[test]
+    fn the_word_after_a_path_flag_and_its_value_is_still_judged() {
+        let flags = [PathFlagEntry { flag: "-cp".into(), role: PathRole::Read, sep: Sep::Space }];
+        assert!(standard("-O -O -O -cp ./lib -O", &flags).is_allowed());
+        assert_eq!(standard("-O -O -O -cp ./lib --unlisted", &flags), Verdict::Denied);
+    }
+
+    #[test]
+    fn a_lone_dash_is_not_a_ruby_switch() {
+        assert!(ruby("-w").is_allowed());
+        assert_eq!(ruby("-"), Verdict::Denied);
+    }
+
+    #[test]
+    fn the_word_after_ruby_e_and_its_encoding_is_still_judged() {
+        let read = |value| option_string_verdict(value, &["--debug".into()], &[], &[], OptionSyntax::Ruby);
+        assert!(read("--debug --debug --debug -E utf-8 --debug").is_allowed());
+        assert_eq!(read("--debug --debug --debug -E utf-8 --unlisted"), Verdict::Denied);
+    }
+
+    #[test]
+    fn the_word_after_ruby_e_must_be_an_encoding_name() {
+        assert!(ruby("-E utf-8").is_allowed());
+        for value in ["-E /tmp/evil", "-E ./evil.rb", "-E a@b", "-E -r"] {
+            assert_eq!(ruby(value), Verdict::Denied, "{value}");
+        }
+    }
+
     proptest! {
         #[test]
         fn every_accepted_option_string_approves_each_parsed_option(

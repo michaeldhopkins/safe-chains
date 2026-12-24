@@ -204,6 +204,46 @@ mod tests {
         words.iter().map(|word| Token::from_raw(word.clone())).collect()
     }
 
+    #[test]
+    fn clauses_that_disagree_about_a_flag_keep_the_stricter_role_in_either_order() {
+        let clause = |role| super::WhenClause {
+            flag: vec!["-w".to_string()],
+            value: Vec::new(),
+            positional: None,
+            flags: HashMap::from([("-f".to_string(), role)]),
+        };
+        for order in [[Role::Read, Role::Write], [Role::Write, Role::Read]] {
+            let mut spec = RoleSpec::simple(Role::Read, Shape::Plain);
+            spec.when = order.map(clause).to_vec();
+            let (_, flags) = super::resolve_when_roles(&spec, &toks(&["tool".to_string(), "-w".to_string()]));
+            assert_eq!(flags.and_then(|flags| flags.get("-f").copied()), Some(Role::Write), "{order:?}");
+        }
+    }
+
+    #[test]
+    fn an_address_after_the_end_of_options_is_judged_at_its_own_position() {
+        let spec = RoleSpec::simple(Role::Write, Shape::Plain);
+        for words in [["curl", "--", "gopher2://host/x"].as_slice(), &["curl", "-o", "--", "gopher2://host/x"]] {
+            let words: Vec<String> = words.iter().map(ToString::to_string).collect();
+            assert!(walk_for(&spec, &toks(&words), &|_| false), "{words:?}");
+        }
+    }
+
+    #[test]
+    fn a_destination_whose_folder_links_are_kept_is_judged_through_them() {
+        let dir = tempfile::tempdir().expect("scratch project");
+        let root = dir.path().canonicalize().expect("canonical").to_str().expect("utf-8").to_string();
+        for folder in ["src", "d"] {
+            std::fs::create_dir(format!("{root}/{folder}")).expect("folder");
+        }
+        std::os::unix::fs::symlink("/etc", format!("{root}/d/el")).expect("link in the destination");
+        let _context = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
+        let spec = RoleSpec::simple(Role::ReadTree, Shape::Remote);
+        let copy = |flags: &str| toks(&["rsync", flags, "src/", "d/"].map(String::from));
+        assert!(walk_for(&spec, &copy("-aK"), &|_| false));
+        assert!(!walk_for(&spec, &copy("-a"), &|_| false));
+    }
+
     proptest! {
         #[test]
         fn an_operand_is_judged_wherever_it_sits_among_unmapped_words(

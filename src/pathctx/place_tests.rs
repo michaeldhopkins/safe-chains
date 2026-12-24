@@ -427,3 +427,15 @@ proptest::proptest! {
         proptest::prop_assert_eq!(check_root(&plain_grant, &plain_climbed), (false, false));
     }
 }
+
+#[test]
+fn a_file_url_is_placed_by_whichever_of_its_two_readings_reaches_further() {
+    assert_eq!(place("file:/etc/passwd", None).judged(), "/etc/passwd");
+    assert_eq!(place("file:./notes.txt", None).judged(), "./notes.txt");
+    // Not under a temp folder: there the literal reading ranks no higher than the project's. Nothing
+    // needs to exist on disk for a path to be placed.
+    let base = "/srv/sc-place-nowhere";
+    let _ctx = inside(base);
+    let climbing = place(&format!("file://../..{base}/proj/src/a.rs"), None);
+    assert_ne!(climbing.judged(), "src/a.rs", "the literal reading leaves the project");
+}

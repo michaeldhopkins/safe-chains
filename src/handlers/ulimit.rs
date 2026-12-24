@@ -28,9 +28,6 @@ fn read_or_bound(words: &[&str]) -> bool {
 
 fn step(words: &[&str], i: usize) -> Option<(usize, bool, bool)> {
     let word = words[i];
-    if word == "--" || word.starts_with('+') || word.starts_with("--") {
-        return None;
-    }
     let body = word.strip_prefix('-')?;
     if body.is_empty() || !body.bytes().all(|b| b.is_ascii_alphabetic()) {
         return None;
@@ -52,18 +49,10 @@ fn step(words: &[&str], i: usize) -> Option<(usize, bool, bool)> {
         count += 1;
         only = byte;
     }
-    if display && count > 0 {
-        return None;
-    }
-    let next = words.get(i + 1).copied().filter(is_limit_word);
-    if display && next.is_some() {
-        return None;
-    }
-    if count > 1 && next.is_some() {
-        return None;
-    }
+    // Only one resource letter takes the next word. A limit word left unconsumed (after -a, a bare
+    // -H or several letters) is refused as the next word, which does not start with `-`.
     if count == 1
-        && let Some(value) = next
+        && let Some(value) = words.get(i + 1).copied().filter(is_limit_word)
     {
         return set_is_bound(only, value).then_some((i + 2, display, true));
     }
@@ -129,6 +118,20 @@ mod tests {
         ] {
             assert!(!crate::is_safe_command(denied), "{denied}");
         }
+    }
+
+    #[test]
+    fn a_dash_alone_and_a_word_after_the_last_setting_are_refused() {
+        assert!(crate::is_safe_command("ulimit -S -S -S -n 5"));
+        for denied in ["ulimit -", "ulimit -S -S -S -n 5 extra", "ulimit -a 100", "ulimit -fn 100", "ulimit -an"] {
+            assert!(!crate::is_safe_command(denied), "{denied}");
+        }
+    }
+
+    #[test]
+    fn a_signed_number_is_not_a_bound() {
+        assert!(super::set_is_bound(b'n', "5"));
+        assert!(!super::set_is_bound(b'n', "+5"));
     }
 
     proptest! {
