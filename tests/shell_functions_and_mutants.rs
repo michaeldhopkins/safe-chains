@@ -8,7 +8,8 @@ use safe_chains::cst::explain_with_coverage;
 use safe_chains::{command_verdict, command_verdict_in, pathctx::PathCtx, verdict::SafetyLevel, verdict::Verdict};
 
 fn workspace() -> PathCtx {
-    PathCtx { cwd: Some("/nonexistent/sc-test-work".into()), root: Some("/nonexistent/sc-test-work".into()), ..Default::default() }
+    let work = "/nonexistent/sc-test-work";
+    PathCtx::new(Some(work.into()), safe_chains::pathctx::Root::Known(work.into()), None)
 }
 
 fn allowed(cmd: &str) -> bool {
@@ -20,6 +21,7 @@ fn bin_with_home(home: &std::path::Path, cmd: &str) -> bool {
         .env("HOME", home)
         .env_remove("SAFE_CHAINS_NO_LOCAL")
         .env("CLAUDE_PROJECT_DIR", "/nonexistent/sc-test-work")
+        .args(["--root", env!("CARGO_MANIFEST_DIR")])
         .arg(cmd)
         .output()
         .expect("run safe-chains binary")

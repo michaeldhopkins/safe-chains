@@ -581,7 +581,9 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
             }
         }
         for root in &kept {
-            for cwd in [Some(root.as_str()), None] {
+            // Grok names its working directory in every envelope, and one without it is refused.
+            let unnamed = (!harness.starts_with("grok")).then_some(None);
+            for cwd in [Some(Some(root.as_str())), unnamed].into_iter().flatten() {
                 for command in ["touch x", "bash x.sh", "cargo build"] {
                     let out = run_root_harness(harness, &home, &home, root, cwd, command, false);
                     if !is_granted(&out) {

@@ -41,7 +41,9 @@ fn review_p9744_node_check_does_not_read_a_secret() {
     let dir = tempfile::tempdir().expect("tempdir");
     let at = dir.path().canonicalize().expect("canonical");
     std::fs::write(at.join("app.js"), "let x = 1;\n").expect("write");
-    let _cwd = crate::pathctx::enter_cwd(Some(at.to_string_lossy().into_owned()));
+    let there = at.to_string_lossy().into_owned();
+    let root = crate::pathctx::Root::Known(there.clone());
+    let _project = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(there), root, None));
     for cmd in ["node --check app.js", "node -c app.js"] {
         assert!(check(cmd), "expected allowed: {cmd}");
     }

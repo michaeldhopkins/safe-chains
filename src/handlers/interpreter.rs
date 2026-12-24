@@ -529,11 +529,8 @@ mod tests {
     /// placement uses (`/var`, not `/private/var`).
     fn enter_project(dir: &std::path::Path) -> (String, crate::pathctx::Guard) {
         let spelled = crate::pathctx::system_spelling(dir.canonicalize().expect("canonical").to_string_lossy().into_owned());
-        let guard = crate::pathctx::enter(crate::pathctx::PathCtx {
-            cwd: Some(spelled.clone()),
-            root: Some(spelled.clone()),
-            ..Default::default()
-        });
+        let root = crate::pathctx::Root::Known(spelled.clone());
+        let guard = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(spelled.clone()), root, None));
         (spelled, guard)
     }
 

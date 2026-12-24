@@ -106,7 +106,7 @@ fn a_workflow_from_a_temp_folder_asks() {
 #[test]
 fn honest_uses_stay_approved() {
     for line in [
-        "go build ./...", "go build -ldflags='-X main.version=1.2' ./...", "go test -ldflags=-s ./...", "helm template x ./chart",
+        "go build ./...", "helm template x ./chart",
         "svn diff", "diff3 a b c", "sdiff a b", "tcpdump -r a.pcap", "tshark -r a.pcap", "mypy --python-executable .venv/bin/python a.py",
         "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l", "mypy --python-executable=python3 a.py",
         "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint", "helmfile -b helm lint",

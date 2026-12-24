@@ -16,7 +16,6 @@ examples_safe = [
     "UV_WORKING_DIR=. uv pip list",
     "UV_WORKING_DIRECTORY=. uv pip list",
     "UV_PROJECT=. uv pip list",
-    "UV_CONFIG_FILE=./uv.toml uv pip list",
 ]
 examples_denied = [
     "uv pip list --directory /tmp/y",
@@ -34,6 +33,7 @@ examples_denied = [
     "UV_WORKING_DIRECTORY=/tmp/y uv pip list",
     "UV_PROJECT=/tmp/y uv pip list",
     "UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list",
+    "UV_CONFIG_FILE=./uv.toml uv pip list",
 ]
 
 # uv 0.14.0 global options (docs.astral.sh/uv/reference/cli and the environment page).

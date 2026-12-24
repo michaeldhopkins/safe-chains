@@ -517,7 +517,6 @@ Aliases: `pip3`
 - `UV_WORKING_DIR=. uv pip list`
 - `UV_WORKING_DIRECTORY=. uv pip list`
 - `UV_PROJECT=. uv pip list`
-- `UV_CONFIG_FILE=./uv.toml uv pip list`
 
 ### `vulture`
 <p class="cmd-url"><a href="https://github.com/jendrikseipp/vulture">https://github.com/jendrikseipp/vulture</a></p>

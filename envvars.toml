@@ -2234,26 +2234,6 @@ shape = "opaque"
 because = "first descriptor number heavy-slot.sh opens slot files on"
 
 # ── Programs and code other tools run ────────────────────────────────────────
-[env.SUDO_ASKPASS]
-shape = "command"
-because = "sudo -A runs this program to read the password"
-measured = false
-[env.SUDO_EDITOR]
-shape = "command"
-because = "sudoedit runs this as the editor"
-measured = false
-[env.SYSTEMD_EDITOR]
-shape = "command"
-because = "systemctl edit runs this as the editor"
-measured = false
-[env.SYSTEMD_PAGER]
-shape = "command"
-because = "systemd tools pipe their output through this"
-measured = false
-[env.KUBE_EDITOR]
-shape = "command"
-because = "kubectl edit runs this as the editor"
-measured = false
 [env.GH_EDITOR]
 shape = "command"
 because = "gh runs this to write text, ahead of EDITOR"
@@ -2262,17 +2242,9 @@ measured = false
 shape = "command"
 because = "gh runs this to open a page, ahead of BROWSER"
 measured = false
-[env.HGEDITOR]
-shape = "command"
-because = "hg runs this as the editor"
-measured = false
 [env.HGMERGE]
 shape = "command"
 because = "hg runs this to merge a conflicted file"
-measured = false
-[env.SVN_EDITOR]
-shape = "command"
-because = "svn runs this as the editor"
 measured = false
 [env.MYSQL_PAGER]
 shape = "command"
@@ -2285,10 +2257,6 @@ measured = false
 [env.RI_PAGER]
 shape = "command"
 because = "ri pipes its output through this"
-measured = false
-[env.SWIFT_EXEC]
-shape = "command"
-because = "swift build runs this as the Swift compiler"
 measured = false
 [env.MAKE]
 shape = "command"
@@ -2349,10 +2317,6 @@ measured = false
 [env.COMPOSER_HOME]
 shape = "config-dir"
 because = "composer loads global plugins, PHP that runs, from here"
-measured = false
-[env.UV_CONFIG_FILE]
-shape = "config-file"
-because = "uv reads its index and build settings from this file"
 measured = false
 [env.UV_PYTHON]
 shape = "exec-path"
@@ -2448,8 +2412,6 @@ twin_flag = "uv pip list --project {v}"
 twin_base = "uv pip list"
 because = "selects the project directory whose pyproject.toml, uv.toml and .venv uv uses (the --project twin)"
 [env.UV_CONFIG_FILE]
-shape = "exec-path"
-single_value = true
-twin_flag = "uv pip list --config-file {v}"
-twin_base = "uv pip list"
-because = "points uv at a uv.toml configuration file whose indexes and settings apply (the --config-file twin)"
+shape = "config-file"
+because = "uv reads its index and build settings from this file"
+measured = false

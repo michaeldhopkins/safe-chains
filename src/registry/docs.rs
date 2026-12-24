@@ -338,6 +338,28 @@ impl SubSpec {
     }
 }
 
+impl crate::policy::FlagTolerance {
+    pub(crate) fn doc_lines(self) -> Vec<String> {
+        let mut lines = Vec::new();
+        if self.unknown != crate::policy::UnknownTolerance::Strict {
+            lines.push("- Hyphen-prefixed positional arguments accepted".to_string());
+        }
+        if self.numeric_dash {
+            lines.push("- Numeric shorthand accepted (e.g. -20 for -n 20)".to_string());
+        }
+        if self.single_dash_words {
+            lines.push("- Single-dash words accepted as one option".to_string());
+        }
+        if self.reads_commands.plus {
+            lines.push("- Plus-prefixed line numbers accepted".to_string());
+        }
+        if self.reads_commands.stdin {
+            lines.push("- Runs with a terminal for standard input".to_string());
+        }
+        lines
+    }
+}
+
 /// One-line doc for an executor node: what it runs and that the executor is locus-gated.
 fn describe_executor(_policy: &OwnedPolicy, kind: ExecutorKind) -> String {
     match kind {
@@ -399,6 +421,7 @@ mod tests {
             executor_redirect_flag: None,
             passes_argv: false,
             write_flags: Vec::new(),
+            doc_also_allowed: Vec::new(),
         };
         describe_fallback(&spec, false)
     }
@@ -447,6 +470,7 @@ mod tests {
                 numeric_dash,
                 single_dash_words,
                 reads_commands: CommandSources { plus, stdin },
+                values: None,
             };
             let strict = FlagTolerance::strict();
             let short = FlagTolerance { unknown: UnknownTolerance::Short, ..strict };

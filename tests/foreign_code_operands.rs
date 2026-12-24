@@ -705,10 +705,11 @@ fn uv_environment_and_repeated_directory_options_gate_foreign_code() {
     }
     for command in [
         "UV_WORKING_DIR=. uv pip list", "UV_WORKING_DIRECTORY=. uv pip list", "UV_PROJECT=. uv pip list",
-        "UV_CONFIG_FILE=./uv.toml uv pip list", "uv --directory . --version", "cd sub && uv --directory .. pip list",
+        "uv pip list --config-file ./uv.toml", "uv --directory . --version", "cd sub && uv --directory .. pip list",
     ] {
         assert!(approved_in_project(command), "{command}");
     }
+    assert!(!approved_in_project("UV_CONFIG_FILE=./uv.toml uv pip list"));
     for command in [
         "cd sub && uv --directory .. --config-file ../../uv.toml pip list",
         "cd sub && uv --directory .. --project ../.. pip list",

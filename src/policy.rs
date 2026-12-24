@@ -70,26 +70,6 @@ impl FlagTolerance {
             values: None,
         }
     }
-
-    pub(crate) fn doc_lines(self) -> Vec<String> {
-        let mut lines = Vec::new();
-        if self.unknown != UnknownTolerance::Strict {
-            lines.push("- Hyphen-prefixed positional arguments accepted".to_string());
-        }
-        if self.numeric_dash {
-            lines.push("- Numeric shorthand accepted (e.g. -20 for -n 20)".to_string());
-        }
-        if self.single_dash_words {
-            lines.push("- Single-dash words accepted as one option".to_string());
-        }
-        if self.reads_commands.plus {
-            lines.push("- Plus-prefixed line numbers accepted".to_string());
-        }
-        if self.reads_commands.stdin {
-            lines.push("- Runs with a terminal for standard input".to_string());
-        }
-        lines
-    }
 }
 
 /// Predicate over the first positional token of a fallback grammar.

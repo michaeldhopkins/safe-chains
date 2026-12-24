@@ -8,7 +8,7 @@ fn allowed(cmd: &str) -> bool {
 }
 
 fn call_allowed(body: &str, call: &str) -> bool {
-    let _g = enter(PathCtx { cwd: Some(ROOT.into()), root: Some(ROOT.into()), session_id: None });
+    let _g = enter(PathCtx::new(Some(ROOT.into()), crate::pathctx::Root::Known(ROOT.into()), None));
     super::forget_numeric_names();
     let body_script = crate::cst::parse::parse(body).expect("body parses");
     let _def = crate::cst::functions::define_function("fn_arith_probe".into(), body_script);

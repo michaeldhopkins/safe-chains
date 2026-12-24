@@ -16795,7 +16795,6 @@ Aliases: `gusers`
 - `UV_WORKING_DIR=. uv pip list`
 - `UV_WORKING_DIRECTORY=. uv pip list`
 - `UV_PROJECT=. uv pip list`
-- `UV_CONFIG_FILE=./uv.toml uv pip list`
 
 ### `vacuumdb`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-vacuumdb.html">https://www.postgresql.org/docs/current/app-vacuumdb.html</a></p>

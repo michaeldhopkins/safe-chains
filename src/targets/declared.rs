@@ -851,8 +851,9 @@ mod tests {
                     None,
                 );
                 let ctx = hook_dirs(agy, &input, None).path_ctx(None);
-                assert_eq!(ctx.cwd.as_deref(), Some(UNKNOWN_WORKDIR), "climbed root {bad_root} opened {cwd}");
-                assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "climbed root {bad_root}");
+                let (opened, root) = ctx.test_dirs();
+                assert_eq!(opened, Some(UNKNOWN_WORKDIR), "climbed root {bad_root} opened {cwd}");
+                assert_eq!(root, Some(UNKNOWN_WORKDIR), "climbed root {bad_root}");
             }
             for older in [None, Some(home.as_str()), Some("/"), Some(cwd)] {
                 let input = HookInput::new(
@@ -862,8 +863,9 @@ mod tests {
                     None,
                 );
                 let ctx = hook_dirs(agy, &input, None).path_ctx(None);
-                assert_eq!(ctx.cwd.as_deref(), Some(cwd), "older root {older:?} closed {cwd}");
-                assert_eq!(ctx.root.as_deref(), Some(UNKNOWN_WORKDIR), "older root {older:?}");
+                let (opened, root) = ctx.test_dirs();
+                assert_eq!(opened, Some(cwd), "older root {older:?} closed {cwd}");
+                assert_eq!(root, Some(UNKNOWN_WORKDIR), "older root {older:?}");
             }
         }
     }

@@ -61,7 +61,7 @@ impl PathCtx {
     #[must_use]
     pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
         let root_str = match root {
-            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && r != UNRESOLVED_CWD => r,
+            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => r,
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
         Self { cwd, root: Some(root_str), session_id }

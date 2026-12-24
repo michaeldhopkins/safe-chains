@@ -39,7 +39,7 @@ fn a_value_that_is_run_or_expanded_asks_whatever_it_is() {
 
 const PROGRAMS: &[&str] = &[
     "SUDO_ASKPASS", "SUDO_EDITOR", "SYSTEMD_EDITOR", "SYSTEMD_PAGER", "KUBE_EDITOR", "GH_EDITOR", "GH_BROWSER", "HGEDITOR", "HGMERGE",
-    "SVN_EDITOR", "MYSQL_PAGER", "DIFFPROG", "RI_PAGER", "SWIFT_EXEC", "MAKE", "M4", "AUTOM4TE",
+    "SVN_EDITOR", "MYSQL_PAGER", "DIFFPROG", "RI_PAGER", "MAKE", "M4", "AUTOM4TE",
 ];
 
 #[test]
@@ -52,6 +52,14 @@ fn a_program_value_is_judged_as_the_program() {
             assert!(ok(&line), "{line}");
         }
     }
+}
+
+#[test]
+fn a_swift_compiler_value_is_only_the_swift_compiler() {
+    for line in routes("SWIFT_EXEC", "cat") {
+        assert!(!ok(&line), "{line}");
+    }
+    assert!(ok("SWIFT_EXEC=swiftc ls"));
 }
 
 const LOADED: &[&str] = &[

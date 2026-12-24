@@ -1,4 +1,4 @@
-UV_CONFIG_FILE=./uv.toml uv pip list	safe-write
+UV_CONFIG_FILE=./uv.toml uv pip list	denied
 UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list	denied
 UV_PROJECT=. uv pip list	safe-write
 UV_PROJECT=/tmp/y uv pip list	denied

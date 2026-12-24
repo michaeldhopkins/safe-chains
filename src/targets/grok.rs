@@ -163,7 +163,10 @@ impl HookFormat for GrokHookFormat {
             .workspace_root
             .or_else(|| super::env_root("GROK_WORKSPACE_ROOT"))
             .or_else(|| super::env_root("CLAUDE_PROJECT_DIR"))
-            .map(|dir| super::CanonPath::resolve_dir(&dir).map_or(dir, |real| real.as_str().to_string()));
+            .map(|dir| {
+                let climbs = std::path::Path::new(&dir).components().any(|part| part == std::path::Component::ParentDir);
+                super::CanonPath::resolve_dir(&dir).filter(|_| !climbs).map_or(dir, |real| real.as_str().to_string())
+            });
         Ok(HookInput::new(
             tool_input.command,
             HookEnvelopeDirs { cwd, cwd_declared, root },

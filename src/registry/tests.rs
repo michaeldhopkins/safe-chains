@@ -3870,7 +3870,8 @@ fn toml_examples_match_dispatch() {
         for ex in &spec.examples_safe {
             // Only a safe example gets the folder: a glob example would match its file there.
             let accepted = crate::is_safe_command(ex) || {
-                let _cwd = crate::pathctx::enter_cwd(Some(there.clone()));
+                let root = crate::pathctx::Root::Known(there.clone());
+                let _project = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(there.clone()), root, None));
                 crate::is_safe_command(ex)
             };
             if !accepted {
