@@ -154,6 +154,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     match rule.shape {
+        Shape::Command if rule.usual.iter().any(|name| name == value) => Verdict::Allowed(SafetyLevel::Inert),
         Shape::Command => program_with_unknown_args_verdict(value),
         Shape::CommandLine => crate::command_verdict(value),
         Shape::ExecPath => exec_path_verdict(value, !rule.single_value),
@@ -2015,6 +2016,7 @@ mod integration_tests {
     #[test]
     fn option_string_fields_appear_only_on_option_string_entries() {
         for rule in super::TABLE.exact.values().chain(super::TABLE.globs.iter().map(|(_, _, r)| r)) {
+            assert!(rule.usual.is_empty() || rule.shape == super::Shape::Command, "`usual` is set on a non-command entry");
             if rule.shape == super::Shape::OptionString {
                 assert!(
                     !rule.allowed.is_empty(),

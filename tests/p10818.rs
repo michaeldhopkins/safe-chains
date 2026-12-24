@@ -220,3 +220,16 @@ proptest! {
         prop_assert!(!is_safe_command(&line), "a pattern reaches withheld keys: {line}");
     }
 }
+
+proptest! {
+    #[test]
+    fn a_swift_tool_override_never_runs_a_file_outside_the_project(
+        tool in "[A-Z]{1,6}(_[A-Z]{1,8})?",
+        form in proptest::sample::select(vec![("SWIFT_DRIVER_", "_EXEC"), ("SWIFT_DRIVER_", "_LIB"), ("SWIFT_EXEC_", ""), ("SWIFT_EXEC_", "_EXEC")]),
+        run in proptest::sample::select(vec!["swiftc -parse Sources/App.swift", "swiftc -typecheck Sources/App.swift", "swift build"]),
+        file in "/tmp/[a-z]{1,8}",
+    ) {
+        let line = format!("{}{tool}{}={file} {run}", form.0, form.1);
+        prop_assert!(!is_safe_command(&line), "{line}");
+    }
+}

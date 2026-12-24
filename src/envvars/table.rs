@@ -117,6 +117,9 @@ pub(super) struct Entry {
     /// name is judged as a command.
     #[serde(default)]
     project_path: ProjectPath,
+    /// On `command`: the names of the tool the variable already stands for, which change nothing.
+    #[serde(default)]
+    usual: Vec<String>,
 }
 
 /// Whether a `command` value that names a path is judged as a file in the project. The table
@@ -169,6 +172,7 @@ pub(crate) struct Rule {
     pub(super) syntax: OptionSyntax,
     pub(super) presence: bool,
     pub(super) project_path: ProjectPath,
+    pub(super) usual: Vec<String>,
 }
 
 pub(super) struct Compiled {
@@ -197,6 +201,7 @@ pub(super) static TABLE: LazyLock<Compiled> = LazyLock::new(|| {
             syntax: entry.syntax,
             presence: entry.empty == Empty::Judged,
             project_path: entry.project_path,
+            usual: entry.usual,
         };
         match name.split_once('*') {
             Some((pre, suf)) => {

@@ -2199,6 +2199,7 @@ shape = "allowed-values"
 allowed = ["swiftc"]
 single_value = true
 project_path = true
+usual = ["swiftc"]
 because = "the swiftc program xcodebuild runs. A usual name is swiftc; a path is that program in the project"
 measured = false
 [env.RSYNC_PARTIAL_DIR]
@@ -2461,4 +2462,25 @@ measured = false
 [env.DPKG_PAGER]
 shape = "command"
 because = "dpkg and dpkg-query execute this pager via the shell when stdout is a terminal; PAGER is the fallback"
+measured = false
+# swift-driver runs `SWIFT_DRIVER_<TOOL>_EXEC` in place of the tool, the frontend that `-parse` and
+# `-typecheck` use included, and loads the libraries the `_LIB` spellings name. SwiftPM reads the
+# compiler for manifests from `SWIFT_EXEC_MANIFEST`.
+[env."SWIFT_DRIVER_*_EXEC"]
+shape = "command"
+single_value = true
+project_path = true
+because = "the program swift-driver runs in place of one of its tools"
+measured = false
+[env."SWIFT_DRIVER_*_LIB"]
+shape = "exec-path"
+single_value = true
+because = "a library swift-driver loads into its own process"
+measured = false
+[env."SWIFT_EXEC_*"]
+shape = "command"
+single_value = true
+project_path = true
+usual = ["swiftc"]
+because = "a compiler the Swift build tools run in place of swiftc"
 measured = false
