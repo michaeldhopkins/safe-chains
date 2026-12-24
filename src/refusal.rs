@@ -547,11 +547,8 @@ mod tests {
 
     #[test]
     fn refusal_names_the_entry_that_matches_a_relative_script() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
-            Some("/work".into()),
-            crate::pathctx::Root::Known("/work".into()),
-            None,
-        ));
+        let _ctx =
+            crate::pathctx::enter(crate::pathctx::PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None));
         let bare = "[[command]]\nname = \"my-script.sh\"\nbare = true\nmax_positional = 0\nlevel = \"SafeWrite\"\n";
         let relative = "[[command]]\nname = \"./my-script.sh\"\nbare = true\nmax_positional = 0\nlevel = \"SafeWrite\"\n";
         crate::registry::with_test_commands(bare, || {

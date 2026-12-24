@@ -246,12 +246,8 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
             continue;
         }
 
-        if tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit()) {
-            i += 1;
-            continue;
-        }
-
-        if standalone.contains_flag(t) {
+        let numeric = tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit());
+        if numeric || standalone.contains_flag(t) {
             i += 1;
             continue;
         }

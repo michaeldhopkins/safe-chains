@@ -365,4 +365,3 @@ fn declared_substitution_directory(cur: Option<&str>, expanded: &str) -> Option<
     let rel = tail.trim_start_matches('/').to_string();
     Some((base.to_string(), rel))
 }
-

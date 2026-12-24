@@ -125,7 +125,10 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
         DispatchKind::FirstArg { patterns, level, standalone, valued, loopback_valued } => {
             dispatch_first_arg(tokens, patterns, *level, standalone, valued, loopback_valued)
         }
-        DispatchKind::RequireAny { require_any, policy, level, accept_bare_help } => {
+        DispatchKind::RequireAny { require_any, policy, level, accept_bare_help, accept_bare } => {
+            if *accept_bare && tokens.len() == 1 {
+                return Verdict::Allowed(*level);
+            }
             pre_flags::dispatch_require_any(tokens, require_any, policy, *level, *accept_bare_help)
         }
         DispatchKind::Branching {

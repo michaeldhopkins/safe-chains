@@ -7,11 +7,7 @@ url = "https://www.gnu.org/software/sed/manual/sed.html"
 researched_version = "GNU sed 4.9 + BSD sed (macOS 15)"
 level = "SafeRead"
 bare = false
-# The behavioral engine (the `sed` hook) is authoritative and gates by locus/script. sed ALSO has
-# a legacy `sed_verdict` handler (a coarser classifier that runs in the dead legacy path); the
-# engine is smarter about locus (e.g. it allows an in-place edit of a worktree file, `sed -i … ./f`,
-# which the legacy handler denies). examples here stay within cases both agree on, so the
-# never-looser corpus gate holds; the `sed -i` worktree case is covered by the sed_i resolver test.
+# The behavioral engine (the `sed` hook) decides every sed line, gating by locus and script.
 examples_safe = ["sed s/foo/bar/ ./file.txt", "sed -n 1,10p ./file.txt"]
 examples_denied = ["sed s/a/b/ ~/.ssh/id_rsa", "sed -f ./script.sed ./file.txt"]
 

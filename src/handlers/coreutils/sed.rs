@@ -1,6 +1,4 @@
-use crate::parse::{Token, WordSet};
-use crate::policy::{self, FlagPolicy, FlagTolerance};
-use crate::verdict::{SafetyLevel, Verdict};
+use crate::parse::Token;
 
 /// What scanning sed's inline script(s) found. `exec` = an `e` command/flag (executes a shell
 /// command — RCE). `unknown` = a command letter we don't model (fail closed). `writes`/`reads` are
@@ -104,8 +102,7 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
                         // — sed's own delimiter convention almost always uses one, and a suffix
                         // naming nothing to write makes little sense with one (the same rule
                         // `backup::in_place_backups` already applies to the identical ambiguity).
-                        consumes_next =
-                            k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| !w.as_str().contains('/'));
+                        consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| !w.as_str().contains('/'));
                         break;
                     }
                     _ => k += 1, // a bool short flag (or one the flag parser will reject)
@@ -128,7 +125,7 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
 // `/regex/` addresses (so a `w`/`r`/`e` inside a regex or replacement is NOT mistaken for a command),
 // and record the file/exec commands. Unknown command letters fail closed.
 /// Whether `s` is a plausible GNU `-l` line-wrap length: digits only, and at least one.
-fn is_sed_length(s: &str) -> bool {
+pub(crate) fn is_sed_length(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
@@ -372,53 +369,6 @@ fn read_filename(b: &[u8], mut i: usize) -> (String, usize) {
     }
     (String::from_utf8_lossy(&b[start..i]).into_owned(), i)
 }
-
-static SED_POLICY: FlagPolicy = FlagPolicy {
-    standalone: WordSet::flags(&[
-        "--debug", "--help", "--posix", "--quiet", "--sandbox", "--silent", "--unbuffered", "--version", "-E", "-V", "-h", "-n", "-r",
-        "-u", "-z",
-    ]),
-    valued: WordSet::flags(&["--expression", "--file", "--line-length", "-e", "-f", "-l"]),
-    bare: false,
-    max_positional: None,
-    tolerance: FlagTolerance::strict(),
-};
-
-fn sed_verdict(tokens: &[Token]) -> Verdict {
-    if !policy::check(tokens, &SED_POLICY) {
-        return Verdict::Denied;
-    }
-    let scan = scan_sed(tokens);
-    if scan.exec || scan.unknown || scan.script_file {
-        return Verdict::Denied;
-    }
-    // Path-gate the script's file commands by locus — identical to the engine resolver, which is
-    // authoritative. A local `w`/`r` is a SafeWrite/read; a system/home/out-of-worktree target denies.
-    let mut level = SafetyLevel::Inert;
-    for w in &scan.writes {
-        if !crate::engine::resolve::write_target_verdict(w).is_allowed() {
-            return Verdict::Denied;
-        }
-        level = SafetyLevel::SafeWrite;
-    }
-    for r in &scan.reads {
-        if !crate::engine::resolve::read_content_verdict(r).is_allowed() {
-            return Verdict::Denied;
-        }
-    }
-    Verdict::Allowed(level)
-}
-
-pub(in crate::handlers::coreutils) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
-    match cmd {
-        "sed" => Some(sed_verdict(tokens)),
-        _ => None,
-    }
-}
-
-#[cfg(test)]
-pub(in crate::handlers::coreutils) const REGISTRY: &[crate::handlers::CommandEntry] =
-    &[crate::handlers::CommandEntry::Custom { cmd: "sed", valid_prefix: Some("sed 's/a/b/'") }];
 
 #[cfg(test)]
 mod tests {

@@ -614,6 +614,8 @@
 # flags is present. Internally the same dispatch as guard, but accepts
 # multiple alternatives. Use guard when there is exactly one required
 # flag; use require_any when several flags are acceptable.
+# On a flat command, writing `bare = true` beside require_any also approves the
+# command with no arguments at all.
 # Example: "conda config" is only safe with --show or --show-sources.
 # Without one of those, it could be used for --set or --add operations.
 # --help/-h is always allowed without the required flag.

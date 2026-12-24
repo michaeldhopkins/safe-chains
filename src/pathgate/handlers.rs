@@ -21,9 +21,9 @@ mod xcodebuild;
 /// Names known to `dispatch` — the test guard checks the TOML uses exactly these.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
-    "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "jj_destination", "jj_repository",
-    "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read",
-    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program",
+    "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "jj_destination", "jj_repository", "jq_program",
+    "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read", "textutil_mode",
+    "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program",
 ];
 
 pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {

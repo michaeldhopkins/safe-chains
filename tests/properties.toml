@@ -48,6 +48,7 @@ owed = [
   "src/cst/secret_vars_tests.rs::a_quiet_form_stays_approved_for_any_secret_name",
 ]
 "src/cst/cwd_flow.rs" = ["a_union_keeps_every_folder_or_collapses_to_unknown", "a_flow_after_an_or_starts_only_from_failures", "exactly_the_cap_of_distinct_folders_is_kept_and_one_more_collapses", "an_or_keeps_the_successes_of_both_sides_and_the_failures_of_the_last"]
+"src/cst/leaf.rs" = ["any_words_after_an_entry_are_the_entrys"]
 "src/cst/redirects.rs" = [
   "src/cst/proptests.rs::safe_redirects_always_pass",
   "src/cst/proptests.rs::redirect_to_auto_executed_target_is_denied",
@@ -192,6 +193,7 @@ owed = [
 "src/pathctx/folder.rs" = ["src/pathctx/folder_soundness_tests.rs::an_approved_write_lands_nowhere_protected_in_any_covered_folder"]
 "src/pathctx/temp_root.rs" = ["a_user_temporary_directory_is_exactly_two_segments_then_t"]
 "src/engine/resolve/backup.rs" = ["a_backup_is_the_file_renamed_by_its_suffix"]
+"src/engine/resolve/sed.rs" = ["a_bare_l_takes_the_next_word_only_when_it_is_a_number"]
 "src/engine/resolve/transfer.rs" = [
   "joining_keeps_every_climb_out_of_the_base_visible",
   "an_absolute_base_stays_absolute",
@@ -911,6 +913,7 @@ owed = [
 "src/cst/normalize_tests.rs" = "the CST normalization properties (#[cfg(test)] mod in cst/mod.rs)"
 "src/handlers/system/tmux_keys_tests.rs" = "the tmux send-keys suite (#[cfg(test)] mod in tmux_keys.rs)"
 "src/cst/netargs_tests.rs" = "the network-argument suite (#[cfg(test)] mod in cst/netargs.rs)"
+"src/cst/leaf_tests.rs" = "the person-written entry suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/loops_tests.rs" = "the loop-variable and unknown-content suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/opaque_tests.rs" = "the unknown-word suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/printed_tests.rs" = "the printed-item suite (#[cfg(test)] mod in cst/printed.rs)"

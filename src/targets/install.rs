@@ -156,6 +156,7 @@ mod tests {
             extra in "[a-zA-Z0-9_]{1,12}",
             wrong in prop::sample::select(vec![json!(null), json!(true), json!(7), json!("text"), json!([1, 2])]),
         ) {
+            prop_assume!(outer != extra);
             let mut root = json!({ extra.clone(): 1 });
             let entry = json!({ "command": "safe-chains" });
             prop_assert!(append_hook_entry(&mut root, &outer, &event, entry.clone()).is_ok());

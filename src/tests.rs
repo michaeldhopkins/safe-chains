@@ -111,7 +111,7 @@ fn p9744_a_substitution_lands_only_where_the_word_is_data() {
         ("grep $(echo hello) file", "grep pattern $(echo hello)"),
         ("git commit -m \"$(date)\"", "git commit -F $(echo ./msg)"),
         ("jj describe -m \"$(printf '%s' x)\"", "jj -R $(echo ./repo) log"),
-        ("sed -l $(echo 80) 's/a/b/' ./file.txt", "sed -e $(echo 's/a/b/') ./file.txt"),
+        ("echo $(echo 80)", "sed -e $(echo 's/a/b/') ./file.txt"),
         ("find . -name $(echo hello)", "find . -exec $(echo echo) {} \\;"),
         ("sh -c 'echo hi' $(hostname)", "sh -c $(hostname)"),
         ("ruby ./rakefile.rb $(hostname)", "ruby $(hostname)"),

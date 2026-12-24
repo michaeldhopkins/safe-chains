@@ -2199,7 +2199,6 @@ shape = "allowed-values"
 allowed = ["swiftc"]
 single_value = true
 project_path = true
-usual = ["swiftc"]
 because = "the swiftc program xcodebuild runs. A usual name is swiftc; a path is that program in the project"
 measured = false
 [env.RSYNC_PARTIAL_DIR]

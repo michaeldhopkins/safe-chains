@@ -350,7 +350,7 @@ fn build_policy_sub_kind(
         if let Some(short) = toml.guard_short {
             require_any.push(short);
         }
-        return Ok(DispatchKind::RequireAny { require_any, policy, level, accept_bare_help: true });
+        return Ok(DispatchKind::RequireAny { require_any, policy, level, accept_bare_help: true, accept_bare: false });
     }
     if !toml.first_arg.is_empty() {
         return Ok(DispatchKind::FirstArg {
@@ -362,7 +362,7 @@ fn build_policy_sub_kind(
         });
     }
     if !toml.require_any.is_empty() {
-        return Ok(DispatchKind::RequireAny { require_any: toml.require_any, policy, level, accept_bare_help: false });
+        return Ok(DispatchKind::RequireAny { require_any: toml.require_any, policy, level, accept_bare_help: false, accept_bare: false });
     }
     Ok(DispatchKind::Policy { policy, level, shape })
 }
@@ -716,7 +716,13 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
             writes_cwd,
             line_checks: line_checks.clone(),
             hooks,
-            kind: DispatchKind::RequireAny { require_any: toml.require_any, policy, level, accept_bare_help: false },
+            kind: DispatchKind::RequireAny {
+                require_any: toml.require_any,
+                policy,
+                level,
+                accept_bare_help: false,
+                accept_bare: toml.bare == Some(true),
+            },
         });
     }
 

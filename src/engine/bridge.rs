@@ -162,7 +162,7 @@ pub struct ProfileExplanation {
 /// Resolve `tokens` and explain the result. `None` when no resolver claims the command, which is
 /// itself the answer: the engine never saw it and the legacy classifier decided.
 pub fn explain_profile(tokens: &[Token]) -> Option<ProfileExplanation> {
-    if crate::registry::is_custom_denied(tokens) {
+    if crate::registry::is_custom_denied(tokens) || crate::cst::approved_by_an_entry(tokens).is_some() {
         return None;
     }
     let profile = resolve::resolve(tokens)?;
@@ -366,22 +366,6 @@ mod tests {
         assert!(!not_looser(Verdict::Denied, Verdict::Allowed(SafetyLevel::SafeWrite)), "and it IS looser than legacy, by design");
     }
 
-    /// sed/tar keep coarse legacy HANDLERS (`coreutils::sed`/`tar`) that `handlers::dispatch`
-    /// consults before the TOML — so `legacy()` for them is that handler, which denies an in-place
-    /// edit. The behavioral engine models `sed -i` on a worktree file correctly (a SafeWrite) and is
-    /// authoritative. Pin the divergence as intended (not a regression) — the same shape as `rm`
-    /// above — because the corpus gate's sed examples deliberately avoid this looser case.
-    #[test]
-    fn engine_intentionally_admits_worktree_in_place_edit_that_legacy_sed_handler_denies() {
-        let sed = "sed -i s/a/b/ ./file.txt";
-        assert_eq!(legacy(sed), Verdict::Denied, "legacy sed handler denies in-place edit");
-        assert_eq!(crate::command_verdict(sed), Verdict::Allowed(SafetyLevel::SafeWrite), "engine admits worktree -i — intended");
-        assert!(
-            !not_looser(Verdict::Denied, Verdict::Allowed(SafetyLevel::SafeWrite)),
-            "and it IS looser than the legacy sed handler, by design"
-        );
-    }
-
     /// The data-driven corpus gate (the systematic test C1 slipped past): run **every**
     /// command's real `examples_safe`/`examples_denied` through the engine and assert,
     /// per resolvable example, the dimensions that hold today —
@@ -577,11 +561,8 @@ mod tests {
     /// A level stricter than the default names itself when it refuses a profile the default admits.
     #[test]
     fn explain_profile_names_a_stricter_selected_level() {
-        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
-            Some("/work".into()),
-            crate::pathctx::Root::Known("/work".into()),
-            None,
-        ));
+        let _ctx =
+            crate::pathctx::enter(crate::pathctx::PathCtx::new(Some("/work".into()), crate::pathctx::Root::Known("/work".into()), None));
         let write = line(&["touch", "notes.txt"]);
         let unset = explain_profile(&write).expect("touch resolves");
         assert!(unset.blocked_by.is_none(), "the default band admits touch notes.txt, got {:?}", unset.blocked_by);

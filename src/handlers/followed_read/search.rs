@@ -13,14 +13,8 @@ struct Kind {
     rc_files: bool,
 }
 
-const RG: Kind = Kind {
-    follow_shorts: &['L'],
-    follow: &["follow"],
-    nofollow: &["no-follow"],
-    optional_number: &[],
-    config: true,
-    rc_files: false,
-};
+const RG: Kind =
+    Kind { follow_shorts: &['L'], follow: &["follow"], nofollow: &["no-follow"], optional_number: &[], config: true, rc_files: false };
 
 const AG: Kind = Kind {
     follow_shorts: &['f'],

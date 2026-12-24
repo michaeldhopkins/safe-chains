@@ -1,6 +1,6 @@
 use crate::verdict::SafetyLevel;
 
-use super::{DelegateAfter, ExecutorKind, MatrixAction, MatrixSpec, OwnedPolicy, SubSpec};
+use super::{DelegateAfter, ExecutorKind, MatrixSpec, OwnedPolicy, SubSpec};
 
 #[derive(Debug, Clone)]
 pub(in crate::registry) enum DispatchKind {
@@ -26,6 +26,8 @@ pub(in crate::registry) enum DispatchKind {
         policy: OwnedPolicy,
         level: SafetyLevel,
         accept_bare_help: bool,
+        /// The command line with no arguments is approved: the definition says `bare = true`.
+        accept_bare: bool,
     },
     Branching {
         subs: Vec<SubSpec>,

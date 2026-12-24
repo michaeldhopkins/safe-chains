@@ -242,11 +242,7 @@ fn compiling_does_not_approve_running_the_output() {
     let repo_str = repo.to_str().expect("utf8 repo").to_string();
 
     {
-        let _ctx = pathctx::enter(pathctx::PathCtx::new(
-            Some(repo_str.clone()),
-            pathctx::Root::Known(repo_str.clone()),
-            None,
-        ));
+        let _ctx = pathctx::enter(pathctx::PathCtx::new(Some(repo_str.clone()), pathctx::Root::Known(repo_str.clone()), None));
         let (threshold, editor) = level_ceiling("editor").expect("editor level");
         assert!(command_verdict_ceilinged("rustc -o x x.rs", threshold, editor).is_allowed());
         assert!(!command_verdict_ceilinged("./x", threshold, editor).is_allowed());
