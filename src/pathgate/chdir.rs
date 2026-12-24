@@ -329,7 +329,7 @@ tolerate_unknown_long = true
                 1 => format!("uv pip {opt} list"),
                 _ => format!("uv pip list {opt}"),
             };
-            let foreign = !target.starts_with("./") && target != "sub";
+            let foreign = flag == "--config-file" || (!target.starts_with("./") && target != "sub");
             prop_assert_eq!(denied(&cmd), foreign, "{}", cmd);
         }
     }

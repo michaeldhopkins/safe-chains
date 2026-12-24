@@ -1,4 +1,5 @@
-UV_CONFIG_FILE=./uv.toml uv pip list	denied
+UV_CONFIG_FILE=./other.toml uv pip list	denied
+UV_CONFIG_FILE=./uv.toml uv pip list	safe-write
 UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list	denied
 UV_PROJECT=. uv pip list	safe-write
 UV_PROJECT=/tmp/y uv pip list	denied
@@ -2787,7 +2788,7 @@ uv --directory . pip list	inert
 uv --directory /tmp/y pip list	denied
 uv --directory x	denied
 uv --help	inert
-uv --help --config-file x	inert
+uv --help --config-file x	denied
 uv --help --version	denied
 uv --help x	denied
 uv --project /tmp/y python list	denied
@@ -2802,10 +2803,10 @@ uv pip --directory /tmp/y list	denied
 uv pip --directory x	denied
 uv pip --project x	denied
 uv pip check	inert
-uv pip check --config-file x	inert
+uv pip check --config-file x	denied
 uv pip check --directory x	inert
 uv pip check --help	inert
-uv pip check --help --config-file x	inert
+uv pip check --help --config-file x	denied
 uv pip check --help --verbose	inert
 uv pip check --help x	inert
 uv pip check --project x	inert
@@ -2815,10 +2816,10 @@ uv pip check -h	inert
 uv pip check -v	inert
 uv pip check x	inert
 uv pip freeze	inert
-uv pip freeze --config-file x	inert
+uv pip freeze --config-file x	denied
 uv pip freeze --directory x	inert
 uv pip freeze --help	inert
-uv pip freeze --help --config-file x	inert
+uv pip freeze --help --config-file x	denied
 uv pip freeze --help --verbose	inert
 uv pip freeze --help x	inert
 uv pip freeze --project x	inert
@@ -2828,9 +2829,10 @@ uv pip freeze -h	inert
 uv pip freeze -v	inert
 uv pip freeze x	inert
 uv pip list	inert
+uv pip list --config-file ./other.toml	denied
 uv pip list --config-file ./uv.toml	inert
 uv pip list --config-file /tmp/y/uv.toml	denied
-uv pip list --config-file x	inert
+uv pip list --config-file x	denied
 uv pip list --directory .	inert
 uv pip list --directory . --directory /tmp/y	denied
 uv pip list --directory . --project .	inert
@@ -2840,7 +2842,7 @@ uv pip list --directory x	inert
 uv pip list --directory=.	inert
 uv pip list --directory=/tmp/y	denied
 uv pip list --editable	inert
-uv pip list --editable --config-file x	inert
+uv pip list --editable --config-file x	denied
 uv pip list --editable --exclude-editable	inert
 uv pip list --editable x	inert
 uv pip list --exclude x	inert
@@ -2857,10 +2859,10 @@ uv pip list --strict	inert
 uv pip list -h	inert
 uv pip list x	inert
 uv pip show	denied
-uv pip show --config-file x	inert
+uv pip show --config-file x	denied
 uv pip show --directory x	inert
 uv pip show --files	inert
-uv pip show --files --config-file x	inert
+uv pip show --files --config-file x	denied
 uv pip show --files --help	inert
 uv pip show --files x	inert
 uv pip show --help	inert
@@ -2876,10 +2878,10 @@ uv python --config-file x	denied
 uv python --directory x	denied
 uv python --project x	denied
 uv python list	inert
-uv python list --config-file x	inert
+uv python list --config-file x	denied
 uv python list --directory x	inert
 uv python list --help	inert
-uv python list --help --config-file x	inert
+uv python list --help --config-file x	denied
 uv python list --help --verbose	inert
 uv python list --help x	inert
 uv python list --project x	inert
@@ -2895,10 +2897,10 @@ uv tool --config-file x	denied
 uv tool --directory x	denied
 uv tool --project x	denied
 uv tool list	inert
-uv tool list --config-file x	inert
+uv tool list --config-file x	denied
 uv tool list --directory x	inert
 uv tool list --help	inert
-uv tool list --help --config-file x	inert
+uv tool list --help --config-file x	denied
 uv tool list --help --verbose	inert
 uv tool list --help x	inert
 uv tool list --project x	inert
