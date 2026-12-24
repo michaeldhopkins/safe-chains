@@ -3,9 +3,10 @@
 //! Configuration files read by `git config` hold credentials in both values (`http.extraheader`,
 //! `http.<url>.extraheader`, `credential.*`, `sendemail.smtppass`) and subsection key names
 //! (`url.<token@host>.insteadOf`), so even `--name-only` over `--list` can print embedded URL
-//! tokens. Only non-credential metadata keys (explicit allowlist for `--get`/`--get-all`/`get` and
-//! anchored non-alternating section prefixes for `--get-regexp`) plus `.gitmodules` listings via
-//! `-f .gitmodules --list` or `--blob *:.gitmodules --list` are approved.
+//! tokens. Only non-credential metadata keys (explicit allowlist for `--get`/`--get-all`/`get`)
+//! plus `.gitmodules` listings via
+//! `-f .gitmodules --list` or `--blob *:.gitmodules --list` are approved. A key pattern
+//! (`--get-regexp`, `--regexp`) is refused: it reaches keys the allowlist withholds.
 
 use std::path::Path;
 
@@ -17,14 +18,13 @@ use crate::verdict::{SafetyLevel, Verdict};
 enum Action {
     List,
     Get,
-    GetRegexp,
 }
 
 const STANDALONE_FLAGS: &[&str] = &[
     "--local", "--global", "--system", "--worktree", "--no-local", "--no-global", "--no-system", "--no-worktree", "--name-only",
     "--no-name-only", "--show-origin", "--no-show-origin", "--show-scope", "--no-show-scope", "--show-names", "--no-show-names", "-z",
     "--null", "--no-null", "--no-includes", "--bool", "--int", "--bool-or-int", "--bool-or-str", "--path", "--expiry-date",
-    "--fixed-value", "--no-fixed-value", "--all", "--regexp", "--help",
+    "--fixed-value", "--no-fixed-value", "--all", "--help",
 ];
 
 const NON_PATH_VALUED_FLAGS: &[&str] = &["-t", "--type", "--default"];
@@ -33,12 +33,6 @@ const SAFE_EXACT_SECTIONS: &[&str] = &[
     "advice", "branch", "checkout", "clone", "color", "commit", "diff", "extensions", "feature", "fetch", "format", "gc", "grep", "log",
     "maintenance", "merge", "notes", "pack", "protocol", "pull", "push", "rebase", "rerere", "safe", "sequence", "status", "submodule",
     "tag",
-];
-
-const SAFE_REGEXP_PREFIXES: &[&str] = &[
-    "advice\\.", "branch\\.", "checkout\\.", "clone\\.", "color\\.", "commit\\.", "diff\\.", "extensions\\.", "feature\\.", "fetch\\.",
-    "format\\.", "gc\\.", "grep\\.", "init\\.", "log\\.", "maintenance\\.", "merge\\.", "notes\\.", "pack\\.", "protocol\\.", "pull\\.",
-    "push\\.", "rebase\\.", "remote\\.", "rerere\\.", "safe\\.", "sequence\\.", "status\\.", "submodule\\.", "tag\\.", "user\\.",
 ];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -58,18 +52,10 @@ impl Source {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum MatchMode {
-    #[default]
-    Plain,
-    Regexp,
-}
-
 #[derive(Default)]
 struct ParsedConfig<'a> {
     action: Option<Action>,
     saw_help: bool,
-    match_mode: MatchMode,
     saw_scope_flag: bool,
     source: Source,
     positionals: Vec<&'a str>,
@@ -206,7 +192,6 @@ fn parse_config_args<'a>(tokens: &'a [Token]) -> Option<ParsedConfig<'a>> {
         if let Some(action) = match w {
             "--list" => Some(Action::List),
             "--get" | "--get-all" => Some(Action::Get),
-            "--get-regexp" => Some(Action::GetRegexp),
             _ => None,
         } {
             if !set_action(&mut parsed.action, action) {
@@ -219,8 +204,6 @@ fn parse_config_args<'a>(tokens: &'a [Token]) -> Option<ParsedConfig<'a>> {
         } else if STANDALONE_FLAGS.contains(&w) {
             if w == "--help" {
                 parsed.saw_help = true;
-            } else if w == "--regexp" {
-                parsed.match_mode = MatchMode::Regexp;
             } else if is_scope_flag(w) {
                 parsed.saw_scope_flag = true;
             }
@@ -298,55 +281,6 @@ pub(crate) fn is_safe_config_key(key: &str) -> bool {
     }
 }
 
-fn has_top_level_alternation(rest: &str) -> bool {
-    let mut depth: usize = 0;
-    let mut escaped = false;
-    let mut in_class = false;
-    for ch in rest.chars() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if ch == '\\' {
-            escaped = true;
-            continue;
-        }
-        if in_class {
-            if ch == ']' {
-                in_class = false;
-            }
-            continue;
-        }
-        match ch {
-            '[' => in_class = true,
-            '(' => depth += 1,
-            ')' => depth = depth.saturating_sub(1),
-            '|' if depth == 0 => return true,
-            _ => {}
-        }
-    }
-    false
-}
-
-/// Whether `pattern` is anchored at start to an allowlisted section prefix and contains no top-level alternation.
-pub(crate) fn is_safe_config_regexp(pattern: &str) -> bool {
-    if pattern.contains(['\n', '\r']) {
-        return false;
-    }
-    let Some(after_caret) = pattern.strip_prefix('^') else {
-        return false;
-    };
-    let lower = after_caret.to_ascii_lowercase();
-    let Some(prefix) = SAFE_REGEXP_PREFIXES.iter().find(|p| lower.starts_with(**p)) else {
-        return false;
-    };
-    let rest = &after_caret[prefix.len()..];
-    if rest.starts_with(['?', '*', '{']) {
-        return false;
-    }
-    !has_top_level_alternation(rest)
-}
-
 /// Dispatcher for `[[command.sub]] name = "config"`. `tokens[0]` is `"config"`.
 pub fn check_git_config(tokens: &[Token]) -> Verdict {
     let Some(parsed) = parse_config_args(tokens) else {
@@ -367,15 +301,8 @@ pub fn check_git_config(tokens: &[Token]) -> Verdict {
                 Verdict::Denied
             }
         }
-        Some(Action::Get) if parsed.match_mode == MatchMode::Plain => {
+        Some(Action::Get) => {
             if matches!(parsed.positionals.len(), 1 | 2) && is_safe_config_key(parsed.positionals[0]) {
-                Verdict::Allowed(SafetyLevel::SafeRead)
-            } else {
-                Verdict::Denied
-            }
-        }
-        Some(Action::Get | Action::GetRegexp) => {
-            if matches!(parsed.positionals.len(), 1 | 2) && is_safe_config_regexp(parsed.positionals[0]) {
                 Verdict::Allowed(SafetyLevel::SafeRead)
             } else {
                 Verdict::Denied
@@ -386,21 +313,18 @@ pub fn check_git_config(tokens: &[Token]) -> Verdict {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_safe_config_key, is_safe_config_regexp};
+    use super::is_safe_config_key;
     use proptest::prelude::*;
 
     proptest! {
         #[test]
-        fn arbitrary_token_sections_and_unanchored_regexes_are_refused(
+        fn arbitrary_token_sections_are_refused(
             section in prop::sample::select(vec!["url", "http", "https", "credential", "sendemail", "imap", "smtp", "alias"]),
             sub in "[a-zA-Z0-9.:/@_-]{0,16}",
             var in "[a-zA-Z]{1,12}",
         ) {
             let key = if sub.is_empty() { format!("{section}.{var}") } else { format!("{section}.{sub}.{var}") };
             prop_assert!(!is_safe_config_key(&key), "must refuse key {key}");
-            prop_assert!(!is_safe_config_regexp(&key), "unanchored regexp must be refused: {key}");
-            let alt = format!("^user\\.|{key}");
-            prop_assert!(!is_safe_config_regexp(&alt), "top-level alternation must be refused: {alt}");
         }
     }
 }

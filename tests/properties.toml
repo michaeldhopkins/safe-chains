@@ -598,7 +598,7 @@ owed = [
   "random_bare_word_is_denied",
 ]
 "src/handlers/vcs/git.rs" = ["no_route_to_git_config_switches_off_a_safety_check"]
-"src/handlers/vcs/git_config.rs" = ["arbitrary_token_sections_and_unanchored_regexes_are_refused"]
+"src/handlers/vcs/git_config.rs" = ["arbitrary_token_sections_are_refused"]
 "src/handlers/vcs/jj.rs" = ["src/handlers/vcs/jj_tests.rs::quoted_or_dotted_refused_jj_config_keys_stay_refused"]
 "src/handlers/wrappers.rs" = [
   "dispatch_unknown_command_returns_none",

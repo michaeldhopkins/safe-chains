@@ -97,8 +97,6 @@ fn git_fsck_config_and_init_inside_project() {
         "git config get user.name",
         "git config get --local user.name",
         "git config --get-all remote.origin.fetch",
-        "git config --get-regexp '^user\\.'",
-        "git config --get-regexp '^branch\\.'",
         "git config -f .gitmodules --list",
         "git config --list -f .gitmodules",
         "git config --blob HEAD:.gitmodules --get submodule.foo.url",
@@ -124,9 +122,13 @@ fn git_fsck_config_and_init_inside_project() {
         "git config --get url.https://example.com/.insteadOf",
         "git config --get credential.helper",
         "git config --get-regexp '.*'",
+        "git config --get-regexp '^user\\.'",
+        "git config --get-regexp '^user\\.[](]|http'",
+        "git config --get-regexp '^user\\.[\\]|http'",
+        "git config --get-regexp '^remote\\.'",
+        "git config get --regexp '^branch\\.'",
         "git config --get-regexp 'http.*'",
         "git config --get-regexp 'remote.*'",
-        "git config --get-regexp '^user\\.|http\\.'",
         "git config -f .gitmodules --includes --list",
         "git config -f .gitconfig --list",
         "git config -f ~/.aws/credentials --list",
@@ -204,5 +206,17 @@ proptest! {
         };
         let line = format!("jq {option}{joint}{file} ./data.json");
         prop_assert!(!is_safe_command(&line), "a filter file can read the environment: {line}");
+    }
+}
+
+proptest! {
+    #[test]
+    fn git_config_never_matches_keys_by_pattern(
+        pattern in "\\^?[a-z]{2,8}(\\\\\\.)?[a-z\\[\\]\\(\\)\\\\|.*]{0,10}",
+        form in proptest::sample::select(vec!["--get-regexp", "get --regexp", "--get --regexp", "--regexp --get"]),
+        scope in proptest::sample::select(vec!["", "--local ", "--global "]),
+    ) {
+        let line = format!("git config {scope}{form} '{pattern}'");
+        prop_assert!(!is_safe_command(&line), "a pattern reaches withheld keys: {line}");
     }
 }

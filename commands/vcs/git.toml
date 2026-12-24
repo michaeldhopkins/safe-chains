@@ -175,7 +175,7 @@ standalone = [
 [[command.sub]]
 name = "config"
 handler = "git_config"
-doc_body = "Allows reading non-credential configuration keys (`--get`, `--get-all`, `get`, or anchored `--get-regexp` over vetted sections such as `user.`, `init.`, `core.`, `branch.`, `diff.`, `merge.`, `rebase.`, `pull.`, `push.`, `fetch.`, `remote.`, `status.`, `tag.`, `log.`, `color.`, `advice.`, `submodule.`, `safe.`), or listing `.gitmodules` via `-f .gitmodules --list` / `--blob *:.gitmodules --list`, with scope and display flags (`--local`, `--global`, `--system`, `--worktree`, `--name-only`, `--show-origin`, `--show-scope`, `--show-names`, `-z`, `--null`, `--no-includes`, `--help`, `-h`) in any order."
+doc_body = "Allows reading non-credential configuration keys (`--get`, `--get-all`, `get`, never by pattern), or listing `.gitmodules` via `-f .gitmodules --list` / `--blob *:.gitmodules --list`, with scope and display flags (`--local`, `--global`, `--system`, `--worktree`, `--name-only`, `--show-origin`, `--show-scope`, `--show-names`, `-z`, `--null`, `--no-includes`, `--help`, `-h`) in any order."
 
 [[command.sub]]
 name = "count-objects"

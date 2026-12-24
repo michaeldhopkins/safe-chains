@@ -6886,8 +6886,7 @@ git config --get url.https://example.com/.insteadOf	denied
 git config --get user.name	safe-read
 git config --get user.name --evil	denied
 git config --get-all remote.origin.url	safe-read
-git config --get-regexp '^remote\\.'	safe-read
-git config --get-regexp 'remote.*'	denied
+git config --get-regexp '^remote\\.'	denied
 git config --list	denied
 git config --list --evil	denied
 git config --list --local	denied
@@ -6901,6 +6900,7 @@ git config --name-only --list	denied
 git config --unset user.name	denied
 git config -f .gitmodules --list	safe-read
 git config -f ~/.aws/credentials --list	denied
+git config get --regexp '^user\\.'	denied
 git config get user.name	safe-read
 git config user.name foo	denied
 git config x	denied
