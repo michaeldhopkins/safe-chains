@@ -17,6 +17,12 @@ examples_safe = [
     "UV_WORKING_DIRECTORY=. uv pip list",
     "UV_PROJECT=. uv pip list",
     "UV_CONFIG_FILE=./uv.toml uv pip list",
+    "uv pip list --python 3.12",
+    "uv pip list --python=python3",
+    "uv pip list -p 3.12",
+    "uv pip check --python .venv/bin/python",
+    "uv pip freeze -p .venv",
+    "uv pip show six --python 3.12",
 ]
 examples_denied = [
     "uv pip list --directory /tmp/y",
@@ -36,6 +42,24 @@ examples_denied = [
     "UV_CONFIG_FILE=/tmp/y/uv.toml uv pip list",
     "uv pip list --config-file ./other.toml",
     "UV_CONFIG_FILE=./other.toml uv pip list",
+    "uv pip list --python /tmp/y/python",
+    "uv pip list --python=/tmp/y/python",
+    "uv pip list -p /tmp/y/python",
+    "uv pip list -p/tmp/y/python",
+    "uv pip list -p=/tmp/y/python",
+    "uv pip list -vp /tmp/y/python",
+    "uv pip check --python /tmp/y/python",
+    "uv pip check -p /tmp/y/python",
+    "uv pip freeze --python /tmp/y/python",
+    "uv pip freeze -p /tmp/y/python",
+    "uv pip show six --python /tmp/y/python",
+    "uv pip show six -p /tmp/y/python",
+    "uv python list --python /tmp/y/python",
+    "uv tool list --python=/tmp/y/python",
+    "uv pip list --python ~/x/python",
+    "uv pip list --python ../other/python",
+    "uv pip list --python \"$PY\"",
+    "uv pip list --python ./py --python /tmp/y/python",
 ]
 
 # uv 0.14.0 global options (docs.astral.sh/uv/reference/cli and the environment page).
@@ -56,20 +80,20 @@ standalone = [
     "--editable", "--exclude-editable", "--help", "--outdated",
     "--strict", "-h",
 ]
-valued = ["--exclude", "--format", "--python", "--config-file", "--directory", "--project"]
+valued = ["--exclude", "--format", "--python", "-p", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "show"
 bare = false
 standalone = ["--files", "--help", "--verbose", "-h", "-v"]
-valued = ["--python", "--config-file", "--directory", "--project"]
+valued = ["--python", "-p", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "check"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python", "--config-file", "--directory", "--project"]
+valued = ["--python", "-p", "--config-file", "--directory", "--project"]
 [[command.sub.sub]]
 name = "freeze"
 standalone = ["--help", "--verbose", "-h", "-v"]
-valued = ["--python", "--config-file", "--directory", "--project"]
+valued = ["--python", "-p", "--config-file", "--directory", "--project"]
 
 [[command.sub]]
 name = "python"

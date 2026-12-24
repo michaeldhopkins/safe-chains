@@ -6925,6 +6925,9 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
     fn refused(_: &str) -> crate::verdict::Verdict {
         crate::verdict::Verdict::Denied
     }
+    fn uv_python(value: &str) -> crate::verdict::Verdict {
+        crate::envvars::assignment_verdict("UV_PYTHON", value)
+    }
     for (cmd, flag, role) in gates {
         let judge = match role {
             Role::Ignore => continue,
@@ -6936,6 +6939,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::Plugin => crate::pathgate::plugin_verdict,
             Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict,
             Role::GoLdflags => crate::pathgate::go_ldflags_verdict,
+            Role::UvPython => uv_python,
             Role::UvConfigFile => crate::envvars::uv_config_file_verdict,
             Role::Refused => refused,
         };
@@ -7005,7 +7009,7 @@ fn every_declared_path_flag_actually_gates() {
             Role::ReadTree => "~/.ssh/id_rsa",
             // A /tmp executor is the discriminating hot path: `write` would ALLOW it
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
-            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile => "/tmp/sc-probe/Cargo.toml",
+            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
             Role::RemoteShell => "/tmp/sc-probe/ssh",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
             Role::Refused => "x",
@@ -7087,7 +7091,7 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
             let hot = match role {
                 Role::Write => "/etc/sc-probe-target",
                 Role::Read | Role::ReadTree => "~/.ssh/id_rsa",
-                Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile => "/tmp/sc-probe/Cargo.toml",
+                Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
                 Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
                 Role::Refused => "x",

@@ -45,6 +45,9 @@ pub(crate) enum Role {
     GoLdflags,
     #[serde(rename = "uv_config_file")]
     UvConfigFile,
+    /// The interpreter uv runs, judged as `UV_PYTHON` is.
+    #[serde(rename = "uv_python")]
+    UvPython,
     /// Any value is refused: the flag runs code and takes nothing that can be judged.
     Refused,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
@@ -67,7 +70,7 @@ impl Role {
             Role::ReadTree => 2,
             Role::Write => 3,
             Role::AppleDevPath => 4,
-            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::UvConfigFile => 5,
+            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::UvConfigFile | Role::UvPython => 5,
             Role::Plugin => 6,
             Role::Refused => 7,
         }
@@ -93,6 +96,7 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
         Role::GoLdflags => go_ldflags_verdict(path),
         Role::UvConfigFile => crate::envvars::uv_config_file_verdict(path),
+        Role::UvPython => crate::envvars::assignment_verdict("UV_PYTHON", path),
         Role::Refused => Verdict::Denied,
     }
 }
@@ -194,7 +198,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 11] = [
+    const ALL: [(Role, &str); 12] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -206,6 +210,7 @@ mod tests {
         (Role::Refused, "refused"),
         (Role::Plugin, "plugin"),
         (Role::UvConfigFile, "uv_config_file"),
+        (Role::UvPython, "uv_python"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -223,7 +228,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..11, b in 0usize..11) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..12, b in 0usize..12) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

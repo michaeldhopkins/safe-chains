@@ -2810,9 +2810,13 @@ uv pip check --help --config-file x	denied
 uv pip check --help --verbose	inert
 uv pip check --help x	inert
 uv pip check --project x	inert
+uv pip check --python .venv/bin/python	inert
+uv pip check --python /tmp/y/python	denied
 uv pip check --python x	inert
 uv pip check --verbose	inert
 uv pip check -h	inert
+uv pip check -p /tmp/y/python	denied
+uv pip check -p x	inert
 uv pip check -v	inert
 uv pip check x	inert
 uv pip freeze	inert
@@ -2823,9 +2827,13 @@ uv pip freeze --help --config-file x	denied
 uv pip freeze --help --verbose	inert
 uv pip freeze --help x	inert
 uv pip freeze --project x	inert
+uv pip freeze --python /tmp/y/python	denied
 uv pip freeze --python x	inert
 uv pip freeze --verbose	inert
 uv pip freeze -h	inert
+uv pip freeze -p .venv	inert
+uv pip freeze -p /tmp/y/python	denied
+uv pip freeze -p x	inert
 uv pip freeze -v	inert
 uv pip freeze x	inert
 uv pip list	inert
@@ -2854,9 +2862,23 @@ uv pip list --outdated	inert
 uv pip list --project .	inert
 uv pip list --project /tmp/y	denied
 uv pip list --project x	inert
+uv pip list --python "$PY"	denied
+uv pip list --python ../other/python	denied
+uv pip list --python ./py --python /tmp/y/python	denied
+uv pip list --python /tmp/y/python	denied
+uv pip list --python 3.12	inert
 uv pip list --python x	inert
+uv pip list --python ~/x/python	denied
+uv pip list --python=/tmp/y/python	denied
+uv pip list --python=python3	inert
 uv pip list --strict	inert
 uv pip list -h	inert
+uv pip list -p /tmp/y/python	denied
+uv pip list -p 3.12	inert
+uv pip list -p x	inert
+uv pip list -p/tmp/y/python	denied
+uv pip list -p=/tmp/y/python	denied
+uv pip list -vp /tmp/y/python	denied
 uv pip list x	inert
 uv pip show	denied
 uv pip show --config-file x	denied
@@ -2870,7 +2892,11 @@ uv pip show --project x	inert
 uv pip show --python x	inert
 uv pip show --verbose	inert
 uv pip show -h	inert
+uv pip show -p x	inert
 uv pip show -v	inert
+uv pip show six --python /tmp/y/python	denied
+uv pip show six --python 3.12	inert
+uv pip show six -p /tmp/y/python	denied
 uv pip show x	inert
 uv pip x	denied
 uv python	denied
@@ -2885,6 +2911,7 @@ uv python list --help --config-file x	denied
 uv python list --help --verbose	inert
 uv python list --help x	inert
 uv python list --project x	inert
+uv python list --python /tmp/y/python	denied
 uv python list --python x	inert
 uv python list --verbose	inert
 uv python list -h	inert
@@ -2905,6 +2932,7 @@ uv tool list --help --verbose	inert
 uv tool list --help x	inert
 uv tool list --project x	inert
 uv tool list --python x	inert
+uv tool list --python=/tmp/y/python	denied
 uv tool list --verbose	inert
 uv tool list -h	inert
 uv tool list -v	inert
