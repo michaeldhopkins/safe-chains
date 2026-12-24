@@ -51,6 +51,7 @@ mod perl_regex;
 pub mod php;
 pub mod printf;
 pub mod python;
+mod response_files;
 pub mod ruby;
 pub mod safe_chains;
 pub mod shell;
@@ -235,10 +236,11 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         "bash" | "sh" | "zsh" | "dash" | "ksh" => direct_script::runs_packaged_or_frozen(tokens),
         "leaks" => runs_after_the_separator(tokens, &["--atExit", "-atExit"]),
         "gotestsum" => gotestsum_runs_unreviewed(tokens),
-        "swiftc" => tokens[1..].iter().any(|t| t.as_str().starts_with('@')),
         _ => false,
     };
-    specific || followed_read::follows_a_secret(tokens)
+    specific
+        || response_files::hands_over_a_response_file(crate::registry::canonical_name(first.command_name()), tokens)
+        || followed_read::follows_a_secret(tokens)
 }
 
 pub fn handler_docs() -> Vec<crate::docs::CommandDoc> {

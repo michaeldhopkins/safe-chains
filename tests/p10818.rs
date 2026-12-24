@@ -233,3 +233,34 @@ proptest! {
         prop_assert!(!is_safe_command(&line), "{line}");
     }
 }
+
+#[test]
+fn a_response_file_is_refused_by_every_tool_that_expands_one() {
+    let mut names: Vec<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/commands/compile"))
+        .unwrap()
+        .filter_map(|entry| entry.unwrap().path().file_stem()?.to_str().map(String::from))
+        .filter(|n| n.starts_with("llvm-"))
+        .collect();
+    names.extend(
+        "nm objdump size strip strings readelf dwarfdump otool ar libtool dsymutil lipo ld lld ld.lld llc opt clang-format clang-tidy javap jdeps kotlinc scalac"
+            .split(' ')
+            .map(String::from),
+    );
+    let mut approved = Vec::new();
+    for name in &names {
+        for line in [format!("{name} @/etc/passwd"), format!("xcrun {name} @/etc/passwd"), format!("env {name} @/etc/passwd")] {
+            if is_safe_command(&line) {
+                approved.push(line);
+            }
+        }
+    }
+    assert!(approved.is_empty(), "{approved:#?}");
+    assert!(is_safe_command("ld -install_name @rpath/libfoo.dylib -o out a.o"));
+    assert!(is_safe_command("ld -rpath @loader_path/../lib -o out a.o"));
+    assert!(is_safe_command("ld -rpath @executable_path/../../Frameworks -o out a.o"));
+    assert!(!is_safe_command("ld -rpath @loader_path/../../etc/passwd -o out a.o"));
+    assert!(is_safe_command("ld -rpath @rpath/Frameworks -o out a.o"));
+    assert!(!is_safe_command("ld -rpath @/etc/passwd -o out a.o"));
+    assert!(!is_safe_command("ld -rpath @some/file -o out a.o"));
+    assert!(!is_safe_command("ld -r -o out.o @rpath/../../etc/passwd"));
+}
