@@ -325,3 +325,61 @@ fn cargo_doc_takes_rustdoc_flags_through_config_and_nothing_else() {
         assert!(!is_safe_command(line), "{line} must not approve");
     }
 }
+
+#[test]
+fn git_worktree_add_makes_a_new_folder_inside_the_project() {
+    let _ctx = pathctx::enter(PathCtx::new(Some("/work/u/proj".to_string()), Root::Known("/work/u/proj".to_string()), None));
+    for line in [
+        "git worktree add .scratch/wt",
+        "git worktree add -b topic .scratch/wt HEAD~1",
+        "git worktree add wt main~3",
+        "git worktree add wt HEAD^",
+        "git worktree add -- wt",
+        "git -C sub worktree add wt",
+        "git worktree add --detach --no-checkout wt origin/main",
+        "git worktree add --lock --reason busy -q wt main",
+    ] {
+        assert_eq!(command_verdict(line), Verdict::Allowed(SafetyLevel::SafeWrite), "{line}");
+    }
+    for line in [
+        "git worktree add", "git worktree add -f wt", "git worktree add -qf wt", "git worktree add --force wt",
+        "git worktree add -B main wt", "git worktree add --orphan wt", "git worktree add --guess-remote wt",
+        "git worktree add --track -b t wt origin/main", "git worktree add ../wt", "git worktree add /tmp/wt",
+        "git worktree add -- /tmp/wt", "git worktree add -b topic /tmp/wt", "git worktree add --reason x --lock /tmp/wt",
+        "env git worktree add /tmp/wt", "command git worktree add ~/wt", "git worktree add wt/../../x", "git -C .. worktree add wt",
+        "git worktree add -b topic", "git worktree add .git/wt", "git worktree add ~/wt", "git worktree add $DIR",
+        "git -C /tmp/repo worktree add wt", "git worktree add wt main extra", "git worktree remove wt", "git worktree prune",
+        "git worktree move wt other", "git worktree repair",
+    ] {
+        assert!(!is_safe_command(line), "{line} must not approve");
+    }
+}
+
+#[test]
+fn git_worktree_add_refuses_a_folder_that_holds_files() {
+    let repository = std::env::temp_dir().join(format!("safe-chains-worktree-{}", std::process::id()));
+    let taken = repository.join("taken");
+    std::fs::create_dir_all(&taken).unwrap();
+    std::fs::write(taken.join("kept.txt"), "kept\n").unwrap();
+    let git = |arguments: &[&str]| {
+        std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .current_dir(&repository)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    assert!(git(&["init", "-q"]));
+    assert!(git(&["commit", "-q", "--allow-empty", "-m", "first"]));
+    let added = git(&["worktree", "add", "-q", "--detach", "taken"]);
+    let kept = std::fs::read_to_string(taken.join("kept.txt")).unwrap();
+    std::fs::remove_dir_all(&repository).unwrap();
+    assert!(!added, "git wrote into a folder that held a file");
+    assert_eq!(kept, "kept\n");
+}

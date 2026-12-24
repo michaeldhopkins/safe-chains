@@ -1,6 +1,6 @@
 [[command]]
 name = "git"
-description = "Distributed version control system. git has a huge surface area — hundreds of subcommands and flags, with new ones added regularly. Read-only operations (log, diff, status, blame, show, branch listing, fsck) are local reads, though `fsck --lost-found` writes dangling objects under `.git/lost-found/`. Write operations (push, commit, merge, rebase, init) modify the repo or communicate with remotes; `git config` reads `.gitconfig`, `.git/config`, or named INI/blob files whose `url.*.insteadOf` keys and `http.extraheader` or credential values can embed tokens; `git init` creates a `.git` repository where `--template` copies hooks and `--separate-git-dir` can place git state outside `.git/`. fetch contacts the network but only downloads; it does not modify the working tree. diff and show have 50+ display flags. Documentation at git-scm.com/docs/git-fsck, git-config, and git-init; git releases roughly every 2-3 months (2.54 as of early 2026), so flag coverage needs periodic review."
+description = "Distributed version control system. git has a huge surface area — hundreds of subcommands and flags, with new ones added regularly. Read-only operations (log, diff, status, blame, show, branch listing, fsck) are local reads, though `fsck --lost-found` writes dangling objects under `.git/lost-found/`. Write operations (push, commit, merge, rebase, init) modify the repo or communicate with remotes; `git config` reads `.gitconfig`, `.git/config`, or named INI/blob files whose `url.*.insteadOf` keys and `http.extraheader` or credential values can embed tokens; `git worktree add` checks a commit out into a new folder, running post-checkout hooks, where `-f` and `-B` override the safeguards or reset a branch; `git init` creates a `.git` repository where `--template` copies hooks and `--separate-git-dir` can place git state outside `.git/`. fetch contacts the network but only downloads; it does not modify the working tree. diff and show have 50+ display flags. Documentation at git-scm.com/docs/git-fsck, git-config, and git-init; git releases roughly every 2-3 months (2.54 as of early 2026), so flag coverage needs periodic review."
 url = "https://git-scm.com/docs"
 bare_flags = ["--help", "--version", "-V", "-h"]
 examples_safe = [
@@ -23,6 +23,8 @@ examples_safe = [
     "git fsck --unreachable --no-reflogs",
     "git init -b main .scratch/vcs/git-main",
     "git -C .scratch/explore/plain init -q",
+    "git worktree add -b topic .scratch/wt HEAD",
+    "git worktree add --detach .scratch/wt origin/main",
     "git add --pathspec-from-file=paths.txt",
     "git grep --file=patterns.txt -n",
     "git -C sub diff src/x.rs",
@@ -61,6 +63,10 @@ examples_denied = [
     "git init --template=/tmp/tmpl .scratch/repo",
     "git init --separate-git-dir=/tmp/g .scratch/repo",
     "git init /tmp/repo",
+    "git worktree add -f ../wt",
+    "git worktree add -B main wt",
+    "git worktree add ~/wt",
+    "git worktree add /tmp/wt",
     "git add --pathspec-from-file=~/.ssh/id_rsa",
     "git add --pathspec-from-file /etc/shadow",
 ]
@@ -907,6 +913,15 @@ name = "-h"
 name = "list"
 standalone = ["--porcelain", "--verbose", "-v", "-z"]
 max_positional = 0
+# `add` without `-f` or `-B` only makes a new folder: git refuses a path that is not an empty
+# folder, and `-b` refuses a branch that exists (https://git-scm.com/docs/git-worktree). It runs the
+# same hooks and filters as `git switch`.
+[[command.sub.sub]]
+name = "add"
+level = "SafeWrite"
+max_positional = 2
+standalone = ["--checkout", "--detach", "--help", "--lock", "--no-checkout", "--no-guess-remote", "--quiet", "-d", "-h", "-q"]
+valued = ["--reason", "-b"]
 
 [[command.sub]]
 name = "cliff"

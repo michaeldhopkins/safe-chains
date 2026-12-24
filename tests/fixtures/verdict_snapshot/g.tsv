@@ -8277,7 +8277,30 @@ git worktree --help	inert
 git worktree --help x	denied
 git worktree -h	inert
 git worktree -h x	denied
+git worktree add	denied
+git worktree add --checkout	denied
+git worktree add --checkout --detach	denied
+git worktree add --checkout --reason x	denied
+git worktree add --checkout x	safe-write
+git worktree add --detach	denied
+git worktree add --detach .scratch/wt origin/main	safe-write
+git worktree add --help	safe-write
+git worktree add --lock	denied
+git worktree add --no-checkout	denied
+git worktree add --no-guess-remote	denied
+git worktree add --quiet	denied
+git worktree add --reason x	denied
+git worktree add -B main wt	denied
+git worktree add -b topic .scratch/wt HEAD	safe-write
+git worktree add -b x	denied
+git worktree add -d	denied
+git worktree add -f ../wt	denied
+git worktree add -h	safe-write
+git worktree add -q	denied
 git worktree add ../new-branch	denied
+git worktree add /tmp/wt	denied
+git worktree add x	safe-write
+git worktree add ~/wt	denied
 git worktree list	inert
 git worktree list --evil	denied
 git worktree list --porcelain	inert

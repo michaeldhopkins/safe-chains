@@ -103,6 +103,9 @@ pub(crate) fn runs_in_a_repository_outside_the_project(tokens: &[Token], reads_o
     if is_git_init(tokens) {
         return init_reaches_outside_the_project(tokens);
     }
+    if let Some((c_dirs, destination, saw_help)) = parse_git_worktree_add(tokens) {
+        return worktree_add_reaches_outside_the_project(tokens, &c_dirs, destination, saw_help);
+    }
     lands_outside_the_project(crate::pathgate::chdir::landing("git", tokens), reads_only && is_a_local_observer(tokens))
 }
 
@@ -275,6 +278,50 @@ fn parse_git_init(tokens: &[Token]) -> Option<(Vec<&str>, Option<&str>, bool)> {
 
 fn is_git_init(tokens: &[Token]) -> bool {
     parse_git_init(tokens).is_some()
+}
+
+fn parse_git_worktree_add(tokens: &[Token]) -> Option<(Vec<&str>, Option<&str>, bool)> {
+    let (Some(sub_at), c_dirs) = find_git_sub_and_c_dirs(tokens) else {
+        return None;
+    };
+    let mut words = tokens[sub_at..].iter().map(Token::as_str);
+    if words.next() != Some("worktree") || words.next() != Some("add") {
+        return None;
+    }
+    let mut saw_help = false;
+    let mut after_sep = false;
+    while let Some(word) = words.next() {
+        if !after_sep && word == "--" {
+            after_sep = true;
+        } else if !after_sep && word.starts_with('-') && word != "-" {
+            saw_help |= matches!(word, "-h" | "--help");
+            if matches!(word, "-b" | "--reason") {
+                words.next();
+            }
+        } else {
+            return Some((c_dirs, Some(word), saw_help));
+        }
+    }
+    Some((c_dirs, None, saw_help))
+}
+
+fn worktree_add_reaches_outside_the_project(tokens: &[Token], c_dirs: &[&str], destination: Option<&str>, saw_help: bool) -> bool {
+    let landing = crate::pathgate::chdir::landing("git", tokens);
+    if c_dirs.iter().any(|dir| !crate::engine::resolve::execute_file_verdict(dir).is_allowed())
+        || lands_outside_the_project(landing.clone(), false)
+    {
+        return true;
+    }
+    let Some(destination) = destination else {
+        return !saw_help;
+    };
+    if !crate::engine::resolve::execute_file_verdict(destination).is_allowed()
+        || lands_outside_the_project(crate::pathgate::chdir::moved_into(landing.clone(), destination), false)
+    {
+        return true;
+    }
+    let _here = crate::pathctx::enter_cwd(landing);
+    !crate::engine::resolve::write_target_verdict(destination).is_allowed()
 }
 
 fn init_reaches_outside_the_project(tokens: &[Token]) -> bool {
