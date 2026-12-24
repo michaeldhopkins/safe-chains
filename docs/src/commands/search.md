@@ -114,6 +114,7 @@ Aliases: `pcretest`
 - `rg --ignore-file ./custom.ignore foo ./src`
 - `rg -f ./patterns.txt ./src`
 - `rg --version`
+
 ### `zgrep`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/zgrep.1.html">https://man7.org/linux/man-pages/man1/zgrep.1.html</a></p>
 

@@ -32,22 +32,17 @@
 - **check-ignore**: Flags: --help, --no-index, --non-matching, --quiet, --stdin, --verbose, -h, -n, -q, -v, -z
 - **cliff** (requires --no-exec): Flags: --bumped-version, --current, --help, --latest, --no-exec, --offline, --topo-order, --unreleased, --use-branch-tags, --verbose, --version, -V, -h, -l, -u, -v, --bump. Valued: --body, --config, --count-tags, --exclude-path, --from-context, --ignore-tags, --include-path, --repository, --skip-commit, --skip-tags, --sort, --strip, --tag, --tag-pattern, --with-commit, --with-tag-message, --workdir, -b, -c, -r, -s, -t, -w, --bump
 - **commit**
-- **config --get**
-- **config --get-all**
-- **config --get-regexp**
-- **config --help**
-- **config --list**
-- **config -h**
-- **config -l**
-- **config**: Flags: --global, --local, --name-only, --show-origin, --show-scope, --system, --worktree, -z. Valued: --blob, --file, -f
+- **config**: Allows reading non-credential configuration keys (`--get`, `--get-all`, `get`, never by pattern), or listing `.gitmodules` via `-f .gitmodules --list` / `--blob *:.gitmodules --list`, with scope and display flags (`--local`, `--global`, `--system`, `--worktree`, `--name-only`, `--show-origin`, `--show-scope`, `--show-names`, `-z`, `--null`, `--no-includes`, `--help`, `-h`) in any order.
 - **count-objects**: Flags: --help, --human-readable, --verbose, -H, -h, -v
 - **describe**: Flags: --all, --always, --contains, --debug, --exact-match, --first-parent, --help, --long, --tags, -h. Valued: --abbrev, --broken, --candidates, --dirty, --exclude, --match
 - **diff**: Flags: --cached, --cc, --check, --color-words, --combined-all-paths, --compact-summary, --cumulative, --dirstat-by-file, --exit-code, --find-copies, --find-copies-harder, --find-renames, --first-parent, --follow, --full-index, --help, --histogram, --ignore-all-space, --ignore-blank-lines, --ignore-cr-at-eol, --ignore-space-at-eol, --ignore-space-change, --ignore-submodules, --merge-base, --minimal, --name-only, --name-status, --no-color, --no-ext-diff, --no-index, --no-patch, --no-prefix, --no-renames, --no-textconv, --numstat, --ours, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --quiet, --raw, --shortstat, --staged, --stat, --summary, --text, --textconv, --theirs, -B, -C, -M, -R, -a, -b, -h, -p, -q, -u, -w, -z, --abbrev, --color, --color-moved, --dirstat, --relative, --submodule, --unified, --word-diff, -U. Valued: --diff-algorithm, --diff-filter, --diff-merges, --dst-prefix, --inter-hunk-context, --line-prefix, --output-indicator-new, --output-indicator-old, --src-prefix, --stat-count, --stat-graph-width, --stat-name-width, --stat-width, --word-diff-regex, -G, -O, -S, --abbrev, --color, --color-moved, --dirstat, --relative, --submodule, --unified, --word-diff, -U
 - **diff-tree**: Flags: --cc, --combined-all-paths, --find-copies-harder, --full-index, --help, --ignore-all-space, --ignore-space-at-eol, --ignore-space-change, --merge-base, --minimal, --name-only, --name-status, --no-commit-id, --no-ext-diff, --no-patch, --no-renames, --numstat, --patch, --patch-with-raw, --patch-with-stat, --pickaxe-all, --raw, --root, --shortstat, --stat, --stdin, --summary, --text, -B, -C, -M, -R, -a, -c, -h, -m, -p, -r, -s, -t, -u, -v, -z. Valued: --abbrev, --diff-algorithm, --diff-filter, --pretty, -O, -S
 - **fetch**: Flags: --all, --append, --atomic, --dry-run, --force, --help, --ipv4, --ipv6, --keep, --multiple, --negotiate-only, --no-auto-gc, --no-auto-maintenance, --no-show-forced-updates, --no-tags, --no-write-fetch-head, --porcelain, --prefetch, --progress, --prune, --prune-tags, --quiet, --refetch, --set-upstream, --show-forced-updates, --stdin, --tags, --unshallow, --update-head-ok, --update-shallow, --verbose, --write-commit-graph, --write-fetch-head, -4, -6, -P, -a, -f, -h, -k, -m, -n, -p, -q, -t, -u, -v. Valued: --deepen, --depth, --filter, --jobs, --negotiation-tip, --recurse-submodules, --refmap, --server-option, --shallow-exclude, --shallow-since, -j, -o
 - **for-each-ref**: Flags: --help, --ignore-case, --include-root-refs, --omit-empty, --perl, --python, --shell, --stdin, --tcl, -h, -p, -s. Valued: --color, --contains, --count, --exclude, --format, --merged, --no-contains, --no-merged, --points-at, --sort
+- **fsck**: Flags: --cache, --connectivity-only, --dangling, --full, --help, --name-objects, --no-cache, --no-connectivity-only, --no-dangling, --no-full, --no-lost-found, --no-name-objects, --no-progress, --no-references, --no-reflogs, --no-root, --no-strict, --no-tags, --no-unreachable, --no-verbose, --progress, --references, --reflogs, --root, --strict, --tags, --unreachable, --verbose, -h, -v
 - **grep**: Flags: --all-match, --and, --basic-regexp, --break, --cached, --column, --count, --exclude-standard, --extended-regexp, --files-with-matches, --files-without-match, --fixed-strings, --full-name, --function-context, --heading, --help, --ignore-case, --index, --invert-match, --line-number, --name-only, --no-color, --null, --only-matching, --perl-regexp, --quiet, --recurse-submodules, --recursive, --show-function, --text, --textconv, --untracked, --word-regexp, -E, -F, -G, -H, -I, -L, -P, -W, -a, -c, -h, -i, -l, -n, -o, -p, -q, -r, -v, -w, -z. Valued: --after-context, --before-context, --color, --context, --file, --max-count, --max-depth, --threads, -A, -B, -C, -e, -f, -m
 - **help**: Positional args accepted
+- **init**: Flags: --bare, --help, --quiet, -h, -q. Valued: -b, --initial-branch, --object-format, --ref-format
 - **log**: Flags: --abbrev-commit, --all, --ancestry-path, --author-date-order, --bisect, --boundary, --branches, --cherry, --cherry-mark, --cherry-pick, --children, --clear-decorations, --compact-summary, --cumulative, --date-order, --dense, --do-walk, --early-output, --first-parent, --follow, --full-diff, --full-history, --graph, --help, --ignore-missing, --invert-grep, --left-only, --left-right, --log-size, --mailmap, --merges, --minimal, --name-only, --name-status, --no-abbrev-commit, --no-color, --no-decorate, --no-expand-tabs, --no-ext-diff, --no-merges, --no-notes, --no-patch, --no-prefix, --no-renames, --no-walk, --numstat, --oneline, --parents, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --reflog, --regexp-ignore-case, --relative-date, --remotes, --reverse, --shortstat, --show-linear-break, --show-notes, --show-pulls, --show-signature, --simplify-by-decoration, --simplify-merges, --source, --sparse, --stat, --stdin, --summary, --tags, --text, --topo-order, --use-mailmap, -0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -h, -i, -p, -q, -s, -u. Valued: --abbrev, --after, --author, --before, --color, --committer, --date, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --exclude, --format, --glob, --grep, --max-count, --max-parents, --min-parents, --pretty, --since, --skip, --until, -G, -L, -S, -n
 - **ls-files**: Flags: --cached, --debug, --deduplicate, --deleted, --directory, --empty-directory, --eol, --error-unmatch, --exclude-standard, --full-name, --help, --ignored, --killed, --modified, --no-empty-directory, --others, --recurse-submodules, --resolve-undo, --sparse, --stage, --unmerged, -c, -d, -f, -h, -i, -k, -m, -o, -r, -s, -t, -u, -v, -z. Valued: --abbrev, --exclude, --exclude-from, --exclude-per-directory, --format, --with-tree, -X, -x
 - **ls-remote**: Flags: --branches, --exit-code, --get-url, --help, --quiet, --refs, --symref, --tags, -b, -h, -q, -t. Valued: --server-option, --sort, -o
@@ -83,6 +78,7 @@
 - **verify-tag**: Flags: --help, --raw, --verbose, -h, -v. Valued: --format
 - **worktree --help**
 - **worktree -h**
+- **worktree add**: Flags: --checkout, --detach, --help, --lock, --no-checkout, --no-guess-remote, --quiet, -d, -h, -q. Valued: --reason, -b
 - **worktree list**: Flags: --porcelain, --verbose, -v, -z
 - Allowed standalone flags: --help, --version, -V, -h
 
@@ -101,6 +97,12 @@
 - `git commit -F msg.txt`
 - `git blame --contents edited.rs edited.rs`
 - `git config -f .gitmodules --list`
+- `git config --get --local user.name`
+- `git fsck --unreachable --no-reflogs`
+- `git init -b main .scratch/vcs/git-main`
+- `git -C .scratch/explore/plain init -q`
+- `git worktree add -b topic .scratch/wt HEAD`
+- `git worktree add --detach .scratch/wt origin/main`
 - `git add --pathspec-from-file=paths.txt`
 - `git grep --file=patterns.txt -n`
 - `git -C sub diff src/x.rs`

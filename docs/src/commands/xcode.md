@@ -275,6 +275,7 @@
 ### `swift-format`
 <p class="cmd-url"><a href="https://github.com/swiftlang/swift-format">https://github.com/swiftlang/swift-format</a></p>
 
+- **format** (requires --in-place, -i): Flags: --color-diagnostics, --help, --ignore-unparsable-files, --in-place, --no-color-diagnostics, --parallel, --recursive, -h, -i, -p, -r. Valued: --assume-filename, --configuration, --enable-experimental-feature, --lines, --offsets. At least 1 positional argument
 - **lint**: Flags: --color-diagnostics, --follow-symlinks, --help, --ignore-unparsable-files, --no-color-diagnostics, --parallel, --recursive, --strict, -h, -p, -r, -s. Valued: --assume-filename, --configuration, --enable-experimental-feature, --lines, --offsets
 - Allowed standalone flags: --help, --version, -h, -v
 
@@ -288,6 +289,9 @@
 - `xcrun swift-format lint --lines 10:25 --offsets 0:120 --assume-filename Main.swift`
 - `swift-format lint -r Sources/`
 - `swift-format --version`
+- `xcrun swift-format format -i Sources/App.swift`
+- `xcrun swift-format format --in-place -r Sources/`
+- `swift-format format --in-place --configuration .swift-format.json Sources/App.swift`
 
 ### `swiftformat`
 <p class="cmd-url"><a href="https://github.com/nicklockwood/SwiftFormat">https://github.com/nicklockwood/SwiftFormat</a></p>
@@ -484,6 +488,7 @@
 - **stapler**: delegates to inner command
 - **swift**: delegates to inner command
 - **swift-format**: delegates to inner command
+- **swiftc**: delegates to inner command
 - **xcodebuild**: delegates to inner command
 - **xcresulttool**: delegates to inner command
 - **xctest**: delegates to inner command
@@ -496,7 +501,11 @@
 - `xcrun --show-sdk-path`
 - `xcrun --toolchain default --find swift`
 - `xcrun --toolchain ./Toolchains/Local.xctoolchain --find swift`
+- `xcrun --sdk macosx swift-format lint Sources/`
 - `xcrun swift-format lint Sources/`
+- `xcrun swift-format format -i Sources/App.swift`
+- `xcrun swiftc --version`
+- `xcrun swiftc -parse Sources/App.swift`
 
 ### `xctest`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/xctest.1.html">https://keith.github.io/xcode-man-pages/xctest.1.html</a></p>

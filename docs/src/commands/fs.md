@@ -490,6 +490,17 @@ Aliases: `gtouch`
 - Allowed valued flags: --charset, --filelimit, --filesfrom, --sort, --timefmt, -H, -I, -L, -P, -T
 - Bare invocation allowed
 
+### `unlink`
+<p class="cmd-url"><a href="https://pubs.opengroup.org/onlinepubs/9799919799/utilities/unlink.html">https://pubs.opengroup.org/onlinepubs/9799919799/utilities/unlink.html</a></p>
+
+- Deletes its file operands within your workspace.
+- Allowed standalone flags: --help, --version
+
+**Examples:**
+
+- `unlink --help`
+- `unlink --version`
+
 ### `unvis`
 <p class="cmd-url"><a href="https://man.freebsd.org/cgi/man.cgi?unvis">https://man.freebsd.org/cgi/man.cgi?unvis</a></p>
 

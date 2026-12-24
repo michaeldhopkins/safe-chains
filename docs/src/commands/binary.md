@@ -19,10 +19,17 @@
 - `mdls -n kMDItemFSName ~/Library/Preferences/com.apple.finder.plist`
 
 ### `nm`
-<p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/nm.1.html">https://man7.org/linux/man-pages/man1/nm.1.html</a></p>
+<p class="cmd-url"><a href="https://sourceware.org/binutils/docs/binutils/nm.html">https://sourceware.org/binutils/docs/binutils/nm.html</a></p>
 
-- Allowed standalone flags: -A, -B, -C, -D, -P, -S, -V, -a, -g, -h, -j, -l, -m, -n, -o, -p, -r, -s, -u, -v, -x, --debug-syms, --defined-only, --demangle, --dynamic, --extern-only, --help, --line-numbers, --no-demangle, --no-llvm-bc, --no-sort, --numeric-sort, --portability, --print-armap, --print-file-name, --print-size, --reverse-sort, --special-syms, --undefined-only, --version
-- Allowed valued flags: -f, -t, --format, --radix, --size-sort, --target
+- Allowed standalone flags: -A, -B, -C, -D, -P, -S, -U, -V, -W, -a, -g, -h, -j, -l, -m, -n, -o, -p, -r, -s, -u, -v, -x, --add-dyldinfo, --add-inlinedinfo, --debug-syms, --defined-only, --demangle, --dyldinfo-only, --dynamic, --export-symbols, --extern-only, --help, --line-numbers, --no-demangle, --no-llvm-bc, --no-sort, --no-weak, --numeric-sort, --portability, --print-armap, --print-file-name, --print-size, --quiet, --reverse-sort, --size-sort, --special-syms, --undefined-only, --version
+- Allowed valued flags: -X, -f, -t, --arch, --format, --radix, --target
+
+**Examples:**
+
+- `nm a.out`
+- `nm -gU /usr/lib/system/libsystem_malloc.dylib`
+- `nm --defined-only --numeric-sort ./target/debug/app`
+- `nm --arch arm64 ./foo.o`
 
 ### `od`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#od-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#od-invocation</a></p>

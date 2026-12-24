@@ -48,6 +48,7 @@ mod printed;
 #[cfg(test)]
 mod proptests;
 pub(crate) mod rebinding;
+mod redirects;
 mod reserved;
 mod scope_budget;
 mod search_quote;

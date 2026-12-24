@@ -1891,13 +1891,16 @@ Aliases: `python`
 ### `swiftc`
 <p class="cmd-url"><a href="https://www.swift.org/documentation/swift-compiler/">https://www.swift.org/documentation/swift-compiler/</a></p>
 
-- Allowed standalone flags: --help, --version, -h, -version
-- Bare invocation allowed
+- Requires --help, --version, -help, -parse, -typecheck, -version.
+- Allowed standalone flags: --color-diagnostics, --help, --no-color-diagnostics, --version, -application-extension, -application-extension-library, -color-diagnostics, -continue-building-after-errors, -enable-bare-slash-regex, -help, -no-color-diagnostics, -no-warnings-as-errors, -no-whole-module-optimization, -nostdimport, -nostdlibimport, -parse, -parse-as-library, -parseable-output, -strict-memory-safety, -suppress-notes, -suppress-remarks, -suppress-warnings, -typecheck, -version, -warn-concurrency, -warn-implicit-overrides, -warnings-as-errors, -whole-module-optimization
+- Allowed valued flags: -D, -F, -Fsystem, -I, -Isystem, -default-isolation, -diagnostic-style, -disable-experimental-feature, -disable-upcoming-feature, -enable-experimental-feature, -enable-upcoming-feature, -j, -language-mode, -module-name, -package-name, -sdk, -strict-concurrency, -swift-version, -target
 
 **Examples:**
 
-- `swiftc`
 - `swiftc --version`
+- `swiftc -parse Sources/App.swift`
+- `swiftc -typecheck -swift-version 6 Sources/App.swift`
+- `swiftc -parse -I ./Sources -F ./Frameworks Sources/App.swift`
 
 ### `syft`
 <p class="cmd-url"><a href="https://github.com/anchore/syft">https://github.com/anchore/syft</a></p>

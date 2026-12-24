@@ -150,6 +150,25 @@ Aliases: `gprintenv`
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
+### `set`
+<p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html">https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html</a></p>
+
+
+
+**Examples:**
+
+- `set -euo pipefail`
+- `set -e`
+- `set +e`
+- `set -eu`
+- `set +euo pipefail`
+- `set -E -T`
+- `set -o errexit -o nounset -o pipefail`
+- `set -o err_exit -o no_unset -o pipe_fail`
+- `set -o unset`
+- `set -o errtrace`
+- `set -o functrace`
+
 ### `shopt`
 <p class="cmd-url"><a href="https://www.gnu.org/software/bash/manual/bash.html#The-Shopt-Builtin">https://www.gnu.org/software/bash/manual/bash.html#The-Shopt-Builtin</a></p>
 

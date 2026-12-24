@@ -425,7 +425,6 @@ Aliases: `pip3`
 - Bare invocation allowed
 - Allowed standalone flags: --cache-clear, --cache-show, --co, --collect-only, --doctest-modules, --help, --last-failed, --lf, --markers, --new-first, --nf, --no-header, --quiet, --showlocals, --stepwise, --strict-markers, --verbose, --version, -h, -l, -q, -v, -x
 - Allowed valued flags: --basetemp, --color, --confcutdir, --deselect, --durations, --ignore, --import-mode, --junitxml, --log-cli-level, --maxfail, --rootdir, --timeout, -c, -k, -m, -r, -W
-- Bare invocation allowed
 
 **Examples:**
 

@@ -39,6 +39,7 @@ use capability::{
     breadth_scale, creates, destroys, executes, mutates, observe_process, observes, observes_path, overwrites, reads_content, reads_path,
     reads_to_model, worst, writes_export_file,
 };
+use flags::{path_flag_caps, walk_positionals};
 pub(crate) use locus::{FrozenWrite, anchoring_of, frozen_write_kind, is_unpinnable, names_credential_store};
 use locus::{classify_locus, read_locus, write_locus};
 
@@ -592,25 +593,6 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
         // (grep). Neither reaches here, so both fail closed.
         PositionalRole::None | PositionalRole::PatternThenRead => worst("behavior: operand role not resolvable without a hook (§0)"),
     }
-}
-
-/// Capabilities for a command's declared PATH-FLAGS: a valued flag whose value is a path
-/// (`touch -r REF` reads REF's timestamp) is gated by its role's locus, exactly like an operand
-/// — so an out-of-workspace value denies. Folds the `[command.path_gate]` idea into behavior.
-fn path_flag_caps(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token]) -> Vec<Capability> {
-    use crate::registry::types::PathRole;
-    let mut caps = Vec::new();
-    for pf in &spec.path_flags {
-        let short = pf.short.unwrap_or(0);
-        let long = pf.long.as_deref().unwrap_or("");
-        if let Some(v) = flags::walk_value(&spec.valued_short, tokens, short, long) {
-            caps.push(match pf.role {
-                PathRole::Read => observes_path(v, Scale::Single, "behavior: a flag value is a read path"),
-                PathRole::Write => mutates(write_locus(v), Scale::Single, "behavior: a flag value is a write path"),
-            });
-        }
-    }
-    caps
 }
 
 /// The `Scale` for a behavior resolution: `single` always yields one item; `breadth` widens on

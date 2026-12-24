@@ -919,6 +919,7 @@ max_positional = 0
 [[command.sub.sub]]
 name = "add"
 level = "SafeWrite"
+writes_cwd = "source"
 max_positional = 2
 standalone = ["--checkout", "--detach", "--help", "--lock", "--no-checkout", "--no-guess-remote", "--quiet", "-d", "-h", "-q"]
 valued = ["--reason", "-b"]

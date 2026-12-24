@@ -107,6 +107,7 @@
 
 **Examples:**
 
+- `cargo doc --config 'build.rustdocflags=["-D", "warnings"]'`
 - `cargo fuzz --version`
 - `cargo +nightly build`
 - `cargo +nightly test`

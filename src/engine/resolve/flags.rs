@@ -3,7 +3,29 @@
 //! its own parser — its short options carry richer semantics (a value-short can supply a
 //! pattern vs a count). Flag lists are lowered from TOML at build time and passed as slices.
 
+use super::capability::{mutates, observes_path};
+use super::locus::write_locus;
+use crate::engine::facet::{Capability, Scale};
 use crate::parse::{Token, has_flag};
+
+/// Capabilities for a command's declared PATH-FLAGS: a valued flag whose value is a path
+/// (`touch -r REF` reads REF's timestamp) is gated by its role's locus, exactly like an operand
+/// — so an out-of-workspace value denies. Folds the `[command.path_gate]` idea into behavior.
+pub(super) fn path_flag_caps(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token]) -> Vec<Capability> {
+    use crate::registry::types::PathRole;
+    let mut caps = Vec::new();
+    for pf in &spec.path_flags {
+        let short = pf.short.unwrap_or(0);
+        let long = pf.long.as_deref().unwrap_or("");
+        if let Some(v) = walk_value(&spec.valued_short, tokens, short, long) {
+            caps.push(match pf.role {
+                PathRole::Read => observes_path(v, Scale::Single, "behavior: a flag value is a read path"),
+                PathRole::Write => mutates(write_locus(v), Scale::Single, "behavior: a flag value is a write path"),
+            });
+        }
+    }
+    caps
+}
 
 enum FlagKind {
     Unknown,
