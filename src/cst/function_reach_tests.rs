@@ -267,6 +267,17 @@ fn an_argument_is_one_known_word_only_when_listed_as_one() {
 }
 
 #[test]
+fn a_leading_tilde_word_is_known_and_keeps_the_later_positions() {
+    approved(&["f(){ cat \"$2\"; }; f ~/notes.txt a.txt"]);
+}
+
+#[test]
+fn a_single_quoted_word_holding_a_dollar_is_not_known() {
+    refused(&["f(){ cat \"$2\"; }; f '$x' a.txt"]);
+    approved(&["f(){ cat \"$2\"; }; f 'x' a.txt"]);
+}
+
+#[test]
 fn an_argument_zsh_would_read_past_the_name_is_not_taken_as_the_value() {
     refused(&["f(){ sort x \"$2\"; }; for v in ./a; do f \"$v:h\" -u; done", "f(){ cat \"$1\"; }; for v in a; do f \"$v:&\"; done"]);
     approved(&["f(){ cat \"$1\"; }; for v in a; do f \"$v\"; done"]);
