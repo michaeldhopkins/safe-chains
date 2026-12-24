@@ -867,6 +867,10 @@ Aliases: `g++`, `cc`, `c++`
 - Allowed standalone flags: --help, --version, -h
 - Bare invocation allowed
 
+**Examples:**
+
+- `husky`
+
 ### `identify`
 <p class="cmd-url"><a href="https://imagemagick.org/script/identify.php">https://imagemagick.org/script/identify.php</a></p>
 

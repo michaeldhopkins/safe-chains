@@ -7,3 +7,7 @@ level = "SafeWrite"
 bare = true
 max_positional = 1
 standalone = ["--help", "--version", "-h"]
+examples_safe = ["husky"]
+
+[command.path_gate]
+positional = "write"

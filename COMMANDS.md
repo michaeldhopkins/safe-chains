@@ -7219,6 +7219,10 @@ Aliases: `hf`
 - Allowed standalone flags: --help, --version, -h
 - Bare invocation allowed
 
+**Examples:**
+
+- `husky`
+
 ### `hx`
 <p class="cmd-url"><a href="https://docs.helix-editor.com/">https://docs.helix-editor.com/</a></p>
 
