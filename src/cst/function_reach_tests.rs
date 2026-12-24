@@ -252,6 +252,7 @@ fn an_argument_is_one_known_word_only_when_listed_as_one() {
         "f(){ cat \"$2\"; }; q=a; f {\"$q\",~/.ssh/id_rsa}",
         "g(){ cat \"$2\"; }; f(){ g $x; }; x=./ax/etc/shadow; IFS=x f",
         "g(){ cat \"$1\"; }; f(){ g ~/shadow; }; HOME=/etc f",
+        "f(){ sort x \"$2\"; }; for v in 'a$b'; do f \"$v\" -u; done",
     ]);
     approved(&[
         "show() { ls \"$1\"; }; show src",
