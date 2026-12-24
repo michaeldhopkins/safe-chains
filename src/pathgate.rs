@@ -455,7 +455,7 @@ pub(crate) mod chdir;
 mod role;
 pub(crate) use role::Role;
 #[cfg(test)]
-pub(crate) use role::{go_ldflags_verdict, plugin_verdict};
+pub(crate) use role::{go_compiler_flags_verdict, go_ldflags_verdict, plugin_verdict};
 use role::{judge, judge_at};
 mod flag_match;
 mod walk;

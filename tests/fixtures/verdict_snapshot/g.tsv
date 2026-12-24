@@ -11538,8 +11538,10 @@ gnutls-certtool -u	safe-write
 gnutls-certtool -v x	safe-write
 gnutls-certtool x	safe-write
 go	denied
+go --gccgoflags x	denied
+go --gcflags x	denied
 go --help	inert
-go --help --ldflags x	denied
+go --help --gccgoflags x	denied
 go --help --version	denied
 go --help x	denied
 go --ldflags x	denied
@@ -11547,27 +11549,47 @@ go --modfile x	denied
 go --overlay x	denied
 go --version	inert
 go -V	inert
+go -asmflags x	denied
+go -gccgoflags x	denied
+go -gcflags x	denied
 go -h	inert
 go -ldflags x	denied
 go -modfile x	denied
 go -o x	denied
 go -overlay x	denied
 go build	denied
+go build --gcflags=-cpuprofile=/tmp/y/c ./...	denied
 go build --help	safe-write
 go build --help -a	safe-write
-go build --help -asmflags x	safe-write
+go build --help -asmflags x	denied
 go build --help x	safe-write
 go build -a	safe-write
 go build -asan	safe-write
-go build -asmflags x	safe-write
+go build -asmflags x	denied
+go build -asmflags='-o /tmp/y/o' ./...	denied
+go build -asmflags=-S ./...	safe-write
+go build -asmflags=all=-o=/tmp/y/o ./...	denied
 go build -buildmode x	safe-write
 go build -buildvcs x	safe-write
 go build -compiler x	safe-write
 go build -cover	safe-write
 go build -covermode x	safe-write
 go build -coverpkg x	safe-write
-go build -gccgoflags x	safe-write
-go build -gcflags x	safe-write
+go build -gccgoflags x	denied
+go build -gccgoflags=-B/tmp/y ./...	denied
+go build -gccgoflags=all=-m ./...	safe-write
+go build -gcflags -cpuprofile=/tmp/y/c ./...	denied
+go build -gcflags x	denied
+go build -gcflags="$F" ./...	denied
+go build -gcflags='all=-N -l' ./...	safe-write
+go build -gcflags='all=-N -memprofile=/tmp/y/m' ./...	denied
+go build -gcflags=-N -gcflags=-cpuprofile=/tmp/y/c ./...	denied
+go build -gcflags=-cpuprofile=/tmp/y/c ./...	denied
+go build -gcflags=-m ./...	safe-write
+go build -gcflags=-memprofile=/tmp/y/m ./...	denied
+go build -gcflags=./...=-m ./...	safe-write
+go build -gcflags=all ./...	denied
+go build -gcflags=example.com/m/...=-m ./...	safe-write
 go build -h	safe-write
 go build -installsuffix x	safe-write
 go build -ldflags x	denied
@@ -11614,11 +11636,11 @@ go help x	inert
 go list	inert
 go list --help	inert
 go list --help -a	inert
-go list --help -asmflags x	inert
+go list --help -asmflags x	denied
 go list --help x	inert
 go list -a	inert
 go list -asan	inert
-go list -asmflags x	inert
+go list -asmflags x	denied
 go list -buildmode x	inert
 go list -buildvcs x	inert
 go list -compiled	inert
@@ -11631,8 +11653,8 @@ go list -e	inert
 go list -export	inert
 go list -f x	inert
 go list -find	inert
-go list -gccgoflags x	inert
-go list -gcflags x	inert
+go list -gccgoflags x	denied
+go list -gcflags x	denied
 go list -h	inert
 go list -installsuffix x	inert
 go list -json x	inert
@@ -11685,19 +11707,21 @@ go mod x	denied
 go run	denied
 go run --help	inert
 go run --help -a	inert
-go run --help -asmflags x	inert
+go run --help -asmflags x	denied
 go run --help x	denied
 go run -a	inert
 go run -asan	inert
-go run -asmflags x	inert
+go run -asmflags x	denied
 go run -buildmode x	inert
 go run -buildvcs x	inert
 go run -compiler x	inert
 go run -cover	inert
 go run -covermode x	inert
 go run -coverpkg x	inert
-go run -gccgoflags x	inert
-go run -gcflags x	inert
+go run -gccgoflags x	denied
+go run -gcflags x	denied
+go run -gcflags=-cpuprofile=/tmp/y/c .	denied
+go run -gcflags=-m .	safe-write
 go run -h	inert
 go run -installsuffix x	inert
 go run -ldflags x	denied
@@ -11730,11 +11754,12 @@ go run ~/evil.go	denied
 go test	denied
 go test --help	safe-read
 go test --help -a	safe-read
-go test --help -asmflags x	safe-read
+go test --help -asmflags x	denied
 go test --help x	safe-read
 go test -a	safe-read
 go test -asan	safe-read
-go test -asmflags x	safe-read
+go test -asmflags x	denied
+go test -asmflags='-o /tmp/y/o' ./...	denied
 go test -bench x	safe-read
 go test -benchmem	safe-read
 go test -benchtime x	safe-read
@@ -11754,8 +11779,12 @@ go test -failfast	safe-read
 go test -fuzz x	safe-read
 go test -fuzzminimizetime x	safe-read
 go test -fuzztime x	safe-read
-go test -gccgoflags x	safe-read
-go test -gcflags x	safe-read
+go test -gccgoflags x	denied
+go test -gccgoflags=-B/tmp/y ./...	denied
+go test -gcflags -memprofile=/tmp/y/m ./...	denied
+go test -gcflags x	denied
+go test -gcflags='-N -l' ./...	safe-read
+go test -gcflags=-cpuprofile=/tmp/y/c ./...	denied
 go test -h	safe-read
 go test -installsuffix x	safe-read
 go test -json	safe-read
@@ -11803,11 +11832,11 @@ go version x	inert
 go vet	safe-read
 go vet --help	safe-read
 go vet --help -a	safe-read
-go vet --help -asmflags x	safe-read
+go vet --help -asmflags x	denied
 go vet --help x	safe-read
 go vet -a	safe-read
 go vet -asan	safe-read
-go vet -asmflags x	safe-read
+go vet -asmflags x	denied
 go vet -buildmode x	safe-read
 go vet -buildvcs x	safe-read
 go vet -c x	safe-read
@@ -11815,8 +11844,10 @@ go vet -compiler x	safe-read
 go vet -cover	safe-read
 go vet -covermode x	safe-read
 go vet -coverpkg x	safe-read
-go vet -gccgoflags x	safe-read
-go vet -gcflags x	safe-read
+go vet -gccgoflags x	denied
+go vet -gcflags x	denied
+go vet -gcflags=-cpuprofile=/tmp/y/c ./...	denied
+go vet -gcflags=all=-l ./...	safe-read
 go vet -h	safe-read
 go vet -installsuffix x	safe-read
 go vet -json	safe-read

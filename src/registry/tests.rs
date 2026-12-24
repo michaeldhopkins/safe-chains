@@ -6939,6 +6939,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::Plugin => crate::pathgate::plugin_verdict,
             Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict,
             Role::GoLdflags => crate::pathgate::go_ldflags_verdict,
+            Role::GoCompilerFlags => crate::pathgate::go_compiler_flags_verdict,
             Role::UvPython => uv_python,
             Role::UvConfigFile => crate::envvars::uv_config_file_verdict,
             Role::Refused => refused,
@@ -7012,6 +7013,7 @@ fn every_declared_path_flag_actually_gates() {
             Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
             Role::RemoteShell => "/tmp/sc-probe/ssh",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
+            Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
             Role::Refused => "x",
             Role::Ignore => continue,
         };
@@ -7094,6 +7096,7 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
                 Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
                 Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
+                Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
                 Role::Refused => "x",
                 Role::Ignore => continue,
             };

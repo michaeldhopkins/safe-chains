@@ -11,8 +11,34 @@ examples_safe = [
   "go run main.go",
   "go build ./...",
   "go test ./...",
+  "go build -gcflags=-m ./...",
+  "go build -gcflags='all=-N -l' ./...",
+  "go build -gcflags=./...=-m ./...",
+  "go build -asmflags=-S ./...",
+  "go build -gcflags=example.com/m/...=-m ./...",
+  "go build -gccgoflags=all=-m ./...",
+  "go test -gcflags='-N -l' ./...",
+  "go vet -gcflags=all=-l ./...",
+  "go run -gcflags=-m .",
 ]
 examples_denied = [
+  "go build -gcflags=-cpuprofile=/tmp/y/c ./...",
+  "go build -gcflags=-memprofile=/tmp/y/m ./...",
+  "go build -gcflags='all=-N -memprofile=/tmp/y/m' ./...",
+  "go build -gcflags -cpuprofile=/tmp/y/c ./...",
+  "go build --gcflags=-cpuprofile=/tmp/y/c ./...",
+  "go build -gcflags=-N -gcflags=-cpuprofile=/tmp/y/c ./...",
+  "go build -asmflags='-o /tmp/y/o' ./...",
+  "go build -asmflags=all=-o=/tmp/y/o ./...",
+  "go build -gccgoflags=-B/tmp/y ./...",
+  "go test -gcflags=-cpuprofile=/tmp/y/c ./...",
+  "go test -gcflags -memprofile=/tmp/y/m ./...",
+  "go test -asmflags='-o /tmp/y/o' ./...",
+  "go test -gccgoflags=-B/tmp/y ./...",
+  "go vet -gcflags=-cpuprofile=/tmp/y/c ./...",
+  "go run -gcflags=-cpuprofile=/tmp/y/c .",
+  "go build -gcflags=\"$F\" ./...",
+  "go build -gcflags=all ./...",
   "go run ~/evil.go",
   "go run /tmp/x.go",
   "go run rsc.io/goversion@latest",
@@ -22,7 +48,7 @@ examples_denied = [
 
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write", "-ldflags" = "go_ldflags", "--ldflags" = "go_ldflags", "-overlay" = "exec", "--overlay" = "exec", "-modfile" = "exec", "--modfile" = "exec" }
+flags = { "-o" = "write", "-ldflags" = "go_ldflags", "--ldflags" = "go_ldflags", "-overlay" = "exec", "--overlay" = "exec", "-modfile" = "exec", "--modfile" = "exec", "-asmflags" = "go_compiler_flags", "-gccgoflags" = "go_compiler_flags", "--gccgoflags" = "go_compiler_flags", "-gcflags" = "go_compiler_flags", "--gcflags" = "go_compiler_flags" }
 
 [[command.sub]]
 name = "build"

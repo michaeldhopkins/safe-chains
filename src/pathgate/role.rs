@@ -43,6 +43,9 @@ pub(crate) enum Role {
     /// The `-ldflags` of `go`, where `-extld` names the linker to run and `-extldflags` its flags.
     #[serde(rename = "go_ldflags")]
     GoLdflags,
+    /// The `-gcflags`, `-asmflags` and `-gccgoflags` of `go`, which can name files the compiler writes.
+    #[serde(rename = "go_compiler_flags")]
+    GoCompilerFlags,
     #[serde(rename = "uv_config_file")]
     UvConfigFile,
     /// The interpreter uv runs, judged as `UV_PYTHON` is.
@@ -70,7 +73,7 @@ impl Role {
             Role::ReadTree => 2,
             Role::Write => 3,
             Role::AppleDevPath => 4,
-            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::UvConfigFile | Role::UvPython => 5,
+            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::GoCompilerFlags | Role::UvConfigFile | Role::UvPython => 5,
             Role::Plugin => 6,
             Role::Refused => 7,
         }
@@ -96,6 +99,7 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
         Role::GoLdflags => go_ldflags_verdict(path),
         Role::UvConfigFile => crate::envvars::uv_config_file_verdict(path),
+        Role::GoCompilerFlags => go_compiler_flags_verdict(path),
         Role::UvPython => crate::envvars::assignment_verdict("UV_PYTHON", path),
         Role::Refused => Verdict::Denied,
     }
@@ -115,6 +119,24 @@ pub(crate) fn go_ldflags_verdict(value: &str) -> Verdict {
     } else {
         Verdict::Denied
     }
+}
+
+/// A value may name the packages it applies to first, as `all=-N -l` does.
+pub(crate) fn go_compiler_flags_verdict(value: &str) -> Verdict {
+    let hidden = value.contains("__SAFE_CHAINS_") || value.contains(['$', '`']);
+    let value = value.trim_start_matches(is_go_space);
+    let flags = if value.is_empty() || value.starts_with('-') {
+        Some(value)
+    } else {
+        value
+            .split_once('=')
+            .filter(|(pattern, _)| !pattern.is_empty() && !pattern.starts_with(['\'', '"', '~', '/']))
+            .map(|(_, flags)| flags)
+    };
+    let inert = flags
+        .and_then(go_flag_list)
+        .is_some_and(|words| words.iter().all(|word| matches!(*word, "-N" | "-l" | "-m" | "-S")));
+    if !hidden && inert { Verdict::Allowed(crate::verdict::SafetyLevel::Inert) } else { Verdict::Denied }
 }
 
 const fn is_go_space(c: char) -> bool {
@@ -198,7 +220,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 12] = [
+    const ALL: [(Role, &str); 13] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -210,6 +232,7 @@ mod tests {
         (Role::Refused, "refused"),
         (Role::Plugin, "plugin"),
         (Role::UvConfigFile, "uv_config_file"),
+        (Role::GoCompilerFlags, "go_compiler_flags"),
         (Role::UvPython, "uv_python"),
     ];
 
@@ -228,7 +251,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..12, b in 0usize..12) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..13, b in 0usize..13) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {
