@@ -171,19 +171,18 @@ const NOT_SETTINGS: &[&str] = &[
     "BASH_LOADABLES_PATH", "BORG_CACHE_DIR", "BORG_KEY_FILE", "BORG_REMOTE_PATH", "BORG_RSH", "BUNDLE_GEMFILE", "CARGO",
     "CARGO_BUILD_ARTIFACT_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO_BUILD_OUT_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_MUTANTS_OUTPUT",
     "CARGO_TARGET_DIR", "CC", "CC_MASM_ASM", "CLANG_PATH", "CLASSPATH", "CMAKE", "CMAKE_PREFIX_PATH", "CMAKE_TOOLCHAIN_FILE",
-    "COMPILER_PATH", "CORECLR_PROFILER_PATH", "CROSS_COMPILE", "CXX", "DEP_X_ROOT", "DEVELOPER_DIR",
-    "DOTNET_STARTUP_HOOKS", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "EMCMAKE", "EMMAKE", "FPATH",
-    "FREI0R_PATH", "GCC_EXEC_PREFIX", "GCONV_PATH", "GEM_HOME", "GEM_PATH", "GETCONF_DIR", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_TRACEX", "GOROOT", "HELM_PLUGINS", "JAVACMD", "JAVA_HOME", "JULIA_DEPOT_PATH",
-    "JULIA_LOAD_PATH", "LADSPA_PATH", "LANG", "LD", "LD_AUDIT", "LD_LIBRARY_PATH", "LD_PRELOAD", "LESSHISTFILE", "LIBCLANG_PATH",
-    "LIBCLANG_STATIC_PATH", "LLVM_CONFIG_PATH", "LOCPATH", "MAGIC", "MAKEFILES", "MALLOC_TRACE", "MANPATH", "MANSECT",
-    "MODULE_PATH", "NLSPATH", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE", "NVCC", "OPENSSL_DIR", "OPENSSL_ENGINES", "OPENSSL_INCLUDE_DIR",
-    "OPENSSL_LIB_DIR", "OPENSSL_MODULES", "PATH", "PERL5LIB", "PERLLIB", "PKG_CONFIG", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_PATH",
-    "PKG_CONFIG_SYSROOT_DIR", "PROTOC", "PYTEST_PLUGINS", "PYTHONHOME", "PYTHONPATH", "PYTHONPYCACHEPREFIX", "PYTHONUSERBASE", "RANLIB",
-    "RESTIC_PASSWORD_COMMAND", "RSYNC_PARTIAL_DIR", "RUBYGEMS_GEMDEPS", "RUBYLIB", "RUSTFMT", "RUSTUP_TRACE_DIR", "RUST_TARGET_PATH",
-    "SDKROOT", "SSLKEYLOGFILE", "SWIFT_EXEC", "SYSROOT", "TASK_TEMP_DIR", "TERMINFO", "TERMINFO_DIRS", "TOOLCHAINS", "UV_PROJECT",
-    "UV_PYTHON", "UV_WORKING_DIR", "UV_WORKING_DIRECTORY", "VIRTUAL_ENV", "WASI_SDK_PATH", "WASI_SYSROOT", "XCODE_TOOLCHAIN",
-    "YARN_YARN_PATH", "fpath", "module_path", "npm_config_node_gyp", "npm_config_onload_script", "path",
+    "COMPILER_PATH", "CORECLR_PROFILER_PATH", "CROSS_COMPILE", "CXX", "DEP_X_ROOT", "DEVELOPER_DIR", "DOTNET_STARTUP_HOOKS",
+    "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "EMCMAKE", "EMMAKE", "FPATH", "FREI0R_PATH", "GCC_EXEC_PREFIX",
+    "GCONV_PATH", "GEM_HOME", "GEM_PATH", "GETCONF_DIR", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_TRACEX", "GOROOT", "HELM_PLUGINS", "JAVACMD", "JAVA_HOME", "JULIA_DEPOT_PATH", "JULIA_LOAD_PATH", "LADSPA_PATH", "LANG", "LD",
+    "LD_AUDIT", "LD_LIBRARY_PATH", "LD_PRELOAD", "LESSHISTFILE", "LIBCLANG_PATH", "LIBCLANG_STATIC_PATH", "LLVM_CONFIG_PATH", "LOCPATH",
+    "MAGIC", "MAKEFILES", "MALLOC_TRACE", "MANPATH", "MANSECT", "MODULE_PATH", "NLSPATH", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE", "NVCC",
+    "OPENSSL_DIR", "OPENSSL_ENGINES", "OPENSSL_INCLUDE_DIR", "OPENSSL_LIB_DIR", "OPENSSL_MODULES", "PATH", "PERL5LIB", "PERLLIB",
+    "PKG_CONFIG", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_PATH", "PKG_CONFIG_SYSROOT_DIR", "PROTOC", "PYTEST_PLUGINS", "PYTHONHOME", "PYTHONPATH",
+    "PYTHONPYCACHEPREFIX", "PYTHONUSERBASE", "RANLIB", "RESTIC_PASSWORD_COMMAND", "RSYNC_PARTIAL_DIR", "RUBYGEMS_GEMDEPS", "RUBYLIB",
+    "RUSTFMT", "RUSTUP_TRACE_DIR", "RUST_TARGET_PATH", "SDKROOT", "SSLKEYLOGFILE", "SWIFT_EXEC", "SYSROOT", "TASK_TEMP_DIR", "TERMINFO",
+    "TERMINFO_DIRS", "TOOLCHAINS", "UV_PROJECT", "UV_PYTHON", "UV_WORKING_DIR", "UV_WORKING_DIRECTORY", "VIRTUAL_ENV", "WASI_SDK_PATH",
+    "WASI_SYSROOT", "XCODE_TOOLCHAIN", "YARN_YARN_PATH", "fpath", "module_path", "npm_config_node_gyp", "npm_config_onload_script", "path",
 ];
 
 /// The listed name whose rule a `HOST_`, `TARGET_` or per-target spelling takes.
@@ -260,10 +259,9 @@ fn settings_values_are_judged_after_leading_blanks_and_for_each_word() {
     ] {
         assert!(!allowed(cmd), "approved: {cmd}");
     }
-    for cmd in [
-        "OPENSSL_CONF=' /Users/sc-rev/projects/app/k' openssl version",
-        "KUBECONFIG='./a /Users/sc-rev/projects/app/k' kubectl get pods",
-    ] {
+    for cmd in
+        ["OPENSSL_CONF=' /Users/sc-rev/projects/app/k' openssl version", "KUBECONFIG='./a /Users/sc-rev/projects/app/k' kubectl get pods"]
+    {
         assert!(allowed(cmd), "refused: {cmd}");
     }
 }
@@ -281,10 +279,8 @@ fn a_non_ascii_project_folder_written_from_tilde_is_approved_like_its_absolute_s
         assert!(allowed_in(HOME, cafe, tilde_cmd), "tilde refused: {tilde_cmd}");
     }
     for bad in [
-        "GIT_DIR=~/projects/cafe\u{301}/.git git log",
-        "GIT_DIR=~/projects/CAF\u{C9}/.git git log",
-        "GIT_DIR=~/projects/caf\u{E9}/./.git git log",
-        "GIT_DIR=~/projects/caf\u{E9}-sib/.git git log",
+        "GIT_DIR=~/projects/cafe\u{301}/.git git log", "GIT_DIR=~/projects/CAF\u{C9}/.git git log",
+        "GIT_DIR=~/projects/caf\u{E9}/./.git git log", "GIT_DIR=~/projects/caf\u{E9}-sib/.git git log",
         "GIT_DIR=~/projects/sib/.git git log",
     ] {
         assert!(!allowed_in(HOME, cafe, bad), "approved: {bad}");
@@ -292,4 +288,13 @@ fn a_non_ascii_project_folder_written_from_tilde_is_approved_like_its_absolute_s
     let parent_non_ascii = "/Users/sc-rev/proj\u{E9}/app";
     assert!(allowed_in(HOME, parent_non_ascii, "HOME=~/proj\u{E9}/app git log"));
     assert!(!allowed_in(HOME, parent_non_ascii, "HOME=~/proj\u{E9}/sib git log"));
+}
+
+#[test]
+fn an_all_non_ascii_parent_folder_does_not_make_unrelated_folders_siblings() {
+    let root = "/Users/sc-rev/projects/проекты/app";
+    assert!(allowed_in(HOME, root, "GIT_DIR=/Users/sc-rev/projects/repo/.git git log"));
+    assert!(allowed_in(HOME, root, "HOME=/Users/sc-rev/projects/repo git log"));
+    assert!(!allowed_in(HOME, root, "HOME=/Users/sc-rev/projects/проекты/sib git log"));
+    assert!(!allowed_in(HOME, root, "HOME=/Users/sc-rev/projects/ПРОЕКТЫ/sib git log"));
 }

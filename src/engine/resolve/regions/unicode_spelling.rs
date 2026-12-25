@@ -309,4 +309,31 @@ mod tests {
             proptest::prop_assert!(s.write_locus >= a.write_locus, "{} writes as {}", spelled, ascii);
         }
     }
+
+    #[test]
+    fn a_name_without_ascii_letters_matches_only_itself_under_unicode_foldings() {
+        use super::may_be_one_name;
+        for (a, b) in
+            [("проекты", "repo"), ("文档", "bin"), ("文档", "书"), ("проекты", "文档"), ("caf\u{E9}", "na\u{EF}ve"), ("caf\u{E9}", "cafe")]
+        {
+            assert!(!may_be_one_name(a, b), "{a} matched {b}");
+            assert!(!may_be_one_name(b, a), "{b} matched {a}");
+        }
+        for (a, b) in [
+            ("проекты", "проекты"),
+            ("проекты", "ПРОЕКТЫ"),
+            ("文档", "文档"),
+            ("wor\u{212A}", "work"),
+            ("project\u{17F}", "projects"),
+            ("con\u{FB01}g", "config"),
+            ("proj\u{E9}", "proje\u{301}"),
+            ("proj\u{E9}", "proj\u{C9}"),
+            ("\u{1E9E}", "ss"),
+            ("\u{00DF}", "SS"),
+            ("\u{FF42}in", "bin"),
+        ] {
+            assert!(may_be_one_name(a, b), "{a} did not match {b}");
+            assert!(may_be_one_name(b, a), "{b} did not match {a}");
+        }
+    }
 }

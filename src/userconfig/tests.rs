@@ -464,3 +464,10 @@ fn a_grant_with_data_volume_and_dotdot_is_refused() {
         assert!(guard::check_grant_path(path).is_err(), "{path} passed check_grant_path");
     }
 }
+
+#[test]
+fn a_grant_on_a_non_ascii_folder_is_allowed_while_folded_protected_names_stay_refused() {
+    assert!(guard::check_grant_path("~/文档").is_ok());
+    assert!(edit::grant("", "~/文档", Access::Read).is_ok());
+    assert!(matches!(guard::check_grant_path("~/\u{FF42}in"), Err(EditError::Protected(..))));
+}
