@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::verdict::{SafetyLevel, Verdict};
 
@@ -240,6 +241,8 @@ pub(crate) fn envelope<T: serde::de::DeserializeOwned>(stdin: &str) -> Result<T,
 /// every workspace, so a command whose safety rests on where its relative paths point is not
 /// approved, while one that names no such path classifies as it would anywhere.
 pub const UNKNOWN_WORKDIR: &str = "/nonexistent/safe-chains-unknown-workdir";
+
+pub const HOOK_DEADLINE: Duration = Duration::from_secs(8);
 
 pub fn is_workspace_root(dir: &str) -> bool {
     crate::engine::resolve::regions::is_workspace_root(dir)

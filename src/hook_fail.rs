@@ -9,9 +9,8 @@ use std::process;
 use std::sync::{Mutex, MutexGuard, Once, OnceLock};
 use std::time::{Duration, Instant};
 
-use safe_chains::targets::{HookFormat, HookInput, HookResponse, ParseFault, RefusalCause};
+use safe_chains::targets::{HOOK_DEADLINE, HookFormat, HookInput, HookResponse, ParseFault, RefusalCause};
 
-const DEADLINE: Duration = Duration::from_secs(10);
 const RECHECK_MIN_REMAINING: Duration = Duration::from_secs(2);
 
 static DEADLINE_AT: OnceLock<Instant> = OnceLock::new();
@@ -55,7 +54,7 @@ fn deadline() -> Duration {
     if let Some(ms) = std::env::var("SAFE_CHAINS_TEST_HOOK_DEADLINE_MS").ok().and_then(|v| v.parse().ok()) {
         return Duration::from_millis(ms);
     }
-    DEADLINE
+    HOOK_DEADLINE
 }
 
 fn start_the_clock() {

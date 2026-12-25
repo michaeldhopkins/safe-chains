@@ -125,3 +125,58 @@ fn a_timeout_asks_or_steps_aside_where_the_harness_can_ask() {
     let perm_resp = perm_fmt.render_failure(safe_chains::targets::RefusalCause::TooSlow);
     assert_eq!((perm_resp.stdout.as_str(), perm_resp.exit_code), ("", 0), "codex PermissionRequest should step aside on timeout");
 }
+
+fn collect_installed_timeouts(value: &Value, is_ms: bool, out: &mut Vec<Duration>) {
+    match value {
+        Value::Object(map) => {
+            for (key, val) in map {
+                if (key == "timeout" || key == "timeoutSec")
+                    && let Some(n) = val.as_u64()
+                {
+                    out.push(if is_ms { Duration::from_millis(n) } else { Duration::from_secs(n) });
+                } else {
+                    collect_installed_timeouts(val, is_ms, out);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_installed_timeouts(item, is_ms, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn hook_deadline_leaves_at_least_two_seconds_before_the_smallest_installed_timeout() {
+    use safe_chains::targets::{HOOK_DEADLINE, InstallOutcome};
+
+    let margin = Duration::from_secs(2);
+    let mut installed = Vec::new();
+    for target in safe_chains::targets::registry() {
+        let home = hooks::canonical_tempdir();
+        for dir in target.detect_paths(home.path()) {
+            std::fs::create_dir_all(&dir).expect("create target detect dir");
+        }
+        let Ok(InstallOutcome::Installed { path }) = target.install(home.path()) else {
+            continue;
+        };
+        let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let settings: Value = serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
+        let mut timeouts = Vec::new();
+        collect_installed_timeouts(&settings, target.name() == "gemini", &mut timeouts);
+        for timeout in timeouts {
+            installed.push((target.name(), timeout));
+        }
+    }
+
+    assert!(installed.iter().any(|(name, _)| *name == "grok"), "expected grok installed timeout, found: {installed:?}");
+    assert!(installed.len() >= 6, "expected timeouts from all timeout-installing targets, found: {installed:?}");
+
+    let (smallest_tool, smallest) = installed.iter().copied().min_by_key(|(_, d)| *d).expect("at least one installed timeout");
+    assert!(
+        HOOK_DEADLINE + margin <= smallest,
+        "HOOK_DEADLINE ({HOOK_DEADLINE:?}) must finish at least {margin:?} before {smallest_tool}'s installed timeout ({smallest:?})"
+    );
+}
