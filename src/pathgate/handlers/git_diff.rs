@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use crate::parse::Token;
-use crate::pathgate::flag_match::Consumed;
+use crate::pathgate::flag_match::{Consumed, RegistryLookup};
 use crate::pathgate::{Role, gate};
 
 pub(in crate::pathgate) fn git_diff(tokens: &[Token]) -> bool {
     let flags: HashMap<String, Role> = crate::pathgate::GATES.roles.get("git diff").map(|spec| spec.flags.clone()).unwrap_or_default();
-    let flag_words = |flag: &str, next: Option<&Token>| crate::registry::policy::sub_flag_next_words("git", "diff", flag, next);
+    let lookup = RegistryLookup::subcommand("git", "diff");
     let mut visited = vec![[false; 2]; tokens.len() + 1];
     let mut stack = vec![(1usize, false)];
     while let Some((mut i, mut no_index)) = stack.pop() {
@@ -28,7 +28,7 @@ pub(in crate::pathgate) fn git_diff(tokens: &[Token]) -> bool {
                 i += 1;
                 continue;
             }
-            if let Some((_role, _value, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &flag_words) {
+            if let Some((_role, _value, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &lookup) {
                 match consumed {
                     Consumed::Fixed(words) => {
                         i += words;

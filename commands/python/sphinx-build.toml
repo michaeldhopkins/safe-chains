@@ -14,7 +14,7 @@ standalone = [
     "--silent", "--verbose", "--version",
     "--write-all",
     "-E", "-I", "-M", "-N", "-P", "-Q", "-T",
-    "-W", "-a", "-b", "-h", "-n", "-q", "-v",
+    "-W", "-a", "-h", "-n", "-q", "-v",
 ]
 valued = [
     "--builder", "--conf-dir",
@@ -23,7 +23,7 @@ valued = [
     "--jobs", "--language", "--name-suffix",
     "--tag",
     "--warning-file",
-    "-A", "-c", "-d", "-j", "-t", "-w",
+    "-A", "-b", "-c", "-d", "-j", "-t", "-w",
 ]
 
 # `-c`/`--conf-dir` names the directory holding conf.py, which sphinx EXECUTES as Python.

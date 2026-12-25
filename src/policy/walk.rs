@@ -43,6 +43,57 @@ impl PositionalScan {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ClusterEnd<'a> {
+    AllStandalone,
+    TrailingGluedNumber { letter: u8, at: usize },
+    Valued { letter: u8, at: usize, rest: &'a str, glued_only: bool },
+    Unknown { byte: u8, at: usize },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ClusterWalk<'a> {
+    pub(crate) letters: Vec<u8>,
+    pub(crate) end: ClusterEnd<'a>,
+}
+
+pub(crate) fn walk_cluster<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    standalone: &S,
+    valued: &V,
+    rules: Option<&crate::value_rules::ValueRules>,
+    token: &'a str,
+) -> ClusterWalk<'a> {
+    let bytes = token.as_bytes();
+    let mut letters = Vec::new();
+    let mut j = 1;
+    while j < bytes.len() {
+        let b = bytes[j];
+        if rules.is_some_and(|r| r.glued_number.contains_short(b)) {
+            if j + 1 == bytes.len() {
+                return ClusterWalk { letters, end: ClusterEnd::TrailingGluedNumber { letter: b, at: j } };
+            }
+            letters.push(b);
+            let digits = bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
+            j += 1 + digits;
+            continue;
+        }
+        let glued = rules.is_some_and(|r| r.glued.contains_short(b));
+        if !glued && standalone.contains_short(b) {
+            letters.push(b);
+            j += 1;
+            continue;
+        }
+        if valued.contains_short(b) {
+            return ClusterWalk {
+                letters,
+                end: ClusterEnd::Valued { letter: b, at: j, rest: &token[j + 1..], glued_only: glued },
+            };
+        }
+        return ClusterWalk { letters, end: ClusterEnd::Unknown { byte: b, at: j } };
+    }
+    ClusterWalk { letters, end: ClusterEnd::AllStandalone }
+}
+
 struct FlagWalk<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized> {
     standalone: &'a S,
     valued: &'a V,
@@ -199,43 +250,30 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
     }
 
     fn scan_cluster(&self, token: &str, next: Option<&Token>) -> Step {
-        let bytes = token.as_bytes();
-        let mut j = 1;
-        while j < bytes.len() {
-            let b = bytes[j];
-            if self.tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(b)) {
-                let digits = bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
-                if j + 1 == bytes.len() {
-                    let flag = format!("-{}", char::from(b));
-                    return match value_words(self.standalone, self.valued, self.tolerance.values, &flag, next) {
-                        NextWords::None => Step::Next(1),
-                        NextWords::One => Step::Next(2),
-                        NextWords::Either => Step::Either,
-                        NextWords::Refused => Step::Refused,
-                    };
-                }
-                j += 1 + digits;
-                continue;
-            }
-            let glued = self.tolerance.values.is_some_and(|rules| rules.glued.contains_short(b));
-            if !glued && self.standalone.contains_short(b) {
-                j += 1;
-                continue;
-            }
-            if self.valued.contains_short(b) {
-                if glued {
-                    return Step::Next(1);
-                }
-                return match short_value_words(self.standalone, self.valued, self.tolerance.values, token, j, next) {
+        match walk_cluster(self.standalone, self.valued, self.tolerance.values, token).end {
+            ClusterEnd::AllStandalone => Step::Next(1),
+            ClusterEnd::TrailingGluedNumber { letter, .. } => {
+                let flag = format!("-{}", char::from(letter));
+                match value_words(self.standalone, self.valued, self.tolerance.values, &flag, next) {
                     NextWords::None => Step::Next(1),
                     NextWords::One => Step::Next(2),
                     NextWords::Either => Step::Either,
                     NextWords::Refused => Step::Refused,
-                };
+                }
             }
-            return if self.tolerance.unknown.allows_short() { Step::Positional } else { Step::Refused };
+            ClusterEnd::Valued { glued_only: true, .. } => Step::Next(1),
+            ClusterEnd::Valued { at, glued_only: false, .. } => {
+                match short_value_words(self.standalone, self.valued, self.tolerance.values, token, at, next) {
+                    NextWords::None => Step::Next(1),
+                    NextWords::One => Step::Next(2),
+                    NextWords::Either => Step::Either,
+                    NextWords::Refused => Step::Refused,
+                }
+            }
+            ClusterEnd::Unknown { .. } => {
+                if self.tolerance.unknown.allows_short() { Step::Positional } else { Step::Refused }
+            }
         }
-        Step::Next(1)
     }
 }
 

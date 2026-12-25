@@ -256,10 +256,11 @@ pub(crate) fn reads_targets_from_file(tokens: &[Token]) -> bool {
         }
     }
     let Some(flags) = LIST.file_inputs.get(name) else { return false };
+    let sub = tokens.get(1).map(Token::as_str).filter(|s| crate::registry::policy::has_named_sub(name, s));
     tokens[1..]
         .iter()
         .take_while(|t| t.as_str() != "--")
-        .any(|t| flags.iter().any(|f| flag_present(t.as_str(), f)))
+        .any(|t| token_matches_file_input(name, sub, t.as_str(), flags))
 }
 
 const ITEM_SEPARATORS: &[&str] = &[":=@", "=@", ":@", "@", ":=", "==", "=", ":"];
@@ -274,19 +275,34 @@ pub(crate) fn item_reads_file(item: &str) -> bool {
     first.is_some_and(|(_, _, sep)| sep.ends_with('@'))
 }
 
-fn flag_present(token: &str, flag: &str) -> bool {
-    if token == flag || token.strip_prefix(flag).is_some_and(|rest| rest.starts_with('=')) {
+fn token_matches_file_input(cmd: &str, sub: Option<&str>, token: &str, flags: &[String]) -> bool {
+    if flags.iter().any(|f| {
+        token == f
+            || token.strip_prefix(f.as_str()).is_some_and(|rest| rest.starts_with('='))
+            || (f.len() > 2 && f.starts_with('-') && !f.starts_with("--") && token.starts_with(f.as_str()))
+    }) {
         return true;
     }
-    let is_single_letter = flag.len() == 2 && flag.starts_with('-') && !flag.starts_with("--");
-    if !is_single_letter || token.starts_with("--") || !token.starts_with('-') {
+    if token.starts_with("--") || !token.starts_with('-') || token.len() < 2 {
         return false;
     }
-    if token.starts_with(flag) {
-        return true;
+    if !flags.iter().any(|f| f.len() == 2 && f.starts_with('-') && !f.starts_with("--")) {
+        return false;
     }
-    let target = flag.as_bytes()[1];
-    token[1..].bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'#').any(|b| b == target)
+    let has_short = |b: u8| flags.iter().any(|f| f.as_bytes() == [b'-', b]);
+    match crate::registry::policy::classify_short_token(cmd, sub, token) {
+        Some(crate::registry::policy::ShortToken::WholeFlag) => false,
+        Some(crate::registry::policy::ShortToken::Cluster(walk)) => {
+            walk.letters.iter().any(|&b| has_short(b))
+                || match walk.end {
+                    crate::policy::ClusterEnd::AllStandalone => false,
+                    crate::policy::ClusterEnd::TrailingGluedNumber { letter, .. }
+                    | crate::policy::ClusterEnd::Valued { letter, .. } => has_short(letter),
+                    crate::policy::ClusterEnd::Unknown { .. } => true,
+                }
+        }
+        None => true,
+    }
 }
 
 /// `verdict`, combined with what a network leaf adds.

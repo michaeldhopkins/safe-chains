@@ -66,6 +66,7 @@ valued = ["--arch", "-p"]
 
 [command.path_gate]
 positional = "read"
+flags = { "-p" = "ignore", "--arch" = "ignore" }
 
 [[command]]
 name = "mkbom"

@@ -22,7 +22,7 @@ use crate::engine::resolve::frozen_reach::copy_reaches;
 use crate::handlers::pattern_flags::{self, PatternStep};
 use crate::parse::Token;
 use crate::verdict::Verdict;
-use flag_match::{FlagWords, match_flag};
+use flag_match::{FlagLookup, RegistryLookup, match_flag};
 pub use fuzz_judges::{judge_for_flag, judge_for_positional};
 
 /// How bare positionals map to roles, beyond the flat `positional` default.
@@ -119,6 +119,11 @@ impl RoleSpec {
     #[cfg(test)]
     pub(crate) fn declares_flag(&self, flag: &str) -> bool {
         self.flags.contains_key(flag)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn gates_positionals(&self) -> bool {
+        self.positional != Role::Ignore
     }
 
     /// Every (flag, role) this gate declares — for the behavioral guard that asserts each declared
@@ -313,38 +318,39 @@ fn deny_in_place(cmd: &str, tokens: &[Token]) -> bool {
     // deny if EITHER fires — the gate only ever adds denials, and a command with a central
     // `[roles.X]` (its positionals) plus a co-located flag gate must honor both, or the latter is
     // silently shadowed (e.g. `qpdf`'s `last_write` positionals + its `--password-file` read).
-    let flag_words = |flag: &str, next: Option<&Token>| crate::registry::policy::flag_next_words(cmd, flag, next);
+    let lookup = RegistryLookup::for_tokens(cmd, tokens);
     let central = if let Some(spec) = GATES.roles.get(cmd) {
-        apply_for(spec, tokens, &flag_words)
+        apply_for(spec, tokens, &lookup)
     } else if GATES.read.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::Read, Shape::Plain), tokens, &flag_words)
+        walk_for(&RoleSpec::simple(Role::Read, Shape::Plain), tokens, &lookup)
     } else if GATES.read_tree_after_first.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::ReadTree, Shape::SkipFirst), tokens, &flag_words)
+        walk_for(&RoleSpec::simple(Role::ReadTree, Shape::SkipFirst), tokens, &lookup)
     } else if GATES.write.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::Write, Shape::Plain), tokens, &flag_words)
+        walk_for(&RoleSpec::simple(Role::Write, Shape::Plain), tokens, &lookup)
     } else {
         false
     };
-    let own = crate::registry::command_path_gate(cmd).is_some_and(|spec| apply_for(spec, tokens, &flag_words));
+    let own = crate::registry::command_path_gate(cmd).is_some_and(|spec| apply_for(spec, tokens, &lookup));
     let sub = SUB_SCOPED.contains(cmd)
         && tokens[..role::sub_scoped_end(tokens)].iter().enumerate().skip(1).any(|(i, t)| {
             let sub_name = t.as_str();
             let scoped = (!sub_name.starts_with('-')).then(|| GATES.roles.get(&format!("{cmd} {sub_name}"))).flatten();
-            let sub_words = |flag: &str, next: Option<&Token>| crate::registry::policy::sub_flag_next_words(cmd, sub_name, flag, next);
-            scoped.is_some_and(|spec| apply_for(spec, &tokens[i..], &sub_words))
+            let sub_lookup = RegistryLookup::subcommand(cmd, sub_name);
+            scoped.is_some_and(|spec| apply_for(spec, &tokens[i..], &sub_lookup))
         });
     central || own || sub
 }
 
 #[cfg(test)]
 fn apply(spec: &RoleSpec, tokens: &[Token]) -> bool {
-    apply_for(spec, tokens, &|_, _| None)
+    let cmd = tokens.first().map(Token::as_str).unwrap_or("");
+    apply_for(spec, tokens, &RegistryLookup::for_tokens(cmd, tokens))
 }
 
-pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<'_>) -> bool {
+fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool {
     match &spec.handler {
-        Some(name) => handlers::dispatch(name, tokens) || (!spec.flags.is_empty() && walk_for(spec, tokens, flag_words)),
-        None => walk_for(spec, tokens, flag_words),
+        Some(name) => handlers::dispatch(name, tokens) || (!spec.flags.is_empty() && walk_for(spec, tokens, lookup)),
+        None => walk_for(spec, tokens, lookup),
     }
 }
 
@@ -399,7 +405,8 @@ fn clause_holds(clause: &role::WhenClause, tokens: &[Token]) -> bool {
 /// bare positionals via the positional policy. Any gated path at a sensitive locus → deny.
 #[cfg(test)]
 fn walk(spec: &RoleSpec, tokens: &[Token]) -> bool {
-    walk_for(spec, tokens, &|_, _| None)
+    let cmd = tokens.first().map(Token::as_str).unwrap_or("");
+    walk_for(spec, tokens, &RegistryLookup::for_tokens(cmd, tokens))
 }
 
 fn gate(role: Role, path: &str) -> bool {

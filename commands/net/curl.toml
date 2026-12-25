@@ -33,6 +33,10 @@ standalone = [
 ]
 valued = ["--connect-timeout", "--max-time", "--user-agent", "--write-out", "-A", "-m", "-w"]
 
+[command.handler_policy.special]
+standalone = ["--remote-name", "-O"]
+valued = ["--header", "--output", "--request", "-H", "-X", "-o"]
+
 [command.handler_policy.methods]
 standalone = ["GET", "HEAD", "OPTIONS"]
 

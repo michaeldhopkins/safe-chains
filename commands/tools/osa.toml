@@ -10,7 +10,7 @@ valued = ["-l", "-e", "-o", "-r", "-t", "-c"]
 # -o writes the compiled script; the positional is the source file (a read). -e is inline source text, not a path.
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write" }
+flags = { "-o" = "write", "-c" = "ignore", "-e" = "ignore", "-l" = "ignore", "-r" = "ignore", "-t" = "ignore" }
 
 [[command]]
 name = "osadecompile"

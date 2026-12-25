@@ -221,22 +221,24 @@ fn request_items_that_read_a_file() {
 
 #[test]
 fn word_matching() {
+    let toks = |words: &[&str]| -> Vec<Token> { words.iter().map(|w| Token::from_raw((*w).to_string())).collect() };
     assert!(names_word("fetch", "fetch"));
     assert!(names_word("--remote=x", "--remote"));
     assert!(!names_word("fetcher", "fetch"));
     assert!(!names_word("-remote=x", "-remote"));
-    assert!(flag_present("-qi", "-i"));
-    assert!(flag_present("-qi./.env", "-i"));
-    assert!(flag_present("-bqi./.env", "-i"));
-    assert!(flag_present("-qa./.env", "-a"));
-    assert!(flag_present("-qeuse_askpass=/tmp/evil", "-e"));
-    assert!(flag_present("-iurls.txt", "-i"));
-    assert!(flag_present("--input-file=x", "--input-file"));
-    assert!(!flag_present("--quiet", "-i"));
-    assert!(!flag_present("-O-", "-i"));
-    assert!(!flag_present("-O./index.html", "-i"));
-    assert!(!flag_present("-a./wget.log", "-e"));
-    assert!(!flag_present("-q", "-i"));
+    assert!(reads_targets_from_file(&toks(&["wget", "-qi", "urls.txt"])));
+    assert!(reads_targets_from_file(&toks(&["wget", "-qi./.env", "https://example.com"])));
+    assert!(reads_targets_from_file(&toks(&["wget", "-bqi./.env", "https://example.com"])));
+    assert!(reads_targets_from_file(&toks(&["yt-dlp", "-qa./.env"])));
+    assert!(reads_targets_from_file(&toks(&["wget", "-qeuse_askpass=/tmp/evil", "https://example.com"])));
+    assert!(reads_targets_from_file(&toks(&["wget", "-iurls.txt"])));
+    assert!(reads_targets_from_file(&toks(&["wget", "--input-file=x"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "--quiet", "https://example.com"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "-O-", "https://example.com"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "-O./index.html", "https://example.com"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "-Oindex.html", "https://example.com"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "-a./wget.log", "https://example.com"])));
+    assert!(!reads_targets_from_file(&toks(&["wget", "-q", "https://example.com"])));
 }
 
 #[derive(Deserialize)]
@@ -423,14 +425,17 @@ proptest! {
     }
 
     #[test]
-    fn a_short_flag_cluster_finds_its_letter_whatever_value_follows(
-        prefix in "[a-zA-Z0-9]{0,3}",
-        letter in "[a-zA-Z]",
+    fn a_short_flag_cluster_follows_policy_cluster_boundaries(
+        prefix in prop::collection::vec(prop::sample::select(vec!['q', 'b', '4', '6', 'c']), 0..3),
         tail in "[./=_a-zA-Z0-9:-]{0,12}",
     ) {
-        let flag = format!("-{letter}");
-        let token = format!("-{prefix}{letter}{tail}");
-        prop_assert!(flag_present(&token, &flag), "token `{token}` missed `{flag}`");
+        let lead: String = prefix.into_iter().collect();
+        let file_flag = format!("-{lead}i{tail}");
+        let file_toks = [Token::from_raw("wget".to_string()), Token::from_raw(file_flag.clone())];
+        prop_assert!(reads_targets_from_file(&file_toks), "token `{file_flag}` missed `-i`");
+        let output_flag = format!("-{lead}O{tail}");
+        let output_toks = [Token::from_raw("wget".to_string()), Token::from_raw(output_flag.clone())];
+        prop_assert!(!reads_targets_from_file(&output_toks), "token `{output_flag}` false-flagged `-O` value");
     }
 }
 

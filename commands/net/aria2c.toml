@@ -88,9 +88,7 @@ standalone = [
     "--timeout", "--torrent-file",
     "--truncate-console-readout", "--uri-selector",
     "--use-head", "--user-agent", "--version",
-    "-D", "-V", "-Z", "-c", "-d", "-h", "-i",
-    "-j", "-l", "-m", "-n", "-o", "-q", "-s",
-    "-t", "-v", "-x",
+    "-D", "-V", "-Z", "-c", "-h", "-n", "-q", "-v",
 ]
 valued = [
     "--all-proxy", "--all-proxy-passwd",
@@ -124,8 +122,8 @@ valued = [
     "--summary-interval", "--timeout",
     "--torrent-file", "--uri-selector",
     "--user-agent",
-    "-T", "-U", "-c", "-d", "-i", "-j",
-    "-l", "-m", "-n", "-o", "-s", "-t", "-x",
+    "-T", "-U", "-d", "-i", "-j",
+    "-l", "-m", "-o", "-s", "-t", "-x",
 ]
 
 [command.path_gate]

@@ -94,17 +94,6 @@ aria2c	--timeout
 aria2c	--torrent-file
 aria2c	--uri-selector
 aria2c	--user-agent
-aria2c	-c
-aria2c	-d
-aria2c	-i
-aria2c	-j
-aria2c	-l
-aria2c	-m
-aria2c	-n
-aria2c	-o
-aria2c	-s
-aria2c	-t
-aria2c	-x
 arp	-H
 arp	-i
 arp	-I

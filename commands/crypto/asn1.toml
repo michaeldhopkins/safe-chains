@@ -43,4 +43,4 @@ valued = ["--name", "--output", "-n", "-o"]
 # -o/--output writes the C array; the positional is the DEFINITIONS input file. --name is an identifier.
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write", "--output" = "write" }
+flags = { "-o" = "write", "--output" = "write", "-n" = "ignore", "--name" = "ignore" }

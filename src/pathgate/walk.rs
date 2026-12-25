@@ -1,4 +1,4 @@
-use super::flag_match::{Consumed, FlagWords};
+use super::flag_match::{Consumed, FlagLookup};
 use super::{
     HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
     pattern_flags, role,
@@ -83,7 +83,7 @@ struct WalkCtx<'a> {
     tokens: &'a [Token],
     raw_args: Vec<&'a str>,
     verb: &'a str,
-    flag_words: FlagWords<'a>,
+    flag_lookup: &'a dyn FlagLookup,
     links: Links,
 }
 
@@ -93,7 +93,7 @@ impl<'a> WalkCtx<'a> {
         if t == "--" {
             return WalkStep::EndOfOptions;
         }
-        if let Some((role, values, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_words) {
+        if let Some((role, values, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_lookup) {
             let fpos = WordPosition::Flag { verb: self.verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
             if values.any(|value| role::flag_value_denied(fpos, t, role, value)) {
                 return WalkStep::Deny;
@@ -113,6 +113,12 @@ impl<'a> WalkCtx<'a> {
         if t.starts_with('-') && t != "-" {
             if self.spec.flags.is_empty() && self.glued_unmapped_denied(t) {
                 return WalkStep::Deny;
+            }
+            if let Some(next) = self.tokens.get(i + 1)
+                && crate::cst::opaque::is_flag_probe(next.as_str())
+                && self.flag_lookup.next_words(t, Some(next)) == Some(crate::value_rules::NextWords::One)
+            {
+                return WalkStep::Next(2);
             }
             return WalkStep::Next(1);
         }
@@ -355,12 +361,12 @@ impl<'a> WalkCtx<'a> {
 
 /// `walk` for a command whose policy says which flags stand alone: such a flag takes a value only
 /// glued or after `=`, as `policy::takes_next_word` reads it, so both walkers consume the same words.
-pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<'_>) -> bool {
+pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_lookup: &dyn FlagLookup) -> bool {
     let (positional_role, overlay) = resolve_when_roles(spec, tokens);
     let flags = overlay.as_ref().unwrap_or(&spec.flags);
     let raw_args: Vec<&str> = tokens.iter().map(Token::as_str).collect();
     let verb = raw_args[0];
-    let ctx = WalkCtx { spec, flags, positional_role, tokens, raw_args, verb, flag_words, links: Links::of(tokens) };
+    let ctx = WalkCtx { spec, flags, positional_role, tokens, raw_args, verb, flag_lookup, links: Links::of(tokens) };
     let mut positionals: Vec<&str> = Vec::new();
     let mut pos_toks: Vec<usize> = Vec::new();
     let mut i = 1;
@@ -397,8 +403,26 @@ mod tests {
 
     use proptest::prelude::*;
 
+    use super::super::flag_match::FlagLookup;
     use super::{Role, RoleSpec, Shape, Token, walk_for};
+    use crate::registry::policy::ShortToken;
     use crate::value_rules::NextWords;
+
+    struct FnLookup<F>(F);
+
+    impl<F: Fn(&str, Option<&Token>) -> Option<NextWords>> FlagLookup for FnLookup<F> {
+        fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+            (self.0)(flag, next)
+        }
+
+        fn short_token<'a>(&self, _: &'a str) -> Option<ShortToken<'a>> {
+            None
+        }
+    }
+
+    fn no_lookup() -> FnLookup<impl Fn(&str, Option<&Token>) -> Option<NextWords>> {
+        FnLookup(|_: &str, _: Option<&Token>| None)
+    }
 
     fn toks(words: &[String]) -> Vec<Token> {
         words.iter().map(|word| Token::from_raw(word.clone())).collect()
@@ -425,7 +449,7 @@ mod tests {
         let spec = RoleSpec::simple(Role::Write, Shape::Plain);
         for words in [["curl", "--", "gopher2://host/x"].as_slice(), &["curl", "-o", "--", "gopher2://host/x"]] {
             let words: Vec<String> = words.iter().map(ToString::to_string).collect();
-            assert!(walk_for(&spec, &toks(&words), &|_, _| None), "{words:?}");
+            assert!(walk_for(&spec, &toks(&words), &no_lookup()), "{words:?}");
         }
     }
 
@@ -440,8 +464,8 @@ mod tests {
         let _context = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
         let spec = RoleSpec::simple(Role::ReadTree, Shape::Remote);
         let copy = |flags: &str| toks(&["rsync", flags, "src/", "d/"].map(String::from));
-        assert!(walk_for(&spec, &copy("-aK"), &|_, _| None));
-        assert!(!walk_for(&spec, &copy("-a"), &|_, _| None));
+        assert!(walk_for(&spec, &copy("-aK"), &no_lookup()));
+        assert!(!walk_for(&spec, &copy("-a"), &no_lookup()));
     }
 
     proptest! {
@@ -464,8 +488,8 @@ mod tests {
                 toks(&words)
             };
             let (outside, inside) = (format!("/etc/{}", leaf), format!("./{}", leaf));
-            prop_assert!(walk_for(&spec, &line(outside), &|_, _| None));
-            prop_assert!(!walk_for(&spec, &line(inside), &|_, _| None));
+            prop_assert!(walk_for(&spec, &line(outside), &no_lookup()));
+            prop_assert!(!walk_for(&spec, &line(inside), &no_lookup()));
         }
 
         #[test]
@@ -476,8 +500,8 @@ mod tests {
             let mut spec = RoleSpec::simple(Role::Write, Shape::Plain);
             spec.flags = HashMap::from([(flag.clone(), Role::Ignore)]);
             let tokens = toks(&["tool".to_string(), flag.clone(), format!("/etc/{leaf}")]);
-            prop_assert!(walk_for(&spec, &tokens, &|word, _| (word == flag).then_some(NextWords::None)));
-            prop_assert!(!walk_for(&spec, &tokens, &|_, _| None));
+            prop_assert!(walk_for(&spec, &tokens, &FnLookup(|word: &str, _: Option<&Token>| (word == flag).then_some(NextWords::None))));
+            prop_assert!(!walk_for(&spec, &tokens, &no_lookup()));
         }
     }
 
@@ -486,13 +510,13 @@ mod tests {
         let mut spec = RoleSpec::simple(Role::Exec, Shape::Plain);
         spec.flags = HashMap::from([("-run".to_string(), Role::Ignore), ("-count".to_string(), Role::Ignore)]);
         let tokens = toks(&["go".into(), "-run".into(), "-count".into(), "/tmp/x".into()]);
-        let either = |flag: &str, next: Option<&Token>| {
+        let either = FnLookup(|flag: &str, next: Option<&Token>| {
             if matches!(flag, "-run" | "-count") {
                 Some(if next.is_some_and(|n| n.as_str().starts_with('-')) { NextWords::Either } else { NextWords::One })
             } else {
                 None
             }
-        };
+        });
         assert!(walk_for(&spec, &tokens, &either));
         let handle = std::thread::Builder::new()
             .stack_size(512 * 1024)

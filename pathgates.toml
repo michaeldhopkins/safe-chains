@@ -1015,7 +1015,7 @@ shape = "last_write"
 [roles."sphinx-build"]
 positional = "exec"
 shape = "last_write"
-flags = { "--conf-dir" = "exec", "-c" = "exec", "--doctree-dir" = "write", "-d" = "write", "--warning-file" = "write", "-w" = "write", "--filenames" = "read", "--builder" = "ignore", "--html-define" = "ignore", "-A" = "ignore", "--include" = "ignore", "--jobs" = "ignore", "-j" = "ignore", "--language" = "ignore", "--name-suffix" = "ignore", "--tag" = "ignore", "-t" = "ignore" }
+flags = { "--conf-dir" = "exec", "-c" = "exec", "--doctree-dir" = "write", "-d" = "write", "--warning-file" = "write", "-w" = "write", "--filenames" = "read", "--builder" = "ignore", "-b" = "ignore", "--html-define" = "ignore", "-A" = "ignore", "--include" = "ignore", "--jobs" = "ignore", "-j" = "ignore", "--language" = "ignore", "--name-suffix" = "ignore", "--tag" = "ignore", "-t" = "ignore" }
 
 [roles."pdfcrop"]
 shape = "last_write"

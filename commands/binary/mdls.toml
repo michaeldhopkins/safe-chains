@@ -11,3 +11,4 @@ examples_denied = ["mdls ~/.ssh/id_rsa", "mdls -n kMDItemFSName /etc/shadow"]
 
 [command.path_gate]
 positional = "read"
+flags = { "-n" = "ignore", "--name" = "ignore", "--nullMarker" = "ignore" }

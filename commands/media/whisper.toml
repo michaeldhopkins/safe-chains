@@ -45,7 +45,7 @@ examples_denied = [
 # unaffected by the gate.
 [command.path_gate]
 positional = "read"
-flags = { "--model" = "exec", "--model_dir" = "exec", "--output_dir" = "write", "-o" = "write" }
+flags = { "--model" = "exec", "--model_dir" = "exec", "--output_dir" = "write", "-o" = "write", "-f" = "ignore" }
 
 [[command]]
 name = "whisper-cpp"
@@ -96,4 +96,4 @@ examples_denied = [
 # write destination.
 [command.path_gate]
 positional = "read"
-flags = { "--file" = "read", "-f" = "read", "--model" = "read", "-m" = "read", "--font-path" = "read", "-fp" = "read", "--output-file" = "write", "-of" = "write" }
+flags = { "--file" = "read", "-f" = "read", "--model" = "read", "-m" = "read", "--font-path" = "read", "-fp" = "read", "--output-file" = "write", "-of" = "write", "-d" = "ignore", "-l" = "ignore", "-p" = "ignore", "-t" = "ignore" }

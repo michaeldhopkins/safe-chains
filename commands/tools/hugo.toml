@@ -107,7 +107,7 @@ valued = [
 name = "new"
 level = "SafeWrite"
 bare = false
-standalone = ["--force", "--help", "--quiet", "-f", "-h"]
+standalone = ["--force", "--help", "--quiet", "-h"]
 valued = ["--baseURL", "--contentDir", "--environment", "--kind", "--source", "-b", "-c", "-e", "-k", "-s"]
 
 [[command.sub]]

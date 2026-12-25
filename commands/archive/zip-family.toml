@@ -116,7 +116,7 @@ valued = ["-b", "-n", "-r"]
 
 [command.path_gate]
 positional = "read"
-flags = { "-b" = "write" }
+flags = { "-b" = "write", "-n" = "ignore", "-r" = "ignore" }
 
 [[command]]
 name = "zipmerge"

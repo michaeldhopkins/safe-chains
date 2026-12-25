@@ -15,10 +15,10 @@ standalone = [
     "--profile", "--progress",
     "--target", "--version",
     "--watch", "--watch-options-stdin",
-    "-d", "-h", "-j", "-t", "-v", "-w",
+    "-d", "-h", "-j", "-v", "-w",
 ]
 # `-o` is the short form of `--output-path` and takes a MANDATORY directory (`-o ./dist`).
-valued = ["-c", "-o",
+valued = ["-c", "-o", "-t",
     "--config", "--config-name", "--entry",
     "--merge", "--name", "--node-env",
     "--output-clean", "--output-filename",
@@ -30,4 +30,4 @@ valued = ["-c", "-o",
 # module graph's root. `-o` is the short form of `--output-path` (a write, including the central role).
 [command.path_gate]
 positional = "exec"
-flags = { "--output-path" = "write", "-o" = "write", "--config" = "exec", "-c" = "exec", "--entry" = "exec", "--config-name" = "ignore", "--merge" = "ignore", "--name" = "ignore", "--node-env" = "ignore", "--output-clean" = "ignore", "--output-filename" = "ignore", "--output-public-path" = "ignore", "--source-map" = "ignore", "--stats" = "ignore" }
+flags = { "--output-path" = "write", "-o" = "write", "--config" = "exec", "-c" = "exec", "--entry" = "exec", "--config-name" = "ignore", "--merge" = "ignore", "--name" = "ignore", "--node-env" = "ignore", "--output-clean" = "ignore", "--output-filename" = "ignore", "--output-public-path" = "ignore", "--source-map" = "ignore", "--stats" = "ignore", "-t" = "ignore" }

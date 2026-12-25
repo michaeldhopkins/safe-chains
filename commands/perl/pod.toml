@@ -44,6 +44,7 @@ valued = [
 [command.path_gate]
 positional = "read"
 shape = "last_write"
+flags = { "-c" = "ignore", "-d" = "ignore", "-n" = "ignore", "-q" = "ignore", "-r" = "ignore", "-s" = "ignore" }
 
 [[command]]
 name = "pod2text"
@@ -67,6 +68,7 @@ valued = [
 [command.path_gate]
 positional = "read"
 shape = "last_write"
+flags = { "-i" = "ignore", "-m" = "ignore", "-q" = "ignore", "-w" = "ignore" }
 
 [[command]]
 name = "pod2usage"
@@ -99,7 +101,7 @@ valued = ["--format", "--output", "--target", "-f", "-o", "-t"]
 # --output/-o writes the README; the positional is the module source file. --format/--target are format names.
 [command.path_gate]
 positional = "read"
-flags = { "--output" = "write", "-o" = "write" }
+flags = { "--output" = "write", "-o" = "write", "-f" = "ignore", "-t" = "ignore" }
 
 [[command]]
 name = "podchecker"

@@ -100,3 +100,52 @@ fn no_inert_command_is_gated_as_a_writer() {
     // would be swept without ever being looked at.
     assert_eq!(positional_write_gate("dart"), PositionalWriteGate::Unconditional);
 }
+
+#[test]
+fn every_co_located_positional_gate_declares_every_valued_short_flag_in_its_policy() {
+    fn toml_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                toml_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "toml") {
+                out.push(path);
+            }
+        }
+    }
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands");
+    let mut files = Vec::new();
+    toml_files(&root, &mut files);
+
+    let mut checked = 0usize;
+    let mut missing = Vec::new();
+    for file in &files {
+        let src = std::fs::read_to_string(file).unwrap();
+        let parsed: TomlFile = toml::from_str(&src).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        for cmd in &parsed.command {
+            let Some(gate) = &cmd.path_gate else { continue };
+            if !gate.gates_positionals() {
+                continue;
+            }
+            let shorts: Vec<&String> = cmd.valued.iter().filter(|f| f.len() == 2 && f.starts_with('-') && *f != "--").collect();
+            if shorts.is_empty() {
+                continue;
+            }
+            checked += 1;
+            for flag in shorts {
+                if !gate.declares_flag(flag) {
+                    missing.push(format!("  {} `{flag}` (in {})", cmd.name, file.file_name().unwrap().to_string_lossy()));
+                }
+            }
+        }
+    }
+    assert!(checked > 5, "only {checked} co-located positional gates checked");
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "co-located positional path gates missing valued short flags their own policy declares ({}):\n{}",
+        missing.len(),
+        missing.join("\n"),
+    );
+}

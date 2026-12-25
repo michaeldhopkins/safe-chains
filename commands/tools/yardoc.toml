@@ -37,4 +37,4 @@ valued = [
 
 [command.path_gate]
 positional = "read"
-flags = { "--output-dir" = "write", "-o" = "write", "--db" = "exec", "-b" = "exec", "--readme" = "read", "--main" = "read", "-r" = "read" }
+flags = { "--output-dir" = "write", "-o" = "write", "--db" = "exec", "-b" = "exec", "--readme" = "read", "--main" = "read", "-r" = "read", "-M" = "ignore", "-m" = "ignore" }

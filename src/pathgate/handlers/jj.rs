@@ -10,6 +10,7 @@
 //! the same repository by walking up.
 
 use crate::parse::Token;
+use crate::pathgate::flag_match::RegistryLookup;
 use crate::pathgate::{Role, RoleSpec, Shape, walk_for};
 use std::collections::HashMap;
 
@@ -48,7 +49,8 @@ pub(super) fn jj_repository(tokens: &[Token]) -> bool {
         .collect();
     let spec = RoleSpec { positional: Role::Ignore, shape: Shape::Plain, flags, handler: None, write_when: Vec::new(), when: Vec::new() };
     let moved = moved_from_root();
-    walk_for(&spec, tokens, &|flag, next| crate::registry::policy::flag_next_words("jj", flag, next))
+    let lookup = RegistryLookup::for_tokens("jj", tokens);
+    walk_for(&spec, tokens, &lookup)
         || tokens.iter().skip(1).map(Token::as_str).take_while(|t| *t != "--").any(|t| t.starts_with("-R="))
         || (judges_here(moved) && crate::pathgate::judge(role, ".") == crate::verdict::Verdict::Denied)
         || (role == Role::Write && writes_a_trust_root(tokens, moved))
@@ -75,9 +77,8 @@ pub(super) fn jj_destination(tokens: &[Token]) -> bool {
         write_when: Vec::new(),
         when: Vec::new(),
     };
-    tokens.iter().enumerate().skip(1).any(|(i, t)| {
-        t.as_str() == creates && walk_for(&spec, &tokens[i..], &|flag, next| crate::registry::policy::flag_next_words("jj", flag, next))
-    })
+    let lookup = RegistryLookup::command("jj");
+    tokens.iter().enumerate().skip(1).any(|(i, t)| t.as_str() == creates && walk_for(&spec, &tokens[i..], &lookup))
 }
 
 fn moved_from_root() -> bool {

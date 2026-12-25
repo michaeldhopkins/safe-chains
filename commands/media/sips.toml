@@ -61,4 +61,4 @@ examples_denied = [
 # execution and is intentionally absent.
 [command.path_gate]
 positional = "write"
-flags = { "-o" = "write", "--out" = "write", "-x" = "write", "--extractProfile" = "write", "-e" = "read", "--embedProfile" = "read", "-E" = "read", "--embedProfileIfNone" = "read", "-m" = "read", "--matchTo" = "read", "-M" = "read", "--matchToWithIntent" = "read" }
+flags = { "-o" = "write", "--out" = "write", "-x" = "write", "--extractProfile" = "write", "-e" = "read", "--embedProfile" = "read", "-E" = "read", "--embedProfileIfNone" = "read", "-m" = "read", "--matchTo" = "read", "-M" = "read", "--matchToWithIntent" = "read", "-X" = "ignore", "-Z" = "ignore", "-c" = "ignore", "-d" = "ignore", "-f" = "ignore", "-g" = "ignore", "-p" = "ignore", "-r" = "ignore", "-s" = "ignore", "-z" = "ignore" }
