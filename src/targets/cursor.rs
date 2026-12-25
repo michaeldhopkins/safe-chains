@@ -136,7 +136,9 @@ impl HookFormat for CursorHookFormat {
 
     fn folder_remedy(&self) -> Option<&'static str> {
         Some(
-            "With no folder named, reading or writing files there is not approved, while listing names (`ls`, `find`) still is. \
+            "With no folder named, relative reads, searches, and writes with `cat`, `head`, `base64`, \
+             `grep`, `rg`, `tar`, `cp`, redirects, `touch`, `mkdir`, `cargo build`, and `git` (`status`, `log`, `diff`, `commit`) \
+             are not approved, while listing names (`ls`, `find`) still is. \
              Run it again with the Shell tool's `working_directory` set to the folder.",
         )
     }
