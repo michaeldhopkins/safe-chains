@@ -56,6 +56,7 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
     }
     let _config = crate::pathctx::bind_ripgrep_config(config);
     if cleared {
+        assigned = assigned.combine(crate::envvars::clear_env_verdict());
         unset.extend(crate::cst::opaque::SESSION_VARS.iter().filter(|name| **name != "PWD").map(ToString::to_string));
     }
     let _unset = crate::cst::enter_unset(unset);
@@ -330,7 +331,7 @@ pub fn command_docs() -> Vec<crate::docs::CommandDoc> {
         CommandDoc::handler(
             "env",
             "https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation",
-            "Strips flags (-i, --ignore-environment, -u, --unset) and KEY=VALUE pairs, then recursively validates the inner command.",
+            "Strips flags (-u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.",
             "wrappers",
         ),
         CommandDoc::handler(
@@ -368,7 +369,6 @@ mod tests {
         env_make_jobs_dry_run: "env make -j -n",
         env_with_var: "env FOO=bar ls -la",
         env_multiple_vars: "env FOO=bar BAZ=qux git status",
-        env_ignore_flag: "env -i PATH=/usr/bin ls",
         env_unset_flag: "env -u FOO git log",
         env_cleared_vars_only: "env -i FOO=bar",
         nice_safe_command: "nice git log",
@@ -387,6 +387,7 @@ mod tests {
     }
 
     denied! {
+        env_ignore_flag_drops_protective_vars: "env -i PATH=/usr/bin ls",
         timeout_git_push_denied: "timeout 120 git push origin main",
         timeout_rm_denied: "timeout 60 rm -rf /",
         time_git_push_denied: "time git push",

@@ -54,8 +54,10 @@ pub(crate) fn rebinding_verdict(words: &[Word]) -> Verdict {
                 || unread_option()
                 || tie()
                 || args.iter().any(|w| unread_name(w))
+                || drops_protective_export(&name, args)
         }
-        "export" | "readonly" => unread_option() || tie() || args.iter().any(|w| unread_name(w)),
+        "export" => unread_option() || tie() || args.iter().any(|w| unread_name(w)) || drops_protective_export(&name, args),
+        "readonly" => unread_option() || tie() || args.iter().any(|w| unread_name(w)),
         _ => false,
     };
     if refused { Verdict::Denied } else { Verdict::Allowed(SafetyLevel::Inert) }
@@ -82,6 +84,35 @@ fn ties_a_listed_variable(args: &[String]) -> bool {
 fn unread_name(arg: &str) -> bool {
     let name = arg.split('=').next().unwrap_or_default();
     !arg.starts_with(['-', '+']) && (name.contains(['$', '`', '*', '?', '[', '{']) || name.contains("__SAFE_CHAINS_"))
+}
+
+fn drops_protective_export(command: &str, args: &[String]) -> bool {
+    let mut unexport = false;
+    let mut after_sep = false;
+    let mut operands: Vec<&str> = Vec::new();
+    for arg in args {
+        if !after_sep && matches!(arg.as_str(), "--" | "-" | "+") {
+            after_sep = true;
+            continue;
+        }
+        if !after_sep && arg.len() > 1 && arg.starts_with(['-', '+']) {
+            if command == "export" && arg.starts_with('-') && arg[1..].contains('n') {
+                unexport = true;
+            }
+            if command != "export" && arg.starts_with('+') && arg[1..].contains('x') {
+                unexport = true;
+            }
+            continue;
+        }
+        operands.push(arg.as_str());
+    }
+    if !unexport {
+        return false;
+    }
+    operands.into_iter().any(|operand| {
+        let name = operand.split('=').next().unwrap_or_default().trim_end_matches('+');
+        !super::unset_verdict(name).is_allowed()
+    })
 }
 
 fn names_a_listed_variable(arg: &str) -> bool {

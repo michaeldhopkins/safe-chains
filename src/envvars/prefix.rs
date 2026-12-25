@@ -35,6 +35,14 @@ pub(crate) fn unset_verdict(name: &str) -> Verdict {
     Verdict::Allowed(SafetyLevel::Inert)
 }
 
+pub(crate) fn clear_env_verdict() -> Verdict {
+    let drops_protective = super::table::TABLE
+        .exact
+        .values()
+        .any(|rule| rule.unset == super::Unset::Refused || rule.shape == super::Shape::CommandSearch);
+    if drops_protective { Verdict::Denied } else { Verdict::Allowed(SafetyLevel::Inert) }
+}
+
 pub(crate) fn eager_env(env: &[(String, Word)], lasting: bool) -> Verdict {
     env.iter()
         .map(|(name, value)| {

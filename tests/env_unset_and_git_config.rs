@@ -34,10 +34,14 @@ fn env_unset_long_spellings_match_short_repeated_and_mixed() {
             format!("env --unset=FOO --unset=BAR {inner}"),
             format!("env -u FOO --unset BAR --unset=BAZ {inner}"),
             format!("env --unset=FOO -u BAR --unset BAZ {inner}"),
+        ] {
+            assert_eq!(verdict_in_project(&form), base, "{form}");
+        }
+        for cleared_form in [
             format!("env -i --unset=FOO -u BAR --unset BAZ PATH=/usr/bin {inner}"),
             format!("env --ignore-environment --unset=FOO -u BAR PATH=/usr/bin {inner}"),
         ] {
-            assert_eq!(verdict_in_project(&form), base, "{form}");
+            assert_eq!(verdict_in_project(&cleared_form), Verdict::Denied, "{cleared_form}");
         }
     }
     for denied in [
@@ -139,10 +143,28 @@ fn unsetting_protective_variables_is_refused_in_every_spelling() {
             format!("env -u FOO --unset={var} ls"),
             format!("unset {var}; ls"),
             format!("unset -v {var}; ls"),
+            format!("{var}= mise ls"),
+            format!("env {var}= ls"),
+            format!("export {var}=; ls"),
+            format!("declare -x {var}=; ls"),
+            format!("export -n {var}; mise ls"),
+            format!("export -n -- {var}; ls"),
+            format!("declare +x {var}; mise ls"),
+            format!("typeset +x {var}; ls"),
+            format!("declare -g +x {var}; ls"),
+            format!("typeset +rx {var}; ls"),
         ] {
-            assert!(!allowed_in_project(&form), "must refuse unsetting protective var: {form}");
+            assert!(!allowed_in_project(&form), "must refuse dropping protective var: {form}");
         }
     }
+    for clear_cmd in
+        ["env -i mise ls", "env -i cargo build", "env -i git fetch", "env -i ls", "env --ignore-environment ls", "env -i PATH=/usr/bin ls"]
+    {
+        assert!(!allowed_in_project(clear_cmd), "must refuse env -i dropping protective vars: {clear_cmd}");
+    }
+    assert!(allowed_in_project("env -i FOO=bar"));
+    assert!(allowed_in_project("export -n FOO; ls"));
+    assert!(allowed_in_project("declare +x FOO; ls"));
     for benign in ["FOO", "GIT_PAGER", "LD_PRELOAD", "GIT_SSL_NO_VERIFY", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "HOME"] {
         for form in [
             format!("env -u {benign} ls"),
@@ -216,6 +238,7 @@ proptest! {
             "rg pattern",
         ]),
     ) {
+        prop_assume!(!var.contains('-'));
         let plain = verdict_in_project(&format!("{var}={val} {cmd}"));
         let env_form = verdict_in_project(&format!("env {var}={val} {cmd}"));
         prop_assert!(

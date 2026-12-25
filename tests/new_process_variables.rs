@@ -31,8 +31,7 @@ fn values_the_new_process_does_get_still_count() {
     for line in [
         "X=./a; cat \"$X\"", "X=./a; timeout 5 cat \"$X\"", "X=./a; env cat \"$X\"", "X=./a; find . -exec cat \"$X\" \\;",
         "X=./a; bash -c 'echo \"$X\"'", "X=./a; bash -c 'X=./b; touch \"$X\"'", "bash -c 'ls \"$TMPDIR/x\"'",
-        "env -u FOO bash -c 'ls \"$TMPDIR/x\"'", "env -i bash -c 'ls \"$PWD/x\"'", "export X=./a; bash -c 'echo \"$X\"'",
-        "X=./a bash -c 'echo \"$X\"'",
+        "env -u FOO bash -c 'ls \"$TMPDIR/x\"'", "export X=./a; bash -c 'echo \"$X\"'", "X=./a bash -c 'echo \"$X\"'",
     ] {
         assert!(ok(line), "{line}");
     }

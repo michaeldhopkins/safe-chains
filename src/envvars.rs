@@ -37,7 +37,8 @@ mod option_string;
 mod prefix;
 pub(crate) use exported::exported_verdict;
 pub(crate) use prefix::{
-    deferred_env, eager_env, is_plain_assignment_name, is_reading_git_invocation, prefix_assignment_verdict, unset_verdict,
+    clear_env_verdict, deferred_env, eager_env, is_plain_assignment_name, is_reading_git_invocation, prefix_assignment_verdict,
+    unset_verdict,
 };
 mod rebind;
 use option_string::option_string_verdict;
@@ -154,7 +155,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
     // An EMPTY value un-sets the behaviour rather than pointing it anywhere: `GIT_PAGER=` disables
     // the pager, `LD_PRELOAD=` preloads nothing. Denying that would be a false positive on the one
     // spelling that is unambiguously inert.
-    if value.is_empty() && !rule.presence && rule.shape != Shape::CommandSearch {
+    if value.is_empty() && !rule.presence && rule.unset != Unset::Refused && rule.shape != Shape::CommandSearch {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     match rule.shape {
@@ -1459,7 +1460,7 @@ mod integration_tests {
             ("GRADLE_USER_HOME=/tmp/m gradle test", "GRADLE_USER_HOME=~/.gradle gradle test"),
             ("YARN_YARN_PATH=/tmp/m.js ls", "YARN_YARN_PATH=./.yarn/releases/yarn.cjs ls"),
             ("npm_config_node_gyp=/tmp/m npm test", "npm_config_node_gyp=./scripts/gyp npm test"),
-            ("BUNDLE_APP_CONFIG=/tmp/m bundle exec rspec", "BUNDLE_APP_CONFIG=~/.bundle bundle exec rspec"),
+            ("BUNDLE_APP_CONFIG=/tmp/m bundle list", "BUNDLE_APP_CONFIG=~/.bundle bundle list"),
             ("PYTEST_ADDOPTS='-p /tmp/m' pytest", "PYTEST_ADDOPTS='-v -q' pytest"),
             ("PYTEST_PLUGINS=/tmp/m pytest", "PYTEST_PLUGINS=./plugin.py pytest"),
             ("PYTHONPYCACHEPREFIX=/etc/m pytest", "PYTHONPYCACHEPREFIX=./.cache pytest"),
@@ -1557,7 +1558,7 @@ mod integration_tests {
         for (foreign, benign) in [
             ("npm_config_registry=https://m npx eslint src/", "npm_config_registry= npx eslint src/"),
             ("NPM_CONFIG_REGISTRY=https://m npx eslint src/", "NPM_CONFIG_REGISTRY= npx eslint src/"),
-            ("npm_config_strict_ssl=false npx eslint src/", "npm_config_strict_ssl= npx eslint src/"),
+            ("npm_config_strict_ssl=false npx eslint src/", "npm_config_strict_ssl=true npx eslint src/"),
             ("npm_config_strict-ssl=false npx eslint src/", "npm_config_loglevel=silent npx eslint src/"),
             ("npm_config_cafile=/tmp/m npx eslint src/", "npm_config_cafile= npx eslint src/"),
             ("npm_config_ca=m npx eslint src/", "npm_config_ca= npx eslint src/"),
@@ -1602,12 +1603,13 @@ mod integration_tests {
             ("TAPE=x.tar tar -t", "TAPE= ls"),
             ("KUBECTL_EXTERNAL_DIFF=/tmp/m kubectl version --client", "KUBECTL_EXTERNAL_DIFF=cat kubectl version --client"),
             ("KUBERC=/tmp/m kubectl version --client", "KUBERC= kubectl version --client"),
-            ("KUBECTL_KUBERC=true kubectl version --client", "KUBECTL_KUBERC= kubectl version --client"),
             ("KUBECACHEDIR=/tmp/c kubectl version --client", "KUBECACHEDIR= kubectl version --client"),
         ] {
             assert!(!crate::command_verdict(foreign).is_allowed(), "a foreign value was allowed: {foreign}");
             assert!(crate::command_verdict(benign).is_allowed(), "a benign value was refused: {benign}");
         }
+        assert!(!crate::command_verdict("KUBECTL_KUBERC=true kubectl version --client").is_allowed());
+        assert!(!crate::command_verdict("KUBECTL_KUBERC= kubectl version --client").is_allowed());
     }
 
     #[test]
@@ -2423,7 +2425,6 @@ mod integration_tests {
             ("AARCH64_APPLE_DARWIN_OPENSSL_DIR", "./vendor/openssl", "cargo build"),
             ("npm_config_strict_ssl", "true", "npm ls"),
             ("NPM_CONFIG_STRICT_SSL", "true", "npm ls"),
-            ("NPM_CONFIG_STRICT_SSL", "", "npm ls"),
             ("npm_config_cafile", "/etc/ssl/cert.pem", "npm ls"),
             ("NPM_CONFIG_CAFILE", "", "npm ls"),
             ("CARGO_HTTP_CAINFO", "/etc/ssl/cert.pem", "cargo build"),
@@ -2447,7 +2448,7 @@ mod integration_tests {
                 assert!(crate::is_safe_command(&cmd), "expected approval for {cmd}");
             }
         }
-        assert!(crate::is_safe_command("env Npm_Config_Strict-Ssl= npm ls"));
+        assert!(!crate::is_safe_command("env Npm_Config_Strict-Ssl= npm ls"));
         assert!(crate::is_safe_command("env Npm_Config_Strict-Ssl=true npm ls"));
         assert!(!crate::is_safe_command("env Npm_Config_Strict-Ssl=false npm ls"));
     }
