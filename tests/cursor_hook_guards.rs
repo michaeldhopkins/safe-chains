@@ -100,3 +100,32 @@ fn a_cursor_session_id_does_not_make_a_temporary_folder_runnable() {
         fixture.assert_refused(&envelope);
     }
 }
+
+#[test]
+fn cursor_scorecard_and_decision_table_agree_with_cursor_section() {
+    let text =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("HARNESS-BEHAVIORS.md")).expect("read HARNESS-BEHAVIORS.md");
+    let verified = text
+        .lines()
+        .find_map(|line| line.strip_prefix("Verified: cursor "))
+        .expect("Verified: cursor line in §Cursor");
+    let mut parts = verified.split_whitespace();
+    let version = parts.next().expect("cursor version");
+    let date = parts.next().expect("cursor date");
+
+    let scorecard_row = text.lines().find(|line| line.starts_with("| **Cursor** |")).expect("Cursor scorecard row");
+    assert!(scorecard_row.contains("Verified live"), "stale status: {scorecard_row}");
+    assert!(scorecard_row.contains(version), "scorecard version disagrees with §Cursor ({version}): {scorecard_row}");
+    assert!(scorecard_row.contains(date), "scorecard date disagrees with §Cursor ({date}): {scorecard_row}");
+    assert!(!scorecard_row.contains("v2026.10.08"), "stale docs-checked version: {scorecard_row}");
+
+    let remaining = text
+        .lines()
+        .find(|line| line.starts_with("**Remaining live-verification work:**"))
+        .expect("Remaining live-verification work paragraph");
+    assert!(!remaining.contains("v2026.10.08"), "stale Cursor note in summary: {remaining}");
+    assert!(!remaining.contains("the v2026.07.16 drive is the last live result"), "stale Cursor note in summary: {remaining}");
+
+    let decision_row = text.lines().find(|line| line.starts_with("| Cursor  |")).expect("Cursor decision-contract row");
+    assert!(decision_row.contains(version), "decision-contract row disagrees with §Cursor ({version}): {decision_row}");
+}
