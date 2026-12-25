@@ -252,6 +252,25 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
     if !trusted_command_path(arg0.as_str()) {
         return Some(worst("sudo/doas invoked from a non-standard path — possible spoof (§0)"));
     }
+    let (inner, run_as_other) = match privileged_command(tokens) {
+        Ok(found) => found?,
+        Err(why) => return Some(worst(why)),
+    };
+    let elevated = if run_as_other { facet::Authority::OtherUser } else { facet::Authority::Root };
+    let caps = resolve(inner)?
+        .capabilities
+        .into_iter()
+        .map(|mut c| {
+            c.authority = c.authority.max(elevated);
+            c
+        })
+        .collect();
+    Some(Profile::of(caps))
+}
+
+/// The words `sudo`/`doas` runs, and whether as a user other than root. `None` when the line names
+/// no command, `Err` when it asks for a shell or editor or holds an option nobody listed.
+pub(crate) fn privileged_command(tokens: &[Token]) -> Result<Option<(&[Token], bool)>, &'static str> {
     let mut i = 1;
     let mut run_as_other = false;
     'scan: while let Some(tok) = tokens.get(i) {
@@ -269,9 +288,7 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
                 None => (long, false),
             };
             match name {
-                "login" | "shell" | "edit" => {
-                    return Some(worst("sudo -i/-s/-e runs a root shell or editor — arbitrary code as root (§0)"));
-                }
+                "login" | "shell" | "edit" => return Err(ROOT_SHELL),
                 "user" | "other-user" => {
                     run_as_other = true;
                     if !glued_val {
@@ -287,7 +304,7 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
                 }
                 "background" | "stdin" | "non-interactive" | "reset-timestamp" | "remove-timestamp" | "set-home" | "askpass" | "help"
                 | "version" | "validate" | "list" | "bell" => {}
-                _ => return Some(worst("sudo: unrecognized option — fail-closed (§0)")),
+                _ => return Err(UNLISTED_OPTION),
             }
         } else {
             // A short cluster (`-EH`, `-u root`, `-uroot`). Consume char by char; a valued flag eats
@@ -295,9 +312,7 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
             let rest = &t[1..];
             for (idx, c) in rest.char_indices() {
                 match c {
-                    'i' | 's' | 'e' => {
-                        return Some(worst("sudo -i/-s/-e runs a root shell or editor — arbitrary code as root (§0)"));
-                    }
+                    'i' | 's' | 'e' => return Err(ROOT_SHELL),
                     'u' | 'U' | 'g' | 'p' | 'C' | 'h' | 'r' | 't' | 'T' | 'R' | 'D' => {
                         if c == 'u' || c == 'U' {
                             run_as_other = true;
@@ -309,7 +324,7 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
                         continue 'scan; // rest of the token was this flag's value
                     }
                     'E' | 'H' | 'k' | 'K' | 'n' | 'b' | 'A' | 'S' | 'P' | 'B' | 'v' | 'l' => {}
-                    _ => return Some(worst("sudo: unrecognized option — fail-closed (§0)")),
+                    _ => return Err(UNLISTED_OPTION),
                 }
             }
         }
@@ -319,20 +334,12 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
     // there, pushing `i` one past the end — clamp so the slice can't panic (fail-OPEN crash of the
     // hook). An overshoot means no command was left to elevate, same as the empty case below.
     let inner = &tokens[i.min(tokens.len())..];
-    if inner.is_empty() {
-        return None; // `sudo` / `sudo -v` / `sudo -l` — no command to elevate; legacy decides
-    }
-    let elevated = if run_as_other { facet::Authority::OtherUser } else { facet::Authority::Root };
-    let caps = resolve(inner)?
-        .capabilities
-        .into_iter()
-        .map(|mut c| {
-            c.authority = c.authority.max(elevated);
-            c
-        })
-        .collect();
-    Some(Profile::of(caps))
+    // `sudo` / `sudo -v` / `sudo -l` name no command to elevate; legacy decides.
+    Ok((!inner.is_empty()).then_some((inner, run_as_other)))
 }
+
+const ROOT_SHELL: &str = "sudo -i/-s/-e runs a root shell or editor — arbitrary code as root (§0)";
+const UNLISTED_OPTION: &str = "sudo: unrecognized option — fail-closed (§0)";
 
 /// openssl decrypt / private-key disclosure resolver. openssl's flag grammar defeats declarative
 /// flag-gating — it accepts `--opt` as an alias for `-opt` on every subcommand, `-text` dumps the

@@ -67,10 +67,7 @@ fn pin_hits(dir: &Path, hash: &str, trusted: &[TrustedEntry]) -> (bool, bool) {
     let mut seen = false;
     let mut current = false;
     for entry in trusted {
-        let Ok(path) = fs::canonicalize(&entry.path) else {
-            continue;
-        };
-        if path != dir {
+        if super::project_scan::pinned_dir(&entry.path).as_deref() != Some(dir) {
             continue;
         }
         seen = true;
@@ -80,7 +77,6 @@ fn pin_hits(dir: &Path, hash: &str, trusted: &[TrustedEntry]) -> (bool, bool) {
     }
     (seen, current)
 }
-
 
 /// How the user config's pins relate to this project file as it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -255,7 +255,8 @@ fn classify_pin(canon_dir: &Path, sha256: &str, trusted: &[TrustedEntry]) -> Pin
     if dir_seen { PinMatch::Edited } else { PinMatch::Unpinned }
 }
 
-fn pinned_dir(raw: &str) -> Option<PathBuf> {
+/// The folder a pin names, without following links: a pin is for the real folder.
+pub(super) fn pinned_dir(raw: &str) -> Option<PathBuf> {
     let home = || fs::canonicalize(crate::process_home::var().ok()?).ok();
     if let Some(rest) = raw.strip_prefix("~/") {
         Some(home()?.join(rest))
@@ -364,9 +365,9 @@ mod tests {
         ];
 
         let scan = scan_from(&sub, &pins);
-        let (active_path, specs) = scan.active.expect("parent loads");
+        let (active_path, entries) = scan.active.expect("parent loads");
         assert_eq!(active_path, root.join(REPO_FILENAME));
-        assert_eq!(specs[0].name, "parenttool");
+        assert_eq!(entries.specs[0].name, "parenttool");
         assert_eq!(scan.warnings.len(), 1);
         assert_eq!(scan.warnings[0].kind, ProjectNoticeKind::LinkOutside);
         assert!(read_for_trust(&sub).is_err());
@@ -411,7 +412,7 @@ mod pin_properties {
     fn loaded(start: &Path, pins: &[TrustedEntry]) -> Vec<String> {
         scan_from(start, pins)
             .active
-            .map_or_else(Vec::new, |(_, specs)| specs.into_iter().map(|s| s.name).collect())
+            .map_or_else(Vec::new, |(_, entries)| entries.specs.into_iter().map(|s| s.name).collect())
     }
 
     fn tree() -> (tempfile::TempDir, PathBuf) {

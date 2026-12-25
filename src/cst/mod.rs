@@ -32,6 +32,9 @@ pub(crate) mod heredocs;
 mod known_word;
 #[cfg(test)]
 mod known_word_tests;
+pub(crate) mod deny_reach;
+#[cfg(test)]
+mod deny_reach_tests;
 mod leaf;
 #[cfg(test)]
 mod leaf_tests;

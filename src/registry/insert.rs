@@ -19,6 +19,7 @@ pub(super) struct SpecRegistry {
 }
 
 impl SpecRegistry {
+    #[cfg(test)]
     pub(super) fn from_map(map: HashMap<String, CommandSpec>) -> Self {
         let mut keys: HashMap<String, Vec<String>> = HashMap::new();
         for (key, spec) in &map {

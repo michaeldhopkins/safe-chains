@@ -9,7 +9,6 @@ use super::types::DispatchKind;
 #[cfg(test)]
 use super::{CUSTOM_REGISTRY, TOML_REGISTRY};
 
-
 /// Lower a sub's `writes_cwd` / `output_dirs` / `executor` into its declaration, refusing a shape
 /// that says less than it seems to.
 pub(super) fn lower(

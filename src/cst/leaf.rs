@@ -1,4 +1,4 @@
-//! The verdict for one command and its words, and whether a person's entry already answers for it.
+//! The verdict for one command and its words, and whether an entry already answers for it.
 
 use crate::parse::Token;
 use crate::verdict::Verdict;
@@ -7,7 +7,7 @@ use super::SimpleCmd;
 
 /// The verdict of an entry, the person's or a pinned project's, that approves these words. An entry
 /// does what it says, the commands it wraps included, so what it approves is not read again by the
-/// built-in rules. A `deny` rule is asked first, and an entry that does not approve changes nothing.
+/// built-in rules. The callers ask [`deny_reach`](super::deny_reach) first.
 pub(crate) fn approved_by_an_entry(tokens: &[Token]) -> Option<Verdict> {
     let verdict =
         crate::registry::optional_word::judge(tokens, |tokens| crate::registry::custom_dispatch(tokens).unwrap_or(Verdict::Denied));
@@ -15,17 +15,15 @@ pub(crate) fn approved_by_an_entry(tokens: &[Token]) -> Option<Verdict> {
 }
 
 /// Whether a command an entry names still asks for a path the built-in gate refuses, such as a
-/// key under `~/.ssh`. Whether it should is the owner's open question, so it is decided only here:
-/// answering `false` lets an entry decide for those paths too. A wrapper has no gate of its own,
-/// so what it wraps is the entry's either way.
-fn asks_for_a_secret_path(tokens: &[Token]) -> bool {
-    tokens
+/// key under `~/.ssh`. Decided only here: answering `false` lets an entry decide for those paths
+/// too. A wrapper has no gate of its own, so what it wraps is the entry's either way.
+fn asks_for_a_secret_path(tokens: &[Token]) -> bool {    tokens
         .first()
         .is_some_and(|first| crate::pathgate::should_deny(crate::registry::name_of(first), tokens))
 }
 
 pub(super) fn verdict(tokens: &[Token]) -> Verdict {
-    if crate::registry::is_custom_denied(tokens) {
+    if super::deny_reach::is_denied(tokens) {
         return Verdict::Denied;
     }
     crate::handlers::direct_script::judged(tokens, |tokens| {

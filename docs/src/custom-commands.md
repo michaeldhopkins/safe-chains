@@ -7,28 +7,171 @@ safe-chains ships definitions for hundreds of tools. To add an in-house CLI or c
 
 A project's entries can add commands, replace a built-in command's rules (path checks included), or set `deny = true` so that safe-chains never auto-approves a command there. Where your own file and a project's name the same command, yours applies.
 
-## An entry does what it says
-
-An entry that approves a command is the answer for that command, the commands it wraps included. If your entry lets `sudo` take any words, `sudo rm -rf /` and `sudo cat /etc/shadow` are approved, because you wrote that they may be. The built-in rules do not read inside it.
-
-What the shell does around the command is still checked: redirects, variables set in front of it, command substitutions, and the other commands on the line. A `deny` rule still wins, and words an entry does not cover are judged as if the entry were not there.
-
 ## Project files must be trusted
 
-A repo's `.safe-chains.toml` sits inside the code safe-chains checks, and whatever edits the repo can edit that file. safe-chains ignores it until you pin the directory in your user config:
+Anything that can edit your working tree, including a branch you check out, can edit `.safe-chains.toml`. safe-chains ignores the file until `~/.config/safe-chains.toml` pins its folder and its exact contents.
 
-```toml
-# ~/.config/safe-chains.toml
+### How to pin it
+
+`safe-chains config list` shows that the file is ignored. `safe-chains trust <folder>` prints the pin and writes nothing:
+
+```console
+$ safe-chains config list
+~/.config/safe-chains.toml
+  command generate-docs.sh: SafeRead
+
+/Users/you/work/acme/.safe-chains.toml (unpinned, so safe-chains ignores it. Run `safe-chains trust /Users/you/work/acme` to get its [[trusted]] pin)
+
+Built in: 1621 commands. `safe-chains --list-commands` lists them.
+To remove a rule from ~/.config/safe-chains.toml: safe-chains config remove command NAME, or safe-chains config remove grant PATH.
+
+$ safe-chains trust .
+# Add these lines to ~/.config/safe-chains.toml
 [[trusted]]
 path = "/Users/you/work/acme"
-sha256 = "9f2b…"   # shasum -a 256 acme/.safe-chains.toml
+sha256 = "8f229b5689455f4eee3ab72bc20aee22aa68d9f5b813afa1a9bc6be5bd66e7d6"
 ```
 
-safe-chains honors the project file only while its contents match `sha256`. A change to the file un-trusts it until you review the change and trust it again.
+Add those lines to `~/.config/safe-chains.toml`:
 
-Home directory level config (`~/.config/safe-chains.toml` and `~/.claude/settings.json`) is trusted without pinning. Be careful granting access to these directories.
+```toml
+# ~/.config/safe-chains.toml (before)
 
-Granting trust for a file you edited by hand still means editing `~/.config/safe-chains.toml` yourself. `safe-chains config add`, for a program named by a path inside the project, writes the entry and the pin together, and only after you confirm at a terminal.
+[[command]]
+name = "generate-docs.sh"
+bare = true
+max_positional = 0
+```
+
+```toml
+# ~/.config/safe-chains.toml (after)
+
+[[command]]
+name = "generate-docs.sh"
+bare = true
+max_positional = 0
+
+[[trusted]]
+path = "/Users/you/work/acme"
+sha256 = "8f229b5689455f4eee3ab72bc20aee22aa68d9f5b813afa1a9bc6be5bd66e7d6"
+```
+
+The project's rules now apply.
+
+```console
+$ safe-chains config list
+~/.config/safe-chains.toml
+  command generate-docs.sh: SafeRead
+  trusted /Users/you/work/acme (its .safe-chains.toml, at the pinned hash)
+
+/Users/you/work/acme/.safe-chains.toml (pinned, so its rules apply here)
+  command myco: subcommands deploy, status, logs
+
+Built in: 1621 commands. `safe-chains --list-commands` lists them.
+To remove a rule from ~/.config/safe-chains.toml: safe-chains config remove command NAME, or safe-chains config remove grant PATH.
+```
+
+safe-chains looks for `.safe-chains.toml` in the current folder (or `--root`) and the folders above it. As a hook, it starts at the project root your agent reports (or `--root`), and reads no project file if there is none. A second clone, a git worktree or a moved folder needs its own pin. The `path` in `[[trusted]]` is the folder's real path, as `safe-chains trust` prints it. A path that goes through a symbolic link does not match.
+
+### What happens after someone edits it
+
+Any edit breaks the pin. safe-chains ignores the file and warns until you review it, run `safe-chains trust <folder>` and replace the old pin:
+
+```console
+$ safe-chains "myco deploy --dry-run staging"
+Warning: ignoring edited project config `/Users/you/work/acme/.safe-chains.toml` (pin mismatch). Run `safe-chains trust /Users/you/work/acme` and replace its old `[[trusted]]` lines in ~/.config/safe-chains.toml with the new ones.
+
+$ safe-chains config list
+~/.config/safe-chains.toml
+  command generate-docs.sh: SafeRead
+  trusted /Users/you/work/acme (its .safe-chains.toml, at the pinned hash)
+
+/Users/you/work/acme/.safe-chains.toml (edited since pinned, so safe-chains ignores it. Run `safe-chains trust /Users/you/work/acme` to refresh its pin)
+
+Built in: 1621 commands. `safe-chains --list-commands` lists them.
+To remove a rule from ~/.config/safe-chains.toml: safe-chains config remove command NAME, or safe-chains config remove grant PATH.
+
+$ safe-chains trust .
+# Add these lines to ~/.config/safe-chains.toml
+[[trusted]]
+path = "/Users/you/work/acme"
+sha256 = "a23d5b723f19e967a4cea705756107b2fc5262e6eb9b6ba5c5cb5a546ba9322d"
+```
+
+Replace the old `sha256` line in `~/.config/safe-chains.toml` with the new one:
+
+```toml
+# ~/.config/safe-chains.toml (before)
+
+[[command]]
+name = "generate-docs.sh"
+bare = true
+max_positional = 0
+
+[[trusted]]
+path = "/Users/you/work/acme"
+sha256 = "8f229b5689455f4eee3ab72bc20aee22aa68d9f5b813afa1a9bc6be5bd66e7d6"
+```
+
+```toml
+# ~/.config/safe-chains.toml (after)
+
+[[command]]
+name = "generate-docs.sh"
+bare = true
+max_positional = 0
+
+[[trusted]]
+path = "/Users/you/work/acme"
+sha256 = "a23d5b723f19e967a4cea705756107b2fc5262e6eb9b6ba5c5cb5a546ba9322d"
+```
+
+The project's rules now apply.
+
+A file that was never pinned gets its own warning:
+
+```console
+$ safe-chains "myco deploy --dry-run staging"
+Warning: ignoring unpinned project config `/Users/you/work/acme/.safe-chains.toml`. Run `safe-chains trust /Users/you/work/acme` and add the lines it prints to ~/.config/safe-chains.toml.
+```
+
+If a pinned `.safe-chains.toml` sits higher up, safe-chains uses that one in the meantime.
+
+### Where warnings appear
+
+- **Claude Code**: on approved and unapproved commands.
+- **Cursor CLI**: on approved and unapproved commands.
+- **Factory Droid**: on approved and unapproved commands.
+- **Qwen Code**: not on screen. safe-chains sends the warning, but Qwen Code 0.31.0 writes it only to its debug log. Run `safe-chains config list` in the project to see it.
+- **Gemini CLI**: only on approved commands.
+- **Codex**: only on commands safe-chains does not approve.
+- **Grok CLI**: only on commands safe-chains does not approve.
+- **Antigravity CLI**: only on commands safe-chains does not approve.
+- **GitHub Copilot CLI**: never.
+- **OpenCode**: never, because safe-chains does not run as a hook there.
+
+### What it can never allow
+
+A project file may contain only `[[command]]` entries. Settings such as `level`, `[[grant]]` and `[[trusted]]`, and the `[command.output]`, `[command.sub.output]` and `eval_safe*` keys, belong in `~/.config/safe-chains.toml`. A project file that sets one is ignored even when pinned:
+
+```console
+$ safe-chains trust .
+safe-chains trust: project config may not set `level`; only `[[command]]` entries are allowed
+```
+
+Neither file can lift these limits. An entry for `safe-chains` or for a coding agent such as `claude` or `codex` is ignored, and no entry approves a write to safe-chains' config or to a coding agent's settings. `handler` and `handler_policy` are only for built-in definitions.
+
+## An entry does what it says
+
+An entry covers the name and aliases written in it, and no other word. For those it replaces the built-in rules: what it lists is approved, and what it leaves out asks.
+
+An entry for a command that runs others, such as `sudo`, `env` or `xargs`, covers those too. If yours lets `sudo` take any words, `sudo rm -rf /` and `sudo cat /etc/shadow` are approved, because you wrote that they may be.
+
+Three things still apply:
+
+- **A `deny` wins.** With `deny = true` on `rm`, safe-chains also asks about `sudo rm`, `xargs rm` and `sh -c 'rm x'`, whatever else approves them. `git rm` is a different command and is not affected.
+- **Sensitive paths still ask** when the entry names the command that opens them. An entry for `cat` does not approve `cat ~/.ssh/id_rsa`. An entry's own `path_gate` applies as well.
+- **The rest of the line is judged as before**: a second command, a redirect, a variable set in front, a `$(...)`.
 
 ## Add a tool safe-chains doesn't know
 
@@ -92,13 +235,9 @@ sha256 = "51b7f87bf2bcc327adc10baaffac99cdd0ecacedaa7ef686c923e70f34f0f029"
 The level defaults to "SafeWrite". Edit it to "SafeRead" (runs code, no artifacts) or "Inert" (read-only) if that fits the tool. The hash above is of /Users/you/work/acme/.safe-chains.toml with exactly the block above added; if you change either, recompute it with `shasum -a 256 /Users/you/work/acme/.safe-chains.toml` and update the pin.
 ```
 
-It prints three things: a scoped `[[command]]` block — allowing exactly the flags and positional count you ran, nothing more — the path the `.safe-chains.toml` belongs at, and the `[[trusted]]` pin to paste into `~/.config/safe-chains.toml`.
+If you edit `.safe-chains.toml` afterward, run `safe-chains trust .` to print the updated `[[trusted]]` block. For an entry that applies everywhere, use `safe-chains config add` (see [Your Rules](rules.md)). For a program named by a path inside the project, `safe-chains config add` writes the project entry and the pin after showing both and asking.
 
-**It writes nothing.** Copy the block into the file yourself, then add the pin. `--suggest` edits neither file, so nothing takes effect until you have done both by hand. For an entry that applies everywhere, `safe-chains config add` writes it into `~/.config/safe-chains.toml` for you (see [Your Rules](rules.md)). For a program named by a path inside the project, `safe-chains config add` writes the project entry and the pin after showing both and asking.
-
-The hash in the pin is for that file with exactly the printed block added. If you change either, recompute it with `shasum -a 256 .safe-chains.toml`.
-
-The generated `level` defaults to `"SafeWrite"`; change it to `"SafeRead"` or `"Inert"` if the tool is lighter. `--suggest` only helps with commands safe-chains doesn't know — for a recognized command that's denied by a flag, subcommand, or path, it says so rather than drafting a bypass.
+`--suggest` only drafts entries for unknown commands. For a recognized command refused by a flag, subcommand, or path, it prints the reason instead.
 
 ## A shell script
 
@@ -111,7 +250,7 @@ bare = true
 max_positional = 0
 ```
 
-The entry matches the script run by name or from a system bin folder (`generate-docs.sh`, `/usr/local/bin/generate-docs.sh`). It does not match `./generate-docs.sh` or `bin/generate-docs.sh`.
+The entry matches the script run by name or from a system bin folder (`generate-docs.sh`, `/usr/local/bin/generate-docs.sh`). It does not match `./generate-docs.sh` or `bin/generate-docs.sh`: a relative path is its own program and needs an entry with that path as its `name`. An entry `config add` writes for a path inside the project matches that one file.
 
 ## Disallow a built-in command for this project
 

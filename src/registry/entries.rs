@@ -80,6 +80,11 @@ thread_local! {
 }
 
 #[cfg(test)]
+pub(super) fn test_denies() -> bool {
+    TEST_LAYERS.with(|slot| *slot.borrow()).is_some_and(|(_, denies)| !denies.is_empty())
+}
+
+#[cfg(test)]
 pub(super) fn test_denied(tokens: &[Token]) -> bool {
     TEST_LAYERS
         .with(|slot| *slot.borrow())

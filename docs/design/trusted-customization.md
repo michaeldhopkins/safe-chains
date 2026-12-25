@@ -20,7 +20,7 @@ Trust is keyed to **home config vs. the project tree**, not to a filename.
 
 The hash is required because, without it, "trust this directory" means "honor whatever its `.safe-chains.toml` ever says" — an agent in an already-trusted repo could rewrite the file. The pin scopes trust to reviewed content.
 
-Trust is granted by hand-editing home config, or by `safe-chains config add` of a program named by a path inside the project, which writes the pin only after a person confirms at a terminal. No `safe-chains trust` subcommand — such a command would be agent-invocable, defeating the point.
+Trust is granted by hand-editing home config, or by `safe-chains config add` of a program named by a path inside the project, which writes the pin only after a person confirms at a terminal. `safe-chains trust <folder>` prints the pin and writes nothing: an agent can run it, so it must not grant anything.
 
 ### Assumption (documented in security.md)
 

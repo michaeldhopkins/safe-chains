@@ -19,12 +19,8 @@ use super::entries::{Table, table};
 use super::types::CommandSpec;
 use super::user_schema::{HANDLER_REFUSAL, TrustedEntry, load_custom_entries, validate_user_config};
 
-#[cfg(test)]
-pub(crate) use pins::PinMatch;
-#[cfg(not(test))]
-pub(crate) use pins::PinMatch;
-pub(crate) use pins::{pin_match, project_file_from, project_root_from};
 use pins::sha256_hex;
+pub(crate) use pins::{PinMatch, pin_match, project_file_from, project_root_from};
 
 const USER_FILENAME: &str = "safe-chains.toml";
 const REPO_FILENAME: &str = project_scan::REPO_FILENAME;
@@ -351,8 +347,17 @@ pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
     ([table(person), table(project)], denies)
 }
 
-/// Whether a `deny` rule of either file names exactly these words.
-pub(super) fn denied_as_spelled(tokens: &[crate::parse::Token]) -> bool {
+pub(crate) fn has_deny_rules() -> bool {
+    #[cfg(test)]
+    if super::entries::test_denies() {
+        return true;
+    }
+    !super::CUSTOM_STATE.1.is_empty()
+}
+
+/// Whether a `deny` rule of either file names these words themselves. `cst::deny_reach` asks this
+/// of the command a wrapper runs too, and is what a verdict asks.
+pub(crate) fn denied_as_spelled(tokens: &[crate::parse::Token]) -> bool {
     #[cfg(test)]
     if super::entries::test_denied(tokens) {
         return true;
@@ -425,7 +430,7 @@ fn push_leaves(prefix: &str, kind: &super::types::DispatchKind, out: &mut Vec<St
 mod harness;
 
 #[cfg(test)]
-pub(crate) use harness::{build_dir, config_home};
+pub(crate) use harness::{build_dir, config_home, with_root};
 
 #[cfg(test)]
 mod tests {
@@ -473,21 +478,52 @@ mod tests {
     fn an_invalid_custom_config_is_skipped_not_fatal() {
         let path = Path::new("/tmp/does-not-matter.toml");
         // Bad SYNTAX — caught before any panic, so the message carries line/column.
-        let specs = load_custom_file("this is not valid toml [[[", "custom-user", path);
+        let (specs, ..) = load_custom_file("this is not valid toml [[[", "custom-user", path);
         assert!(specs.is_empty(), "an unparseable file must contribute no commands");
 
         // Valid syntax, invalid CONTENT — reaches `load_toml`'s assertions and is caught there.
         let bogus = "[[command]]\nname = \"zz\"\nlevel = \"Inert\"\n\n\
                      [command.behavior]\noperation = \"observe\"\npositionals = \"read\"\n\
                      hook = \"bogus\"\n";
-        let specs = load_custom_file(bogus, "custom-user", path);
+        let (specs, ..) = load_custom_file(bogus, "custom-user", path);
         assert!(specs.is_empty(), "an unvalidatable file must contribute no commands");
 
         // Non-vacuity: a GOOD file still loads, so "always returns empty" cannot pass this.
         let good = "[[command]]\nname = \"frobnicate\"\nlevel = \"Inert\"\nbare = true\n";
-        let specs = load_custom_file(good, "custom-user", path);
+        let (specs, ..) = load_custom_file(good, "custom-user", path);
         assert_eq!(specs.len(), 1, "a valid custom file must still load");
         assert_eq!(specs[0].name, "frobnicate");
+    }
+
+    /// `[[command]] level` takes the current level names that fit the three stored bands, and the
+    /// older spellings. A name above the band still fails the file closed.
+    #[test]
+    fn a_command_entry_accepts_the_current_level_names() {
+        use crate::verdict::{SafetyLevel, Verdict};
+        for (level, expect) in [
+            ("paranoid", SafetyLevel::Inert),
+            ("inert", SafetyLevel::Inert),
+            ("Inert", SafetyLevel::Inert),
+            ("reader", SafetyLevel::SafeRead),
+            ("safe-read", SafetyLevel::SafeRead),
+            ("SafeRead", SafetyLevel::SafeRead),
+            ("editor", SafetyLevel::SafeWrite),
+            ("developer", SafetyLevel::SafeWrite),
+            ("safe-write", SafetyLevel::SafeWrite),
+            ("SafeWrite", SafetyLevel::SafeWrite),
+        ] {
+            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
+            assert!(crate::registry::load_toml(&src, "probe").is_ok(), "{level} did not parse");
+            assert!(super::fuzz_load_config(&src, false) > 0, "{level} dropped the file");
+            crate::registry::with_test_commands(&src, || {
+                assert_eq!(crate::command_verdict("zzlevelprobe"), Verdict::Allowed(expect), "{level}");
+            });
+        }
+        for level in ["local-admin", "network-admin", "yolo", "not-a-level"] {
+            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
+            assert!(crate::registry::load_toml(&src, "probe").is_err(), "{level} parsed as an entry level");
+            assert_eq!(super::fuzz_load_config(&src, false), 0, "{level} loaded");
+        }
     }
 
     /// A repo file cannot carry `[command.output]`. The field is a TRANSITIVE grant — it widens

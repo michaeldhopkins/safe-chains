@@ -449,6 +449,30 @@ fn the_whole_environment_or_a_secret_from_it_is_refused() {
     }
 }
 
+/// The word `env` in a string or as an object's key names no environment.
+#[test]
+fn env_as_text_or_as_a_key_reads_nothing() {
+    for filter in [
+        "{env: .a}", "{env}", "{ a: 1, env : .b }", "{\"k\": \"env\"}", ". + [{\"a\":\"two env files\"}]", "select(.a == \"$ENV\")",
+        ". as {env: $x} | $x", "{\"a\\\"b\": 1, env: 2}", "\"\\(.a) env\"", "{a: {env: 1}}",
+    ] {
+        assert!(!jq(&[filter]), "{filter} must pass the gate");
+        assert!(is_safe_command(&format!("jq '{filter}' ./f.json")), "jq '{filter}' must pass");
+    }
+}
+
+#[test]
+fn env_as_code_beside_text_and_keys_is_still_refused() {
+    for filter in [
+        "[1, env, 2]", "{a: env}", "{env: env}", "{(env|tostring): 1}", "{\"a\\(env)\": 1}", "\"\\(\"x\\(env)\")\"", "{$ENV}",
+        "\"a\" # \"\nenv", "# \"\nenv # \"", "{a: 1} | env", "{a: [env]}", "\"x\" + env", "{a: {b: 1}, c: env}", "\"\\\\\" | env",
+        "\"a\\\"\" , env", "{a: 1 | env}", "(env, 1)", "{a: (1, env, 2)}", "\"open env", "{env.GITHUB_TOKEN}", "[{a: 1}, env, 2]",
+        "{a: 1, env | keys}",
+    ] {
+        assert!(jq(&["-n", filter]), "{filter} must be refused");
+    }
+}
+
 #[test]
 fn one_plain_variable_from_the_environment_passes() {
     for filter in ["env.HOME", "$ENV.LANG", "env.TERM | ascii_downcase", ".env", ".a.env", "$env"] {

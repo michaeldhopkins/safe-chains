@@ -123,9 +123,11 @@ pub(crate) fn names_a_command(tokens: &[Token]) -> bool {
 }
 
 fn named_verdict(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
-    if let Some(verdict) = crate::registry::custom_dispatch(tokens) {
-        return Some(verdict);
-    }
+    crate::registry::custom_dispatch(tokens).or_else(|| builtin_verdict(cmd, tokens))
+}
+
+/// The built-in reading of the line, with no entry asked.
+pub(crate) fn builtin_verdict(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
     shell::dispatch(cmd, tokens)
         .or_else(|| wrappers::dispatch(cmd, tokens))
         .or_else(|| node::dispatch(cmd, tokens))
@@ -160,6 +162,15 @@ pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
     verdict
+}
+
+/// Whether `name` runs the words after `--` and they are not approved.
+pub(crate) fn runs_unreviewed_after_a_separator(name: &str, tokens: &[Token]) -> bool {
+    match name {
+        "leaks" => runs_after_the_separator(tokens, &["--atExit", "-atExit"]),
+        "gotestsum" => gotestsum_runs_unreviewed(tokens),
+        _ => false,
+    }
 }
 
 /// `leaks --atExit -- CMD` runs CMD.
@@ -249,9 +260,7 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
         "zless" | "zmore" => shell_text::splits_a_flag(tokens) || shell_text::hands_flags_to_another_pager(tokens),
         "zcmp" | "bzcmp" => shell_text::splits_a_flag(tokens),
         "bash" | "sh" | "zsh" | "dash" | "ksh" => direct_script::runs_packaged_or_frozen(tokens),
-        "leaks" => runs_after_the_separator(tokens, &["--atExit", "-atExit"]),
-        "gotestsum" => gotestsum_runs_unreviewed(tokens),
-        _ => false,
+        name => runs_unreviewed_after_a_separator(name, tokens),
     };
     specific
         || (response_files::hands_over_a_response_file(crate::registry::canonical_name(first.command_name()), tokens)
