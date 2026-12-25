@@ -30,7 +30,7 @@ pub(super) fn gated_response(
     drop(budget);
     match gated_policy(ctx.format, kind, input.permission_mode.as_deref()) {
         safe_chains::targets::GatedPolicy::Deny => {
-            let remedy = folder_remedy_for(ctx, input, confined_unknown);
+            let remedy = folder_remedy_for(ctx, input, confined_unknown, boundary);
             let reason = refusal_message(
                 speak(safe_chains::refusal::Outcome::DidNotRun),
                 overreach_why.as_deref(),
@@ -46,7 +46,7 @@ pub(super) fn gated_response(
             if ctx.opts.deny_unapproved {
                 return targets::HookResponse { stdout: String::new(), exit_code: 1 };
             }
-            let remedy = folder_remedy_for(ctx, input, confined_unknown);
+            let remedy = folder_remedy_for(ctx, input, confined_unknown, boundary);
             let reason = refusal_message(
                 speak(safe_chains::refusal::Outcome::GoesToHuman),
                 overreach_why.as_deref(),
@@ -68,9 +68,17 @@ pub(super) fn gated_response(
     finish_deferred(ctx.format, &input.command, explanation, ctx.engine_level, overreach, boundary, overreach_why.as_deref())
 }
 
-fn folder_remedy_for(ctx: &HookDecisionContext<'_>, input: &targets::HookInput, confined_unknown: bool) -> Option<&'static str> {
+fn folder_remedy_for(
+    ctx: &HookDecisionContext<'_>,
+    input: &targets::HookInput,
+    confined_unknown: bool,
+    boundary: bool,
+) -> Option<&'static str> {
+    if boundary || confined_unknown {
+        return None;
+    }
     let remedy = ctx.format.folder_remedy()?;
-    let roots = input.omitted_folder_roots().filter(|roots| !confined_unknown && !roots.is_empty())?;
+    let roots = input.omitted_folder_roots().filter(|roots| !roots.is_empty())?;
     let all_approve = roots.iter().all(|root| {
         if !crate::hook_fail::has_time_for_recheck() {
             return false;

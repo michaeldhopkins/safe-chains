@@ -166,7 +166,7 @@ impl Refusal {
             Cause::UnreadableInput => Cause::UnreadableInput,
         };
         let this = Refusal { outcome: self.outcome, cause };
-        if let Some(boundary) = this.boundary_text(remedy) {
+        if let Some(boundary) = this.boundary_text() {
             return boundary;
         }
         let base = this.render_neutralized();
@@ -177,7 +177,7 @@ impl Refusal {
     }
 
     fn render_neutralized(&self) -> String {
-        if let Some(boundary) = self.boundary_text(None) {
+        if let Some(boundary) = self.boundary_text() {
             return boundary;
         }
         let mut out = String::new();
@@ -190,7 +190,7 @@ impl Refusal {
                             .to_string()
                     }
                     Outcome::Unknown => "safe-chains could not read the hook input, so it did not auto-approve this.".to_string(),
-                    Outcome::Boundary => self.boundary_text(None).unwrap_or_default(),
+                    Outcome::Boundary => self.boundary_text().unwrap_or_default(),
                 };
             }
             Cause::KnownCommand { command } => {
@@ -206,7 +206,7 @@ impl Refusal {
                         "safe-chains did not approve this use of `{command}`. The tool that ran safe-chains decides \
                          what happens next."
                     ),
-                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 };
                 return format!(
                     "{lead} Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` \
@@ -227,7 +227,7 @@ impl Refusal {
                         "safe-chains has no entry for the command `{command}`, so it did not \
                          approve it."
                     ),
-                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 });
                 out.push(' ');
                 out.push_str(self.not_a_rating());
@@ -246,7 +246,7 @@ impl Refusal {
                         format!("safe-chains did not auto-approve this, so please confirm. {why}.")
                     }
                     Outcome::Unknown => format!("safe-chains did not approve this. {why}."),
-                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
                 });
             }
         }
@@ -283,7 +283,7 @@ pub fn render_many(outcome: Outcome, fixes: &str) -> String {
 
 pub fn render_many_with_remedy(outcome: Outcome, fixes: &str, remedy: Option<&str>) -> String {
     let lead = match outcome {
-        Outcome::Boundary => return boundary_sentence_for_the_command(remedy),
+        Outcome::Boundary => return boundary_sentence_for_the_command(),
         Outcome::DidNotRun => "safe-chains did not approve this, and the command did not run.",
         Outcome::GoesToHuman => "safe-chains did not auto-approve this, so you will be asked as usual.",
         Outcome::Unknown => "safe-chains did not approve this. The tool that ran safe-chains decides what happens next.",
@@ -303,30 +303,28 @@ pub fn render_many_with_remedy(outcome: Outcome, fixes: &str, remedy: Option<&st
 const BOUNDARY_SENTENCE: &str =
     "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
 
-fn boundary_sentence_for_the_command(remedy: Option<&str>) -> String {
-    let tail = remedy.unwrap_or(BOUNDARY_SENTENCE);
-    format!("safe-chains stopped this command, and it did not run. {tail}")
+fn boundary_sentence_for_the_command() -> String {
+    format!("safe-chains stopped this command, and it did not run. {BOUNDARY_SENTENCE}")
 }
 
 impl Refusal {
-    fn boundary_text(&self, remedy: Option<&str>) -> Option<String> {
+    fn boundary_text(&self) -> Option<String> {
         if self.outcome != Outcome::Boundary {
             return None;
         }
-        let tail = remedy.unwrap_or(BOUNDARY_SENTENCE);
         Some(match &self.cause {
             Cause::KnownCommand { command } => {
-                format!("safe-chains stopped this use of `{command}`, and the command did not run. {tail}")
+                format!("safe-chains stopped this use of `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
             }
             Cause::NoEntry { command, .. } => {
-                format!("safe-chains stopped `{command}`, and the command did not run. {tail}")
+                format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
             }
             Cause::UnlistedSub { path, .. } => {
-                format!("safe-chains stopped `{path}`, and the command did not run. {tail}")
+                format!("safe-chains stopped `{path}`, and the command did not run. {BOUNDARY_SENTENCE}")
             }
-            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {tail}"),
+            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
             Cause::UnreadableInput => {
-                format!("safe-chains could not read the hook input, and the command did not run. {tail}")
+                format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}")
             }
         })
     }
