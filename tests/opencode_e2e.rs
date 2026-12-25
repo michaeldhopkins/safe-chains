@@ -3606,3 +3606,133 @@ fn opencode_plugin_asks_on_missing_session_context_or_command_change_after_check
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+const SESSION_MOVED_BEFORE_EVALUATE_SCRIPT: &str = r#"import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+
+const pluginUrl = pathToFileURL(__PLUGIN_JSON__).href;
+const proj = __PROJ_JSON__;
+const loadFresh = async (tag) => (await import(`${pluginUrl}?t=${tag}`)).default;
+
+// 1. Allowed command checked in project, then session moves to /tmp before permission.evaluate.
+{
+  const plugin = await loadFresh("move-after-allow");
+  const hooks = {};
+  let currentDir = proj;
+  const ctx = {
+    location: { directory: proj },
+    session: {
+      async get() { return { id: "s_move_allow", location: { directory: currentDir } }; },
+      async context() { return []; },
+    },
+    tool: { async hook(n, cb) { hooks["tool." + n] = cb; } },
+    permission: {
+      async hook(n, cb) { hooks["perm." + n] = cb; },
+      async assert() {},
+    },
+  };
+  await plugin.setup(ctx);
+
+  const input = { command: "touch a" };
+  await hooks["tool.execute.before"]({
+    tool: "shell",
+    sessionID: "s_move_allow",
+    messageID: "m1",
+    id: "c1",
+    input,
+  });
+  currentDir = "/tmp";
+  const ev = {
+    sessionID: "s_move_allow",
+    action: "shell",
+    resources: ["touch a"],
+    source: { type: "tool", messageID: "m1", id: "c1" },
+    effect: "allow",
+  };
+  await hooks["perm.evaluate"](ev);
+  assert.equal(ev.effect, "ask", "session moved after allow check must ask in evaluate");
+}
+
+// 2. Asked command checked in project, session moves to /tmp while prompt is open, user approves, then final evaluate runs.
+{
+  const plugin = await loadFresh("move-while-open");
+  const hooks = {};
+  let currentDir = proj;
+  const ctx = {
+    location: { directory: proj },
+    session: {
+      async get() { return { id: "s_move_open", location: { directory: currentDir } }; },
+      async context() { return []; },
+    },
+    tool: { async hook(n, cb) { hooks["tool." + n] = cb; } },
+    permission: {
+      async hook(n, cb) { hooks["perm." + n] = cb; },
+      async assert(req) {
+        const promptEv = {
+          sessionID: req.sessionID,
+          action: req.action,
+          resources: req.resources,
+          source: req.source,
+          metadata: req.metadata,
+          effect: "allow",
+        };
+        await hooks["perm.evaluate"](promptEv);
+        assert.equal(promptEv.effect, "ask", "initial prompt must ask");
+        // Session moves while the prompt is waiting for the user's answer.
+        currentDir = "/tmp";
+      },
+    },
+  };
+  await plugin.setup(ctx);
+
+  const input = { command: "zzgated_cmd" };
+  await hooks["tool.execute.before"]({
+    tool: "shell",
+    sessionID: "s_move_open",
+    messageID: "m2",
+    id: "c2",
+    input,
+  });
+  const finalEv = {
+    sessionID: "s_move_open",
+    action: "shell",
+    resources: ["zzgated_cmd"],
+    source: { type: "tool", messageID: "m2", id: "c2" },
+    effect: "allow",
+  };
+  await hooks["perm.evaluate"](finalEv);
+  assert.equal(finalEv.effect, "ask", "session moved while prompt was open must ask again in final evaluate");
+}
+"#;
+
+#[test]
+fn opencode_plugin_asks_when_session_folder_changes_between_check_and_evaluate() {
+    let Some(node) = require_tool("node", "opencode_plugin_asks_when_session_folder_changes_between_check_and_evaluate") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj = home.join("projects/app");
+    let bin_dir = base.join("bin");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+    std::fs::create_dir_all(&bin_dir).expect("mkdir bin");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let plugin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js");
+    let script = SESSION_MOVED_BEFORE_EVALUATE_SCRIPT
+        .replace("__PLUGIN_JSON__", &serde_json::to_string(&plugin_path).expect("json"))
+        .replace("__PROJ_JSON__", &serde_json::to_string(&proj).expect("json"));
+
+    let runner = base.join("session-moved-eval.mjs");
+    std::fs::write(&runner, script).expect("write session moved script");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "session moved between check and evaluate test failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

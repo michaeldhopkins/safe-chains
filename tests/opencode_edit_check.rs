@@ -551,3 +551,69 @@ fn absent_root_in_opencode_shell_envelope_never_adopts_cwd() {
     );
     assert_eq!(run(serde_json::json!({ "tool": "shell", "command": "ls", "cwd": proj })), "allow", "absent root still allows pure read");
 }
+
+#[cfg(unix)]
+#[test]
+fn links_more_than_one_level_down_in_plugin_dirs_ask_for_edits_and_shell() {
+    let fixture = Fixture::new();
+    let tools = fixture.project.join("tools");
+    let ext_pkg = fixture.project.join("ext-pkg/sub");
+    let dotfiles = fixture.project.join("dotfiles");
+    for d in [
+        &tools,
+        &ext_pkg,
+        &dotfiles,
+        &fixture.project.join(".opencode/plugins/foo/src"),
+        &fixture.home.join(".config/opencode/plugins/bar/lib"),
+    ] {
+        std::fs::create_dir_all(d).expect("mkdir");
+    }
+    std::fs::write(tools.join("x.js"), "// x").expect("write x");
+    std::fs::write(tools.join("y.js"), "// y").expect("write y");
+    std::fs::write(tools.join("deep.js"), "// deep").expect("write deep");
+    std::fs::write(tools.join("other.js"), "// other").expect("write other");
+    std::fs::write(dotfiles.join("z.ts"), "// z").expect("write z");
+
+    std::os::unix::fs::symlink(tools.join("x.js"), fixture.project.join(".opencode/plugins/foo/index.js")).expect("link index");
+    std::os::unix::fs::symlink(tools.join("y.js"), fixture.project.join(".opencode/plugins/foo/src/helper.js")).expect("link helper");
+    std::os::unix::fs::symlink(dotfiles.join("z.ts"), fixture.home.join(".config/opencode/plugins/bar/lib/z.ts")).expect("link global deep");
+    std::os::unix::fs::symlink(fixture.project.join("ext-pkg"), fixture.project.join(".opencode/plugins/linked-pkg"))
+        .expect("link pkg dir");
+    std::os::unix::fs::symlink(tools.join("deep.js"), ext_pkg.join("deep.js")).expect("link inside linked pkg");
+
+    for target in ["tools/x.js", "tools/y.js", "dotfiles/z.ts", "tools/deep.js"] {
+        assert_eq!(fixture.check(&[], target), "ask", "edit `{target}` must ask");
+        assert_eq!(fixture.shell(&[], &format!("touch {target}")), "ask", "touch `{target}` must ask");
+    }
+    assert_eq!(fixture.check(&[], "tools/other.js"), "allow");
+    assert_eq!(fixture.shell(&[], "touch tools/other.js"), "allow");
+}
+
+#[test]
+fn tree_copy_that_could_plant_safe_chains_on_path_asks() {
+    let fixture = Fixture::new();
+    let bin = fixture.project.join("bin");
+    std::fs::create_dir_all(&bin).expect("mkdir bin");
+    std::fs::create_dir_all(fixture.project.join("other")).expect("mkdir other");
+    let path_env = PathBuf::from(format!("{}:/usr/bin:/bin", bin.display()));
+    let envs = [("PATH", path_env.as_path())];
+
+    for command in ["cp -r docs/x bin", "cp -r docs/x .", "rsync -a docs/ bin/"] {
+        assert_eq!(fixture.shell(&envs, command), "ask", "`{command}` must ask when bin is on PATH");
+    }
+    assert_eq!(fixture.shell(&envs, "cp -r docs/x other/"), "allow");
+}
+
+#[test]
+fn zip_glob_only_reads_opencode_json_unless_moving_inputs() {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.project.join("opencode.json"), "{}").expect("write opencode.json");
+    std::fs::write(fixture.project.join("README.md"), "hi").expect("write readme");
+
+    for allowed in ["zip x.zip *", "zip -r x.zip *", "zip x.zip opencode.json", "zip -r -n .m x.zip *"] {
+        assert_eq!(fixture.shell(&[], allowed), "allow", "`{allowed}` only reads opencode.json");
+    }
+    for asked in ["zip -m x.zip *", "zip --move x.zip *", "zip -rm x.zip *", "zip opencode.json README.md", "zip x.zip ~/.ssh/id_rsa"] {
+        assert_eq!(fixture.shell(&[], asked), "ask", "`{asked}` must ask");
+    }
+}
