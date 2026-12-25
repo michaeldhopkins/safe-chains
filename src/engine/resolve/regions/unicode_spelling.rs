@@ -43,15 +43,25 @@ pub(super) fn wildcard_component(component: &str) -> Option<String> {
     (!component.is_ascii()).then(|| component.chars().map(|c| if c.is_ascii() { c } else { '*' }).collect())
 }
 
-/// Whether the disk may open one entry by both names. Letter case is ignored and a name with a
-/// character outside ASCII is read as the shields read it, so this is for refusing, never admitting.
-pub(super) fn may_be_one_name(a: &str, b: &str) -> bool {
-    match (wildcard_component(a), wildcard_component(b)) {
-        (None, None) => a.eq_ignore_ascii_case(b),
-        (Some(pattern), None) => glob_may_match(&pattern, b),
-        (None, Some(pattern)) => glob_may_match(&pattern, a),
-        (Some(_), Some(_)) => true,
+/// `name` under compatibility composition and full Unicode case folding, so names that fold to one
+/// another on APFS (`ſ`/`s`, `K`/`k`, `ﬁ`/`fi`, `é`/`é`/`É`, `ß`/`ẞ`/`ss`, Cyrillic/Greek case
+/// pairs) compare equal while distinct non-ASCII names stay distinct.
+fn fold_name(name: &str) -> String {
+    name.nfkc()
+        .flat_map(char::to_lowercase)
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .nfkc()
+        .collect()
+}
+
+/// Whether the disk may open one entry by both names under ASCII and Unicode case/compatibility
+/// foldings. For refusing, never admitting.
+pub(crate) fn may_be_one_name(a: &str, b: &str) -> bool {
+    if a.is_ascii() && b.is_ascii() {
+        return a.eq_ignore_ascii_case(b);
     }
+    fold_name(a) == fold_name(b)
 }
 
 fn pattern(path: &str) -> Vec<String> {

@@ -29,7 +29,7 @@ pub(crate) use peers::may_be_a_peer;
 mod protection;
 mod role_merge;
 use path_text::{at_or_below, ci_starts_with, has_hidden_component};
-mod unicode_spelling;
+pub(crate) mod unicode_spelling;
 use protection::role_is_protective;
 pub(crate) use protection::{
     WorkspaceRoot, comparable_under, granted_for_writing, home_nodes, is_explicit_workspace_root, is_workspace_root, keeps_absolute,
