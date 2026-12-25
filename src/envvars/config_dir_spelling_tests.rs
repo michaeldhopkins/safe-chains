@@ -159,16 +159,23 @@ fn a_command_gets_no_wider_answer_for_another_spelling_of_a_folder() {
     assert!(failures.is_empty(), "{}", report(&failures));
 }
 
-#[test]
-fn no_variable_gets_a_wider_answer_for_another_spelling_of_a_folder() {
+fn every_variable_in(project: &Project) {
     let mut failures = BTreeMap::new();
     for (name, before) in judged_variables() {
-        for project in &PROJECTS {
-            let found = widened(project, &|value| super::super::assignment_verdict(&name, &format!("{before}{value}")).is_allowed());
-            if !found.is_empty() {
-                failures.insert(format!("{name} {before} {}", project.home), found);
-            }
+        let found = widened(project, &|value| super::super::assignment_verdict(&name, &format!("{before}{value}")).is_allowed());
+        if !found.is_empty() {
+            failures.insert(format!("{name} {before}"), found);
         }
     }
     assert!(failures.is_empty(), "{}", report(&failures));
+}
+
+#[test]
+fn no_variable_gets_a_wider_answer_for_another_spelling_under_users() {
+    every_variable_in(&PROJECTS[0]);
+}
+
+#[test]
+fn no_variable_gets_a_wider_answer_for_another_spelling_behind_a_system_link() {
+    every_variable_in(&PROJECTS[1]);
 }

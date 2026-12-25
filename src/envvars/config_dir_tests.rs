@@ -287,3 +287,12 @@ fn the_data_volume_spelling_of_a_folder_in_the_home_is_answered_as_the_plain_one
         assert_eq!(data, plain, "{folder}");
     }
 }
+
+#[test]
+fn a_sibling_project_the_user_granted_is_still_a_config_location() {
+    let (root, parent) = home_root();
+    let allowed = crate::engine::resolve::regions::with_grants(&[(&format!("{parent}/sibling"), true, true)], || {
+        in_folder(&root, &root, &format!("HOME={parent}/sibling git log"))
+    });
+    assert!(allowed);
+}

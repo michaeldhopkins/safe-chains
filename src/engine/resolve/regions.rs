@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use crate::engine::facet::{FacetTerm, LocalLocus};
 mod folder_spelling;
-pub(crate) use folder_spelling::{Spelled, below_home, holds, home as spelled_home};
+pub(crate) use folder_spelling::{AnyCase, Spelled, below_home, holds, home as spelled_home};
 mod grant_faces;
 mod home_spelling;
 pub(crate) use home_spelling::absolute_other_home;
@@ -921,6 +921,36 @@ fn peer_kind(path: &str) -> PeerKind {
         return PeerKind::NotPeer;
     }
     PeerKind::Ordinary
+}
+
+/// Whether `path` may be a peer of the workspace, or a file in one, with the path, the workspace
+/// and the home each spelled any way macOS opens them. [`peer_kind`] admits, so it reads them as
+/// written; this is for refusing.
+pub(crate) fn may_be_a_peer(path: &str) -> bool {
+    let (Some(home), crate::pathctx::Root::Known(root)) = (crate::pathctx::home_dir(), crate::pathctx::root()) else {
+        return false;
+    };
+    let any_home = AnyCase::of(&home);
+    let root = AnyCase::of(root.trim_end_matches('/'));
+    let Some(workspace) = root.after(&any_home).and_then(|rest| rest.strip_prefix('/')) else {
+        return false;
+    };
+    let Some((parent, _)) = workspace.rsplit_once('/') else {
+        return false;
+    };
+    let path = AnyCase::of(path);
+    let Some(below_home) = path.after(&any_home) else {
+        return false;
+    };
+    let below_parent = AnyCase::of(below_home)
+        .after(&AnyCase::of(&format!("/{parent}")))
+        .is_some_and(|rest| !rest.is_empty());
+    // Only the workspace spelled as the project is stays out: another case is another folder on a
+    // case-sensitive disk.
+    let in_workspace = below_home.strip_prefix('/').and_then(|rel| rel.strip_prefix(workspace));
+    below_parent
+        && !in_workspace.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        && !protection::dot_disqualified_rel(workspace, &Spelled::of(&home))
 }
 
 fn more_restrictive(a: Role, b: Role) -> bool {

@@ -4,8 +4,9 @@
 //! until it moves onto `Spelled` or is listed with the reason its answer cannot depend on the
 //! spelling.
 //!
-//! The scan reads names: a comparison between two variables named for neither the home nor a root,
-//! on values some other line produced, is not seen.
+//! The first scan reads names and the second case-folding calls, so an exact-case comparison between
+//! two variables named for neither the home nor a root, on values some other line produced, is not
+//! seen.
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
@@ -19,7 +20,15 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("allowlist.rs", 2, 2, 0, "`~/` is rewritten in an allow rule and a command alike; another spelling can only miss the rule"),
     ("cst/known_word.rs", 0, 1, 0, "a `~/` prefix in command text"),
     ("decisionlog.rs", 1, 0, 0, "where the log file goes"),
+    ("engine/resolve.rs", 1, 7, 0, "builds a path from `~/` and matches fixed install layouts; `below_home` is `Spelled`"),
     ("engine/resolve/frozen_walk.rs", 0, 10, 0, "link targets against the canonical tree; a miss reports the link"),
+    (
+        "engine/resolve/regions.rs",
+        3,
+        5,
+        0,
+        "grants load in both spellings; `peer_kind` admits on `~` forms and `may_be_a_peer` refuses through `AnyCase`",
+    ),
     ("engine/resolve/regions/folder_spelling.rs", 1, 0, 1, "the type itself"),
     ("engine/resolve/regions/home_spelling.rs", 1, 0, 0, "reads the user name out of the home"),
     ("engine/resolve/regions/metadata.rs", 0, 2, 0, "one folder name against another, not a path"),
@@ -75,9 +84,27 @@ fn respells_by_hand(line: &str) -> bool {
     line.contains("system_spelling(") && !line.contains("fn system_spelling(")
 }
 
+/// The lines of `source` that are neither comments nor inside a test module written in it. Code
+/// after such a module is still code.
+fn code_lines(source: &str) -> impl Iterator<Item = &str> {
+    let (mut marked, mut inside) = (false, false);
+    source
+        .lines()
+        .filter(move |line| {
+            if inside {
+                inside = *line != "}";
+                return false;
+            }
+            inside = marked && line.starts_with("mod ") && line.ends_with('{');
+            marked = *line == "#[cfg(test)]";
+            !inside
+        })
+        .map(str::trim)
+        .filter(|line| !line.starts_with("//"))
+}
+
 fn count(source: &str) -> (usize, usize, usize) {
-    let code = source.split("\n#[cfg(test)]\nmod ").next().unwrap_or(source);
-    let lines = || code.lines().map(str::trim).filter(|line| !line.starts_with("//"));
+    let lines = || code_lines(source);
     (
         lines().filter(|line| reads_the_home(line)).count(),
         lines().filter(|line| compares_a_home_or_a_root(line)).count(),
@@ -85,20 +112,17 @@ fn count(source: &str) -> (usize, usize, usize) {
     )
 }
 
-fn scan(dir: &Path, base: &Path, out: &mut BTreeMap<String, (usize, usize, usize)>) {
+fn sources(dir: &Path, base: &Path, each: &mut dyn FnMut(&str, &str)) {
     for entry in fs::read_dir(dir).expect("source folder").flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
             if name != "tests" {
-                scan(&path, base, out);
+                sources(&path, base, each);
             }
         } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") {
-            let found = count(&fs::read_to_string(&path).expect("source file"));
-            if found != (0, 0, 0) {
-                let relative = path.strip_prefix(base).expect("under src").to_string_lossy().replace('\\', "/");
-                out.insert(relative, found);
-            }
+            let relative = path.strip_prefix(base).expect("under src").to_string_lossy().replace('\\', "/");
+            each(&relative, &fs::read_to_string(&path).expect("source file"));
         }
     }
 }
@@ -107,7 +131,12 @@ fn scan(dir: &Path, base: &Path, out: &mut BTreeMap<String, (usize, usize, usize
 fn every_comparison_with_the_home_or_a_root_is_spelled_or_listed() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = BTreeMap::new();
-    scan(&base, &base, &mut found);
+    sources(&base, &base, &mut |file, source| {
+        let counts = count(source);
+        if counts != (0, 0, 0) {
+            found.insert(file.to_string(), counts);
+        }
+    });
     let listed: BTreeMap<String, (usize, usize, usize)> = LISTED
         .iter()
         .map(|&(file, reads, compares, respells, _)| (file.to_string(), (reads, compares, respells)))
@@ -128,6 +157,8 @@ fn every_comparison_with_the_home_or_a_root_is_spelled_or_listed() {
 
 #[test]
 fn the_scan_sees_a_new_comparison() {
+    let after_a_test_module = "#[cfg(test)]\nmod early {\n    fn f() {}\n}\nfn g() {\n    if path.starts_with(&home) {}\n}\n";
+    assert_eq!(count(after_a_test_module), (0, 1, 0));
     for line in [
         "if path.starts_with(&home) {",
         "match abs.strip_prefix(root) {",
@@ -138,4 +169,60 @@ fn the_scan_sees_a_new_comparison() {
         assert_ne!(count(line), (0, 0, 0), "{line}");
     }
     assert_eq!(count("if Spelled::of(path).after(&folder).is_some() {"), (0, 0, 0));
+}
+
+/// `(file, lines, what they match)`: every line that ignores letter case to match a value nobody
+/// wrote down here. This is found by the function, whatever the variables are called: a folder
+/// matched that way goes through `regions::AnyCase`, which also drops the prefixes macOS adds.
+const FOLDED: &[(&str, usize, &str)] = &[
+    ("engine/resolve/locus.rs", 1, "the /private prefix, for the credential shield"),
+    ("engine/resolve/locus_url.rs", 2, "URL schemes"),
+    ("engine/resolve/regions.rs", 3, "region rules against a path already in one spelling; only refusals fold"),
+    ("engine/resolve/regions/folder_spelling.rs", 2, "`AnyCase` itself"),
+    ("engine/resolve/regions/home_spelling.rs", 1, "one component of a home, to refuse it"),
+    ("engine/resolve/regions/metadata.rs", 2, "one folder name, not a path"),
+    ("engine/resolve/regions/path_text.rs", 1, "the case-folded prefix the region rules use"),
+    ("engine/resolve/regions/unicode_spelling.rs", 2, "one file name"),
+    ("envvars/apple_dev.rs", 1, "one path component against a name written at the call"),
+    ("handlers/forges/gh.rs", 1, "an HTTP header name"),
+    ("handlers/network.rs", 2, "HTTP methods and headers"),
+    ("handlers/system/tmux_keys.rs", 1, "key names"),
+    ("pathctx/anchor.rs", 3, "path components against names the rules carry"),
+    ("registry/custom.rs", 1, "a hash"),
+    ("registry/route/credential_args.rs", 2, "argument names"),
+];
+
+fn ignores_case_against_a_variable(line: &str) -> bool {
+    let called = |name: &str| line.match_indices(name).map(|(at, _)| &line[at + name.len()..]).collect::<Vec<_>>();
+    let written_here = |argument: &str| {
+        let argument = argument.trim_start_matches('&');
+        let name: String = argument.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        argument.starts_with('"') || argument.starts_with("b\"") || (!name.is_empty() && !name.contains(|c: char| c.is_ascii_lowercase()))
+    };
+    called("eq_ignore_ascii_case(").iter().any(|argument| !written_here(argument))
+        || (!line.contains("fn ci_starts_with(") && !called("ci_starts_with(").is_empty())
+}
+
+#[test]
+fn every_case_folded_match_against_a_variable_is_listed() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = BTreeMap::new();
+    sources(&base, &base, &mut |file, code| {
+        let lines = code_lines(code).filter(|line| ignores_case_against_a_variable(line)).count();
+        if lines > 0 {
+            found.insert(file.to_string(), lines);
+        }
+    });
+    let listed: BTreeMap<String, usize> = FOLDED.iter().map(|&(file, lines, _)| (file.to_string(), lines)).collect();
+    assert_eq!(found, listed, "match a folder through `regions::AnyCase`, or list the line with what it matches");
+}
+
+#[test]
+fn the_scan_sees_a_case_folded_match_whatever_it_is_called() {
+    for line in ["(head.eq_ignore_ascii_case(parent) && below)", "if ci_starts_with(a, b) {", "x.eq_ignore_ascii_case(&other)"] {
+        assert!(ignores_case_against_a_variable(line), "{line}");
+    }
+    for line in ["a.eq_ignore_ascii_case(\"none\")", "head.eq_ignore_ascii_case(PREFIX)", "fn ci_starts_with(a: &str) -> bool {"] {
+        assert!(!ignores_case_against_a_variable(line), "{line}");
+    }
 }

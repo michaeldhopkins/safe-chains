@@ -46,23 +46,13 @@ pub(super) fn in_scratch(value: &str) -> bool {
         return true;
     }
     // The root is held as the disk has it, so a path that goes through a link is asked in that form too.
-    let mut spellings = vec![crate::pathctx::physical_directory(&abs), abs];
-    spellings.extend(spellings.clone().iter().filter_map(|p| spelled_as_the_projects_parent(p)));
-    spellings
-        .iter()
-        .flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))])
-        .any(|p| matches!(write_locus(&p), LocalLocus::Temp | LocalLocus::SandboxScope | LocalLocus::Adjacent))
-}
-
-fn spelled_as_the_projects_parent(abs: &str) -> Option<String> {
-    let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {
-        return None;
-    };
-    let root = crate::pathctx::join_cwd(None, &root)?;
-    let (parent, _) = root.trim_end_matches('/').rsplit_once('/')?;
-    let head = abs.get(..parent.len())?;
-    let rest = abs.get(parent.len()..)?;
-    (head.eq_ignore_ascii_case(parent) && (rest.is_empty() || rest.starts_with('/'))).then(|| format!("{parent}{rest}"))
+    let spellings = [crate::pathctx::physical_directory(&abs), abs];
+    spellings.iter().flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))]).any(|p| match write_locus(&p) {
+        LocalLocus::Temp | LocalLocus::SandboxScope | LocalLocus::Adjacent => true,
+        LocalLocus::Worktree | LocalLocus::WorktreeTrusted => false,
+        // A peer the spelling hid from `write_locus`.
+        _ => crate::engine::resolve::regions::may_be_a_peer(&p),
+    })
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 //! check that reads either as written gives that folder a different answer from its plain name.
 
 use super::current_os;
+use crate::pathctx::DATA_VOLUME;
 
 /// A path in the short spelling. Its `..`, links and letter case are as written: the callers that
 /// care have resolved them, and an admit must not fold case.
@@ -48,4 +49,49 @@ pub(crate) fn holds(folder: &str, path: &str) -> bool {
 /// The names of `path` below the home, or `None` when it does not lie strictly inside it.
 pub(crate) fn below_home(path: &str) -> Option<String> {
     Spelled::of(path).below(&home()?).map(str::to_string)
+}
+
+/// A path as macOS may open it: the data volume and `/private` prefixes dropped and letter case
+/// ignored, since the disk ignores them. Two spellings that match this way may be one folder, which
+/// is enough to refuse on and never enough to admit.
+#[derive(Clone, Debug)]
+pub(crate) struct AnyCase(String);
+
+impl AnyCase {
+    pub(crate) fn of(path: &str) -> Self {
+        if current_os() != "macos" {
+            return Self(path.to_string());
+        }
+        let mut rest = path;
+        while let Some(tail) = after_prefix(rest, DATA_VOLUME) {
+            rest = if tail.is_empty() { "/" } else { tail };
+        }
+        if let Some(tail) = after_prefix(rest, "/private")
+            && ["/etc", "/tmp", "/var"].iter().any(|link| after_prefix(tail, link).is_some())
+        {
+            rest = tail;
+        }
+        Self(rest.to_string())
+    }
+
+    /// The path in the short spelling, lowercased: what two lists of places are compared in.
+    pub(crate) fn key(&self) -> String {
+        self.0.to_ascii_lowercase()
+    }
+
+    /// What follows `folder` in this path, as written: empty for the folder itself, `/…` below it,
+    /// `None` outside it.
+    pub(crate) fn after(&self, folder: &AnyCase) -> Option<&str> {
+        let folder = folder.0.trim_end_matches('/');
+        let head = self.0.get(..folder.len())?;
+        let rest = self.0.get(folder.len()..)?;
+        (head.eq_ignore_ascii_case(folder) && (rest.is_empty() || rest.starts_with('/'))).then_some(rest)
+    }
+}
+
+/// What follows `prefix` in `path` in any letter case: empty, or starting with `/`.
+fn after_prefix<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = path.get(..prefix.len())?;
+    let rest = path.get(prefix.len()..)?;
+    (head.eq_ignore_ascii_case(prefix) && (rest.is_empty() || rest.starts_with('/'))).then_some(rest)
 }

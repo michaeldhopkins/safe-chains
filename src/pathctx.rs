@@ -37,8 +37,9 @@ pub(crate) use lexical::home_dir;
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
 use place::physical;
 pub(crate) use place::{
-    Here, Placed, here, join_cwd_chdir, keeps_the_link, on_the_link, physical::system_spelling, physical_directory, place, place_at,
-    placed_literal_directory,
+    Here, Placed, here, join_cwd_chdir, keeps_the_link, on_the_link,
+    physical::{DATA_VOLUME, system_spelling},
+    physical_directory, place, place_at, placed_literal_directory,
 };
 pub use place::{join_cwd, join_cwd_mode};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};

@@ -21,6 +21,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 
+pub(crate) use crate::pathctx::macos_links::DATA_VOLUME;
 use crate::pathctx::macos_links::FIRMLINKS as SYSTEM_LINKS;
 
 const MAX_LINKS: usize = 40;
