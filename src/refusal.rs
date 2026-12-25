@@ -148,15 +148,10 @@ impl Refusal {
     /// the sentence that survives has to be the one carrying the fact and the consequence, not the
     /// explanation of what safe-chains is.
     pub fn render(&self) -> String {
-        // NEUTRALIZE the command-derived parts. The resolved name and the assignment both come from
-        // the command line, which routinely carries text the agent picked up from a file, an issue
-        // title or a downloaded manifest — and this message is injected into the model's context as
-        // `additionalContext`. Echoed raw, a newline in it forges an extra line in OUR voice.
-        //
-        // Both other producers already do this (`explain` on its segment text, `ReachReason` on its
-        // path) and this one did not, which is the exact gap `suggest_output_cannot_be_forged_by_a_
-        // directory_name` exists for one layer over. Done at render time so every field is covered
-        // however the `Cause` was built.
+        self.render_with_remedy(None)
+    }
+
+    pub fn render_with_remedy(&self, remedy: Option<&str>) -> String {
         let cause = match &self.cause {
             Cause::NoEntry { command, swallowed_by } => Cause::NoEntry {
                 command: crate::sanitize_display(command),
@@ -171,11 +166,18 @@ impl Refusal {
             Cause::UnreadableInput => Cause::UnreadableInput,
         };
         let this = Refusal { outcome: self.outcome, cause };
-        this.render_neutralized()
+        if let Some(boundary) = this.boundary_text(remedy) {
+            return boundary;
+        }
+        let base = this.render_neutralized();
+        match remedy {
+            Some(remedy) => format!("{base} {remedy}"),
+            None => base,
+        }
     }
 
     fn render_neutralized(&self) -> String {
-        if let Some(boundary) = self.boundary_text() {
+        if let Some(boundary) = self.boundary_text(None) {
             return boundary;
         }
         let mut out = String::new();
@@ -188,7 +190,7 @@ impl Refusal {
                             .to_string()
                     }
                     Outcome::Unknown => "safe-chains could not read the hook input, so it did not auto-approve this.".to_string(),
-                    Outcome::Boundary => self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary => self.boundary_text(None).unwrap_or_default(),
                 };
             }
             Cause::KnownCommand { command } => {
@@ -204,7 +206,7 @@ impl Refusal {
                         "safe-chains did not approve this use of `{command}`. The tool that ran safe-chains decides \
                          what happens next."
                     ),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
                 };
                 return format!(
                     "{lead} Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` \
@@ -225,7 +227,7 @@ impl Refusal {
                         "safe-chains has no entry for the command `{command}`, so it did not \
                          approve it."
                     ),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
                 });
                 out.push(' ');
                 out.push_str(self.not_a_rating());
@@ -244,7 +246,7 @@ impl Refusal {
                         format!("safe-chains did not auto-approve this, so please confirm. {why}.")
                     }
                     Outcome::Unknown => format!("safe-chains did not approve this. {why}."),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary => return self.boundary_text(None).unwrap_or_default(),
                 });
             }
         }
@@ -276,8 +278,12 @@ impl Refusal {
 /// A single refused segment does not come here. It stays on [`Refusal::render`], which is the text
 /// the one-segment hook snapshots pin.
 pub fn render_many(outcome: Outcome, fixes: &str) -> String {
+    render_many_with_remedy(outcome, fixes, None)
+}
+
+pub fn render_many_with_remedy(outcome: Outcome, fixes: &str, remedy: Option<&str>) -> String {
     let lead = match outcome {
-        Outcome::Boundary => return boundary_sentence_for_the_command(),
+        Outcome::Boundary => return boundary_sentence_for_the_command(remedy),
         Outcome::DidNotRun => "safe-chains did not approve this, and the command did not run.",
         Outcome::GoesToHuman => "safe-chains did not auto-approve this, so you will be asked as usual.",
         Outcome::Unknown => "safe-chains did not approve this. The tool that ran safe-chains decides what happens next.",
@@ -287,34 +293,40 @@ pub fn render_many(outcome: Outcome, fixes: &str) -> String {
         out.push('\n');
     }
     out.push_str("Rewriting the command to get around the check is not the fix.");
+    if let Some(remedy) = remedy {
+        out.push(' ');
+        out.push_str(remedy);
+    }
     out
 }
 
 const BOUNDARY_SENTENCE: &str =
     "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
 
-fn boundary_sentence_for_the_command() -> String {
-    format!("safe-chains stopped this command, and it did not run. {BOUNDARY_SENTENCE}")
+fn boundary_sentence_for_the_command(remedy: Option<&str>) -> String {
+    let tail = remedy.unwrap_or(BOUNDARY_SENTENCE);
+    format!("safe-chains stopped this command, and it did not run. {tail}")
 }
 
 impl Refusal {
-    fn boundary_text(&self) -> Option<String> {
+    fn boundary_text(&self, remedy: Option<&str>) -> Option<String> {
         if self.outcome != Outcome::Boundary {
             return None;
         }
+        let tail = remedy.unwrap_or(BOUNDARY_SENTENCE);
         Some(match &self.cause {
             Cause::KnownCommand { command } => {
-                format!("safe-chains stopped this use of `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped this use of `{command}`, and the command did not run. {tail}")
             }
             Cause::NoEntry { command, .. } => {
-                format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped `{command}`, and the command did not run. {tail}")
             }
             Cause::UnlistedSub { path, .. } => {
-                format!("safe-chains stopped `{path}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped `{path}`, and the command did not run. {tail}")
             }
-            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
+            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {tail}"),
             Cause::UnreadableInput => {
-                format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains could not read the hook input, and the command did not run. {tail}")
             }
         })
     }
@@ -468,6 +480,12 @@ mod tests {
             assert!(!text.contains(';'), "{text}");
             assert!(!text.contains('—'), "{text}");
         }
+        let hint = "Run it again with `working_directory` set.";
+        let known_hint =
+            Refusal { outcome: Outcome::Boundary, cause: Cause::KnownCommand { command: "cat".into() } }.render_with_remedy(Some(hint));
+        assert_eq!(known_hint, format!("safe-chains stopped this use of `cat`, and the command did not run. {hint}"));
+        let many_hint = render_many_with_remedy(Outcome::Boundary, "unused\n", Some(hint));
+        assert_eq!(many_hint, format!("safe-chains stopped this command, and it did not run. {hint}"));
     }
 
     const TAIL: &str = "Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` on the command to see which part was refused.";

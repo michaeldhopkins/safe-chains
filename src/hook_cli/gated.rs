@@ -3,31 +3,22 @@
 use safe_chains::targets::{self, HookFormat};
 use safe_chains::verdict::Verdict;
 
+use super::{HookDecisionContext, HookOutcome};
 use crate::HOW_IT_WORKS_URL;
 
 pub(super) fn gated_response(
-    format: &dyn HookFormat,
+    ctx: &HookDecisionContext<'_>,
     input: &targets::HookInput,
     explanation: &safe_chains::cst::Explanation,
-    threshold: safe_chains::SafetyLevel,
-    engine_level: Option<&'static safe_chains::engine::level::Level>,
-    deny_unapproved: bool,
     confined_unknown: bool,
+    budget: Option<Box<dyn std::any::Any>>,
 ) -> targets::HookResponse {
-    // GATED command. What the hook emits depends on the harness's capabilities
-    // (docs/design/harness-capability-model.md):
-    //  - Deny (e.g. Codex): no interactive approval, so VETO it (silence would just run it — its
-    //    sandbox even permits broad reads). Escape valve is a config-level exception.
-    //  - Ask  (e.g. Antigravity): escalate to an in-the-moment human prompt.
-    //  - Defer (e.g. Claude): fall through to context/nudge/silent so the harness's own prompt decides.
-    // When the command was gated because it reaches OUTSIDE the workspace, fold that specific reason
-    // into the Deny/Ask message so the human/model sees *why* — Defer surfaces it via render_context
-    // below, but Deny/Ask exit here, so without this they'd get only the generic reason.
-    let kind = command_gate_kind(&input.command, explanation, threshold, engine_level);
+    let kind = command_gate_kind(&input.command, explanation, ctx.threshold, ctx.engine_level);
     let boundary = !confined_unknown && kind == safe_chains::explain_fix::gate::GateKind::Boundary;
     let overreach = safe_chains::workspace_overreach(&input.command).map(|(path, reason)| {
-        let approved =
-            |c: &str| matches!(safe_chains::explain_with_coverage_at_level(c, engine_level).overall, Verdict::Allowed(l) if l <= threshold);
+        let approved = |c: &str| {
+            matches!(safe_chains::explain_with_coverage_at_level(c, ctx.engine_level).overall, Verdict::Allowed(l) if l <= ctx.threshold)
+        };
         (path, reason.settled(&input.command, &approved))
     });
     let overreach_why = overreach
@@ -36,90 +27,62 @@ pub(super) fn gated_response(
     let speak = |emitted| {
         if boundary { safe_chains::refusal::Outcome::Boundary } else { emitted }
     };
-    match gated_policy(format, kind, input.permission_mode.as_deref()) {
+    drop(budget);
+    match gated_policy(ctx.format, kind, input.permission_mode.as_deref()) {
         safe_chains::targets::GatedPolicy::Deny => {
-            // The copy follows what we EMIT, not which harness this is: here we emit deny and the
-            // harness honours it, so "the command did not run" is accurate. On the Ask arm below
-            // the same refusal must not say that. A boundary says it did not run either, and that
-            // nothing the agent can change will lift the limit. See docs/design/refusal-copy.md rule 1.
-            // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
-            // unknown command, and two trailing URLs read as boilerplate — the reader skips both.
-            // The reach cause carries its own remedy in `ReachReason::message`, except a boundary,
-            // whose reason does not suggest a config change.
+            let remedy = folder_remedy_for(ctx, input, confined_unknown);
             let reason = refusal_message(
                 speak(safe_chains::refusal::Outcome::DidNotRun),
                 overreach_why.as_deref(),
                 &input.command,
                 explanation,
-                engine_level,
+                ctx.engine_level,
                 confined_unknown,
+                remedy,
             );
-            return format.render_deny(&with_folder_remedy(format, &input.command, threshold, engine_level, confined_unknown, reason));
+            return ctx.format.render_deny(&reason);
         }
         safe_chains::targets::GatedPolicy::Ask => {
-            if deny_unapproved {
+            if ctx.opts.deny_unapproved {
                 return targets::HookResponse { stdout: String::new(), exit_code: 1 };
             }
-            // Same refusal, different EMISSION: the harness will run its own approval flow, so
-            // this must not claim the command was stopped. A boundary still tells the agent the
-            // limit is deliberate and to stop.
-            // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
-            // unknown command, and two trailing URLs read as boilerplate — the reader skips both.
-            // The reach cause carries its own remedy in `ReachReason::message`, except a boundary,
-            // whose reason does not suggest a config change.
+            let remedy = folder_remedy_for(ctx, input, confined_unknown);
             let reason = refusal_message(
                 speak(safe_chains::refusal::Outcome::GoesToHuman),
                 overreach_why.as_deref(),
                 &input.command,
                 explanation,
-                engine_level,
+                ctx.engine_level,
                 confined_unknown,
+                remedy,
             );
-            return format.render_ask(&with_folder_remedy(format, &input.command, threshold, engine_level, confined_unknown, reason));
+            return ctx.format.render_ask(&reason);
         }
         safe_chains::targets::GatedPolicy::Defer => {
-            if deny_unapproved {
+            if ctx.opts.deny_unapproved {
                 return targets::HookResponse { stdout: String::new(), exit_code: 1 };
             }
         }
     }
 
-    finish_deferred(format, &input.command, explanation, engine_level, overreach, boundary, overreach_why.as_deref())
+    finish_deferred(ctx.format, &input.command, explanation, ctx.engine_level, overreach, boundary, overreach_why.as_deref())
 }
 
-fn with_folder_remedy(
-    format: &dyn HookFormat,
-    command: &str,
-    threshold: safe_chains::SafetyLevel,
-    engine_level: Option<&'static safe_chains::engine::level::Level>,
-    confined_unknown: bool,
-    reason: String,
-) -> String {
-    match format
-        .folder_remedy()
-        .filter(|_| !confined_unknown && refused_for_unknown_folder(command, threshold, engine_level))
-    {
-        Some(remedy) => format!("{reason} {remedy}"),
-        None => reason,
-    }
-}
-
-fn refused_for_unknown_folder(
-    command: &str,
-    threshold: safe_chains::SafetyLevel,
-    engine_level: Option<&'static safe_chains::engine::level::Level>,
-) -> bool {
-    if !safe_chains::pathctx::cwd().is_some_and(|cwd| safe_chains::pathctx::folder::is_unknown(&cwd)) {
-        return false;
-    }
-    let dir = match safe_chains::pathctx::root() {
-        safe_chains::pathctx::Root::Known(root) if !root.is_empty() && !safe_chains::pathctx::folder::is_unknown(&root) => root,
-        safe_chains::pathctx::Root::Known(_) | safe_chains::pathctx::Root::Unknown => "/safe-chains-named-folder".to_string(),
-    };
-    let _ctx =
-        safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(Some(dir.clone()), safe_chains::pathctx::Root::Known(dir), None));
-    let _folder = safe_chains::pathctx::folder::clear();
-    safe_chains::command_verdict_ceilinged(command, threshold, engine_level).is_allowed()
+fn folder_remedy_for(ctx: &HookDecisionContext<'_>, input: &targets::HookInput, confined_unknown: bool) -> Option<&'static str> {
+    let remedy = ctx.format.folder_remedy()?;
+    let roots = input.omitted_folder_roots().filter(|roots| !confined_unknown && !roots.is_empty())?;
+    let all_approve = roots.iter().all(|root| {
+        if !crate::hook_fail::has_time_for_recheck() {
+            return false;
+        }
+        let retry = input.with_folder(root);
+        let (dirs, _guard) = super::enter_hook_dirs(ctx, &retry);
+        if dirs.is_confined_unknown() || safe_chains::pathctx::cwd().is_none_or(|cwd| safe_chains::pathctx::folder::is_unknown(&cwd)) {
+            return false;
+        }
+        matches!(super::decide_in_entered_dirs(ctx, &retry, false), HookOutcome::Allowed { .. })
+    });
+    all_approve.then_some(remedy)
 }
 
 /// A Defer harness does not veto. Several refused segments are named here, each with its own fix.
@@ -134,13 +97,12 @@ fn finish_deferred(
     boundary_why: Option<&str>,
 ) -> targets::HookResponse {
     if boundary {
-        let reason = refusal_message(safe_chains::refusal::Outcome::Boundary, boundary_why, command, explanation, engine_level, false);
+        let reason =
+            refusal_message(safe_chains::refusal::Outcome::Boundary, boundary_why, command, explanation, engine_level, false, None);
         return format.render_context(&reason);
     }
-    // Every segment refused used to stay silent, and a mixed chain named the allowed segment
-    // without a fix. Several refused segments are what the reader can act on.
     if several_refused(explanation) {
-        let reason = refusal_message(safe_chains::refusal::Outcome::GoesToHuman, None, command, explanation, engine_level, false);
+        let reason = refusal_message(safe_chains::refusal::Outcome::GoesToHuman, None, command, explanation, engine_level, false, None);
         return format.render_context(&reason);
     }
 
@@ -148,8 +110,6 @@ fn finish_deferred(
         return format.render_context(&explanation.render_context());
     }
 
-    // Outside the workspace: say so, and how to allow it, instead of a silent prompt. Harnesses
-    // without additionalContext degrade to a plain prompt.
     if let Some((path, reason)) = overreach {
         let nudge = format!(
             "safe-chains did not auto-approve this: {}. {} {HOW_IT_WORKS_URL}",
@@ -201,12 +161,14 @@ fn refusal_message(
     explanation: &safe_chains::cst::Explanation,
     engine_level: Option<&'static safe_chains::engine::level::Level>,
     confined_unknown: bool,
+    remedy: Option<&str>,
 ) -> String {
     if several_refused(explanation) {
         let fixes = safe_chains::explain_fix::fixes_for(command, explanation, engine_level);
-        return safe_chains::refusal::render_many(outcome, &fixes);
+        return safe_chains::refusal::render_many_with_remedy(outcome, &fixes, remedy);
     }
-    safe_chains::refusal::Refusal { outcome, cause: refusal_cause(overreach_why, command, engine_level, confined_unknown) }.render()
+    safe_chains::refusal::Refusal { outcome, cause: refusal_cause(overreach_why, command, engine_level, confined_unknown) }
+        .render_with_remedy(remedy)
 }
 
 fn refusal_cause(

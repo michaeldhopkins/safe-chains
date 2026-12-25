@@ -6,13 +6,15 @@
 use std::cell::Cell;
 use std::io::{self, Write};
 use std::process;
-use std::sync::{Mutex, MutexGuard, Once};
-use std::time::Duration;
+use std::sync::{Mutex, MutexGuard, Once, OnceLock};
+use std::time::{Duration, Instant};
 
 use safe_chains::targets::{HookFormat, HookInput, HookResponse, ParseFault, RefusalCause};
 
 const DEADLINE: Duration = Duration::from_secs(10);
+const RECHECK_MIN_REMAINING: Duration = Duration::from_secs(2);
 
+static DEADLINE_AT: OnceLock<Instant> = OnceLock::new();
 static CRASHED: Mutex<Option<HookResponse>> = Mutex::new(None);
 static TOO_SLOW: Mutex<Option<HookResponse>> = Mutex::new(None);
 static ANSWERING: Mutex<bool> = Mutex::new(false);
@@ -61,6 +63,7 @@ fn start_the_clock() {
     if deadline.is_zero() {
         answer_too_slow();
     }
+    let _ = DEADLINE_AT.set(Instant::now() + deadline);
     let clock = std::thread::Builder::new().spawn(move || {
         std::thread::sleep(deadline);
         answer_too_slow();
@@ -68,6 +71,12 @@ fn start_the_clock() {
     if clock.is_err() {
         answer_too_slow();
     }
+}
+
+pub(crate) fn has_time_for_recheck() -> bool {
+    DEADLINE_AT
+        .get()
+        .is_none_or(|end| end.saturating_duration_since(Instant::now()) >= RECHECK_MIN_REMAINING)
 }
 
 fn lock_and_write(out: &mut impl Write, body: &str) -> Option<MutexGuard<'static, bool>> {

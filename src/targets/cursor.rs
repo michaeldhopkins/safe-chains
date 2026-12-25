@@ -83,7 +83,7 @@ struct CursorHookEnvelope {
 
 impl HookFormat for CursorHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let mut envelope: CursorHookEnvelope = super::envelope(stdin)?;
+        let envelope: CursorHookEnvelope = super::envelope(stdin)?;
         if let Some(event) = envelope.hook_event_name.as_deref()
             && event != Self::SHELL_EVENT
         {
@@ -94,9 +94,11 @@ impl HookFormat for CursorHookFormat {
             Some(_) => return Err(ParseError::unparseable("invalid type for `command`, expected a string")),
             None => return Err(ParseError::unparseable("missing field `command`")),
         };
-        let root = (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0));
+        let folder_omitted = envelope.cwd.as_deref().is_none_or(str::is_empty);
+        let root = envelope.workspace_roots.first().cloned();
         let reported = Some(envelope.cwd.filter(|cwd| Path::new(cwd).is_dir()).unwrap_or_default());
-        Ok(HookInput::new(command, super::envelope_dirs(root, reported, super::CwdSource::Model, None), None, None))
+        let input = HookInput::new(command, super::envelope_dirs(root, reported, super::CwdSource::Model, None), None, None);
+        Ok(if folder_omitted { input.with_omitted_folder_roots(envelope.workspace_roots) } else { input })
     }
 
     fn decision_pointer(&self) -> &'static str {

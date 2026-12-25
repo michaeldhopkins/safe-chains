@@ -57,6 +57,7 @@ pub(super) enum CwdSource {
     Model,
 }
 
+#[derive(Clone)]
 pub struct HookInput {
     pub command: String,
     cwd: Option<String>,
@@ -73,6 +74,7 @@ pub struct HookInput {
     /// target whose `gated_policy_for` depends on it reads it; the rest leave it `None`.
     pub permission_mode: Option<String>,
     target_is_remote: bool,
+    omitted_folder_roots: Option<Vec<String>>,
 }
 
 impl HookInput {
@@ -85,16 +87,41 @@ impl HookInput {
             session_id,
             permission_mode,
             target_is_remote: false,
+            omitted_folder_roots: None,
         }
     }
 
     pub fn for_command(command: String) -> Self {
-        Self { command, cwd: None, cwd_declared: false, root: None, session_id: None, permission_mode: None, target_is_remote: false }
+        Self {
+            command,
+            cwd: None,
+            cwd_declared: false,
+            root: None,
+            session_id: None,
+            permission_mode: None,
+            target_is_remote: false,
+            omitted_folder_roots: None,
+        }
     }
 
     pub(super) fn with_remote(mut self, remote: bool) -> Self {
         self.target_is_remote = remote;
         self
+    }
+
+    pub(super) fn with_omitted_folder_roots(mut self, roots: Vec<String>) -> Self {
+        self.omitted_folder_roots = Some(roots);
+        self
+    }
+
+    pub fn omitted_folder_roots(&self) -> Option<&[String]> {
+        self.omitted_folder_roots.as_deref()
+    }
+
+    pub fn with_folder(&self, dir: &str) -> Self {
+        let reported = if std::path::Path::new(dir).is_dir() { dir.to_string() } else { String::new() };
+        let dirs = envelope_dirs(self.root.clone(), Some(reported), CwdSource::Model, None);
+        Self { cwd: dirs.cwd, cwd_declared: dirs.cwd_declared, omitted_folder_roots: None, ..self.clone() }
     }
 
     pub fn target_is_remote(&self) -> bool {
