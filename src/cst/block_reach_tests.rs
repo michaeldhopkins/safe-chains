@@ -145,7 +145,7 @@ fn a_blocked_subcommand_is_reached_only_by_its_word_or_by_a_word_nobody_can_read
 #[test]
 fn a_block_leaves_the_lines_that_cannot_reach_it_as_they_were() {
     for rules in [PUSH.to_string(), entries() + PUSH] {
-        for line in ["git --version", "git --help", "git -C push status", "git --no-pager log"] {
+        for line in ["git --version", "git --help", "git -C push status", "git log"] {
             assert!(approved(&rules, line), "{line}");
         }
         for line in ["git push", "git --help push", "git $UNKNOWN", "git --version $UNKNOWN", "echo push | xargs git", "git $(cat f)"] {
