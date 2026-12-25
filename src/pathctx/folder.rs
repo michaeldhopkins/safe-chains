@@ -187,15 +187,24 @@ pub(crate) fn judge_leaf(tokens: &[Token], with_env: bool, classify: impl FnOnce
 /// one, as for a relative path.
 fn cwd_write_verdict(declared: Option<Anchor>, named_write: bool) -> Verdict {
     let in_folder = matches!(declared, Some(Anchor::ImplicitOutput | Anchor::ImplicitSource | Anchor::RunsFolderCode));
-    let judged = super::cwd().is_some_and(|cwd| !is_unknown(&cwd) && (super::moved_by_cd() || !within_root(&cwd)));
-    if declared == Some(Anchor::Free) || (named_write && !in_folder) || !judged {
+    let Some(cwd) = super::cwd().filter(|cwd| !is_unknown(cwd)) else {
+        return Verdict::Allowed(SafetyLevel::Inert);
+    };
+    if declared == Some(Anchor::Free) || (named_write && !in_folder) {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
-    let verdict = crate::engine::resolve::write_target_verdict(".");
+    let mut verdict = crate::engine::resolve::write_target_verdict(A_FILE_IN_THE_FOLDER);
+    if super::moved_by_cd() || !within_root(&cwd) {
+        verdict = verdict.combine(crate::engine::resolve::write_target_verdict("."));
+    }
     frame.pop();
     verdict
 }
+
+/// Stands for the files a tool writes without naming them, so a protected folder refuses them as
+/// it refuses a named one.
+const A_FILE_IN_THE_FOLDER: &str = "./written-file";
 
 /// The verdict for the code a leaf runs from the folder it runs in (`cargo run`, a `rake` task) or
 /// builds there (`cargo build` runs build scripts): once a `cd` has moved the line, that folder is
