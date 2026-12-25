@@ -7,13 +7,13 @@ level = "Inert"
 bare = false
 require_any = ["--dump", "--evaluate", "--list", "--summary", "--variables", "-l"]
 standalone = [
-    "--dump", "--evaluate", "--help", "--list", "--summary",
-    "--unsorted", "--variables", "--version",
+    "--dump", "--evaluate", "--help", "--list", "--list-submodules",
+    "--summary", "--unsorted", "--variables", "--version",
     "-l", "-u",
 ]
 valued = [
     "--color", "--dump-format", "--justfile", "--list-heading",
-    "--list-prefix", "--list-submodules",
+    "--list-prefix",
     "-f",
 ]
 examples_safe = [
@@ -29,4 +29,4 @@ examples_denied = [
 
 [command.path_gate]
 positional = "exec"
-flags = { "-f" = "exec", "--justfile" = "exec", "--color" = "ignore", "--dump-format" = "ignore", "--list-heading" = "ignore", "--list-prefix" = "ignore", "--list-submodules" = "ignore" }
+flags = { "-f" = "exec", "--justfile" = "exec", "--color" = "ignore", "--dump-format" = "ignore", "--list-heading" = "ignore", "--list-prefix" = "ignore" }

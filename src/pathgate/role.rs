@@ -231,11 +231,59 @@ pub(super) struct WhenClause {
     pub(super) flags: std::collections::HashMap<String, Role>,
 }
 
-/// Normalizes command tokens before the central path gate walks them (currently stripping
-/// verified-safe MSBuild property arguments on `dotnet build`/`test`/`publish`/`pack` so `/p:`
-/// is not misjudged as an absolute path).
+fn is_just_override(word: &str) -> bool {
+    let Some((name, _)) = word.split_once('=') else {
+        return false;
+    };
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+}
+
+fn strip_just_overrides_for_gate(tokens: &[Token]) -> Cow<'_, [Token]> {
+    if !tokens[1..].iter().any(|t| is_just_override(t.as_str())) {
+        return Cow::Borrowed(tokens);
+    }
+    let mut out = Vec::with_capacity(tokens.len());
+    out.push(tokens[0].clone());
+    let mut i = 1;
+    let mut after_sep = false;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if !after_sep && t == "--" {
+            after_sep = true;
+            out.push(tokens[i].clone());
+            i += 1;
+            continue;
+        }
+        if !after_sep
+            && t.starts_with('-')
+            && crate::registry::policy::declares_valued("just", t)
+            && !crate::registry::policy::declares_standalone("just", t)
+        {
+            out.push(tokens[i].clone());
+            if let Some(val) = tokens.get(i + 1) {
+                out.push(val.clone());
+            }
+            i += 2;
+            continue;
+        }
+        if after_sep || !is_just_override(t) {
+            out.push(tokens[i].clone());
+        }
+        i += 1;
+    }
+    Cow::Owned(out)
+}
+
+/// Normalizes command tokens before the central path gate walks them (stripping verified-safe
+/// MSBuild property arguments on `dotnet`, and `NAME=value` variable overrides on `just`).
 pub(super) fn gate_tokens<'a>(cmd: &str, tokens: &'a [Token]) -> Cow<'a, [Token]> {
-    if cmd == "dotnet" { crate::handlers::dotnet::strip_safe_msbuild_properties_for_gate(tokens) } else { Cow::Borrowed(tokens) }
+    match cmd {
+        "dotnet" => crate::handlers::dotnet::strip_safe_msbuild_properties_for_gate(tokens),
+        "just" => strip_just_overrides_for_gate(tokens),
+        _ => Cow::Borrowed(tokens),
+    }
 }
 
 /// Exclusive upper bound on token indices eligible to select a sub-scoped gate.
