@@ -1748,8 +1748,8 @@ mod tests {
             assert_eq!(with_os("linux", || classify_text("/etc/shadow").read_locus), LocalLocus::Machine);
         });
         // an EXPLICIT dotdir grant still reaches its non-hidden contents
-        with_grants(&[("~/.runner-scripts/", true, true)], || {
-            assert_eq!(classify_text("~/.runner-scripts/deploy.sh").write_locus, LocalLocus::Worktree);
+        with_grants(&[("~/.my-scripts/", true, true)], || {
+            assert_eq!(classify_text("~/.my-scripts/deploy.sh").write_locus, LocalLocus::Worktree);
         });
         // macOS ~/Library credential stores are NOT dot-prefixed, so the dotfile rule can't catch
         // them under `grant ~/` — the shields must (un-grantable, like the dotdirs).

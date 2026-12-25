@@ -12,9 +12,9 @@ use crate::verdict::{SafetyLevel, Verdict};
 /// that second copy was wrong in BOTH directions:
 ///
 /// - Too strict on writes. A granted runner script could not redirect anywhere, not even into the
-///   session scratchpad: `~/tools/x.sh > $SCRATCH/out.txt` fell through to a prompt while
+///   session scratchpad: `~/my-scripts/x.sh > $SCRATCH/out.txt` fell through to a prompt while
 ///   the byte-identical `cat f > $SCRATCH/out.txt` auto-approved through the engine path.
-/// - Too lax on reads. `Redir::Read` was unconditionally true, so `~/tools/x.sh <
+/// - Too lax on reads. `Redir::Read` was unconditionally true, so `~/my-scripts/x.sh <
 ///   /etc/shadow` fed a credential to a granted command without ever consulting the read locus.
 ///
 /// One model, one answer. A grant covers the command; the redirect is still gated by where it

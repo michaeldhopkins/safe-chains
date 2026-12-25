@@ -183,7 +183,7 @@ fn below_env_home(s: &str) -> Option<String> {
     })
 }
 
-const HOME_QUEUE_RUN_INSTALLS: &[&str] = &["bin/queue-run.sh", "tools/lib/queue-run.sh"];
+const HOME_QUEUE_RUN_INSTALLS: &[&str] = &["bin/queue-run.sh"];
 
 fn valid_home_rel_queue_run(rel: &str) -> bool {
     HOME_QUEUE_RUN_INSTALLS.contains(&rel)
@@ -438,14 +438,11 @@ mod tests {
             "$HOME/bin/queue-run.sh".to_string(),
             "${HOME}/bin/queue-run.sh".to_string(),
             "/opt/bin/queue-run.sh".to_string(),
-            tilde("/tools/lib/queue-run.sh"),
-            "$HOME/tools/lib/queue-run.sh".to_string(),
         ];
         if let Ok(home) = crate::process_home::var()
             && home.starts_with('/')
         {
             paths.push(format!("{}/bin/queue-run.sh", home.trim_end_matches('/')));
-            paths.push(format!("{}/tools/lib/queue-run.sh", home.trim_end_matches('/')));
         }
         for p in &paths {
             assert_eq!(
@@ -515,7 +512,7 @@ mod tests {
             tilde("/code/evil/queue-run.sh"),
             tilde("/bin/evil/queue-run.sh"),
             tilde("/tools/queue-run.sh"),
-            tilde("/tools/evil/queue-run.sh"),
+            tilde("/tools/lib/queue-run.sh"),
             tilde("/tools/lib/evil/queue-run.sh"),
             "$HOME/.worktrees/evil/queue-run.sh".to_string(),
             "/opt/bin/evil/queue-run.sh".to_string(),
@@ -546,13 +543,13 @@ mod tests {
         #![proptest_config(ProptestConfig::with_cases(500))]
 
         /// INVARIANT: a `queue-run.sh` under the home folder is trusted at its installed
-        /// locations only. Any other folder under `~`, however plain its segments, is refused.
+        /// location only. Any other folder under `~`, however plain its segments, is refused.
         #[test]
         fn a_queue_run_under_home_is_trusted_only_where_it_is_installed(
             segments in prop::collection::vec("[a-zA-Z0-9._-]{1,8}", 1..4),
         ) {
             let rel = segments.join("/");
-            let installed = rel == "bin" || rel == "tools/lib";
+            let installed = rel == "bin";
             for spelled in [format!("~/{rel}/queue-run.sh"), format!("$HOME/{rel}/queue-run.sh")] {
                 let verdict = crate::command_verdict(&format!("{spelled} run -- git status"));
                 if installed {

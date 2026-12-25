@@ -45,7 +45,7 @@ write = true
 
 # A scripts directory the agent both runs and edits
 [[grant]]
-path = "~/runner-scripts/"
+path = "~/my-scripts/"
 read = true
 write = true
 
