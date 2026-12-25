@@ -426,3 +426,18 @@ fn unknown_level_message_is_the_approved_copy() {
         "yolo is not a level for an entry. Use paranoid, reader, editor or developer, or the older names inert, safe-read and safe-write. Nothing was changed."
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_grant_that_holds_the_home_is_too_broad_however_either_is_spelled() {
+    let homes = ["/Users/me", "/System/Volumes/Data/Users/me", "/SYSTEM/Volumes/data/USERS/me"];
+    let broad = ["/", "~", "/Users", "/users/ME", "/System/Volumes/Data", "/system/volumes/DATA", "/System/Volumes/Data/Users"];
+    for home in homes {
+        for path in broad {
+            assert!(super::guard::holds_the_home(path, home), "{path} holds {home}");
+        }
+        for path in ["/Users/me/projects", "/Users/meg", "/System/Volumes/Data/opt", "/opt"] {
+            assert!(!super::guard::holds_the_home(path, home), "{path} does not hold {home}");
+        }
+    }
+}
