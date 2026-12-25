@@ -81,5 +81,19 @@ mod tests {
             let word = format!("{keyword}{suffix}");
             prop_assert!(!opens_compound(&word), "{:?}", word);
         }
+
+        #[test]
+        fn a_blank_opener_opens_only_before_a_blank(
+            opener in prop::sample::select(vec!["{", "[["]),
+            next in prop_oneof![
+                prop::sample::select(vec![' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>', '}', ']', '=', 'a']),
+                any::<char>(),
+            ],
+            rest in "[ -~]{0,8}",
+        ) {
+            prop_assert!(!opens_compound(opener));
+            let followed = format!("{opener}{next}{rest}");
+            prop_assert_eq!(opens_compound(&followed), matches!(next, ' ' | '\t' | '\n'), "{:?}", followed);
+        }
     }
 }
