@@ -470,3 +470,55 @@ fn symlinks_to_private_tmp_deny_writes_on_linux_and_allow_on_macos() {
         assert!(!verdict_from(&root, &root, "cp src/a.rs /private/tmp/sc-target").is_allowed());
     });
 }
+
+#[test]
+fn every_path_entry_point_refuses_data_volume_with_dotdot() {
+    let home = "/Users/sc-rev";
+    let root = "/Users/sc-rev/projects/app";
+    let _home = super::enter_home(home.to_string());
+    let _ctx = enter(PathCtx::new(Some(root.to_string()), super::Root::Known(root.to_string()), None));
+    let spellings = [
+        "/System/Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "/system/volumes/data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "//System//Volumes///Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "/./System/./Volumes/./Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "/private/System/Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "/.nofollow/System/Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "/System/Library/../Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+        "file:///System/Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/projects/app/x.sh",
+    ];
+    for path in spellings {
+        assert_eq!(super::lexical::lexical_join("/", path), super::UNRESOLVED_CWD, "lexical_join: {path}");
+        assert_eq!(super::lexical::express_relative_to_root(path, root), super::UNRESOLVED_CWD, "express_relative_to_root: {path}");
+        assert_eq!(super::place::physical::resolve(path, true).as_deref(), Some(super::UNRESOLVED_CWD), "physical::resolve: {path}");
+        assert_eq!(super::place::physical::resolve_chdir(path).as_deref(), Some(super::UNRESOLVED_CWD), "physical::resolve_chdir: {path}");
+        assert_eq!(place(path, Some(Use::Read)).judged(), super::UNRESOLVED_CWD, "place: {path}");
+        assert_eq!(super::join_cwd(Some(root), path).as_deref(), Some(super::UNRESOLVED_CWD), "join_cwd: {path}");
+        assert_eq!(super::join_cwd_chdir(Some(root), path).as_deref(), Some(super::UNRESOLVED_CWD), "join_cwd_chdir: {path}");
+        assert_eq!(super::placed_literal_directory(path), super::UNRESOLVED_CWD, "placed_literal_directory: {path}");
+        assert!(super::anchor::normalize(path).is_none(), "anchor::normalize: {path}");
+        assert_eq!(crate::engine::resolve::locus::canonicalize(path), super::UNRESOLVED_CWD, "canonicalize: {path}");
+        assert_eq!(crate::engine::resolve::locus::read_locus(path), crate::engine::facet::LocalLocus::Machine, "read_locus: {path}");
+        assert_eq!(crate::engine::resolve::locus::write_locus(path), crate::engine::facet::LocalLocus::Machine, "write_locus: {path}");
+        assert_eq!(crate::engine::resolve::locus::rebind_locus(path), crate::engine::facet::LocalLocus::Machine, "rebind_locus: {path}");
+        assert!(!crate::engine::resolve::execute_file_verdict(path).is_allowed(), "execute_file_verdict: {path}");
+        assert!(crate::engine::resolve::regions::keeps_absolute(path, root), "keeps_absolute: {path}");
+        assert!(!crate::engine::resolve::regions::lies_in_root(&place(path, None), root), "lies_in_root: {path}");
+        assert!(crate::targets::CanonPath::resolve_dir(path).is_none(), "CanonPath::resolve_dir: {path}");
+    }
+    assert!(!crate::engine::resolve::trusted_command_path(
+        "/System/Volumes/Data/Users/../../../Volumes/Data/Users/sc-rev/.cargo/bin/cargo"
+    ));
+    assert_eq!(
+        super::lexical::lexical_join("/System/Volumes/Data/Users", "../../../Users/sc-rev/.claude/.credentials.json"),
+        super::UNRESOLVED_CWD
+    );
+    assert_eq!(super::join_cwd(Some("/System/Volumes/Data/Users"), "../../..").as_deref(), Some(super::UNRESOLVED_CWD));
+    assert_eq!(super::join_cwd_chdir(Some("/System/Volumes/Data/Users"), "../../..").as_deref(), Some(super::UNRESOLVED_CWD));
+    let _dv_home = super::enter_home("/System/Volumes/Data/Users/sc-rev".to_string());
+    assert_eq!(place("~/../../../Users/sc-rev/.claude/.credentials.json", Some(Use::Read)).judged(), super::UNRESOLVED_CWD);
+    let (_dir, base) = tree();
+    symlink("/System/Volumes/Data/Users", format!("{base}/proj/dvlink")).expect("symlink");
+    let _link_ctx = inside(&base);
+    assert_eq!(place("dvlink/../../../Users/sc-rev/.claude/.credentials.json", Some(Use::Read)).judged(), super::UNRESOLVED_CWD);
+}

@@ -452,3 +452,15 @@ fn a_grant_spelled_with_a_folding_letter_is_refused_as_the_plain_one_is() {
         assert!(matches!(guard::check_grant_path(path), Err(EditError::Protected(..))), "{path} was grantable");
     }
 }
+
+#[test]
+fn a_grant_with_data_volume_and_dotdot_is_refused() {
+    for path in [
+        "/System/Volumes/Data/Users/../../../Users/me/.ssh",
+        "/System/Volumes/Data/Users/../../../Volumes/Data/Users/me/notes",
+        "/system/volumes/data/Users/../../../Users/me/notes",
+    ] {
+        assert!(grantable_path(path).is_err(), "{path} was grantable");
+        assert!(guard::check_grant_path(path).is_err(), "{path} passed check_grant_path");
+    }
+}
