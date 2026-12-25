@@ -1,255 +1,226 @@
 use crate::parse::Token;
+use crate::pathgate::{self, Role};
+use crate::policy::consumes_next_value;
+use crate::registry::types::OwnedPolicy;
+use crate::verdict::{SafetyLevel, Verdict};
 
-const COMPILER_COMMANDS: &[&str] = &[
-    "as", "emar", "emcc", "emconfigure", "flang", "gfortran", "gnatmake", "llc", "lld", "lli", "llvm-ar", "llvm-as", "llvm-config",
-    "llvm-cov", "llvm-cxxfilt", "llvm-dis", "llvm-dwp", "llvm-libtool-darwin", "llvm-link", "llvm-mc", "llvm-nm", "llvm-objcopy",
-    "llvm-objdump", "llvm-pdbutil", "llvm-profdata", "llvm-readobj", "llvm-size", "llvm-strip", "llvm-symbolizer", "llvm-undname",
-    "llvm-xray", "nasm", "opt", "rust-lld", "tcc", "yasm",
-];
-
-const PASSTHROUGH_PREFIXES: &[&str] = &[
-    "-Xclang", "-Xflang", "-Xpreprocessor", "-Xassembler", "-Xlinker", "-Xdemangler", "-Wl,", "-Wp,", "-Wa,", "-mllvm", "-cargs", "-bargs",
-    "-largs", "-wrapper", "-fplugin", "-dumpdir", "-dumpbase", "-pass-remarks-output", "-specs", "--specs",
-];
-
-const LLD_WRITE_SLASH_FLAGS: &[&str] = &["/out", "/pdb", "/implib", "/lldmap", "/reproduce", "/manifestfile", "/def"];
-
-const LLD_COLON_OPTIONS: &[&str] = &[
+const LLD_WRITE_SLASH: &[&str] = &["/out", "/pdb", "/implib", "/lldmap", "/reproduce", "/manifestfile", "/def", "/map"];
+const LLD_COLON_OPTS: &[&str] = &[
     "/subsystem", "/machine", "/entry", "/opt", "/incremental", "/debug", "/guard", "/stack", "/heap", "/align", "/base", "/defaultlib",
     "/nodefaultlib", "/export", "/merge", "/section",
 ];
-
-const LLD_BARE_SLASH_OPTIONS: &[&str] = &[
+const LLD_BARE_SLASH: &[&str] = &[
     "/nologo", "/debug", "/release", "/dll", "/fixed", "/largeaddressaware", "/nxcompat", "/dynamicbase", "/highentropyva", "/tsaware",
-    "/verbose", "/force", "/profile", "/time",
+    "/verbose", "/force", "/profile", "/time", "/map",
 ];
 
-pub(crate) fn is_compiler_command(cmd: &str) -> bool {
-    COMPILER_COMMANDS.contains(&cmd)
-}
-
-fn names_outside_project(text: &str) -> bool {
-    text.is_empty()
-        || text.contains(['~', '$', '`'])
-        || text.contains("..")
-        || !crate::engine::resolve::execute_file_verdict(text).is_allowed()
-}
-
 fn has_path_markers(text: &str) -> bool {
-    text.contains(['/', '\\', '~', '$', '`']) || text.contains("..")
+    text.contains(['/', '\\', '@', '~', '$', '`']) || text.contains("..")
 }
 
-fn is_plain_lib_name(text: &str) -> bool {
-    !text.is_empty()
-        && !text.starts_with('-')
-        && !has_path_markers(text)
-        && text.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'+' | b'-'))
+fn is_plain_word(text: &str) -> bool {
+    !text.is_empty() && !text.contains("..") && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
 }
 
-fn is_exact_listed_flag(cmd: &str, flag: &str) -> bool {
-    crate::registry::policy::declares_standalone(cmd, flag) || crate::registry::policy::declares_valued(cmd, flag)
+fn is_emcc_setting(text: &str) -> bool {
+    let (name, val) = text.split_once('=').map_or((text, None), |(n, v)| (n, Some(v)));
+    name.len() >= 2
+        && name.as_bytes()[0].is_ascii_uppercase()
+        && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+        && val.is_none_or(is_plain_word)
 }
 
-fn is_standalone_short_cluster(cmd: &str, token: &str) -> bool {
-    let Some(rest) = token.strip_prefix('-').filter(|r| !r.starts_with('-') && r.len() > 1) else {
+fn is_lower_dash(s: &str, extra: &[u8]) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || extra.contains(&b))
+}
+
+fn is_allowed_family(cmd: &str, token: &str) -> bool {
+    if has_path_markers(token) || token.contains(',') {
         return false;
-    };
-    rest.bytes().all(|b| {
-        let buf = [b'-', b];
-        std::str::from_utf8(&buf).is_ok_and(|flag| crate::registry::policy::declares_standalone(cmd, flag))
-    })
-}
-
-fn is_path_bearing_short_flag(cmd: &str, short_flag: &str) -> bool {
-    match short_flag {
-        "-o" | "-I" | "-L" | "-J" | "-Z" | "-i" => true,
-        "-D" => cmd == "gnatmake",
-        "-l" => matches!(cmd, "nasm" | "yasm"),
-        "-E" => cmd == "yasm",
-        "-e" => matches!(cmd, "llvm-dwp" | "llvm-symbolizer"),
-        "-P" => cmd == "gnatmake",
-        _ => false,
+    }
+    let gcc = matches!(cmd, "gfortran" | "flang" | "emcc");
+    match token.as_bytes() {
+        [b'-', b'O', ..] => {
+            let r = &token[2..];
+            (gcc || matches!(cmd, "gnatmake" | "nasm" | "yasm" | "llc" | "opt"))
+                && (r.is_empty() || r.bytes().all(|b| b.is_ascii_digit()) || matches!(r, "s" | "z" | "g" | "fast" | "x" | "v"))
+        }
+        _ if token.starts_with("-gnat") => cmd == "gnatmake" && token.len() > 5 && token[5..].bytes().all(|b| b.is_ascii_alphanumeric()),
+        [b'-', b'g', ..] => {
+            (gcc || matches!(cmd, "gnatmake" | "as" | "nasm" | "yasm"))
+                && token[2..].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        }
+        [b'-', b'W', ..] => (gcc || matches!(cmd, "as" | "nasm" | "yasm")) && is_lower_dash(&token[2..], b"+"),
+        [b'-', b'w', b'+' | b'-', ..] => cmd == "nasm" && is_lower_dash(&token[3..], b""),
+        [b'-', b'f', ..] => {
+            gcc && !token[2..].starts_with("plugin")
+                && !token[2..].starts_with("pass-plugin")
+                && !token[2..].starts_with("use-ld")
+                && is_lower_dash(&token[2..], b"")
+        }
+        [b'-', b'm', ..] => gcc && is_lower_dash(&token[2..], b""),
+        _ => token.strip_prefix("-std=").is_some_and(|v| gcc && is_plain_word(v)),
     }
 }
 
-fn refuses_flag_value(cmd: &str, flag: &str, value: &str) -> bool {
-    if flag.len() == 2 && is_path_bearing_short_flag(cmd, flag) {
-        return false;
+fn value_is_refused(cmd: &str, flag: &str, value: &str, raw_eq: Option<&str>) -> bool {
+    if value.is_empty() || value.starts_with('@') {
+        return true;
     }
-    if matches!(
-        flag,
-        "-MF"
-            | "-of"
-            | "-oF"
-            | "-aI"
-            | "-aO"
-            | "-Map"
-            | "--Map"
-            | "-dependency-file"
-            | "--dependency-file"
-            | "-reproduce"
-            | "--reproduce"
-            | "-plugin"
-            | "--plugin"
-            | "-load"
-            | "-load-pass-plugin"
-            | "-syslibroot"
-            | "-instr-profile"
-            | "--instr-profile"
-            | "-object"
-            | "--object"
-            | "-output-dir"
-            | "--output-dir"
-            | "-output"
-            | "--output"
-            | "-pdb"
-            | "--pdb"
-            | "-instr_map"
-            | "--instr_map"
-            | "--exe"
-            | "--obj"
-            | "--MD"
-    ) {
-        return false;
+    if let Some(role) = pathgate::declared_flag_role(cmd, flag).filter(|r| *r != Role::Ignore) {
+        return pathgate::judge_flag_value(cmd, flag, role, value)
+            || raw_eq.is_some_and(|raw| pathgate::judge_flag_value(cmd, flag, role, raw));
     }
     if flag == "-l" {
-        return !is_plain_lib_name(value);
+        return value.starts_with('-')
+            || has_path_markers(value)
+            || !value.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.:+-".contains(&b));
     }
     has_path_markers(value)
 }
 
-fn refuses_slash_option(invoked: &str, token: &str) -> bool {
+fn slash_option_outcome(invoked: &str, token: &str) -> Option<bool> {
     if let Some((flag, value)) = token.split_once(':') {
-        if invoked != "lld-link" {
-            return true;
-        }
-        let lower = flag.to_ascii_lowercase();
-        if LLD_WRITE_SLASH_FLAGS.contains(&lower.as_str()) {
-            return names_outside_project(value);
-        }
-        if lower == "/libpath" {
-            return !crate::engine::resolve::read_content_verdict(value).is_allowed();
-        }
-        if LLD_COLON_OPTIONS.contains(&lower.as_str()) {
-            return has_path_markers(value);
-        }
-        return true;
+        let lo = flag.to_ascii_lowercase();
+        return Some(
+            invoked == "lld-link"
+                && match lo.as_str() {
+                    f if LLD_WRITE_SLASH.contains(&f) => !value.starts_with('@') && !pathgate::judge_operand(Role::Write, value),
+                    "/libpath" => !value.starts_with('@') && !pathgate::judge_operand(Role::Read, value),
+                    f => LLD_COLON_OPTS.contains(&f) && !has_path_markers(value),
+                },
+        );
     }
-    if invoked == "lld-link" && !token[1..].contains('/') {
-        let lower = token.to_ascii_lowercase();
-        return !LLD_BARE_SLASH_OPTIONS.contains(&lower.as_str());
-    }
-    false
+    (invoked == "lld-link" && !token[1..].contains('/')).then(|| LLD_BARE_SLASH.contains(&token.to_ascii_lowercase().as_str()))
 }
 
-fn refuses_passthrough(cmd: &str, token: &str) -> bool {
-    if PASSTHROUGH_PREFIXES.iter().any(|prefix| token == *prefix || token.starts_with(prefix)) {
-        return true;
+fn operands_denied(cmd: &str, invoked: &str, tokens: &[Token], operands: &[&str], has_output: bool) -> bool {
+    if matches!(cmd, "emar" | "llvm-ar") {
+        return pathgate::handlers::ar_archive(tokens);
     }
-    if token.starts_with("-B") {
-        let allowed_b = (cmd == "lld" && matches!(token, "-Bstatic" | "-Bdynamic" | "-Bsymbolic"))
-            || (matches!(cmd, "llvm-objcopy" | "llvm-size") && token == "-B");
-        if !allowed_b {
-            return true;
-        }
-    }
-    if token.starts_with("-load") {
-        let allowed_load = cmd == "opt"
-            && (matches!(token, "-load" | "-load-pass-plugin") || token.starts_with("-load=") || token.starts_with("-load-pass-plugin="));
-        if !allowed_load {
-            return true;
-        }
-    }
-    false
+    operands.iter().enumerate().any(|(idx, op)| {
+        let role = match (cmd, invoked) {
+            (_, "gnatprep") if idx == 1 => Role::Write,
+            (_, "gnatchop") if operands.len() >= 2 && idx + 1 == operands.len() => Role::Write,
+            ("llc" | "llvm-as" | "llvm-dis" | "llvm-strip", _) if !has_output => Role::Write,
+            ("llvm-objcopy", _) if idx + 1 == operands.len() => Role::Write,
+            ("llvm-ranlib", _) => Role::Write,
+            _ => Role::Read,
+        };
+        pathgate::judge_operand(role, op)
+    })
 }
 
-fn refuses_glued_short_value(cmd: &str, token: &str, next: Option<&str>) -> bool {
-    let short_flag = &token[..2];
-    let rest = &token[2..];
-    if let Some(val) = rest.strip_prefix('=') {
-        return refuses_flag_value(cmd, short_flag, val);
-    }
-    if rest.contains('=') && !(short_flag == "-D" && cmd != "gnatmake") {
-        return true;
-    }
-    if is_path_bearing_short_flag(cmd, short_flag) {
-        if !rest.starts_with(['.', '/']) && rest.contains('/') {
-            return true;
+fn consume_option(
+    cmd: &str,
+    policy: &OwnedPolicy,
+    write_flags: &[String],
+    tokens: &[Token],
+    i: usize,
+    flags: &mut (bool, bool, bool),
+) -> Option<usize> {
+    let token = tokens[i].as_str();
+    let has_s = |f: &str| policy.standalone.iter().any(|s| s == f);
+    let has_v = |f: &str| policy.valued.iter().any(|v| v == f);
+    let outside_next = || {
+        tokens
+            .get(i + 1)
+            .map(Token::as_str)
+            .is_some_and(|n| !n.starts_with('-') && (n.is_empty() || pathgate::judge_operand(Role::Exec, n)))
+    };
+    let mut note = |flag: &str, step: usize| {
+        if !flags.1 && matches!(flag, "-o" | "-disable-output" | "--disable-output") {
+            flags.0 = true;
         }
-    } else if refuses_flag_value(cmd, short_flag, rest) {
-        return true;
+        flags.2 |= write_flags.iter().any(|w| w == flag);
+        step
+    };
+    if cmd == "emcc" && token == "-s" {
+        return tokens.get(i + 1).map(Token::as_str).filter(|v| is_emcc_setting(v)).map(|_| 2);
     }
-    let looks_like_word_flag = rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
-    looks_like_word_flag && next.is_some_and(names_outside_project)
+    if cmd == "emcc" && token.strip_prefix("-s").is_some_and(is_emcc_setting) {
+        return Some(1);
+    }
+    if has_v(token) && !has_s(token) {
+        let next = tokens.get(i + 1);
+        let val = next.map(Token::as_str)?;
+        return ((consumes_next_value(next) || val == "-") && !value_is_refused(cmd, token, val, None)).then(|| note(token, 2));
+    }
+    if has_s(token) {
+        return Some(note(token, 1));
+    }
+    if let Some((flag, val)) = token.split_once('=').filter(|(f, _)| has_v(f)) {
+        let raw_eq = (flag.len() == 2 && flag.starts_with('-')).then_some(&token[2..]);
+        return (!value_is_refused(cmd, flag, val, raw_eq)).then(|| note(flag, 1));
+    }
+    if is_allowed_family(cmd, token) {
+        return Some(1);
+    }
+    if policy.tolerance.single_dash_words || token.starts_with("--") || token.len() <= 2 {
+        return None;
+    }
+    if token[1..].bytes().all(|b| std::str::from_utf8(&[b'-', b]).is_ok_and(has_s)) {
+        return (matches!(cmd, "emar" | "llvm-ar") || !outside_next()).then_some(1);
+    }
+    if cmd == "lld" && (token == "-map" || token.starts_with("-map=")) {
+        return None;
+    }
+    let f = policy
+        .valued
+        .iter()
+        .filter(|f| f.starts_with('-') && !f.starts_with("--") && f.len() < token.len() && token.starts_with(f.as_str()))
+        .max_by_key(|f| f.len())?;
+    let (flag, rest) = (&token[..f.len()], &token[f.len()..]);
+    let bad = rest.strip_prefix('=').map_or_else(
+        || {
+            rest.starts_with('-')
+                || (flag.len() == 2 && !rest.starts_with(['.', '/']) && rest.trim_end_matches('/').contains('/'))
+                || (rest.contains('=') && !(matches!(flag, "-D" | "-d") && cmd != "gnatmake"))
+                || value_is_refused(cmd, flag, rest, None)
+                || (rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) && outside_next())
+        },
+        |val| value_is_refused(cmd, flag, val, Some(rest)),
+    );
+    (!bad).then(|| note(flag, 1))
 }
 
-pub(crate) fn refuses_compiler_args(cmd: &str, tokens: &[Token]) -> bool {
+pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_level: SafetyLevel, write_flags: &[String]) -> Verdict {
+    if tokens.len() == 1 {
+        return if policy.bare { Verdict::Allowed(base_level) } else { Verdict::Denied };
+    }
+    if policy.max_positional == Some(0) {
+        return if tokens[1..].iter().all(|t| policy.standalone.iter().any(|s| s == t.as_str())) {
+            Verdict::Allowed(base_level)
+        } else {
+            Verdict::Denied
+        };
+    }
     let invoked = tokens.first().map_or(cmd, |t| t.command_name());
-    let mut i = 1;
+    let (mut flags, mut operands, mut i) = ((false, false, false), Vec::new(), 1);
     while i < tokens.len() {
         let token = tokens[i].as_str();
-        if token == "--" {
-            break;
-        }
-        if token.starts_with('/') {
-            if refuses_slash_option(invoked, token) {
-                return true;
-            }
-            i += 1;
-            continue;
-        }
-        if !token.starts_with('-') || token == "-" {
-            i += 1;
-            continue;
-        }
-        if cmd == "rust-lld" && token == "-flavor" {
-            i += 2;
-            continue;
-        }
-        if refuses_passthrough(cmd, token) {
-            return true;
-        }
-        if is_exact_listed_flag(cmd, token) {
-            let takes_val =
-                crate::registry::policy::declares_valued(cmd, token) && !crate::registry::policy::declares_standalone(cmd, token);
-            if takes_val {
-                if let Some(next) = tokens.get(i + 1).map(Token::as_str)
-                    && refuses_flag_value(cmd, token, next)
-                {
-                    return true;
+        match token {
+            "--" => flags.1 = true,
+            t if t.starts_with('/') => match slash_option_outcome(invoked, t) {
+                Some(true) => {}
+                Some(false) => return Verdict::Denied,
+                None => operands.push(t),
+            },
+            t if !t.starts_with('-') || t == "-" => operands.push(t),
+            _ => match consume_option(cmd, policy, write_flags, tokens, i, &mut flags) {
+                Some(step) => {
+                    i += step;
+                    continue;
                 }
-                i += 2;
-                continue;
-            }
-            i += 1;
-            continue;
+                None => return Verdict::Denied,
+            },
         }
-        if let Some((flag, val)) = token.split_once('=')
-            && is_exact_listed_flag(cmd, flag)
-        {
-            if refuses_flag_value(cmd, flag, val) {
-                return true;
-            }
-            i += 1;
-            continue;
-        }
-        if is_standalone_short_cluster(cmd, token) {
-            if tokens.get(i + 1).map(Token::as_str).is_some_and(names_outside_project) {
-                return true;
-            }
-            i += 1;
-            continue;
-        }
-        if !token.starts_with("--") && token.len() > 2 && crate::registry::policy::declares_valued(cmd, &token[..2]) {
-            if refuses_glued_short_value(cmd, token, tokens.get(i + 1).map(Token::as_str)) {
-                return true;
-            }
-            i += 1;
-            continue;
-        }
-        return true;
+        i += 1;
     }
-    false
+    if policy.max_positional.is_some_and(|max| operands.len() > max) || operands_denied(cmd, invoked, tokens, &operands, flags.0) {
+        return Verdict::Denied;
+    }
+    Verdict::Allowed(if flags.2 { SafetyLevel::SafeWrite } else { base_level })
 }
 
 #[cfg(test)]
@@ -257,53 +228,29 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
-    #[test]
-    fn compiler_command_list_covers_every_file_under_commands_compile() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands/compile");
-        let mut names = Vec::new();
-        for entry in std::fs::read_dir(&dir).expect("read commands/compile") {
-            let path = entry.expect("entry").path();
-            if path.extension().and_then(|e| e.to_str()) != Some("toml") {
-                continue;
-            }
-            let doc: toml::Value = toml::from_str(&std::fs::read_to_string(&path).expect("read")).expect("parse");
-            for cmd in doc.get("command").and_then(toml::Value::as_array).expect("commands") {
-                names.push(cmd.get("name").and_then(toml::Value::as_str).expect("name").to_string());
-            }
-        }
-        names.sort();
-        let expected: Vec<String> = COMPILER_COMMANDS.iter().map(|s| (*s).to_string()).collect();
-        assert_eq!(names, expected);
-    }
-
     proptest! {
         #[test]
-        fn passthrough_options_are_refused_for_every_compiler(
-            cmd in prop::sample::select(COMPILER_COMMANDS),
-            flag in prop::sample::select(PASSTHROUGH_PREFIXES),
-            arg in "[a-zA-Z0-9_./-]{1,12}",
+        fn family_matcher_never_accepts_path_markers_or_plugin_flags(
+            cmd in prop::sample::select(vec!["gfortran", "flang", "emcc", "gnatmake", "nasm", "yasm", "lld", "llc", "opt"]),
+            bad in prop::sample::select(vec![
+                "-fplugin=x", "-fplugin-arg-foo", "-fpass-plugin=x", "-fuse-ld=lld", "-wrapper", "-B/tmp/x",
+                "-specs=/tmp/x", "-load", "-Wl,-Map,/etc/x", "-Wall/x", "-f/tmp", "-m~", "-std=../x",
+                "-gnat../x", "-sPRE_JS=/tmp/x", "-sEXPORTED_FUNCTIONS=@/tmp/x", "-specs",
+            ]),
         ) {
-            let separate = vec![Token::from_raw((*cmd).to_string()), Token::from_raw((*flag).to_string()), Token::from_raw(arg.clone())];
-            prop_assert!(refuses_compiler_args(cmd, &separate));
-            let attached = vec![Token::from_raw((*cmd).to_string()), Token::from_raw(format!("{flag}{arg}"))];
-            prop_assert!(refuses_compiler_args(cmd, &attached));
+            prop_assert!(!is_allowed_family(cmd, bad), "{cmd} {bad}");
+            if let Some(rest) = bad.strip_prefix("-s") { prop_assert!(!is_emcc_setting(rest), "emcc -s {bad}"); }
         }
 
         #[test]
         fn unlisted_windows_slash_options_are_always_refused(
-            cmd in prop::sample::select(COMPILER_COMMANDS),
+            invoked in prop::sample::select(vec!["gfortran", "emcc", "lld-link", "ld.lld", "nasm"]),
             flag in "/[A-Za-z]{2,10}",
             value in "(/etc/x|/tmp/evil|foo\\.out)",
         ) {
-            let lower = flag.to_ascii_lowercase();
-            prop_assume!(
-                cmd != "lld"
-                    || (!LLD_WRITE_SLASH_FLAGS.contains(&lower.as_str())
-                        && !LLD_COLON_OPTIONS.contains(&lower.as_str())
-                        && lower != "/libpath")
-            );
-            let tokens = vec![Token::from_raw((*cmd).to_string()), Token::from_raw(format!("{flag}:{value}"))];
-            prop_assert!(refuses_compiler_args(cmd, &tokens));
+            let lo = flag.to_ascii_lowercase();
+            prop_assume!(invoked != "lld-link" || (!LLD_WRITE_SLASH.contains(&lo.as_str()) && !LLD_COLON_OPTS.contains(&lo.as_str()) && lo != "/libpath"));
+            prop_assert_eq!(slash_option_outcome(invoked, &format!("{flag}:{value}")), Some(false));
         }
     }
 }

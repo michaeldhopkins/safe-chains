@@ -106,7 +106,6 @@ dwarfdump
 dwebp
 ecpg
 eleventy
-emar
 enc2xs
 eps2eps
 erb_lint
@@ -184,8 +183,6 @@ libnetcfg
 libtool
 license-checker
 linkicc
-llvm-ar
-llvm-objcopy
 lockstat
 lz4
 lzip

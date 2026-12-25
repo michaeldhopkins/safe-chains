@@ -22,4 +22,5 @@ examples_safe = ["llvm-cov --version"]
 examples_denied = ["llvm-cov show -o ~/.zshrc a", "llvm-cov show --output-dir ~/.zshrc a"]
 
 [command.path_gate]
+positional = "read"
 flags = { "--instr-profile" = "read", "--object" = "read", "--output-dir" = "write", "-instr-profile" = "read", "-o" = "write", "-object" = "read", "-output-dir" = "write" }

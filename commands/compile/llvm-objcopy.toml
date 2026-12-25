@@ -19,3 +19,7 @@ valued = [
     "--rename-section", "--strip-symbol",
     "-B", "-I", "-K", "-N", "-O", "-R", "-j",
 ]
+examples_safe = ["llvm-objcopy -S a.o ./a.stripped.o"]
+
+[command.path_gate]
+positional = "read"

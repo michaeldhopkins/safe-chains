@@ -15,4 +15,9 @@ examples_safe = ["llvm-dis -o ./out.ll a.bc"]
 examples_denied = ["llvm-dis a.bc -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "write"
 flags = { "-o" = "write" }
+
+[[command.path_gate.when]]
+flag = ["-o"]
+positional = "read"

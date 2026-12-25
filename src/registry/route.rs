@@ -196,9 +196,28 @@ pub fn dispatch_spec(tokens: &[Token], spec: &CommandSpec) -> Verdict {
     }
     let tokens = dpkg::rewritten(&spec.name, tokens);
     crate::handlers::dotnet::dispatch_prepared(&spec.name, &tokens, |tokens| {
-        spec.line_checks
-            .judge(tokens, || spec.hooks.classify_exports(tokens, dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)))
+        spec.line_checks.judge(tokens, || {
+            let verdict = if spec.category == "compile" {
+                dispatch_compile(spec, tokens)
+            } else {
+                dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)
+            };
+            spec.hooks.classify_exports(tokens, verdict)
+        })
     })
+}
+
+fn dispatch_compile(spec: &CommandSpec, tokens: &[Token]) -> Verdict {
+    if tokens[1..].iter().any(|t| t.as_str().starts_with('@')) {
+        return Verdict::Denied;
+    }
+    match &spec.kind {
+        DispatchKind::Policy { policy, level, .. } => crate::handlers::compile::dispatch(&spec.name, tokens, policy, *level, &[]),
+        DispatchKind::WriteFlagged { policy, base_level, write_flags } => {
+            crate::handlers::compile::dispatch(&spec.name, tokens, policy, *base_level, write_flags)
+        }
+        _ => dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS),
+    }
 }
 
 /// A sub, dispatched for `registry::try_sub_dispatch` (a handler consulting its TOML subs) and for a branching command.

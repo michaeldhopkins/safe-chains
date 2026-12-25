@@ -10,3 +10,4 @@ standalone = [
     "-D", "-S", "-T", "-U", "-a", "-b", "-c", "-d", "-f", "-h", "-i", "-l",
     "-m", "-o", "-p", "-q", "-r", "-s", "-t", "-u", "-v", "-x",
 ]
+examples_safe = ["emar -t ./libfoo.a"]

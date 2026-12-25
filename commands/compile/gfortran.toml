@@ -7,17 +7,15 @@ level = "SafeWrite"
 bare = false
 standalone = [
     "--help", "--version",
-    "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-O", "-O0", "-O1", "-O2", "-O3",
-    "-Ofast", "-Og", "-Os", "-Oz", "-S", "-V", "-Wall", "-Werror", "-Wextra",
-    "-Wpedantic", "-c", "-fPIC", "-fbacktrace", "-fbounds-check",
-    "-fdefault-integer-8", "-fdefault-real-8", "-ffixed-form", "-ffree-form",
-    "-ffree-line-length-none", "-fimplicit-none", "-fopenmp", "-fpic",
-    "-fsyntax-only", "-g", "-h", "-pedantic", "-pipe", "-shared", "-static",
-    "-v", "-w",
+    "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-S", "-V", "-c", "-coverage",
+    "-cpp", "-dumpmachine", "-dumpversion", "-fPIC", "-h", "-pedantic",
+    "-pipe", "-print-search-dirs", "-shared", "-static",
+    "-static-libgfortran", "-v", "-w",
 ]
-valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-fcheck", "-l", "-march", "-mcpu", "-mtune", "-o", "-std"]
+valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-fcheck", "-l", "-march", "-mcpu", "-mtune", "-o", "-std", "-x"]
 examples_safe = ["gfortran -o ./out.o a.f90"]
 examples_denied = ["gfortran a.f90 -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-I" = "read", "-J" = "write", "-L" = "read", "-MF" = "write", "-o" = "write" }

@@ -11,3 +11,7 @@ standalone = [
     "--no-member-type", "--no-return-type", "--version",
     "-?", "-h",
 ]
+examples_safe = ["llvm-undname '?foo@@YAXXZ'"]
+
+[command.path_gate]
+positional = "read"

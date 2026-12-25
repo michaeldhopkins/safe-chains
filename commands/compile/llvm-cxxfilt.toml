@@ -11,3 +11,7 @@ standalone = [
     "-?", "-_", "-h", "-n", "-p", "-t",
 ]
 valued = ["--format", "-s"]
+examples_safe = ["llvm-cxxfilt _Z3foov"]
+
+[command.path_gate]
+positional = "read"

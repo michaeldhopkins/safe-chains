@@ -13,9 +13,10 @@ standalone = [
     "-?", "-all-functions", "-binary", "-counts", "-detailed-summary", "-h",
     "-instr", "-sample", "-sparse", "-text",
 ]
-valued = ["--output", "--topn", "-o", "-output", "-topn"]
+valued = ["--num-threads", "--output", "--topn", "-j", "-o", "-output", "-topn"]
 examples_safe = ["llvm-profdata merge a.profraw -o ./out.profdata"]
 examples_denied = ["llvm-profdata merge a.profraw -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "--output" = "write", "-o" = "write", "-output" = "write" }

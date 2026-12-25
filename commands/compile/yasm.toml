@@ -11,4 +11,5 @@ examples_safe = ["yasm -o ./out.o a.asm"]
 examples_denied = ["yasm a.asm -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-E" = "write", "-I" = "read", "-i" = "read", "-l" = "write", "-o" = "write" }

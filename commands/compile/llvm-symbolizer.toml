@@ -16,4 +16,5 @@ examples_safe = ["llvm-symbolizer -e ./app 0x1000"]
 examples_denied = ["llvm-symbolizer -e ~/.ssh/id_rsa 0x1000"]
 
 [command.path_gate]
+positional = "read"
 flags = { "--exe" = "read", "--obj" = "read", "-e" = "read" }

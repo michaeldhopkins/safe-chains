@@ -7,12 +7,12 @@ level = "SafeWrite"
 bare = false
 standalone = [
     "--help", "--version",
-    "-?", "-E", "-M", "-MD", "-MG", "-MP", "-O", "-O0", "-O1", "-O2", "-O3",
-    "-Ox", "-g", "-h", "-s", "-t", "-v", "-w",
+    "-?", "-E", "-M", "-MD", "-MG", "-MP", "-h", "-hf", "-s", "-t", "-v", "-w",
 ]
-valued = ["-D", "-F", "-I", "-MF", "-MQ", "-MT", "-U", "-Z", "-f", "-i", "-l", "-o"]
+valued = ["-D", "-F", "-I", "-MF", "-MQ", "-MT", "-U", "-Z", "-d", "-f", "-i", "-l", "-o"]
 examples_safe = ["nasm -o ./out.o a.asm"]
 examples_denied = ["nasm a.asm -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-I" = "read", "-MF" = "write", "-Z" = "write", "-i" = "read", "-l" = "write", "-o" = "write" }

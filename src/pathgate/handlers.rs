@@ -7,7 +7,9 @@
 use super::{Role, gate};
 use crate::parse::Token;
 
+mod ar;
 mod deno;
+pub(crate) use ar::ar_archive;
 mod git_diff;
 mod git_mv;
 pub(crate) mod jj;
@@ -51,49 +53,6 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "yq_program" => jq::yq_program(tokens),
         _ => true,
     }
-}
-
-/// `ar KEYS ARCHIVE [MEMBERS…]` — the key-letter operation sets the archive's role: r/q/d/m/s
-/// MUTATE the archive (write), t/p/x READ it (x extracts to cwd, a separate traversal concern).
-/// The add operations r/q also read their member files (a disclosing read). KEYS is the first
-/// token, either bare (`ar rcs`) or dash-led (`ar -rcs`); `--plugin`/`--target` take a value.
-fn ar_archive(tokens: &[Token]) -> bool {
-    let mut positionals: Vec<&str> = Vec::new();
-    let mut keys: Option<&str> = None;
-    let mut it = tokens[1..].iter().map(Token::as_str);
-    while let Some(t) = it.next() {
-        if t == "--plugin" || t == "--target" {
-            it.next(); // consume the flag value so it is not mistaken for KEYS/archive
-            continue;
-        }
-        if let Some(rest) = t.strip_prefix('-') {
-            if keys.is_none() && !t.starts_with("--") && !rest.is_empty() {
-                keys = Some(rest); // `-rcs` dash form of the key letters
-            }
-            continue; // any other flag never names a path
-        }
-        if keys.is_none() {
-            keys = Some(t); // bare `rcs` key letters
-            continue;
-        }
-        positionals.push(t);
-    }
-    let key_bytes = keys.map(str::as_bytes).unwrap_or_default();
-    let op = key_bytes.iter().copied().find(u8::is_ascii_alphabetic);
-    // The a/b/i positioning modifiers insert relative to a NAMED member, which appears BEFORE the
-    // archive (`ar rb existing.o lib.a new.o`) — skip it, or the archive (the real write target)
-    // would go ungated.
-    let archive_idx = usize::from(key_bytes.iter().any(|b| matches!(b, b'a' | b'b' | b'i')));
-    let Some(archive) = positionals.get(archive_idx) else { return false };
-    let archive_role = match op {
-        Some(b'r' | b'q' | b'd' | b'm' | b's') => Role::Write,
-        _ => Role::Read, // t / p / x read the archive
-    };
-    if gate(archive_role, archive) {
-        return true;
-    }
-    // r/q archive real files given as members — a sensitive member is a disclosing read.
-    matches!(op, Some(b'r' | b'q')) && positionals.iter().skip(archive_idx + 1).any(|m| gate(Role::Read, m))
 }
 
 /// `tsc @FILE` — a RESPONSE FILE: tsc opens FILE and splices its contents in as arguments.

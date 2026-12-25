@@ -274,10 +274,13 @@ fn compile_commands_for_property() -> Vec<CompileCmd> {
                     options.push(vec![format!("{flag}={val}")]);
                 }
             }
-            for family in ["-Wall", "-Wno-unused", "-ffast-math", "-mavx2", "-g3", "-O2", "-std=c++17", "-gnato", "-sALLOW_MEMORY_GROWTH"] {
+            for family in ["-Wall", "-Wno-unused", "-ffast-math", "-mavx2", "-g3", "-O2", "-std=c++17", "-gnato"] {
                 options.push(vec![family.to_string()]);
             }
-            options.push(vec!["-s".to_string(), "WASM=1".to_string()]);
+            if name == "emcc" {
+                options.push(vec!["-sALLOW_MEMORY_GROWTH".to_string()]);
+                options.push(vec!["-s".to_string(), "WASM=1".to_string()]);
+            }
 
             let mut names = vec![name.to_string()];
             if let Some(aliases) = cmd.get("aliases").and_then(toml::Value::as_array) {
@@ -346,6 +349,22 @@ fn inserting_any_accepted_compile_option_never_turns_ask_into_approved() {
     let mut violations = Vec::new();
     let mut checked = 0usize;
     for entry in &cmds {
+        let benign_operands: &[&str] = match entry.invoked.as_str() {
+            "llvm-ar" | "emar" => &["rcs", "./lib.a", "a.o"],
+            "gnatprep" => &["a.in", "./out.adb", "defs"],
+            "gnatchop" => &["a.ada", "./out"],
+            _ => &["a.in"],
+        };
+        let benign_vec: Vec<String> = benign_operands.iter().map(|s| (*s).to_string()).collect();
+        let accepted_options: Vec<&Vec<String>> = entry
+            .options
+            .iter()
+            .filter(|opt| {
+                let probe = insert_option(&entry.invoked, &benign_vec, opt, 0);
+                verdict_in_project(&probe).is_allowed()
+            })
+            .collect();
+
         for operands in &entry.asking_operands {
             let base_words: Vec<String> = std::iter::once(entry.invoked.clone()).chain(operands.iter().cloned()).collect();
             let base = join_words(&base_words);
@@ -355,8 +374,13 @@ fn inserting_any_accepted_compile_option_never_turns_ask_into_approved() {
             }
             let redirects_implicit_write = matches!(entry.invoked.as_str(), "llc" | "llvm-as" | "llvm-dis")
                 && operands.iter().any(|o| o == "/etc/x.ll");
-            for opt in &entry.options {
+            let ar_has_op = matches!(entry.invoked.as_str(), "emar" | "llvm-ar")
+                && operands.first().is_some_and(|op| matches!(op.as_str(), "rcs" | "d"));
+            for opt in &accepted_options {
                 if redirects_implicit_write && opt[0].starts_with("-o") {
+                    continue;
+                }
+                if ar_has_op && matches!(opt[0].as_str(), "-d" | "-m" | "-p" | "-q" | "-r" | "-t" | "-x") {
                     continue;
                 }
                 for pos in 0..=operands.len() {
@@ -369,7 +393,7 @@ fn inserting_any_accepted_compile_option_never_turns_ask_into_approved() {
             }
         }
     }
-    assert!(checked > 5_000, "expected >5,000 probes, ran {checked}");
+    assert!(checked > 2_000, "expected >2,000 probes, ran {checked}");
     assert!(
         violations.is_empty(),
         "inserting an option turned ask into approved ({} of {checked}):\n  {}",

@@ -28,6 +28,43 @@ pub(super) fn without_leading_toolchain(tokens: &[Token]) -> Option<Vec<Token>> 
     Some(out)
 }
 
+pub(super) fn flag_value<'a>(tokens: &'a [Token], flag: &str) -> Option<&'a str> {
+    let mut i = 1;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if t == "--" {
+            return None;
+        }
+        if t == flag {
+            return tokens.get(i + 1).map(Token::as_str);
+        }
+        if let Some(rest) = t.strip_prefix(flag).and_then(|r| r.strip_prefix('=')) {
+            return Some(rest);
+        }
+        i += 1;
+    }
+    None
+}
+
+pub(super) fn dispatch_compile(
+    spec: &super::super::types::CommandSpec,
+    tokens: &[Token],
+    fallback: impl FnOnce() -> crate::verdict::Verdict,
+) -> crate::verdict::Verdict {
+    if tokens[1..].iter().any(|t| t.as_str().starts_with('@')) {
+        return crate::verdict::Verdict::Denied;
+    }
+    match &spec.kind {
+        super::super::types::DispatchKind::Policy { policy, level, .. } => {
+            crate::handlers::compile::dispatch(&spec.name, tokens, policy, *level, &[])
+        }
+        super::super::types::DispatchKind::WriteFlagged { policy, base_level, write_flags } => {
+            crate::handlers::compile::dispatch(&spec.name, tokens, policy, *base_level, write_flags)
+        }
+        _ => fallback(),
+    }
+}
+
 pub(super) fn dispatch_policy(
     tokens: &[Token],
     policy: &super::super::policy::OwnedPolicy,

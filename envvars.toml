@@ -2472,6 +2472,40 @@ shape = "exec-path"
 single_value = true
 because = "Emscripten make wrapper executable invoked by build scripts"
 measured = false
+[env.EM_CONFIG]
+shape = "exec-path"
+single_value = true
+because = "Emscripten Python configuration file executed by emcc and its wrappers"
+measured = false
+[env.EM_COMPILER_WRAPPER]
+shape = "command"
+single_value = true
+because = "executable wrapping internal clang invocations under emcc"
+measured = false
+[env.EM_LLVM_ROOT]
+shape = "exec-path"
+single_value = true
+because = "directory supplying LLVM and clang binaries executed by emcc"
+measured = false
+[env.EM_BINARYEN_ROOT]
+shape = "exec-path"
+single_value = true
+because = "directory supplying Binaryen binaries executed by emcc"
+measured = false
+[env.EM_NODE_JS]
+shape = "command"
+single_value = true
+because = "Node.js executable invoked by emcc during compilation and linking"
+measured = false
+[env.EM_CACHE]
+shape = "data-write"
+single_value = true
+because = "cache directory emcc writes compiled system libraries into"
+measured = false
+[env.EMCC_CFLAGS]
+shape = "opaque"
+because = "extra compiler flags spliced into emcc invocations, including plugins and response files"
+measured = false
 [env.WASI_SDK_PATH]
 shape = "exec-path"
 single_value = true

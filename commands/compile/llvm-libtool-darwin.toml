@@ -16,4 +16,5 @@ examples_safe = ["llvm-libtool-darwin -o ./liba.a a.o"]
 examples_denied = ["llvm-libtool-darwin a.o -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-L" = "read", "-o" = "write" }

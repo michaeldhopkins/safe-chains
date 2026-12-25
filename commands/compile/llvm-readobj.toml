@@ -15,3 +15,7 @@ standalone = [
     "-r", "-s", "-u",
 ]
 valued = ["--elf-output-style", "--hex-dump", "--string-dump", "-p", "-x"]
+examples_safe = ["llvm-readobj -h a.o"]
+
+[command.path_gate]
+positional = "read"

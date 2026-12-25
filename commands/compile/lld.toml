@@ -16,14 +16,15 @@ standalone = [
     "-pie", "-r", "-s", "-shared", "-static", "-v",
 ]
 valued = [
-    "--Map", "--dependency-file", "--export", "--plugin", "--reproduce",
-    "--rpath", "--soname",
-    "-L", "-Map", "-arch", "-dependency-file", "-e", "-framework", "-l", "-o",
-    "-platform_version", "-plugin", "-reproduce", "-rpath", "-soname",
-    "-syslibroot", "-u", "-z",
+    "--Map", "--dependency-file", "--dynamic-linker", "--export", "--plugin",
+    "--reproduce", "--rpath", "--script", "--soname",
+    "-L", "-Map", "-T", "-arch", "-dependency-file", "-dynamic-linker", "-e",
+    "-framework", "-l", "-m", "-o", "-platform_version", "-plugin",
+    "-reproduce", "-rpath", "-soname", "-syslibroot", "-u", "-z",
 ]
 examples_safe = ["ld.lld -o ./out a.o"]
 examples_denied = ["ld.lld a.o -o ~/.zshrc", "ld.lld -plugin /tmp/evil.so a.o"]
 
 [command.path_gate]
-flags = { "--Map" = "write", "--dependency-file" = "write", "--plugin" = "exec", "--reproduce" = "write", "-L" = "read", "-Map" = "write", "-dependency-file" = "write", "-o" = "write", "-plugin" = "exec", "-reproduce" = "write", "-syslibroot" = "read" }
+positional = "read"
+flags = { "--Map" = "write", "--dependency-file" = "write", "--dynamic-linker" = "read", "--plugin" = "exec", "--reproduce" = "write", "--script" = "exec", "-L" = "read", "-Map" = "write", "-T" = "exec", "-dependency-file" = "write", "-dynamic-linker" = "read", "-o" = "write", "-plugin" = "exec", "-reproduce" = "write", "-syslibroot" = "read" }

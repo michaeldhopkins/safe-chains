@@ -10,3 +10,7 @@ standalone = [
     "-?", "-A", "-B", "-G", "-d", "-h", "-m", "-o", "-t", "-x",
 ]
 valued = ["--arch", "--format", "--radix"]
+examples_safe = ["llvm-size a.o"]
+
+[command.path_gate]
+positional = "read"

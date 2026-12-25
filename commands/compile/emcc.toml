@@ -8,15 +8,13 @@ level = "SafeWrite"
 bare = false
 standalone = [
     "--help", "--version",
-    "-?", "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-O", "-O0", "-O1", "-O2",
-    "-O3", "-Ofast", "-Og", "-Os", "-Oz", "-S", "-Wall", "-Werror", "-Wextra",
-    "-Wpedantic", "-c", "-fPIC", "-fno-exceptions", "-fno-rtti", "-fpic",
-    "-fsyntax-only", "-g", "-g0", "-g1", "-g2", "-g3", "-h", "-pedantic",
-    "-pipe", "-pthread", "-shared", "-static", "-v", "-w",
+    "-?", "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-S", "-c", "-fPIC",
+    "-h", "-pedantic", "-pipe", "-pthread", "-shared", "-static", "-v", "-w",
 ]
-valued = ["-D", "-I", "-L", "-MF", "-MQ", "-MT", "-U", "-l", "-march", "-mcpu", "-mtune", "-o", "-std", "-x"]
+valued = ["-D", "-I", "-L", "-MF", "-MQ", "-MT", "-U", "-isystem", "-l", "-march", "-mcpu", "-mtune", "-o", "-std", "-x"]
 examples_safe = ["emcc -o ./out.js a.c"]
 examples_denied = ["emcc a.c -o ~/.zshrc"]
 
 [command.path_gate]
-flags = { "-I" = "read", "-L" = "read", "-MF" = "write", "-o" = "write" }
+positional = "read"
+flags = { "-I" = "read", "-L" = "read", "-MF" = "write", "-isystem" = "read", "-o" = "write" }

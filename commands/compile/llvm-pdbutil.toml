@@ -20,4 +20,5 @@ examples_safe = ["llvm-pdbutil dump a.pdb"]
 examples_denied = ["llvm-pdbutil yaml2pdb -pdb=~/.zshrc a.yaml"]
 
 [command.path_gate]
+positional = "read"
 flags = { "--pdb" = "write", "-o" = "write", "-pdb" = "write" }

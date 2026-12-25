@@ -7,11 +7,11 @@ level = "SafeWrite"
 bare = false
 single_dash_words = true
 standalone = [
-    "--disable-output", "--help", "--print-after-all", "--print-before-all",
-    "--stats", "--time-passes", "--verify", "--version",
-    "-?", "-O0", "-O1", "-O2", "-O3", "-Os", "-Oz", "-S", "-disable-output",
-    "-h", "-print-after-all", "-print-before-all", "-stats", "-time-passes",
-    "-v", "-verify",
+    "--debug-pass-manager", "--disable-output", "--help", "--print-after-all",
+    "--print-before-all", "--stats", "--time-passes", "--verify", "--version",
+    "-?", "-S", "-debug-pass-manager", "-disable-output", "-h",
+    "-print-after-all", "-print-before-all", "-stats", "-time-passes", "-v",
+    "-verify",
 ]
 valued = ["-load", "-load-pass-plugin", "-mattr", "-mcpu", "-mtriple", "-o", "-passes"]
 examples_safe = [
@@ -26,4 +26,5 @@ examples_denied = [
 
 # -load and -load-pass-plugin name a shared library opt opens; -o writes the output file.
 [command.path_gate]
+positional = "read"
 flags = { "-load" = "exec", "-load-pass-plugin" = "exec", "-o" = "write" }

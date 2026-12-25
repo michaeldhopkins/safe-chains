@@ -118,6 +118,8 @@ pytest	-r	--rootdir
 dotnet	-a	--artifacts-path
 dotnet	-c	--config
 dotnet	-c	--configfile
+# lld -s is --strip-all, never --script (-T is --script).
+lld	-s	--script
 dotnet	-l	--lock-file-path
 dotnet	-r	--report
 dotnet	-r	--results-directory

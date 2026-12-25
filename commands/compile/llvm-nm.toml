@@ -14,3 +14,7 @@ standalone = [
     "-n", "-o", "-p", "-r", "-s", "-u", "-v",
 ]
 valued = ["--arch", "--format", "--radix", "-f", "-t"]
+examples_safe = ["llvm-nm a.o"]
+
+[command.path_gate]
+positional = "read"

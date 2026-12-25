@@ -15,3 +15,6 @@ standalone = [
 valued = ["--keep-symbol", "--remove-section", "--strip-symbol", "-K", "-N", "-R", "-o"]
 examples_safe = ["llvm-strip -o ./out.o a.o"]
 examples_denied = ["llvm-strip -o ~/.zshrc a.o"]
+
+[command.path_gate]
+positional = "read"

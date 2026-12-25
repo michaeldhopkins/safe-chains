@@ -17,4 +17,5 @@ examples_safe = ["llvm-link -o ./out.bc a.bc"]
 examples_denied = ["llvm-link a.bc -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-o" = "write" }

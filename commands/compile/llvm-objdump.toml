@@ -20,3 +20,7 @@ valued = [
     "--start-address", "--stop-address", "--triple",
     "-M", "-j",
 ]
+examples_safe = ["llvm-objdump -d a.o"]
+
+[command.path_gate]
+positional = "read"

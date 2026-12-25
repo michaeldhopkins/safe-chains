@@ -282,6 +282,23 @@ fn folder_code_names() -> Vec<&'static str> {
 static SUB_SCOPED: LazyLock<HashSet<&'static str>> =
     LazyLock::new(|| GATES.roles.keys().filter_map(|k| k.split_once(' ').map(|(cmd, _)| cmd)).collect());
 
+pub(crate) fn declared_flag_role(cmd: &str, flag: &str) -> Option<Role> {
+    GATES
+        .roles
+        .get(cmd)
+        .and_then(|spec| spec.role_of(flag))
+        .or_else(|| crate::registry::command_path_gate(cmd)?.role_of(flag))
+}
+
+pub(crate) fn judge_flag_value(cmd: &str, flag: &str, role: Role, value: &str) -> bool {
+    let pos = crate::engine::resolve::locus::WordPosition::Flag { verb: cmd, flag };
+    role::flag_value_denied(pos, flag, role, value)
+}
+
+pub(crate) fn judge_operand(role: Role, value: &str) -> bool {
+    gate(role, value)
+}
+
 /// Whether `cmd`'s already-allowed verdict must be overridden to `Denied` because one of its
 /// path arguments reads/writes a sensitive locus. Returns `false` for commands in no gate.
 pub fn should_deny(cmd: &str, tokens: &[Token]) -> bool {

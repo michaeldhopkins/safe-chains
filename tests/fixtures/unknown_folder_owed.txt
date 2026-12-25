@@ -559,7 +559,6 @@ llvm-objcopy
 llvm-profdata
 llvm-profdata x
 llvm-ranlib
-llvm-ranlib x
 llvm-strip
 localedef
 localedef x

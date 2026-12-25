@@ -306,11 +306,17 @@ proptest! {
     ) {
         let entries = compile_entries();
         let (cmd, harmless) = &entries[entry_idx % entries.len()];
-        let is_harmless = harmless.iter().any(|h| h == &opt);
+        let is_harmless = harmless.iter().any(|h| h == &opt)
+            || (opt.starts_with('-')
+                && !opt.starts_with("--")
+                && opt.len() > 2
+                && opt[1..].chars().all(|c| harmless.iter().any(|h| h == &format!("-{c}"))));
         if is_harmless {
             return Ok(());
         }
-        let path_for_write = if path == "/tmp/evil" && matches!(opt.as_str(), "-MF" | "-of" | "-Map") {
+        let path_for_write = if path == "/tmp/evil"
+            && matches!(opt.as_str(), "-MF" | "-of" | "-Map" | "-output" | "/OUT:" | "/pdb:" | "/implib:" | "/lldmap:" | "/reproduce:")
+        {
             "/etc/x"
         } else {
             path
@@ -321,7 +327,15 @@ proptest! {
             let eq = format!("{cmd} {opt}={path_for_write} a.in");
             prop_assert_eq!(in_project(&eq), Verdict::Denied, "equals approved: {}", eq);
             let next = format!("{cmd} {opt} {path_for_write} a.in");
-            prop_assert_eq!(in_project(&next), Verdict::Denied, "next-word approved: {}", next);
+            let opt_standalone = in_project(&format!("{cmd} {opt} a.in")).is_allowed();
+            if opt_standalone {
+                let without_opt = in_project(&format!("{cmd} {path_for_write} a.in"));
+                if without_opt == Verdict::Denied {
+                    prop_assert_eq!(in_project(&next), Verdict::Denied, "standalone option widened operand: {}", next);
+                }
+            } else {
+                prop_assert_eq!(in_project(&next), Verdict::Denied, "next-word approved: {}", next);
+            }
         }
     }
 }

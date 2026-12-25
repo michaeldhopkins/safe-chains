@@ -1,0 +1,15 @@
+[[command]]
+name = "llvm-ranlib"
+description = "LLVM archive index generator (invokes llvm-ar in index-writing mode). Reads static library archives (.a) and rewrites their symbol tables in place. Performs local file writes only; no network access, no code execution, no credential access. Deterministic mode flags (`-D`, `-U`) and `--format` select archive metadata formatting. Follows LLVM's twice-yearly release cadence with a stable option surface."
+url = "https://llvm.org/docs/CommandGuide/llvm-ranlib.html"
+researched_version = "LLVM 22.x"
+level = "SafeWrite"
+writes_cwd = "named"
+bare = false
+standalone = ["--help", "--version", "-?", "-D", "-U", "-h", "-v"]
+valued = ["--format"]
+examples_safe = ["llvm-ranlib ./libfoo.a"]
+examples_denied = ["llvm-ranlib /etc/x"]
+
+[command.path_gate]
+positional = "write"

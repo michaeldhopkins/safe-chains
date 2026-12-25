@@ -8,15 +8,13 @@ level = "SafeWrite"
 bare = false
 standalone = [
     "--help", "--version",
-    "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-O", "-O0", "-O1", "-O2", "-O3",
-    "-Ofast", "-Og", "-Os", "-Oz", "-S", "-Wall", "-Werror", "-Wextra",
-    "-Wpedantic", "-c", "-fPIC", "-fbackslash", "-ffixed-form", "-ffree-form",
-    "-fopenmp", "-fpic", "-fsyntax-only", "-g", "-h", "-pedantic", "-pipe",
-    "-shared", "-static", "-v", "-w",
+    "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-S", "-c", "-fPIC",
+    "-h", "-pedantic", "-pipe", "-shared", "-static", "-v", "-w",
 ]
 valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-l", "-march", "-mcpu", "-mtune", "-o", "-std"]
 examples_safe = ["flang -o ./out.o a.f90"]
 examples_denied = ["flang a.f90 -o ~/.zshrc"]
 
 [command.path_gate]
+positional = "read"
 flags = { "-I" = "read", "-J" = "write", "-L" = "read", "-MF" = "write", "-o" = "write" }

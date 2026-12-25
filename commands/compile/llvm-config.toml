@@ -6,3 +6,7 @@ researched_version = "LLVM 22.x"
 level = "SafeRead"
 bare = true
 standalone = ["--help", "--version", "-?", "-h"]
+examples_safe = ["llvm-config --version"]
+
+[command.path_gate]
+positional = "read"
