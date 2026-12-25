@@ -14,6 +14,8 @@ mod cwd_flow;
 pub(crate) mod deny_reach;
 #[cfg(test)]
 mod deny_reach_tests;
+#[cfg(test)]
+mod block_reach_tests;
 mod display;
 mod dollar;
 mod double_paren;
