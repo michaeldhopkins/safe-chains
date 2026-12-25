@@ -11,13 +11,12 @@ use crate::parse::Token;
 
 #[derive(serde::Deserialize)]
 struct StartsNothing {
-    commands: HashSet<String>,
+    reads_or_prints: HashSet<String>,
+    writes_files: HashSet<String>,
 }
 
-static STARTS_NOTHING: LazyLock<HashSet<String>> = LazyLock::new(|| {
-    toml::from_str::<StartsNothing>(include_str!("../../starts-nothing.toml"))
-        .expect("starts-nothing.toml is invalid TOML")
-        .commands
+static STARTS_NOTHING: LazyLock<StartsNothing> = LazyLock::new(|| {
+    toml::from_str::<StartsNothing>(include_str!("../../starts-nothing.toml")).expect("starts-nothing.toml is invalid TOML")
 });
 
 struct StmtEntry {
@@ -155,16 +154,28 @@ pub(crate) fn refuses(tokens: &[Token]) -> bool {
     })
 }
 
-fn starts_nothing(name: &Token) -> bool {
+fn trusted_name(name: &Token) -> Option<&str> {
     let word = name.as_str();
-    (!word.contains('/') || crate::engine::resolve::trusted_command_path(word)) && STARTS_NOTHING.contains(crate::registry::name_of(name))
+    (!word.contains('/') || crate::engine::resolve::trusted_command_path(word)).then(|| crate::registry::name_of(name))
+}
+
+fn starts_nothing(name: &Token) -> bool {
+    trusted_name(name).is_some_and(|n| STARTS_NOTHING.reads_or_prints.contains(n) || STARTS_NOTHING.writes_files.contains(n))
+}
+
+fn reads_or_prints(name: &Token) -> bool {
+    trusted_name(name).is_some_and(|n| STARTS_NOTHING.reads_or_prints.contains(n))
+}
+
+fn folded_chars(text: &str) -> Vec<char> {
+    crate::engine::resolve::regions::unicode_spelling::fold_name(text).chars().collect()
 }
 
 fn may_reach_a_block(raw: &str, is_unreadable: bool) -> bool {
     if is_unreadable {
         return true;
     }
-    let chars: Vec<char> = raw.chars().collect();
+    let chars = folded_chars(raw);
     crate::registry::deny_rules().any(|rule| steps_on_chars(&crate::registry::rule_steps(rule), &chars))
 }
 
@@ -216,7 +227,7 @@ fn match_word_at(chars: &[char], start: usize, needle: &[char]) -> bool {
         let Some(&got) = chars.get(pos) else {
             return false;
         };
-        if got.to_ascii_lowercase() != want {
+        if got != want {
             return false;
         }
         pos += 1;
@@ -229,7 +240,7 @@ fn name_on_chars(chars: &[char], name: &str) -> bool {
     words.peek().is_some()
         && words.all(|word| {
             let base = word.trim_end_matches('/').rsplit('/').next().unwrap_or("");
-            let needle: Vec<char> = base.chars().map(|c| c.to_ascii_lowercase()).collect();
+            let needle = folded_chars(base);
             !needle.is_empty() && (0..chars.len()).any(|start| match_word_at(chars, start, &needle))
         })
 }
@@ -289,7 +300,7 @@ pub(crate) fn words_could_reach(steps: &[Vec<String>], words: &[Token]) -> bool 
         .map(|word| crate::pathctx::expand_vars(word.as_str(), false))
         .collect::<Vec<_>>()
         .join(" ");
-    unreadable(&text) || steps_on_chars(steps, &text.chars().collect::<Vec<_>>())
+    unreadable(&text) || steps_on_chars(steps, &folded_chars(&text))
 }
 
 fn is_skippable_neighbor(stmt: &Stmt, defined_funcs: &HashSet<String>) -> bool {
@@ -317,7 +328,7 @@ fn is_skippable_neighbor(stmt: &Stmt, defined_funcs: &HashSet<String>) -> bool {
     {
         return false;
     }
-    starts_nothing(&Token::from_raw(cmd_word.clone())) || (cmd_word == "cd" && cd_has_operand(&simple.words[1..]))
+    reads_or_prints(&Token::from_raw(cmd_word.clone())) || (cmd_word == "cd" && cd_has_operand(&simple.words[1..]))
 }
 
 fn has_param_assignment(text: &str) -> bool {
@@ -385,7 +396,7 @@ fn collect_functions(script: &Script, out: &mut HashSet<String>) {
 
 #[cfg(test)]
 pub(super) fn skippable_neighbor_commands() -> Vec<&'static str> {
-    let mut names: Vec<&'static str> = STARTS_NOTHING.iter().map(String::as_str).collect();
+    let mut names: Vec<&'static str> = STARTS_NOTHING.reads_or_prints.iter().map(String::as_str).collect();
     names.sort_unstable();
     names
 }
@@ -396,7 +407,13 @@ mod tests {
 
     #[test]
     fn every_command_said_to_start_nothing_is_built_in() {
-        let unknown: Vec<&String> = STARTS_NOTHING.iter().filter(|name| !crate::handlers::is_built_in(name)).collect();
+        assert!(STARTS_NOTHING.reads_or_prints.is_disjoint(&STARTS_NOTHING.writes_files));
+        let unknown: Vec<&String> = STARTS_NOTHING
+            .reads_or_prints
+            .iter()
+            .chain(&STARTS_NOTHING.writes_files)
+            .filter(|name| !crate::handlers::is_built_in(name))
+            .collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
 }

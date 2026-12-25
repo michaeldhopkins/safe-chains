@@ -58,6 +58,8 @@ owed = [
   "src/cst/block_reach_tests.rs::no_stack_quoting_case_or_split_gets_a_blocked_name_past_an_entry",
   "src/cst/block_reach_tests.rs::a_blocked_name_with_inserted_glue_and_boundaries_always_asks",
   "src/cst/block_reach_tests.rs::ordinary_lines_without_the_blocked_letters_in_order_never_ask_for_the_block",
+  "src/cst/block_reach_tests.rs::every_skippable_neighbor_has_no_way_to_write_a_file_in_the_registry",
+  "src/cst/block_reach_tests.rs::apfs_folded_spellings_of_a_blocked_name_always_ask",
 ]
 "src/cst/redirects.rs" = [
   "src/cst/proptests.rs::safe_redirects_always_pass",

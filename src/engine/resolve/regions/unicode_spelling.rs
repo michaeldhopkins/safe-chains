@@ -46,7 +46,10 @@ pub(super) fn wildcard_component(component: &str) -> Option<String> {
 /// `name` under compatibility composition and full Unicode case folding, so names that fold to one
 /// another on APFS (`ſ`/`s`, `K`/`k`, `ﬁ`/`fi`, `é`/`é`/`É`, `ß`/`ẞ`/`ss`, Cyrillic/Greek case
 /// pairs) compare equal while distinct non-ASCII names stay distinct.
-fn fold_name(name: &str) -> String {
+pub(crate) fn fold_name(name: &str) -> String {
+    if name.is_ascii() {
+        return name.to_ascii_lowercase();
+    }
     name.nfkc()
         .flat_map(char::to_lowercase)
         .flat_map(char::to_uppercase)
@@ -63,7 +66,6 @@ pub(crate) fn may_be_one_name(a: &str, b: &str) -> bool {
     }
     fold_name(a) == fold_name(b)
 }
-
 fn pattern(path: &str) -> Vec<String> {
     path.split('/').map(|c| wildcard_component(c).unwrap_or_else(|| c.to_string())).collect()
 }

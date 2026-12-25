@@ -142,7 +142,10 @@ impl DenyRule {
         custom_spec: Option<&CommandSpec>,
         toml_spec: Option<&CommandSpec>,
     ) -> bool {
-        if !self.commands.iter().any(|c| c.eq_ignore_ascii_case(cmd_name) || c.eq_ignore_ascii_case(canon_name)) {
+        if !self.commands.iter().any(|c| {
+            crate::engine::resolve::regions::unicode_spelling::may_be_one_name(c, cmd_name)
+                || crate::engine::resolve::regions::unicode_spelling::may_be_one_name(c, canon_name)
+        }) {
             return false;
         }
         if self.sub_path.is_empty() {
@@ -268,7 +271,11 @@ fn extend_sub_pre_flags(sub: Option<&SubSpec>, pre_s: &mut Vec<String>, pre_v: &
 
 fn step_matches(step: &DenySubStep, arg: &str, toml_subs: Option<&[SubSpec]>) -> bool {
     let direct = |candidate: &str| {
-        if step.names.iter().any(|n| n.eq_ignore_ascii_case(candidate)) {
+        if step
+            .names
+            .iter()
+            .any(|n| crate::engine::resolve::regions::unicode_spelling::may_be_one_name(n, candidate))
+        {
             return true;
         }
         if !step.per_database {
@@ -278,7 +285,12 @@ fn step_matches(step: &DenySubStep, arg: &str, toml_subs: Option<&[SubSpec]>) ->
             return false;
         };
         let plain = !dbname.is_empty() && dbname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-        plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n.eq_ignore_ascii_case(base))
+        plain
+            && !crate::cst::check::is_opaque_value(dbname)
+            && step
+                .names
+                .iter()
+                .any(|n| crate::engine::resolve::regions::unicode_spelling::may_be_one_name(n, base))
     };
     direct(arg)
         || toml_subs.is_some_and(|subs| {

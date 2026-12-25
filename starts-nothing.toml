@@ -5,12 +5,19 @@
 # `tree -R` before version 2, `shasum` (a Perl script, so `PERL5OPT` loads code) and `which` (a
 # shell script on some systems). Variables every program obeys, such as `LD_PRELOAD`, are not
 # counted. When unsure, leave it out.
-commands = [
-    "b2sum", "base64", "basename", "cat", "chmod", "cksum", "cmp", "column", "comm", "cp",
-    "cut", "date", "df", "dig", "dirname", "du", "echo", "expand", "false", "fold",
-    "free", "grep", "groups", "head", "hexdump", "host", "id", "join", "jq", "ln", "ls", "md5",
-    "md5sum", "mkdir", "mv", "nl", "nslookup", "od", "paste", "pgrep", "ping", "ps", "pwd",
-    "readlink", "realpath", "rev", "rm", "rmdir", "seq", "sha1sum", "sha256sum",
-    "sleep", "stat", "tail", "tee", "touch", "tr", "true", "uname", "unexpand", "uniq",
-    "uptime", "wc", "whoami", "xxd", "yes",
+#
+# `reads_or_prints` only read or print (no option or operand creates, renames, links, deletes or
+# writes a file) and may be skipped as a harmless neighbor for `unreadable` checks.
+# `writes_files` cannot start another program, so their own entries skip `block_reach::refuses`,
+# but they can create, rename, link, modify or write a file, so they are never skipped as neighbors.
+reads_or_prints = [
+    "b2sum", "basename", "cat", "cksum", "cmp", "column", "comm", "cut", "date", "df", "dig",
+    "dirname", "du", "echo", "expand", "false", "fold", "free", "grep", "groups", "head",
+    "hexdump", "host", "id", "join", "jq", "ls", "md5", "md5sum", "nl", "od", "paste", "pgrep",
+    "ping", "ps", "pwd", "readlink", "realpath", "rev", "seq", "sha1sum", "sha256sum", "sleep",
+    "stat", "tail", "tr", "true", "uname", "unexpand", "uptime", "wc", "whoami", "yes",
+]
+writes_files = [
+    "base64", "chmod", "cp", "ln", "mkdir", "mv", "nslookup", "rm", "rmdir", "tee", "touch",
+    "uniq", "xxd",
 ]

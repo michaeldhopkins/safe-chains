@@ -53,7 +53,9 @@ fn kind_can_write(kind: &DispatchKind) -> bool {
         | DispatchKind::DelegateAfterSeparator(_)
         | DispatchKind::DelegateSkip { .. } => true,
         DispatchKind::VerbChain(v) => v.level == SafetyLevel::SafeWrite,
-        DispatchKind::Branching { subs, first_arg_level, .. } => *first_arg_level == SafetyLevel::SafeWrite || subs.iter().any(sub_can_write),
+        DispatchKind::Branching { subs, first_arg_level, .. } => {
+            *first_arg_level == SafetyLevel::SafeWrite || subs.iter().any(sub_can_write)
+        }
         DispatchKind::Custom { subs, fallback, matrices, .. } => {
             subs.iter().any(sub_can_write)
                 || matrices.iter().any(|m| m.level == SafetyLevel::SafeWrite)
