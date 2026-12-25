@@ -562,8 +562,9 @@ export default {
         }
 
         const resolvedWorkdir = hasWorkdir ? resolveWorkdir(dirCheck.sessionDir, input.workdir) : undefined;
+        const boundWithDir = { ...bound, checkedSessionDir: dirCheck.sessionDir };
         if (hasWorkdir && !resolvedWorkdir) {
-          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_RESOLVE_WORKDIR, ...bound };
+          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_RESOLVE_WORKDIR, ...boundWithDir };
           recordPending(pending, key, entry);
           await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, MSG_RESOLVE_WORKDIR, entry);
           return;
@@ -583,14 +584,14 @@ export default {
 
         const decision = await askSafeChains(["hook", "opencode"], envelope);
         if (!decision) {
-          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_NO_RESPONSE, ...bound };
+          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_NO_RESPONSE, ...boundWithDir };
           recordPending(pending, key, entry);
           await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, MSG_NO_RESPONSE, entry);
           return;
         }
 
         if (decision.effect === "allow") {
-          recordPending(pending, key, { kind: "shell", effect: "allow", evaluateCount: 0, ...bound });
+          recordPending(pending, key, { kind: "shell", effect: "allow", evaluateCount: 0, ...boundWithDir });
           return;
         }
 
@@ -601,7 +602,7 @@ export default {
           message,
           approvedInBefore: false,
           consumedAfterApproval: false,
-          ...bound,
+          ...boundWithDir,
         };
         recordPending(pending, key, entry);
         await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, message, entry);
@@ -838,10 +839,31 @@ export default {
         event.message = MSG_REPEATED_CALL_ID;
         return;
       }
+      if (captured.effect === "deny") {
+        event.effect = "deny";
+        if (captured.message) event.message = captured.message;
+        return;
+      }
       if (shellCommandChanged(captured, event)) {
         event.effect = "ask";
         event.message = MSG_COMMAND_CHANGED;
         return;
+      }
+      if (!captured.invalid || isNonEmptyString(captured.checkedSessionDir)) {
+        const dirCheck = await resolveVerifiedSessionDir(ctx, setupDir, event.sessionID);
+        if (!dirCheck.ok) {
+          event.effect = "ask";
+          event.message = dirCheck.message;
+          return;
+        }
+        if (
+          !isNonEmptyString(captured.checkedSessionDir) ||
+          normalizeComparableDir(dirCheck.sessionDir) !== normalizeComparableDir(captured.checkedSessionDir)
+        ) {
+          event.effect = "ask";
+          event.message = MSG_SESSION_MOVED;
+          return;
+        }
       }
       if (captured.invalid) {
         if (captured.approvedInBefore && !captured.consumedAfterApproval) {
@@ -862,11 +884,6 @@ export default {
         }
         captured.evaluateCount += 1;
         event.effect = "allow";
-        return;
-      }
-      if (captured.effect === "deny") {
-        event.effect = "deny";
-        if (captured.message) event.message = captured.message;
         return;
       }
       if (captured.approvedInBefore && !captured.consumedAfterApproval) {
