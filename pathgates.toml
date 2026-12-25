@@ -1459,7 +1459,7 @@ flags = { "--artifacts-path" = "write", "--lock-file-path" = "write", "--package
 
 [roles."dotnet test"]
 positional = "exec"
-flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "--results-directory" = "write", "--diag" = "write", "-d" = "write", "--settings" = "exec", "-s" = "exec", "--test-adapter-path" = "exec", "--arch" = "ignore", "-a" = "ignore", "--blame-crash-collect-always" = "ignore", "--blame-crash-dump-type" = "ignore", "--blame-hang-dump-type" = "ignore", "--blame-hang-timeout" = "ignore", "--collect" = "ignore", "--configuration" = "ignore", "-c" = "ignore", "--filter" = "ignore", "--framework" = "ignore", "-f" = "ignore", "--logger" = "ignore", "-l" = "ignore", "--os" = "ignore", "--runtime" = "ignore", "-r" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
+flags = { "--artifacts-path" = "write", "--output" = "write", "-o" = "write", "--results-directory" = "write", "--diag" = "write", "-d" = "write", "--settings" = "exec", "-s" = "exec", "--test-adapter-path" = "exec", "--arch" = "ignore", "-a" = "ignore", "--blame-crash-collect-always" = "ignore", "--blame-crash-dump-type" = "ignore", "--blame-hang-dump-type" = "ignore", "--blame-hang-timeout" = "ignore", "--collect" = "ignore", "--configuration" = "ignore", "-c" = "ignore", "--filter" = "ignore", "--framework" = "ignore", "-f" = "ignore", "--logger" = "dotnet_logger", "-l" = "dotnet_logger", "--os" = "ignore", "--runtime" = "ignore", "-r" = "ignore", "--verbosity" = "ignore", "-v" = "ignore" }
 
 [roles."dotnet list"]
 positional = "exec"

@@ -151,7 +151,7 @@ fn dotnet_test_logger_file_parameters_are_judged_as_writes() {
         "dotnet test --logger \"trx;LogFilePath=/Users/x/.zshrc\"",
         "dotnet test -l=\"trx;LogFileName=/etc/evil.trx\"",
         "dotnet test --logger=\"trx;LogFilePath=/etc/evil.trx\"",
-        "dotnet test -l \"trx;logfilename=../outside.trx\"",
+        "dotnet test -l \"trx;logfilename=../../outside.trx\"",
         "dotnet test --logger \"html;LogFilePrefix=/Users/x/.zshrc\"",
     ] {
         assert!(!approved_in_project(foreign), "outside logger write approved: `{foreign}`");
@@ -163,5 +163,21 @@ fn dotnet_test_logger_file_parameters_are_judged_as_writes() {
         "dotnet test --logger \"console;verbosity=detailed\"",
     ] {
         assert!(approved_in_project(local), "in-project logger invocation refused: `{local}`");
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn dotnet_test_logger_file_params_gate_writes_in_every_spelling(
+        flag in proptest::sample::select(vec!["-l ", "-l=", "--logger ", "--logger="]),
+        logger in proptest::sample::select(vec!["trx", "html", "junit"]),
+        param in proptest::sample::select(vec!["LogFileName", "LogFilePath", "logfilename", "logfilepath", "LogFilePrefix"]),
+        foreign in proptest::sample::select(vec!["/Users/x/.zshrc", "/etc/evil.trx", "../../outside.trx", "~/.ssh/authorized_keys"]),
+        local in "[a-z][a-z0-9_-]{0,8}",
+    ) {
+        let bad = format!("dotnet test {flag}\"{logger};{param}={foreign}\"");
+        proptest::prop_assert!(!approved_in_project(&bad), "{}", bad);
+        let ok = format!("dotnet test {flag}\"{logger};{param}=./{local}.trx\"");
+        proptest::prop_assert!(approved_in_project(&ok), "{}", ok);
     }
 }

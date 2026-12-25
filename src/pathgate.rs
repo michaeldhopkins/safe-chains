@@ -417,7 +417,7 @@ pub(crate) mod chdir;
 mod role;
 pub(crate) use role::{Role, command_line_verdict};
 #[cfg(test)]
-pub(crate) use role::{go_compiler_flags_verdict, go_ldflags_verdict, plugin_verdict};
+pub(crate) use role::{dotnet_logger_verdict, go_compiler_flags_verdict, go_ldflags_verdict, plugin_verdict};
 use role::{judge, judge_at};
 mod flag_match;
 mod walk;

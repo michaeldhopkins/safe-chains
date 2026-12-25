@@ -66,6 +66,10 @@ pub(crate) enum Role {
     /// Every entry of a `:`-separated list is read, as `file -m a:b` reads both.
     #[serde(rename = "read_list")]
     ReadList,
+    /// `dotnet test -l`/`--logger` value whose `LogFileName=`/`LogFilePath=`/`LogFilePrefix=`
+    /// parameter names a file written by the logger.
+    #[serde(rename = "dotnet_logger")]
+    DotnetLogger,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
     /// default, so a command declaring only path-bearing flags leaves its positionals ungated.
     #[default]
@@ -84,7 +88,7 @@ impl Role {
             Role::Ignore => 0,
             Role::Read | Role::ReadList => 1,
             Role::ReadTree => 2,
-            Role::Write => 3,
+            Role::Write | Role::DotnetLogger => 3,
             Role::AppleDevPath => 4,
             Role::Exec
             | Role::RemoteShell
@@ -135,21 +139,49 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
             .filter(|entry| !entry.is_empty())
             .map(|entry| crate::engine::resolve::read_content_verdict_at(pos, entry))
             .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine),
+        Role::DotnetLogger => dotnet_logger_verdict_at(pos, path),
     }
 }
 
+#[cfg(test)]
+pub(crate) fn dotnet_logger_verdict(value: &str) -> Verdict {
+    dotnet_logger_verdict_at(crate::engine::resolve::locus::WordPosition::Local, value)
+}
+
+fn dotnet_logger_verdict_at(pos: crate::engine::resolve::locus::WordPosition<'_>, value: &str) -> Verdict {
+    value
+        .split(';')
+        .filter_map(|part| part.split_once('='))
+        .filter(|(key, _)| {
+            let key = key.trim();
+            key.eq_ignore_ascii_case("logfilename") || key.eq_ignore_ascii_case("logfilepath") || key.eq_ignore_ascii_case("logfileprefix")
+        })
+        .map(|(_, target)| {
+            let target = target.trim();
+            let target = target
+                .strip_prefix('"')
+                .and_then(|s| s.strip_suffix('"'))
+                .or_else(|| target.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+                .unwrap_or(target);
+            crate::engine::resolve::write_target_verdict_at(pos, target)
+        })
+        .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine)
+}
+
 pub(crate) fn command_line_verdict(value: &str) -> Verdict {
-    let split_verdict = |text: &str| -> Verdict {
-        let Ok(words) = shell_words::split(text) else {
-            return Verdict::Denied;
-        };
-        if words.is_empty() {
-            return Verdict::Denied;
-        }
-        crate::argv_verdict(&shell_words::join(words))
+    if value.contains([';', '|', '&', '#', '\n', '\r']) {
+        return Verdict::Denied;
+    }
+    let Ok(words) = shell_words::split(value) else {
+        return Verdict::Denied;
     };
-    let plain = split_verdict(value);
-    if value.contains('#') { plain.combine(split_verdict(&value.replace('#', "\\#"))) } else { plain }
+    if words.is_empty() {
+        return Verdict::Denied;
+    }
+    if words.len() == 1 && crate::handlers::direct_script::is_relative_command_path(&words[0]) {
+        return crate::engine::resolve::execute_file_verdict(&words[0]);
+    }
+    crate::argv_verdict(&shell_words::join(words))
 }
 
 /// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters
@@ -346,7 +378,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 16] = [
+    const ALL: [(Role, &str); 17] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -363,6 +395,7 @@ mod tests {
         (Role::CodeGlob, "code_glob"),
         (Role::ReadList, "read_list"),
         (Role::CommandLine, "command_line"),
+        (Role::DotnetLogger, "dotnet_logger"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -372,6 +405,7 @@ mod tests {
             9 => 6,
             10..=13 | 15 => 5,
             14 => 1,
+            16 => 3,
             i => i.min(5),
         }
     }
@@ -381,7 +415,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..16, b in 0usize..16) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..17, b in 0usize..17) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

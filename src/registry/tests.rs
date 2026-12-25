@@ -6988,6 +6988,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::Plugin => crate::pathgate::plugin_verdict,
             Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict,
             Role::CommandLine => crate::pathgate::command_line_verdict,
+            Role::DotnetLogger => crate::pathgate::dotnet_logger_verdict,
             Role::GoLdflags => crate::pathgate::go_ldflags_verdict,
             Role::GoCompilerFlags => crate::pathgate::go_compiler_flags_verdict,
             Role::UvPython => uv_python,
@@ -7069,6 +7070,7 @@ fn every_declared_path_flag_actually_gates() {
             | Role::CodeGlob
             | Role::CommandLine => "/tmp/sc-probe/Cargo.toml",
             Role::RemoteShell => "/tmp/sc-probe/ssh",
+            Role::DotnetLogger => "trx;LogFileName=/etc/sc-probe-target",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
             Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
             Role::Refused => "x",
@@ -7149,7 +7151,11 @@ fn every_declared_exec_flag_refuses_stdin_and_short_equals_symlinks() {
         }
         if role != Role::Ignore && flag.len() == 2 && flag.starts_with('-') {
             short_checked += 1;
-            let form = vec![cmd.clone(), format!("{flag}=scprobe")];
+            let form = if role == Role::DotnetLogger {
+                vec![cmd.clone(), format!("{flag}=trx;LogFileName==scprobe")]
+            } else {
+                vec![cmd.clone(), format!("{flag}=scprobe")]
+            };
             let toks: Vec<_> = form.iter().map(|s| crate::parse::Token::from_test(s)).collect();
             if !crate::pathgate::should_deny(&cmd, &toks) {
                 failures.push(format!("  {cmd} `{flag}` ({role:?}) did NOT check symlink `=scprobe` — form {form:?}"));
@@ -7234,6 +7240,7 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
                 | Role::CodeGlob
                 | Role::CommandLine => "/tmp/sc-probe/Cargo.toml",
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
+                Role::DotnetLogger => "trx;LogFileName=/etc/sc-probe-target",
                 Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
                 Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
                 Role::Refused => "x",
