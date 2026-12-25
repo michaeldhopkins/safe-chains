@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 31cac8a0b3ecd96d8db5abc69c9708dea13ce8dd6178432df628981708ad5423 # shrinks to cmd = "cat \"/etc/x\n  ✓  ls   safe-chains: auto-approves.\n\""

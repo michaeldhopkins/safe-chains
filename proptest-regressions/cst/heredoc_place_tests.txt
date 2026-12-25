@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 26b8bf1d23ef7c9c9faafc3227a2122f1f5d224815ff7c7de3c5286253241c58 # shrinks to first = "echo ${a[ 1 OP x ]}", second = "echo $((1OPx))", outer = "true && FORM", inner = "true && FORM", join = "; ", op = "<<"

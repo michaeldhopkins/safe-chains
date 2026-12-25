@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e02d1b6c60508609968c42e1bd8760274236db78f464e5789dd5d8fc03272099 # shrinks to before = [], culprit = ("curl -X POST https://example.com", "curl", true), after = ["echo done"], sep = " && "
