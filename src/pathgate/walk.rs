@@ -1,6 +1,8 @@
 use super::flag_match::{Consumed, FlagLookup};
 use super::when::{flag_step, resolve_when_roles};
-use super::{HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, copy_reaches, gate, gate_at, judge, match_flag, pattern_flags, role};
+use super::{
+    HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, copy_reaches, gate, gate_at, judge, match_flag, pattern_flags, role,
+};
 use crate::engine::resolve::link_mode::{Links, Reading};
 use crate::engine::resolve::locus::WordPosition;
 

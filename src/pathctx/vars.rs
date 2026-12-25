@@ -89,10 +89,7 @@ fn has_zsh_pattern_flag(line: &str) -> bool {
                 Some(b'\\') => bytes.get(i + 2).is_some_and(|&b| b != b'\n'),
                 Some(b) => {
                     b.is_ascii_alphanumeric()
-                        || matches!(
-                            b,
-                            b'/' | b'.' | b'_' | b'-' | b':' | b',' | b'+' | b'@' | b'%' | b'=' | b' ' | b'\t' | b'\n' | b')'
-                        )
+                        || matches!(b, b'/' | b'.' | b'_' | b'-' | b':' | b',' | b'+' | b'@' | b'%' | b'=' | b' ' | b'\t' | b'\n' | b')')
                 }
                 None => true,
             };

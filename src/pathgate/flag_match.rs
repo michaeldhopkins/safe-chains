@@ -167,21 +167,13 @@ pub(super) fn match_flag<'a>(
                         Some((role, short_attached(rest), Consumed::Fixed(1)))
                     }
                 }
-                ClusterEnd::Unknown { .. } => {
-                    has_short_flag(flags).then_some((Role::Refused, FlagValues::one(""), Consumed::Fixed(1)))
-                }
+                ClusterEnd::Unknown { .. } => has_short_flag(flags).then_some((Role::Refused, FlagValues::one(""), Consumed::Fixed(1))),
             }
         }
     }
 }
 
-fn separate_value<'a>(
-    role: Role,
-    flag: &str,
-    tokens: &'a [Token],
-    i: usize,
-    lookup: &dyn FlagLookup,
-) -> (Role, FlagValues<'a>, Consumed) {
+fn separate_value<'a>(role: Role, flag: &str, tokens: &'a [Token], i: usize, lookup: &dyn FlagLookup) -> (Role, FlagValues<'a>, Consumed) {
     let Some(next) = tokens.get(i + 1) else {
         return (role, FlagValues::one(""), Consumed::Fixed(2));
     };

@@ -132,8 +132,11 @@ pub(super) fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token], lookup: &dyn
     } else {
         spec.positional
     };
-    let holding: Vec<&role::WhenClause> =
-        spec.when.iter().filter(|clause| clause_holds(clause, tokens, lookup, clause_lowers(spec, clause))).collect();
+    let holding: Vec<&role::WhenClause> = spec
+        .when
+        .iter()
+        .filter(|clause| clause_holds(clause, tokens, lookup, clause_lowers(spec, clause)))
+        .collect();
     let positional_role = holding
         .iter()
         .filter_map(|clause| clause.positional)

@@ -78,7 +78,11 @@ pub(super) fn jj_destination(tokens: &[Token]) -> bool {
         when: Vec::new(),
     };
     let lookup = RegistryLookup::command("jj");
-    tokens.iter().enumerate().skip(1).any(|(i, t)| t.as_str() == creates && walk_for(&spec, &tokens[i..], &lookup))
+    tokens
+        .iter()
+        .enumerate()
+        .skip(1)
+        .any(|(i, t)| t.as_str() == creates && walk_for(&spec, &tokens[i..], &lookup))
 }
 
 fn moved_from_root() -> bool {

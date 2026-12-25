@@ -42,10 +42,7 @@ pub(crate) fn walk_cluster<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
             continue;
         }
         if valued.contains_short(b) {
-            return ClusterWalk {
-                letters,
-                end: ClusterEnd::Valued { letter: b, at: j, rest: &token[j + 1..], glued_only: glued },
-            };
+            return ClusterWalk { letters, end: ClusterEnd::Valued { letter: b, at: j, rest: &token[j + 1..], glued_only: glued } };
         }
         return ClusterWalk { letters, end: ClusterEnd::Unknown { byte: b, at: j } };
     }

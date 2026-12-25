@@ -296,8 +296,9 @@ fn token_matches_file_input(cmd: &str, sub: Option<&str>, token: &str, flags: &[
             walk.letters.iter().any(|&b| has_short(b))
                 || match walk.end {
                     crate::policy::ClusterEnd::AllStandalone => false,
-                    crate::policy::ClusterEnd::TrailingGluedNumber { letter, .. }
-                    | crate::policy::ClusterEnd::Valued { letter, .. } => has_short(letter),
+                    crate::policy::ClusterEnd::TrailingGluedNumber { letter, .. } | crate::policy::ClusterEnd::Valued { letter, .. } => {
+                        has_short(letter)
+                    }
                     crate::policy::ClusterEnd::Unknown { .. } => true,
                 }
         }

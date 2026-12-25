@@ -221,7 +221,11 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
                 }
             }
             ClusterEnd::Unknown { .. } => {
-                if self.tolerance.unknown.allows_short() { Step::Positional } else { Step::Refused }
+                if self.tolerance.unknown.allows_short() {
+                    Step::Positional
+                } else {
+                    Step::Refused
+                }
             }
         }
     }

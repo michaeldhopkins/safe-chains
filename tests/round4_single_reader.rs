@@ -81,17 +81,10 @@ fn short_clusters_stop_at_the_first_valued_letter_and_refuse_unknown_letters() {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
     for safe in [
-        "wget -Oindex.html https://example.com/a",
-        "wget -Ofile.zip https://example.com/a",
-        "wget -Agif,png https://example.com/a",
-        "wget -qOinstall.sh https://example.com/a",
-        "wget -Pcache.d https://example.com/a",
-        "wget -Uwget/1.21 https://example.com/a",
-        "wget -ologfile.txt https://example.com/a",
-        "yt-dlp -omedia.mp4 https://example.com/v",
-        "yt-dlp -oaudio.mp3 https://example.com/v",
-        "aria2c -ofile.iso https://example.com/a",
-        "aria2c -dfiles.d https://example.com/a",
+        "wget -Oindex.html https://example.com/a", "wget -Ofile.zip https://example.com/a", "wget -Agif,png https://example.com/a",
+        "wget -qOinstall.sh https://example.com/a", "wget -Pcache.d https://example.com/a", "wget -Uwget/1.21 https://example.com/a",
+        "wget -ologfile.txt https://example.com/a", "yt-dlp -omedia.mp4 https://example.com/v", "yt-dlp -oaudio.mp3 https://example.com/v",
+        "aria2c -ofile.iso https://example.com/a", "aria2c -dfiles.d https://example.com/a",
     ] {
         assert!(is_safe_command(safe), "`{safe}` was refused");
     }
@@ -100,11 +93,8 @@ fn short_clusters_stop_at_the_first_valued_letter_and_refuse_unknown_letters() {
 #[test]
 fn colon_glued_flag_values_are_judged_after_the_colon() {
     for line in [
-        "dotnet build -o:/Users/x/evil",
-        "dotnet publish -o:/Users/x/evil",
-        "dotnet pack -o:/Users/x/evil",
-        "dotnet test -d:/Users/x/.zshrc",
-        "dotnet test -s:/tmp/evil.runsettings",
+        "dotnet build -o:/Users/x/evil", "dotnet publish -o:/Users/x/evil", "dotnet pack -o:/Users/x/evil",
+        "dotnet test -d:/Users/x/.zshrc", "dotnet test -s:/tmp/evil.runsettings",
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
@@ -115,10 +105,7 @@ fn colon_glued_flag_values_are_judged_after_the_colon() {
 
 #[test]
 fn double_dash_after_a_valued_flag_walks_both_readings() {
-    for line in [
-        "rsync --exclude -- -e /tmp/evil host:x b",
-        "rsync --exclude -- --rsh=/tmp/evil host:x b",
-    ] {
+    for line in ["rsync --exclude -- -e /tmp/evil host:x b", "rsync --exclude -- --rsh=/tmp/evil host:x b"] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
     assert!(is_safe_command("rsync --exclude '*.tmp' a b"));
@@ -154,11 +141,7 @@ fn dotnet_logger_refuses_quotes_percent_and_second_semicolon() {
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
-    for safe in [
-        "dotnet test -l trx",
-        "dotnet test -l 'trx;LogFileName=./out.trx'",
-        "dotnet test --logger 'console;verbosity=detailed'",
-    ] {
+    for safe in ["dotnet test -l trx", "dotnet test -l 'trx;LogFileName=./out.trx'", "dotnet test --logger 'console;verbosity=detailed'"] {
         assert!(is_safe_command(safe), "`{safe}` was refused");
     }
 }

@@ -6,9 +6,9 @@ mod package;
 mod shape;
 mod walk;
 
+pub(crate) use cluster::{ClusterEnd, ClusterWalk, walk_cluster};
 pub use package::is_debian_package_operand;
 pub use shape::{PositionalShape, is_go_local_package, is_local_path, looks_like_path};
-pub(crate) use cluster::{ClusterEnd, ClusterWalk, walk_cluster};
 
 /// Whether unrecognized flag-shaped tokens are denied or silently accepted
 /// as positional arguments. The default (Strict) makes the allowlist

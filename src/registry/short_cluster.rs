@@ -1,8 +1,8 @@
 use crate::policy::{ClusterWalk, FlagSet};
 use crate::value_rules::ValueRules;
 
-use super::OwnedPolicy;
 use super::super::types::{DispatchKind, SubSpec};
+use super::OwnedPolicy;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ShortToken<'a> {
@@ -29,12 +29,18 @@ struct CollectedFlags<'a> {
     whole: Vec<&'a [String]>,
     optional_word: Vec<&'a [String]>,
     values: Option<&'static ValueRules>,
-    single_dash_words: bool,
+    single_dash_words: Option<bool>,
     numeric_dash: bool,
-    any_policy: bool,
 }
 
 impl<'a> CollectedFlags<'a> {
+    fn record_single_dash(&mut self, enabled: bool) {
+        self.single_dash_words = Some(match self.single_dash_words {
+            None => enabled,
+            Some(prev) => prev && enabled,
+        });
+    }
+
     fn push_policy(&mut self, policy: &'a OwnedPolicy) {
         self.standalone.push(policy.standalone.as_slice());
         self.valued.push(policy.valued.as_slice());
@@ -42,12 +48,7 @@ impl<'a> CollectedFlags<'a> {
         if self.values.is_none() {
             self.values = policy.tolerance.values;
         }
-        if !self.any_policy {
-            self.single_dash_words = policy.tolerance.single_dash_words;
-            self.any_policy = true;
-        } else {
-            self.single_dash_words &= policy.tolerance.single_dash_words;
-        }
+        self.record_single_dash(policy.tolerance.single_dash_words);
         self.numeric_dash |= policy.tolerance.numeric_dash;
     }
 
@@ -61,15 +62,13 @@ impl<'a> CollectedFlags<'a> {
                 self.standalone.push(standalone.as_slice());
                 self.valued.push(valued.as_slice());
                 self.valued.push(loopback_valued.as_slice());
-                self.any_policy = true;
-                self.single_dash_words = false;
+                self.record_single_dash(false);
             }
             DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
                 self.standalone.push(standalone.as_slice());
                 self.whole.push(bare_flags.as_slice());
                 self.valued.push(valued.as_slice());
-                self.any_policy = true;
-                self.single_dash_words = false;
+                self.record_single_dash(false);
             }
             DispatchKind::Branching {
                 bare_flags,
@@ -95,8 +94,7 @@ impl<'a> CollectedFlags<'a> {
                 self.standalone.push(spec.main_standalone.as_slice());
                 self.valued.push(spec.main_valued.as_slice());
                 self.whole.push(spec.main_variadic.as_slice());
-                self.any_policy = true;
-                self.single_dash_words = false;
+                self.record_single_dash(false);
             }
             DispatchKind::Custom { subs, handler_policies, fallback, .. } => {
                 for sub in subs {
@@ -117,14 +115,13 @@ impl<'a> CollectedFlags<'a> {
         if !sub.allowed_standalone.is_empty() || !sub.allowed_valued.is_empty() {
             self.standalone.push(sub.allowed_standalone.as_slice());
             self.valued.push(sub.allowed_valued.as_slice());
-            self.any_policy = true;
-            self.single_dash_words = false;
+            self.record_single_dash(false);
         }
         self.push_kind(&sub.kind);
     }
 
     fn classify<'t>(self, token: &'t str) -> Option<ShortToken<'t>> {
-        if !self.any_policy && self.standalone.is_empty() && self.valued.is_empty() {
+        if self.single_dash_words.is_none() && self.standalone.is_empty() && self.valued.is_empty() {
             return None;
         }
         let standalone = MultiSet(self.standalone);
@@ -133,7 +130,7 @@ impl<'a> CollectedFlags<'a> {
         let equals_valued = token
             .split_once('=')
             .is_some_and(|(flag, _)| self.values.is_none_or(|r| r.allows_equals()) && valued.contains_flag(flag));
-        if self.single_dash_words
+        if self.single_dash_words == Some(true)
             || standalone.contains_flag(token)
             || valued.contains_flag(token)
             || whole.contains_flag(token)
@@ -160,7 +157,7 @@ impl<'a> CollectedFlags<'a> {
                 (opt_shorts.contains(b) && pos_count).then_some(idx)
             })
         {
-            let head = cluster[..at].as_bytes();
+            let head = &cluster.as_bytes()[..at];
             if head.iter().all(|&b| standalone.contains_short(b) && !valued.contains_short(b)) {
                 return Some(ShortToken::Cluster(ClusterWalk { letters: head.to_vec(), end: crate::policy::ClusterEnd::AllStandalone }));
             }
