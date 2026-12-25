@@ -120,7 +120,12 @@ pub(super) fn express_relative_to_root(abs: &str, root: &str) -> String {
     if abs == super::UNRESOLVED_CWD || root == super::UNRESOLVED_CWD {
         return abs.to_string();
     }
-    let root = root.trim_end_matches('/');
+    let had_slash = root.starts_with('/');
+    let mut root = root.trim_end_matches('/');
+    while let Some(stripped) = root.strip_suffix("/.") {
+        root = stripped.trim_end_matches('/');
+    }
+    let root = if root.is_empty() && had_slash { "/" } else { root };
     if crate::engine::resolve::regions::keeps_absolute(abs, root) {
         return abs.to_string();
     }

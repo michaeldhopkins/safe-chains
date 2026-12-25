@@ -54,12 +54,19 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
             eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
             process::exit(1);
         }
-        let buf = read_stdin_or_abstain();
-        let format = target.hook_format_for_mode(&buf, opts.deny_unapproved).unwrap_or(default_format);
-        let response = match target.check_edit_paths(&buf, opts.root.as_deref(), opts.deny_unapproved) {
-            Ok(Some(resp)) => resp,
-            Ok(None) => render_gated(format, "safe-chains: file edit had invalid or missing paths; confirm before running."),
-            Err(err) => render_gated(format, &err.message),
+        let format = target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format);
+        arm_failure_deny(format);
+        let invalid = "safe-chains: file edit had invalid or missing paths; confirm before running.";
+        let response = match hook_stdin::read_hook_stdin() {
+            HookStdin::Empty | HookStdin::Unreadable => render_gated(format, invalid),
+            HookStdin::Text(buf) => {
+                let format = target.hook_format_for_mode(&buf, opts.deny_unapproved).unwrap_or(default_format);
+                match target.check_edit_paths(&buf, opts.root.as_deref(), opts.deny_unapproved) {
+                    Ok(Some(resp)) => resp,
+                    Ok(None) => render_gated(format, invalid),
+                    Err(err) => render_gated(format, &err.message),
+                }
+            }
         };
         let _ = io::stdout().write_all(format!("{}\n", response.stdout).as_bytes());
         process::exit(response.exit_code);

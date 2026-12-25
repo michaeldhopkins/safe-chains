@@ -74,7 +74,7 @@ surrogate, so the whole envelope fails to parse and takes the unparsed-text refu
 | Codex (`PreToolUse` & `PermissionRequest`) | Empty stdin, foreign tool, or unusable `PermissionRequest` workspace | Exit 2, stderr `"safe-chains could not read the hook input"`. |
 | Gemini | Empty stdin or foreign tool | Exit 2, stderr `"safe-chains could not read the hook input"`. |
 | Antigravity | Empty stdin or foreign tool | `force_ask` normally, `deny` under `--deny-unapproved`, exit 0, reason `"The request could not be read."`. |
-| opencode | No runtime hook | `hook opencode` exits 1 before stdin is read. |
+| opencode | Empty stdin or foreign tool/action | `effect: "deny"` at exit 0, message `"safe-chains could not read the hook input"` (blocks even under `--auto`). |
 
 ### What the hook cannot see, and why it needs re-checking
 
@@ -756,9 +756,10 @@ upstream release checked: v2.6.6 (2026-12-20). Sources:
   `safe-chains hook opencode` emits `{"effect":"allow"}` for safe commands/edits,
   `{"effect":"ask","message":...}` by default for gated calls, and
   `{"effect":"deny","message":...}` under `--deny-unapproved`.
+  A missing, empty, or relative `cwd`, `workdir`, or `root` in the hook envelope leaves the folder unknown and never adopts the project; `--check-edit` requires an absolute `root` and checks `OPENCODE_CONFIG` relative to both `cwd` and `root`.
 
-Verified: opencode 2.3.0 2026-12-22; docs checked through 2.6.6
-Tested: opencode 2.3.0 2026-12-22
+Verified: opencode 2.3.0 2026-12-25
+Tested: opencode 2.3.0 2026-12-25
 
 ### GitHub Copilot CLI — Verified live v1.0.129, 2026-12-22
 

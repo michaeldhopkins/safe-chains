@@ -48,20 +48,38 @@ pub(crate) fn normalize_lexical(path: &Path) -> PathBuf {
 
 pub(crate) fn resolve_physical(path: &Path) -> PathBuf {
     let lex = normalize_lexical(path);
-    match lex.to_str() {
-        Some(raw) if raw.starts_with('/') => PathBuf::from(pathctx::resolve_physical(raw)),
-        _ => lex,
+    let mut prefix = PathBuf::new();
+    let mut tail = PathBuf::new();
+    let mut in_tail = false;
+    for comp in lex.components() {
+        if !in_tail && comp.as_os_str().to_str().is_some_and(|s| s.contains(['*', '?', '['])) {
+            in_tail = true;
+        }
+        if in_tail {
+            tail.push(comp.as_os_str());
+        } else {
+            prefix.push(comp.as_os_str());
+        }
     }
+    let resolved = match prefix.to_str() {
+        Some(raw) if raw.starts_with('/') => PathBuf::from(pathctx::resolve_physical(raw)),
+        _ => prefix,
+    };
+    if tail.as_os_str().is_empty() { resolved } else { resolved.join(tail) }
 }
 
 pub(crate) fn gather_homes() -> Vec<PathBuf> {
     let mut homes = Vec::new();
-    for var in ["HOME", "OPENCODE_TEST_HOME"] {
-        if let Some(val) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            let p = PathBuf::from(val);
-            if p.is_absolute() && !homes.contains(&p) {
-                homes.push(p);
-            }
+    if let Some(home) = pathctx::home_dir() {
+        let p = PathBuf::from(home);
+        if p.is_absolute() {
+            homes.push(p);
+        }
+    }
+    if let Some(val) = std::env::var_os("OPENCODE_TEST_HOME").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(val);
+        if p.is_absolute() && !homes.contains(&p) {
+            homes.push(p);
         }
     }
     homes
@@ -248,7 +266,7 @@ fn absolute(form: &str, folders: &[PathBuf]) -> Option<PathBuf> {
     if form.starts_with('/') {
         return Some(PathBuf::from(form));
     }
-    folders.first().cloned().or_else(|| std::env::current_dir().ok()).map(|base| base.join(form))
+    folders.first().map(|base| base.join(form))
 }
 
 pub(crate) fn shell_write_reaches(placed: &pathctx::Placed, moves: bool) -> bool {

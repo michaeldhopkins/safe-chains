@@ -67,14 +67,14 @@ fn push_unique_anchor(list: &mut Vec<PathAnchor>, raw: PathBuf) {
 }
 
 impl ProtectedAnchors {
-    fn gather(cwd: &Path) -> Self {
+    fn gather(cwd: &Path, root: &Path) -> Self {
         let mut safe_chains_configs = Vec::new();
         let mut safe_chains_bins = Vec::new();
 
         for home in gather_homes() {
             push_unique_anchor(&mut safe_chains_configs, home.join(".config").join("safe-chains.toml"));
         }
-        for folder in cwd.ancestors() {
+        for folder in cwd.ancestors().chain(root.ancestors()) {
             push_unique_anchor(&mut safe_chains_configs, folder.join(".safe-chains.toml"));
         }
 
@@ -87,7 +87,7 @@ impl ProtectedAnchors {
                 push_unique_anchor(&mut safe_chains_bins, cwd.join(dir).join("safe-chains"));
             }
         }
-        Self { opencode: OpenCodePlaces::gather(&[cwd.to_path_buf()]), safe_chains_configs, safe_chains_bins }
+        Self { opencode: OpenCodePlaces::gather(&[cwd.to_path_buf(), root.to_path_buf()]), safe_chains_configs, safe_chains_bins }
     }
 }
 
@@ -160,8 +160,8 @@ fn classify_one_path(raw: &str, cwd: &Path, anchors: &ProtectedAnchors) -> Prote
         return ProtectionKind::OpenCode;
     }
     let fold = regions::current_os() == "macos";
-    let placed_write = pathctx::place_for(&literal(raw), pathctx::anchor::Use::Write);
-    let placed_rebind = pathctx::place_for(&literal(raw), pathctx::anchor::Use::Rebind);
+    let placed_write = pathctx::place(&literal(raw), Some(pathctx::anchor::Use::Write));
+    let placed_rebind = pathctx::place(&literal(raw), Some(pathctx::anchor::Use::Rebind));
     let candidates = candidate_paths(raw, cwd, &placed_write, &placed_rebind);
 
     let as_written = Asked { shell: false, moves: false };
@@ -206,7 +206,7 @@ pub(crate) fn check_edit_paths(
     explicit_root: Option<&str>,
     deny_unapproved: bool,
 ) -> Result<Option<HookResponse>, ParseError> {
-    let env: CheckEditEnvelope = serde_json::from_str(stdin).map_err(|_| ParseError { message: MSG_INVALID_EDIT.to_string() })?;
+    let env: CheckEditEnvelope = serde_json::from_str(stdin).map_err(|_| ParseError::unparseable(MSG_INVALID_EDIT))?;
     let Some(cwd_str) = env.cwd.as_deref().filter(|c| !c.is_empty() && Path::new(c).is_absolute()) else {
         return Ok(None);
     };
@@ -216,14 +216,22 @@ pub(crate) fn check_edit_paths(
     if paths.iter().any(|p| p.is_empty() || p.contains('\0')) {
         return Ok(None);
     }
-    let dirs_input =
-        HookInput::new(String::new(), HookEnvelopeDirs { cwd: Some(cwd_str.to_string()), cwd_declared: false, root: env.root }, None, None);
+    let Some(root_str) = explicit_root.or(env.root.as_deref()).filter(|r| !r.is_empty() && Path::new(r).is_absolute()) else {
+        return Ok(None);
+    };
+    let cwd_declared = !crate::targets::codex::is_the_root(root_str, cwd_str);
+    let dirs_input = HookInput::new(
+        String::new(),
+        HookEnvelopeDirs { cwd: Some(cwd_str.to_string()), cwd_declared, root: env.root.clone() },
+        None,
+        None,
+    );
     let dirs = hook_dirs(format, &dirs_input, explicit_root);
     if matches!(dirs, HookDirs::Unknown) {
         return Ok(None);
     }
     let _guard = pathctx::enter(dirs.path_ctx(None));
-    let anchors = ProtectedAnchors::gather(Path::new(cwd_str));
+    let anchors = ProtectedAnchors::gather(Path::new(cwd_str), Path::new(root_str));
     let mut worst = ProtectionKind::Safe;
     for p in paths {
         let kind = classify_one_path(p, Path::new(cwd_str), &anchors);
@@ -276,7 +284,7 @@ mod tests {
         push_unique_anchor(&mut anchors.safe_chains_bins, bin_real.clone());
 
         let proj_str = proj.to_string_lossy().into_owned();
-        let _h = pathctx::enter(pathctx::PathCtx { cwd: Some(proj_str.clone()), root: Some(proj_str), session_id: None });
+        let _h = pathctx::enter(pathctx::PathCtx::new(Some(proj_str.clone()), pathctx::Root::Known(proj_str), None));
 
         assert_eq!(classify_one_path("notes.txt", &proj, &anchors), ProtectionKind::Safe);
         assert_eq!(classify_one_path("cfg_dir/unrelated.txt", &proj, &anchors), ProtectionKind::Safe);

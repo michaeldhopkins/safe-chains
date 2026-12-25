@@ -313,7 +313,7 @@ fn trust_root_session_keeps_only_its_starting_folder_and_refuses_moves_or_protec
     let escaped_str = format!("{claude_str}/sub/../../outside");
 
     let check = |root: &str, cwd: &str, command: &str| -> bool {
-        let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None });
+        let _ctx = crate::pathctx::enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
         crate::cst::command_verdict(command).is_allowed()
     };
 
@@ -370,7 +370,7 @@ fn every_declared_folder_writer_follows_the_one_session_folder_rule() {
     let git_hooks_str = git_hooks.to_str().expect("utf8");
 
     let check = |root: &str, cwd: &str, command: &str| -> bool {
-        let _ctx = crate::pathctx::enter(PathCtx { cwd: Some(cwd.to_string()), root: Some(root.to_string()), session_id: None });
+        let _ctx = crate::pathctx::enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root.to_string()), None));
         crate::cst::command_verdict(command).is_allowed()
     };
 

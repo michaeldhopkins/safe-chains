@@ -242,6 +242,7 @@ fn payload_in(name: &str, dir: &str, command: &str) -> String {
         "qwen" => json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": dir}).to_string(),
         "droid" => json!({"tool_name": "Execute", "tool_input": {"command": command}, "cwd": dir}).to_string(),
         "gemini" => json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": dir}).to_string(),
+        "opencode" => json!({"tool": "shell", "action": "shell", "command": command, "cwd": dir, "root": dir}).to_string(),
         _ => json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": dir}).to_string(),
     }
 }

@@ -116,6 +116,12 @@ const RECORDED: &[(&str, &str, RowAnswers)] = &[
     ("droid", "ls", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Allow, Answer::Allow, Answer::Allow]),
     ("droid", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
     ("droid", "rm -rf /etc", [Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
+    ("opencode:ask", "ls", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Allow, Answer::Allow, Answer::Allow]),
+    ("opencode:ask", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Ask, Answer::Ask, Answer::Ask]),
+    ("opencode:ask", "rm -rf /etc", [Answer::Ask, Answer::Deny, Answer::Deny, Answer::Ask, Answer::Ask, Answer::Ask]),
+    ("opencode:deny", "ls", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Allow, Answer::Allow, Answer::Allow]),
+    ("opencode:deny", "rm -rf sub", [Answer::Allow, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
+    ("opencode:deny", "rm -rf /etc", [Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny, Answer::Deny]),
 ];
 
 const KNOWN_LOOSER: &[(&str, &str, CwdKind)] = &[];
@@ -130,6 +136,8 @@ fn format_label(target: &dyn Target, format: &dyn HookFormat) -> String {
         ("codex", "/hookSpecificOutput/decision/behavior", _) => "codex:permission_request".to_string(),
         ("antigravity", _, GatedPolicy::Ask) => "antigravity:ask".to_string(),
         ("antigravity", _, GatedPolicy::Deny) => "antigravity:deny".to_string(),
+        ("opencode", _, GatedPolicy::Ask) => "opencode:ask".to_string(),
+        ("opencode", _, GatedPolicy::Deny) => "opencode:deny".to_string(),
         (name, pointer, policy) => format!("{name}:{pointer}:{policy:?}"),
     }
 }

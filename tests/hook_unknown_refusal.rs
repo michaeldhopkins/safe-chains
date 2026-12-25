@@ -51,8 +51,8 @@ enum Refusal {
     /// Antigravity asks on unreadable input by default and denies under `--deny-unapproved`,
     /// exiting 0 with `UNREADABLE_REASON`.
     Agy,
-    /// No runtime hook. The process says so and exits 1, before stdin is a decision.
-    NoHook,
+    /// OpenCode plugin bridge: JSON `{"effect":"deny","message":REASON}` at exit 0.
+    EffectDeny,
 }
 
 const ROWS: &[(&str, Refusal)] = &[
@@ -64,7 +64,7 @@ const ROWS: &[(&str, Refusal)] = &[
     ("droid", Refusal::Stderr),
     ("gemini", Refusal::Stderr),
     ("grok", Refusal::OwnBody { exit: 2 }),
-    ("opencode", Refusal::NoHook),
+    ("opencode", Refusal::EffectDeny),
     ("qwen", Refusal::Stderr),
 ];
 
@@ -130,11 +130,16 @@ fn check(name: &str, kind: Refusal, what: &str, stdout: &str, stderr: &str, code
                 failures,
             );
         }
-        Refusal::NoHook => {
-            if code != 1 || !stdout.is_empty() || !stderr.to_lowercase().contains("hook") {
-                failures.push(format!("{name} {what}: expected exit 1 and a hook explanation; got {got}"));
+        Refusal::EffectDeny => match serde_json::from_str::<Value>(stdout.trim()) {
+            Ok(body) => {
+                let effect = body.get("effect").and_then(Value::as_str);
+                let message = body.get("message").and_then(Value::as_str);
+                if code != 0 || effect != Some("deny") || message != Some(REASON) {
+                    failures.push(format!("{name} {what}: expected exit 0 and effect deny ({REASON:?}); got {got}"));
+                }
             }
-        }
+            Err(_) => failures.push(format!("{name} {what}: expected an effect deny decision; got {got}")),
+        },
     }
 }
 

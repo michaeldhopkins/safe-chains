@@ -85,7 +85,7 @@ pub trait Target: Send + Sync {
         _explicit_root: Option<&str>,
         _deny_unapproved: bool,
     ) -> Result<Option<HookResponse>, ParseError> {
-        Err(ParseError { message: "edit path checks are not supported for this tool".to_string() })
+        Err(ParseError::unparseable("edit path checks are not supported for this tool"))
     }
 }
 

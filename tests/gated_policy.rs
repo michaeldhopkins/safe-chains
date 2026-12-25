@@ -56,7 +56,6 @@ fn every_harness_keeps_the_decision_and_exit_it_had_for_every_kind() {
     use safe_chains::targets::GatedPolicy;
     let kinds = [GateKind::NotYet, GateKind::TooLarge, GateKind::Opaque, GateKind::Boundary];
     let modes = [None, Some("default"), Some("auto"), Some("plan"), Some("bypassPermissions"), Some("dontAsk"), Some("unknown")];
-    assert!(!every_hook_format().iter().any(|(name, _)| *name == "opencode"));
     for (name, format) in every_hook_format() {
         for kind in kinds {
             for mode in modes {

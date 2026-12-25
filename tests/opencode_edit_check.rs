@@ -251,3 +251,132 @@ fn setup_skips_when_inline_config_content_disables_the_plugin() {
         assert!(!fixture.home.join(".config/opencode/plugins/safe-chains.js").exists(), "{stdout}");
     }
 }
+
+#[test]
+fn missing_empty_or_relative_folder_in_opencode_shell_envelope_is_unknown_never_the_project() {
+    let fixture = Fixture::new();
+    let other = fixture.home.join("projects/other");
+    std::fs::create_dir_all(&other).expect("mkdir other");
+    let proj = fixture.project.to_str().expect("utf8 project");
+    let other_str = other.to_str().expect("utf8 other");
+
+    let run = |envelope: serde_json::Value| -> String {
+        let mut hook = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        hook.args(["hook", "opencode"])
+            .current_dir(&fixture.project)
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = hook.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.to_string().as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        let decision: serde_json::Value = serde_json::from_slice(&output.stdout).expect("decision json");
+        decision["effect"].as_str().expect("effect").to_string()
+    };
+
+    let bad_envelopes = [
+        (
+            "relative workdir",
+            serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": proj, "root": proj, "workdir": "sub" }),
+        ),
+        ("empty workdir", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": proj, "root": proj, "workdir": "" })),
+        ("missing cwd", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "root": proj })),
+        ("empty cwd", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": "", "root": proj })),
+        ("relative cwd", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": "sub", "root": proj })),
+        ("empty root", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": proj, "root": "" })),
+        ("relative root", serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": proj, "root": "app" })),
+        ("outside cwd", serde_json::json!({ "tool": "shell", "command": "cargo fmt", "cwd": other_str, "root": proj })),
+    ];
+    for (label, env) in bad_envelopes {
+        assert_eq!(run(env), "ask", "{label} must never approve a project write or project tool");
+    }
+    assert_eq!(
+        run(serde_json::json!({ "tool": "shell", "command": "ls", "cwd": "", "root": proj })),
+        "allow",
+        "pure read with empty cwd still allows"
+    );
+}
+
+#[test]
+fn check_edit_requires_absolute_root_and_protects_root_relative_config() {
+    let fixture = Fixture::new();
+    let sub = fixture.project.join("sub");
+    std::fs::create_dir_all(&sub).expect("mkdir sub");
+
+    let run_edit = |process_dir: &Path, envs: &[(&str, &Path)], envelope: serde_json::Value| -> String {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        command
+            .args(["hook", "opencode", "--check-edit"])
+            .current_dir(process_dir)
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (name, value) in envs {
+            command.env(name, value);
+        }
+        let mut child = command.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.to_string().as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        let decision: serde_json::Value = serde_json::from_slice(&output.stdout).expect("decision json");
+        decision["effect"].as_str().expect("effect").to_string()
+    };
+
+    for (label, env) in [
+        ("missing root", serde_json::json!({ "cwd": fixture.project, "paths": ["notes.txt"] })),
+        ("empty root", serde_json::json!({ "cwd": fixture.project, "root": "", "paths": ["notes.txt"] })),
+        ("relative root", serde_json::json!({ "cwd": fixture.project, "root": "app", "paths": ["notes.txt"] })),
+    ] {
+        assert_eq!(run_edit(&fixture.project, &[], env), "ask", "{label} must ask");
+    }
+
+    // Service cwd is outside both sub and root; relative OPENCODE_CONFIG against root still asks.
+    let outside = fixture.home.join("service-elsewhere");
+    std::fs::create_dir_all(&outside).expect("mkdir outside");
+    assert_eq!(
+        run_edit(
+            &outside,
+            &[("OPENCODE_CONFIG", Path::new("custom.json"))],
+            serde_json::json!({ "cwd": sub, "root": fixture.project, "paths": ["../custom.json"] }),
+        ),
+        "ask",
+        "root-relative OPENCODE_CONFIG must ask even when cwd is a subdir and process cwd is elsewhere"
+    );
+}
+
+#[test]
+fn setup_updates_the_shipped_0248_double_dash_plugin() {
+    let fixture = Fixture::new();
+    let plugin = fixture.home.join(".config/opencode/plugins/safe-chains.js");
+    std::fs::create_dir_all(plugin.parent().expect("parent")).expect("mkdir plugins");
+    let shipped_0248 = concat!(
+        "import { execFileSync } from \"node:child_process\";\n\n",
+        "export const SafeChains = async () => ({\n",
+        "  \"tool.execute.before\": async (input, output) => {\n",
+        "    if (input.tool === \"bash\") {\n",
+        "      try {\n",
+        "        execFileSync(\"safe-chains\", [\"--\", output.args.command]);\n",
+        "      } catch {\n",
+        "        throw new Error(\"Command blocked by safe-chains: not in the read-only allowlist. See https://github.com/michaeldhopkins/safe-chains for supported commands.\");\n",
+        "      }\n",
+        "    }\n",
+        "  }\n",
+        "})\n",
+    );
+    std::fs::write(&plugin, shipped_0248).expect("write 0.248 plugin");
+    let output = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+        .args(["--setup", "--tool", "opencode"])
+        .current_dir(&fixture.project)
+        .env_clear()
+        .env("HOME", &fixture.home)
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("setup");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("plugin updated"), "0.248 shipped plugin must update cleanly: {stdout}");
+}

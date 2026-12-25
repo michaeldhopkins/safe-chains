@@ -22,8 +22,6 @@ const EMPTY: &[u8] = b"";
 enum Expect {
     /// Exit 0 and no stdout. The harness is left to its own flow.
     Silent,
-    /// No runtime hook. Exit 1, no stdout.
-    NoHook,
     /// Exit 2, empty stdout, fixed unreadable-input refusal on stderr.
     RefuseStderr,
     /// A JSON decision at `pointer`, this exit code, and `reason` substring.
@@ -62,6 +60,10 @@ fn agy_deny() -> Expect {
 
 fn grok_deny() -> Expect {
     Expect::Answer { pointer: "/decision", value: "deny", exit: 2, reason: "could not read the hook input" }
+}
+
+fn opencode_deny() -> Expect {
+    Expect::Answer { pointer: "/effect", value: "deny", exit: 0, reason: "could not read the hook input" }
 }
 
 fn claude_rows() -> Vec<Row> {
@@ -256,6 +258,25 @@ fn antigravity_rows() -> Vec<Row> {
     ]
 }
 
+fn opencode_rows() -> Vec<Row> {
+    let deny = opencode_deny();
+    vec![
+        hook("opencode", "not utf-8", NOT_UTF8, deny),
+        hook("opencode", "not json", NOT_JSON, deny),
+        hook("opencode", "json array", JSON_ARRAY, deny),
+        hook("opencode", "missing command", br#"{"tool":"shell","action":"shell"}"#, deny),
+        hook("opencode", "wrong type", br#"{"tool":"shell","command":1}"#, deny),
+        hook("opencode", "lone surrogate", br#"{"tool":"shell","command":"echo \uD800"}"#, deny),
+        hook("opencode", "empty", EMPTY, Expect::Silent),
+        hook("opencode", "not a shell", br#"{"tool":"read","path":"/etc/hosts"}"#, Expect::Silent),
+        hook("opencode", "not a shell with command", br#"{"tool":"read","command":"ls"}"#, Expect::Silent),
+        hook("opencode", "foreign action", br#"{"tool":"shell","action":"external_directory","command":"ls"}"#, Expect::Silent),
+        hook_deny("opencode", "deny-unapproved not utf-8", NOT_UTF8, deny),
+        hook_deny("opencode", "deny-unapproved empty", EMPTY, Expect::Silent),
+        hook_deny("opencode", "deny-unapproved not a shell", br#"{"tool":"read","path":"/etc/hosts"}"#, Expect::Silent),
+    ]
+}
+
 fn table() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(claude_rows());
@@ -267,18 +288,7 @@ fn table() -> Vec<Row> {
     rows.extend(copilot_rows());
     rows.extend(grok_rows());
     rows.extend(antigravity_rows());
-    for (case, stdin) in [
-        ("not utf-8", NOT_UTF8),
-        ("not json", NOT_JSON),
-        ("json array", JSON_ARRAY),
-        ("missing command", b"{}".as_slice()),
-        ("wrong type", b"{}".as_slice()),
-        ("lone surrogate", br#"{"command":"echo \uD800"}"#.as_slice()),
-        ("empty", EMPTY),
-        ("not a shell", b"{}".as_slice()),
-    ] {
-        rows.push(hook("opencode", case, stdin, Expect::NoHook));
-    }
+    rows.extend(opencode_rows());
     rows
 }
 
@@ -287,13 +297,6 @@ fn seen(stdout: &str, stderr: &str, code: i32, expect: Expect) -> Result<(), Str
     match expect {
         Expect::Silent => {
             if code == 0 && trimmed.is_empty() {
-                Ok(())
-            } else {
-                Err(format!("exit {code} stdout `{trimmed}`"))
-            }
-        }
-        Expect::NoHook => {
-            if code == 1 && trimmed.is_empty() {
                 Ok(())
             } else {
                 Err(format!("exit {code} stdout `{trimmed}`"))

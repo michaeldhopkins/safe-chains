@@ -16,7 +16,7 @@
 //! | gemini | Exit 0 with `decision: deny` blocks (or exit 2 with stderr). Any other non-zero continues. | `test_gemini_panic_emits_deny` |
 //! | qwen | Exit 2 blocks and stderr is the reason. Any other non-zero continues. | `test_qwen_panic_exits_2` |
 //! | antigravity | `decision: deny` at exit 0 blocks. Any non-zero exit fails open, and an omitted decision defaults to allow. | `test_antigravity_panic_emits_deny` |
-//! | opencode | No runtime hook, so the process is not a PreToolUse hook. | none |
+//! | opencode | `effect: deny` at exit 0 blocks even under `--auto`. | `test_opencode_panic_emits_deny` |
 //!
 //! Sources: `HARNESS-BEHAVIORS.md` and `src/targets/*.rs`. Gemini's "any other exit continues" is
 //! the hooks reference (exit 2 blocks; every other non-zero is a warning and the call proceeds).
@@ -108,7 +108,13 @@ fn contracts() -> &'static [Contract] {
             exit_code: Some(0),
             deny_pointer: Some("/decision"),
         },
-        Contract { target: "opencode", test_name: "none", payload: None, exit_code: None, deny_pointer: None },
+        Contract {
+            target: "opencode",
+            test_name: "test_opencode_panic_emits_deny",
+            payload: Some(r#"{"tool":"shell","action":"shell","command":"zz-panic-sentinel","cwd":"/w","root":"/w"}"#),
+            exit_code: Some(0),
+            deny_pointer: Some("/effect"),
+        },
     ]
 }
 
@@ -228,6 +234,12 @@ fn test_qwen_panic_exits_2() {
 fn test_antigravity_panic_emits_deny() {
     let _home = isolate_home::home();
     assert_panic_denies("antigravity");
+}
+
+#[test]
+fn test_opencode_panic_emits_deny() {
+    let _home = isolate_home::home();
+    assert_panic_denies("opencode");
 }
 
 #[test]

@@ -70,9 +70,11 @@ fn after_two_dashes_the_argument_is_always_the_command() {
 }
 
 #[test]
-fn the_opencode_plugin_passes_two_dashes_before_the_command() {
+fn the_opencode_plugin_passes_commands_on_stdin_not_argv() {
     let plugin = include_str!("../opencode-plugin.js");
-    assert!(plugin.contains(r#"execFileSync("safe-chains", ["--", output.args.command]);"#), "{plugin}");
+    assert!(plugin.contains(r#"askSafeChains(["hook", "opencode"], envelope)"#), "{plugin}");
+    assert!(plugin.contains("child.stdin.end(JSON.stringify(envelope))"), "{plugin}");
+    assert!(!plugin.contains("execFileSync(\"safe-chains\""), "{plugin}");
 }
 
 proptest! {

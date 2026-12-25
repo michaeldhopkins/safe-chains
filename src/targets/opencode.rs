@@ -11,7 +11,7 @@ mod config;
 #[path = "opencode_edit.rs"]
 mod edit;
 
-use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, Target};
+use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
 use crate::verdict::Verdict;
 use config::{ConfigDirDecision, find_disabling_config, jsonc_disables_safe_chains, resolve_config_dir, resolve_explicit_config_file};
 
@@ -80,6 +80,7 @@ const PLUGIN_SOURCE: &str = include_str!("../../opencode-plugin.js");
 
 const LEGACY_PLUGIN_SHA256: &[&str] = &[
     "8c52bd5f3859dca6c9ba9ddf5e0c68f0e70492f8e1b6fde09ca59c9aedc48b1f",
+    "11a3837b2316227cc25884cee99b4690da4d906d9350a1d8a86db8a67deb51f4",
     "5bf6476f3778aa232bccb627af17bb0bfffffe36729c03396eea968911b421c7",
     "c65b2f6b34d060de99c295d89c34808ba5308342dbe8cb2426a415bc617691d2",
     "7fa6f39055fb30a81376a42ac7f8da6fb223b491cf80503608b2045f77539411",
@@ -175,7 +176,8 @@ struct OpenCodeHookFormat {
 
 #[derive(Deserialize)]
 struct OpenCodeEnvelope {
-    command: String,
+    #[serde(default)]
+    command: Option<String>,
     #[serde(default)]
     tool: Option<String>,
     #[serde(default)]
@@ -207,31 +209,43 @@ struct OpenCodeDirsEnvelope {
 }
 
 fn env_dirs(cwd: Option<String>, root: Option<String>, workdir: Option<&str>) -> HookEnvelopeDirs {
-    let reported_cwd = cwd.filter(|c| !c.is_empty()).or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
-    let (cwd, cwd_declared) = super::declared_cwd(reported_cwd, workdir);
-    let root = root.filter(|r| !r.is_empty());
+    let top_level = cwd.filter(|c| c.starts_with('/'));
+    let cwd_unplaced = top_level.is_none();
+    let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
+    let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, workdir);
+    // A missing, empty, or relative folder is unknown, never the project.
+    cwd_declared |= cwd_unplaced || workdir.is_some_and(|dir| !dir.starts_with('/'));
+    if let (Some(root_dir), Some(folder)) = (root.as_deref(), top_level.as_deref())
+        && root_dir.starts_with('/')
+        && !super::codex::is_the_root(root_dir, folder)
+    {
+        cwd_declared = true;
+    }
     HookEnvelopeDirs { cwd, cwd_declared, root }
 }
 
 impl HookFormat for OpenCodeHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: OpenCodeEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let env: OpenCodeEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         if let Some(tool) = env.tool.as_deref()
             && tool != "shell"
         {
-            return Err(ParseError { message: format!("not a shell tool: {tool}") });
+            return Err(ParseError::foreign_tool(format!("not a shell tool: {tool}")));
         }
         if let Some(action) = env.action.as_deref()
             && action != "shell"
         {
-            return Err(ParseError { message: format!("not a shell action: {action}") });
+            return Err(ParseError::foreign_tool(format!("not a shell action: {action}")));
         }
+        let Some(command) = env.command else {
+            return Err(ParseError::unparseable("missing field `command`"));
+        };
         let dirs = env_dirs(env.cwd, env.root, env.workdir.as_deref());
-        Ok(HookInput::new(env.command, dirs, env.session_id, None))
+        Ok(HookInput::new(command, dirs, env.session_id, None))
     }
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: OpenCodeDirsEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError { message: e.to_string() })?;
+        let env: OpenCodeDirsEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         let is_shell = env.tool.as_deref().is_none_or(|t| t == "shell") && env.action.as_deref().is_none_or(|a| a == "shell");
         let workdir = if is_shell { env.workdir.as_deref() } else { None };
         let dirs = env_dirs(env.cwd, env.root, workdir);
@@ -268,6 +282,15 @@ impl HookFormat for OpenCodeHookFormat {
         } else {
             HookResponse { stdout: json!({ "effect": "ask", "message": reason }).to_string(), exit_code: 0 }
         }
+    }
+
+    fn render_failure(&self, cause: RefusalCause) -> HookResponse {
+        HookResponse { stdout: json!({ "effect": "deny", "message": cause.sentence() }).to_string(), exit_code: 0 }
+    }
+
+    #[cfg(any(test, feature = "test-home"))]
+    fn cwd_envelope(&self, command: &str, cwd: Option<&serde_json::Value>) -> String {
+        super::with_cwd_field(json!({"tool": "shell", "action": "shell", "command": command}), cwd)
     }
 }
 
@@ -383,7 +406,24 @@ mod tests {
 
         let rel = OPENCODE_ASK.parse_input(r#"{"tool":"shell","command":"ls","cwd":"/w","workdir":"sub"}"#).unwrap();
         assert_eq!(rel.raw_cwd(), Some(super::super::UNKNOWN_WORKDIR));
-        assert!(!rel.raw_cwd_declared());
+        assert!(rel.raw_cwd_declared());
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn missing_empty_or_relative_folders_stay_unknown_never_the_project(
+            bad in "([^/].{0,16}|)",
+            use_workdir in proptest::prelude::any::<bool>(),
+        ) {
+            let root = Some("/tmp/proj".to_string());
+            let dirs = if use_workdir {
+                env_dirs(Some("/tmp/proj".to_string()), root, Some(&bad))
+            } else {
+                env_dirs(Some(bad), root, None)
+            };
+            proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
+            proptest::prop_assert!(dirs.cwd_declared);
+        }
     }
 
     #[test]

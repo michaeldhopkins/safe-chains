@@ -83,7 +83,12 @@ fn contracts() -> &'static [Contract] {
             exit_code: Some(0),
             deny_pointer: Some("/decision"),
         },
-        Contract { target: "opencode", payload: None, exit_code: None, deny_pointer: None },
+        Contract {
+            target: "opencode",
+            payload: Some(r#"{"tool":"shell","action":"shell","command":"zz-panic-sentinel","cwd":"/w","root":"/w"}"#),
+            exit_code: Some(0),
+            deny_pointer: Some("/effect"),
+        },
     ]
 }
 
@@ -258,6 +263,11 @@ fn test_qwen_refuses_a_broken_built_in() {
 #[test]
 fn test_antigravity_refuses_a_broken_built_in() {
     refuse_variants("antigravity");
+}
+
+#[test]
+fn test_opencode_refuses_a_broken_built_in() {
+    refuse_variants("opencode");
 }
 
 #[test]

@@ -497,6 +497,7 @@ fn run_root_harness(
         "codex-pretool" => {
             serde_json::json!({ "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": { "command": command } })
         }
+        "opencode" => serde_json::json!({ "tool": "shell", "action": "shell", "command": command, "root": root }),
         _ => serde_json::json!({ "tool_name": "Bash", "tool_input": { "command": command } }),
     };
     if let Some(cwd) = cwd {
@@ -560,7 +561,7 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
     let climbed = [format!("{app_s}/to-other/.."), format!("{app_s}/to-deep/..")];
     let kept = [ordinary_s.to_string(), format!("{app_s}/"), format!("{app_s}/.")];
     let kept_explicit = [ordinary_s.to_string(), format!("{app_s}/"), format!("{app_s}/."), format!("{app_s}/to-sub/..")];
-    let harnesses = ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid"];
+    let harnesses = ["claude", "antigravity", "cursor", "gemini", "grok", "grok-env", "qwen", "droid", "opencode"];
     for target in safe_chains::targets::registry() {
         if target.hook_format().is_some() {
             let name = target.name();
@@ -581,8 +582,9 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
             }
         }
         for root in &kept {
-            // Grok names its working directory in every envelope, and one without it is refused.
-            let unnamed = (!harness.starts_with("grok")).then_some(None);
+            // Grok names its working directory in every envelope, and OpenCode treats a missing
+            // folder as unknown, never the project.
+            let unnamed = (!harness.starts_with("grok") && harness != "opencode").then_some(None);
             for cwd in [Some(Some(root.as_str())), unnamed].into_iter().flatten() {
                 for command in ["touch x", "bash x.sh", "cargo build"] {
                     let out = run_root_harness(harness, &home, &home, root, cwd, command, false);
@@ -594,7 +596,7 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
         }
     }
 
-    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot", "opencode"] {
         for root in &climbed {
             let out = run_root_harness(harness, &home, &home, root, Some(root.as_str()), "touch x", true);
             if is_granted(&out) {
@@ -740,7 +742,7 @@ fn f1_climbed_pattern_root_asks_for_every_harness_that_names_a_root_or_cwd() {
     if !is_granted(&copilot_ctrl) {
         failures.push(format!("copilot: control `touch x` in {safe_bracket_s} refused: {copilot_ctrl}"));
     }
-    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot", "opencode"] {
         let out = run_root_harness(harness, &home, &home, &climbed, Some(climbed.as_str()), "touch x", true);
         if is_granted(&out) {
             failures.push(format!("{harness} --root={climbed} approved `touch x`: {out}"));
@@ -797,7 +799,7 @@ fn f2_climbed_root_refused_does_not_approve_writes_in_tmp_scratch() {
             failures.push(format!("{harness} valid root={app_s} cwd={scratch_s} approved `touch new.txt`: {valid}"));
         }
     }
-    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot"] {
+    for harness in ["claude", "antigravity", "cursor", "gemini", "grok", "qwen", "droid", "codex", "copilot", "opencode"] {
         for root in &climbed_roots {
             let out = run_root_harness(harness, &home, &home, root, Some(&scratch_s), "touch new.txt", true);
             if is_granted(&out) {
