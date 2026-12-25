@@ -2,6 +2,7 @@
 //! from `/etc/ackrc`, the user's `$ACKRC` or `~/.ackrc`, a project `.ackrc` found from the working
 //! directory upward, and `ACK_OPTIONS`, all before its command line.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub(super) fn follows() -> bool {
@@ -20,12 +21,26 @@ pub(super) fn follows() -> bool {
     files.iter().any(|file| file_follows(file))
 }
 
-/// A file that exists but cannot be read may say anything, so it counts as following.
+/// The largest configuration read. A real one is a few lines.
+const LIMIT: u64 = 1 << 20;
+
+/// A file that exists but cannot be read may say anything, so it counts as following. So does one
+/// that is not a regular file, since opening a pipe waits for a writer, or one over [`LIMIT`].
 fn file_follows(file: &Path) -> bool {
-    match std::fs::read_to_string(file) {
-        Ok(text) => text.lines().map(str::trim).any(says_follow),
+    match read_bounded(file) {
+        Ok(Some(text)) => text.lines().map(str::trim).any(says_follow),
+        Ok(None) => true,
         Err(error) => error.kind() != std::io::ErrorKind::NotFound,
     }
+}
+
+fn read_bounded(file: &Path) -> std::io::Result<Option<String>> {
+    if !std::fs::metadata(file)?.is_file() {
+        return Ok(None);
+    }
+    let mut text = String::new();
+    std::fs::File::open(file)?.take(LIMIT + 1).read_to_string(&mut text)?;
+    Ok((text.len() as u64 <= LIMIT).then_some(text))
 }
 
 /// ack takes any unambiguous abbreviation of a long option, so `--fo` and `--foll` are `--follow`.
