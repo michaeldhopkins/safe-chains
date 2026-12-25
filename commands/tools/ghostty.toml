@@ -111,4 +111,4 @@ candidate = true
 [[command.sub]]
 name = "+boo"
 candidate = true
-# Displays the Ghostty website's animation in the terminal. Left uncovered because its termination and output behaviour were never established, not because an animation is itself a hazard — this project allows plenty of commands that run until interrupted (tail -f, top, log stream).
+# Displays the Ghostty website's animation in the terminal. Left uncovered because its termination and output behavior were never established, not because an animation is itself a hazard — this project allows plenty of commands that run until interrupted (tail -f, top, log stream).

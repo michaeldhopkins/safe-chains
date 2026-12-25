@@ -105,7 +105,7 @@ pub(super) fn awk_has_dangerous_construct(token: &Token) -> bool {
 
 /// Whether a `/` at this point opens a regex literal rather than dividing. awk decides by what came
 /// before: an operand ends with a name, a number, `)`, `]`, a literal or a postfix `++`/`--`, and
-/// after one of those a `/` divides. Every case not recognised as a regex is read as division,
+/// after one of those a `/` divides. Every case not recognized as a regex is read as division,
 /// which leaves the text after it in view of the checks.
 fn regex_may_start(out: &[u8], last: Option<usize>, after_literal: bool) -> bool {
     if after_literal {
@@ -277,7 +277,7 @@ pub(super) fn awk_program_runs_code(src: &str, program: bool) -> bool {
 }
 
 /// Variables through which a program chooses which files awk reads (`ARGV`, `ARGC`), reaches any
-/// variable by name (gawk's `SYMTAB`) or changes the interpreter's behaviour (gawk's `PROCINFO`).
+/// variable by name (gawk's `SYMTAB`) or changes the interpreter's behavior (gawk's `PROCINFO`).
 const RESERVED_VARIABLES: &[&str] = &["ARGC", "ARGV", "PROCINFO", "SYMTAB"];
 
 /// Whether awk code (literals already blanked) names a reserved variable as a whole word.

@@ -299,8 +299,8 @@ mod tests {
 
     #[test]
     fn ripgrep_no_follow_cancels_an_earlier_follow_flag() {
-        let cancelled = ["rg", "-L", "--no-follow", "needle"].map(|word| Token::from_raw(word.to_string()));
-        assert_eq!(rg(&cancelled), None);
+        let canceled = ["rg", "-L", "--no-follow", "needle"].map(|word| Token::from_raw(word.to_string()));
+        assert_eq!(rg(&canceled), None);
         let reenabled = ["rg", "--no-follow", "-L", "needle"].map(|word| Token::from_raw(word.to_string()));
         assert_eq!(rg(&reenabled), Some(vec![".".to_string()]));
     }

@@ -30,7 +30,7 @@ pub(crate) fn project_root_from(start: &Path) -> Option<PathBuf> {
 /// beneath `$HOME` — the same command writing a different file depending on where an ancestor config
 /// happened to sit, with nothing on the command line to say which. The output asks for a trust
 /// decision, so the file it names has to be one the reader can predict: the project whose commands
-/// were just analysed. With no project root there is no boundary to search within, so it does not
+/// were just analyzed. With no project root there is no boundary to search within, so it does not
 /// search at all.
 pub(crate) fn project_file_from(start: &Path) -> PathBuf {
     let Some(root) = project_root_from(start) else {

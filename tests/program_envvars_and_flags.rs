@@ -41,6 +41,9 @@ struct EnvFile {
 #[derive(serde::Deserialize)]
 struct EnvHead {
     shape: String,
+    /// Names the variable may hold because they are what runs when it is unset.
+    #[serde(default)]
+    usual: Vec<String>,
 }
 
 #[test]
@@ -113,17 +116,17 @@ fn sweep_every_bare_true_command_across_program_variables_and_options() {
     }
     let env_raw = std::fs::read_to_string(root.join("envvars.toml")).expect("envvars.toml");
     let env_file: EnvFile = toml::from_str(&env_raw).expect("parse envvars.toml");
-    let cmd_vars: Vec<String> = env_file
+    let cmd_vars: Vec<(String, Vec<String>)> = env_file
         .env
         .into_iter()
         .filter(|(_, e)| e.shape == "command")
-        .map(|(k, _)| k.replace('*', "x86_64_apple_darwin"))
+        .map(|(k, e)| (k.replace('*', "x86_64_apple_darwin"), e.usual))
         .collect();
     assert!(!bare_cmds.is_empty());
     assert!(!cmd_vars.is_empty());
     for cmd in ["java", "swiftc", "ulimit"] {
         assert!(command_verdict(cmd).is_allowed(), "bare {cmd} precondition");
-        for var in &cmd_vars {
+        for (var, _) in cmd_vars.iter().filter(|(_, usual)| !usual.iter().any(|u| u == cmd)) {
             let line = format!("{var}={cmd} ls");
             assert!(!command_verdict(&line).is_allowed(), "{line}");
         }

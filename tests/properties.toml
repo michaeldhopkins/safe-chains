@@ -48,7 +48,7 @@ owed = [
   "src/cst/secret_vars_tests.rs::a_quiet_form_stays_approved_for_any_secret_name",
 ]
 "src/cst/cwd_flow.rs" = ["a_union_keeps_every_folder_or_collapses_to_unknown", "a_flow_after_an_or_starts_only_from_failures", "exactly_the_cap_of_distinct_folders_is_kept_and_one_more_collapses", "an_or_keeps_the_successes_of_both_sides_and_the_failures_of_the_last"]
-"src/cst/leaf.rs" = ["any_words_after_an_entry_are_the_entrys"]
+"src/cst/leaf.rs" = ["src/cst/leaf_tests.rs::any_words_after_an_entry_are_the_entrys"]
 "src/cst/redirects.rs" = [
   "src/cst/proptests.rs::safe_redirects_always_pass",
   "src/cst/proptests.rs::redirect_to_auto_executed_target_is_denied",
