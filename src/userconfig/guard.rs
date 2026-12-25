@@ -96,9 +96,8 @@ pub(super) fn normalize_path(raw: &str) -> Result<String, EditError> {
 /// Whether a grant on `path` is the root, the home, or a folder holding the home, with either of
 /// them spelled any way the disk opens it.
 pub(super) fn holds_the_home(path: &str, home: &str) -> bool {
-    let (path, home) = (AnyCase::of(path).key(), AnyCase::of(home).key());
     let path = path.trim_end_matches('/');
-    path.is_empty() || path == "~" || home.strip_prefix(path).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    path.is_empty() || path == "~" || AnyCase::of(home).after(&AnyCase::of(path)).is_some()
 }
 
 /// Refuse a grant that a built-in rule forbids, or that is too wide to mean anything.
@@ -154,20 +153,25 @@ fn runs_later(path: &str) -> bool {
         Some(rest) => format!("{}{rest}", home.trim_end_matches('/')),
         None => p.to_string(),
     };
-    let granted = AnyCase::of(&absolute(path)).key();
+    let granted = AnyCase::of(&absolute(path));
     let on_path = std::env::var("PATH").unwrap_or_default();
     let places = HOME_RUNS_LATER
         .iter()
         .map(|p| format!("{}/{p}", home.trim_end_matches('/')))
         .chain(SYSTEM_RUNS_LATER.iter().map(|p| (*p).to_string()))
         .chain(on_path.split(':').filter(|p| p.starts_with('/')).map(String::from));
-    places.map(|p| AnyCase::of(p.trim_end_matches('/')).key()).filter(|p| !p.is_empty()).any(|place| {
-        let inside = granted == place || granted.starts_with(&format!("{place}/"));
-        let above = place
-            .strip_prefix(&format!("{granted}/"))
-            .is_some_and(|below| !below.split('/').any(|c| c.starts_with('.')));
-        inside || above
-    })
+    places
+        .map(|p| p.trim_end_matches('/').to_string())
+        .filter(|p| !p.is_empty())
+        .map(|p| AnyCase::of(&p))
+        .any(|place| {
+            let inside = granted.after(&place).is_some();
+            let above = place
+                .after(&granted)
+                .and_then(|rest| rest.strip_prefix('/'))
+                .is_some_and(|below| !below.split('/').any(|c| c.starts_with('.')));
+            inside || above
+        })
 }
 
 /// Refuse an entry whose name or shape would approve more than the command written.

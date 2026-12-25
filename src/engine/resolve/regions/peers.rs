@@ -1,6 +1,7 @@
 //! Which paths are peer projects of the workspace.
 
 use super::folder_spelling::{AnyCase, Spelled};
+use super::unicode_spelling::may_be_one_name;
 use super::{Frozen, LocalLocus, Role, protection};
 
 /// Classify `path` as a direct SIBLING of the workspace — a peer project under the same parent
@@ -78,15 +79,19 @@ fn peer_kind(path: &str) -> PeerKind {
     PeerKind::Ordinary
 }
 
-/// Whether `path` may be a peer of the workspace, or a file in one, with the path, the workspace
-/// and the home each spelled any way macOS opens them. [`peer_kind`] admits, so it reads them as
-/// written; this is for refusing.
+/// Whether `path` may be a peer of the workspace, or anything inside one, with the path, the
+/// workspace and the home each spelled any way macOS opens them. [`peer_kind`] admits, so it reads
+/// them as written; this is for refusing.
 pub(crate) fn may_be_a_peer(path: &str) -> bool {
     let (Some(home), crate::pathctx::Root::Known(root)) = (crate::pathctx::home_dir(), crate::pathctx::root()) else {
         return false;
     };
     let any_home = AnyCase::of(&home);
-    let root = AnyCase::of(root.trim_end_matches('/'));
+    let root = match root.strip_prefix('~') {
+        Some(rest) => format!("{}{rest}", home.trim_end_matches('/')),
+        None => root,
+    };
+    let root = AnyCase::of(&root);
     let Some(workspace) = root.after(&any_home).and_then(|rest| rest.strip_prefix('/')) else {
         return false;
     };
@@ -105,5 +110,14 @@ pub(crate) fn may_be_a_peer(path: &str) -> bool {
     let in_workspace = below_home.strip_prefix('/').and_then(|rel| rel.strip_prefix(workspace));
     below_parent
         && !in_workspace.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        && !protection::dot_disqualified_rel(workspace, &Spelled::of(&home))
+        && !protection::dot_disqualified_rel(&dot_worktrees_as_written_here(workspace), &Spelled::of(&home))
+}
+
+/// `workspace` with a first name the disk may open as `.worktrees` written that way, which is the
+/// one hidden folder whose projects have peers.
+fn dot_worktrees_as_written_here(workspace: &str) -> String {
+    match workspace.split_once('/') {
+        Some((first, rest)) if may_be_one_name(first, ".worktrees") => format!(".worktrees/{rest}"),
+        _ => workspace.to_string(),
+    }
 }

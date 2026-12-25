@@ -43,6 +43,17 @@ pub(super) fn wildcard_component(component: &str) -> Option<String> {
     (!component.is_ascii()).then(|| component.chars().map(|c| if c.is_ascii() { c } else { '*' }).collect())
 }
 
+/// Whether the disk may open one entry by both names. Letter case is ignored and a name with a
+/// character outside ASCII is read as the shields read it, so this is for refusing, never admitting.
+pub(super) fn may_be_one_name(a: &str, b: &str) -> bool {
+    match (wildcard_component(a), wildcard_component(b)) {
+        (None, None) => a.eq_ignore_ascii_case(b),
+        (Some(pattern), None) => glob_may_match(&pattern, b),
+        (None, Some(pattern)) => glob_may_match(&pattern, a),
+        (Some(_), Some(_)) => true,
+    }
+}
+
 fn pattern(path: &str) -> Vec<String> {
     path.split('/').map(|c| wildcard_component(c).unwrap_or_else(|| c.to_string())).collect()
 }

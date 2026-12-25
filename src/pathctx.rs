@@ -66,7 +66,7 @@ impl PathCtx {
     #[must_use]
     pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
         let root_str = match root {
-            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => without_dot_components(r),
+            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => without_dot_names(r),
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
         Self { cwd, root: Some(root_str), session_id }
@@ -83,13 +83,6 @@ impl PathCtx {
     }
 }
 
-/// `project/.` names the project. Left in, no path under it matches the root by its text, and a
-/// file of the project reads as a sibling's.
-fn without_dot_components(root: String) -> String {
-    let kept = root.split('/').filter(|part| *part != ".").collect::<Vec<_>>().join("/");
-    if kept.is_empty() { root } else { kept }
-}
-
 thread_local! {
     static CURRENT: RefCell<PathCtx> = const { RefCell::new(PathCtx::no_context()) };
     static REPORTED: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -100,6 +93,20 @@ thread_local! {
 ///
 /// The one place the project root is resolved: the context holds the folder the kernel opens, so no
 /// later check can tell how the root was spelled.
+/// A root without `.` names, doubled or trailing slashes. The rules that read its names
+/// (which folder is its parent) must not answer differently for one; `..` can follow a link, so it
+/// stays.
+fn without_dot_names(root: String) -> String {
+    let names: Vec<&str> = root.split('/').filter(|name| !matches!(*name, "" | ".")).collect();
+    if root.starts_with('/') {
+        format!("/{}", names.join("/"))
+    } else if names.is_empty() {
+        root
+    } else {
+        names.join("/")
+    }
+}
+
 #[must_use]
 pub fn enter(mut ctx: PathCtx) -> Guard {
     let (reported, raw, here, remote) = (

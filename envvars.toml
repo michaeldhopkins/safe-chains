@@ -24,10 +24,12 @@
 #   data-write the value names a file the process WRITES (a trace, a key log) → the write locus.
 #   opaque     the value cannot be judged on its own → presence denies, whatever the value.
 #   config-dir   the value is a directory whose config files programs read (HOME) → allowed only
-#                when it is absolute and lies in the project or under $HOME, and neither it nor a
-#                file in it is a temp root (so the session scratchpad), a sibling project, or the
-#                projects folder above it, in any letter case. Every other folder is refused, since
-#                macOS reaches /tmp by other names too (/System/Volumes/Data, /Volumes/<disk>, /.vol).
+#                when it is written plainly below $HOME or the project: `~`, or either folder exactly
+#                as written, then plain ASCII names with no `.`, `..` or empty one. The disk opens a
+#                folder by many other names (/System/Volumes/Data, /Volumes/<disk>, /.vol, other
+#                letters that fold to these), so none of those is approved. Neither it nor a file in
+#                it may be a temp root (so the session scratchpad), the projects folder above the
+#                project, or anything inside a sibling project the user has not granted.
 #                A relative value is refused: `git -C`, `jj -R` and the like resolve it from another
 #                folder than the one the command starts in. A `for` loop over the variable is judged
 #                item by item the same way, and `read` into it or a bash nameref (`declare -n`) is

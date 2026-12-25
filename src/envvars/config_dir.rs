@@ -21,17 +21,44 @@ pub(super) fn config_file_verdict(value: &str) -> Verdict {
     crate::engine::resolve::execute_file_verdict(value)
 }
 
+/// Admits a folder only as written plainly below the home or the project. Another spelling of
+/// either is not known to be the same folder, so it gets no approval.
 fn in_a_normal_folder(value: &str) -> bool {
+    let home = crate::pathctx::home_dir().filter(|home| home.len() > 1);
+    if value.strip_prefix('~').is_some_and(is_plain) || home.is_some_and(|home| plainly_below(value, &home)) {
+        return true;
+    }
+    let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {
+        return false;
+    };
     let Some(abs) = crate::pathctx::join_cwd(None, value) else {
         return false;
     };
-    let spelled = crate::engine::resolve::regions::Spelled::of(&abs);
-    if crate::engine::resolve::regions::spelled_home().is_some_and(|home| spelled.after(&home).is_some()) {
+    !root.trim_end_matches('/').is_empty()
+        && plainly_below(value, &root)
+        && [abs.clone(), format!("{}/x", abs.trim_end_matches('/'))]
+            .iter()
+            .all(|p| matches!(read_locus(p), LocalLocus::Worktree | LocalLocus::WorktreeTrusted | LocalLocus::User))
+}
+
+fn plainly_below(value: &str, folder: &str) -> bool {
+    value.strip_prefix(folder.trim_end_matches('/')).is_some_and(is_plain)
+}
+
+/// Whether what follows the home or the project is empty, or names below it written one way only:
+/// no `.`, `..` or empty name, and nothing outside printable ASCII, where the disk folds names.
+fn is_plain(rest: &str) -> bool {
+    if rest.is_empty() {
         return true;
     }
-    [abs.clone(), format!("{}/x", abs.trim_end_matches('/'))]
-        .iter()
-        .all(|p| matches!(read_locus(p), LocalLocus::Worktree | LocalLocus::WorktreeTrusted | LocalLocus::User))
+    let Some(below) = rest.strip_prefix('/') else {
+        return false;
+    };
+    let below = below.strip_suffix('/').unwrap_or(below);
+    below.is_empty()
+        || below
+            .split('/')
+            .all(|name| !matches!(name, "" | "." | "..") && name.chars().all(|c| c == ' ' || c.is_ascii_graphic()))
 }
 
 pub(super) fn in_scratch(value: &str) -> bool {
@@ -49,10 +76,20 @@ pub(super) fn in_scratch(value: &str) -> bool {
     let spellings = [crate::pathctx::physical_directory(&abs), abs];
     spellings.iter().flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))]).any(|p| match write_locus(&p) {
         LocalLocus::Temp | LocalLocus::SandboxScope | LocalLocus::Adjacent => true,
-        LocalLocus::Worktree | LocalLocus::WorktreeTrusted => false,
-        // A peer the spelling hid from `write_locus`.
-        _ => crate::engine::resolve::regions::may_be_a_peer(&p),
+        // The peer question comes first: a frozen name inside a peer answers as the project's own
+        // would, and another spelling hides the peer altogether. A grant is the person's own word.
+        locus => {
+            crate::engine::resolve::regions::may_be_a_peer(&p)
+                && !(matches!(locus, LocalLocus::Worktree | LocalLocus::WorktreeTrusted) && in_a_granted_folder(&p))
+        }
     })
+}
+
+fn in_a_granted_folder(path: &str) -> bool {
+    std::path::Path::new(path)
+        .ancestors()
+        .filter_map(std::path::Path::to_str)
+        .any(crate::engine::resolve::regions::granted_for_writing)
 }
 
 #[cfg(test)]

@@ -64,14 +64,8 @@ fn a_peer_of_a_project_is_refused_whichever_side_is_spelled_outside_ascii() {
 #[test]
 fn a_home_value_that_is_not_written_plainly_is_refused() {
     let commands: Vec<String> = [
-        "/System/Volumes/Data/Users/sc-rev",
-        "/System/Volumes/Data/Users/sc-rev/.cache/x",
-        "/USERS/sc-rev/.cache/x",
-        "/Users/SC-REV",
-        "/Users/sc-rev/./.cache",
-        "/Users/sc-rev/projects/../.cache",
-        "/Users/sc-rev//.cache",
-        "/Users/sc-rev/r\u{E9}sum\u{E9}",
+        "/System/Volumes/Data/Users/sc-rev", "/System/Volumes/Data/Users/sc-rev/.cache/x", "/USERS/sc-rev/.cache/x", "/Users/SC-REV",
+        "/Users/sc-rev/./.cache", "/Users/sc-rev/projects/../.cache", "/Users/sc-rev//.cache", "/Users/sc-rev/r\u{E9}sum\u{E9}",
         "'/Users/sc-rev/a\u{1}b'",
     ]
     .iter()
@@ -113,12 +107,15 @@ fn a_frozen_name_inside_a_peer_is_refused_as_the_peer_is() {
 
 #[test]
 fn a_frozen_name_inside_a_granted_peer_stays_a_config_folder() {
-    crate::engine::resolve::regions::with_grants(&[("/Users/sc-rev/projects/sib", true, true)], || {
+    // Grants are matched against the process home, so this one cannot use a made-up home.
+    let home = crate::process_home::var().expect("the grant case needs HOME");
+    let root = format!("{home}/projects/app");
+    crate::engine::resolve::regions::with_grants(&[(&format!("{home}/projects/sib"), true, true)], || {
         for value in ["sib", "sib/.git", "sib/cfg"] {
-            assert!(allowed(&format!("HOME={HOME}/projects/{value} git log")), "{value}");
+            assert!(allowed_in(&home, &root, &format!("HOME={home}/projects/{value} git log")), "{value}");
         }
         for value in ["other", "other/.git"] {
-            assert!(!allowed(&format!("HOME={HOME}/projects/{value} git log")), "{value}");
+            assert!(!allowed_in(&home, &root, &format!("HOME={home}/projects/{value} git log")), "{value}");
         }
     });
 }
@@ -135,11 +132,8 @@ fn a_dot_worktrees_project_in_any_case_has_the_same_peers() {
 fn a_root_with_a_dot_component_answers_as_without_it() {
     let plain = "/Users/sc-rev/projects/app";
     let commands: Vec<String> = [
-        "HOME=/Users/sc-rev/projects/sib git log",
-        "HOME=/Users/sc-rev/projects/app git log",
-        "HOME=/Users/sc-rev/.cache git log",
-        "echo x > /Users/sc-rev/projects/sib/notes.txt",
-        "cat /Users/sc-rev/projects/sib/notes.txt",
+        "HOME=/Users/sc-rev/projects/sib git log", "HOME=/Users/sc-rev/projects/app git log", "HOME=/Users/sc-rev/.cache git log",
+        "echo x > /Users/sc-rev/projects/sib/notes.txt", "cat /Users/sc-rev/projects/sib/notes.txt",
         "rm /Users/sc-rev/projects/app/notes.txt",
     ]
     .map(String::from)

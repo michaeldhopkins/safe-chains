@@ -279,12 +279,10 @@ proptest! {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn the_data_volume_spelling_of_a_folder_in_the_home_is_answered_as_the_plain_one() {
+fn the_data_volume_spelling_of_a_folder_in_the_home_is_never_approved() {
     let home = crate::process_home::var().expect("the alias cases need HOME");
     for folder in ["projects/sibling", ".ssh", ".cache/x"] {
-        let plain = in_project(&format!("HOME={home}/{folder} git log"));
-        let data = in_project(&format!("HOME=/System/Volumes/Data{home}/{folder} git log"));
-        assert_eq!(data, plain, "{folder}");
+        assert!(!in_project(&format!("HOME=/System/Volumes/Data{home}/{folder} git log")), "{folder}");
     }
 }
 
