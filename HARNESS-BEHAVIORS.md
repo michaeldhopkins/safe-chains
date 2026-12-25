@@ -165,7 +165,7 @@ Notes:
 
 Checked against the grok 1.0.112 docs, 2026-12-18 (nothing was driven on 1.0.112). Last driven live: grok 1.0.62, 2026-10-21 (the ask/deny split).
 
-- **Grok 2.0.25 (2026-12-24).** The model's shell tool is `Shell`, and `Execute` runs a JavaScript cell whose `host.run(command)` starts a shell. Both reach the hook as `run_terminal_command`: a gated command was asked about in `default` and denied in `bypassPermissions`, and did not run. A project under a temporary folder gets an ask even for `mkdir`.
+- **Grok 2.0.25 (2026-12-24).** The model's shell tool is `Shell`, and `Execute` runs a JavaScript cell whose `host.run(command)` starts a shell. Both reach the hook as `run_terminal_command`: a gated command was asked about in `default` and denied in `bypassPermissions`, and did not run. `tests/grok_e2e.rs` drives `Shell`; `Execute` was driven once by a probe that was not kept as a test.
 
 Tested: grok 2.0.25 2026-12-24
 
@@ -628,6 +628,8 @@ The last live drive, below, is `cursor-agent` v2026.07.16.
   the hook input`); a parsed gated command does not emit `ask`. While the v2026.07.16 result holds, the deny
   is the protective lever and the allow is inert. A gated command is a hard block;
   the escape is a safe-chains grant, not Cursor's prompt.
+
+Tested: cursor 2026.07.16 2026-07-17
 
 Verified: cursor 2026.12.23 2026-12-24
 

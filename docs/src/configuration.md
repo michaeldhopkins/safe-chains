@@ -153,6 +153,8 @@ Cursor exposes a dedicated `beforeShellExecution` event that fires only on shell
 
 Cursor hooks fail-open by default. If you want safe-chains failures to block (rather than silently letting commands through), add `"failClosed": true` to the entry.
 
+safe-chains was last run inside Cursor's CLI (`cursor-agent` 2026.07.16) on 2026-07-17: the hook ran, a `deny` stopped the command, and an `allow` did not skip Cursor's own prompt. Newer Cursor versions have not been tested.
+
 ## Grok CLI (xAI)
 
 Run `safe-chains --setup --tool=grok` to write `~/.grok/hooks/safe-chains.json`. Grok's shell tool is `run_terminal_command`, matched by `Bash`. Manual config:
