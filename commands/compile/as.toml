@@ -6,7 +6,6 @@ url = "https://sourceware.org/binutils/docs/as/"
 researched_version = "GNU binutils 2.46 (Feb 2026); Apple as via Xcode 16 (deprecated shim to clang integrated assembler, cctools)"
 level = "SafeWrite"
 bare = true
-tolerate_unknown_short = true
 standalone = [
     "--32", "--64", "--alternate", "--compress-debug-sections", "--dump-config",
     "--fatal-warnings", "--gdwarf-2", "--gdwarf-3", "--gdwarf-4", "--gdwarf-5",

@@ -55,6 +55,17 @@ pub(super) fn match_flag<'a>(
             return Some((role, values, 1));
         }
     }
+    if t.starts_with('-')
+        && !t.starts_with("--")
+        && let Some((role, glued)) = flags
+            .iter()
+            .filter(|(flag, role)| flag.len() > 2 && flag.starts_with('-') && !flag.starts_with("--") && **role != Role::Ignore)
+            .filter_map(|(flag, &role)| t.strip_prefix(flag.as_str()).filter(|rest| !rest.is_empty()).map(|rest| (flag.len(), role, rest)))
+            .max_by_key(|&(len, _, _)| len)
+            .map(|(_, role, rest)| (role, rest))
+    {
+        return Some((role, short_attached(glued), 1));
+    }
     let cluster = t.strip_prefix('-').filter(|c| !c.starts_with('-') && !c.is_empty())?;
     flags
         .iter()

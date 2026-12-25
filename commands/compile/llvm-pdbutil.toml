@@ -6,8 +6,14 @@ researched_version = "LLVM 22.x"
 level = "SafeRead"
 writes_cwd = "named"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+single_dash_words = true
+standalone = [
+    "--all", "--files", "--globals", "--headers", "--help", "--lines",
+    "--modules", "--publics", "--streams", "--summary", "--symbols", "--types",
+    "--version",
+    "-?", "-all", "-files", "-globals", "-h", "-headers", "-lines",
+    "-modules", "-publics", "-streams", "-summary", "-symbols", "-types",
+]
 valued = ["--pdb", "-o", "-pdb"]
 write_flags = ["--pdb", "-o", "-pdb"]
 examples_safe = ["llvm-pdbutil dump a.pdb"]

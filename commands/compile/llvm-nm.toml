@@ -5,5 +5,12 @@ url = "https://llvm.org/docs/CommandGuide/llvm-nm.html"
 researched_version = "LLVM 22.x"
 level = "SafeRead"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+standalone = [
+    "--defined-only", "--demangle", "--dynamic", "--extern-only", "--help",
+    "--no-demangle", "--no-sort", "--numeric-sort", "--print-armap",
+    "--print-file-name", "--print-size", "--reverse-sort", "--size-sort",
+    "--undefined-only", "--version",
+    "-?", "-A", "-B", "-C", "-D", "-P", "-S", "-U", "-a", "-g", "-h", "-j",
+    "-n", "-o", "-p", "-r", "-s", "-u", "-v",
+]
+valued = ["--arch", "--format", "--radix", "-f", "-t"]

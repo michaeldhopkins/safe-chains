@@ -5,5 +5,8 @@ url = "https://emscripten.org/docs/tools_reference/emar.html"
 researched_version = "Emscripten 6.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-h"]
+standalone = [
+    "--help", "--version",
+    "-D", "-S", "-T", "-U", "-a", "-b", "-c", "-d", "-f", "-h", "-i", "-l",
+    "-m", "-o", "-p", "-q", "-r", "-s", "-t", "-u", "-v", "-x",
+]

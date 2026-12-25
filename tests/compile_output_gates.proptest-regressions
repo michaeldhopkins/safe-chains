@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d41a6e4aa84a5e46eb8ca8edecf503ec87a9211ca700356fa97980d96437ee05 # shrinks to entry_idx = 9, opt = "-Xclang", path = "/etc/x"
+cc c3ac94cf9f663610e6b60a8396c2fbbddb452677ec0f74fde0e99bcb14c150e1 # shrinks to entry_idx = 207, opt = "-MF", path = "/etc/x"
+cc 5ec372bb5ecb4372c3bdbbdb39f9a4e2754b7f5f33f1cf812239249a569c0c2f # shrinks to entry_idx = 279, opt = "-D-", path = "/tmp/evil"
+cc c73cf7a6b091d7a4be26bcad7839f4b147ca3a51db69fcfb4c5fb8dcd3ef303e # shrinks to entry_idx = 749, opt = "/OUT:", path = "/tmp/evil"
+cc c293fa36a5593eaa128b4d849c959d01205f2c22052b681b8b4110112950f746 # shrinks to entry_idx = 289, opt = "-MF", path = "../outside/x"

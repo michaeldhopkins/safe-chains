@@ -5,8 +5,11 @@ url = "https://llvm.org/docs/CommandGuide/llvm-dis.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+single_dash_words = true
+standalone = [
+    "--help", "--preserve-ll-uselistorder", "--show-annotations", "--version",
+    "-?", "-f", "-h", "-preserve-ll-uselistorder", "-show-annotations",
+]
 valued = ["-o"]
 examples_safe = ["llvm-dis -o ./out.ll a.bc"]
 examples_denied = ["llvm-dis a.bc -o ~/.zshrc"]

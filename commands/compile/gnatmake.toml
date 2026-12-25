@@ -6,11 +6,15 @@ url = "https://gcc.gnu.org/onlinedocs/gnat_ugn/"
 researched_version = "GNAT 16.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-h", "-v"]
-valued = ["-D", "-o", "-oF", "-of"]
+standalone = [
+    "--help", "--version",
+    "-O", "-O0", "-O1", "-O2", "-O3", "-Os", "-b", "-c", "-f", "-g",
+    "-gnat2012", "-gnat2022", "-gnata", "-gnatwa", "-gnatwe", "-gnatyy", "-h",
+    "-k", "-l", "-m", "-q", "-s", "-v", "-z",
+]
+valued = ["-D", "-I", "-P", "-aI", "-aO", "-j", "-o", "-oF", "-of"]
 examples_safe = ["gnatmake -o ./out a.adb"]
 examples_denied = ["gnatmake a.adb -o ~/.zshrc"]
 
 [command.path_gate]
-flags = { "-D" = "write", "-o" = "write", "-oF" = "write", "-of" = "write" }
+flags = { "-D" = "write", "-I" = "read", "-P" = "read", "-aI" = "read", "-aO" = "read", "-o" = "write", "-oF" = "write", "-of" = "write" }

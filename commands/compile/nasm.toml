@@ -5,11 +5,14 @@ url = "https://www.nasm.us/"
 researched_version = "NASM 2.16.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h", "-v"]
-valued = ["-MF", "-Z", "-l", "-o"]
+standalone = [
+    "--help", "--version",
+    "-?", "-E", "-M", "-MD", "-MG", "-MP", "-O", "-O0", "-O1", "-O2", "-O3",
+    "-Ox", "-g", "-h", "-s", "-t", "-v", "-w",
+]
+valued = ["-D", "-F", "-I", "-MF", "-MQ", "-MT", "-U", "-Z", "-f", "-i", "-l", "-o"]
 examples_safe = ["nasm -o ./out.o a.asm"]
 examples_denied = ["nasm a.asm -o ~/.zshrc"]
 
 [command.path_gate]
-flags = { "-MF" = "write", "-Z" = "write", "-l" = "write", "-o" = "write" }
+flags = { "-I" = "read", "-MF" = "write", "-Z" = "write", "-i" = "read", "-l" = "write", "-o" = "write" }

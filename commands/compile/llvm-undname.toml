@@ -5,5 +5,9 @@ url = "https://llvm.org/docs/CommandGuide/llvm-undname.html"
 researched_version = "LLVM 22.x"
 level = "SafeRead"
 bare = true
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+single_dash_words = true
+standalone = [
+    "--help", "--no-access-specifier", "--no-calling-convention",
+    "--no-member-type", "--no-return-type", "--version",
+    "-?", "-h",
+]

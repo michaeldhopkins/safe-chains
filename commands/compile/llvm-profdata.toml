@@ -6,9 +6,14 @@ researched_version = "LLVM 22.x"
 level = "SafeWrite"
 writes_cwd = "named"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
-valued = ["--output", "-o", "-output"]
+single_dash_words = true
+standalone = [
+    "--all-functions", "--binary", "--counts", "--detailed-summary", "--help",
+    "--instr", "--sample", "--sparse", "--text", "--version",
+    "-?", "-all-functions", "-binary", "-counts", "-detailed-summary", "-h",
+    "-instr", "-sample", "-sparse", "-text",
+]
+valued = ["--output", "--topn", "-o", "-output", "-topn"]
 examples_safe = ["llvm-profdata merge a.profraw -o ./out.profdata"]
 examples_denied = ["llvm-profdata merge a.profraw -o ~/.zshrc"]
 

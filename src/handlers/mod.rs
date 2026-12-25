@@ -25,6 +25,7 @@ mod ancestor_code;
 pub mod android;
 mod cargo_doc_config;
 mod cargo_runs_this;
+mod compile;
 pub mod coreutils;
 pub mod df;
 pub(crate) mod direct_script;
@@ -198,7 +199,11 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
     let Some(first) = tokens.first() else {
         return false;
     };
-    let specific = match crate::registry::canonical_name(first.command_name()) {
+    let canonical = crate::registry::canonical_name(first.command_name());
+    if compile::is_compiler_command(canonical) && compile::refuses_compiler_args(canonical, tokens) {
+        return true;
+    }
+    let specific = match canonical {
         "cargo" => {
             safe_chains::cargo_run_reaches_a_rule_change(tokens)
                 || cargo_doc_config::sets_unvetted_config(tokens)

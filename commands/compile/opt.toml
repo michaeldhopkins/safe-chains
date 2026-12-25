@@ -5,9 +5,15 @@ url = "https://llvm.org/docs/CommandGuide/opt.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h", "-v"]
-valued = ["-load", "-load-pass-plugin", "-o"]
+single_dash_words = true
+standalone = [
+    "--disable-output", "--help", "--print-after-all", "--print-before-all",
+    "--stats", "--time-passes", "--verify", "--version",
+    "-?", "-O0", "-O1", "-O2", "-O3", "-Os", "-Oz", "-S", "-disable-output",
+    "-h", "-print-after-all", "-print-before-all", "-stats", "-time-passes",
+    "-v", "-verify",
+]
+valued = ["-load", "-load-pass-plugin", "-mattr", "-mcpu", "-mtriple", "-o", "-passes"]
 examples_safe = [
     "opt -S a.bc",
     "opt -S a.bc -o ./out.ll",

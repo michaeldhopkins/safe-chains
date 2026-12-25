@@ -5,11 +5,21 @@ url = "https://llvm.org/docs/CommandGuide/llvm-cov.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
-valued = ["--output-dir", "-o", "-output-dir"]
+single_dash_words = true
+standalone = [
+    "--help", "--show-branches", "--show-line-counts", "--show-regions",
+    "--summary-only", "--use-color", "--version",
+    "-?", "-h", "-show-line-counts", "-show-regions", "-summary-only",
+    "-use-color",
+]
+valued = [
+    "--format", "--ignore-filename-regex", "--instr-profile", "--object",
+    "--output-dir",
+    "-format", "-ignore-filename-regex", "-instr-profile", "-o", "-object",
+    "-output-dir",
+]
 examples_safe = ["llvm-cov --version"]
 examples_denied = ["llvm-cov show -o ~/.zshrc a", "llvm-cov show --output-dir ~/.zshrc a"]
 
 [command.path_gate]
-flags = { "--output-dir" = "write", "-o" = "write", "-output-dir" = "write" }
+flags = { "--instr-profile" = "read", "--object" = "read", "--output-dir" = "write", "-instr-profile" = "read", "-o" = "write", "-object" = "read", "-output-dir" = "write" }

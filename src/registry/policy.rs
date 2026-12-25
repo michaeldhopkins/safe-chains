@@ -56,6 +56,10 @@ pub(crate) fn declares_standalone(cmd: &str, flag: &str) -> bool {
     super::lookup_spec(cmd).is_some_and(|spec| spec.kind.declares_standalone(flag))
 }
 
+pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
+    super::lookup_spec(cmd).is_some_and(|spec| spec.kind.declares_valued(flag))
+}
+
 impl DispatchKind {
     /// Whether any scope of this command lists `flag` as standalone.
     pub(super) fn declares_standalone(&self, flag: &str) -> bool {
@@ -74,6 +78,25 @@ impl DispatchKind {
             DispatchKind::Custom { subs, handler_policies, .. } => {
                 subs.iter().any(|sub| sub.kind.declares_standalone(flag))
                     || handler_policies.values().any(|policy| lists(&policy.standalone))
+            }
+            DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => false,
+        }
+    }
+
+    pub(super) fn declares_valued(&self, flag: &str) -> bool {
+        let lists = |flags: &[String]| flags.iter().any(|f| f == flag);
+        match self {
+            DispatchKind::Policy { policy, .. }
+            | DispatchKind::RequireAny { policy, .. }
+            | DispatchKind::WriteFlagged { policy, .. }
+            | DispatchKind::Executor { policy, .. } => lists(&policy.valued),
+            DispatchKind::FirstArg { valued, .. } | DispatchKind::Wrapper { valued, .. } => lists(valued),
+            DispatchKind::Branching { pre_valued, subs, .. } => {
+                lists(pre_valued) || subs.iter().any(|sub| sub.kind.declares_valued(flag))
+            }
+            DispatchKind::VerbChain(spec) => lists(&spec.main_valued),
+            DispatchKind::Custom { subs, handler_policies, .. } => {
+                subs.iter().any(|sub| sub.kind.declares_valued(flag)) || handler_policies.values().any(|policy| lists(&policy.valued))
             }
             DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => false,
         }

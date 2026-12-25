@@ -5,11 +5,11 @@ url = "https://llvm.org/docs/CommandGuide/llvm-dwp.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
-valued = ["-o"]
+single_dash_words = true
+standalone = ["--continue-on-cu-index-overflow", "--help", "--version", "-?", "-h"]
+valued = ["-e", "-o"]
 examples_safe = ["llvm-dwp -o ./out.dwp a.dwo"]
 examples_denied = ["llvm-dwp a.dwo -o ~/.zshrc"]
 
 [command.path_gate]
-flags = { "-o" = "write" }
+flags = { "-e" = "read", "-o" = "write" }

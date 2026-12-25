@@ -5,5 +5,18 @@ url = "https://llvm.org/docs/CommandGuide/llvm-objdump.html"
 researched_version = "LLVM 22.x"
 level = "SafeRead"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+standalone = [
+    "--all-headers", "--archive-headers", "--demangle", "--disassemble",
+    "--disassemble-all", "--dwarf", "--dynamic-reloc", "--dynamic-syms",
+    "--file-headers", "--full-contents", "--headers", "--help",
+    "--line-numbers", "--macho", "--no-show-raw-insn", "--private-headers",
+    "--raw-clang-ast", "--reloc", "--section-headers", "--source", "--syms",
+    "--unwind-info", "--version",
+    "-?", "-C", "-D", "-R", "-S", "-T", "-a", "-d", "-f", "-h", "-l", "-m",
+    "-p", "-r", "-s", "-t", "-u", "-x",
+]
+valued = [
+    "--arch", "--disassemble-symbols", "--mattr", "--mcpu", "--section",
+    "--start-address", "--stop-address", "--triple",
+    "-M", "-j",
+]

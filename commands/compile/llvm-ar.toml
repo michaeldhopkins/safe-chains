@@ -6,5 +6,9 @@ url = "https://llvm.org/docs/CommandGuide/llvm-ar.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+standalone = [
+    "--help", "--thin", "--version",
+    "-?", "-D", "-S", "-T", "-U", "-a", "-b", "-c", "-d", "-f", "-h", "-i",
+    "-l", "-m", "-o", "-p", "-q", "-r", "-s", "-t", "-u", "-v", "-x",
+]
+valued = ["--format"]

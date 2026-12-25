@@ -6,11 +6,24 @@ url = "https://lld.llvm.org/"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h", "-v"]
-valued = ["--Map", "--dependency-file", "--plugin", "--reproduce", "-Map", "-dependency-file", "-o", "-plugin", "-reproduce"]
+standalone = [
+    "--allow-shlib-undefined", "--allow-undefined", "--as-needed",
+    "--build-id", "--demangle", "--eh-frame-hdr", "--export-all",
+    "--gc-sections", "--help", "--no-as-needed", "--no-demangle",
+    "--no-entry", "--no-gc-sections", "--no-threads", "--no-undefined",
+    "--strip-all", "--strip-debug", "--threads", "--version",
+    "-?", "-Bdynamic", "-Bstatic", "-Bsymbolic", "-S", "-h", "-nostdlib",
+    "-pie", "-r", "-s", "-shared", "-static", "-v",
+]
+valued = [
+    "--Map", "--dependency-file", "--export", "--plugin", "--reproduce",
+    "--rpath", "--soname",
+    "-L", "-Map", "-arch", "-dependency-file", "-e", "-framework", "-l", "-o",
+    "-platform_version", "-plugin", "-reproduce", "-rpath", "-soname",
+    "-syslibroot", "-u", "-z",
+]
 examples_safe = ["ld.lld -o ./out a.o"]
 examples_denied = ["ld.lld a.o -o ~/.zshrc", "ld.lld -plugin /tmp/evil.so a.o"]
 
 [command.path_gate]
-flags = { "--Map" = "write", "--dependency-file" = "write", "--plugin" = "exec", "--reproduce" = "write", "-Map" = "write", "-dependency-file" = "write", "-o" = "write", "-plugin" = "exec", "-reproduce" = "write" }
+flags = { "--Map" = "write", "--dependency-file" = "write", "--plugin" = "exec", "--reproduce" = "write", "-L" = "read", "-Map" = "write", "-dependency-file" = "write", "-o" = "write", "-plugin" = "exec", "-reproduce" = "write", "-syslibroot" = "read" }

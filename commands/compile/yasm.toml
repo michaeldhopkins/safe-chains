@@ -5,11 +5,10 @@ url = "https://yasm.tortall.net/"
 researched_version = "Yasm 1.3.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
-valued = ["-E", "-l", "-o"]
+standalone = ["--help", "--version", "-?", "-M", "-e", "-h", "-s", "-w"]
+valued = ["-D", "-E", "-I", "-L", "-U", "-X", "-a", "-f", "-g", "-i", "-l", "-m", "-o", "-p", "-r"]
 examples_safe = ["yasm -o ./out.o a.asm"]
 examples_denied = ["yasm a.asm -o ~/.zshrc"]
 
 [command.path_gate]
-flags = { "-E" = "write", "-l" = "write", "-o" = "write" }
+flags = { "-E" = "write", "-I" = "read", "-i" = "read", "-l" = "write", "-o" = "write" }

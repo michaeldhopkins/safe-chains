@@ -6,5 +6,16 @@ url = "https://llvm.org/docs/CommandGuide/llvm-objcopy.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
+standalone = [
+    "--discard-all", "--discard-locals", "--help", "--only-keep-debug",
+    "--preserve-dates", "--strip-all", "--strip-all-gnu", "--strip-debug",
+    "--strip-dwo", "--strip-non-alloc", "--strip-sections", "--strip-unneeded",
+    "--version",
+    "-?", "-S", "-X", "-d", "-g", "-h", "-p", "-x",
+]
+valued = [
+    "--binary-architecture", "--input-target", "--keep-symbol",
+    "--only-section", "--output-target", "--remove-section",
+    "--rename-section", "--strip-symbol",
+    "-B", "-I", "-K", "-N", "-O", "-R", "-j",
+]

@@ -544,6 +544,10 @@ owed = [
   "src/pathctx/rails_env_tests.rs::nested_guards_restore_outer_state_on_drop",
 ]
 "src/handlers/safe_chains.rs" = ["no_rule_change_is_ever_approved", "no_rule_change_is_approved_through_cargo_run"]
+"src/handlers/compile.rs" = [
+  "passthrough_options_are_refused_for_every_compiler",
+  "unlisted_windows_slash_options_are_always_refused",
+]
 "src/handlers/shell.rs" = [
   "loop_control_bare_or_single_digit_is_inert",
   "loop_control_other_inputs_are_denied",

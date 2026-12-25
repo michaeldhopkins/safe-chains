@@ -6,12 +6,12 @@ researched_version = "LLVM 22.x"
 level = "SafeRead"
 writes_cwd = "named"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h"]
-valued = ["--output", "-o", "-output"]
+single_dash_words = true
+standalone = ["--help", "--symbolize", "--version", "-?", "-h", "-symbolize"]
+valued = ["--format", "--instr_map", "--output", "--sort", "--top", "-format", "-instr_map", "-o", "-output", "-sort", "-top"]
 write_flags = ["--output", "-o", "-output"]
 examples_safe = ["llvm-xray convert -o ./out a"]
 examples_denied = ["llvm-xray convert -o ~/.zshrc a"]
 
 [command.path_gate]
-flags = { "--output" = "write", "-o" = "write", "-output" = "write" }
+flags = { "--instr_map" = "read", "--output" = "write", "-instr_map" = "read", "-o" = "write", "-output" = "write" }

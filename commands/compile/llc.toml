@@ -5,9 +5,13 @@ url = "https://llvm.org/docs/CommandGuide/llc.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
-standalone = ["--help", "--version", "-?", "-h", "-v"]
-valued = ["-o"]
+single_dash_words = true
+standalone = [
+    "--help", "--version",
+    "-?", "-O0", "-O1", "-O2", "-O3", "-h", "-stats", "-time-passes", "-v",
+    "-verify-machineinstrs",
+]
+valued = ["-code-model", "-filetype", "-float-abi", "-fp-contract", "-march", "-mattr", "-mcpu", "-mtriple", "-o", "-relocation-model", "-x"]
 examples_safe = ["llc -o ./out.s a.bc"]
 examples_denied = ["llc a.bc -o ~/.zshrc"]
 
