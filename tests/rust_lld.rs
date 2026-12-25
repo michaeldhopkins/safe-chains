@@ -46,3 +46,21 @@ fn rust_lld_refuses_linking_plugins_response_files_and_extra_args() {
         assert_eq!(command_verdict(cmd), Verdict::Denied, "must deny: {cmd}");
     }
 }
+
+#[test]
+fn lld_reproduce_is_a_write_target_for_every_command() {
+    for target in ["/etc/x", "~/.zshrc", "~/.ssh/authorized_keys", "../repro.tar"] {
+        for cmd in [
+            format!("LLD_REPRODUCE={target} rust-lld -flavor gnu --version"),
+            format!("LLD_REPRODUCE={target} rust-lld --version"),
+            format!("export LLD_REPRODUCE={target}; rust-lld --version"),
+            format!("env LLD_REPRODUCE={target} rust-lld -flavor gnu --version"),
+            format!("LLD_REPRODUCE={target} cargo build"),
+            format!("LLD_REPRODUCE={target} ls"),
+        ] {
+            assert_eq!(command_verdict(&cmd), Verdict::Denied, "must deny outside write: {cmd}");
+        }
+    }
+    assert_eq!(command_verdict("LLD_REPRODUCE=./repro.tar rust-lld -flavor gnu --version"), Verdict::Allowed(SafetyLevel::SafeWrite));
+    assert_eq!(command_verdict("LLD_REPRODUCE= rust-lld --version"), Verdict::Allowed(SafetyLevel::Inert));
+}

@@ -1474,6 +1474,12 @@ path_flags = [{ flag = "-L", role = "exec", sep = "space" }]
 because = "linker flags read by make and build scripts"
 measured = false
 target_spellings = true
+[env.LLD_REPRODUCE]
+shape = "data-write"
+single_value = true
+because = "LLVM lld (including rust-lld) writes a tar archive of linker inputs and response files to this path before exiting, including on --version"
+measured = false
+
 [env.PYTEST_ADDOPTS]
 shape = "option-string"
 syntax = "pytest"
