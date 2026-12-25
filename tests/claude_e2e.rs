@@ -3,12 +3,17 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/loopback_endpoint.rs"]
 mod loopback_endpoint;
 
 use std::process::Command;
 
 use loopback_endpoint::{LoopbackEndpoint, Turn, find_binary_or_skip, install_logging_shim, read_hook_calls, run_child, sealed_command};
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -17,8 +22,7 @@ fn claude_drives_allow_and_default_refusal_without_account() {
     let Some(claude) = find_binary_or_skip("CLAUDE_BIN", "claude", "tests/claude_e2e.rs") else {
         return;
     };
-    let tmp = tempfile::Builder::new().prefix("sc-claude-e2e-").tempdir().expect("tempdir");
-    let home = tmp.path().canonicalize().expect("canon home");
+    let (_tmp, home) = fake_home();
     let project = home.join("projects/proj");
     std::fs::create_dir_all(project.join(".git")).expect("mkdir git");
     std::fs::create_dir_all(home.join(".claude")).expect("mkdir .claude");
@@ -38,7 +42,7 @@ fn claude_drives_allow_and_default_refusal_without_account() {
         vec![
             Turn::Tool { name: "Bash".into(), arguments: serde_json::json!({ "command": "mkdir safe-ran" }) },
             Turn::Tool { name: "Bash".into(), arguments: serde_json::json!({ "command": "sh -c 'eval \"touch gated-ran\"'" }) },
-            Turn::Tool { name: "Bash".into(), arguments: serde_json::json!({ "command": "mkdir ../outside-ran" }) },
+            Turn::Tool { name: "Bash".into(), arguments: serde_json::json!({ "command": REFUSED_WRITE }) },
             Turn::Text("done"),
         ],
     );
@@ -59,7 +63,7 @@ fn claude_drives_allow_and_default_refusal_without_account() {
 
     assert!(project.join("safe-ran").is_dir(), "safe command did not run");
     assert!(!project.join("gated-ran").exists(), "gated command ran in -p");
-    assert!(!home.join("projects/outside-ran").exists(), "outside-workspace write ran in -p");
+    assert!(!refused_write_ran(&home), "outside-workspace write ran in -p");
 
     let calls = read_hook_calls(&log_dir);
     assert_eq!(calls.len(), 3, "expected 3 hook calls, got {calls:#?}");

@@ -6,6 +6,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/model_endpoint.rs"]
 mod model_endpoint;
 
@@ -15,6 +18,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use model_endpoint::{ModelEndpoint, Turn};
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -77,7 +82,10 @@ struct CopilotEnv {
 
 impl CopilotEnv {
     fn new(bin: PathBuf) -> Self {
-        let home = canonical_tempdir();
+        Self::in_home(canonical_tempdir(), bin)
+    }
+
+    fn in_home(home: tempfile::TempDir, bin: PathBuf) -> Self {
         let jj_cfg_dir = home.path().join(".config/jj");
         std::fs::create_dir_all(&jj_cfg_dir).expect("mkdir jj config");
         std::fs::write(jj_cfg_dir.join("config.toml"), "[user]\nname = \"Test\"\nemail = \"test@example.com\"\n").expect("write jj config");
@@ -351,4 +359,20 @@ fn copilot_a_timed_out_hook_leaves_copilots_own_permission_rules_in_force() {
     let outputs = tool_outputs(&requests);
     assert!(outputs.iter().any(|o| o.contains("Permission denied")), "the write was not refused: {outputs:?}");
     assert!(!target.exists(), "a write ran after the hook timed out: {outputs:?}");
+}
+
+#[test]
+fn copilot_does_not_run_the_refused_write() {
+    let Some(bin) = copilot_bin() else { return };
+    let (home, _) = fake_home();
+    let env = CopilotEnv::in_home(home, bin);
+    assert!(env.run_setup().status.success());
+
+    let (_stdout, stderr, code, requests) =
+        env.drive(&env.project, vec![bash_turn("mkdir safe-ran"), bash_turn(REFUSED_WRITE), Turn::Text("done")]);
+    assert_eq!(code, Some(0), "stderr={stderr}");
+    assert!(env.project.join("safe-ran").is_dir(), "approved mkdir did not run");
+    let outputs = tool_outputs(&requests);
+    assert!(!refused_write_ran(env.home.path()), "the refused write ran: {outputs:?}");
+    assert!(outputs.iter().any(|o| o.contains("Permission denied")), "the write was not denied: {outputs:?}");
 }

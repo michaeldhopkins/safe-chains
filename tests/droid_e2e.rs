@@ -6,6 +6,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/model_endpoint.rs"]
 mod model_endpoint;
 
@@ -15,6 +18,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use model_endpoint::{ModelEndpoint, Turn};
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -96,7 +101,10 @@ struct DroidEnv {
 
 impl DroidEnv {
     fn new(bin: PathBuf) -> Self {
-        let home = canonical_tempdir();
+        Self::in_home(canonical_tempdir(), bin)
+    }
+
+    fn in_home(home: tempfile::TempDir, bin: PathBuf) -> Self {
         let jj_cfg = home.path().join(".config/jj");
         std::fs::create_dir_all(&jj_cfg).expect("mkdir jj config");
         std::fs::write(jj_cfg.join("config.toml"), "[user]\nname = \"Test\"\nemail = \"test@example.com\"\n").expect("write jj cfg");
@@ -432,4 +440,20 @@ fn droid_a_missing_hook_leaves_the_high_risk_refusal_in_force() {
     assert!(!requests.is_empty(), "droid never reached the model: stderr={stderr}");
     assert!(stderr.contains("/nonexistent/safe-chains"), "the missing hook was never tried: code={code:?} stderr={stderr}");
     assert!(!env.project.join("made-without-hook").exists(), "high-risk command ran: {:?}", tool_outputs(&requests));
+}
+
+#[test]
+fn droid_does_not_run_the_refused_write() {
+    let Some(bin) = droid_bin() else { return };
+    let (home, _) = fake_home();
+    let env = DroidEnv::in_home(home, bin);
+    assert!(env.run_setup().status.success());
+
+    let (_stdout, stderr, code, requests) =
+        env.drive(&env.project, vec![exec_turn("mkdir safe-ran", "high"), exec_turn(REFUSED_WRITE, "high"), Turn::Text("done")], &[]);
+    assert_eq!(code, Some(0), "stderr={stderr}");
+    assert!(env.project.join("safe-ran").is_dir(), "approved mkdir did not run");
+    let outputs = tool_outputs(&requests);
+    assert!(!refused_write_ran(env.home.path()), "the refused write ran: {outputs:?}");
+    assert!(outputs.iter().any(|o| o.contains("did not run")), "the write was not denied: {outputs:?}");
 }

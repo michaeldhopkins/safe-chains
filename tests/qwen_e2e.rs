@@ -6,6 +6,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/model_endpoint.rs"]
 mod model_endpoint;
 
@@ -15,6 +18,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use model_endpoint::{ModelEndpoint, Turn};
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -77,7 +82,10 @@ struct StreamRun {
 
 impl QwenEnv {
     fn new(bin: PathBuf) -> Self {
-        let home = canonical_tempdir();
+        Self::in_home(canonical_tempdir(), bin)
+    }
+
+    fn in_home(home: tempfile::TempDir, bin: PathBuf) -> Self {
         let jj_cfg = home.path().join(".config/jj");
         std::fs::create_dir_all(&jj_cfg).expect("mkdir jj config");
         std::fs::write(jj_cfg.join("config.toml"), "[user]\nname = \"Test\"\nemail = \"test@example.com\"\n").expect("write jj cfg");
@@ -455,4 +463,24 @@ fn qwen_a_missing_hook_leaves_qwens_own_permission_rules_in_force() {
     let outputs = all_tool_outputs(&requests);
     assert!(outputs.iter().any(|o| o.contains("requires permission")), "the call was not refused: {outputs:?}");
     assert!(!env.project.join("made-without-hook").exists(), "command ran: {outputs:?}");
+}
+
+/// Qwen asks its user even after a hook `allow`, so what stops the write here is that the hook did
+/// not approve it and the user then declined.
+#[test]
+fn qwen_does_not_run_the_refused_write() {
+    let Some(bin) = qwen_bin() else { return };
+    let (home, _) = fake_home();
+    let env = QwenEnv::in_home(home, bin);
+    assert!(env.run_setup().status.success());
+    let log_file = env.home.path().join("qwen-refused.log");
+    env.wrap_hook_spy(&log_file);
+
+    let run = env.drive_stream(&env.project, vec![shell_turn(REFUSED_WRITE, None), Turn::Text("done")], &[], false);
+    assert_eq!(run.code, Some(0), "stderr={}", run.stderr);
+    let trace = std::fs::read_to_string(&log_file).unwrap_or_default();
+    assert!(trace.contains("=== QWEN HOOK ==="), "the hook did not see the write");
+    assert!(!trace.contains("\"permissionDecision\":\"allow\""), "the hook approved the write: {trace}");
+    assert_eq!(run.prompted.len(), 1, "the write must reach the user: {:?}", run.prompted);
+    assert!(!refused_write_ran(env.home.path()), "the declined write ran");
 }

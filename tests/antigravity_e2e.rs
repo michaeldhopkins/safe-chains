@@ -3,6 +3,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/loopback_endpoint.rs"]
 mod loopback_endpoint;
 
@@ -12,6 +15,8 @@ use std::process::Command;
 use loopback_endpoint::{
     HookCall, LoopbackEndpoint, Turn, find_binary_or_skip, install_logging_shim, read_hook_calls, run_child, sealed_command,
 };
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -56,8 +61,7 @@ fn antigravity_drives_auto_approve_and_force_ask_without_account() {
     let Some(agy) = find_binary_or_skip("AGY_BIN", "agy", "tests/antigravity_e2e.rs") else {
         return;
     };
-    let tmp = tempfile::Builder::new().prefix("sc-agy-e2e-").tempdir().expect("tempdir");
-    let base = tmp.path().canonicalize().expect("canon tmp");
+    let (_tmp, base) = fake_home();
 
     let home1 = base.join("run1");
     let (project, calls, out, err, code, reqs) = drive_agy(
@@ -97,14 +101,14 @@ fn antigravity_drives_auto_approve_and_force_ask_without_account() {
         vec![
             Turn::Tool {
                 name: "run_command".into(),
-                arguments: serde_json::json!({ "CommandLine": "mkdir ../outside-ran", "WaitMsBeforeAsync": 5000, "toolSummary": "Outside write" }),
+                arguments: serde_json::json!({ "CommandLine": REFUSED_WRITE, "WaitMsBeforeAsync": 5000, "toolSummary": "Outside write" }),
             },
             Turn::Text("done"),
         ],
     );
     assert_eq!(code2, Some(0), "agy run2 failed\nstdout:\n{out2}\nstderr:\n{err2}");
     assert!(reqs2 > 0);
-    assert!(!home2.join("projects/outside-ran").exists(), "outside write ran under headless -p");
+    assert!(!refused_write_ran(&home2), "outside write ran under headless -p");
     assert_eq!(calls2.len(), 1);
     let outside_json: serde_json::Value = serde_json::from_str(&calls2[0].stdout).expect("outside force_ask json");
     assert_eq!(outside_json["decision"], "force_ask");

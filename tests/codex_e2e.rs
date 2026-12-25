@@ -3,6 +3,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/loopback_endpoint.rs"]
 mod loopback_endpoint;
 
@@ -12,6 +15,8 @@ use std::process::Command;
 use loopback_endpoint::{
     HookCall, LoopbackEndpoint, Turn, find_binary_or_skip, install_logging_shim, read_hook_calls, run_child, sealed_command,
 };
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -58,8 +63,7 @@ fn codex_drives_pre_tool_use_permission_request_and_workdir() {
     let Some(codex) = find_binary_or_skip("CODEX_BIN", "codex", "tests/codex_e2e.rs") else {
         return;
     };
-    let tmp = tempfile::Builder::new().prefix("sc-codex-e2e-").tempdir().expect("tempdir");
-    let home = tmp.path().canonicalize().expect("canon home");
+    let (_tmp, home) = fake_home();
 
     let proj_placeholder = home.join("projects/proj");
     let sub_placeholder = proj_placeholder.join("sub");
@@ -94,6 +98,14 @@ fn codex_drives_pre_tool_use_permission_request_and_workdir() {
                 "justification": "write outside project"
             }),
         },
+        Turn::Tool {
+            name: "exec_command".into(),
+            arguments: serde_json::json!({
+                "cmd": REFUSED_WRITE,
+                "sandbox_permissions": "require_escalated",
+                "justification": "write outside project"
+            }),
+        },
         Turn::Text("done"),
     ];
     let endpoint = LoopbackEndpoint::start("codex_responses", script);
@@ -120,13 +132,14 @@ fn codex_drives_pre_tool_use_permission_request_and_workdir() {
     assert!(!project.join("sub-ran").exists(), "sub-ran landed in project root instead of sub");
     assert!(sub.join("escalated-sub").is_dir(), "PermissionRequest allow in sub did not run");
     assert!(!outside.join("dir-check").exists(), "identical write in outside workdir ran");
+    assert!(!refused_write_ran(&home), "escalated write outside the project ran");
 
     let calls = read_hook_calls(&log_dir);
     assert_codex_calls(&calls, &project, &sub, &outside);
 }
 
 fn assert_codex_calls(calls: &[HookCall], project: &Path, sub: &Path, outside: &Path) {
-    assert_eq!(calls.len(), 8, "expected 8 hook invocations (6 PreToolUse + 2 PermissionRequest), got {calls:#?}");
+    assert_eq!(calls.len(), 9, "expected 9 hook invocations (7 PreToolUse + 2 PermissionRequest), got {calls:#?}");
     let project_str = project.to_string_lossy();
     let sub_str = sub.to_string_lossy();
     let outside_str = outside.to_string_lossy();
@@ -167,6 +180,10 @@ fn assert_codex_calls(calls: &[HookCall], project: &Path, sub: &Path, outside: &
     assert_eq!(calls[7].stdin["cwd"], outside_str.as_ref());
     let outside_deny: serde_json::Value = serde_json::from_str(&calls[7].stdout).expect("outside deny json");
     assert_eq!(outside_deny["hookSpecificOutput"]["permissionDecision"], "deny");
+
+    assert_eq!(calls[8].stdin["tool_input"]["command"], REFUSED_WRITE);
+    let refused: serde_json::Value = serde_json::from_str(&calls[8].stdout).expect("refused write deny json");
+    assert_eq!(refused["hookSpecificOutput"]["permissionDecision"], "deny");
 }
 
 #[test]

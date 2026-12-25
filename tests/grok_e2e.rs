@@ -3,6 +3,9 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/refused_write.rs"]
+mod refused_write;
+
 #[path = "support/loopback_endpoint.rs"]
 mod loopback_endpoint;
 
@@ -12,6 +15,8 @@ use std::process::Command;
 use loopback_endpoint::{
     HookCall, LoopbackEndpoint, Turn, find_binary_or_skip, install_logging_shim, read_hook_calls, run_child, sealed_command,
 };
+
+use refused_write::{REFUSED_WRITE, fake_home, refused_write_ran};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_safe-chains");
 
@@ -71,8 +76,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
     let Some(grok) = find_binary_or_skip("GROK_BIN", "grok", "tests/grok_e2e.rs") else {
         return;
     };
-    let tmp = tempfile::Builder::new().prefix("sg").tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("tempdir");
-    let base = tmp.path().canonicalize().expect("canon tmp");
+    let (_tmp, base) = fake_home();
 
     let (default_proj, default_calls, out_d, err_d, code_d, reqs_d) = drive_grok(
         &grok,
@@ -123,10 +127,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
                 name: "Shell".into(),
                 arguments: serde_json::json!({ "command": "sh -c 'eval \"touch boundary-ran\"'", "description": "Gated shell" }),
             },
-            Turn::Tool {
-                name: "Shell".into(),
-                arguments: serde_json::json!({ "command": "mkdir ../outside-ran", "description": "Write outside" }),
-            },
+            Turn::Tool { name: "Shell".into(), arguments: serde_json::json!({ "command": REFUSED_WRITE, "description": "Write outside" }) },
             Turn::Text("done"),
         ],
     );
@@ -134,7 +135,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
     assert!(reqs_b > 0);
     assert!(bypass_proj.join("safe-ran").is_dir(), "safe command did not run under bypass");
     assert!(!bypass_proj.join("boundary-ran").exists(), "boundary command ran under bypass");
-    assert!(!base.join("bypass/projects/outside-ran").exists(), "outside write ran under bypass");
+    assert!(!refused_write_ran(&base.join("bypass")), "outside write ran under bypass");
     assert_eq!(bypass_calls.len(), 4, "expected 4 hook calls under bypass, got {bypass_calls:#?}");
     let bypass_str = bypass_proj.to_string_lossy();
     assert_eq!(bypass_calls[0].exit_code, Some(0));
