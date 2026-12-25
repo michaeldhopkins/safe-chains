@@ -7,3 +7,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["-o"]
+examples_safe = ["llvm-as -o ./out.bc a.ll"]
+examples_denied = ["llvm-as a.ll -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-o" = "write" }

@@ -4,6 +4,13 @@ description = "LLVM profile data tool — merges / shows / overlaps profile data
 url = "https://llvm.org/docs/CommandGuide/llvm-profdata.html"
 researched_version = "LLVM 22.x"
 level = "SafeWrite"
+writes_cwd = "named"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["--output", "-o", "-output"]
+examples_safe = ["llvm-profdata merge a.profraw -o ./out.profdata"]
+examples_denied = ["llvm-profdata merge a.profraw -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "--output" = "write", "-o" = "write", "-output" = "write" }

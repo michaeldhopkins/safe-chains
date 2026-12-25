@@ -8,3 +8,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-h", "-v"]
+valued = ["-J", "-MF", "-o"]
+examples_safe = ["flang -o ./out.o a.f90"]
+examples_denied = ["flang a.f90 -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-J" = "write", "-MF" = "write", "-o" = "write" }

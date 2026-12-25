@@ -7,3 +7,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["--output-dir", "-o", "-output-dir"]
+examples_safe = ["llvm-cov --version"]
+examples_denied = ["llvm-cov show -o ~/.zshrc a", "llvm-cov show --output-dir ~/.zshrc a"]
+
+[command.path_gate]
+flags = { "--output-dir" = "write", "-o" = "write", "-output-dir" = "write" }

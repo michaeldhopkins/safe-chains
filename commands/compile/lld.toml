@@ -8,3 +8,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h", "-v"]
+valued = ["--Map", "--dependency-file", "--plugin", "--reproduce", "-Map", "-dependency-file", "-o", "-plugin", "-reproduce"]
+examples_safe = ["ld.lld -o ./out a.o"]
+examples_denied = ["ld.lld a.o -o ~/.zshrc", "ld.lld -plugin /tmp/evil.so a.o"]
+
+[command.path_gate]
+flags = { "--Map" = "write", "--dependency-file" = "write", "--plugin" = "exec", "--reproduce" = "write", "-Map" = "write", "-dependency-file" = "write", "-o" = "write", "-plugin" = "exec", "-reproduce" = "write" }

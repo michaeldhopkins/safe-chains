@@ -1097,6 +1097,7 @@ shape = "last_write"
 shape = "last_write"
 [roles."llvm-strip"]
 shape = "last_write"
+flags = { "-o" = "write" }
 [roles."wasm-strip"]
 shape = "last_write"
 [roles."install_name_tool"]

@@ -4,6 +4,14 @@ description = "LLVM PDB utility — inspects Microsoft Program Database (`.pdb`)
 url = "https://llvm.org/docs/CommandGuide/llvm-pdbutil.html"
 researched_version = "LLVM 22.x"
 level = "SafeRead"
+writes_cwd = "named"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["--pdb", "-o", "-pdb"]
+write_flags = ["--pdb", "-o", "-pdb"]
+examples_safe = ["llvm-pdbutil dump a.pdb"]
+examples_denied = ["llvm-pdbutil yaml2pdb -pdb=~/.zshrc a.yaml"]
+
+[command.path_gate]
+flags = { "--pdb" = "write", "-o" = "write", "-pdb" = "write" }

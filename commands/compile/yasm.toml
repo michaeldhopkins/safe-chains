@@ -7,3 +7,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["-E", "-l", "-o"]
+examples_safe = ["yasm -o ./out.o a.asm"]
+examples_denied = ["yasm a.asm -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-E" = "write", "-l" = "write", "-o" = "write" }

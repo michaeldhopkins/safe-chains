@@ -186,7 +186,6 @@ license-checker
 linkicc
 llvm-ar
 llvm-objcopy
-llvm-strip
 lockstat
 lz4
 lzip

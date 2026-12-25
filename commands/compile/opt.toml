@@ -7,12 +7,17 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h", "-v"]
-valued = ["-load", "-load-pass-plugin"]
+valued = ["-load", "-load-pass-plugin", "-o"]
 examples_safe = [
     "opt -S a.bc",
+    "opt -S a.bc -o ./out.ll",
     "opt -load ./plugin.so a.bc",
 ]
+examples_denied = [
+    "opt a.bc -o ~/.zshrc",
+    "opt -S a.bc -o /etc/x",
+]
 
-# -load and -load-pass-plugin name a shared library opt opens.
+# -load and -load-pass-plugin name a shared library opt opens; -o writes the output file.
 [command.path_gate]
-flags = { "-load" = "exec", "-load-pass-plugin" = "exec" }
+flags = { "-load" = "exec", "-load-pass-plugin" = "exec", "-o" = "write" }

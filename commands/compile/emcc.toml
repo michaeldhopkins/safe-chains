@@ -8,3 +8,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h", "-v"]
+valued = ["-MF", "-o"]
+examples_safe = ["emcc -o ./out.js a.c"]
+examples_denied = ["emcc a.c -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-MF" = "write", "-o" = "write" }

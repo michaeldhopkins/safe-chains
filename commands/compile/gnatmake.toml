@@ -8,3 +8,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-h", "-v"]
+valued = ["-D", "-o", "-oF", "-of"]
+examples_safe = ["gnatmake -o ./out a.adb"]
+examples_denied = ["gnatmake a.adb -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-D" = "write", "-o" = "write", "-oF" = "write", "-of" = "write" }

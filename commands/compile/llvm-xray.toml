@@ -4,6 +4,14 @@ description = "LLVM XRay analyzer — read-only post-processor for XRay instrume
 url = "https://llvm.org/docs/CommandGuide/llvm-xray.html"
 researched_version = "LLVM 22.x"
 level = "SafeRead"
+writes_cwd = "named"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["--output", "-o", "-output"]
+write_flags = ["--output", "-o", "-output"]
+examples_safe = ["llvm-xray convert -o ./out a"]
+examples_denied = ["llvm-xray convert -o ~/.zshrc a"]
+
+[command.path_gate]
+flags = { "--output" = "write", "-o" = "write", "-output" = "write" }

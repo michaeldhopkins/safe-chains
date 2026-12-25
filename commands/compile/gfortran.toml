@@ -7,3 +7,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-h", "-v", "-V"]
+valued = ["-J", "-MF", "-o"]
+examples_safe = ["gfortran -o ./out.o a.f90"]
+examples_denied = ["gfortran a.f90 -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-J" = "write", "-MF" = "write", "-o" = "write" }

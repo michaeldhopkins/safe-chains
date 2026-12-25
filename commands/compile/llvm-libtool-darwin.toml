@@ -7,3 +7,9 @@ level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
 standalone = ["--help", "--version", "-?", "-h"]
+valued = ["-o"]
+examples_safe = ["llvm-libtool-darwin -o ./liba.a a.o"]
+examples_denied = ["llvm-libtool-darwin a.o -o ~/.zshrc"]
+
+[command.path_gate]
+flags = { "-o" = "write" }
