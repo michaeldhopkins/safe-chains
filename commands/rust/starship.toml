@@ -4,6 +4,7 @@ description = "Cross-shell prompt. `init <shell>` prints shell init code to stdo
 url = "https://starship.rs/"
 researched_version = "v1.25.1 (2026-04-30)"
 bare_flags = ["--help", "--version", "-h", "-V"]
+bare = true
 examples_safe = [
     "eval \"$(starship init bash)\"",
     "eval \"$(starship init zsh)\"",

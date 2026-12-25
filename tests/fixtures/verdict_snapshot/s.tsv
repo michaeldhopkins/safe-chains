@@ -6756,7 +6756,7 @@ stapler validate -v App.app	inert
 stapler validate /Apps/Foo.app	inert
 stapler validate x	inert
 stapler x	denied
-starship	denied
+starship	inert
 starship --help	inert
 starship --help --output x	denied
 starship --help --version	denied
