@@ -8,7 +8,7 @@ mod isolate_home;
 mod hooks;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
@@ -44,7 +44,17 @@ fn world() -> World {
 }
 
 fn answer(world: &World, args: &[&str], stdin: &str) -> (String, String, i32) {
-    let child = Command::new(hooks::binary())
+    answer_under(world, None, args, stdin)
+}
+
+fn answer_under(world: &World, project_dir: Option<&Path>, args: &[&str], stdin: &str) -> (String, String, i32) {
+    let mut command = Command::new(hooks::binary());
+    if let Some(dir) = project_dir {
+        command.env("CLAUDE_PROJECT_DIR", dir);
+    } else {
+        command.env_remove("CLAUDE_PROJECT_DIR");
+    }
+    let child = command
         .args(args)
         .current_dir(&world.project)
         .env("HOME", &world.home)
@@ -89,8 +99,10 @@ fn every_hook_answers() {
     }
     assert!(asked >= 9, "only {asked} hook formats were asked, from:\n{tools}");
     let claude = serde_json::json!({"tool_name": "Bash", "tool_input": {"command": "attest"}, "cwd": cwd}).to_string();
-    let (stdout, stderr, _) = hooks::run_hook_in(&[], &claude, Some(&world.project), Some(&world.home));
+    let (stdout, stderr, _) = answer_under(&world, Some(&world.project), &[], &claude);
     assert!(stdout.contains("\"allow\""), "{stdout}{stderr}");
+    let (stdout, stderr, _) = hooks::run_hook_in(&[], &claude, Some(&world.project), Some(&world.home));
+    assert!(!stdout.contains("\"allow\""), "a hook naming no project root read the project file: {stdout}{stderr}");
 }
 
 #[test]
