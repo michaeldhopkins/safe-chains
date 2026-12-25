@@ -61,7 +61,12 @@ fn suggest_refuses_a_link_out_of_the_folder_and_a_file_that_is_not_regular() {
     fs::write(&file, format!("token = {SECRET}\n[[[\n")).expect("broken");
     suggest_refuses(&home, &project, "a file that is not TOML");
 
-    fs::write(&file, "[[command]]\nname = \"other\"\nbare = true\n").expect("good");
+    let good = "[[command]]\nname = \"other\"\nbare = true\n";
+    fs::write(&file, good).expect("good");
+    let hash = safe_chains::suggest::config_hash(good.as_bytes());
+    fs::create_dir_all(home.join(".config")).expect("config folder");
+    let pin = safe_chains::suggest::pin_block(project.to_str().expect("utf-8"), &hash);
+    fs::write(home.join(".config/safe-chains.toml"), pin).expect("pin");
     let (stdout, stderr, code) = run(&home, &project, &["--suggest", "acmedeploy --env prod"]);
     assert_eq!(code, 0, "{stderr}");
     assert!(stdout.contains("sha256"), "{stdout}");
