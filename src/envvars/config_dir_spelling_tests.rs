@@ -179,3 +179,97 @@ fn no_variable_gets_a_wider_answer_for_another_spelling_under_users() {
 fn no_variable_gets_a_wider_answer_for_another_spelling_behind_a_system_link() {
     every_variable_in(&PROJECTS[1]);
 }
+
+/// Names the disk may treat as one with the plain one.
+const RESPELLED: [(&str, &str); 6] =
+    [("s", "\u{17F}"), ("k", "\u{212A}"), ("\u{E9}", "e\u{301}"), ("\u{E9}", "\u{C9}"), ("s", "S"), ("app", "APP")];
+
+/// Whether the disk opens one folder by both names, asked in a scratch folder.
+fn one_folder_on_disk(plain: &str, other: &str) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let scratch = tempfile::tempdir().expect("scratch folder");
+    let folder = scratch.path().join(format!("a{plain}b"));
+    std::fs::create_dir(&folder).expect("folder");
+    let made = std::fs::metadata(&folder).expect("the folder made");
+    std::fs::metadata(scratch.path().join(format!("a{other}b"))).is_ok_and(|found| (found.dev(), found.ino()) == (made.dev(), made.ino()))
+}
+
+fn disk_equivalents() -> &'static [(&'static str, &'static str)] {
+    static FOUND: std::sync::OnceLock<Vec<(&str, &str)>> = std::sync::OnceLock::new();
+    FOUND.get_or_init(|| RESPELLED.into_iter().filter(|(plain, other)| one_folder_on_disk(plain, other)).collect())
+}
+
+/// `path` with the chosen equivalents swapped in, then perhaps the data volume or `/private`.
+fn respell(path: &str, picks: &[bool], prefix: usize) -> String {
+    let (tilde, mut spelled) = match path.strip_prefix('~') {
+        Some(rest) => ("~", rest.to_string()),
+        None => ("", path.to_string()),
+    };
+    for ((plain, other), pick) in disk_equivalents().iter().zip(picks) {
+        if *pick {
+            spelled = spelled.replace(plain, other);
+        }
+    }
+    let linked = if spelled.starts_with("/var/") && prefix > 0 { format!("/private{spelled}") } else { spelled.clone() };
+    match (tilde, prefix) {
+        ("", 1) => format!("/System/Volumes/Data{linked}"),
+        ("", 2) => linked,
+        _ => format!("{tilde}{spelled}"),
+    }
+}
+
+#[test]
+fn the_disk_opens_one_folder_by_the_names_respelled() {
+    for name in [("s", "\u{17F}"), ("k", "\u{212A}"), ("\u{E9}", "e\u{301}"), ("s", "S")] {
+        assert!(disk_equivalents().contains(&name), "{name:?}");
+    }
+}
+
+const FOLDING_HOMES: [&str; 3] = ["/Users/sc-eq-user", "/var/sc-eq-home", "/Users/sc-\u{E9}k-user"];
+
+const PARENTS: [&str; 4] = ["desks", "work", "proj\u{E9}ts", "projects"];
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(3000))]
+
+    #[test]
+    fn a_respelled_folder_is_never_approved_where_the_plain_one_is_not(
+        which in (0usize..FOLDING_HOMES.len(), 0usize..PARENTS.len(), 0usize..10, 0usize..1000),
+        picks in proptest::collection::vec(proptest::bool::ANY, RESPELLED.len() * 3),
+        prefixes in (0usize..3, 0usize..3, 0usize..3),
+    ) {
+        let (home, parent, value, variable) = which;
+        let (home, parent) = (FOLDING_HOMES[home], PARENTS[parent]);
+        let root = format!("{home}/{parent}/app");
+        let values = [
+            format!("{home}/{parent}/sib"),
+            format!("{home}/{parent}/sib/cfg"),
+            format!("{home}/{parent}/sib/.git"),
+            format!("{home}/{parent}"),
+            root.clone(),
+            format!("{root}/sub"),
+            home.to_string(),
+            format!("{home}/.config"),
+            format!("~/{parent}/sib"),
+            format!("~/{parent}/sib/.envrc"),
+        ];
+        let value = &values[value];
+        let variables = judged_variables();
+        let (name, before) = &variables[variable % variables.len()];
+        let ask = |value: &str, root: &str, home: &str| {
+            let _home = enter_home(home.to_string());
+            let _ctx = enter(PathCtx::new(Some(root.to_string()), Root::Known(root.to_string()), None));
+            super::super::assignment_verdict(name, &format!("{before}{value}")).is_allowed()
+        };
+        let n = RESPELLED.len();
+        let spelled = respell(value, &picks[..n], prefixes.0);
+        let spelled_root = respell(&root, &picks[n..2 * n], prefixes.1);
+        let spelled_home = respell(home, &picks[2 * n..], prefixes.2);
+        if ask(&spelled, &spelled_root, &spelled_home) {
+            proptest::prop_assert!(
+                ask(value, &root, home),
+                "{name} {before}: value={spelled} project={spelled_root} HOME={spelled_home} is approved, plain {value} is not"
+            );
+        }
+    }
+}

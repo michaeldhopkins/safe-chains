@@ -62,3 +62,7 @@ mod tests;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "config_dir_spelling_tests.rs"]
 mod spelling_tests;
+
+#[cfg(test)]
+#[path = "config_dir_plain_tests.rs"]
+mod plain_tests;

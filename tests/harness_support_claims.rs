@@ -471,6 +471,17 @@ Tested: qwen never
     }
 
     #[test]
+    fn a_marker_in_a_clause_that_claims_a_hook_does_not_exempt_it() {
+        for readme in [
+            "It runs as a hook for Qwen Code in place of the retired plugin.\n",
+            "safe-chains supports Qwen Code although its sandbox is not supported.\n",
+        ] {
+            let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
+            assert!(unclaimed(&errors, "qwen"), "{readme}: {errors:?}");
+        }
+    }
+
+    #[test]
     fn a_claim_wrapped_over_two_lines_is_seen() {
         let readme = "It runs as a hook for Factory\nDroid.\n";
         let behaviors = format!("{}\nTested: droid never\n", sample_behaviors());

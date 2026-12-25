@@ -441,3 +441,14 @@ fn a_grant_that_holds_the_home_is_too_broad_however_either_is_spelled() {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_grant_spelled_with_a_folding_letter_is_refused_as_the_plain_one_is() {
+    for path in ["/U\u{17F}ers", "/U\u{17F}ers/me", "/System/Volume\u{17F}/Data/Users"] {
+        assert!(super::guard::holds_the_home(path, "/Users/me"), "{path} holds the home");
+    }
+    for path in ["~/.z\u{17F}hrc", "~/.ba\u{17F}hrc", "/U\u{17F}r/local/bin"] {
+        assert!(matches!(guard::check_grant_path(path), Err(EditError::Protected(..))), "{path} was grantable");
+    }
+}
