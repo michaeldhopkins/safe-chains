@@ -6422,7 +6422,6 @@ ssh-keygen -b x	safe-write
 ssh-keygen -c	safe-write
 ssh-keygen -e	safe-write
 ssh-keygen -e x	safe-write
-ssh-keygen -f	safe-write
 ssh-keygen -f /etc/evil -t rsa	denied
 ssh-keygen -f x	safe-write
 ssh-keygen -g	safe-write

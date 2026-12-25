@@ -430,10 +430,8 @@ marp --url x	safe-write
 marp --version	safe-write
 marp --watch	safe-write
 marp -I x	safe-write
-marp -c	safe-write
 marp -c x	safe-write
 marp -h	safe-write
-marp -o	safe-write
 marp -o x	safe-write
 marp -p	safe-write
 marp -q	safe-write
@@ -2711,7 +2709,6 @@ mongodump -h	safe-write
 mongodump -h x	safe-write
 mongodump -j	safe-write
 mongodump -j x	safe-write
-mongodump -o	safe-write
 mongodump -o x	safe-write
 mongodump -p	safe-write
 mongodump -p x	safe-write
@@ -2781,7 +2778,6 @@ mongoexport -f	safe-read
 mongoexport -f x	safe-read
 mongoexport -h	safe-read
 mongoexport -h x	safe-read
-mongoexport -o	safe-read
 mongoexport -o x	safe-read
 mongoexport -p	safe-read
 mongoexport -p x	safe-read

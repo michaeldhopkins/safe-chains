@@ -2845,7 +2845,7 @@ lockstat -S	inert
 lockstat -T	inert
 lockstat -V	inert
 lockstat -W	inert
-lockstat -b x	inert
+lockstat -b	inert
 lockstat -c	inert
 lockstat -d x	inert
 lockstat -e x	inert

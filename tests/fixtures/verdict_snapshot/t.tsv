@@ -2354,10 +2354,10 @@ tiff2pdf -b x	safe-write
 tiff2pdf -c x	safe-write
 tiff2pdf -d	safe-write
 tiff2pdf -e x	safe-write
-tiff2pdf -f x	safe-write
+tiff2pdf -f	safe-write
 tiff2pdf -h	safe-write
 tiff2pdf -i	safe-write
-tiff2pdf -j x	safe-write
+tiff2pdf -j	safe-write
 tiff2pdf -k x	safe-write
 tiff2pdf -l x	safe-write
 tiff2pdf -m x	safe-write
@@ -2372,7 +2372,7 @@ tiff2pdf -u x	safe-write
 tiff2pdf -w x	safe-write
 tiff2pdf -x x	safe-write
 tiff2pdf -y x	safe-write
-tiff2pdf -z x	safe-write
+tiff2pdf -z	safe-write
 tiff2pdf x	safe-write
 tiff2ps	denied
 tiff2ps --help	denied
@@ -4475,7 +4475,6 @@ tshark -U	safe-read
 tshark -V	safe-read
 tshark -W	safe-read
 tshark -W x	safe-read
-tshark -X	denied
 tshark -X x	denied
 tshark -Y	safe-read
 tshark -Y x	safe-read

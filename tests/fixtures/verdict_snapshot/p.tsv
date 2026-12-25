@@ -9234,7 +9234,7 @@ pp -r	safe-write
 pp -s	safe-write
 pp -u	safe-write
 pp -v	safe-write
-pp -x x	safe-write
+pp -x	safe-write
 pp -z	safe-write
 pp x	safe-write
 ppm2tiff	denied

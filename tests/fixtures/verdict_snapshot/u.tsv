@@ -33,7 +33,7 @@ uconv --version	inert
 uconv -?	inert
 uconv -L	inert
 uconv -V	inert
-uconv -c x	inert
+uconv -c	inert
 uconv -f x	inert
 uconv -h	inert
 uconv -i	inert

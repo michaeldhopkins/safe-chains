@@ -87,7 +87,7 @@ bandit -c x	safe-read
 bandit -f x	safe-read
 bandit -h	safe-read
 bandit -i	safe-read
-bandit -l x	safe-read
+bandit -l	safe-read
 bandit -n	safe-read
 bandit -o x	safe-read
 bandit -p x	safe-read
@@ -752,13 +752,13 @@ bombardier -d x	safe-read
 bombardier -f x	denied
 bombardier -h	safe-read
 bombardier -i x	safe-read
-bombardier -k x	safe-read
-bombardier -l x	safe-read
+bombardier -k	safe-read
+bombardier -l	safe-read
 bombardier -m x	safe-read
 bombardier -n x	safe-read
 bombardier -o x	safe-read
 bombardier -p x	safe-read
-bombardier -q x	safe-read
+bombardier -q	safe-read
 bombardier -r x	safe-read
 bombardier -t x	safe-read
 bombardier -v	safe-read

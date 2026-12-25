@@ -1582,9 +1582,11 @@ wget -i x	denied
 wget -k	safe-write
 wget -l x	safe-write
 wget -m	safe-write
+wget -nH	safe-write
 wget -nc	safe-write
 wget -nd	safe-write
 wget -nh	safe-write
+wget -np	safe-write
 wget -nv	safe-write
 wget -o x	safe-write
 wget -p	safe-write

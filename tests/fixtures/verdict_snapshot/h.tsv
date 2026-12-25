@@ -4270,6 +4270,7 @@ hugo new --source x	safe-write
 hugo new -b x	safe-write
 hugo new -c x	safe-write
 hugo new -e x	safe-write
+hugo new -f	safe-write
 hugo new -h	safe-write
 hugo new -k x	safe-write
 hugo new -s x	safe-write
@@ -4460,7 +4461,6 @@ hurl -l	safe-read
 hurl -m	safe-read
 hurl -m x	safe-read
 hurl -n	safe-read
-hurl -o	safe-read
 hurl -o x	safe-read
 hurl -q	safe-read
 hurl -r	safe-read

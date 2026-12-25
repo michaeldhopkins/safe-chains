@@ -5700,7 +5700,6 @@ rsync -O	safe-write
 rsync -P	safe-write
 rsync -R	safe-write
 rsync -S	safe-write
-rsync -T	safe-write
 rsync -T x	safe-write
 rsync -T/abs src/ dst/	denied
 rsync -U	safe-write
@@ -5838,7 +5837,7 @@ rubocop --stdin x	safe-read
 rubocop --version	safe-read
 rubocop -A	safe-write
 rubocop -L	safe-read
-rubocop -P x	safe-read
+rubocop -P	safe-read
 rubocop -V	safe-read
 rubocop -a	safe-write
 rubocop -a app/models/user.rb	safe-write
