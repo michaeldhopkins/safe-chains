@@ -152,7 +152,8 @@ pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
     // read/write a sensitive path just because its own handler ignored the operand's locus.
     // Canonicalize through the alias map (`gtee` → `tee`) so a Homebrew g-alias hits the same
     // role table its base name does — otherwise the alias sails past this gate (`gtee /etc/x`).
-    if verdict.is_allowed() && crate::pathgate::should_deny(crate::registry::name_of(&tokens[0]), tokens) {
+    let name = crate::registry::name_of(&tokens[0]);
+    if verdict.is_allowed() && (crate::pathgate::should_deny(name, tokens) || crate::pathgate::opened_path_denied(name, tokens)) {
         return Verdict::Denied;
     }
     if verdict.is_allowed() && crate::envvars::cleared_env_refuses(crate::registry::canonical_name(cmd), tokens, verdict) {
