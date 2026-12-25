@@ -101,6 +101,54 @@ fn claude_setup_migrates_legacy_bash_matcher_without_touching_sibling_hooks() {
 }
 
 #[test]
+fn claude_setup_splits_shared_bash_matcher_group_without_widening_neighbor_hook() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let claude_dir = home.path().join(".claude");
+    std::fs::create_dir_all(&claude_dir).expect("mkdir .claude");
+    let settings_path = claude_dir.join("settings.json");
+    let shared = json!({
+        "hooks": {
+            "PreToolUse": [
+                {
+                    "matcher": "Bash",
+                    "hooks": [
+                        {"type": "command", "command": "my-neighbor-hook"},
+                        {"type": "command", "command": "safe-chains --log"}
+                    ]
+                }
+            ]
+        }
+    });
+    std::fs::write(&settings_path, serde_json::to_string_pretty(&shared).expect("json")).expect("write");
+
+    let (stdout, stderr, code) = run_setup(home.path());
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("installed"), "migration should report update: {stdout}");
+
+    let updated: Value = serde_json::from_str(&std::fs::read_to_string(&settings_path).expect("read")).expect("parse");
+    let entries = updated.pointer("/hooks/PreToolUse").and_then(Value::as_array).expect("PreToolUse");
+    assert_eq!(entries.len(), 2, "shared group must split: {updated}");
+    let neighbor_entry = entries
+        .iter()
+        .find(|e| e.get("matcher").and_then(Value::as_str) == Some("Bash"))
+        .expect("neighbor Bash group");
+    let sc_entry = entries
+        .iter()
+        .find(|e| e.get("matcher").and_then(Value::as_str) == Some("Bash|Monitor"))
+        .expect("safe-chains group");
+    let neighbor_hooks = neighbor_entry.get("hooks").and_then(Value::as_array).expect("neighbor hooks");
+    let sc_hooks = sc_entry.get("hooks").and_then(Value::as_array).expect("sc hooks");
+    assert_eq!(neighbor_hooks.len(), 1);
+    assert_eq!(neighbor_hooks[0].get("command").and_then(Value::as_str), Some("my-neighbor-hook"));
+    assert_eq!(sc_hooks.len(), 1);
+    assert_eq!(sc_hooks[0].get("command").and_then(Value::as_str), Some("safe-chains --log"));
+
+    let (stdout2, _stderr2, code2) = run_setup(home.path());
+    assert_eq!(code2, 0);
+    assert!(stdout2.contains("already configured"), "re-run after split must be idempotent: {stdout2}");
+}
+
+#[test]
 fn claude_hook_classifies_monitor_shell_commands_and_abstains_on_websocket_watches() {
     let home = tempfile::tempdir().expect("tempdir");
     let proj = home.path().join("projects/app");

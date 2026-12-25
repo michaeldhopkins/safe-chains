@@ -205,13 +205,30 @@ fn migrate_legacy_entries(settings: &mut Value) -> bool {
         return false;
     };
     let mut changed = false;
-    for entry in entries.iter_mut() {
-        let ours = entry.get("hooks").and_then(Value::as_array).is_some_and(|hooks| hooks.iter().any(is_our_hook));
-        if ours && entry.get("matcher").and_then(Value::as_str) == Some(LEGACY_MATCHER) {
-            entry["matcher"] = json!(MATCHER);
-            changed = true;
+    let mut updated = Vec::with_capacity(entries.len());
+    for mut entry in entries.drain(..) {
+        let is_legacy = entry.get("matcher").and_then(Value::as_str) == Some(LEGACY_MATCHER);
+        let has_ours = is_legacy && entry.get("hooks").and_then(Value::as_array).is_some_and(|hooks| hooks.iter().any(is_our_hook));
+        if !has_ours {
+            updated.push(entry);
+            continue;
         }
+        let hooks = entry.get("hooks").and_then(Value::as_array).cloned().unwrap_or_default();
+        let (ours, neighbors): (Vec<Value>, Vec<Value>) = hooks.into_iter().partition(is_our_hook);
+        if neighbors.is_empty() {
+            entry["matcher"] = json!(MATCHER);
+            updated.push(entry);
+        } else {
+            let mut split = entry.clone();
+            entry["hooks"] = Value::Array(neighbors);
+            split["matcher"] = json!(MATCHER);
+            split["hooks"] = Value::Array(ours);
+            updated.push(entry);
+            updated.push(split);
+        }
+        changed = true;
     }
+    *entries = updated;
     changed
 }
 
