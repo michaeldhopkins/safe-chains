@@ -58,7 +58,7 @@ Add `--log` to the hook command:
 "hooks": {
   "PreToolUse": [
     {
-      "matcher": "Bash",
+      "matcher": "Bash|Monitor",
       "hooks": [
         {
           "type": "command",

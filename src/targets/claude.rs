@@ -40,7 +40,12 @@ impl Target for ClaudeTarget {
             let mut settings: Value = serde_json::from_str(&contents).map_err(|e| format!("Could not parse {}: {e}", path.display()))?;
 
             if has_safe_chains_hook(&settings) {
-                return Ok(InstallOutcome::AlreadyConfigured { path });
+                if !migrate_legacy_entries(&mut settings) {
+                    return Ok(InstallOutcome::AlreadyConfigured { path });
+                }
+                let output = serde_json::to_string_pretty(&settings).expect("serializing valid JSON");
+                std::fs::write(&path, format!("{output}\n")).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+                return Ok(InstallOutcome::Installed { path });
             }
 
             add_hook(&mut settings, binary)?;
@@ -91,12 +96,25 @@ impl HookFormat for ClaudeHookFormat {
         // envelope carries no `command` field, and must stay silent rather than trigger an ask.
         if let Some(name) = &envelope.tool_name
             && name != "Bash"
+            && name != MONITOR_TOOL
         {
             return Err(ParseError::foreign_tool(format!("not a shell tool: {name}")));
         }
         let Some(raw_input) = envelope.tool_input else {
             return Err(ParseError::unparseable("missing field `tool_input`"));
         };
+        if envelope.tool_name.as_deref() == Some(MONITOR_TOOL)
+            && let Some(obj) = raw_input.as_object()
+            && let Some(ws) = obj.get("ws")
+        {
+            if obj.contains_key("command") {
+                return Err(ParseError::unparseable("monitor tool_input carries both `ws` and `command`"));
+            }
+            if ws.is_object() {
+                return Err(ParseError::foreign_tool("not a shell monitor: websocket watch"));
+            }
+            return Err(ParseError::unparseable("monitor `ws` must be an object"));
+        }
         let tool_input: ToolInput = serde_json::from_value(raw_input).map_err(|e| ParseError::unparseable(e.to_string()))?;
         Ok(HookInput::new(
             tool_input.command,
@@ -152,14 +170,22 @@ impl HookFormat for ClaudeHookFormat {
     }
 }
 
+const MATCHER: &str = "Bash|Monitor";
+const LEGACY_MATCHER: &str = "Bash";
+const MONITOR_TOOL: &str = "Monitor";
+
 fn hook_entry(binary: &str) -> Value {
     json!({
-        "matcher": "Bash",
+        "matcher": MATCHER,
         "hooks": [{
             "type": "command",
             "command": binary,
         }]
     })
+}
+
+fn is_our_hook(hook: &Value) -> bool {
+    hook.get("command").and_then(Value::as_str).is_some_and(|cmd| cmd.contains("safe-chains"))
 }
 
 fn has_safe_chains_hook(settings: &Value) -> bool {
@@ -168,14 +194,25 @@ fn has_safe_chains_hook(settings: &Value) -> bool {
         .and_then(|h| h.get("PreToolUse"))
         .and_then(|arr| arr.as_array())
         .is_some_and(|entries| {
-            entries.iter().any(|entry| {
-                entry.get("hooks").and_then(|h| h.as_array()).is_some_and(|hooks| {
-                    hooks
-                        .iter()
-                        .any(|hook| hook.get("command").and_then(|c| c.as_str()).is_some_and(|cmd| cmd.contains("safe-chains")))
-                })
-            })
+            entries
+                .iter()
+                .any(|entry| entry.get("hooks").and_then(Value::as_array).is_some_and(|hooks| hooks.iter().any(is_our_hook)))
         })
+}
+
+fn migrate_legacy_entries(settings: &mut Value) -> bool {
+    let Some(entries) = settings.pointer_mut("/hooks/PreToolUse").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let mut changed = false;
+    for entry in entries.iter_mut() {
+        let ours = entry.get("hooks").and_then(Value::as_array).is_some_and(|hooks| hooks.iter().any(is_our_hook));
+        if ours && entry.get("matcher").and_then(Value::as_str) == Some(LEGACY_MATCHER) {
+            entry["matcher"] = json!(MATCHER);
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn add_hook(settings: &mut Value, binary: &str) -> Result<(), String> {
@@ -229,6 +266,46 @@ mod tests {
         target().install(dir.path()).unwrap();
         let outcome = target().install(dir.path()).unwrap();
         assert!(matches!(outcome, InstallOutcome::AlreadyConfigured { .. }));
+    }
+
+    #[test]
+    fn install_sets_bash_and_monitor_matcher_and_migrates_legacy() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let claude_dir = dir.path().join(".claude");
+        std::fs::create_dir(&claude_dir).expect("mkdir");
+        let path = claude_dir.join("settings.json");
+        let old = r#"{"hooks":{"PreToolUse":[
+            {"matcher":"Bash","hooks":[{"type":"command","command":"safe-chains"}]},
+            {"matcher":"Bash","hooks":[{"type":"command","command":"other-hook"}]}
+        ]}}"#;
+        std::fs::write(&path, old).expect("write");
+
+        let outcome = target().install(dir.path()).expect("install");
+        assert!(matches!(outcome, InstallOutcome::Installed { .. }));
+        let settings: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("read")).expect("json");
+        let entries = settings.pointer("/hooks/PreToolUse").and_then(Value::as_array).expect("PreToolUse");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].get("matcher").and_then(Value::as_str), Some("Bash|Monitor"));
+        assert_eq!(entries[1].get("matcher").and_then(Value::as_str), Some("Bash"));
+        assert!(matches!(target().install(dir.path()).expect("re-install"), InstallOutcome::AlreadyConfigured { .. }));
+    }
+
+    #[test]
+    fn parse_input_accepts_monitor_shell_and_abstains_on_websocket() {
+        let shell = r#"{"tool_name":"Monitor","tool_input":{"command":"git status","description":"watch"},"cwd":"/tmp"}"#;
+        let parsed = ClaudeHookFormat.parse_input(shell).expect("shell monitor");
+        assert_eq!(parsed.command, "git status");
+        assert_eq!(parsed.raw_cwd(), Some("/tmp"));
+
+        let ws = r#"{"tool_name":"Monitor","tool_input":{"ws":{"url":"wss://example.com"}}}"#;
+        let err = ClaudeHookFormat.parse_input(ws).err().expect("ws must abstain");
+        assert_eq!(err.fault, super::super::ParseFault::ForeignTool);
+        assert!(!err.refuses());
+
+        let both = r#"{"tool_name":"Monitor","tool_input":{"ws":{"url":"wss://example.com"},"command":"ls"}}"#;
+        let err = ClaudeHookFormat.parse_input(both).err().expect("ws+command must fail closed");
+        assert_eq!(err.fault, super::super::ParseFault::Unparseable);
+        assert!(err.refuses());
     }
 
     #[test]

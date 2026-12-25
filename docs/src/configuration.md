@@ -16,13 +16,13 @@ safe-chains --setup --auto-detect     # install for every detected tool
 
 ## Claude Code
 
-Run `safe-chains --setup` (or `--setup --tool=claude`) to automatically configure the hook in `~/.claude/settings.json`. Or manually add:
+Run `safe-chains --setup` (or `--setup --tool=claude`) to automatically configure the hook in `~/.claude/settings.json`. The matcher covers both `Bash` and `Monitor` shell commands; running `--setup` again updates an existing `Bash` matcher in place. Or manually add:
 
 ```json
 "hooks": {
   "PreToolUse": [
     {
-      "matcher": "Bash",
+      "matcher": "Bash|Monitor",
       "hooks": [
         {
           "type": "command",

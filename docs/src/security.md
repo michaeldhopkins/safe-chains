@@ -54,7 +54,7 @@ esac
 Register it alongside safe-chains in `~/.claude/settings.json`:
 
 ```json
-"hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [
+"hooks": { "PreToolUse": [ { "matcher": "Bash|Monitor", "hooks": [
   { "type": "command", "command": "bash ~/.claude/hooks/deny-paths.sh" },
   { "type": "command", "command": "safe-chains" }
 ] } ] }
