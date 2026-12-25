@@ -58,7 +58,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         let before = std::mem::replace(&mut previous, stmt.op);
         let _cwd = starts.first().map_or_else(|| crate::pathctx::enter_cwd(None), Cwd::enter);
         ran_in = starts;
-        conditional.bind(before, &script.0[at..], statement_assignments(&stmt.pipeline), &mut _vars);
+        conditional.bind(before, &script.0[at..], statement_assignments(&stmt.pipeline), &effects.vars, &mut _vars);
         // Rebinds the shell keeps but we cannot attribute — a `VAR=…` or `name() {…}` inside a
         // compound or a called function. Pushed AFTER the precise bindings above so the uncertain
         // value wins for that name; a statement handled precisely contributes nothing here.

@@ -18,23 +18,6 @@ fn is_plain_env_name(name: &str) -> bool {
         && !name.contains("__SAFE_CHAINS_")
 }
 
-fn is_unsafe_rake_env_arg(name: &str) -> bool {
-    matches!(
-        name,
-        "RAKEOPT"
-            | "RAKE_SYSTEM"
-            | "RAKE_DEBUG"
-            | "TEST"
-            | "TESTOPTS"
-            | "TESTOPT"
-            | "TEST_OPTS"
-            | "TEST_OPT"
-            | "SPEC"
-            | "SPEC_OPTS"
-            | "RSPEC_OPTS"
-    )
-}
-
 fn is_test_subtask(name: &str) -> bool {
     let Some(rest) = name.strip_prefix("test:") else {
         return false;
@@ -89,6 +72,9 @@ fn check_inspect(tokens: &[Token]) -> Option<Verdict> {
             return saw_inspect.then_some(Verdict::Denied);
         }
         if prev_accepts_pattern && pattern_count == 0 {
+            if text.contains('=') {
+                return Some(Verdict::Denied);
+            }
             pattern_count += 1;
             prev_accepts_pattern = false;
             continue;
@@ -96,7 +82,11 @@ fn check_inspect(tokens: &[Token]) -> Option<Verdict> {
         return saw_inspect.then_some(Verdict::Denied);
     }
 
-    saw_inspect.then_some(Verdict::Allowed(SafetyLevel::Inert))
+    saw_inspect.then(
+        || {
+            if crate::pathctx::rails_env::settings_are_safe(&[]) { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
+        },
+    )
 }
 
 fn check_task(tokens: &[Token]) -> Verdict {
@@ -138,22 +128,16 @@ fn check_task(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
 
+    if !crate::pathctx::rails_env::settings_are_safe(&assignments) {
+        return Verdict::Denied;
+    }
     let mut env_verdict = Verdict::Allowed(SafetyLevel::Inert);
-    let mut db_env = crate::pathctx::rails_env::current();
     for &(name, value) in &assignments {
-        if is_unsafe_rake_env_arg(name) {
-            return Verdict::Denied;
-        }
         let assigned = crate::envvars::assignment_verdict(name, value);
         if !assigned.is_allowed() {
             return Verdict::Denied;
         }
         env_verdict = env_verdict.combine(assigned);
-        db_env.apply(name, value);
-    }
-
-    if task_name == "db:test:prepare" && !db_env.is_test_only() {
-        return Verdict::Denied;
     }
 
     let dispatched = if is_test_subtask(task_name) { "test" } else { task_name };
@@ -172,12 +156,53 @@ pub fn check_rake(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
     if tokens.len() == 2 && lists(policy_standalone("bare"), tokens[1].as_str()) {
-        return Verdict::Allowed(SafetyLevel::Inert);
+        return if crate::pathctx::rails_env::settings_are_safe(&[]) { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
     }
     if let Some(verdict) = check_inspect(tokens) {
         return verdict;
     }
     check_task(tokens)
+}
+
+pub(crate) fn rails_settings_refused(tokens: &[Token]) -> bool {
+    let trailing: Vec<(&str, &str)> = tokens[1..]
+        .iter()
+        .map(Token::as_str)
+        .filter(|word| !word.starts_with('-'))
+        .filter_map(|word| word.split_once('='))
+        .collect();
+    !crate::pathctx::rails_env::settings_are_safe(&trailing) || rails_test_selects_non_test_env(tokens)
+}
+
+fn rails_test_selects_non_test_env(tokens: &[Token]) -> bool {
+    if tokens.get(1).map(Token::as_str) != Some("test") {
+        return false;
+    }
+    let mut i = 2;
+    while i < tokens.len() {
+        let word = tokens[i].as_str();
+        if word == "--" {
+            break;
+        }
+        if matches!(word, "-e" | "--environment") {
+            if tokens.get(i + 1).map(Token::as_str) != Some("test") {
+                return true;
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(val) = word.strip_prefix("--environment=").or_else(|| word.strip_prefix("-e=")) {
+            if val != "test" {
+                return true;
+            }
+        } else if let Some(val) = word.strip_prefix("-e").filter(|rest| !rest.is_empty())
+            && val != "test"
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 #[cfg(test)]

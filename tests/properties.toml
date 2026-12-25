@@ -541,6 +541,7 @@ owed = [
   "rails_env_approves_only_when_unset_or_exact_test",
   "non_test_rails_env_is_sticky_even_if_followed_by_test",
   "nested_guards_restore_outer_state_on_drop",
+  "unlisted_setting_names_always_deny_and_safe_names_allow",
 ]
 "src/handlers/safe_chains.rs" = ["no_rule_change_is_ever_approved", "no_rule_change_is_approved_through_cargo_run"]
 "src/handlers/shell.rs" = [

@@ -50,3 +50,32 @@ fn inherited_pager_refuses_other_pagers_and_allows_cat_and_less() {
         assert_eq!(run_cli(home.path(), &proj, &[("PAGER", harmless)], "zless -p foo a.gz"), 0, "inherited PAGER={harmless:?} must allow");
     }
 }
+
+#[test]
+fn inherited_rails_and_rake_env_vars_refuse_dangerous_values() {
+    let home = tempfile::tempdir().expect("tempdir");
+    let proj = home.path().join("projects/app");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+
+    let commands = [
+        "rake test", "rake test:db", "rake db:test:prepare", "rake -T", "rake -P", "rails test", "rspec", "bundle exec rake test",
+        "bundle exec rake -T", "bundle exec rails test", "bundle exec rspec",
+    ];
+    let dangerous_envs: &[(&str, &str)] = &[
+        ("RAILS_ENV", "production"),
+        ("RAILS_ENV", "development"),
+        ("RACK_ENV", "production"),
+        ("DATABASE_URL", "postgres://prod/app"),
+        ("RAKEOPT", "-f/tmp/Rakefile"),
+    ];
+    for &(key, val) in dangerous_envs {
+        for cmd in commands {
+            assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");
+        }
+    }
+    for envs in [vec![], vec![("RAILS_ENV", Some("test"))], vec![("RACK_ENV", Some("test"))]] {
+        for cmd in commands {
+            assert_eq!(run_cli(home.path(), &proj, &envs, cmd), 0, "inherited {envs:?} must allow `{cmd}`");
+        }
+    }
+}

@@ -373,7 +373,8 @@ fn rake_safety_levels_match_behavior() {
 #[test]
 fn rake_with_env_args() {
     assert!(check("rake db:migrate:status RAILS_ENV=test"));
-    assert!(check("rake db:migrate RAILS_ENV=development DISABLE_SPRING=1"));
+    assert!(check("rake db:migrate RAILS_ENV=test DISABLE_SPRING=1"));
+    assert!(!check("rake db:migrate RAILS_ENV=development DISABLE_SPRING=1"));
     assert!(check("rake db:migrate --trace"));
 }
 

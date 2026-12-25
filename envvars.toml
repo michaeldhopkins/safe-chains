@@ -538,6 +538,10 @@ because = "executed at interactive interpreter start (measured: NOT executed for
 [env.RUBYLIB]
 shape = "exec-path"
 because = "ruby load path, so a planted file satisfies a later require"
+[env.RAKEOPT]
+shape = "opaque"
+because = "rake parses RAKEOPT as command-line options before every invocation, including -f/--rakefile, -r/--require, and -e/--execute (rake 13.4.2 application.rb:683)"
+measured = false
 [env.PERL5LIB]
 shape = "exec-path"
 because = "perl @INC, the lever that makes -M load attacker code"

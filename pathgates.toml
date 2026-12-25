@@ -652,6 +652,10 @@ flags = { "--dir" = "write", "--file" = "write", "--sourcemapFile" = "write", "-
 [roles."rspec"]
 flags = { "--deprecation-out" = "write", "--out" = "write", "-o" = "write" }
 
+[roles."rails test"]
+positional = "exec"
+flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
+
 # `--out`/`-o` names the report file. The autocorrect family (-a/-A/-x and the deprecated
 # --auto-correct* / --safe-auto-correct spellings) REWRITES every inspected file in place, so under
 # any of them the positionals are write-targets; a bare run only reports.

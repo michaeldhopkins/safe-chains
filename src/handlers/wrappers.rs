@@ -379,15 +379,15 @@ mod tests {
         hyperfine_multiple_safe_commands: "hyperfine 'fd . src' 'find src'",
         timeout_nested_bash_safe: "timeout 120 bash -c 'git log | head -5'",
         env_nested_bash_safe: "env FOO=bar bash -c 'git status'",
-        dotenv_bundle_exec_rspec: "dotenv bundle exec rspec spec/foo_spec.rb",
-        dotenv_with_file: "dotenv -f .env.test bundle exec rspec",
-        dotenv_with_cascade: "dotenv -c test bundle exec rspec",
         dotenv_separator: "dotenv -- git status",
         dotenv_env_flag: "dotenv -e .env.local git log",
     }
 
     denied! {
         env_ignore_flag_drops_protective_vars: "env -i PATH=/usr/bin ls",
+        dotenv_bundle_exec_rspec_denied: "dotenv bundle exec rspec spec/foo_spec.rb",
+        dotenv_with_file_rspec_denied: "dotenv -f .env.test bundle exec rspec",
+        dotenv_with_cascade_rspec_denied: "dotenv -c test bundle exec rspec",
         timeout_git_push_denied: "timeout 120 git push origin main",
         timeout_rm_denied: "timeout 60 rm -rf /",
         time_git_push_denied: "time git push",

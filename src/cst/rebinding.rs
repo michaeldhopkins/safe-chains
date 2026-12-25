@@ -41,7 +41,10 @@ pub(super) fn scan_call(cmd: &SimpleCmd, name: String, depth: usize, seen: &mut 
 
 /// The names assigned behind `&&` in a chain still running: their values hold only inside it.
 #[derive(Default)]
-pub(super) struct Conditional(Vec<String>);
+pub(super) struct Conditional {
+    pending: Vec<String>,
+    rails: Vec<crate::pathctx::rails_env::RailsDbEnvGuard>,
+}
 
 impl Conditional {
     /// Binds what the statement starting `rest` assigns. An assignment the shell may skip (after
@@ -52,8 +55,10 @@ impl Conditional {
         previous: Option<ListOp>,
         rest: &[Stmt],
         assigned: Vec<(String, String)>,
+        effect_vars: &[String],
         vars: &mut Vec<crate::pathctx::VarGuard>,
     ) {
+        self.rails.push(crate::pathctx::rails_env::enter_statement(previous, rest, &assigned, effect_vars));
         let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
         let list_end = rest.iter().map(|stmt| stmt.op).find(|op| !conditional(op));
         if !assigned.is_empty() && (previous == Some(ListOp::Or) || list_end == Some(Some(ListOp::Amp))) {
@@ -61,13 +66,13 @@ impl Conditional {
         } else {
             for (name, value) in assigned {
                 if previous == Some(ListOp::And) {
-                    self.0.push(name.clone());
+                    self.pending.push(name.clone());
                 }
                 vars.push(crate::pathctx::enter_var(name, value));
             }
         }
         if rest.first().is_none_or(|stmt| stmt.op != Some(ListOp::And)) {
-            rebind_uncertain(self.0.drain(..), vars);
+            rebind_uncertain(self.pending.drain(..), vars);
         }
     }
 }
