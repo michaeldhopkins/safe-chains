@@ -24,7 +24,7 @@ researched_version = "ICU 74+"
 level = "Inert"
 bare = false
 standalone = [
-    "--help", "--version", "-?", "-h", "-V",
+    "--help", "--version", "-?", "-c", "-h", "-V",
     "-i", "-l", "-L", "-s", "-v",
     "--invalid-skip", "--list-code",
     "--show-cps", "--silent", "--verbose",
@@ -33,7 +33,7 @@ valued = [
     "--add-signature", "--callback", "--copyright", "--encoding",
     "--from-callback", "--from-code", "--match", "--name",
     "--output", "--to-callback", "--to-code", "--transliterate",
-    "-c", "-f", "-o", "-t", "-x",
+    "-f", "-o", "-t", "-x",
 ]
 
 [[command]]

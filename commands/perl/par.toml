@@ -13,14 +13,14 @@ standalone = [
     "--reusable", "--run", "--save", "--sign", "--verbose", "--version",
     "--warning",
     "-B", "-C", "-S", "-T", "-V", "-X", "-c", "-d", "-g", "-h",
-    "-n", "-p", "-r", "-s", "-u", "-v", "-z",
+    "-n", "-p", "-r", "-s", "-u", "-v", "-x", "-z",
 ]
 valued = [
     "--addfile", "--cachedeps", "--cipher", "--eval", "--filter",
     "--icon", "--info", "--link", "--log", "--manifest", "--modfilter",
     "--module", "--output", "--tempcache", "--xargs",
     "-A", "-E", "-F", "-I", "-L", "-M", "-N", "-a", "-cd", "-e",
-    "-f", "-i", "-l", "-m", "-o", "-x",
+    "-f", "-i", "-l", "-m", "-o",
 ]
 
 [[command]]

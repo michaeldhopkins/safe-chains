@@ -96,14 +96,14 @@ url = "https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html"
 researched_version = "libtiff 4.6.x"
 level = "SafeWrite"
 bare = false
-standalone = ["-h", "-?", "-d", "-i", "-n", "-P", "-q"]
+standalone = ["-h", "-?", "-d", "-f", "-i", "-j", "-n", "-P", "-q", "-z"]
 valued = [
     "-a", "-A", "-b", "-c",
-    "-e", "-f", "-F", "-j",
+    "-e", "-F",
     "-k", "-l", "-L", "-m", "-M",
     "-o", "-p", "-r", "-s", "-S",
     "-t", "-T", "-u", "-U", "-w",
-    "-x", "-y", "-z",
+    "-x", "-y",
 ]
 
 [[command]]

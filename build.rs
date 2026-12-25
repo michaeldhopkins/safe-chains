@@ -1,7 +1,7 @@
 #[path = "src/registry/builtin_index.rs"]
 mod builtin_index;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,9 @@ fn main() {
         panic!("commands/ has no command definitions; an empty index would refuse every command");
     }
 
-    let (sources, names) = index_files(&commands_dir, &files);
+    let pathgates_path = Path::new(&manifest_dir).join("pathgates.toml");
+    let central_path_flags = load_central_path_flags(&pathgates_path);
+    let (sources, names) = index_files(&commands_dir, &files, &central_path_flags);
     fs::write(&dest, render(&sources, &names)).unwrap_or_else(|err| panic!("failed to write command_index.rs: {err}"));
 
     println!("cargo:rerun-if-changed=commands");
@@ -71,7 +73,11 @@ struct IndexedName {
     owner: String,
 }
 
-fn index_files(commands_dir: &Path, files: &[PathBuf]) -> (Vec<SourceFile>, Vec<IndexedName>) {
+fn index_files(
+    commands_dir: &Path,
+    files: &[PathBuf],
+    central_path_flags: &HashMap<String, HashSet<String>>,
+) -> (Vec<SourceFile>, Vec<IndexedName>) {
     if files.len() > usize::from(u16::MAX) {
         panic!("too many command files for a u16 source id ({})", files.len());
     }
@@ -95,6 +101,7 @@ fn index_files(commands_dir: &Path, files: &[PathBuf]) -> (Vec<SourceFile>, Vec<
                 }
             }
         }
+        check_path_role_short_overlaps(&value, &label, central_path_flags, &mut errors);
         sources.push(SourceFile { include: include_path(&full), category: category_of(rel), file: label });
     }
     if !errors.is_empty() {
@@ -103,6 +110,159 @@ fn index_files(commands_dir: &Path, files: &[PathBuf]) -> (Vec<SourceFile>, Vec<
     let mut names: Vec<_> = by_name.into_values().collect();
     names.sort_by(|left, right| left.name.cmp(&right.name));
     (sources, names)
+}
+
+fn is_short_flag(flag: &str) -> bool {
+    let b = flag.as_bytes();
+    b.len() == 2 && b[0] == b'-' && b[1] != b'-'
+}
+
+fn collect_role_short_flags(table: &toml::value::Table, out: &mut HashSet<String>) {
+    if let Some(flags) = table.get("flags").and_then(toml::Value::as_table) {
+        for (flag, role) in flags {
+            if is_short_flag(flag) && role.as_str().is_some_and(|r| r != "ignore") {
+                out.insert(flag.clone());
+            }
+        }
+    }
+    if let Some(whens) = table.get("when").and_then(toml::Value::as_array) {
+        for clause in whens {
+            if let Some(flags) = clause.get("flags").and_then(toml::Value::as_table) {
+                for (flag, role) in flags {
+                    if is_short_flag(flag) && role.as_str().is_some_and(|r| r != "ignore") {
+                        out.insert(flag.clone());
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn load_central_path_flags(path: &Path) -> HashMap<String, HashSet<String>> {
+    let text = fs::read_to_string(path).unwrap_or_else(|err| panic!("reading {}: {err}", path.display()));
+    let doc: toml::Value = toml::from_str(&text).unwrap_or_else(|err| panic!("parsing {}: {err}", path.display()));
+    let mut map = HashMap::new();
+    let Some(roles) = doc.get("roles").and_then(toml::Value::as_table) else {
+        return map;
+    };
+    for (key, spec) in roles {
+        let Some(table) = spec.as_table() else { continue };
+        let mut shorts = HashSet::new();
+        collect_role_short_flags(table, &mut shorts);
+        if !shorts.is_empty() {
+            map.insert(key.clone(), shorts);
+        }
+    }
+    map
+}
+
+fn str_list<'a>(table: &'a toml::value::Table, key: &str) -> Vec<&'a str> {
+    table
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .map(|arr| arr.iter().filter_map(toml::Value::as_str).collect())
+        .unwrap_or_default()
+}
+
+fn check_scope_overlap(
+    scope: &str,
+    file: &str,
+    standalone: &[&str],
+    valued: &[&str],
+    path_flags: &HashSet<String>,
+    errors: &mut Vec<String>,
+) {
+    if path_flags.is_empty() || standalone.is_empty() || valued.is_empty() {
+        return;
+    }
+    for &flag in standalone {
+        if is_short_flag(flag) && valued.contains(&flag) && path_flags.contains(flag) {
+            errors.push(format!(
+                "{file}: scope `{scope}` declares path-role short option `{flag}` in both `standalone` and `valued`"
+            ));
+        }
+    }
+}
+
+fn check_sub_overlaps(
+    prefix: &str,
+    file: &str,
+    subs: &[toml::Value],
+    cmd_flags: &HashSet<String>,
+    central: &HashMap<String, HashSet<String>>,
+    errors: &mut Vec<String>,
+) {
+    for sub in subs {
+        let Some(table) = sub.as_table() else { continue };
+        if table.get("candidate").and_then(toml::Value::as_bool) == Some(true) {
+            continue;
+        }
+        let Some(sub_name) = table.get("name").and_then(toml::Value::as_str) else { continue };
+        let scope = format!("{prefix} {sub_name}");
+        let mut flags = cmd_flags.clone();
+        if let Some(sub_central) = central.get(&scope) {
+            flags.extend(sub_central.iter().cloned());
+        }
+        let mut valued = str_list(table, "valued");
+        valued.extend(str_list(table, "loopback_valued"));
+        check_scope_overlap(&scope, file, &str_list(table, "standalone"), &valued, &flags, errors);
+        let mut fa_valued = str_list(table, "first_arg_valued");
+        fa_valued.extend(str_list(table, "first_arg_loopback_valued"));
+        check_scope_overlap(&format!("{scope} [first_arg]"), file, &str_list(table, "first_arg_standalone"), &fa_valued, &flags, errors);
+        if let Some(nested) = table.get("sub").and_then(toml::Value::as_array) {
+            check_sub_overlaps(&scope, file, nested, &flags, central, errors);
+        }
+    }
+}
+
+fn check_path_role_short_overlaps(
+    doc: &toml::Value,
+    file: &str,
+    central: &HashMap<String, HashSet<String>>,
+    errors: &mut Vec<String>,
+) {
+    let Some(cmds) = doc.get("command").and_then(toml::Value::as_array) else { return };
+    for cmd in cmds {
+        let Some(table) = cmd.as_table() else { continue };
+        if table.get("candidate").and_then(toml::Value::as_bool) == Some(true) {
+            continue;
+        }
+        let Some(name) = table.get("name").and_then(toml::Value::as_str) else { continue };
+        let mut flags = HashSet::new();
+        if let Some(pg) = table.get("path_gate").and_then(toml::Value::as_table) {
+            collect_role_short_flags(pg, &mut flags);
+        }
+        if let Some(c) = central.get(name) {
+            flags.extend(c.iter().cloned());
+        }
+        for alias in str_list(table, "aliases") {
+            if let Some(c) = central.get(alias) {
+                flags.extend(c.iter().cloned());
+            }
+        }
+        check_scope_overlap(name, file, &str_list(table, "standalone"), &str_list(table, "valued"), &flags, errors);
+        let mut fa_valued = str_list(table, "first_arg_valued");
+        fa_valued.extend(str_list(table, "first_arg_loopback_valued"));
+        check_scope_overlap(&format!("{name} [first_arg]"), file, &str_list(table, "first_arg_standalone"), &fa_valued, &flags, errors);
+        for key in ["fallback", "behavior", "wrapper"] {
+            if let Some(sub_tbl) = table.get(key).and_then(toml::Value::as_table) {
+                check_scope_overlap(&format!("{name} [{key}]"), file, &str_list(sub_tbl, "standalone"), &str_list(sub_tbl, "valued"), &flags, errors);
+            }
+        }
+        if let Some(vc) = table.get("verb_chain").and_then(toml::Value::as_table) {
+            check_scope_overlap(&format!("{name} [verb_chain]"), file, &str_list(vc, "main_standalone"), &str_list(vc, "main_valued"), &flags, errors);
+        }
+        if let Some(hp) = table.get("handler_policy").and_then(toml::Value::as_table) {
+            for (k, v) in hp {
+                if let Some(sub_tbl) = v.as_table() {
+                    check_scope_overlap(&format!("{name} [policy {k}]"), file, &str_list(sub_tbl, "standalone"), &str_list(sub_tbl, "valued"), &flags, errors);
+                }
+            }
+        }
+        if let Some(subs) = table.get("sub").and_then(toml::Value::as_array) {
+            check_sub_overlaps(name, file, subs, &flags, central, errors);
+        }
+    }
 }
 
 fn command_names(value: &toml::Value, rel: &Path) -> Vec<(String, Vec<String>)> {

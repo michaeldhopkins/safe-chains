@@ -9,7 +9,7 @@ standalone = [
     "--debug", "--force", "--help",
     "--trace", "--verbose", "--version",
     "--warnings",
-    "-V", "-d", "-f", "-h", "-o", "-t", "-v",
+    "-V", "-d", "-f", "-h", "-t", "-v",
 ]
 valued = [
     "--include", "--output",

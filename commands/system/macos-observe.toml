@@ -111,5 +111,5 @@ url = "https://keith.github.io/xcode-man-pages/lockstat.1m.html"
 researched_version = "macOS 14 (Solaris-inherited; surface frozen)"
 level = "Inert"
 bare = true
-standalone = ["-A", "-C", "-E", "-H", "-I", "-S", "-T", "-V", "-W", "-c", "-g", "-k", "-p", "-w"]
-valued = ["-D", "-b", "-d", "-e", "-f", "-h", "-i", "-l", "-n", "-o", "-s", "-t", "-x"]
+standalone = ["-A", "-C", "-E", "-H", "-I", "-S", "-T", "-V", "-W", "-b", "-c", "-g", "-k", "-p", "-w"]
+valued = ["-D", "-d", "-e", "-f", "-h", "-i", "-l", "-n", "-o", "-s", "-t", "-x"]

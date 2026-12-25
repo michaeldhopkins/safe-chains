@@ -16,7 +16,7 @@ standalone = [
     "--sslAllowInvalidHostnames",
     "--type", "--useArrayIndexFields",
     "--username", "--verbose", "--version",
-    "-c", "-d", "-f", "-h", "-o", "-p",
+    "-c", "-d", "-f", "-h", "-p",
     "-q", "-u", "-v",
 ]
 valued = [

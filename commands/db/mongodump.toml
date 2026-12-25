@@ -23,7 +23,7 @@ standalone = [
     "--sslPEMKeyPassword", "--tlsInsecure",
     "--username", "--verbose", "--version",
     "--writeConcern",
-    "-c", "-d", "-h", "-j", "-o", "-p",
+    "-c", "-d", "-h", "-j", "-p",
     "-u", "-v",
 ]
 valued = [

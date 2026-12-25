@@ -112,9 +112,7 @@ atuin search	--exit
 atuin search	--filter-mode
 atuin search	--limit
 autoconf	--trace
-autoconf	-o
 autoconf	-t
-automake	-o
 automake	-W
 autopep8	--global-config
 ava	--config
@@ -452,7 +450,6 @@ hurl	-c
 hurl	-d
 hurl	-H
 hurl	-m
-hurl	-o
 hurl	-r
 hurl	-u
 hurl	-X
@@ -513,8 +510,6 @@ marp	--theme
 marp	--themeSet
 marp	--title
 marp	--url
-marp	-c
-marp	-o
 masscan	--exclude
 masscan	--excludefile
 masscan	--http-user-agent
@@ -584,7 +579,6 @@ mongodump	-c
 mongodump	-d
 mongodump	-h
 mongodump	-j
-mongodump	-o
 mongodump	-p
 mongodump	-u
 mongoexport	--authenticationDatabase
@@ -600,7 +594,6 @@ mongoexport	-c
 mongoexport	-d
 mongoexport	-f
 mongoexport	-h
-mongoexport	-o
 mongoexport	-p
 mongoexport	-q
 mongoexport	-u
@@ -1045,7 +1038,6 @@ rsync	--suffix
 rsync	--temp-dir
 rsync	--timeout
 rsync	-f
-rsync	-T
 scalac	-encoding
 scalac	-language
 scalac	-source
@@ -1116,7 +1108,6 @@ ssh-keygen	-B
 ssh-keygen	-D
 ssh-keygen	-e
 ssh-keygen	-E
-ssh-keygen	-f
 ssh-keygen	-F
 ssh-keygen	-G
 ssh-keygen	-h
@@ -1240,7 +1231,6 @@ tshark	-t
 tshark	-T
 tshark	-w
 tshark	-W
-tshark	-X
 tshark	-y
 tshark	-Y
 tshark	-z

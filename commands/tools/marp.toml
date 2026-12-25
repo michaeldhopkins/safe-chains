@@ -20,7 +20,7 @@ standalone = [
     "--template", "--theme", "--themeSet",
     "--title", "--toc", "--url",
     "--version", "--watch",
-    "-c", "-h", "-o", "-p", "-q", "-s", "-t", "-v", "-w",
+    "-h", "-p", "-q", "-s", "-t", "-v", "-w",
 ]
 valued = [
     "--allow-local-files", "--browser",

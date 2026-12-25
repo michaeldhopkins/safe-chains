@@ -7,11 +7,11 @@ bare = false
 standalone = [
     "--help", "--ignore-nosec", "--number", "--one-line",
     "--quiet", "--recursive", "--verbose", "--version",
-    "-h", "-i", "-n", "-q", "-r", "-v",
+    "-h", "-i", "-l", "-n", "-q", "-r", "-v",
 ]
 valued = [
     "--aggregate", "--baseline", "--config", "--configfile",
     "--exclude", "--format", "--output", "--profile",
     "--severity-level", "--skip", "--tests",
-    "-b", "-c", "-f", "-l", "-o", "-p", "-s", "-t",
+    "-b", "-c", "-f", "-o", "-p", "-s", "-t",
 ]

@@ -11,7 +11,7 @@ standalone = [
     "--gnu", "--help", "--include-deps",
     "--no-force", "--verbose", "--version", "--warnings",
     "-W", "-a", "-c", "-f", "-h", "-i",
-    "-o", "-v",
+    "-v",
 ]
 valued = [
     "--libdir", "--output-dir",

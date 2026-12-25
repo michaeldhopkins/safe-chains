@@ -32,14 +32,14 @@ standalone = [
     "--no-color", "--parallel",
     "--safe-auto-correct", "--safe-autocorrect",
     "--show-cops", "--show-docs-url", "--version",
-    "-A", "-L", "-V", "-a", "-d", "-h", "-l", "-x",
+    "-A", "-L", "-P", "-V", "-a", "-d", "-h", "-l", "-x",
 ]
 valued = [
     "--cache-root", "--config",
     "--except", "--exclude-limit",
     "--fail-level", "--format", "--only", "--out",
     "--require", "--stdin",
-    "-P", "-c", "-f", "-o", "-r",
+    "-c", "-f", "-o", "-r",
 ]
 write_flags = [
     "--auto-correct", "--auto-correct-all", "--autocorrect", "--autocorrect-all",
