@@ -225,6 +225,8 @@ const RM_LINES: &[&str] = &[
     "sudo bash -O extglob -c '/bin/r?(x)m -rf x'",
     "sudo bash -O extglob -c '/bin/r*(x)m -rf x'",
     "sudo zsh -o extendedglob -c '/bin/(#a1)rn -rf x'",
+    "cp /bin/r? ./zz; sudo ./zz y",
+    "cp /bin/r{m..m} ./zz; sudo ./zz -rf x",
 ];
 
 const PUSH_LINES: &[&str] = &[
@@ -244,11 +246,17 @@ const PUSH_LINES: &[&str] = &[
     "sudo sh -c 'case x in x)gi\"t\" push;; esac'",
     "sudo perl -e 'qx/git push/'",
     "sudo ruby -e '%x/git push/'",
+    "cp /bin/r? ./zz; git -c 'alias.x=!./zz y' x",
+    "mv ./ech? ./zz; git -c 'alias.x=!./zz y' x",
+    "cp /usr/libexec/git-core/git-pu{s..s}h ./git-zz; git --exec-path=. zz",
+    "cp /bin/r{m..m} ./zz; git -c alias.p='!./zz -rf x' p",
+    "cp /bin/r? ./zz; git -c alias.p='!./zz -rf x' p",
+    "git -c 'alias.x=!git pu\u{017F}h' x",
 ];
 
 const CARGO_TEST_LINES: &[&str] = &["env -S 'cargo\\_test'", "sudo env -S 'cargo\\_test'"];
 const REBOOT_LINES: &[&str] = &["sudo perl -e 'qx/reboot/'"];
-const BASH_LINES: &[&str] = &["sudo sh -c 'echo hi'", "sudo s\"h\" -c 'echo hi'"];
+const BASH_LINES: &[&str] = &["sudo sh -c 'echo hi'", "sudo s\"h\" -c 'echo hi'", "sudo /bin/ba\u{017F}h -c x", "sudo /bin/\u{017F}h -c x"];
 
 #[test]
 fn no_entry_approves_a_line_that_could_reach_a_blocked_command() {
@@ -583,8 +591,31 @@ fn harmless_neighbors_stop_asking_while_risky_ones_still_ask() {
         "echo \"$(printf r%s m > f)\" && mytool f", "echo \"${HOOK:=$X}\" && mytool", "A=\"$X\" echo hi && mytool",
         "echo rm && mytool build", "cd /tmp/rm && mytool build", "mytool \"$HOME\" && echo ok", "mytool \"$(echo $HOME)\"",
         "echo \"$(mytool build)\"",
+        "cp /bin/r? ./zz; sudo ./zz y",
+        "mv ./ech? ./zz; sudo ./zz y",
+        "ln ./a.? ./zz; sudo ./zz y",
+        "chmod +x ./a.?; sudo ./zz y",
+        "tee ./a.?; sudo ./zz y",
+        "touch ./a.?; sudo ./zz y",
+        "mkdir ./a.?; sudo ./zz y",
+        "rm ./a.?; sudo ./zz y",
+        "rmdir ./a.?; sudo ./zz y",
+        "base64 ./a.?; sudo ./zz y",
+        "xxd ./a.?; sudo ./zz y",
+        "uniq ./a.?; sudo ./zz y",
     ] {
         assert!(!approved_in(dir.path(), &rules, line), "must still ask: {line}");
+    }
+}
+
+#[test]
+fn registry_writer_check_catches_known_file_writers() {
+    for writer in ["cp", "mv", "ln", "chmod", "mkdir", "rm", "rmdir", "tee", "touch", "shred", "truncate", "sponge", "nslookup"] {
+        assert!(crate::registry::tests::command_can_write(writer), "expected writer `{writer}` to be caught");
+    }
+    let skippable = super::block_reach::skippable_neighbor_commands();
+    for excluded in ["cp", "mv", "ln", "chmod", "mkdir", "rm", "rmdir", "tee", "touch", "base64", "xxd", "uniq", "nslookup"] {
+        assert!(!skippable.contains(&excluded), "`{excluded}` must not be a skippable neighbor");
     }
 }
 
@@ -686,5 +717,33 @@ proptest! {
         prop_assume!(!(wrapper.starts_with("env -S") && matches!(spelled, "\\rm" | "r\\m" | "r\\\nm")));
         let line = format!("{prefix}{}", wrapper.replace("{NAME}", spelled));
         prop_assert!(!approved(&(entries() + RM), &line), "{line:?}");
+    }
+
+    #[test]
+    fn every_skippable_neighbor_has_no_way_to_write_a_file_in_the_registry(idx in 0usize..1024) {
+        let list = super::block_reach::skippable_neighbor_commands();
+        prop_assert!(!list.is_empty());
+        let name = list[idx % list.len()];
+        prop_assert!(
+            !crate::registry::tests::command_can_write(name),
+            "skippable neighbor `{name}` can write a file according to the registry"
+        );
+    }
+
+    #[test]
+    fn apfs_folded_spellings_of_a_blocked_name_always_ask(
+        name in "[a-z]{1,3}(s|k|fi)[a-z]{1,2}",
+        use_path in any::<bool>(),
+    ) {
+        prop_assume!(crate::registry::spec_by_name(&name).is_none());
+        let folded = name
+            .replacen("fi", "\u{FB01}", 1)
+            .replacen('s', "\u{017F}", 1)
+            .replacen('k', "\u{212A}", 1);
+        let cmd = if use_path { format!("/bin/{folded}") } else { folded };
+        let line = format!("sudo {cmd} x");
+        let block = format!("[[command]]\nname = \"{name}\"\ndeny = true\n\n");
+        prop_assert!(approved(&entries(), &line), "control failed for {line:?}");
+        prop_assert!(!approved(&(entries() + &block), &line), "approved folded {name:?} in {line:?}");
     }
 }

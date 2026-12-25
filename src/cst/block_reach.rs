@@ -384,6 +384,13 @@ fn collect_functions(script: &Script, out: &mut HashSet<String>) {
 }
 
 #[cfg(test)]
+pub(super) fn skippable_neighbor_commands() -> Vec<&'static str> {
+    let mut names: Vec<&'static str> = STARTS_NOTHING.iter().map(String::as_str).collect();
+    names.sort_unstable();
+    names
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

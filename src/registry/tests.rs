@@ -16,6 +16,61 @@ pub(crate) fn has_toolchain_selector(cmd: &str) -> bool {
     })
 }
 
+pub(crate) fn command_can_write(cmd: &str) -> bool {
+    let Some(spec) = spec_by_name(cmd) else {
+        return true;
+    };
+    if spec.writes_cwd.is_some_and(|a| a != crate::pathctx::anchor::Anchor::Free) {
+        return true;
+    }
+    if let Some(behavior) = &spec.behavior
+        && (behavior.operation != crate::engine::facet::Operation::Observe
+            || !matches!(
+                behavior.positionals,
+                super::types::PositionalRole::None | super::types::PositionalRole::Read | super::types::PositionalRole::PatternThenRead
+            )
+            || behavior.path_flags.iter().any(|f| f.role == super::types::PathRole::Write))
+    {
+        return true;
+    }
+    if crate::pathgate::positional_write_gate(cmd) != crate::pathgate::PositionalWriteGate::None
+        || crate::pathgate::declares_write_flag(cmd)
+        || !spec.archetype_flags.flags.is_empty()
+    {
+        return true;
+    }
+    kind_can_write(&spec.kind)
+}
+
+fn kind_can_write(kind: &DispatchKind) -> bool {
+    match kind {
+        DispatchKind::Policy { level, .. } | DispatchKind::FirstArg { level, .. } | DispatchKind::RequireAny { level, .. } => {
+            *level == SafetyLevel::SafeWrite
+        }
+        DispatchKind::WriteFlagged { .. }
+        | DispatchKind::Executor { .. }
+        | DispatchKind::Wrapper { .. }
+        | DispatchKind::DelegateAfterSeparator(_)
+        | DispatchKind::DelegateSkip { .. } => true,
+        DispatchKind::VerbChain(v) => v.level == SafetyLevel::SafeWrite,
+        DispatchKind::Branching { subs, first_arg_level, .. } => *first_arg_level == SafetyLevel::SafeWrite || subs.iter().any(sub_can_write),
+        DispatchKind::Custom { subs, fallback, matrices, .. } => {
+            subs.iter().any(sub_can_write)
+                || matrices.iter().any(|m| m.level == SafetyLevel::SafeWrite)
+                || fallback
+                    .as_ref()
+                    .is_some_and(|f| f.level == SafetyLevel::SafeWrite || !f.write_flags.is_empty() || f.executor.is_some())
+        }
+    }
+}
+
+fn sub_can_write(sub: &super::types::SubSpec) -> bool {
+    sub.writes_cwd.is_some_and(|a| a != crate::pathctx::anchor::Anchor::Free)
+        || !sub.output_path_flags.is_empty()
+        || sub.profile.is_some()
+        || kind_can_write(&sub.kind)
+}
+
 // Provenance + archetype validity are enforced at BUILD time (build::assert_sub_provenance),
 // reading the TOML — so the research is a validated part of the tree, and mis-authoring fails
 // CLOSED at registry load rather than silently under-recording. (This supersedes the earlier
