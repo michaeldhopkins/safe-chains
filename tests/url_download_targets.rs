@@ -198,30 +198,13 @@ fn ftp_recursive_cut_dirs_and_sibling_downloaders_use_one_filename_rule() {
     }
 
     for ordinary in [
-        "curl -O https://h/f.tar.gz",
-        "wget https://h/f.zip",
-        "wget 'ftp://h/pub/data.csv;type=i'",
-        "wget -r -P downloads https://h/docs/",
-        "scp h:dump.sql .",
-        "scp h:logs/a.log .",
-        "scp h:a.txt h:b.txt .",
-        "scp -r h:dir/ backup/",
-        "rsync -a h:x/ backup/",
-        "rsync -a h:x/ downloads/",
-        "rsync -a h:x/ vendor/",
-        "rsync -v h:dump.sql .",
-        "rsync -n -a h:x/ .",
-        "aria2c -o f.tar.gz https://h/f.tar.gz",
-        "aria2c -d downloads https://h/f.tar.gz",
-        "http https://h/opencode.json",
-        "http -d -o out.json https://h/opencode.json",
-        "xh https://h/opencode.json",
-        "xh -d -o out.json https://h/opencode.json",
-        "cd downloads && http -d https://h/f.tar.gz",
-        "cd downloads && xh -d https://h/f.tar.gz",
-        "degit user/repo my-app",
-        "yt-dlp -P downloads https://h/v",
-        "yt-dlp -F https://h/v",
+        "curl -O https://h/f.tar.gz", "wget https://h/f.zip", "wget 'ftp://h/pub/data.csv;type=i'", "wget -r -P downloads https://h/docs/",
+        "scp h:dump.sql .", "scp h:logs/a.log .", "scp h:a.txt h:b.txt .", "scp -r h:dir/ backup/", "rsync -a h:x/ backup/",
+        "rsync -a h:x/ downloads/", "rsync -a h:x/ vendor/", "rsync -v h:dump.sql .", "rsync -n -a h:x/ .",
+        "aria2c -o f.tar.gz https://h/f.tar.gz", "aria2c -d downloads https://h/f.tar.gz", "http https://h/opencode.json",
+        "http -d -o out.json https://h/opencode.json", "xh https://h/opencode.json", "xh -d -o out.json https://h/opencode.json",
+        "cd downloads && http -d https://h/f.tar.gz", "cd downloads && xh -d https://h/f.tar.gz", "degit user/repo my-app",
+        "yt-dlp -P downloads https://h/v", "yt-dlp -F https://h/v",
     ] {
         assert_eq!(fixture.opencode_effect(ordinary), "allow", "opencode hook wrongly asked on `{ordinary}`");
         assert!(fixture.claude_allows(ordinary), "claude hook wrongly asked on `{ordinary}`");

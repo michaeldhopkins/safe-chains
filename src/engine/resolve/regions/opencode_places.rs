@@ -161,7 +161,10 @@ fn anchor_plugin_links(plugin_dir: &Path, places: &mut OpenCodePlaces) {
                 let is_dir = std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir());
                 let list = if is_dir { &mut places.dirs } else { &mut places.files };
                 push_unique(list, anchor(&path, false));
-                if is_dir && let Ok(canon) = std::fs::canonicalize(&path) && visited.insert(canon) {
+                if is_dir
+                    && let Ok(canon) = std::fs::canonicalize(&path)
+                    && visited.insert(canon)
+                {
                     queue.push_back(path);
                 }
             } else if ft.is_dir()

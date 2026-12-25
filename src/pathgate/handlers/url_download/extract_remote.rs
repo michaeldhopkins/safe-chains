@@ -131,8 +131,8 @@ pub(super) fn extract_yt_dlp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         }
         match t {
             "--help" | "-h" | "--version" | "-F" | "--list-formats" | "-s" | "--simulate" | "--skip-download" | "-j" | "-J"
-            | "--dump-json" | "--dump-single-json" | "--get-url" | "--get-title" | "--get-id" | "--get-thumbnail"
-            | "--get-description" | "--get-duration" | "--get-filename" | "--get-format" | "--print" => {
+            | "--dump-json" | "--dump-single-json" | "--get-url" | "--get-title" | "--get-id" | "--get-thumbnail" | "--get-description"
+            | "--get-duration" | "--get-filename" | "--get-format" | "--print" => {
                 inspect = true;
                 if t == "--print" && next.is_some() {
                     i += 2;
@@ -221,8 +221,5 @@ pub(super) fn extract_degit<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         return DownloadPlan::none();
     }
     let dest_dir = positionals.get(1).copied();
-    DownloadPlan::Check {
-        explicit_writes: Vec::new(),
-        batches: vec![DownloadBatch { dest_dir, sources: vec![("", SourceKind::Unknown)] }],
-    }
+    DownloadPlan::Check { explicit_writes: Vec::new(), batches: vec![DownloadBatch { dest_dir, sources: vec![("", SourceKind::Unknown)] }] }
 }

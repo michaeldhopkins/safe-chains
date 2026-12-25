@@ -193,16 +193,17 @@ pub(crate) fn central_role_exists(cmd: &str) -> bool {
 /// of the conservation check (a command's gate may live centrally rather than in its own TOML).
 #[cfg(test)]
 pub(crate) fn command_download_source(cmd: &str) -> Option<handlers::DownloadSource> {
-    GATES.roles.get(cmd).and_then(|s| s.download).or_else(|| crate::registry::command_path_gate(cmd).and_then(|s| s.download))
+    GATES
+        .roles
+        .get(cmd)
+        .and_then(|s| s.download)
+        .or_else(|| crate::registry::command_path_gate(cmd).and_then(|s| s.download))
 }
 
 #[cfg(test)]
 pub(crate) fn all_downloader_entries() -> Vec<(String, handlers::DownloadSource)> {
-    let mut entries: std::collections::BTreeMap<String, handlers::DownloadSource> = GATES
-        .roles
-        .iter()
-        .filter_map(|(cmd, spec)| spec.download.map(|src| (cmd.clone(), src)))
-        .collect();
+    let mut entries: std::collections::BTreeMap<String, handlers::DownloadSource> =
+        GATES.roles.iter().filter_map(|(cmd, spec)| spec.download.map(|src| (cmd.clone(), src))).collect();
     for doc in crate::docs::all_command_docs() {
         if let Some(src) = command_download_source(&doc.name) {
             entries.insert(doc.name, src);

@@ -308,8 +308,8 @@ fn extract_wget<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         return if out.is_none_or(str::is_empty) { DownloadPlan::Deny } else { DownloadPlan::none() };
     }
     let force_dirs = state.flags & WGET_FORCE_DIRS != 0;
-    let unknown = state.flags & (WGET_RECURSIVE | WGET_SERVER_NAME | WGET_FROM_FILE) != 0
-        || (force_dirs && state.flags & WGET_CUT_DIRS != 0);
+    let unknown =
+        state.flags & (WGET_RECURSIVE | WGET_SERVER_NAME | WGET_FROM_FILE) != 0 || (force_dirs && state.flags & WGET_CUT_DIRS != 0);
     if state.urls.is_empty() && state.flags & WGET_FROM_FILE == 0 {
         return DownloadPlan::none();
     }

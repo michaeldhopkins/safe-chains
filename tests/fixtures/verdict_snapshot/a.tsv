@@ -3960,8 +3960,8 @@ aria2c --max-upload-limit	safe-write
 aria2c --max-upload-limit x	safe-write
 aria2c --metalink-base-uri	safe-write
 aria2c --metalink-enable-unique-protocol	safe-write
-aria2c --metalink-file	safe-write
-aria2c --metalink-file x	safe-write
+aria2c --metalink-file	denied
+aria2c --metalink-file x	denied
 aria2c --metalink-language	safe-write
 aria2c --metalink-location	safe-write
 aria2c --metalink-os	safe-write
@@ -3985,8 +3985,8 @@ aria2c --on-download-start	safe-write
 aria2c --on-download-stop	safe-write
 aria2c --out	safe-write
 aria2c --out x	safe-write
-aria2c --parameterized-uri	safe-write
-aria2c --parameterized-uri x	safe-write
+aria2c --parameterized-uri	denied
+aria2c --parameterized-uri x	denied
 aria2c --pause	safe-write
 aria2c --pause-metadata	safe-write
 aria2c --peer-agent	safe-write
@@ -4047,8 +4047,8 @@ aria2c --summary-interval	safe-write
 aria2c --summary-interval x	safe-write
 aria2c --timeout	safe-write
 aria2c --timeout x	safe-write
-aria2c --torrent-file	safe-write
-aria2c --torrent-file x	safe-write
+aria2c --torrent-file	denied
+aria2c --torrent-file x	denied
 aria2c --truncate-console-readout	safe-write
 aria2c --uri-selector	safe-write
 aria2c --uri-selector x	safe-write
@@ -4057,7 +4057,7 @@ aria2c --user-agent	safe-write
 aria2c --user-agent x	safe-write
 aria2c --version	safe-write
 aria2c -D	safe-write
-aria2c -T x	safe-write
+aria2c -T x	denied
 aria2c -U x	safe-write
 aria2c -V	safe-write
 aria2c -Z	safe-write
@@ -4079,8 +4079,8 @@ aria2c -s x	safe-write
 aria2c -t x	safe-write
 aria2c -v	safe-write
 aria2c -x x	safe-write
-aria2c http://x.com/a/../b	safe-write
-aria2c x	safe-write
+aria2c http://x.com/a/../b	denied
+aria2c x	denied
 arp	safe-read
 arp --help	safe-read
 arp --help --version	safe-read

@@ -370,9 +370,11 @@ fn command_toml_can_write(target: &str) -> bool {
                 if cmd.get("write_flags").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty()) {
                     return true;
                 }
-                if cmd.get("sub").and_then(toml::Value::as_array).is_some_and(|subs| {
-                    subs.iter().any(|s| s.get("level").and_then(toml::Value::as_str) == Some("SafeWrite"))
-                }) {
+                if cmd
+                    .get("sub")
+                    .and_then(toml::Value::as_array)
+                    .is_some_and(|subs| subs.iter().any(|s| s.get("level").and_then(toml::Value::as_str) == Some("SafeWrite")))
+                {
                     return true;
                 }
                 return false;

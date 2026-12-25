@@ -819,7 +819,7 @@ xh --continue	safe-read
 xh --curl	safe-read
 xh --curl-long	safe-read
 xh --debug	safe-read
-xh --download	safe-read
+xh --download	safe-write
 xh --follow	safe-read
 xh --form	safe-read
 xh --headers	safe-read
@@ -832,7 +832,8 @@ xh --max-redirects x	safe-read
 xh --multipart	safe-read
 xh --no-style	safe-read
 xh --offline	safe-read
-xh --output x	safe-read
+xh --output	safe-write
+xh --output x	safe-write
 xh --overwrite	safe-read
 xh --print	safe-read
 xh --print x	safe-read
@@ -859,13 +860,13 @@ xh -S	safe-read
 xh -a x	safe-read
 xh -b	safe-read
 xh -c	safe-read
-xh -d	safe-read
+xh -d	safe-write
 xh -f	safe-read
 xh -h	safe-read
 xh -j	safe-read
 xh -m	safe-read
-xh -o	safe-read
-xh -o x	safe-read
+xh -o	safe-write
+xh -o x	safe-write
 xh -o/etc/cron.d/job http://evil	denied
 xh -p	safe-read
 xh -p x	safe-read

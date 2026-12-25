@@ -1080,7 +1080,7 @@ degit	denied
 degit --cache	safe-write
 degit --cache --force	safe-write
 degit --cache --mode x	safe-write
-degit --cache x	safe-write
+degit --cache x	denied
 degit --force	safe-write
 degit --help	safe-write
 degit --mode	safe-write
@@ -1095,7 +1095,7 @@ degit -m x	safe-write
 degit -v	safe-write
 degit user/repo my-app	safe-write
 degit user/repo ~/.ssh/evil	denied
-degit x	safe-write
+degit x	denied
 delta	inert
 delta --blame-code-style	inert
 delta --blame-code-style --blame-palette	inert

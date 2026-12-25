@@ -84,10 +84,7 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
 }
 
 fn is_http_method(word: &str) -> bool {
-    matches!(
-        word.to_ascii_uppercase().as_str(),
-        "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "TRACE" | "CONNECT"
-    )
+    matches!(word.to_ascii_uppercase().as_str(), "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "TRACE" | "CONNECT")
 }
 
 pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {

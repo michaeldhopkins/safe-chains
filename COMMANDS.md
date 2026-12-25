@@ -18566,15 +18566,15 @@ Aliases: `youtube-dl`
 
 **Examples:**
 
-- `yt-dlp https://example.com/v`
-- `yt-dlp -f best https://example.com/v`
-- `yt-dlp -x --audio-format mp3 https://example.com/v`
-- `yt-dlp --write-subs --sub-langs en https://example.com/v`
-- `yt-dlp -o 'out.%(ext)s' https://example.com/v`
-- `yt-dlp --download-archive done.txt https://example.com/p`
+- `yt-dlp -P downloads https://example.com/v`
+- `yt-dlp -P downloads -f best https://example.com/v`
+- `yt-dlp -P downloads -x --audio-format mp3 https://example.com/v`
+- `yt-dlp -P downloads --write-subs --sub-langs en https://example.com/v`
+- `yt-dlp -P downloads -o 'out.%(ext)s' https://example.com/v`
+- `yt-dlp -P downloads --download-archive done.txt https://example.com/p`
 - `yt-dlp -F https://example.com/v`
-- `yt-dlp --proxy http://proxy:8080 https://example.com/v`
-- `youtube-dl https://example.com/v`
+- `yt-dlp -P downloads --proxy http://proxy:8080 https://example.com/v`
+- `youtube-dl -P downloads https://example.com/v`
 
 ### `ytt`
 <p class="cmd-url"><a href="https://carvel.dev/ytt/">https://carvel.dev/ytt/</a></p>

@@ -1452,7 +1452,7 @@ wget --load-cookies ~/.ssh/id_rsa https://example.com	denied
 wget --local-encoding x	safe-write
 wget --max-redirect x	safe-write
 wget --metalink-index x	safe-write
-wget --metalink-over-http	safe-write
+wget --metalink-over-http	denied
 wget --mirror	safe-write
 wget --no-check-certificate	safe-write
 wget --no-clobber	safe-write

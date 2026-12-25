@@ -2653,7 +2653,7 @@ tiged	denied
 tiged --cache	safe-write
 tiged --cache --force	safe-write
 tiged --cache --mode x	safe-write
-tiged --cache x	safe-write
+tiged --cache x	denied
 tiged --force	safe-write
 tiged --help	safe-write
 tiged --mode	safe-write
@@ -2666,7 +2666,7 @@ tiged -f	safe-write
 tiged -h	safe-write
 tiged -m x	safe-write
 tiged -v	safe-write
-tiged x	safe-write
+tiged x	denied
 tilt	inert
 tilt -	denied
 tilt --context x	denied

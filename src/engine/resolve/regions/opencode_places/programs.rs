@@ -96,6 +96,9 @@ pub(crate) fn folder_holds_protected(base: &str) -> bool {
             || programs.below(cand, fold, true).next().is_some()
             || start_cwd.as_deref().is_some_and(|s| s == cand)
             || start_phys.as_deref().is_some_and(|s| s == cand)
-            || places.files.iter().any(|f| f.exists && [f.lexical.parent(), f.physical.parent()].into_iter().flatten().any(|p| p == cand))
+            || places
+                .files
+                .iter()
+                .any(|f| f.exists && [f.lexical.parent(), f.physical.parent()].into_iter().flatten().any(|p| p == cand))
     })
 }

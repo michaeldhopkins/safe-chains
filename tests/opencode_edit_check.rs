@@ -576,7 +576,8 @@ fn links_more_than_one_level_down_in_plugin_dirs_ask_for_edits_and_shell() {
 
     std::os::unix::fs::symlink(tools.join("x.js"), fixture.project.join(".opencode/plugins/foo/index.js")).expect("link index");
     std::os::unix::fs::symlink(tools.join("y.js"), fixture.project.join(".opencode/plugins/foo/src/helper.js")).expect("link helper");
-    std::os::unix::fs::symlink(dotfiles.join("z.ts"), fixture.home.join(".config/opencode/plugins/bar/lib/z.ts")).expect("link global deep");
+    std::os::unix::fs::symlink(dotfiles.join("z.ts"), fixture.home.join(".config/opencode/plugins/bar/lib/z.ts"))
+        .expect("link global deep");
     std::os::unix::fs::symlink(fixture.project.join("ext-pkg"), fixture.project.join(".opencode/plugins/linked-pkg"))
         .expect("link pkg dir");
     std::os::unix::fs::symlink(tools.join("deep.js"), ext_pkg.join("deep.js")).expect("link inside linked pkg");

@@ -502,7 +502,7 @@ youtube-dl	denied
 youtube-dl --abort-on-error	safe-write
 youtube-dl --abort-on-error --abort-on-unavailable-fragment	safe-write
 youtube-dl --abort-on-error --add-headers x	safe-write
-youtube-dl --abort-on-error x	safe-write
+youtube-dl --abort-on-error x	denied
 youtube-dl --abort-on-unavailable-fragment	safe-write
 youtube-dl --add-headers x	safe-write
 youtube-dl --add-metadata	safe-write
@@ -723,6 +723,7 @@ youtube-dl -6	safe-write
 youtube-dl -F	safe-write
 youtube-dl -J	safe-write
 youtube-dl -N x	safe-write
+youtube-dl -P downloads https://example.com/v	safe-write
 youtube-dl -P x	safe-write
 youtube-dl -R x	safe-write
 youtube-dl -S x	safe-write
@@ -744,8 +745,7 @@ youtube-dl -u x	safe-write
 youtube-dl -v	safe-write
 youtube-dl -w	safe-write
 youtube-dl -x	safe-write
-youtube-dl https://example.com/v	safe-write
-youtube-dl x	safe-write
+youtube-dl x	denied
 yq	denied
 yq '.a = load_str("x")' ./a.yml	denied
 yq 'eval(strenv(Q))' ./a.yml	denied
@@ -786,7 +786,7 @@ yt-dlp	denied
 yt-dlp --abort-on-error	safe-write
 yt-dlp --abort-on-error --abort-on-unavailable-fragment	safe-write
 yt-dlp --abort-on-error --add-headers x	safe-write
-yt-dlp --abort-on-error x	safe-write
+yt-dlp --abort-on-error x	denied
 yt-dlp --abort-on-unavailable-fragment	safe-write
 yt-dlp --add-headers x	safe-write
 yt-dlp --add-metadata	safe-write
@@ -821,7 +821,6 @@ yt-dlp --credentials x	safe-write
 yt-dlp --dateafter x	safe-write
 yt-dlp --datebefore x	safe-write
 yt-dlp --default-search	safe-write
-yt-dlp --download-archive done.txt https://example.com/p	safe-write
 yt-dlp --download-archive x	safe-write
 yt-dlp --download-sections x	safe-write
 yt-dlp --downloader curl https://example.com/v	denied
@@ -961,7 +960,6 @@ yt-dlp --print-json	safe-write
 yt-dlp --print-to-file	safe-write
 yt-dlp --print-traffic	safe-write
 yt-dlp --progress	safe-write
-yt-dlp --proxy http://proxy:8080 https://example.com/v	safe-write
 yt-dlp --proxy x	safe-write
 yt-dlp --quiet	safe-write
 yt-dlp --recode-video x	safe-write
@@ -1009,7 +1007,6 @@ yt-dlp --write-link	safe-write
 yt-dlp --write-pages x	safe-write
 yt-dlp --write-playlist-metafiles	safe-write
 yt-dlp --write-subs	safe-write
-yt-dlp --write-subs --sub-langs en https://example.com/v	safe-write
 yt-dlp --write-thumbnail	safe-write
 yt-dlp --write-url-link	safe-write
 yt-dlp --xattrs	safe-write
@@ -1020,19 +1017,24 @@ yt-dlp -F	safe-write
 yt-dlp -F https://example.com/v	safe-write
 yt-dlp -J	safe-write
 yt-dlp -N x	safe-write
+yt-dlp -P downloads --download-archive done.txt https://example.com/p	safe-write
+yt-dlp -P downloads --proxy http://proxy:8080 https://example.com/v	safe-write
+yt-dlp -P downloads --write-subs --sub-langs en https://example.com/v	safe-write
+yt-dlp -P downloads -f best https://example.com/v	safe-write
+yt-dlp -P downloads -o 'out.%(ext)s' https://example.com/v	safe-write
+yt-dlp -P downloads -x --audio-format mp3 https://example.com/v	safe-write
+yt-dlp -P downloads https://example.com/v	safe-write
 yt-dlp -P x	safe-write
 yt-dlp -R x	safe-write
 yt-dlp -S x	safe-write
 yt-dlp -T x	safe-write
 yt-dlp -a x	denied
 yt-dlp -c	safe-write
-yt-dlp -f best https://example.com/v	safe-write
 yt-dlp -f x	safe-write
 yt-dlp -h	safe-write
 yt-dlp -i	safe-write
 yt-dlp -j	safe-write
 yt-dlp -k	safe-write
-yt-dlp -o 'out.%(ext)s' https://example.com/v	safe-write
 yt-dlp -o x	safe-write
 yt-dlp -p x	safe-write
 yt-dlp -q	safe-write
@@ -1043,9 +1045,7 @@ yt-dlp -u x	safe-write
 yt-dlp -v	safe-write
 yt-dlp -w	safe-write
 yt-dlp -x	safe-write
-yt-dlp -x --audio-format mp3 https://example.com/v	safe-write
-yt-dlp https://example.com/v	safe-write
-yt-dlp x	safe-write
+yt-dlp x	denied
 ytt	safe-read
 ytt --dangerous-allow-all-symlink-destinations	safe-read
 ytt --dangerous-allow-all-symlink-destinations --data-value x	safe-read
