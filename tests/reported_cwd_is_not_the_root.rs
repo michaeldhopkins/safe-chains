@@ -582,9 +582,9 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
             }
         }
         for root in &kept {
-            // Grok names its working directory in every envelope, and OpenCode treats a missing
-            // folder as unknown, never the project.
-            let unnamed = (!harness.starts_with("grok") && harness != "opencode").then_some(None);
+            // Grok and Cursor name their working directory in every envelope, and OpenCode treats a
+            // missing folder as unknown, never the project.
+            let unnamed = (!harness.starts_with("grok") && harness != "cursor" && harness != "opencode").then_some(None);
             for cwd in [Some(Some(root.as_str())), unnamed].into_iter().flatten() {
                 for command in ["touch x", "bash x.sh", "cargo build"] {
                     let out = run_root_harness(harness, &home, &home, root, cwd, command, false);
