@@ -20,6 +20,8 @@ pub(crate) mod hypothetical;
 pub(crate) mod metadata;
 mod path_text;
 mod protection;
+#[cfg(test)]
+mod folder_spelling_tests;
 mod role_merge;
 use path_text::{at_or_below, ci_starts_with, has_hidden_component};
 mod unicode_spelling;
