@@ -160,8 +160,16 @@ fn units(text: &str) -> Vec<String> {
     out
 }
 
+/// Whether a clause that names no harness is said of the clause before it: it opens with a word
+/// that points back there, after any conjunction.
+fn refers_back(clause: &str) -> bool {
+    let mut words = clause.split_whitespace().skip_while(|word| matches!(*word, "and" | "but" | "though" | "although"));
+    matches!(words.next(), Some("it" | "which" | "they"))
+}
+
 /// Each sentence of `text` in lower case, without the clauses that say something is not supported.
-/// A clause that says so without naming a harness is about the clause before it, which goes too.
+/// A clause that says so of an "it" or a "which", naming no harness, is about the clause before it,
+/// which goes too.
 fn support_sentences(text: &str, aliases: &[(String, Vec<String>)]) -> Vec<String> {
     let mut out = Vec::new();
     for unit in units(text) {
@@ -170,7 +178,7 @@ fn support_sentences(text: &str, aliases: &[(String, Vec<String>)]) -> Vec<Strin
             for clause in sentence.split("; ").flat_map(|part| part.split(", ")) {
                 if !is_non_support_line(clause) {
                     kept.push(clause);
-                } else if !aliases.iter().any(|(_, terms)| text_names_harness(clause, terms)) {
+                } else if refers_back(clause) && !aliases.iter().any(|(_, terms)| text_names_harness(clause, terms)) {
                     kept.pop();
                 }
             }
@@ -446,6 +454,20 @@ Tested: qwen never
         let readme = "We'd love to support OpenCode, but it currently has no way to run this kind of hook.\n";
         let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
         assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn a_later_clause_about_something_else_does_not_cancel_a_claim() {
+        for readme in [
+            "It runs as a hook for Qwen Code; the older plugin path was retired.\n",
+            "It runs as a hook for Qwen Code, and a status line is not supported.\n",
+        ] {
+            let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
+            assert!(unclaimed(&errors, "qwen"), "{readme}: {errors:?}");
+        }
+        let readme = "It could run as a hook for Qwen Code, which has no runtime hook.\n";
+        let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
+        assert!(!unclaimed(&errors, "qwen"), "{readme}: {errors:?}");
     }
 
     #[test]

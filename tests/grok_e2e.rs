@@ -29,6 +29,8 @@ fn drive_grok(
     let project = home.join("projects/proj");
     std::fs::create_dir_all(project.join(".git")).expect("mkdir git");
     std::fs::create_dir_all(home.join(".grok")).expect("mkdir .grok");
+    // The refused `rmdir --parents` names a folder that is there, so only the refusal keeps it.
+    std::fs::create_dir_all(project.join("notyet-dir")).expect("mkdir notyet-dir");
 
     let setup = Command::new(BINARY)
         .args(["--setup", "--tool", "grok"])
@@ -101,6 +103,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
     assert_eq!(code_d, Some(0), "grok default failed\nstdout:\n{out_d}\nstderr:\n{err_d}");
     assert!(reqs_d > 0);
     assert!(default_proj.join("safe-ran").is_dir(), "safe command did not run");
+    assert!(default_proj.join("notyet-dir").is_dir(), "the refused rmdir ran");
     assert_eq!(default_calls.len(), 2, "headless default must stop on ask, got {default_calls:#?}");
     let default_str = default_proj.to_string_lossy();
     assert_eq!(default_calls[0].pwd, default_str);
@@ -134,6 +137,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
     assert_eq!(code_b, Some(0), "grok bypass failed\nstdout:\n{out_b}\nstderr:\n{err_b}");
     assert!(reqs_b > 0);
     assert!(bypass_proj.join("safe-ran").is_dir(), "safe command did not run under bypass");
+    assert!(bypass_proj.join("notyet-dir").is_dir(), "the refused rmdir ran under bypass");
     assert!(!bypass_proj.join("boundary-ran").exists(), "boundary command ran under bypass");
     assert!(!refused_write_ran(&base.join("bypass")), "outside write ran under bypass");
     assert_eq!(bypass_calls.len(), 4, "expected 4 hook calls under bypass, got {bypass_calls:#?}");
