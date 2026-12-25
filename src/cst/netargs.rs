@@ -85,7 +85,7 @@ fn redirs_carry(redirs: &[Redir]) -> bool {
 /// the file as the request body.
 pub(crate) fn with_stdin(pipeline: &Pipeline, position: usize, run: impl FnOnce() -> Verdict) -> Verdict {
     let piped = position > 0 && pipeline.commands.get(position - 1).is_some_and(|prev| !prints_literal_text(prev));
-    let redirected = match &pipeline.commands[position] {
+    let redirects = match &pipeline.commands[position] {
         Cmd::Subshell { redirs, .. }
         | Cmd::BraceGroup { redirs, .. }
         | Cmd::For { redirs, .. }
@@ -93,10 +93,11 @@ pub(crate) fn with_stdin(pipeline: &Pipeline, position: usize, run: impl FnOnce(
         | Cmd::Until { redirs, .. }
         | Cmd::If { redirs, .. }
         | Cmd::Case { redirs, .. }
-        | Cmd::DoubleBracket { redirs, .. } => redirs_carry(redirs),
-        Cmd::Simple(_) | Cmd::FunctionDef { .. } => false,
+        | Cmd::DoubleBracket { redirs, .. } => redirs.as_slice(),
+        Cmd::Simple(_) | Cmd::FunctionDef { .. } => &[],
     };
-    let _mark = enter(piped || redirected);
+    let _mark = enter(piped || redirs_carry(redirects));
+    let _input = super::block_reach::enter_input(redirects, position > 0);
     super::stdin_fed::with_stage(pipeline, position, run)
 }
 

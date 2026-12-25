@@ -1,0 +1,12 @@
+# Commands that cannot start another command, whatever words they are given. A `deny` does not
+# make their entries read the line. A command that has any option which runs a program (`sort
+# --compress-program`, `split --filter`, `tar --checkpoint-action`, `rg --pre`) is not listed.
+commands = [
+    "b2sum", "base64", "basename", "cat", "chmod", "cksum", "cmp", "column", "comm", "cp",
+    "curl", "cut", "date", "df", "dig", "dirname", "du", "echo", "expand", "false", "fold",
+    "free", "grep", "groups", "head", "hexdump", "host", "id", "join", "jq", "ln", "ls", "md5",
+    "md5sum", "mkdir", "mv", "nl", "nslookup", "od", "paste", "pgrep", "ping", "ps", "pwd",
+    "readlink", "realpath", "rev", "rm", "rmdir", "seq", "sha1sum", "sha256sum", "shasum",
+    "sleep", "stat", "tail", "tee", "touch", "tr", "tree", "true", "uname", "unexpand", "uniq",
+    "uptime", "wc", "which", "whoami", "xxd", "yes",
+]

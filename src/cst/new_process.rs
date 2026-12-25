@@ -114,14 +114,9 @@ pub(crate) fn argv_verdict(input: &str) -> Verdict {
 fn new_process_verdict(input: &str, script_text: bool) -> Verdict {
     let _rules = crate::allowlist::suspended();
     let Some(_guard) = ClassifyGuard::enter(input.len()) else {
-        super::deny_reach::read_script(None);
         return Verdict::Denied; // classification budget spent — fail closed
     };
-    let script = parse(input);
-    if let Some(read) = super::deny_reach::read_script(script.as_ref()) {
-        return read;
-    }
-    let Some(script) = script else {
+    let Some(script) = parse(input) else {
         return Verdict::Denied;
     };
     let _own = NewProcess::enter(script_text);

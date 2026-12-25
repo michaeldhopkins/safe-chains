@@ -2,12 +2,13 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 mod deny;
+pub(crate) use deny::DenyRule;
 mod entries;
 pub mod folder_config;
 mod insert;
 pub(crate) mod user_schema;
-pub(crate) use custom::{denied_as_spelled, has_deny_rules};
-pub(crate) use entries::{builtin_name, builtin_name as canonical_name, name_of, spec_for};
+pub(crate) use custom::denied_as_spelled;
+pub(crate) use entries::{builtin_name, builtin_name as canonical_name, deny_rules, has_deny_rules, name_of, spec_for};
 use entries::{builtin_spec, entry_for};
 #[cfg(test)]
 pub(crate) use entries::{with_test_commands, with_test_custom, with_test_layers};
@@ -76,76 +77,6 @@ pub(crate) fn command_path_gate(token: &Token) -> Option<&'static crate::pathgat
     spec_for(token).and_then(|spec| spec.path_gate.as_ref())
 }
 
-/// Whether the built-in definition of `name` says the command only runs another one.
-pub(crate) fn is_wrapper(name: &str) -> bool {
-    spec_by_name(name).is_some_and(|spec| matches!(spec.kind, types::DispatchKind::Wrapper { .. }))
-}
-
-/// For every built-in definition that hands words on as a command, a line that has it run `inner`.
-#[cfg(test)]
-pub(crate) fn wrapped_samples(inner: &str) -> Vec<(String, String)> {
-    use types::{DispatchKind, SubSpec};
-
-    fn visit(name: &str, line: &str, kind: &DispatchKind, subs: &[SubSpec], inner: &str, out: &mut Vec<(String, String)>) {
-        let words = match kind {
-            DispatchKind::Wrapper { positional_skip, separator, .. } => {
-                Some(format!("{} {}", separator.as_deref().unwrap_or(""), "1 ".repeat(*positional_skip)))
-            }
-            DispatchKind::DelegateAfterSeparator(delegate) => Some(delegate.separator.clone()),
-            DispatchKind::DelegateSkip { skip: skip @ 1.., .. } => Some("stable ".repeat(skip - 1)),
-            _ => None,
-        };
-        out.extend(words.map(|words| (name.to_string(), format!("{line} {words} {inner}"))));
-        let nested = if let DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } = kind { subs } else { subs };
-        for sub in nested {
-            visit(name, &format!("{line} {}", sub.name), &sub.kind, &[], inner, out);
-        }
-    }
-
-    let mut out = Vec::new();
-    for (name, spec) in TOML_REGISTRY.iter() {
-        visit(name, name, &spec.kind, &[], inner, &mut out);
-    }
-    out.sort();
-    out
-}
-
-/// Every built-in subcommand that runs the command of its own name (`xcrun actool`).
-#[cfg(test)]
-pub(crate) fn subcommands_that_run_by_name() -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    for (name, spec) in TOML_REGISTRY.iter().filter(|(name, spec)| **name == spec.name) {
-        if let types::DispatchKind::Branching { subs, .. } | types::DispatchKind::Custom { subs, .. } = &spec.kind {
-            let by_name = subs.iter().filter(|sub| matches!(sub.kind, types::DispatchKind::DelegateSkip { skip: 0, .. }));
-            out.extend(by_name.map(|sub| (name.clone(), sub.name.clone())));
-        }
-    }
-    out.sort();
-    out
-}
-
-/// Every built-in subcommand whose name is also the name of a command: the command and the line.
-#[cfg(test)]
-pub(crate) fn subcommands_named_like_a_command() -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    for (name, spec) in TOML_REGISTRY.iter().filter(|(name, spec)| **name == spec.name) {
-        if let types::DispatchKind::Branching { subs, .. } | types::DispatchKind::Custom { subs, .. } = &spec.kind {
-            let runs = |kind: &types::DispatchKind| matches!(kind, types::DispatchKind::DelegateSkip { .. });
-            let named = subs.iter().filter(|sub| !runs(&sub.kind) && sub.name != *name && spec_by_name(&sub.name).is_some());
-            out.extend(named.map(|sub| (name.clone(), sub.name.clone())));
-        }
-    }
-    out.sort();
-    out
-}
-
-/// Lets an entry that is itself a wrapper hand on the command it runs, for `cst::deny_reach`.
-pub(crate) fn read_entry(tokens: &[Token]) {
-    if let Some(spec) = tokens.first().and_then(entries::entry_for_token) {
-        dispatch_spec(tokens, spec);
-    }
-}
-
 /// The verdict of the entry that names this line, if one does.
 pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
     if denied_as_spelled(tokens) {
@@ -153,7 +84,11 @@ pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
     }
     let first = tokens.first()?;
     let cmd = crate::engine::resolve::invocation_name(first);
-    entries::entry_for_token(first).and_then(|spec| custom::hard_limits::evaluate_custom(tokens, spec, cmd))
+    let spec = entries::entry_for_token(first)?;
+    if crate::cst::block_reach::refuses(tokens) {
+        return None;
+    }
+    custom::hard_limits::evaluate_custom(tokens, spec, cmd)
 }
 
 /// The command's declarative facet behavior (`[command.behavior]`), if any — the engine's
@@ -610,7 +545,7 @@ pub fn check_handler_policy(cmd_name: &str, key: &str, tokens: &[Token]) -> bool
 /// function does not validate that `tokens` is syntactically allowed —
 /// callers must have already passed it through the regular dispatcher.
 pub fn is_eval_safe_invocation(tokens: &[Token]) -> bool {
-    if tokens.is_empty() || crate::cst::deny_reach::is_denied(tokens) {
+    if tokens.is_empty() || denied_as_spelled(tokens) {
         return false;
     }
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);

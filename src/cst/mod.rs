@@ -1,5 +1,8 @@
 mod ansi_c;
 pub(crate) mod arith;
+pub(crate) mod block_reach;
+#[cfg(test)]
+mod block_reach_tests;
 mod brace;
 #[cfg(test)]
 mod brace_bash_tests;
@@ -11,11 +14,6 @@ pub(crate) mod classify_budget;
 #[cfg(test)]
 mod classify_budget_tests;
 mod cwd_flow;
-pub(crate) mod deny_reach;
-#[cfg(test)]
-mod deny_reach_tests;
-#[cfg(test)]
-mod block_reach_tests;
 mod display;
 mod dollar;
 mod double_paren;

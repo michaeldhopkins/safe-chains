@@ -54,7 +54,7 @@ owed = [
 ]
 "src/cst/cwd_flow.rs" = ["a_union_keeps_every_folder_or_collapses_to_unknown", "a_flow_after_an_or_starts_only_from_failures", "exactly_the_cap_of_distinct_folders_is_kept_and_one_more_collapses", "an_or_keeps_the_successes_of_both_sides_and_the_failures_of_the_last"]
 "src/cst/leaf.rs" = ["src/cst/leaf_tests.rs::any_words_after_an_entry_are_the_entrys"]
-"src/cst/deny_reach.rs" = ["src/cst/deny_reach_tests.rs::a_deny_reaches_through_any_stack_of_wrappers"]
+"src/cst/block_reach.rs" = ["src/cst/block_reach_tests.rs::no_stack_quoting_case_or_split_gets_a_blocked_name_past_an_entry"]
 "src/cst/redirects.rs" = [
   "src/cst/proptests.rs::safe_redirects_always_pass",
   "src/cst/proptests.rs::redirect_to_auto_executed_target_is_denied",
@@ -964,6 +964,7 @@ owed = [
 "src/userconfig/list.rs" = "reads the config files it lists"
 "src/userconfig/mod.rs" = "reads and writes ~/.config/safe-chains.toml"
 "src/userconfig/project.rs" = "writes a project .safe-chains.toml entry and its pin"
+"src/userconfig/trust.rs" = "reads ~/.config/safe-chains.toml to see whether a project file is pinned"
 
 [test_only]
 "src/policy/spelling_tests.rs" = "the property that every spelling of the same flags counts the same operands (#[cfg(test)] mod in policy.rs)"
@@ -1003,7 +1004,7 @@ owed = [
 "src/cst/normalize_tests.rs" = "the CST normalization properties (#[cfg(test)] mod in cst/mod.rs)"
 "src/handlers/system/tmux_keys_tests.rs" = "the tmux send-keys suite (#[cfg(test)] mod in tmux_keys.rs)"
 "src/cst/netargs_tests.rs" = "the network-argument suite (#[cfg(test)] mod in cst/netargs.rs)"
-"src/cst/deny_reach_tests.rs" = "the deny suite over every wrapper (#[cfg(test)] mod in cst/mod.rs)"
+"src/cst/block_reach_tests.rs" = "the suite of lines that must not reach a blocked command (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/leaf_tests.rs" = "the person-written entry suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/loops_tests.rs" = "the loop-variable and unknown-content suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/opaque_tests.rs" = "the unknown-word suite (#[cfg(test)] mod in cst/mod.rs)"

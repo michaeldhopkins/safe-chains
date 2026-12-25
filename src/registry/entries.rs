@@ -79,8 +79,8 @@ thread_local! {
 }
 
 #[cfg(test)]
-pub(super) fn test_denies() -> bool {
-    TEST_LAYERS.with(|slot| *slot.borrow()).is_some_and(|(_, denies)| !denies.is_empty())
+pub(super) fn test_rules() -> &'static [DenyRule] {
+    TEST_LAYERS.with(|slot| *slot.borrow()).map_or(&[], |(_, denies)| denies)
 }
 
 #[cfg(test)]
@@ -127,4 +127,17 @@ impl Drop for TestCommandGuard {
     fn drop(&mut self) {
         TEST_LAYERS.with(|slot| *slot.borrow_mut() = None);
     }
+}
+
+/// Every `deny` rule of either file.
+pub(crate) fn deny_rules() -> impl Iterator<Item = &'static super::deny::DenyRule> {
+    #[cfg(test)]
+    let under_test = test_rules();
+    #[cfg(not(test))]
+    let under_test: &[super::deny::DenyRule] = &[];
+    super::CUSTOM_STATE.1.iter().chain(under_test)
+}
+
+pub(crate) fn has_deny_rules() -> bool {
+    deny_rules().next().is_some()
 }

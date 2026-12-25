@@ -371,16 +371,7 @@ pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
     ([table(person), table(project)], denies)
 }
 
-pub(crate) fn has_deny_rules() -> bool {
-    #[cfg(test)]
-    if super::entries::test_denies() {
-        return true;
-    }
-    !super::CUSTOM_STATE.1.is_empty()
-}
-
-/// Whether a `deny` rule of either file names these words themselves. `cst::deny_reach` asks this
-/// of the command a wrapper runs too, and is what a verdict asks.
+/// Whether a `deny` rule of either file names these words themselves.
 pub(crate) fn denied_as_spelled(tokens: &[crate::parse::Token]) -> bool {
     #[cfg(test)]
     if super::entries::test_denied(tokens) {

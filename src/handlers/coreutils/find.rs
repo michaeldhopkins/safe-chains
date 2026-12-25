@@ -109,10 +109,6 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         return Verdict::Denied;
     };
 
-    for exec in commands_run(tokens, safe_standalone, safe_valued) {
-        crate::cst::deny_reach::runs(exec.iter().map(Token::as_str));
-    }
-
     let maxdepth_zero = maxdepth_is_zero(tokens.get(expr_start..).unwrap_or(&[]), safe_standalone, safe_valued);
     let words: Vec<&str> = tokens[1..].iter().map(Token::as_str).collect();
     let skip = crate::handlers::coreutils::find_skip::skip_of(&words);
@@ -178,29 +174,6 @@ fn walk_find_expr(
         return Verdict::Denied;
     }
     Verdict::Allowed(level)
-}
-
-/// The words of every `-exec`, `-ok` and their `-dir` forms, whatever else the expression holds.
-fn commands_run<'a>(
-    tokens: &'a [Token],
-    safe_standalone: &(impl FlagSet + ?Sized),
-    safe_valued: &(impl FlagSet + ?Sized),
-) -> Vec<&'a [Token]> {
-    let mut found = Vec::new();
-    let mut i = 1;
-    while i < tokens.len() {
-        let s = tokens[i].as_str();
-        if matches!(s, "-exec" | "-execdir" | "-ok" | "-okdir") {
-            let start = i + 1;
-            let end = tokens[start..].iter().position(|t| *t == ";" || *t == "+").map_or(tokens.len(), |p| start + p);
-            found.push(&tokens[start..end]);
-            i = end + 1;
-        } else {
-            let valued = crate::policy::takes_next_word(safe_standalone, safe_valued, s) || s.starts_with("-newer");
-            i += if valued { 2 } else { 1 };
-        }
-    }
-    found
 }
 
 fn judge_exec(exec: &[&str], base: &str, walk: Walk) -> Verdict {

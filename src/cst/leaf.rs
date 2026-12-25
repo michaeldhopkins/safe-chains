@@ -7,7 +7,8 @@ use super::SimpleCmd;
 
 /// The verdict of an entry, the person's or a pinned project's, that approves these words. An entry
 /// does what it says, the commands it wraps included, so what it approves is not read again by the
-/// built-in rules. The callers ask [`deny_reach`](super::deny_reach) first.
+/// built-in rules. An entry that could reach a blocked command answers nothing
+/// ([`block_reach`](super::block_reach)).
 pub(crate) fn approved_by_an_entry(tokens: &[Token]) -> Option<Verdict> {
     let verdict =
         crate::registry::optional_word::judge(tokens, |tokens| crate::registry::custom_dispatch(tokens).unwrap_or(Verdict::Denied));
@@ -25,7 +26,7 @@ fn asks_for_a_secret_path(tokens: &[Token]) -> bool {
 }
 
 pub(super) fn verdict(tokens: &[Token]) -> Verdict {
-    if super::deny_reach::is_denied(tokens) {
+    if crate::registry::denied_as_spelled(tokens) {
         return Verdict::Denied;
     }
     crate::handlers::direct_script::judged(tokens, |tokens| {

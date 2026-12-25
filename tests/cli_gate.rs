@@ -258,7 +258,12 @@ fn suggest_refuses_a_config_it_cannot_parse() {
     let cfg = good.join(".safe-chains.toml");
     let original = "[[command]]\nname = \"existing\"\nmax_positional = 1\n";
     std::fs::write(&cfg, original).expect("write");
-    let (_home, mut cmd) = spawn();
+    let (home, mut cmd) = spawn();
+    let dir = std::fs::canonicalize(&good).expect("dir");
+    let hash = safe_chains::suggest::config_hash(original.as_bytes());
+    std::fs::create_dir_all(home.path().join(".config")).expect("config");
+    let pin = safe_chains::suggest::pin_block(dir.to_str().expect("utf-8"), &hash);
+    std::fs::write(home.path().join(".config/safe-chains.toml"), pin).expect("pin");
     let out = cmd
         .args(["--suggest", "frobnicate build"])
         .current_dir(&good)

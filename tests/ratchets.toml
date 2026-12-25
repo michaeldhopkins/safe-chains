@@ -12,7 +12,7 @@ fuzz_min_targets = 8
 "src/engine/resolve/regions.rs" = 772
 "src/engine/resolve.rs" = 1351
 "src/registry/build.rs" = 771
-"src/registry/mod.rs" = 623
+"src/registry/mod.rs" = 613
 
 [pinned_thresholds]
 "cognitive-complexity-threshold" = 30

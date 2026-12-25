@@ -7,8 +7,9 @@ use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Component, Path, PathBuf};
 
+use super::trust::{needs_trust, not_pinned};
 use super::{EditError, SHOWN_PATH, edit, guard, surgery};
-use crate::registry::custom::{PinMatch, project_file_from, project_root_from};
+use crate::registry::custom::{project_file_from, project_root_from};
 use crate::suggest::{self, GeneratedEntry, Outcome};
 
 /// Add the project entry and its pin when `command` names a file inside the current project.
@@ -363,9 +364,7 @@ pub(super) fn message(error: &EditError) -> Option<String> {
              project does not contain. {unchanged}",
             show(word)
         )),
-        EditError::StalePin { dir, shown } => {
-            Some(format!("{SHOWN_PATH} pins `{}`, and that pin no longer matches `{}`. {unchanged}", show(dir), show(shown)))
-        }
+        EditError::NotPinned { shown } => Some(format!("{} {unchanged}", not_pinned(&show(shown)))),
         EditError::ProjectDoesNotLoad { shown, why } => Some(format!(
             "`{}` is not valid TOML ({}), so adding to it would leave a file safe-chains could not load. {unchanged}",
             show(shown),
@@ -388,8 +387,8 @@ fn pinned_user(project_file: &Path, existing: &[u8], merged: &str, dir: &str, sh
     let user_path = super::user_config_path()?;
     let user_source = super::read_existing(&user_path)?;
     edit::check_loads(&user_source)?;
-    if crate::registry::custom::pin_match(project_file, existing, &user_source) == PinMatch::Stale {
-        return Err(EditError::StalePin { dir: dir.to_string(), shown: shown.to_string() });
+    if needs_trust(project_file, existing, &user_source) {
+        return Err(EditError::NotPinned { shown: shown.to_string() });
     }
     let pin = suggest::pin_block(dir, &suggest::config_hash(merged.as_bytes()));
     let user_text = surgery::append(&user_source, &pin);
@@ -594,7 +593,9 @@ mod tests {
         let original = "# keep me\n[[command]]\nname = \"zzother\"\nlevel = \"Inert\"\nmax_positional = 0\n";
         std::fs::write(proj.path().join(".safe-chains.toml"), original).expect("project");
         std::fs::create_dir_all(home.path().join(".config")).expect("config");
-        std::fs::write(home.path().join(".config/safe-chains.toml"), "# mine\n").expect("user");
+        let dir = std::fs::canonicalize(proj.path()).expect("root");
+        let pin = crate::suggest::pin_block(dir.to_str().expect("utf-8"), &crate::suggest::config_hash(original.as_bytes()));
+        std::fs::write(home.path().join(".config/safe-chains.toml"), format!("# mine\n{pin}")).expect("user");
         let text = replied(home.path(), proj.path(), "bin/dev", "y").expect("add").expect("entry");
         assert!(text.contains("Added to"), "{text}");
         assert!(text.contains("And pinned it"), "{text}");
@@ -611,7 +612,10 @@ mod tests {
         let home = tempfile::tempdir().expect("home");
         let proj = stand_in();
         let project_bytes = b"# keep me\n[[command]]\nname = \"zzother\"\nlevel = \"Inert\"\nmax_positional = 0\n";
-        let user_bytes = b"# mine\n";
+        let dir = std::fs::canonicalize(proj.path()).expect("root");
+        let hash = crate::suggest::config_hash(project_bytes);
+        let user_text = format!("# mine\n{}", crate::suggest::pin_block(dir.to_str().expect("utf-8"), &hash));
+        let user_bytes = user_text.as_bytes();
         std::fs::write(proj.path().join(".safe-chains.toml"), project_bytes).expect("project");
         std::fs::create_dir_all(home.path().join(".config")).expect("config");
         std::fs::write(home.path().join(".config/safe-chains.toml"), user_bytes).expect("user");

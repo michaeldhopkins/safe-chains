@@ -169,7 +169,7 @@ An entry for a command that runs others, such as `sudo`, `env` or `xargs`, cover
 
 Three things still apply:
 
-- **A `deny` wins.** With `deny = true` on `rm`, safe-chains also asks about `sudo rm`, `xargs rm` and `sh -c 'rm x'`, whatever else approves them. `git rm` is a different command and is not affected.
+- **A `deny` wins.** With `deny = true` on `rm`, no entry approves a line that could reach `rm`. This applies to an entry for a command that can start another, such as `sudo`, `env`, `xargs` or a tool safe-chains does not know. safe-chains reads such a line as text and does not work out what each command would do with it, so `sudo git rm x` asks too, as does a line holding a glob, a substitution, a variable the line does not set, or input from a pipe, a file or a quoted here-document. `sudo ls` is still approved. A script file is not read, nor is a name a script puts together as it runs.
 - **A secret file still asks.** An entry for a command does not let that command open a sensitive path: with an entry for `cat`, yours or a project's, `cat ~/.ssh/id_rsa` still asks, and so does `head ~/.aws/credentials` with an entry for `head`. An entry's own `path_gate` applies as well.
 - **The rest of the line is judged as before**: a second command, a redirect, a variable set in front, a `$(...)`.
 
@@ -270,7 +270,7 @@ safe-chains: did not auto-approve this command. safe-chains approves commands it
 Fix: none from safe-chains config. `gh` is built in, and its rules don't approve this option or subcommand so it goes to the user for approval.
 ```
 
-You can also set `deny = true` on a single `[[command.sub]]` (or nested `[[command.sub.sub]]`) to keep `mytool` or sibling subcommands approved while `mytool delete` always asks. It wins over approvals in either `~/.config/safe-chains.toml` or `.safe-chains.toml` and over built-in rules for that subcommand:
+You can also set `deny = true` on a single `[[command.sub]]` (or nested `[[command.sub.sub]]`) to keep `mytool` or sibling subcommands approved while `mytool delete` always asks. It wins over approvals in either `~/.config/safe-chains.toml` or `.safe-chains.toml` and over built-in rules for that subcommand: A variable safe-chains cannot read, or a flag it does not list, in front of the subcommand counts as a match: with `git push` denied, `git --version` asks too.
 
 ```toml
 [[command]]

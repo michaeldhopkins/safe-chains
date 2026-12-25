@@ -23,7 +23,6 @@ impl DelegateAfter {
             return Verdict::Denied;
         };
         let inner_start = pos + 2;
-        crate::cst::deny_reach::runs(tokens.iter().skip(inner_start).map(Token::as_str));
         if !self.own_flags_listed(&tokens[1..=pos]) || inner_start >= tokens.len() {
             return Verdict::Denied;
         }

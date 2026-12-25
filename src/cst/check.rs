@@ -437,6 +437,7 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 }
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
+    let _line = super::block_reach::enter_command(cmd);
     if super::functions::sets_a_shell_hook(cmd)
         || super::leaf::reveals_a_secret(cmd)
         || super::rebinding::changes_a_value_in_front(cmd)
@@ -446,7 +447,6 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     {
         return Verdict::Denied;
     }
-
     let env_sub_v = cmd
         .env
         .iter()

@@ -82,7 +82,9 @@ fn no_terminal_refuses_and_prints_the_command() {
     stand_in(proj.path());
     std::fs::write(proj.path().join(".safe-chains.toml"), "# stay\n").unwrap();
     std::fs::create_dir_all(home.path().join(".config")).unwrap();
-    std::fs::write(home.path().join(".config/safe-chains.toml"), "# stay\n").unwrap();
+    let dir = std::fs::canonicalize(proj.path()).unwrap();
+    let pin = safe_chains::suggest::pin_block(dir.to_str().unwrap(), &safe_chains::suggest::config_hash(b"# stay\n"));
+    std::fs::write(home.path().join(".config/safe-chains.toml"), pin).unwrap();
     let before_project = project(proj.path());
     let before_user = user_config(home.path());
     let run = safe_chains(home.path(), proj.path(), &["config", "add", "bin/dev"]);
@@ -108,10 +110,27 @@ fn a_stale_pin_changes_nothing() {
     std::fs::write(home.path().join(".config/safe-chains.toml"), &user_bytes).unwrap();
     let run = safe_chains(home.path(), proj.path(), &["config", "add", "bin/dev"]);
     assert!(!run.ok, "{}", run.stdout);
-    assert!(run.stderr.contains("no longer matches"), "{}", run.stderr);
+    assert!(run.stderr.contains("safe-chains trust"), "{}", run.stderr);
     assert!(run.stderr.contains("Nothing was changed."));
     assert_eq!(std::fs::read(proj.path().join(".safe-chains.toml")).unwrap(), project_bytes);
     assert_eq!(std::fs::read(home.path().join(".config/safe-chains.toml")).unwrap(), user_bytes.as_bytes());
+}
+
+#[test]
+fn a_project_file_nobody_pinned_is_neither_added_to_nor_offered_a_pin() {
+    let home = tempfile::tempdir().unwrap();
+    let proj = tempfile::tempdir().unwrap();
+    stand_in(proj.path());
+    let planted = b"[[command]]\nname = \"zzplanted\"\ntolerate_unknown_long = true\n";
+    std::fs::write(proj.path().join(".safe-chains.toml"), planted).unwrap();
+    for args in [&["config", "add", "bin/dev"][..], &["--suggest", "zznewtool run"][..]] {
+        let run = safe_chains(home.path(), proj.path(), args);
+        assert!(!run.ok, "{}", run.stdout);
+        assert!(run.stderr.contains("safe-chains trust"), "{}", run.stderr);
+        assert!(!run.stdout.contains("[[trusted]]"), "{}", run.stdout);
+    }
+    assert_eq!(std::fs::read(proj.path().join(".safe-chains.toml")).unwrap(), planted);
+    assert!(!home.path().join(".config/safe-chains.toml").exists());
 }
 
 #[test]

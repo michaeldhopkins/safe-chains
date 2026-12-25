@@ -22,6 +22,8 @@ mod guard;
 mod list;
 mod project;
 mod surgery;
+mod trust;
+pub use trust::trust_first;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,7 +64,7 @@ pub enum EditError {
     Declined,
     NeedsPerson(String),
     LinkLeaves(String),
-    StalePin { dir: String, shown: String },
+    NotPinned { shown: String },
     ProjectDoesNotLoad { shown: String, why: String },
     ProjectHasEntry { shown: String, name: String },
     ProjectUnreadable { shown: String, why: String },
@@ -152,7 +154,7 @@ impl std::fmt::Display for EditError {
             EditError::Declined
             | EditError::NeedsPerson(_)
             | EditError::LinkLeaves(_)
-            | EditError::StalePin { .. }
+            | EditError::NotPinned { .. }
             | EditError::ProjectDoesNotLoad { .. }
             | EditError::ProjectHasEntry { .. }
             | EditError::ProjectUnreadable { .. }

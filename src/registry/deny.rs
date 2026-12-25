@@ -142,7 +142,7 @@ impl DenyRule {
         custom_spec: Option<&CommandSpec>,
         toml_spec: Option<&CommandSpec>,
     ) -> bool {
-        if !self.commands.iter().any(|c| c == cmd_name || c == canon_name) {
+        if !self.commands.iter().any(|c| c.eq_ignore_ascii_case(cmd_name) || c.eq_ignore_ascii_case(canon_name)) {
             return false;
         }
         if self.sub_path.is_empty() {
@@ -158,6 +158,13 @@ impl DenyRule {
             let Some(arg) = tokens.get(idx).map(Token::as_str) else {
                 return false;
             };
+            let known = crate::pathctx::expand_vars(arg, false);
+            // A word that cannot be read, or a flag that is not listed, may be the subcommand or
+            // hide which word is.
+            if known.starts_with('-') || known.contains(['$', '*', '?', '[', '{', ' ']) || crate::cst::check::is_opaque_value(&known) {
+                return true;
+            }
+            let arg = &*known;
             if !step_matches(step, arg) {
                 return false;
             }
@@ -210,7 +217,7 @@ impl DenyRule {
                 _ => {}
             }
         }
-        if canon_name == "git" {
+        if canon_name.eq_ignore_ascii_case("git") {
             for f in [
                 "-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--no-lazy-fetch", "--no-optional-locks",
                 "--no-advice", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs",
@@ -259,7 +266,7 @@ fn extend_sub_pre_flags(sub: Option<&SubSpec>, pre_s: &mut Vec<String>, pre_v: &
 }
 
 fn step_matches(step: &DenySubStep, arg: &str) -> bool {
-    if step.names.iter().any(|n| n == arg) {
+    if step.names.iter().any(|n| n.eq_ignore_ascii_case(arg)) {
         return true;
     }
     if !step.per_database {
@@ -269,7 +276,7 @@ fn step_matches(step: &DenySubStep, arg: &str) -> bool {
         return false;
     };
     let plain = !dbname.is_empty() && dbname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n == base)
+    plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n.eq_ignore_ascii_case(base))
 }
 
 pub(crate) fn is_custom_denied_in(denies: &[DenyRule], tokens: &[Token]) -> bool {
@@ -278,11 +285,11 @@ pub(crate) fn is_custom_denied_in(denies: &[DenyRule], tokens: &[Token]) -> bool
     };
     let cmd = crate::engine::resolve::invocation_name(first);
     let custom_spec = super::entries::entry_for_token(first);
-    let canon = custom_spec.or_else(|| super::lookup::spec_by_name(cmd)).map_or(cmd, |s| s.name.as_str());
-    let toml_spec = super::lookup::spec_by_name(canon).or_else(|| super::lookup::spec_by_name(cmd));
     // An entry written under another spelling of a built-in command (`sh` for `bash`) does not
     // take that spelling out from under a deny of the built-in name.
-    let builtin = super::lookup::spec_by_name(cmd);
+    let builtin = super::lookup::spec_by_name(cmd).or_else(|| super::lookup::spec_by_name(&cmd.to_ascii_lowercase()));
+    let canon = custom_spec.or(builtin).map_or(cmd, |s| s.name.as_str());
+    let toml_spec = super::lookup::spec_by_name(canon).or(builtin);
     denies.iter().any(|rule| {
         rule.matches(tokens, cmd, canon, custom_spec, toml_spec)
             || builtin.is_some_and(|spec| rule.matches(tokens, cmd, &spec.name, None, Some(spec)))

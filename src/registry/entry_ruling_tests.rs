@@ -105,6 +105,8 @@ proptest! {
             .iter()
             .flat_map(|word| TAILS.iter().map(move |tail| format!("{word}{tail}")))
             .filter(|line| !added.named_in(line, &[person.as_slice(), project.as_slice()].concat()))
+            // A deny also stops an entry approving a brace, which may spell the denied name.
+            .filter(|line| !(matches!(added.shape, Shape::Deny) && line.contains('{')))
             .collect();
         let judge = |person: &[Entry], project: &[Entry]| {
             with_test_layers(&file(person), &file(project), || lines.iter().map(|l| command_verdict(l)).collect::<Vec<_>>())

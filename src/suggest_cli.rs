@@ -160,6 +160,11 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
         process::exit(1);
     }
 
+    if let Some(why) = safe_chains::userconfig::trust_first(&target, &existing) {
+        eprintln!("{why} The block to add is:\n\n{block}");
+        process::exit(1);
+    }
+
     println!("Add this to {shown}:\n\n{block}");
     println!("That file does nothing until you approve it. Add this to ~/.config/safe-chains.toml:\n\n{pin}");
     println!(

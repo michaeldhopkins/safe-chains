@@ -107,7 +107,7 @@ Removed the grant on `~/notes` from ~/.config/safe-chains.toml. It stops applyin
 
 `config add` writes an entry for a command safe-chains has no entry for. The entry covers the command used the way you wrote it: the same subcommand and flags, and up to as many other arguments. `deploytool status --env prod` approves `deploytool status --env staging`, but not `deploytool destroy`. `--level paranoid`, `reader`, `editor` or `developer` sets how much the command may do. The older names `inert`, `safe-read` and `safe-write` (the default) still work.
 
-A program written as a path inside this project, such as `bin/dev`, is written into the project's `.safe-chains.toml`, together with the pin in `~/.config/safe-chains.toml` that trusts that file. safe-chains shows both and asks before writing. With no terminal it writes neither and prints the command to run. The entry matches that file alone.
+A program written as a path inside this project, such as `bin/dev`, is written into the project's `.safe-chains.toml`, together with the pin in `~/.config/safe-chains.toml` that trusts that file. safe-chains shows both and asks before writing. With no terminal it writes neither and prints the command to run. The entry matches that file alone. If the project already has a `.safe-chains.toml` that is not pinned as it stands, `config add` writes nothing: read the file, run `safe-chains trust`, then try again.
 
 `config grant` adds a `[[grant]]` with `--read`, `--write`, or both. Granting a path that already has a grant adds to it.
 

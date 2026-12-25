@@ -165,7 +165,7 @@ pub struct ProfileExplanation {
 /// Resolve `tokens` and explain the result. `None` when no resolver claims the command, which is
 /// itself the answer: the engine never saw it and the legacy classifier decided.
 pub fn explain_profile(tokens: &[Token]) -> Option<ProfileExplanation> {
-    if crate::cst::deny_reach::is_denied(tokens) || crate::cst::approved_by_an_entry(tokens).is_some() {
+    if crate::registry::denied_as_spelled(tokens) || crate::cst::approved_by_an_entry(tokens).is_some() {
         return None;
     }
     let profile = resolve::resolve(tokens)?;

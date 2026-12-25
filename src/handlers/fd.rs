@@ -226,9 +226,6 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
     if parsed.groups.is_empty() {
         return registry::try_fallback_grammar("fd", tokens).unwrap_or(Verdict::Denied);
     }
-    for group in &parsed.groups {
-        crate::cst::deny_reach::runs(group.iter().copied());
-    }
     match registry::try_fallback_grammar("fd", &parsed.own) {
         Some(Verdict::Allowed(_)) => {}
         _ => return Verdict::Denied,
