@@ -29,9 +29,41 @@ pub(crate) enum DownloadSource {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UrlOptions(u8);
+
+impl UrlOptions {
+    const ALLOW_FTP: u8 = 1 << 0;
+    const ALLOW_BARE_HOST: u8 = 1 << 1;
+    const INDEX_ON_DIR: u8 = 1 << 2;
+    const FORCE_DIRS: u8 = 1 << 3;
+
+    pub(crate) const CURL: Self = Self(0);
+    pub(crate) const WGET: Self = Self(Self::ALLOW_FTP | Self::ALLOW_BARE_HOST | Self::INDEX_ON_DIR);
+    pub(crate) const WGET_FORCE_DIRS: Self = Self(Self::WGET.0 | Self::FORCE_DIRS);
+    pub(crate) const ARIA2C: Self = Self(Self::ALLOW_FTP);
+    pub(crate) const HTTPIE: Self = Self(Self::ALLOW_BARE_HOST);
+
+    const fn allow_ftp(self) -> bool {
+        self.0 & Self::ALLOW_FTP != 0
+    }
+
+    const fn allow_bare_host(self) -> bool {
+        self.0 & Self::ALLOW_BARE_HOST != 0
+    }
+
+    const fn index_on_dir(self) -> bool {
+        self.0 & Self::INDEX_ON_DIR != 0
+    }
+
+    const fn force_dirs(self) -> bool {
+        self.0 & Self::FORCE_DIRS != 0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SourceKind {
     HttpUrl,
-    Url { allow_ftp: bool, allow_bare_host: bool, index_on_dir: bool, force_dirs: bool },
+    Url(UrlOptions),
     RemotePath,
     Unknown,
 }
@@ -77,10 +109,8 @@ pub(crate) fn resolve_written_name(source: &str, kind: SourceKind) -> WrittenNam
     match kind {
         SourceKind::Unknown => WrittenName::Unknown,
         SourceKind::RemotePath => resolve_remote_path(source),
-        SourceKind::HttpUrl => resolve_url(source, false, false, false, false),
-        SourceKind::Url { allow_ftp, allow_bare_host, index_on_dir, force_dirs } => {
-            resolve_url(source, allow_ftp, allow_bare_host, index_on_dir, force_dirs)
-        }
+        SourceKind::HttpUrl => resolve_url(source, UrlOptions::CURL),
+        SourceKind::Url(opts) => resolve_url(source, opts),
     }
 }
 
@@ -159,8 +189,8 @@ enum UrlScheme {
     Ftp,
 }
 
-fn resolve_url(url: &str, allow_ftp: bool, allow_bare_host: bool, index_on_dir: bool, force_dirs: bool) -> WrittenName {
-    let Some((scheme, after_scheme)) = strip_url_scheme(url, allow_ftp, allow_bare_host) else {
+fn resolve_url(url: &str, opts: UrlOptions) -> WrittenName {
+    let Some((scheme, after_scheme)) = strip_url_scheme(url, opts) else {
         return WrittenName::Unknown;
     };
     if scheme == UrlScheme::Ftp && after_scheme.contains('?') {
@@ -184,11 +214,13 @@ fn resolve_url(url: &str, allow_ftp: bool, allow_bare_host: bool, index_on_dir: 
         return WrittenName::Unknown;
     }
     let Some(raw_path) = path_after_slash.filter(|p| !p.is_empty() && !p.ends_with('/')) else {
-        if !index_on_dir {
+        if !opts.index_on_dir() {
             return WrittenName::Unknown;
         }
         let mut out = vec!["index.html".to_string()];
-        if force_dirs && let Some(trimmed) = path_after_slash.map(|p| p.trim_end_matches('/')).filter(|p| !p.is_empty()) {
+        if opts.force_dirs()
+            && let Some(trimmed) = path_after_slash.map(|p| p.trim_end_matches('/')).filter(|p| !p.is_empty())
+        {
             out.push(format!("{trimmed}/index.html"));
         }
         return WrittenName::Exact(out);
@@ -220,7 +252,7 @@ fn resolve_url(url: &str, allow_ftp: bool, allow_bare_host: bool, index_on_dir: 
     {
         out.push(head.to_string());
     }
-    if force_dirs {
+    if opts.force_dirs() {
         out.push(path.to_string());
         if let Some(decoded_path) = percent_decode_utf8(path)
             && decoded_path != path
@@ -244,17 +276,17 @@ fn strip_ftp_typecode(path: &str) -> Option<&str> {
     Some(before_semi)
 }
 
-fn strip_url_scheme(url: &str, allow_ftp: bool, allow_bare_host: bool) -> Option<(UrlScheme, &str)> {
+fn strip_url_scheme(url: &str, opts: UrlOptions) -> Option<(UrlScheme, &str)> {
     if let Some((scheme, rest)) = url.split_once("://") {
         if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
             return Some((UrlScheme::Http, rest));
         }
-        if allow_ftp && (scheme.eq_ignore_ascii_case("ftp") || scheme.eq_ignore_ascii_case("ftps")) {
+        if opts.allow_ftp() && (scheme.eq_ignore_ascii_case("ftp") || scheme.eq_ignore_ascii_case("ftps")) {
             return Some((UrlScheme::Ftp, rest));
         }
         return None;
     }
-    if !allow_bare_host {
+    if !opts.allow_bare_host() {
         return None;
     }
     if url.len() >= 5 && url.as_bytes()[..5].eq_ignore_ascii_case(b"file:") {
@@ -319,7 +351,7 @@ fn hex_digit(b: u8) -> Option<u8> {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{DownloadSource, SourceKind, WrittenName, check_download, resolve_written_name};
+    use super::{DownloadSource, SourceKind, UrlOptions, WrittenName, check_download, resolve_written_name};
     use crate::parse::Token;
     use crate::pathgate::{all_downloader_entries, should_deny};
 
@@ -372,7 +404,7 @@ mod tests {
             typecode in prop_oneof![Just("a"), Just("i"), Just("d"), Just("A"), Just("I")],
         ) {
             let name = PROTECTED[which];
-            let kind = SourceKind::Url { allow_ftp: true, allow_bare_host: true, index_on_dir: true, force_dirs: false };
+            let kind = SourceKind::Url(UrlOptions::WGET);
             let typed = format!("{scheme}://{host}/{name};type={typecode}");
             prop_assert_eq!(resolve_written_name(&typed, kind), WrittenName::Exact(vec![name.to_string()]));
             prop_assert!(should_deny("wget", &toks(&["wget", &typed])), "wget {} must deny", typed);

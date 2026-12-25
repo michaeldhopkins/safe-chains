@@ -1,6 +1,6 @@
 use super::{DownloadBatch, DownloadPlan, flag_consumes_next, join_explicit};
 use crate::parse::Token;
-use crate::pathgate::handlers::url_download::SourceKind;
+use crate::pathgate::handlers::url_download::{SourceKind, UrlOptions};
 
 pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     let (standalone, valued) = crate::registry::command_flag_sets("aria2c").unwrap_or((&[], &[]));
@@ -76,7 +76,7 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if urls.is_empty() && !from_file {
         return DownloadPlan::none();
     }
-    let kind = SourceKind::Url { allow_ftp: true, allow_bare_host: false, index_on_dir: false, force_dirs: false };
+    let kind = SourceKind::Url(UrlOptions::ARIA2C);
     let mut sources: Vec<(&'a str, SourceKind)> = urls.iter().map(|&u| (u, kind)).collect();
     sources.push(("", SourceKind::Unknown));
     batches.push(DownloadBatch { dest_dir: dir, sources });
@@ -156,7 +156,7 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         [first, second, ..] if is_http_method(first) => *second,
         [first, ..] => *first,
     };
-    let kind = SourceKind::Url { allow_ftp: false, allow_bare_host: true, index_on_dir: false, force_dirs: false };
+    let kind = SourceKind::Url(UrlOptions::HTTPIE);
     DownloadPlan::Check {
         explicit_writes: Vec::new(),
         batches: vec![DownloadBatch { dest_dir: None, sources: vec![(url, kind), ("", SourceKind::Unknown)] }],

@@ -1,4 +1,4 @@
-use super::{DownloadSource, SourceKind};
+use super::{DownloadSource, SourceKind, UrlOptions};
 use crate::parse::Token;
 
 #[path = "extract_http.rs"]
@@ -313,7 +313,7 @@ fn extract_wget<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if state.urls.is_empty() && state.flags & WGET_FROM_FILE == 0 {
         return DownloadPlan::none();
     }
-    let kind = SourceKind::Url { allow_ftp: true, allow_bare_host: true, index_on_dir: true, force_dirs };
+    let kind = SourceKind::Url(if force_dirs { UrlOptions::WGET_FORCE_DIRS } else { UrlOptions::WGET });
     let mut sources: Vec<(&'a str, SourceKind)> = state.urls.iter().map(|&u| (u, kind)).collect();
     if unknown {
         sources.push(("", SourceKind::Unknown));
