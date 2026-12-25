@@ -782,6 +782,7 @@ owed = [
   "a_write_to_the_rules_is_seen",
   "other_paths_are_the_entrys",
 ]
+"src/registry/project_refusal.rs" = ["a_refused_key_is_located_on_its_own_line"]
 "src/registry/project_policy.rs" = [
   "unknown_keys_at_any_depth_are_rejected_without_leaking",
   "any_forbidden_top_level_key_rejects_whole_project_file",
@@ -936,6 +937,7 @@ owed = [
 "src/trust_cli.rs" = "prints the [[trusted]] stanza to stdout for safe-chains trust"
 "src/registry/mod.rs" = "the process-wide registries, including the one loaded from the user's config"
 "src/registry/entries.rs" = "looks words up in the process-wide entry tables in registry/mod.rs"
+"src/registry/output_locus.rs" = "looks words up in the process-wide built-in registry"
 "src/registry/flag_sets.rs" = "reads the process-wide registries in registry/mod.rs"
 "src/registry/types.rs" = "type declarations and their serde shapes only"
 "src/registry/types_dispatch.rs" = "type declarations only"
@@ -949,6 +951,7 @@ owed = [
 "src/targets/agy/json_value.rs" = "parses JSON for the Antigravity envelope and keeps every repeated key"
 "src/targets/claude.rs" = "reads and writes the harness's settings file"
 "src/targets/codex.rs" = "reads and writes the harness's settings file"
+"src/targets/codex/settings.rs" = "edits the harness settings that codex.rs reads and writes"
 "src/targets/copilot.rs" = "reads and writes the harness's settings file"
 "src/targets/cursor.rs" = "reads and writes the harness's settings file"
 "src/targets/droid.rs" = "reads and writes the harness's settings file"

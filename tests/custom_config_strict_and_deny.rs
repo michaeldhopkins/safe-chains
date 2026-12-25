@@ -261,7 +261,7 @@ fn project_config_unknown_keys_are_refused_with_file_key_and_line() {
         assert!(res.stderr.contains(&format!("line {line_num}")), "{label}: stderr missing `line {line_num}`:\n{}", res.stderr);
 
         let list_res = run_cli(home.path(), proj.path(), &["config", "list"]);
-        assert!(list_res.ok, "{label}: config list failed: {}", list_res.stderr);
+        assert!(!list_res.ok, "{label}: config list must refuse the project config: {}", list_res.stdout);
         assert!(
             list_res.stdout.contains(bad_key) && list_res.stdout.contains(&format!("line {line_num}")),
             "{label}: config list must report project config error:\n{}",

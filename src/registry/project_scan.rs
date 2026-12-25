@@ -199,7 +199,10 @@ fn inspect_dir(dir: &Path, trusted: &[TrustedEntry]) -> Option<ScanEntry> {
     let status = match classify_pin(&canon_dir, &sha256, trusted) {
         PinMatch::Pinned => match super::project_policy::load_project_entries(&source) {
             Ok(entries) => ScanStatus::Pinned { entries },
-            Err(reason) => ScanStatus::Skipped(ProjectNoticeKind::Rejected { reason }),
+            Err(reason) => {
+                let reason = super::project_policy::explain_refusal(&source, reason);
+                ScanStatus::Skipped(ProjectNoticeKind::Rejected { reason })
+            }
         },
         PinMatch::Edited => ScanStatus::Skipped(ProjectNoticeKind::Edited),
         PinMatch::Unpinned => ScanStatus::Skipped(ProjectNoticeKind::Unpinned),

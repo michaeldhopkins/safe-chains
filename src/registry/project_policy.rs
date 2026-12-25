@@ -1,3 +1,4 @@
+use super::project_refusal::{Refusal, line_at};
 use crate::registry::types::CommandSpec;
 use toml::Value;
 use toml::map::Map;
@@ -49,112 +50,127 @@ pub(crate) struct ProjectEntries {
     pub denies: Vec<crate::registry::deny::DenyRule>,
 }
 
+const INVALID_SYNTAX: &str = "invalid TOML syntax";
+const INVALID_COMMAND: &str = "invalid `[[command]]` definition in project config";
+
 pub(crate) fn load_project_entries(source: &str) -> Result<ProjectEntries, String> {
-    let value: Value = toml::from_str(source).map_err(|_| "invalid TOML syntax".to_string())?;
-    validate_toml_value(&value)?;
-    let loaded = crate::registry::user_schema::load_custom_entries(source, "custom-project").map_err(|_| invalid_command_error())?;
+    let value: Value = toml::from_str(source).map_err(|_| INVALID_SYNTAX.to_string())?;
+    validate_toml_value(&value).map_err(|refusal| refusal.message)?;
+    let loaded = crate::registry::user_schema::load_custom_entries(source, "custom-project").map_err(|_| INVALID_COMMAND.to_string())?;
     let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
     Ok(ProjectEntries { specs, denies: loaded.denies })
 }
 
-fn invalid_command_error() -> String {
-    "invalid `[[command]]` definition in project config".to_string()
+pub(crate) fn explain_refusal(source: &str, reason: String) -> String {
+    match toml::from_str::<Value>(source) {
+        Err(error) => match error.span() {
+            Some(span) => format!("{reason}, line {}", line_at(source, span.start)),
+            None => reason,
+        },
+        Ok(value) => validate_toml_value(&value).map_or_else(|refusal| refusal.located(source), |()| reason),
+    }
 }
 
 /// Checks only the project-schema restrictions on parsed TOML (`command`-only root, closed fields, no `output` or `eval_safe*`).
-pub(crate) fn validate_toml_value(value: &Value) -> Result<(), String> {
+fn validate_toml_value(value: &Value) -> Result<(), Refusal> {
     let Some(root) = value.as_table() else {
-        return Err("project config must be a TOML table".to_string());
+        return Err(Refusal::new("project config must be a TOML table"));
     };
     for key in root.keys() {
         if key == "command" {
             continue;
         }
         if FORBIDDEN_GLOBAL_KEYS.contains(&key.as_str()) {
-            return Err(format!("project config may not set `{key}`; only `[[command]]` entries are allowed"));
+            return Err(Refusal::at_key(format!("project config may not set `{key}`; only `[[command]]` entries are allowed"), key));
         }
-        return Err("project config may only contain `[[command]]` entries".to_string());
+        return Err(Refusal::at_key("project config may only contain `[[command]]` entries", key));
     }
     let Some(commands) = root.get("command") else {
         return Ok(());
     };
     let Some(entries) = commands.as_array() else {
-        return Err("project config `command` must be an array of `[[command]]` tables".to_string());
+        return Err(Refusal::at_key("project config `command` must be an array of `[[command]]` tables", "command"));
     };
-    for entry in entries {
+    for (index, entry) in entries.iter().enumerate() {
         let Some(table) = entry.as_table() else {
-            return Err("each `[[command]]` entry in a project config must be a table".to_string());
+            return Err(Refusal::at_key("each `[[command]]` entry in a project config must be a table", "command"));
         };
-        validate_command_table(table, true)?;
+        validate_command_table(table, true).map_err(|refusal| refusal.under_entry("command", index))?;
     }
     Ok(())
 }
 
-fn check_allowed_keys(table: &Map<String, Value>, allowed: &[&str]) -> Result<(), String> {
-    if table.keys().all(|k| allowed.contains(&k.as_str())) { Ok(()) } else { Err(invalid_command_error()) }
+fn check_allowed_keys(table: &Map<String, Value>, allowed: &[&str]) -> Result<(), Refusal> {
+    match table.keys().find(|key| !allowed.contains(&key.as_str())) {
+        Some(key) => Err(Refusal::at_key(INVALID_COMMAND, key)),
+        None => Ok(()),
+    }
 }
 
-fn check_table_array_keys(value: Option<&Value>, allowed: &[&str]) -> Result<(), String> {
-    let Some(val) = value else {
+fn check_table_array_keys(table: &Map<String, Value>, field: &str, allowed: &[&str]) -> Result<(), Refusal> {
+    let Some(value) = table.get(field) else {
         return Ok(());
     };
-    let Some(items) = val.as_array() else {
-        return Err(invalid_command_error());
+    let Some(items) = value.as_array() else {
+        return Err(Refusal::at_key(INVALID_COMMAND, field));
     };
-    for item in items {
-        let Some(table) = item.as_table() else {
-            return Err(invalid_command_error());
+    for (index, item) in items.iter().enumerate() {
+        let Some(entry) = item.as_table() else {
+            return Err(Refusal::at_key(INVALID_COMMAND, field));
         };
-        check_allowed_keys(table, allowed)?;
+        check_allowed_keys(entry, allowed).map_err(|refusal| refusal.under_entry(field, index))?;
     }
     Ok(())
 }
 
-fn check_optional_table_keys(value: Option<&Value>, allowed: &[&str]) -> Result<(), String> {
-    let Some(val) = value else {
+fn check_optional_table_keys(table: &Map<String, Value>, field: &str, allowed: &[&str]) -> Result<(), Refusal> {
+    let Some(value) = table.get(field) else {
         return Ok(());
     };
-    let Some(table) = val.as_table() else {
-        return Err(invalid_command_error());
+    let Some(inner) = value.as_table() else {
+        return Err(Refusal::at_key(INVALID_COMMAND, field));
     };
-    check_allowed_keys(table, allowed)
+    check_allowed_keys(inner, allowed).map_err(|refusal| refusal.under(field))
 }
 
-fn validate_command_table(table: &Map<String, Value>, top: bool) -> Result<(), String> {
+fn validate_command_table(table: &Map<String, Value>, top: bool) -> Result<(), Refusal> {
     if table.contains_key("output") {
-        return Err("project config may not set `[command.output]` or `[command.sub.output]`".to_string());
+        return Err(Refusal::at_key("project config may not set `[command.output]` or `[command.sub.output]`", "output"));
     }
     for key in FORBIDDEN_EVAL_KEYS {
         if table.contains_key(*key) {
-            return Err(format!("project config may not set `{key}`"));
+            return Err(Refusal::at_key(format!("project config may not set `{key}`"), key));
         }
     }
-    if table.contains_key("handler") || table.contains_key("handler_policy") {
-        return Err(crate::registry::user_schema::HANDLER_REFUSAL.to_string());
+    for key in ["handler", "handler_policy"] {
+        if table.contains_key(key) {
+            return Err(Refusal::at_key(crate::registry::user_schema::HANDLER_REFUSAL, key));
+        }
     }
     check_allowed_keys(table, if top { COMMAND_KEYS } else { SUB_KEYS })?;
-    check_table_array_keys(table.get("flag"), FLAG_KEYS)?;
+    check_table_array_keys(table, "flag", FLAG_KEYS)?;
     if top {
-        check_optional_table_keys(table.get("wrapper"), WRAPPER_KEYS)?;
+        check_optional_table_keys(table, "wrapper", WRAPPER_KEYS)?;
         if let Some(path_gate) = table.get("path_gate") {
             let Some(gate_table) = path_gate.as_table() else {
-                return Err(invalid_command_error());
+                return Err(Refusal::at_key(INVALID_COMMAND, "path_gate"));
             };
-            check_allowed_keys(gate_table, PATH_GATE_KEYS)?;
-            check_table_array_keys(gate_table.get("when"), WHEN_CLAUSE_KEYS)?;
+            check_allowed_keys(gate_table, PATH_GATE_KEYS)
+                .and_then(|()| check_table_array_keys(gate_table, "when", WHEN_CLAUSE_KEYS))
+                .map_err(|refusal| refusal.under("path_gate"))?;
         }
     } else {
-        check_optional_table_keys(table.get("passthrough"), PASSTHROUGH_KEYS)?;
+        check_optional_table_keys(table, "passthrough", PASSTHROUGH_KEYS)?;
     }
     if let Some(subs) = table.get("sub") {
         let Some(items) = subs.as_array() else {
-            return Err(invalid_command_error());
+            return Err(Refusal::at_key(INVALID_COMMAND, "sub"));
         };
-        for item in items {
+        for (index, item) in items.iter().enumerate() {
             let Some(sub_table) = item.as_table() else {
-                return Err(invalid_command_error());
+                return Err(Refusal::at_key(INVALID_COMMAND, "sub"));
             };
-            validate_command_table(sub_table, false)?;
+            validate_command_table(sub_table, false).map_err(|refusal| refusal.under_entry("sub", index))?;
         }
     }
     Ok(())
@@ -235,7 +251,7 @@ mod tests {
                             }
                         }
                     }
-                    validate_toml_value(&value).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                    validate_toml_value(&value).unwrap_or_else(|e| panic!("{}: {}", path.display(), e.message));
                     *count += 1;
                 }
             }

@@ -151,7 +151,8 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     // and safe-chains cannot load one, so the block would never take effect. Reporting "Added
     // this to …" and handing over a pin for it sends the reader off to approve something that
     // cannot work, and the hash pins the broken content. Refuse and say what is wrong instead.
-    if let Some(problem) = load_failure(&existing) {
+    let rejected = safe_chains::registry::pinned_project_rejection(dir).map(|reason| format!("does not load ({reason})"));
+    if let Some(problem) = rejected.or_else(|| load_failure(&existing)) {
         eprintln!(
             "{shown} {problem}, so adding to it would leave a file safe-chains can't \
              load. Fix or move that file, then re-run. The block to add is:\n\n{block}"

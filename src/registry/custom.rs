@@ -9,6 +9,8 @@ pub(crate) mod hard_limits;
 mod pins;
 #[path = "project_policy.rs"]
 pub(crate) mod project_policy;
+#[path = "project_refusal.rs"]
+mod project_refusal;
 #[path = "project_scan.rs"]
 pub(crate) mod project_scan;
 
@@ -243,6 +245,18 @@ pub fn project_warning_text() -> Option<String> {
     }
     let lines: Vec<String> = warnings.iter().map(project_scan::ProjectNotice::format_warning).collect();
     Some(lines.join("\n"))
+}
+
+pub fn pinned_project_rejection(folder: &Path) -> Option<String> {
+    let _ = &*super::CUSTOM_REGISTRY;
+    let folder = fs::canonicalize(folder).ok()?;
+    active_project_warnings()
+        .iter()
+        .filter(|notice| notice.dir == folder)
+        .find_map(|notice| match &notice.kind {
+            project_scan::ProjectNoticeKind::Rejected { reason } => Some(reason.clone()),
+            _ => None,
+        })
 }
 
 pub(crate) fn active_project_warnings() -> &'static [project_scan::ProjectNotice] {
