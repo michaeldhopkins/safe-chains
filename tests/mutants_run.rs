@@ -384,3 +384,53 @@ fn creates_and_detaches_outside_ram_disk_when_unset_on_macos() {
         }
     }
 }
+
+#[test]
+fn detaches_ram_disk_when_terminated_right_after_hdiutil_attach_prints_device() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bin = dir.path().join("bin");
+    std::fs::create_dir(&bin).expect("bin dir");
+    let trace = dir.path().join("trace.log");
+
+    let write_stub = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, body).expect("write stub");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    };
+    write_stub("uname", "#!/bin/bash\necho Darwin\n");
+    write_stub(
+        "hdiutil",
+        "#!/bin/bash\n\
+         echo \"hdiutil $*\" >> \"$STUB_TRACE\"\n\
+         if [ \"$1\" = attach ]; then\n\
+           echo '/dev/disk99  '\n\
+           kill -TERM \"$STUB_PARENT\"\n\
+           exit 0\n\
+         fi\n\
+         exit 0\n",
+    );
+    write_stub("diskutil", "#!/bin/bash\necho \"diskutil $*\" >> \"$STUB_TRACE\"\nexit 0\n");
+    write_stub("cargo", "#!/bin/bash\nexit 0\n");
+
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    let out = Command::new("/bin/bash")
+        .arg("-c")
+        .arg("export STUB_PARENT=$$; exec /bin/bash \"$1\"")
+        .arg("sh")
+        .arg(script())
+        .current_dir(dir.path())
+        .env_remove("SAFE_CHAINS_TEST_OUTSIDE_DIR")
+        .env_remove("SAFE_CHAINS_REQUIRE_OUTSIDE")
+        .env_remove("MUTANTS_STATUS")
+        .env_remove("MUTANTS_BUDGET_PASSES")
+        .env_remove("CARGO_MUTANTS_OUTPUT")
+        .env("PATH", path)
+        .env("STUB_TRACE", &trace)
+        .env("MUTANTS_BUDGET", "60")
+        .output()
+        .expect("run script");
+
+    assert_eq!(out.status.code().unwrap_or(-1), 143, "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let trace_text = std::fs::read_to_string(&trace).expect("read trace");
+    assert!(trace_text.contains("hdiutil detach -force /dev/disk99"), "leaked RAM disk: {trace_text}");
+}

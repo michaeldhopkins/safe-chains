@@ -54,11 +54,24 @@ if [ -d "$results" ]; then
 fi
 
 outside_dev=""
+outside_dev_file=""
+outside_vol=""
 outside_dir=""
 cleanup_outside() {
-  if [ -n "$outside_dev" ]; then
-    hdiutil detach -force "$outside_dev" >/dev/null 2>&1 || true
-    outside_dev=""
+  local dev="$outside_dev"
+  if [ -z "$dev" ] && [ -n "$outside_dev_file" ] && [ -s "$outside_dev_file" ]; then
+    dev="$(awk '{print $1; exit}' "$outside_dev_file")"
+  fi
+  if [ -n "$dev" ]; then
+    hdiutil detach -force "$dev" >/dev/null 2>&1 || true
+  elif [ -n "$outside_vol" ] && [ -d "/Volumes/$outside_vol" ]; then
+    hdiutil detach -force "/Volumes/$outside_vol" >/dev/null 2>&1 || true
+  fi
+  outside_dev=""
+  outside_vol=""
+  if [ -n "$outside_dev_file" ]; then
+    rm -f "$outside_dev_file"
+    outside_dev_file=""
   fi
   if [ -n "$outside_dir" ]; then
     rm -rf "$outside_dir"
@@ -73,7 +86,21 @@ if [ -z "${SAFE_CHAINS_TEST_OUTSIDE_DIR:-}" ]; then
   case "$(uname -s)" in
     Darwin)
       vol="sc-outside-$$-${RANDOM}"
-      outside_dev="$(hdiutil attach -nomount ram://262144 | awk '{print $1}')"
+      outside_vol="$vol"
+      outside_dev_file="$(mktemp)" || {
+        echo "::error::could not create temporary file for RAM disk device"
+        exit 70
+      }
+      sig_rc=0
+      trap 'sig_rc=130' INT
+      trap 'sig_rc=143' TERM
+      hdiutil attach -nomount ram://262144 > "$outside_dev_file"
+      outside_dev="$(awk '{print $1; exit}' "$outside_dev_file")"
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+      if [ "$sig_rc" -ne 0 ]; then
+        exit "$sig_rc"
+      fi
       if [ -z "$outside_dev" ] || ! diskutil erasevolume APFS "$vol" "$outside_dev" >/dev/null; then
         echo "::error::could not create outside RAM disk for tests"
         exit 70
