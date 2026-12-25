@@ -359,6 +359,7 @@ pub(super) fn gate_tokens<'a>(cmd: &str, tokens: &'a [Token]) -> Cow<'a, [Token]
     match cmd {
         "dotnet" => crate::handlers::dotnet::strip_safe_msbuild_properties_for_gate(tokens),
         "just" => strip_just_overrides_for_gate(tokens),
+        "pytest" => crate::handlers::python::strip_safe_overrides_for_gate(tokens),
         _ => Cow::Borrowed(tokens),
     }
 }

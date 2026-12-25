@@ -50,29 +50,36 @@ pub(super) enum Consumed {
 pub(super) trait FlagLookup {
     fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords>;
     fn short_token<'a>(&self, token: &'a str) -> Option<ShortToken<'a>>;
+    fn passes_argv_after(&self) -> Option<usize> {
+        None
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct RegistryLookup<'a> {
     cmd: &'a str,
     sub: Option<&'a str>,
+    sub_in_tokens: bool,
 }
 
 impl<'a> RegistryLookup<'a> {
     pub(super) const fn command(cmd: &'a str) -> Self {
-        Self { cmd, sub: None }
+        Self { cmd, sub: None, sub_in_tokens: false }
     }
 
     pub(super) const fn subcommand(cmd: &'a str, sub: &'a str) -> Self {
-        Self { cmd, sub: Some(sub) }
+        Self { cmd, sub: Some(sub), sub_in_tokens: false }
     }
 
     pub(super) fn for_tokens(cmd: &'a str, tokens: &'a [Token]) -> Self {
+        if let Some((c, s)) = cmd.split_once(' ') {
+            return Self { cmd: c, sub: Some(s), sub_in_tokens: false };
+        }
         let sub = tokens
             .get(1)
             .map(Token::as_str)
             .filter(|s| !s.starts_with('-') && crate::registry::policy::has_named_sub(cmd, s));
-        Self { cmd, sub }
+        Self { cmd, sub, sub_in_tokens: sub.is_some() }
     }
 }
 
@@ -86,6 +93,10 @@ impl FlagLookup for RegistryLookup<'_> {
 
     fn short_token<'a>(&self, token: &'a str) -> Option<ShortToken<'a>> {
         crate::registry::policy::classify_short_token(self.cmd, self.sub, token)
+    }
+
+    fn passes_argv_after(&self) -> Option<usize> {
+        crate::registry::policy::passes_argv(self.cmd, self.sub).then_some(if self.sub_in_tokens { 2 } else { 1 })
     }
 }
 
@@ -124,10 +135,14 @@ pub(super) fn match_flag<'a>(
     {
         return Some((role, short_attached(glued), Consumed::Fixed(1)));
     }
-    if t.starts_with("--") || !t.starts_with('-') || t.len() < 2 {
+    if t.starts_with("--") || !t.starts_with('-') || t.len() <= 2 {
         return None;
     }
-    match lookup.short_token(t)? {
+    let Some(classified) = lookup.short_token(t) else {
+        let prefix = &t[..2];
+        return flags.get(prefix).map(|&role| (role, short_attached(&t[2..]), Consumed::Fixed(1)));
+    };
+    match classified {
         ShortToken::WholeFlag => None,
         ShortToken::Cluster(walk) => {
             for b in walk.letters {
@@ -407,7 +422,7 @@ mod tests {
                     }
                     ClusterEnd::Unknown { .. } => {
                         let has_short = flags.keys().any(|f| f.len() == 2 && f.starts_with('-') && !f.starts_with("--"));
-                        if has_short {
+                        if has_short && cluster.len() > 2 {
                             prop_assert_eq!(matched.map(|(r, _, _)| r), Some(Role::Refused), "{} {:?} {}", cmd, sub, cluster);
                         }
                     }

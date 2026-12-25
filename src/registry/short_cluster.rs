@@ -1,8 +1,8 @@
 use crate::policy::{ClusterWalk, FlagSet};
 use crate::value_rules::ValueRules;
 
-use super::policy::OwnedPolicy;
-use super::types::{DispatchKind, SubSpec};
+use super::OwnedPolicy;
+use super::super::types::{DispatchKind, SubSpec};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ShortToken<'a> {
@@ -27,6 +27,7 @@ struct CollectedFlags<'a> {
     standalone: Vec<&'a [String]>,
     valued: Vec<&'a [String]>,
     whole: Vec<&'a [String]>,
+    optional_word: Vec<&'a [String]>,
     values: Option<&'static ValueRules>,
     single_dash_words: bool,
     numeric_dash: bool,
@@ -37,6 +38,7 @@ impl<'a> CollectedFlags<'a> {
     fn push_policy(&mut self, policy: &'a OwnedPolicy) {
         self.standalone.push(policy.standalone.as_slice());
         self.valued.push(policy.valued.as_slice());
+        self.optional_word.push(policy.optional_word.as_slice());
         if self.values.is_none() {
             self.values = policy.tolerance.values;
         }
@@ -136,12 +138,35 @@ impl<'a> CollectedFlags<'a> {
         {
             return Some(ShortToken::WholeFlag);
         }
+        let opt_shorts: Vec<u8> = self
+            .optional_word
+            .iter()
+            .flat_map(|s| s.iter())
+            .filter_map(|f| {
+                let b = f.as_bytes();
+                (b.len() == 2 && b[0] == b'-' && b[1].is_ascii_alphabetic()).then_some(b[1])
+            })
+            .collect();
+        if !opt_shorts.is_empty()
+            && let Some(cluster) = token.strip_prefix('-').filter(|r| !r.is_empty() && !r.starts_with('-'))
+            && let Some(at) = cluster.as_bytes().iter().enumerate().find_map(|(idx, b)| {
+                let rest = &cluster[idx + 1..];
+                let mut rb = rest.bytes();
+                let pos_count = matches!(rb.next(), Some(b'1'..=b'9')) && rb.all(|d| d.is_ascii_digit());
+                (opt_shorts.contains(b) && pos_count).then_some(idx)
+            })
+        {
+            let head = cluster[..at].as_bytes();
+            if head.iter().all(|&b| standalone.contains_short(b) && !valued.contains_short(b)) {
+                return Some(ShortToken::Cluster(ClusterWalk { letters: head.to_vec(), end: crate::policy::ClusterEnd::AllStandalone }));
+            }
+        }
         Some(ShortToken::Cluster(crate::policy::walk_cluster(&standalone, &valued, self.values, token)))
     }
 }
 
 pub(crate) fn classify_short_token<'a>(cmd: &str, sub: Option<&str>, token: &'a str) -> Option<ShortToken<'a>> {
-    let spec = super::lookup_spec(cmd)?;
+    let spec = super::super::lookup_spec(cmd)?;
     if let Some(sub_name) = sub {
         let mut collected = CollectedFlags::default();
         match &spec.kind {
@@ -168,9 +193,27 @@ pub(crate) fn classify_short_token<'a>(cmd: &str, sub: Option<&str>, token: &'a 
 }
 
 pub(crate) fn has_named_sub(cmd: &str, sub: &str) -> bool {
-    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    let Some(spec) = super::super::lookup_spec(cmd) else { return false };
     match &spec.kind {
         DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => subs.iter().any(|s| s.name == sub),
+        _ => false,
+    }
+}
+
+pub(crate) fn passes_argv(cmd: &str, sub: Option<&str>) -> bool {
+    let Some(spec) = super::super::lookup_spec(cmd) else { return false };
+    if let Some(sub_name) = sub {
+        let subs = match &spec.kind {
+            DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => subs.as_slice(),
+            _ => &[],
+        };
+        if let Some(found) = subs.iter().find(|s| s.name == sub_name) {
+            return matches!(found.kind, DispatchKind::Executor { passes_argv: true, .. });
+        }
+    }
+    match &spec.kind {
+        DispatchKind::Executor { passes_argv, .. } => *passes_argv,
+        DispatchKind::Custom { fallback: Some(fb), .. } => fb.passes_argv,
         _ => false,
     }
 }

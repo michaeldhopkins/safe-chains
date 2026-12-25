@@ -293,8 +293,13 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
             return false;
         }
         let walk = walk_cluster(self.standalone, self.valued, self.tolerance.values, t);
-        if walk.letters.iter().any(|&b| wanted.iter().any(|w| w.as_bytes() == [b'-', b])) {
-            return true;
+        for &b in &walk.letters {
+            if wanted.iter().any(|w| w.as_bytes() == [b'-', b]) {
+                return true;
+            }
+            if self.valued.contains_short(b) {
+                return false;
+            }
         }
         match walk.end {
             ClusterEnd::Valued { letter, .. } | ClusterEnd::TrailingGluedNumber { letter, .. } => {

@@ -67,7 +67,9 @@ fn merge_next_words(acc: Option<NextWords>, item: Option<NextWords>) -> Option<N
     }
 }
 
-pub(crate) use super::short_cluster::{ShortToken, classify_short_token, has_named_sub};
+#[path = "short_cluster.rs"]
+mod short_cluster;
+pub(crate) use short_cluster::{ShortToken, classify_short_token, has_named_sub, passes_argv};
 
 /// How many following words `flag` (without `=value`) takes from `next` according to `cmd`'s own
 /// flag table, or `None` when `cmd`'s table does not mention `flag`.
@@ -268,6 +270,8 @@ pub(super) fn reads_commands_from(tolerance: &mut FlagTolerance, command: &str, 
 /// A required flag that only appears to be present is how a guarded sub runs its unguarded form:
 /// `jj describe -rm` names revision `m` and opens the editor.
 pub(super) fn flag_given(tokens: &[Token], policy: &OwnedPolicy, wanted: &[String]) -> bool {
+    let attached = super::optional_word::with_attached_count(tokens, &policy.optional_word);
+    let tokens = attached.as_deref().unwrap_or(tokens);
     crate::policy::flag_given(tokens, policy.standalone.as_slice(), policy.valued.as_slice(), policy.tolerance, wanted)
 }
 

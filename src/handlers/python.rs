@@ -107,6 +107,13 @@ fn strip_safe_overrides(tokens: &[Token]) -> Option<Vec<Token>> {
     Some(out)
 }
 
+pub(crate) fn strip_safe_overrides_for_gate(tokens: &[Token]) -> std::borrow::Cow<'_, [Token]> {
+    match strip_safe_overrides(tokens) {
+        Some(filtered) => std::borrow::Cow::Owned(filtered),
+        None => std::borrow::Cow::Borrowed(tokens),
+    }
+}
+
 /// Classifies `pytest` invocations, allowing only plain documented `-o`/`--override-ini`
 /// options before delegating to the TOML fallback grammar.
 pub fn check_pytest(tokens: &[Token]) -> Verdict {

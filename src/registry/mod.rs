@@ -19,7 +19,6 @@ mod operands;
 pub(crate) mod optional_word;
 mod passthrough_gate;
 pub(crate) mod policy;
-mod short_cluster;
 pub(crate) mod types;
 
 use custom::CUSTOM_REGISTRY;

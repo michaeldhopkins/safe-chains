@@ -283,7 +283,7 @@ fn token_matches_file_input(cmd: &str, sub: Option<&str>, token: &str, flags: &[
     }) {
         return true;
     }
-    if token.starts_with("--") || !token.starts_with('-') || token.len() < 2 {
+    if token.starts_with("--") || !token.starts_with('-') || token.len() <= 2 {
         return false;
     }
     if !flags.iter().any(|f| f.len() == 2 && f.starts_with('-') && !f.starts_with("--")) {
