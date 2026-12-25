@@ -171,12 +171,12 @@ const NOT_SETTINGS: &[&str] = &[
     "BASH_LOADABLES_PATH", "BORG_CACHE_DIR", "BORG_KEY_FILE", "BORG_REMOTE_PATH", "BORG_RSH", "BUNDLE_GEMFILE", "CARGO",
     "CARGO_BUILD_ARTIFACT_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO_BUILD_OUT_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_MUTANTS_OUTPUT",
     "CARGO_TARGET_DIR", "CC", "CC_MASM_ASM", "CLANG_PATH", "CLASSPATH", "CMAKE", "CMAKE_PREFIX_PATH", "CMAKE_TOOLCHAIN_FILE",
-    "COMPILER_PATH", "CORECLR_PROFILER_PATH", "COVERAGE_PROCESS_START", "CROSS_COMPILE", "CXX", "DEP_X_ROOT", "DEVELOPER_DIR",
+    "COMPILER_PATH", "CORECLR_PROFILER_PATH", "CROSS_COMPILE", "CXX", "DEP_X_ROOT", "DEVELOPER_DIR",
     "DOTNET_STARTUP_HOOKS", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "EMCMAKE", "EMMAKE", "FPATH",
     "FREI0R_PATH", "GCC_EXEC_PREFIX", "GCONV_PATH", "GEM_HOME", "GEM_PATH", "GETCONF_DIR", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_TRACEX", "GOROOT", "HELM_PLUGINS", "JAVACMD", "JAVA_HOME", "JULIA_DEPOT_PATH",
     "JULIA_LOAD_PATH", "LADSPA_PATH", "LANG", "LD", "LD_AUDIT", "LD_LIBRARY_PATH", "LD_PRELOAD", "LESSHISTFILE", "LIBCLANG_PATH",
-    "LIBCLANG_STATIC_PATH", "LLVM_CONFIG_PATH", "LOCPATH", "MAGIC", "MAKEFILES", "MALLOC_TRACE", "MANPATH", "MANSECT", "MAVEN_BASEDIR",
+    "LIBCLANG_STATIC_PATH", "LLVM_CONFIG_PATH", "LOCPATH", "MAGIC", "MAKEFILES", "MALLOC_TRACE", "MANPATH", "MANSECT",
     "MODULE_PATH", "NLSPATH", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE", "NVCC", "OPENSSL_DIR", "OPENSSL_ENGINES", "OPENSSL_INCLUDE_DIR",
     "OPENSSL_LIB_DIR", "OPENSSL_MODULES", "PATH", "PERL5LIB", "PERLLIB", "PKG_CONFIG", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_PATH",
     "PKG_CONFIG_SYSROOT_DIR", "PROTOC", "PYTEST_PLUGINS", "PYTHONHOME", "PYTHONPATH", "PYTHONPYCACHEPREFIX", "PYTHONUSERBASE", "RANLIB",
@@ -224,5 +224,25 @@ fn a_settings_file_named_from_the_project_keeps_its_answer() {
     assert!(allowed("KUBECONFIG=/Users/sc-rev/projects/app/k git log"));
     for value in ["/Users/sc-rev/projects/app/./k", "name=/Users/sc-rev/projects/app/./k", "./k:/Users/sc-rev/projects/app//k"] {
         assert!(!allowed(&format!("KUBECONFIG={value} git log")), "{value}");
+    }
+}
+
+#[test]
+fn coverage_process_start_and_maven_basedir_need_the_plain_spelling() {
+    for cmd in [
+        "COVERAGE_PROCESS_START=/System/Volumes/Data/Users/sc-rev/projects/app/c pytest",
+        "COVERAGE_PROCESS_START=/Users/sc-rev/projects/app/./c pytest",
+        "MAVEN_BASEDIR=/System/Volumes/Data/Users/sc-rev/projects/app mvn test",
+        "MAVEN_BASEDIR=/Users/sc-rev/projects/app/./ mvn test",
+    ] {
+        assert!(!allowed(cmd), "approved: {cmd}");
+    }
+    for cmd in [
+        "COVERAGE_PROCESS_START=./.coveragerc pytest",
+        "COVERAGE_PROCESS_START=/Users/sc-rev/projects/app/c pytest",
+        "MAVEN_BASEDIR=./ mvn test",
+        "MAVEN_BASEDIR=/Users/sc-rev/projects/app mvn test",
+    ] {
+        assert!(allowed(cmd), "refused: {cmd}");
     }
 }
