@@ -400,7 +400,8 @@ mod tests {
                 // never-looser comparison is meaningless for it: the engine is authoritative and
                 // legitimately admits below the line (`npm ci --ignore-scripts` at developer). Its
                 // landing is pinned by the archetype tests, not here.
-                if crate::registry::sub_archetypes(&t).is_some() {
+                // `sed` has no hand-built classifier at all: the engine alone reads it.
+                if name == "sed" || crate::registry::sub_archetypes(&t).is_some() {
                     continue;
                 }
                 // The one deliberate refinement. An informational invocation (`rm --help`) prints
