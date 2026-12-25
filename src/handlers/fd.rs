@@ -28,7 +28,9 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
         .map(|p| cmd_start + p)
         .unwrap_or(tokens.len());
     let exec: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
-    if cmd_start >= cmd_end || climbs_past_placeholder(&exec) {
+    // Words after the terminator are not read, and fd runs a second `-x` found among them.
+    let trailing = cmd_end + 1 < tokens.len();
+    if cmd_start >= cmd_end || trailing || climbs_past_placeholder(&exec) {
         return Verdict::Denied;
     }
     // `{}` is substituted with each matched path, which lives UNDER fd's search path(s). Bind it to
@@ -170,10 +172,27 @@ mod tests {
         unknown_flag_before_exec: "fd --evil -x echo {}",
         // a dangling exec with no command
         empty_exec: "fd -x",
+        // fd reads on after the `;` that ends a command: a second command, or another search path
+        second_exec: "fd . -x ls ';' -x rm /etc/hosts",
+        second_exec_batch: "fd . -X ls ';' -X rm /etc/hosts",
+        search_path_after_exec: "fd . -x ls ';' /etc",
     }
 
     use proptest::prelude::*;
     proptest! {
+        /// Only the first command is judged, so no word may follow the terminator that ends it.
+        #[test]
+        fn nothing_after_the_exec_terminator_is_approved_unread(
+            first in prop::sample::select(vec!["-x", "--exec", "-X", "--exec-batch"]),
+            second in prop::sample::select(vec!["-x", "--exec", "-X", "--exec-batch", "--search-path", "-d 1"]),
+            tail in "[a-z/]{1,8}",
+        ) {
+            let line = format!("fd src {first} ls ';' {second} {tail}");
+            prop_assert!(!crate::is_safe_command(&line), "{}", line);
+            let alone = format!("fd src {first} ls ';'");
+            prop_assert!(crate::is_safe_command(&alone), "{}", alone);
+        }
+
         /// fd's `-x`/`-X` is a delegation flag exactly like `find -exec`: the finder's verdict must
         /// FOLLOW the inner command bound to the search path. A read/write inner command over a SYSTEM
         /// base must deny; the same over the worktree must allow. Guards the class the way find's own

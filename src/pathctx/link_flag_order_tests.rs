@@ -66,6 +66,8 @@ fn a_flag_before_the_operands_still_keeps_a_command_on_the_link() {
         "cp -r -P away /tmp/x", "cp -R away /tmp/x", "cp -a keys /tmp/x", "cp -R src /tmp/x -v", "chmod -h 777 away",
         "chmod --no-dereference 777 keys", "chmod -R -P 777 away", "chmod -R 755 src -v", "chflags -h nodump away",
         "ln -sfn src/a.rs keys", "diff -r --no-dereference src empty", "cp src/a.rs src/b.rs -v",
+        // The value of `-x` is not the first operand, so the flag after it still leads.
+        "diff -r -x pat --no-dereference src empty",
     ] {
         assert!(verdict_from(&app, &app, command).is_allowed(), "{command}");
     }
@@ -101,4 +103,50 @@ fn moving_a_loosening_flag_behind_the_operands_never_loosens_an_answer() {
         }
     }
     assert!(wrong.is_empty(), "looser behind the operands:\n{}", wrong.join("\n"));
+}
+
+/// A walk that keeps a link does not search behind it; one that follows it, by a flag or a
+/// trailing `/`, does.
+#[test]
+fn a_recursive_walk_searches_behind_a_link_only_when_it_follows_it() {
+    let (_dir, home, app) = project();
+    std::fs::create_dir_all(format!("{app}/repo/.git")).expect("frozen folder");
+    std::os::unix::fs::symlink("repo", format!("{app}/other")).expect("link");
+    let _home = enter_home(home);
+    let allowed = |command: &str| verdict_from(&app, &app, command).is_allowed();
+    for command in ["chmod -R -P 755 other", "cp -R other empty"] {
+        assert!(allowed(command), "{command}");
+    }
+    for command in ["chmod -R -P 755 other/", "cp -RL other empty", "cp other -R empty"] {
+        assert!(!allowed(command), "{command}");
+    }
+}
+
+/// Not overwriting is the milder profile, so only `-n` itself, before the operands, earns it.
+#[test]
+fn only_a_leading_no_clobber_flag_makes_a_copy_keep_what_is_there() {
+    let profile = |line: &str| {
+        let tokens: Vec<crate::parse::Token> = line.split(' ').map(crate::parse::Token::from_test).collect();
+        crate::engine::resolve::resolve(&tokens).expect("cp resolves")
+    };
+    let plain = profile("cp a b");
+    assert_ne!(profile("cp -n a b"), plain);
+    assert_eq!(profile("cp -v a b"), plain);
+    assert_eq!(profile("cp a b -n"), plain);
+}
+
+/// `rsync` copies a link as a link unless a flag says otherwise, lands what a source tree holds,
+/// and writes where its destination leads.
+#[test]
+fn rsync_is_judged_by_what_each_operand_is_to_it() {
+    let (_dir, home, app) = project();
+    std::fs::create_dir_all(format!("{app}/repo/.git")).expect("frozen folder");
+    let _home = enter_home(home);
+    let allowed = |command: &str| verdict_from(&app, &app, command).is_allowed();
+    for command in ["rsync -a key empty", "rsync -a src repo"] {
+        assert!(allowed(command), "{command}");
+    }
+    for command in ["rsync -a repo/ empty", "rsync -a src/a.rs key", "rsync -a key empty -L"] {
+        assert!(!allowed(command), "{command}");
+    }
 }

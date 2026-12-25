@@ -418,4 +418,22 @@ mod tests {
             }
         }
     }
+
+    /// The value of a flag is not the first operand, a mode is, and a long flag takes no value
+    /// unless it is declared to.
+    #[test]
+    fn each_command_grammar_says_where_its_flags_end() {
+        assert_eq!(reading(&["cp", "-t", "dir", "-R", "l"]), Reading::OnLink);
+        assert_eq!(reading(&["chmod", "-R", "-w", "-P", "l"]), Reading::Either);
+        assert_eq!(reading(&["chmod", "-R", "--verbose", "-P", "777", "l"]), Reading::OnLink);
+    }
+
+    /// `-S` at the end of a word may take the next one, so a `-P` there is not believed to keep a
+    /// walk out; a value written against its letter takes no further word.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_a_letter_ending_its_word_takes_the_next_as_its_value() {
+        assert_eq!(reading(&["cp", "-r", "-S", "-P", "l", "x"]), Reading::Either);
+        assert_eq!(reading(&["cp", "-r", "-tdir", "-P", "l"]), Reading::OnLink);
+    }
 }

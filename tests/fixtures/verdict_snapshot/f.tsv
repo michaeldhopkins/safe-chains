@@ -237,6 +237,9 @@ fd -x echo {}	inert
 fd -x perl -ne 'print if /{}/' a.txt	denied
 fd -x rm /etc/{}	denied
 fd -x rm {}	safe-write
+fd . -X ls ';' -X rm /etc/hosts	denied
+fd . -x ls ';' -x rm /etc/hosts	denied
+fd . -x ls ';' /etc	denied
 fd /etc -X cat	denied
 fd /etc -x cat {}	denied
 fd pattern	inert
