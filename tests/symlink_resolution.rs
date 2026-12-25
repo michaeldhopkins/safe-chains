@@ -150,10 +150,12 @@ fn removing_a_link_acts_on_the_link_but_a_trailing_slash_reaches_through() {
 fn a_cd_through_a_link_moves_to_the_target() {
     let p = project();
     symlink("/etc", format!("{}/sys", p.root)).expect("link");
+    symlink("src", format!("{}/s", p.root)).expect("same-depth link");
     assert!(!at(&p, "cd sys && echo x > hosts").is_allowed());
     assert!(!at(&p, "cd -P sys/.. && echo x > etc/hosts").is_allowed());
     assert!(!at(&p, "cd sys && cd -P .. && echo x > etc/hosts").is_allowed());
-    assert!(at(&p, "cd sys/.. && echo x > src/a.txt").is_allowed());
+    assert!(!at(&p, "cd sys/.. && echo x > src/a.txt").is_allowed());
+    assert!(at(&p, "cd s/.. && echo x > src/a.txt").is_allowed());
 }
 
 #[test]

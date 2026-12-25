@@ -606,3 +606,52 @@ fn session_folder_in_data_volume_spelling_becomes_plain_on_macos() {
         assert_eq!(here().map(|h| h.logical), Some("/Users/sc-rev/projects/app".to_string()));
     });
 }
+
+#[test]
+fn external_volume_home_is_not_treated_as_macos_data_volume_prefix() {
+    crate::engine::resolve::regions::with_os("macos", || {
+        assert!(!super::is_data_volume_prefix(&["Volumes", "Ext", "home"]));
+        assert!(!super::is_data_volume_prefix(&["Volumes", "usb", "home"]));
+        assert!(!super::names_data_volume_dotdot("/Volumes/Ext/home/me/app/../sib/a"));
+        assert!(!super::names_data_volume_dotdot("/Volumes/usb/home/../a"));
+        assert!(super::is_data_volume_prefix(&["Volumes", "Macintosh HD", "home"]));
+        assert!(super::names_data_volume_dotdot("/Volumes/Macintosh HD/home/../../Data/Users/sc-rev/.claude/.credentials.json"));
+    });
+}
+
+#[test]
+fn plain_cd_checks_physical_only_when_dotdot_follows_a_component() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, base) = tree();
+    let root = format!("{base}/proj");
+    std::fs::create_dir_all(format!("{root}/other")).expect("mkdir other");
+    std::fs::create_dir_all(format!("{root}/locked/sub")).expect("mkdir locked");
+    symlink("src", format!("{root}/same_link")).expect("same_link");
+    symlink(format!("{base}/out"), format!("{root}/out_link")).expect("out_link");
+    symlink("loop_b", format!("{root}/loop_a")).expect("loop_a");
+    symlink("loop_a", format!("{root}/loop_b")).expect("loop_b");
+
+    let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root.clone()), None));
+    assert_eq!(super::join_cwd(Some(&root), "src").as_deref(), Some(format!("{root}/src").as_str()));
+    assert_eq!(super::join_cwd(Some(&root), "src/../other").as_deref(), Some(format!("{root}/other").as_str()));
+    assert_eq!(super::join_cwd(Some(&root), "same_link/../other").as_deref(), Some(format!("{root}/other").as_str()));
+    assert_eq!(super::join_cwd(Some(&root), "out_link/..").as_deref(), Some(super::UNRESOLVED_CWD));
+    assert_eq!(super::join_cwd(Some(&format!("{root}/out_link")), "..").as_deref(), Some(super::UNRESOLVED_CWD));
+    assert_eq!(super::join_cwd(Some(&root), "loop_a/..").as_deref(), Some(super::UNRESOLVED_CWD));
+
+    let locked = std::path::PathBuf::from(format!("{root}/locked"));
+    let mut perms = std::fs::metadata(&locked).expect("meta").permissions();
+    perms.set_mode(0o000);
+    std::fs::set_permissions(&locked, perms).expect("chmod 000");
+    let unreadable = super::join_cwd(Some(&root), "locked/sub/..");
+    let mut restore = std::fs::metadata(&locked).expect("meta").permissions();
+    restore.set_mode(0o755);
+    std::fs::set_permissions(&locked, restore).expect("chmod 755");
+    assert_eq!(unreadable.as_deref(), Some(super::UNRESOLVED_CWD));
+
+    let matcher = crate::allowlist::Matcher::from_allow_patterns(&["pushd:*"]);
+    assert!(
+        !crate::cst::explain_with_coverage("pushd out_link/.. && echo x > a.txt", &matcher).is_allowed(),
+        "pushd with allowlist still asks after moving cwd"
+    );
+}

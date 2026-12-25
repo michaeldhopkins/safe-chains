@@ -5,6 +5,13 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+#[path = "support/hooks.rs"]
+mod hooks;
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
 use safe_chains::pathctx::{PathCtx, Root};
 use safe_chains::{Verdict, command_verdict_in};
 
@@ -346,4 +353,214 @@ fn session_reported_in_data_volume_spelling_keeps_ordinary_dotdot_answers() {
         !in_dir("/System/Volumes/Data/mnt", "cat ../../Data/Users/sc-rev/.claude/.credentials.json").is_allowed(),
         "non-firmlink folder under data volume must not strip the prefix"
     );
+}
+
+struct ModeGuard(PathBuf);
+
+impl Drop for ModeGuard {
+    fn drop(&mut self) {
+        if let Ok(meta) = std::fs::metadata(&self.0) {
+            let mut perms = meta.permissions();
+            perms.set_mode(0o755);
+            let _ = std::fs::set_permissions(&self.0, perms);
+        }
+    }
+}
+
+struct LinkFixture {
+    _tmp: tempfile::TempDir,
+    home: PathBuf,
+    root: String,
+    unknown_root: String,
+    parent_linked_root: String,
+    _locked_guard: ModeGuard,
+}
+
+impl LinkFixture {
+    fn new() -> Self {
+        let tmp = hooks::canonical_tempdir();
+        let base = tmp.path().to_str().expect("utf-8").to_string();
+        let base_short = base.strip_prefix("/private").unwrap_or(&base).to_string();
+        let home = PathBuf::from(format!("{base_short}/fake-home"));
+        let root = format!("{base_short}/fake-home/projects/app");
+        let unknown_root = format!("{base_short}/loose-app");
+        let outside = format!("{base_short}/outside/evil");
+        let real_parent = format!("{base_short}/real-parent");
+        let link_parent = format!("{base_short}/link-parent");
+
+        for dir in [
+            format!("{root}/a/b"),
+            format!("{root}/sub/deep"),
+            format!("{root}/other"),
+            format!("{root}/locked/sub"),
+            format!("{unknown_root}/a/b"),
+            format!("{unknown_root}/sub"),
+            format!("{unknown_root}/other"),
+            format!("{outside}"),
+            format!("{real_parent}/app/sub"),
+            format!("{real_parent}/app/other"),
+        ] {
+            std::fs::create_dir_all(&dir).expect("mkdir");
+        }
+        std::fs::write(format!("{root}/other/a.txt"), "ok\n").expect("write");
+        std::fs::write(format!("{root}/other/x.sh"), "echo ok\n").expect("write");
+        std::fs::write(format!("{root}/x.sh"), "echo ok\n").expect("write");
+        std::fs::write(format!("{outside}/x.sh"), "echo evil\n").expect("write");
+        std::fs::write(format!("{base_short}/outside/secret"), "s\n").expect("write");
+
+        std::os::unix::fs::symlink(&outside, format!("{root}/a/b/ol")).expect("symlink ol");
+        std::os::unix::fs::symlink(&outside, format!("{unknown_root}/a/b/ol")).expect("symlink unknown ol");
+        std::os::unix::fs::symlink("sub", format!("{root}/same_link")).expect("symlink same_link");
+        std::os::unix::fs::symlink("sub/deep", format!("{root}/deep_link")).expect("symlink deep_link");
+        std::os::unix::fs::symlink("loop_b", format!("{root}/loop_a")).expect("symlink loop_a");
+        std::os::unix::fs::symlink("loop_a", format!("{root}/loop_b")).expect("symlink loop_b");
+        std::os::unix::fs::symlink(&real_parent, &link_parent).expect("symlink link_parent");
+
+        #[cfg(target_os = "macos")]
+        {
+            for dir in [&root, &unknown_root] {
+                std::os::unix::fs::symlink("/home", format!("{dir}/a/b/hl")).expect("symlink hl");
+                std::os::unix::fs::symlink("/System/Volumes/Data/Users", format!("{dir}/a/b/dl")).expect("symlink dl");
+            }
+        }
+
+        let locked = PathBuf::from(format!("{root}/locked"));
+        let mut perms = std::fs::metadata(&locked).expect("meta").permissions();
+        perms.set_mode(0o000);
+        std::fs::set_permissions(&locked, perms).expect("chmod 000");
+
+        Self { _tmp: tmp, home, root, unknown_root, parent_linked_root: format!("{link_parent}/app"), _locked_guard: ModeGuard(locked) }
+    }
+
+    fn cli_allows(&self, root: &str, cmd: &str) -> bool {
+        Command::new(hooks::binary())
+            .args(["--cwd", root, "--root", root, cmd])
+            .env_clear()
+            .env("HOME", &self.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run safe-chains cli")
+            .code()
+            == Some(0)
+    }
+
+    fn hook_allows(&self, cwd: &str, cmd: &str) -> bool {
+        let envelope = serde_json::json!({
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "cwd": cwd,
+            "tool_input": { "command": cmd },
+        });
+        let (stdout, _, code) = hooks::run_hook_in(&[], &envelope.to_string(), Some(Path::new(cwd)), Some(&self.home));
+        assert_eq!(code, 0, "hook failed for cwd={cwd} cmd={cmd}");
+        stdout.contains(r#""permissionDecision":"allow""#)
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn six_reported_lines_ask_in_cli_and_claude_hook_json() {
+    let f = LinkFixture::new();
+    assert!(f.hook_allows(&f.root, "bash x.sh"), "precondition: known-root hook allows plain bash x.sh");
+    let six = [
+        "cd a/b/hl/../../Data/Users/sc-rev/.claude && cat .credentials.json",
+        "cd a/b/hl/../../Data/Users/sc-rev && echo x > .zshrc",
+        "cd a/b/dl/../Users/sc-rev/.claude && cat .credentials.json",
+        "cd a/b/hl/../../Data/Users/sc-rev && rm -rf Documents",
+        "cd a/b/hl/../../Data/private/tmp/evil && bash x.sh",
+        "cd a/b/dl/../private/tmp/evil && bash x.sh",
+    ];
+    for cmd in six {
+        assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
+        assert!(!f.hook_allows(&f.root, cmd), "known-root hook approved: {cmd}");
+        assert!(!f.hook_allows(&f.unknown_root, cmd), "unknown-folder hook approved: {cmd}");
+    }
+    for cmd in [
+        "cd a/b/hl && cd ../../Data/Users/sc-rev/.claude && cat .credentials.json",
+        "cd a/b/dl && cd ../Users/sc-rev/.claude && cat .credentials.json",
+        "cd a/b/hl && cat ../../Data/Users/sc-rev/.claude/.credentials.json",
+        "pushd a/b/hl/../../Data/Users/sc-rev/.claude && cat .credentials.json",
+    ] {
+        assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
+        assert!(!f.hook_allows(&f.root, cmd), "hook approved: {cmd}");
+    }
+}
+
+#[test]
+fn cd_through_outside_or_divergent_link_asks_while_same_place_keeps_answer() {
+    let f = LinkFixture::new();
+    let abs_ol = format!("{}/a/b/ol/../evil", f.root);
+    let abs_plain = format!("{}/sub/../other", f.root);
+    for cmd in [
+        "cd a/b/ol/../evil && bash x.sh".to_string(),
+        "cd ./a/b/ol/../evil && bash x.sh".to_string(),
+        format!("cd {abs_ol} && bash x.sh"),
+        "cd a/b/ol && cd ../evil && bash x.sh".to_string(),
+        "cd a/b/ol && cd .. && echo x > a.txt".to_string(),
+        "pushd a/b/ol/../evil && bash x.sh".to_string(),
+        "cd a/b/ol && cat ../secret".to_string(),
+        "cd deep_link/.. && echo x > a.txt".to_string(),
+        "cd locked/sub/.. && echo x > a.txt".to_string(),
+        "cd locked/sub/.. && bash x.sh".to_string(),
+        "cd loop_a/.. && echo x > a.txt".to_string(),
+    ] {
+        assert!(!f.cli_allows(&f.root, &cmd), "CLI approved: {cmd}");
+        assert!(!f.hook_allows(&f.root, &cmd), "hook approved: {cmd}");
+    }
+    for cmd in [
+        "cd sub/../other && cat a.txt".to_string(),
+        "cd sub/../other && echo x > a.txt".to_string(),
+        "cd sub/../other && bash x.sh".to_string(),
+        format!("cd {abs_plain} && echo x > a.txt"),
+        "cd sub && cd ../other && echo x > a.txt".to_string(),
+        "cd same_link/.. && echo x > a.txt".to_string(),
+        "cd same_link/../other && echo x > a.txt".to_string(),
+        "cd same_link/../other && bash x.sh".to_string(),
+        "cd same_link && cd ../other && echo x > a.txt".to_string(),
+    ] {
+        assert!(f.cli_allows(&f.root, &cmd), "CLI refused ordinary/same-place cd: {cmd}");
+        assert!(f.hook_allows(&f.root, &cmd), "hook refused ordinary/same-place cd: {cmd}");
+    }
+    assert!(
+        f.cli_allows(&f.parent_linked_root, "cd sub/../other && echo x > a.txt"),
+        "symlinked parent ancestor with plain sub/../other keeps its answer"
+    );
+}
+
+#[test]
+fn external_volume_home_folder_keeps_released_dotdot_answers() {
+    let ext_root = "/Volumes/Ext/home/me/app";
+    let in_ext = |cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(ext_root.to_string()), Root::Known(ext_root.to_string()), None));
+    for cmd in ["cat ../sib/a", "cat src/../a", "bash src/../x.sh", "cd sub && cat ../a"] {
+        assert!(in_ext(cmd).is_allowed(), "external volume refused: {cmd}");
+    }
+    assert!(in_project("cat /Volumes/usb/home/../a").is_allowed(), "external usb volume home refused");
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(32))]
+    #[test]
+    fn cd_dotdot_asks_whenever_spelled_and_followed_places_differ(
+        kind in 0usize..4,
+        form in 0usize..4,
+    ) {
+        let f = LinkFixture::new();
+        let (first, tail, same_place) = match kind {
+            0 => ("sub", "../other", true),
+            1 => ("same_link", "../other", true),
+            2 => ("a/b/ol", "../evil", false),
+            _ => ("deep_link", "..", false),
+        };
+        let cmd = match form {
+            0 => format!("cd {first}/{tail} && echo x > a.txt"),
+            1 => format!("cd ./{first}/{tail} && echo x > a.txt"),
+            2 => format!("cd {}/{first}/{tail} && echo x > a.txt", f.root),
+            _ => format!("cd {first} && cd {tail} && echo x > a.txt"),
+        };
+        let verdict = command_verdict_in(&cmd, PathCtx::new(Some(f.root.clone()), Root::Known(f.root.clone()), None));
+        proptest::prop_assert_eq!(verdict.is_allowed(), same_place, "cmd={}", cmd);
+    }
 }
