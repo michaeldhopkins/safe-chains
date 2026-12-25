@@ -7,47 +7,54 @@ const OFF: &[&str] = &["0", "f", "F", "false", "FALSE", "False"];
 
 pub(super) fn raw_command(tokens: &[Token]) -> bool {
     let mut visited = vec![[false; 2]; tokens.len() + 1];
-    raw_command_from(tokens, 1, false, &mut visited)
-}
-
-fn raw_command_from(tokens: &[Token], mut i: usize, mut raw: bool, visited: &mut [[bool; 2]]) -> bool {
-    let slot = usize::from(raw);
-    if visited[i][slot] {
-        return false;
-    }
-    visited[i][slot] = true;
-    while let Some(word) = tokens.get(i).map(Token::as_str) {
-        if word == "--" {
-            i += 1;
-            break;
-        }
-        if !word.starts_with('-') {
-            break;
-        }
-        let (flag, value) = word.split_once('=').map_or((word, None), |(flag, value)| (flag, Some(value)));
-        if flag == "--raw-command" && !value.is_some_and(|value| OFF.contains(&value)) {
-            raw = true;
-        }
-        if value.is_some() {
-            i += 1;
-            continue;
-        }
-        let next = tokens.get(i + 1);
-        let fallback = if next.is_some() { NextWords::Either } else { NextWords::None };
-        match crate::registry::policy::flag_next_words("gotestsum", flag, next).unwrap_or(fallback) {
-            NextWords::None => i += 1,
-            NextWords::One => i += 2,
-            NextWords::Refused => return true,
-            NextWords::Either => {
-                return raw_command_from(tokens, i + 1, raw, visited) || raw_command_from(tokens, i + 2, raw, visited);
+    let mut stack = vec![(1usize, false)];
+    while let Some((mut i, mut raw)) = stack.pop() {
+        let mut branched = false;
+        while let Some(word) = tokens.get(i).map(Token::as_str) {
+            let slot = usize::from(raw);
+            if visited[i][slot] {
+                branched = true;
+                break;
+            }
+            visited[i][slot] = true;
+            if word == "--" {
+                i += 1;
+                break;
+            }
+            if !word.starts_with('-') {
+                break;
+            }
+            let (flag, value) = word.split_once('=').map_or((word, None), |(flag, value)| (flag, Some(value)));
+            if flag == "--raw-command" && !value.is_some_and(|value| OFF.contains(&value)) {
+                raw = true;
+            }
+            if value.is_some() {
+                i += 1;
+                continue;
+            }
+            let next = tokens.get(i + 1);
+            let fallback = if next.is_some() { NextWords::Either } else { NextWords::None };
+            match crate::registry::policy::flag_next_words("gotestsum", flag, next).unwrap_or(fallback) {
+                NextWords::None => i += 1,
+                NextWords::One => i += 2,
+                NextWords::Refused => return true,
+                NextWords::Either => {
+                    stack.push(((i + 2).min(tokens.len()), raw));
+                    stack.push((i + 1, raw));
+                    branched = true;
+                    break;
+                }
             }
         }
+        if branched {
+            continue;
+        }
+        let command = tokens.get(i..).unwrap_or_default();
+        if raw && !command.is_empty() && !crate::argv_verdict(&shell_words::join(command.iter().map(Token::as_str))).is_allowed() {
+            return true;
+        }
     }
-    let command = tokens.get(i..).unwrap_or_default();
-    if !raw || command.is_empty() {
-        return false;
-    }
-    !crate::argv_verdict(&shell_words::join(command.iter().map(Token::as_str))).is_allowed()
+    false
 }
 
 #[cfg(test)]

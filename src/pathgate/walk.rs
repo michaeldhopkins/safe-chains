@@ -1,8 +1,9 @@
-use super::flag_match::FlagWords;
+use super::flag_match::{Consumed, FlagWords};
 use super::{
     HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
     pattern_flags, role,
 };
+use crate::engine::resolve::link_mode::{Links, Reading};
 use crate::engine::resolve::locus::WordPosition;
 
 /// The positional role this invocation's `when` clauses select, and the flag map they overlay.
@@ -66,6 +67,292 @@ fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token]) -> (Role, Option<HashMa
     (positional_role, Some(flags))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WalkStep {
+    Deny,
+    EndOfOptions,
+    Next(usize),
+    Either,
+    Positional,
+}
+
+struct WalkCtx<'a> {
+    spec: &'a RoleSpec,
+    flags: &'a HashMap<String, Role>,
+    positional_role: Role,
+    tokens: &'a [Token],
+    raw_args: Vec<&'a str>,
+    verb: &'a str,
+    flag_words: FlagWords<'a>,
+    links: Links,
+}
+
+impl<'a> WalkCtx<'a> {
+    fn step_token(&self, i: usize) -> WalkStep {
+        let t = self.tokens[i].as_str();
+        if t == "--" {
+            return WalkStep::EndOfOptions;
+        }
+        if let Some((role, values, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_words) {
+            let fpos = WordPosition::Flag { verb: self.verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
+            if values.any(|value| role::flag_value_denied(fpos, t, role, value)) {
+                return WalkStep::Deny;
+            }
+            return match consumed {
+                Consumed::Fixed(words) => WalkStep::Next(words),
+                Consumed::Either => WalkStep::Either,
+            };
+        }
+        if self.spec.shape == Shape::SkipFirst {
+            match pattern_flags::step_over(self.tokens, i, |p| judge(Role::Read, p) == Verdict::Denied) {
+                Some(PatternStep::Deny) => return WalkStep::Deny,
+                Some(PatternStep::Next(next)) => return WalkStep::Next(next - i),
+                None => {}
+            }
+        }
+        if t.starts_with('-') && t != "-" {
+            if self.spec.flags.is_empty() && self.glued_unmapped_denied(t) {
+                return WalkStep::Deny;
+            }
+            return WalkStep::Next(1);
+        }
+        WalkStep::Positional
+    }
+
+    fn glued_unmapped_denied(&self, t: &str) -> bool {
+        let value = if let Some((_, after)) = t.split_once('=') {
+            Some(after)
+        } else if !t.starts_with("--") {
+            let tail = &t[1..];
+            let vstart = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
+            let rest = &tail[vstart..];
+            if vstart > 1 && rest.starts_with('/') { Some(crate::engine::resolve::locus::UNKNOWABLE_ITEM) } else { Some(rest) }
+        } else {
+            None
+        };
+        value.is_some_and(|v| !v.trim_matches('/').is_empty() && gate(self.positional_role, v))
+    }
+
+    fn judge_operand(&self, tok_idx: Option<usize>, p: &str, role: Role, is_dest: bool, dest_slice: &[&str]) -> bool {
+        let last_write = matches!(self.spec.shape, Shape::LastWrite | Shape::Remote);
+        let wpos = tok_idx.map_or(WordPosition::Local, |index| WordPosition::CommandWord { verb: self.verb, args: &self.raw_args, index });
+        if self.spec.shape == Shape::Remote && is_remote(p) && is_dest {
+            return true;
+        }
+        if self.spec.shape == Shape::Remote && crate::engine::resolve::locus::classify_word(wpos, p).skip_for_operands(p) {
+            return false;
+        }
+        let judged = || gate_at(wpos, role, p) || copy_reaches(p, dest_slice, self.links, (last_write && role == Role::ReadTree, is_dest));
+        match self.links.reading {
+            _ if role == Role::Write => judged(),
+            Reading::Follow => judged(),
+            Reading::OnLink => crate::pathctx::on_the_link(judged),
+            // The tree is listed once, as followed; only the operand itself differs on the link.
+            Reading::Either => judged() || crate::pathctx::on_the_link(|| gate_at(wpos, role, p)),
+        }
+    }
+
+    fn judges_counted(&self, idx: usize, skip: usize) -> bool {
+        idx >= skip && (self.spec.shape != Shape::FirstOnly || idx == 0)
+    }
+
+    fn judge_linear(&self, positionals: &mut Vec<&'a str>, pos_toks: &[usize]) -> bool {
+        let last_write = matches!(self.spec.shape, Shape::LastWrite | Shape::Remote);
+        let skip = role::skip_first_adding_its_folder(self.spec, self.positional_role, self.tokens, positionals);
+        positionals.iter().enumerate().any(|(idx, &p)| {
+            if !self.judges_counted(idx, skip) {
+                return false;
+            }
+            let is_dest = last_write && idx + 1 == positionals.len();
+            let role = if is_dest { Role::Write } else { self.positional_role };
+            self.judge_operand(pos_toks.get(idx).copied(), p, role, is_dest, positionals)
+        })
+    }
+
+    fn walk_branched(&self, split: usize, prefix_pos: &[&'a str], prefix_toks: &[usize]) -> bool {
+        if matches!(self.spec.shape, Shape::LastWrite | Shape::Remote) {
+            self.walk_branched_last_write(split, prefix_pos, prefix_toks)
+        } else {
+            self.walk_branched_counted(split, prefix_pos, prefix_toks)
+        }
+    }
+
+    fn walk_branched_counted(&self, split: usize, prefix_pos: &[&'a str], prefix_toks: &[usize]) -> bool {
+        let n = self.tokens.len();
+        let skip = if self.spec.shape == Shape::SkipFirst { crate::handlers::pattern_flags::leading_pattern_words(self.tokens) } else { 0 };
+        let cap = match self.spec.shape {
+            Shape::Plain => 0,
+            Shape::FirstOnly => 1,
+            Shape::SkipFirst => skip + 1,
+            Shape::LastWrite | Shape::Remote => 0,
+        };
+        for (idx, (&p, &tok_idx)) in prefix_pos.iter().zip(prefix_toks).enumerate() {
+            if self.judges_counted(idx, skip) && self.judge_operand(Some(tok_idx), p, self.positional_role, false, &[]) {
+                return true;
+            }
+        }
+        let init_seen = prefix_pos.len().min(cap);
+        let stride = cap + 1;
+        let mut visited = vec![false; (n + 1) * stride];
+        let mut stack = vec![((split + 2).min(n), init_seen), (split + 1, init_seen)];
+        while let Some((mut i, mut seen)) = stack.pop() {
+            while i < n {
+                let key = i * stride + seen;
+                if visited[key] {
+                    break;
+                }
+                visited[key] = true;
+                match self.step_token(i) {
+                    WalkStep::Deny => return true,
+                    WalkStep::Next(words) => i += words,
+                    WalkStep::Either => {
+                        stack.push(((i + 2).min(n), seen));
+                        stack.push((i + 1, seen));
+                        break;
+                    }
+                    WalkStep::Positional => {
+                        if self.judges_counted(seen, skip)
+                            && self.judge_operand(Some(i), self.tokens[i].as_str(), self.positional_role, false, &[])
+                        {
+                            return true;
+                        }
+                        seen = (seen + 1).min(cap);
+                        i += 1;
+                    }
+                    WalkStep::EndOfOptions => {
+                        for k in i + 1..n {
+                            if self.judges_counted(seen, skip)
+                                && self.judge_operand(Some(k), self.tokens[k].as_str(), self.positional_role, false, &[])
+                            {
+                                return true;
+                            }
+                            seen = (seen + 1).min(cap);
+                        }
+                        i = n;
+                        break;
+                    }
+                }
+            }
+            if i == n
+                && self.spec.shape == Shape::SkipFirst
+                && self.positional_role == Role::ReadTree
+                && seen <= skip
+                && self.judge_operand(None, ".", self.positional_role, false, &[])
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn collect_reachable_steps(&self, split: usize) -> Option<Vec<Option<WalkStep>>> {
+        let n = self.tokens.len();
+        let mut steps: Vec<Option<WalkStep>> = vec![None; n];
+        let mut stack = vec![(split + 2).min(n), split + 1];
+        while let Some(mut i) = stack.pop() {
+            while i < n && steps[i].is_none() {
+                let step = self.step_token(i);
+                if step == WalkStep::Deny {
+                    return None;
+                }
+                steps[i] = Some(step);
+                match step {
+                    WalkStep::Deny | WalkStep::EndOfOptions => break,
+                    WalkStep::Next(words) => i += words,
+                    WalkStep::Positional => i += 1,
+                    WalkStep::Either => {
+                        stack.push((i + 2).min(n));
+                        stack.push(i + 1);
+                        break;
+                    }
+                }
+            }
+        }
+        Some(steps)
+    }
+
+    fn suffix_presence(steps: &[Option<WalkStep>], split: usize) -> (Vec<bool>, Vec<bool>) {
+        let n = steps.len();
+        let mut can_empty = vec![false; n + 1];
+        let mut can_pos = vec![false; n + 1];
+        can_empty[n] = true;
+        for k in (split + 1..n).rev() {
+            let (empty, has_pos) = match steps[k] {
+                None | Some(WalkStep::Deny) => (false, false),
+                Some(WalkStep::EndOfOptions) => (k + 1 == n, k + 1 < n),
+                Some(WalkStep::Positional) => (false, true),
+                Some(WalkStep::Next(words)) => (can_empty[(k + words).min(n)], can_pos[(k + words).min(n)]),
+                Some(WalkStep::Either) => (can_empty[k + 1] || can_empty[(k + 2).min(n)], can_pos[k + 1] || can_pos[(k + 2).min(n)]),
+            };
+            can_empty[k] = empty;
+            can_pos[k] = has_pos;
+        }
+        (can_empty, can_pos)
+    }
+
+    fn walk_branched_last_write(&self, split: usize, prefix_pos: &[&'a str], prefix_toks: &[usize]) -> bool {
+        let n = self.tokens.len();
+        let Some(steps) = self.collect_reachable_steps(split) else {
+            return true;
+        };
+        let (can_empty, can_pos) = Self::suffix_presence(&steps, split);
+        let mut dests: Vec<usize> = Vec::new();
+        let mut sources: Vec<usize> = Vec::new();
+        for (k, step) in steps.iter().enumerate().skip(split + 1) {
+            match step {
+                Some(WalkStep::Positional) => {
+                    if can_empty[k + 1] {
+                        dests.push(k);
+                    }
+                    if can_pos[k + 1] {
+                        sources.push(k);
+                    }
+                }
+                Some(WalkStep::EndOfOptions) if k + 1 < n => {
+                    sources.extend(k + 1..n - 1);
+                    dests.push(n - 1);
+                }
+                _ => {}
+            }
+        }
+        dests.sort_unstable();
+        dests.dedup();
+        sources.sort_unstable();
+        sources.dedup();
+        if dests.iter().any(|&d| self.judge_operand(Some(d), self.tokens[d].as_str(), Role::Write, true, &[])) {
+            return true;
+        }
+        let source_denied = |tok_idx: usize, p: &str, after: usize| -> bool {
+            let mut checked_any = false;
+            for &d in dests.iter().filter(|&&d| d > after) {
+                checked_any = true;
+                if self.judge_operand(Some(tok_idx), p, self.positional_role, false, &[self.tokens[d].as_str()]) {
+                    return true;
+                }
+            }
+            !checked_any && self.judge_operand(Some(tok_idx), p, self.positional_role, false, &[])
+        };
+        if sources.iter().any(|&s| source_denied(s, self.tokens[s].as_str(), s)) {
+            return true;
+        }
+        let suffix_empty = can_empty[split + 1] || can_empty[(split + 2).min(n)];
+        let suffix_pos = can_pos[split + 1] || can_pos[(split + 2).min(n)];
+        if suffix_empty && let Some((&last_p, earlier)) = prefix_pos.split_last() {
+            if self.judge_operand(prefix_toks.last().copied(), last_p, Role::Write, true, &[]) {
+                return true;
+            }
+            if earlier
+                .iter()
+                .zip(prefix_toks)
+                .any(|(&p, &t)| self.judge_operand(Some(t), p, self.positional_role, false, &[last_p]))
+            {
+                return true;
+            }
+        }
+        suffix_pos && prefix_pos.iter().zip(prefix_toks).any(|(&p, &t)| source_denied(t, p, split))
+    }
+}
+
 /// `walk` for a command whose policy says which flags stand alone: such a flag takes a value only
 /// glued or after `=`, as `policy::takes_next_word` reads it, so both walkers consume the same words.
 pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<'_>) -> bool {
@@ -73,126 +360,30 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<
     let flags = overlay.as_ref().unwrap_or(&spec.flags);
     let raw_args: Vec<&str> = tokens.iter().map(Token::as_str).collect();
     let verb = raw_args[0];
+    let ctx = WalkCtx { spec, flags, positional_role, tokens, raw_args, verb, flag_words, links: Links::of(tokens) };
     let mut positionals: Vec<&str> = Vec::new();
     let mut pos_toks: Vec<usize> = Vec::new();
     let mut i = 1;
     while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            for (k, tok) in tokens[i + 1..].iter().enumerate() {
-                positionals.push(tok.as_str());
-                pos_toks.push(i + 1 + k);
-            }
-            break;
-        }
-        if let Some((role, values, consumed)) = match_flag(flags, tokens, i, flag_words) {
-            // A DECLARED flag's value skips the pre-filter and is always judged. The declaration
-            // already says this token is a path operand of this role, so asking "does it look like
-            // a path?" second-guesses it — and every miss in this gate has been a value the filter
-            // failed to recognize: a command line with spaces, a `file:~`, a `$VAR`, a glob like
-            // `evil*`. Each was patched by teaching the filter one more shape, and a fuzz target
-            // over arbitrary values then found the next one in ninety seconds. Judging outright
-            // ends the sequence instead of extending it.
-            //
-            // The pre-filter still guards POSITIONALS below, where it earns its place: there the
-            // question really is whether a bare token is an operand at all.
-            let fpos = WordPosition::Flag { verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
-            if values.any(|value| role::flag_value_denied(fpos, t, role, value)) {
-                return true;
-            }
-            i += consumed;
-            continue;
-        }
-        if spec.shape == Shape::SkipFirst {
-            match pattern_flags::step_over(tokens, i, |p| judge(Role::Read, p) == Verdict::Denied) {
-                Some(PatternStep::Deny) => return true,
-                Some(PatternStep::Next(next)) => {
-                    i = next;
-                    continue;
+        match ctx.step_token(i) {
+            WalkStep::Deny => return true,
+            WalkStep::EndOfOptions => {
+                for (k, tok) in tokens[i + 1..].iter().enumerate() {
+                    positionals.push(tok.as_str());
+                    pos_toks.push(i + 1 + k);
                 }
-                None => {}
+                break;
+            }
+            WalkStep::Next(words) => i += words,
+            WalkStep::Either => return ctx.walk_branched(i, &positionals, &pos_toks),
+            WalkStep::Positional => {
+                positionals.push(tokens[i].as_str());
+                pos_toks.push(i);
+                i += 1;
             }
         }
-        if t.starts_with('-') && t != "-" {
-            // A whole-command file gate (the simple read/write lists — `openssl`, `aria2c`, `cpio` — map
-            // no specific flags) reads/writes EVERY path argument, including one glued into the flag
-            // token. The space form is already caught as a positional; catch the glued forms too, then
-            // hand the extracted VALUE to `gate`, which decides its locus (`gate` worst-cases a `..`
-            // escape and a `$VAR`, allows a worktree path, and ignores a non-path option value):
-            //  - `-flag=value` / `--flag=value` (the `=` form): `openssl asn1parse -in=~/.ssh/id_rsa`.
-            //  - short `-Xvalue` / `-clusterXvalue` (no `=`): skip the flag LETTERS after `-` and gate
-            //    the rest. Skipping the letters is essential — the flag char would make an absolute
-            //    path read RELATIVE (`-o/etc/x` → `o/etc/x`). A dot-relative value (`-o./sub/x`) gates
-            //    as worktree (allow); a `..`/`$VAR` value gates as an escape (deny). A letter-started
-            //    relative value (`-osub/x`) is string-ambiguous with a cluster `-o -s -u -b /x`, so
-            //    after the letter-skip it reads absolute and fail-closes (a rare, safe over-deny).
-            // Skip an all-slashes value — a DELIMITER (`sort --field-separator=/`, `-t/`), not a file,
-            // that `looks_like_path` would misread as the root path. Long flags don't glue without `=`.
-            // A specific flag spec gates its OWN mapped flags above and leaves other flags alone.
-            if spec.flags.is_empty() {
-                let value = if let Some((_, after)) = t.split_once('=') {
-                    Some(after)
-                } else if !t.starts_with("--") {
-                    let tail = &t[1..];
-                    let vstart = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
-                    let rest = &tail[vstart..];
-                    // `-o/etc/x` skips ONE letter and the value is literally what follows.
-                    // `-odata/file.txt` skips four, and what follows — `/file.txt` — is a path we
-                    // invented: the real operand is `data/file.txt`, or `-o -d -a -t -a` and a
-                    // cluster, and a static classifier cannot tell. Handing the invention to the
-                    // shield asks about a name nobody wrote, so hand it the sentinel instead.
-                    // Until local reads opened, the invented absolute denied on its rung and this
-                    // was invisible.
-                    if vstart > 1 && rest.starts_with('/') { Some(crate::engine::resolve::locus::UNKNOWABLE_ITEM) } else { Some(rest) }
-                } else {
-                    None
-                };
-                if let Some(v) = value
-                    && !v.trim_matches('/').is_empty()
-                    && gate(positional_role, v)
-                {
-                    return true;
-                }
-            }
-            i += 1; // an unmapped flag — assume boolean and skip it
-            continue;
-        }
-        positionals.push(t);
-        pos_toks.push(i);
-        i += 1;
     }
-    let last_write = matches!(spec.shape, Shape::LastWrite | Shape::Remote);
-    use crate::engine::resolve::link_mode::Reading;
-    let links = crate::engine::resolve::link_mode::Links::of(tokens);
-    let skip = role::skip_first_adding_its_folder(spec, positional_role, tokens, &mut positionals);
-    positionals.iter().enumerate().any(|(idx, &p)| {
-        if idx < skip || (spec.shape == Shape::FirstOnly && idx != 0) {
-            return false;
-        }
-        let wpos = pos_toks
-            .get(idx)
-            .map_or(WordPosition::Local, |&index| WordPosition::CommandWord { verb, args: &raw_args, index });
-        // A `host:path` endpoint is a network transfer. As the DESTINATION it's egress —
-        // uploading local data to an arbitrary remote (exfil), which SafeWrite (local-only)
-        // must never auto-approve → deny. As a SOURCE it's a fetch (remote → local, like a
-        // `curl` GET) → not gated here.
-        if spec.shape == Shape::Remote && is_remote(p) && last_write && idx + 1 == positionals.len() {
-            return true;
-        }
-        if spec.shape == Shape::Remote && crate::engine::resolve::locus::classify_word(wpos, p).skip_for_operands(p) {
-            return false;
-        }
-        let role = if last_write && idx + 1 == positionals.len() { Role::Write } else { positional_role };
-        let judged =
-            || gate_at(wpos, role, p) || copy_reaches(p, &positionals, links, (last_write && role == Role::ReadTree, role == Role::Write));
-        match links.reading {
-            _ if role == Role::Write => judged(),
-            Reading::Follow => judged(),
-            Reading::OnLink => crate::pathctx::on_the_link(judged),
-            // The tree is listed once, as followed; only the operand itself differs on the link.
-            Reading::Either => judged() || crate::pathctx::on_the_link(|| gate_at(wpos, role, p)),
-        }
-    })
+    ctx.judge_linear(&mut positionals, &pos_toks)
 }
 
 /// A `host:path` remote endpoint: a `:` appears before any `/`.
