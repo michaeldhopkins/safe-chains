@@ -1,12 +1,16 @@
-# Commands that cannot start another command, whatever words they are given. A `deny` does not
-# make their entries read the line. A command that has any option which runs a program (`sort
-# --compress-program`, `split --filter`, `tar --checkpoint-action`, `rg --pre`) is not listed.
+# Commands that cannot start another command of the caller's choosing, whatever words they are
+# given. A `deny` does not make their entries read the line. A command with an option, variable or
+# config file of its own that runs a program or loads code is not listed: `sort
+# --compress-program`, `split --filter`, `tar --checkpoint-action`, `rg --pre`, `curl --engine`,
+# `tree -R` before version 2, `shasum` (a Perl script, so `PERL5OPT` loads code) and `which` (a
+# shell script on some systems). Variables every program obeys, such as `LD_PRELOAD`, are not
+# counted. When unsure, leave it out.
 commands = [
     "b2sum", "base64", "basename", "cat", "chmod", "cksum", "cmp", "column", "comm", "cp",
-    "curl", "cut", "date", "df", "dig", "dirname", "du", "echo", "expand", "false", "fold",
+    "cut", "date", "df", "dig", "dirname", "du", "echo", "expand", "false", "fold",
     "free", "grep", "groups", "head", "hexdump", "host", "id", "join", "jq", "ln", "ls", "md5",
     "md5sum", "mkdir", "mv", "nl", "nslookup", "od", "paste", "pgrep", "ping", "ps", "pwd",
-    "readlink", "realpath", "rev", "rm", "rmdir", "seq", "sha1sum", "sha256sum", "shasum",
-    "sleep", "stat", "tail", "tee", "touch", "tr", "tree", "true", "uname", "unexpand", "uniq",
-    "uptime", "wc", "which", "whoami", "xxd", "yes",
+    "readlink", "realpath", "rev", "rm", "rmdir", "seq", "sha1sum", "sha256sum",
+    "sleep", "stat", "tail", "tee", "touch", "tr", "true", "uname", "unexpand", "uniq",
+    "uptime", "wc", "whoami", "xxd", "yes",
 ]

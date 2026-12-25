@@ -161,6 +161,18 @@ fn a_command_that_starts_nothing_keeps_its_entry() {
     assert!(approved(&(cat + RM), "cat --made-up rm '*'"));
 }
 
+/// Each of these can run a program through an option, a variable or the way it is written, so its
+/// entry reads the line like any other.
+#[test]
+fn a_command_with_a_way_to_run_a_program_is_read() {
+    for name in ["curl", "shasum", "tree", "which"] {
+        let entry = format!("[[command]]\nname = \"{name}\"\ntolerate_unknown_long = true\n\n");
+        let line = format!("{name} --made-up rm");
+        assert!(approved(&entry, &line), "control: {line}");
+        assert!(!approved(&(entry + RM), &line), "{line}");
+    }
+}
+
 fn covered_by_settings(line: &str) -> bool {
     let _rules = crate::allowlist::in_force(&crate::allowlist::Matcher::from_allow_patterns(&["*"]));
     let script = super::parse(line).expect("parses");
