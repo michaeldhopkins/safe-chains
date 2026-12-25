@@ -21,7 +21,7 @@ valued = ["-i", "-s", "-p", "-M", "-g", "-h", "-t", "-c", "-o", "-n"]
 # -o writes the thinned catalog; the positional is the source .car. -i/-s/-p/-M/-g/-t/-n are asset-attribute filters, not paths.
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write", "-M" = "ignore", "-c" = "ignore", "-g" = "ignore", "-h" = "ignore", "-i" = "ignore", "-n" = "ignore", "-p" = "ignore", "-s" = "ignore", "-t" = "ignore" }
+flags = { "-o" = "write" }
 
 [[command]]
 name = "fileproviderctl"

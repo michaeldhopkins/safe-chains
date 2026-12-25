@@ -121,11 +121,6 @@ impl RoleSpec {
         self.flags.contains_key(flag)
     }
 
-    #[cfg(test)]
-    pub(crate) fn gates_positionals(&self) -> bool {
-        self.positional != Role::Ignore
-    }
-
     /// Every (flag, role) this gate declares — for the behavioral guard that asserts each declared
     /// path flag ACTUALLY denies a hot path (catching a shadowed/mis-spelled/non-firing gate).
     #[cfg(test)]

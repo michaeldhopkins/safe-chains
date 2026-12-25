@@ -16,4 +16,4 @@ examples_denied = [
 # -o/--output writes the converted icon; the positional is the .iconset/.car source (a read).
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write", "--output" = "write", "-c" = "ignore", "--convert" = "ignore" }
+flags = { "-o" = "write", "--output" = "write" }

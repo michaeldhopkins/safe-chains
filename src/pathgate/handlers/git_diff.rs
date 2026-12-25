@@ -28,7 +28,7 @@ pub(in crate::pathgate) fn git_diff(tokens: &[Token]) -> bool {
                 i += 1;
                 continue;
             }
-            if let Some((_role, _value, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &lookup) {
+            if let Some((_matches, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &lookup) {
                 match consumed {
                     Consumed::Fixed(words) => {
                         i += words;

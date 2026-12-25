@@ -2,8 +2,6 @@ use std::collections::HashMap;
 
 use super::Role;
 use crate::parse::Token;
-use crate::policy::ClusterEnd;
-use crate::registry::policy::ShortToken;
 use crate::value_rules::{NextWords, value_words};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,11 +45,19 @@ pub(super) enum Consumed {
     Either,
 }
 
+impl Consumed {
+    fn merge(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Fixed(a), Self::Fixed(b)) if a == b => Self::Fixed(a),
+            _ => Self::Either,
+        }
+    }
+}
+
 pub(super) trait FlagLookup {
     fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords>;
-    fn short_token<'a>(&self, token: &'a str) -> Option<ShortToken<'a>>;
-    fn passes_argv_after(&self) -> Option<usize> {
-        None
+    fn is_declared_whole_option(&self, _token: &str) -> bool {
+        false
     }
 }
 
@@ -59,27 +65,26 @@ pub(super) trait FlagLookup {
 pub(super) struct RegistryLookup<'a> {
     cmd: &'a str,
     sub: Option<&'a str>,
-    sub_in_tokens: bool,
 }
 
 impl<'a> RegistryLookup<'a> {
     pub(super) const fn command(cmd: &'a str) -> Self {
-        Self { cmd, sub: None, sub_in_tokens: false }
+        Self { cmd, sub: None }
     }
 
     pub(super) const fn subcommand(cmd: &'a str, sub: &'a str) -> Self {
-        Self { cmd, sub: Some(sub), sub_in_tokens: false }
+        Self { cmd, sub: Some(sub) }
     }
 
     pub(super) fn for_tokens(cmd: &'a str, tokens: &'a [Token]) -> Self {
         if let Some((c, s)) = cmd.split_once(' ') {
-            return Self { cmd: c, sub: Some(s), sub_in_tokens: false };
+            return Self { cmd: c, sub: Some(s) };
         }
         let sub = tokens
             .get(1)
             .map(Token::as_str)
             .filter(|s| !s.starts_with('-') && crate::registry::policy::has_named_sub(cmd, s));
-        Self { cmd, sub, sub_in_tokens: sub.is_some() }
+        Self { cmd, sub }
     }
 }
 
@@ -91,86 +96,76 @@ impl FlagLookup for RegistryLookup<'_> {
         }
     }
 
-    fn short_token<'a>(&self, token: &'a str) -> Option<ShortToken<'a>> {
-        crate::registry::policy::classify_short_token(self.cmd, self.sub, token)
+    fn is_declared_whole_option(&self, token: &str) -> bool {
+        crate::registry::policy::is_declared_whole_option(self.cmd, self.sub, token)
     }
-
-    fn passes_argv_after(&self) -> Option<usize> {
-        crate::registry::policy::passes_argv(self.cmd, self.sub).then_some(if self.sub_in_tokens { 2 } else { 1 })
-    }
-}
-
-fn has_short_flag(flags: &HashMap<String, Role>) -> bool {
-    flags.keys().any(|flag| flag.len() == 2 && flag.starts_with('-') && !flag.starts_with("--"))
 }
 
 /// If `tokens[i]` is one of `spec`'s mapped flags in any form — `-o V`, `--output=V`, glued
-/// `-oV`, or clustered `-qO/etc/x` — return its (role, values, tokens-consumed). A short flag
-/// followed by `=V` (`-f=V` or `-nf=V`) yields both `=V` (POSIX/GNU getopt) and `V` (parsers that
-/// strip `=`), so the caller judges both readings.
+/// `-oV`, or clustered `-qO/etc/x` — return every matching `(role, values)` and the combined
+/// tokens consumed. A short flag followed by `=V` or `:V` yields both the raw suffix and the
+/// stripped value so the caller judges both readings. A short cluster judges every mapped short
+/// flag in its leading flag prefix, and widens any trailing match behind another letter to
+/// `Consumed::Either` so neither reading of the prefix letter can drop a judgment.
 pub(super) fn match_flag<'a>(
     flags: &HashMap<String, Role>,
     tokens: &'a [Token],
     i: usize,
     lookup: &dyn FlagLookup,
-) -> Option<(Role, FlagValues<'a>, Consumed)> {
+) -> Option<(Vec<(Role, FlagValues<'a>)>, Consumed)> {
     let t = tokens[i].as_str();
     for (flag, &role) in flags {
         if t == flag {
-            return Some(separate_value(role, flag, tokens, i, lookup));
+            let (role, values, consumed) = separate_value(role, flag, tokens, i, lookup);
+            return Some((vec![(role, values)], consumed));
         }
         if let Some(v) = t.strip_prefix(flag.as_str()).and_then(strip_value_delimiter) {
             let values = if flag.len() == 2 && flag.starts_with('-') { FlagValues::both(&t[2..], v) } else { FlagValues::one(v) };
-            return Some((role, values, Consumed::Fixed(1)));
+            return Some((vec![(role, values)], Consumed::Fixed(1)));
         }
     }
-    if t.starts_with('-')
-        && !t.starts_with("--")
-        && let Some((role, glued)) = flags
-            .iter()
-            .filter(|(flag, role)| flag.len() > 2 && flag.starts_with('-') && !flag.starts_with("--") && **role != Role::Ignore)
-            .filter_map(|(flag, &role)| t.strip_prefix(flag.as_str()).filter(|rest| !rest.is_empty()).map(|rest| (flag.len(), role, rest)))
-            .max_by_key(|&(len, _, _)| len)
-            .map(|(_, role, rest)| (role, rest))
-    {
-        return Some((role, short_attached(glued), Consumed::Fixed(1)));
-    }
-    if t.starts_with("--") || !t.starts_with('-') || t.len() <= 2 {
+    let cluster = t.strip_prefix('-').filter(|c| !c.starts_with('-') && !c.is_empty())?;
+    if t.len() > 2 && lookup.is_declared_whole_option(t) {
         return None;
     }
-    let Some(classified) = lookup.short_token(t) else {
-        let prefix = &t[..2];
-        return flags.get(prefix).map(|&role| (role, short_attached(&t[2..]), Consumed::Fixed(1)));
-    };
-    match classified {
-        ShortToken::WholeFlag => None,
-        ShortToken::Cluster(walk) => {
-            for b in walk.letters {
-                let short = format!("-{}", char::from(b));
-                if flags.get(&short) == Some(&Role::Refused) {
-                    return Some((Role::Refused, FlagValues::one(""), Consumed::Fixed(1)));
-                }
-            }
-            match walk.end {
-                ClusterEnd::AllStandalone => None,
-                ClusterEnd::TrailingGluedNumber { letter, .. } => {
-                    let flag = format!("-{}", char::from(letter));
-                    let &role = flags.get(&flag)?;
-                    Some(separate_value(role, &flag, tokens, i, lookup))
-                }
-                ClusterEnd::Valued { letter, rest, .. } => {
-                    let flag = format!("-{}", char::from(letter));
-                    let &role = flags.get(&flag)?;
-                    if rest.is_empty() {
-                        Some(separate_value(role, &flag, tokens, i, lookup))
-                    } else {
-                        Some((role, short_attached(rest), Consumed::Fixed(1)))
-                    }
-                }
-                ClusterEnd::Unknown { .. } => has_short_flag(flags).then_some((Role::Refused, FlagValues::one(""), Consumed::Fixed(1))),
-            }
-        }
+    if let Some((role, glued)) = flags
+        .iter()
+        .filter(|(flag, role)| flag.len() > 2 && flag.starts_with('-') && !flag.starts_with("--") && **role != Role::Ignore)
+        .filter_map(|(flag, &role)| t.strip_prefix(flag.as_str()).filter(|rest| !rest.is_empty()).map(|rest| (flag.len(), role, rest)))
+        .max_by_key(|&(len, _, _)| len)
+        .map(|(_, role, rest)| (role, rest))
+    {
+        return Some((vec![(role, short_attached(glued))], Consumed::Fixed(1)));
     }
+    let prefix_end = cluster.find(['/', '.', '=', ':']).unwrap_or(cluster.len());
+    let prefix = &cluster[..prefix_end];
+    let mut matches: Vec<(usize, &str, Role)> = flags
+        .iter()
+        .filter(|(flag, _)| flag.len() == 2 && flag.starts_with('-'))
+        .filter_map(|(flag, &role)| prefix.find(&flag[1..]).map(|p| (p, flag.as_str(), role)))
+        .collect();
+    if matches.is_empty() {
+        return None;
+    }
+    matches.sort_by_key(|&(p, flag, _)| (p, flag));
+    let mut judged = Vec::with_capacity(matches.len());
+    let mut consumed: Option<Consumed> = None;
+    for (p, flag, role) in matches {
+        let (r, values, step) = match &cluster[p + 1..] {
+            "" => {
+                let (r, values, step) = separate_value(role, flag, tokens, i, lookup);
+                let step = if p > 0 && step == Consumed::Fixed(2) { Consumed::Either } else { step };
+                (r, values, step)
+            }
+            glued => (role, short_attached(glued), Consumed::Fixed(1)),
+        };
+        judged.push((r, values));
+        consumed = Some(match consumed {
+            Some(prev) => prev.merge(step),
+            None => step,
+        });
+    }
+    Some((judged, consumed.unwrap_or(Consumed::Fixed(1))))
 }
 
 fn separate_value<'a>(role: Role, flag: &str, tokens: &'a [Token], i: usize, lookup: &dyn FlagLookup) -> (Role, FlagValues<'a>, Consumed) {
@@ -193,11 +188,10 @@ mod tests {
 
     use proptest::prelude::*;
 
-    use super::{Consumed, FlagLookup, FlagValues, RegistryLookup, match_flag};
+    use super::{Consumed, FlagLookup, FlagValues, match_flag};
     use crate::parse::Token;
     use crate::pathgate::Role;
-    use crate::policy::{ClusterEnd, FlagSet};
-    use crate::registry::policy::ShortToken;
+    use crate::policy::FlagSet;
     use crate::value_rules::{NextWords, value_words};
 
     fn toks(words: &[&str]) -> Vec<Token> {
@@ -221,12 +215,8 @@ mod tests {
                 .then(|| value_words(&self.standalone, &self.valued, None, flag, next))
         }
 
-        fn short_token<'a>(&self, token: &'a str) -> Option<ShortToken<'a>> {
-            if self.standalone.contains_flag(token) || self.valued.contains_flag(token) {
-                Some(ShortToken::WholeFlag)
-            } else {
-                Some(ShortToken::Cluster(crate::policy::walk_cluster(&self.standalone, &self.valued, None, token)))
-            }
+        fn is_declared_whole_option(&self, token: &str) -> bool {
+            token.len() > 2 && (self.standalone.contains_flag(token) || self.valued.contains_flag(token))
         }
     }
 
@@ -250,17 +240,24 @@ mod tests {
             let glued = toks(&["cmd", &format!("{short}{value}")]);
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &value]);
             let clustered_equals = toks(&["cmd", &format!("-{booleans}{letter}={value}")]);
-            prop_assert_eq!(match_flag(&flags, &separate, 1, &lookup), Some((Role::Write, FlagValues::one(value.as_str()), Consumed::Fixed(2))));
+            let expected_cluster_step = if booleans.is_empty() { Consumed::Fixed(2) } else { Consumed::Either };
+            prop_assert_eq!(
+                match_flag(&flags, &separate, 1, &lookup),
+                Some((vec![(Role::Write, FlagValues::one(value.as_str()))], Consumed::Fixed(2)))
+            );
             prop_assert_eq!(
                 match_flag(&flags, &equals, 1, &lookup),
-                Some((Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()), Consumed::Fixed(1)))
+                Some((vec![(Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
             );
             prop_assert_eq!(
                 match_flag(&flags, &clustered_equals, 1, &lookup),
-                Some((Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()), Consumed::Fixed(1)))
+                Some((vec![(Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
             );
-            prop_assert_eq!(match_flag(&flags, &clustered, 1, &lookup), Some((Role::Write, FlagValues::one(value.as_str()), Consumed::Fixed(2))));
-            prop_assert_eq!(match_flag(&flags, &glued, 1, &lookup).map(|(r, _, _)| r), Some(Role::Write));
+            prop_assert_eq!(
+                match_flag(&flags, &clustered, 1, &lookup),
+                Some((vec![(Role::Write, FlagValues::one(value.as_str()))], expected_cluster_step))
+            );
+            prop_assert_eq!(match_flag(&flags, &glued, 1, &lookup).map(|(m, _)| m[0].0), Some(Role::Write));
         }
 
         #[test]
@@ -282,22 +279,33 @@ mod tests {
             let short_eq = toks(&["cmd", &format!("{short}={value}")]);
             let long_sep = toks(&["cmd", &long, &value]);
             let long_eq = toks(&["cmd", &format!("{long}={value}")]);
-            prop_assert_eq!(match_flag(&flags, &short_sep, 1, &standalone), Some((Role::Ignore, FlagValues::none(), Consumed::Fixed(1))));
+            prop_assert_eq!(
+                match_flag(&flags, &short_sep, 1, &standalone),
+                Some((vec![(Role::Ignore, FlagValues::none())], Consumed::Fixed(1)))
+            );
             prop_assert_eq!(
                 match_flag(&flags, &short_eq, 1, &standalone),
-                Some((Role::Ignore, FlagValues::both(equals_str.as_str(), value.as_str()), Consumed::Fixed(1)))
+                Some((vec![(Role::Ignore, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
             );
-            prop_assert_eq!(match_flag(&flags, &long_sep, 1, &standalone), Some((Role::Ignore, FlagValues::none(), Consumed::Fixed(1))));
-            prop_assert_eq!(match_flag(&flags, &long_eq, 1, &standalone), Some((Role::Ignore, FlagValues::one(value.as_str()), Consumed::Fixed(1))));
+            prop_assert_eq!(
+                match_flag(&flags, &long_sep, 1, &standalone),
+                Some((vec![(Role::Ignore, FlagValues::none())], Consumed::Fixed(1)))
+            );
+            prop_assert_eq!(
+                match_flag(&flags, &long_eq, 1, &standalone),
+                Some((vec![(Role::Ignore, FlagValues::one(value.as_str()))], Consumed::Fixed(1)))
+            );
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &value]);
-            if booleans.is_empty() {
-                prop_assert_eq!(match_flag(&flags, &clustered, 1, &standalone), Some((Role::Ignore, FlagValues::none(), Consumed::Fixed(1))));
-            } else {
-                prop_assert_eq!(match_flag(&flags, &clustered, 1, &standalone), None);
-            }
+            prop_assert_eq!(
+                match_flag(&flags, &clustered, 1, &standalone),
+                Some((vec![(Role::Ignore, FlagValues::none())], Consumed::Fixed(1)))
+            );
             let judged = HashMap::from([(short.clone(), Role::Write)]);
             let separate = toks(&["cmd", &short, &value]);
-            prop_assert_eq!(match_flag(&judged, &separate, 1, &ambiguous), Some((Role::Write, FlagValues::one(value.as_str()), Consumed::Either)));
+            prop_assert_eq!(
+                match_flag(&judged, &separate, 1, &ambiguous),
+                Some((vec![(Role::Write, FlagValues::one(value.as_str()))], Consumed::Either))
+            );
         }
 
         #[test]
@@ -311,8 +319,14 @@ mod tests {
             let lookup = PolicyLookup::new(&upper_booleans(), std::slice::from_ref(&short));
             let separate = toks(&["cmd", &short, &next]);
             let clustered = toks(&["cmd", &format!("-{booleans}{letter}"), &next]);
-            prop_assert_eq!(match_flag(&flags, &separate, 1, &lookup), Some((Role::Write, FlagValues::one(next.as_str()), Consumed::Either)));
-            prop_assert_eq!(match_flag(&flags, &clustered, 1, &lookup), Some((Role::Write, FlagValues::one(next.as_str()), Consumed::Either)));
+            prop_assert_eq!(
+                match_flag(&flags, &separate, 1, &lookup),
+                Some((vec![(Role::Write, FlagValues::one(next.as_str()))], Consumed::Either))
+            );
+            prop_assert_eq!(
+                match_flag(&flags, &clustered, 1, &lookup),
+                Some((vec![(Role::Write, FlagValues::one(next.as_str()))], Consumed::Either))
+            );
         }
 
         #[test]
@@ -345,81 +359,25 @@ mod tests {
         }
 
         #[test]
-        fn path_gate_and_policy_walk_read_a_random_cluster_the_same_way(
-            cmd_idx in any::<prop::sample::Index>(),
-            raw in "[a-zA-Z0-9]{1,5}",
+        fn any_front_letter_in_a_cluster_still_judges_a_mapped_short_flag_unless_exact_whole_option(
+            front in "[a-zA-Z0-9]",
+            target in "[a-z]",
+            value in "[a-z0-9./~][a-z0-9./~-]{0,8}",
         ) {
-            let mut entries: Vec<(&str, Option<&str>, &HashMap<String, Role>)> = Vec::new();
-            for (key, spec) in &crate::pathgate::GATES.roles {
-                if spec.flags.is_empty() {
-                    continue;
-                }
-                let (cmd, sub) = match key.split_once(' ') {
-                    Some((c, s)) => (c, Some(s)),
-                    None => (key.as_str(), None),
-                };
-                entries.push((cmd, sub, &spec.flags));
-            }
-            for cmd in crate::registry::toml_command_names() {
-                if let Some(spec) = crate::registry::command_path_gate(cmd)
-                    && !spec.flags.is_empty()
-                {
-                    entries.push((cmd, None, &spec.flags));
-                }
-            }
-            entries.sort_by_key(|&(c, s, _)| (c, s));
-            prop_assert!(entries.len() > 50, "too few path-gated commands: {}", entries.len());
-            let (cmd, sub, flags) = *cmd_idx.get(&entries);
-            let lookup = match sub {
-                Some(s) => RegistryLookup::subcommand(cmd, s),
-                None => RegistryLookup::command(cmd),
-            };
-            let cluster = format!("-{raw}");
-            let tokens = toks(&[cmd, &cluster, "operand"]);
-            let matched = match_flag(flags, &tokens, 1, &lookup);
-            if let Some(ShortToken::Cluster(walk)) = lookup.short_token(&cluster) {
-                match walk.end {
-                    ClusterEnd::AllStandalone => {
-                        let refused_in_cluster = walk
-                            .letters
-                            .iter()
-                            .any(|&b| flags.get(&format!("-{}", char::from(b))) == Some(&Role::Refused));
-                        if !refused_in_cluster {
-                            prop_assert_eq!(matched, None, "{} {:?} {}", cmd, sub, cluster);
-                        }
-                    }
-                    ClusterEnd::Valued { letter, rest, .. } => {
-                        let flag = format!("-{}", char::from(letter));
-                        match flags.get(&flag) {
-                            Some(&role) if rest.is_empty() => {
-                                prop_assert_eq!(matched.map(|(r, _, _)| r), Some(role), "{} {:?} {}", cmd, sub, cluster);
-                            }
-                            Some(&role) => {
-                                prop_assert_eq!(matched.map(|(r, _, c)| (r, c)), Some((role, Consumed::Fixed(1))), "{} {:?} {}", cmd, sub, cluster);
-                            }
-                            None => {
-                                let refused_before = walk
-                                    .letters
-                                    .iter()
-                                    .any(|&b| flags.get(&format!("-{}", char::from(b))) == Some(&Role::Refused));
-                                if !refused_before {
-                                    prop_assert_eq!(matched, None, "{} {:?} {}", cmd, sub, cluster);
-                                }
-                            }
-                        }
-                    }
-                    ClusterEnd::TrailingGluedNumber { letter, .. } => {
-                        let flag = format!("-{}", char::from(letter));
-                        prop_assert_eq!(matched.map(|(r, _, _)| r), flags.get(&flag).copied(), "{} {:?} {}", cmd, sub, cluster);
-                    }
-                    ClusterEnd::Unknown { .. } => {
-                        let has_short = flags.keys().any(|f| f.len() == 2 && f.starts_with('-') && !f.starts_with("--"));
-                        if has_short && cluster.len() > 2 {
-                            prop_assert_eq!(matched.map(|(r, _, _)| r), Some(Role::Refused), "{} {:?} {}", cmd, sub, cluster);
-                        }
-                    }
-                }
-            }
+            prop_assume!(front != target);
+            let short = format!("-{target}");
+            let whole = format!("-{front}{target}");
+            let flags = HashMap::from([(short.clone(), Role::Write)]);
+            let front_valued = PolicyLookup::new(&[], &[format!("-{front}"), short.clone()]);
+            let separate = toks(&["cmd", &whole, &value]);
+            let glued = toks(&["cmd", &format!("{whole}{value}")]);
+            let sep_match = match_flag(&flags, &separate, 1, &front_valued).expect("must judge target behind front");
+            prop_assert_eq!(sep_match.0, vec![(Role::Write, FlagValues::one(value.as_str()))]);
+            prop_assert_eq!(sep_match.1, Consumed::Either);
+            let glued_match = match_flag(&flags, &glued, 1, &front_valued).expect("must judge glued target behind front");
+            prop_assert_eq!(glued_match.0[0].0, Role::Write);
+            let declared_whole = PolicyLookup::new(std::slice::from_ref(&whole), std::slice::from_ref(&short));
+            prop_assert_eq!(match_flag(&flags, &separate, 1, &declared_whole), None);
         }
     }
 }

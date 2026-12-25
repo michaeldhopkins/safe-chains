@@ -67,9 +67,85 @@ fn merge_next_words(acc: Option<NextWords>, item: Option<NextWords>) -> Option<N
     }
 }
 
-#[path = "short_cluster.rs"]
-mod short_cluster;
-pub(crate) use short_cluster::{ShortToken, classify_short_token, has_named_sub, passes_argv};
+fn policy_contains_flag(policy: &OwnedPolicy, token: &str) -> bool {
+    policy.standalone.contains_flag(token) || policy.valued.contains_flag(token) || policy.optional_word.contains_flag(token)
+}
+
+fn sub_contains_flag(sub: &SubSpec, token: &str) -> bool {
+    sub.allowed_standalone.contains_flag(token) || sub.allowed_valued.contains_flag(token) || kind_contains_flag(&sub.kind, token, true)
+}
+
+fn kind_contains_flag(kind: &DispatchKind, token: &str, include_subs: bool) -> bool {
+    match kind {
+        DispatchKind::Policy { policy, .. }
+        | DispatchKind::RequireAny { policy, .. }
+        | DispatchKind::WriteFlagged { policy, .. }
+        | DispatchKind::Executor { policy, .. } => policy_contains_flag(policy, token),
+        DispatchKind::FirstArg { standalone, valued, loopback_valued, .. } => {
+            standalone.contains_flag(token) || valued.contains_flag(token) || loopback_valued.contains_flag(token)
+        }
+        DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
+            standalone.contains_flag(token) || valued.contains_flag(token) || bare_flags.contains_flag(token)
+        }
+        DispatchKind::Branching {
+            bare_flags,
+            pre_standalone,
+            pre_valued,
+            first_arg_standalone,
+            first_arg_valued,
+            first_arg_loopback_valued,
+            subs,
+            ..
+        } => {
+            bare_flags.contains_flag(token)
+                || pre_standalone.contains_flag(token)
+                || pre_valued.contains_flag(token)
+                || first_arg_standalone.contains_flag(token)
+                || first_arg_valued.contains_flag(token)
+                || first_arg_loopback_valued.contains_flag(token)
+                || (include_subs && subs.iter().any(|sub| sub_contains_flag(sub, token)))
+        }
+        DispatchKind::VerbChain(spec) => {
+            spec.main_standalone.contains_flag(token) || spec.main_valued.contains_flag(token) || spec.main_variadic.contains_flag(token)
+        }
+        DispatchKind::Custom { subs, handler_policies, fallback, .. } => {
+            handler_policies.values().any(|p| policy_contains_flag(p, token))
+                || fallback.as_ref().is_some_and(|fb| policy_contains_flag(&fb.policy, token))
+                || (include_subs && subs.iter().any(|sub| sub_contains_flag(sub, token)))
+        }
+        DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => false,
+    }
+}
+
+pub(crate) fn is_declared_whole_option(cmd: &str, sub: Option<&str>, token: &str) -> bool {
+    if token.len() <= 2 || !token.starts_with('-') || token.starts_with("--") {
+        return false;
+    }
+    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    if let Some(sub_name) = sub {
+        match &spec.kind {
+            DispatchKind::Branching { bare_flags, pre_standalone, pre_valued, subs, .. } => {
+                if bare_flags.contains_flag(token) || pre_standalone.contains_flag(token) || pre_valued.contains_flag(token) {
+                    return true;
+                }
+                return subs.iter().find(|s| s.name == sub_name).is_some_and(|found| sub_contains_flag(found, token));
+            }
+            DispatchKind::Custom { subs, .. } => {
+                return subs.iter().find(|s| s.name == sub_name).is_some_and(|found| sub_contains_flag(found, token));
+            }
+            _ => {}
+        }
+    }
+    kind_contains_flag(&spec.kind, token, false)
+}
+
+pub(crate) fn has_named_sub(cmd: &str, sub: &str) -> bool {
+    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    match &spec.kind {
+        DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => subs.iter().any(|s| s.name == sub),
+        _ => false,
+    }
+}
 
 /// How many following words `flag` (without `=value`) takes from `next` according to `cmd`'s own
 /// flag table, or `None` when `cmd`'s table does not mention `flag`.

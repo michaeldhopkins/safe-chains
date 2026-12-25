@@ -24,7 +24,7 @@ valued = ["-arch", "-c", "-creator", "-d", "-define", "-F", "-i", "-is", "-isysr
 # -i/-is/-isysroot/-F are include/SDK search directories (often system paths), left ungated.
 [command.path_gate]
 positional = "read"
-flags = { "-o" = "write", "-F" = "ignore", "-c" = "ignore", "-d" = "ignore", "-i" = "ignore", "-s" = "ignore", "-t" = "ignore", "-u" = "ignore" }
+flags = { "-o" = "write" }
 
 [[command]]
 name = "ResMerger"
@@ -57,7 +57,6 @@ valued = ["-a", "-c", "-d", "-m", "-t"]
 # -a/-c/-d/-m/-t carry attribute-bit/creator/type/date values, not paths.
 [command.path_gate]
 positional = "write"
-flags = { "-a" = "ignore", "-c" = "ignore", "-d" = "ignore", "-m" = "ignore", "-t" = "ignore" }
 
 [[command]]
 name = "SplitForks"

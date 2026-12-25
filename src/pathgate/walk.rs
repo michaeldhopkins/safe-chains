@@ -32,9 +32,9 @@ impl<'a> WalkCtx<'a> {
         if t == "--" {
             return WalkStep::EndOfOptions;
         }
-        if let Some((role, values, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_lookup) {
+        if let Some((matches, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_lookup) {
             let fpos = WordPosition::Flag { verb: self.verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
-            if values.any(|value| role::flag_value_denied(fpos, t, role, value)) {
+            if matches.into_iter().any(|(role, values)| values.any(|value| role::flag_value_denied(fpos, t, role, value))) {
                 return WalkStep::Deny;
             }
             return match consumed {
@@ -138,14 +138,12 @@ impl<'a> WalkCtx<'a> {
     fn walk_branched_counted(&self, split: usize, prefix_pos: &[&'a str], prefix_toks: &[usize]) -> bool {
         let n = self.tokens.len();
         let skip = if self.spec.shape == Shape::SkipFirst { crate::handlers::pattern_flags::leading_pattern_words(self.tokens) } else { 0 };
-        let argv_after = self.flag_lookup.passes_argv_after();
         let cap = match self.spec.shape {
             Shape::Plain => 0,
             Shape::FirstOnly => 1,
             Shape::SkipFirst => skip + 1,
             Shape::LastWrite | Shape::Remote => 0,
-        }
-        .max(argv_after.unwrap_or(0));
+        };
         for (idx, (&p, &tok_idx)) in prefix_pos.iter().zip(prefix_toks).enumerate() {
             if self.judges_counted(idx, skip) && self.judge_operand(Some(tok_idx), p, self.positional_role, false, &[]) {
                 return true;
@@ -177,18 +175,6 @@ impl<'a> WalkCtx<'a> {
                             return true;
                         }
                         seen = (seen + 1).min(cap);
-                        if argv_after.is_some_and(|after| seen >= after) {
-                            for k in i + 1..n {
-                                if self.judges_counted(seen, skip)
-                                    && self.judge_operand(Some(k), self.tokens[k].as_str(), self.positional_role, false, &[])
-                                {
-                                    return true;
-                                }
-                                seen = (seen + 1).min(cap);
-                            }
-                            i = n;
-                            break;
-                        }
                         i += 1;
                     }
                     WalkStep::EndOfOptions => {
@@ -351,13 +337,6 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_lookup: &dyn Flag
             WalkStep::Positional => {
                 positionals.push(tokens[i].as_str());
                 pos_toks.push(i);
-                if flag_lookup.passes_argv_after().is_some_and(|after| positionals.len() >= after) {
-                    for (k, tok) in tokens[i + 1..].iter().enumerate() {
-                        positionals.push(tok.as_str());
-                        pos_toks.push(i + 1 + k);
-                    }
-                    break;
-                }
                 i += 1;
             }
         }
@@ -378,7 +357,6 @@ mod tests {
 
     use super::super::flag_match::FlagLookup;
     use super::{Role, RoleSpec, Shape, Token, walk_for};
-    use crate::registry::policy::ShortToken;
     use crate::value_rules::NextWords;
 
     struct FnLookup<F>(F);
@@ -386,10 +364,6 @@ mod tests {
     impl<F: Fn(&str, Option<&Token>) -> Option<NextWords>> FlagLookup for FnLookup<F> {
         fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
             (self.0)(flag, next)
-        }
-
-        fn short_token<'a>(&self, _: &'a str) -> Option<ShortToken<'a>> {
-            None
         }
     }
 

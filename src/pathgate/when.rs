@@ -2,29 +2,20 @@ use std::collections::HashMap;
 
 use super::flag_match::{FlagLookup, strip_value_delimiter};
 use super::{Role, RoleSpec, Token, role};
-use crate::policy::ClusterEnd;
-use crate::registry::policy::ShortToken;
 use crate::value_rules::NextWords;
 
 pub(super) fn flag_step(lookup: &dyn FlagLookup, t: &str, next: Option<&Token>) -> Option<NextWords> {
     if let Some(words) = lookup.next_words(t, next) {
         return Some(words);
     }
-    if t.starts_with("--") || t.len() < 2 {
+    if t.starts_with("--") || !t.starts_with('-') || t.len() <= 2 || lookup.is_declared_whole_option(t) {
         return None;
     }
-    if let Some(ShortToken::Cluster(walk)) = lookup.short_token(t) {
-        let trailing = match walk.end {
-            ClusterEnd::TrailingGluedNumber { letter, .. } => Some(letter),
-            ClusterEnd::Valued { letter, rest: "", .. } => Some(letter),
-            _ => None,
-        };
-        if let Some(letter) = trailing {
-            let flag = format!("-{}", char::from(letter));
-            return lookup.next_words(&flag, next);
-        }
+    let last = format!("-{}", char::from(*t.as_bytes().last()?));
+    match lookup.next_words(&last, next) {
+        Some(NextWords::One | NextWords::Either | NextWords::Refused) => Some(NextWords::Either),
+        _ => None,
     }
-    None
 }
 
 fn clause_lowers(spec: &RoleSpec, clause: &role::WhenClause) -> bool {
@@ -42,30 +33,45 @@ enum ClauseMatch<'a> {
     Present,
 }
 
-fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn FlagLookup) -> ClauseMatch<'a> {
+fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn FlagLookup, lowering: bool) -> ClauseMatch<'a> {
     if clause.flag.iter().any(|f| t == f.as_str()) {
         return if clause.value.is_empty() { ClauseMatch::Present } else { ClauseMatch::Separate };
     }
     for f in &clause.flag {
-        if let Some(v) = t.strip_prefix(f.as_str()).and_then(strip_value_delimiter) {
+        let rest = if lowering { t.strip_prefix(f.as_str()).and_then(|r| r.strip_prefix('=')) } else { t.strip_prefix(f.as_str()).and_then(strip_value_delimiter) };
+        if let Some(v) = rest {
             return ClauseMatch::Glued(v);
         }
     }
     if !t.starts_with("--")
         && t.starts_with('-')
         && t.len() > 2
-        && let Some(ShortToken::Cluster(walk)) = lookup.short_token(t)
+        && !lookup.is_declared_whole_option(t)
     {
-        if clause.value.is_empty() && walk.letters.iter().any(|&b| clause.flag.iter().any(|f| f.as_bytes() == [b'-', b])) {
-            return ClauseMatch::Present;
-        }
-        if let ClusterEnd::Valued { letter, rest, .. } = walk.end
-            && clause.flag.iter().any(|f| f.as_bytes() == [b'-', letter])
-        {
-            if rest.is_empty() {
-                return if clause.value.is_empty() { ClauseMatch::Present } else { ClauseMatch::Separate };
+        let cluster = &t[1..];
+        let prefix_end = cluster.find(['/', '.', '=', ':']).unwrap_or(cluster.len());
+        let prefix = &cluster[..prefix_end];
+        for f in &clause.flag {
+            if f.len() != 2 || !f.starts_with('-') {
+                continue;
             }
-            return ClauseMatch::Glued(strip_value_delimiter(rest).unwrap_or(rest));
+            if lowering {
+                if let Some(rest) = cluster.strip_prefix(&f[1..])
+                    && !rest.is_empty()
+                {
+                    return ClauseMatch::Glued(rest);
+                }
+            } else if let Some(p) = prefix.find(&f[1..]) {
+                if clause.value.is_empty() {
+                    return ClauseMatch::Present;
+                }
+                let rest = &cluster[p + 1..];
+                return if rest.is_empty() {
+                    ClauseMatch::Separate
+                } else {
+                    ClauseMatch::Glued(strip_value_delimiter(rest).unwrap_or(rest))
+                };
+            }
         }
     }
     ClauseMatch::No
@@ -81,7 +87,7 @@ fn clause_holds(clause: &role::WhenClause, tokens: &[Token], lookup: &dyn FlagLo
             continue;
         }
         let next = tokens.get(k + 1);
-        match match_clause_token(clause, t, lookup) {
+        match match_clause_token(clause, t, lookup, lowering) {
             ClauseMatch::Present => {
                 let step = match flag_step(lookup, t, next) {
                     Some(NextWords::One) => 2,
@@ -171,7 +177,6 @@ mod tests {
 
     use super::{FlagLookup, Role, RoleSpec, Token, resolve_when_roles};
     use crate::pathgate::Shape;
-    use crate::registry::policy::ShortToken;
     use crate::value_rules::NextWords;
 
     struct ValuedFlag(&'static str);
@@ -187,10 +192,6 @@ mod tests {
                 Some(w) if w.starts_with('-') => NextWords::Either,
                 Some(_) => NextWords::One,
             })
-        }
-
-        fn short_token<'a>(&self, _: &'a str) -> Option<ShortToken<'a>> {
-            None
         }
     }
 

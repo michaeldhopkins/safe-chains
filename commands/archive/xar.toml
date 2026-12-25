@@ -30,4 +30,4 @@ examples_safe = ["xar -c -f ./out.xar ./src", "xar -t -f ./archive.xar"]
 # as pax, 7z and cpio do. The operands of -c are hierarchies xar walks and stores.
 [command.path_gate]
 positional = "read_tree"
-flags = { "-f" = "write", "-C" = "write", "-s" = "write", "--dump-toc" = "write", "--extract-subdoc" = "write", "-n" = "ignore" }
+flags = { "-f" = "write", "-C" = "write", "-s" = "write", "--dump-toc" = "write", "--extract-subdoc" = "write" }
