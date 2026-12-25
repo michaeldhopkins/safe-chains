@@ -60,7 +60,8 @@ impl Entry {
             claims(super::canonical_name(word))
                 || others.iter().any(|other| (other.name == word || other.alias == Some(word)) && claims(other.name))
         };
-        line.split_whitespace().any(|word| claims(word) || matches!(self.shape, Shape::Deny) && covers(word))
+        line.split_whitespace()
+            .any(|word| claims(word) || matches!(self.shape, Shape::Deny) && covers(word))
     }
 }
 
@@ -161,8 +162,8 @@ fn an_entry_under_an_alias_keeps_what_another_entry_says() {
 /// Lines an entry's name covers whose operand the path gate refuses. `cst::leaf` decides them in one
 /// function, `asks_for_a_secret_path`; without it every one of these would be approved.
 const SENSITIVE_PATHS: &[&str] = &[
-    "cat ~/.ssh/id_rsa", "cat /etc/shadow", "head -n 1 ~/.aws/credentials", "tail ~/.ssh/id_rsa", "wc -c /etc/shadow", "grep -r x ~/.ssh", "cp ~/.ssh/id_rsa k", "tee /etc/hosts",
-    "rm -rf ~", "rm -rf /", "rm -rf .git/hooks/pre-commit", "mv a ~/.zshrc",
+    "cat ~/.ssh/id_rsa", "cat /etc/shadow", "head -n 1 ~/.aws/credentials", "tail ~/.ssh/id_rsa", "wc -c /etc/shadow", "grep -r x ~/.ssh",
+    "cp ~/.ssh/id_rsa k", "tee /etc/hosts", "rm -rf ~", "rm -rf /", "rm -rf .git/hooks/pre-commit", "mv a ~/.zshrc",
 ];
 
 #[test]

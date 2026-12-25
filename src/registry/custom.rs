@@ -5,12 +5,12 @@ use std::sync::OnceLock;
 
 #[path = "hard_limits.rs"]
 pub(crate) mod hard_limits;
+#[path = "custom_pins.rs"]
+mod pins;
 #[path = "project_policy.rs"]
 pub(crate) mod project_policy;
 #[path = "project_scan.rs"]
 pub(crate) mod project_scan;
-#[path = "custom_pins.rs"]
-mod pins;
 
 #[cfg(test)]
 use super::build::load_toml;

@@ -11,6 +11,9 @@ pub(crate) mod classify_budget;
 #[cfg(test)]
 mod classify_budget_tests;
 mod cwd_flow;
+pub(crate) mod deny_reach;
+#[cfg(test)]
+mod deny_reach_tests;
 mod display;
 mod dollar;
 mod double_paren;
@@ -32,9 +35,6 @@ pub(crate) mod heredocs;
 mod known_word;
 #[cfg(test)]
 mod known_word_tests;
-pub(crate) mod deny_reach;
-#[cfg(test)]
-mod deny_reach_tests;
 mod leaf;
 #[cfg(test)]
 mod leaf_tests;

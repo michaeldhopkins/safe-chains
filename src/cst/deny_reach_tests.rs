@@ -41,8 +41,9 @@ const HANDLERS: &[(&str, &[&str])] = &[
     (
         "handlers/coreutils/find.rs",
         &[
-            "find . -exec rm x ';'", "find . -execdir rm x +", "find . -ok rm x ';'", "find . -okdir rm x ';'", "find . -made-up -exec rm x ';'",
-            "find . -exec ls ';' -exec rm x ';'", "find . -exec cat ../{} ';' -exec rm x ';'", "find . -name -exec -exec rm x ';'",
+            "find . -exec rm x ';'", "find . -execdir rm x +", "find . -ok rm x ';'", "find . -okdir rm x ';'",
+            "find . -made-up -exec rm x ';'", "find . -exec ls ';' -exec rm x ';'", "find . -exec cat ../{} ';' -exec rm x ';'",
+            "find . -name -exec -exec rm x ';'",
         ],
     ),
     ("handlers/perl/alarm.rs", &["perl -e 'alarm 5; exec @ARGV' rm x"]),
@@ -76,7 +77,9 @@ fn first_word(line: &str) -> &str {
 }
 
 fn every_wrapper() -> Vec<(String, String)> {
-    let by_hand = HANDLERS.iter().flat_map(|(_, lines)| lines.iter().map(|line| (first_word(line).to_string(), line.to_string())));
+    let by_hand = HANDLERS
+        .iter()
+        .flat_map(|(_, lines)| lines.iter().map(|line| (first_word(line).to_string(), line.to_string())));
     crate::registry::wrapped_samples("rm x").into_iter().chain(by_hand).collect()
 }
 

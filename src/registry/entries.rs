@@ -44,8 +44,7 @@ pub(super) fn entry_for(word: &str) -> Option<&'static CommandSpec> {
 /// The entry that names this invocation: the word as written wins. A path that names no entry is
 /// then the file it leads to, and only an entry stored under that exact path matches it.
 pub(super) fn entry_for_token(token: &Token) -> Option<&'static CommandSpec> {
-    entry_for(crate::engine::resolve::invocation_name(token))
-        .or_else(|| entry_for(custom::canonical_program(token.as_str())?.to_str()?))
+    entry_for(crate::engine::resolve::invocation_name(token)).or_else(|| entry_for(custom::canonical_program(token.as_str())?.to_str()?))
 }
 
 #[cfg(not(test))]

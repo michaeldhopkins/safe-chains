@@ -2,8 +2,8 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 mod deny;
-pub mod folder_config;
 mod entries;
+pub mod folder_config;
 mod insert;
 pub(crate) mod user_schema;
 pub(crate) use custom::{denied_as_spelled, has_deny_rules};
@@ -15,10 +15,10 @@ pub(crate) use entries::{with_test_commands, with_test_custom, with_test_layers}
 /// The person's entries and a pinned project's, and the deny rules of both.
 static CUSTOM_STATE: LazyLock<([entries::Table; 2], Vec<deny::DenyRule>)> = LazyLock::new(custom::apply_custom);
 static CUSTOM_REGISTRY: LazyLock<&'static [entries::Table; 2]> = LazyLock::new(|| &CUSTOM_STATE.0);
+pub(crate) use custom::inspect_project_config;
 pub use custom::{
     ProjectRoot, fuzz_load_config, install_project_search, project_warning_text, read_for_trust, read_project_file_to_extend,
 };
-pub(crate) use custom::inspect_project_config;
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
 pub(crate) use cwd_writes::declared_writers;

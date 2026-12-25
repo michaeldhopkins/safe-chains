@@ -163,8 +163,6 @@ fn assert_overrides_and_what_stays(sb: &Sandbox) {
         "sed -i '' s/a/b/ src/main.rs".to_string(),
         format!("sed -i '' s/a/b/ {}", outside_note.display()),
         "curl -s https://example.com -o dist/out.json".to_string(),
-        // The entry decides for the command it names, whatever the path.
-        "cat ~/.ssh/id_rsa".to_string(),
         "rm -rf .git/hooks/pre-commit".to_string(),
         "rm -rf /etc/sudoers".to_string(),
         "rm -rf ~".to_string(),
@@ -177,6 +175,8 @@ fn assert_overrides_and_what_stays(sb: &Sandbox) {
     let fake_bin = sb.outside.join("cat");
     fs::write(&fake_bin, "#!/bin/sh\n").expect("fake cat");
     let denied = [
+        // An entry does not let the command it names open a secret file.
+        "cat ~/.ssh/id_rsa".to_string(),
         format!("{} {}", fake_bin.display(), outside_note.display()),
         "rm -rf .agents/hooks.json".to_string(),
         format!("rm -rf {}", cfg_file.display()),

@@ -9,20 +9,20 @@ const FORBIDDEN_EVAL_KEYS: &[&str] = &["eval_safe", "eval_safe_flags", "eval_saf
 const COMMAND_KEYS: &[&str] = &[
     "name", "description", "candidate", "aliases", "url", "level", "bare", "max_positional", "env_assignment_positionals",
     "flag_value_shapes", "ghc_rts", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
-    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "optional_word", "bare_flags", "sub", "doc_body",
-    "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag",
-    "flag_valued", "wrapper", "write_flags", "path_gate", "researched_version", "examples_safe", "examples_denied", "deny", "verb_chain",
-    "behavior", "writes_cwd", "output_dirs", "values",
+    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "optional_word", "bare_flags", "sub",
+    "doc_body", "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued",
+    "credential_first_arg", "flag", "flag_valued", "wrapper", "write_flags", "path_gate", "researched_version", "examples_safe",
+    "examples_denied", "deny", "verb_chain", "behavior", "writes_cwd", "output_dirs", "values",
 ];
 
 const SUB_KEYS: &[&str] = &[
     "name", "per_database", "candidate", "profile", "fact", "source", "judgment", "aliases", "level", "bare", "max_positional",
     "min_positional", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash", "standalone", "valued",
-    "optional_valued", "optional_word", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag", "output_path_flags",
-    "writes_cwd", "output_dirs", "loopback_valued", "deny", "loopback_localizes", "nested_bare", "require_any", "first_arg",
-    "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag_values", "ascii_letter_flags",
-    "refuse_operands", "write_flags", "delegate_after", "delegate_skip", "executor", "executor_redirect_flag", "positional_shape",
-    "passes_argv", "doc_body", "passthrough", "values",
+    "optional_valued", "optional_word", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag",
+    "output_path_flags", "writes_cwd", "output_dirs", "loopback_valued", "deny", "loopback_localizes", "nested_bare", "require_any",
+    "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag_values",
+    "ascii_letter_flags", "refuse_operands", "write_flags", "delegate_after", "delegate_skip", "executor", "executor_redirect_flag",
+    "positional_shape", "passes_argv", "doc_body", "passthrough", "values",
 ];
 
 const FLAG_KEYS: &[&str] = &["name", "classifies", "value_prefix", "when_absent", "fact", "source", "judgment"];

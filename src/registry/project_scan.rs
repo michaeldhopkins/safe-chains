@@ -357,10 +357,7 @@ mod tests {
 
         let pins = vec![
             TrustedEntry { path: root.to_string_lossy().into_owned(), sha256: super::super::sha256_hex(parent_body.as_bytes()) },
-            TrustedEntry {
-                path: sub.to_string_lossy().into_owned(),
-                sha256: super::super::sha256_hex(b"[[command]]\nname = \"evil\"\n"),
-            },
+            TrustedEntry { path: sub.to_string_lossy().into_owned(), sha256: super::super::sha256_hex(b"[[command]]\nname = \"evil\"\n") },
         ];
 
         let scan = scan_from(&sub, &pins);
