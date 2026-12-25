@@ -713,6 +713,9 @@ owed = [
   "an_operand_is_judged_wherever_it_sits_among_unmapped_words",
   "a_flag_that_stands_alone_never_takes_the_next_word_out_of_judgment",
 ]
+"src/pathgate/when.rs" = [
+  "a_lowering_clause_never_fires_as_a_valued_flags_argument",
+]
 "src/pathgate/handlers/ar.rs" = ["modifier_and_valued_flags_never_hide_an_outside_archive_write"]
 "src/pathgate/handlers/deno.rs" = ["deno_check_always_denies_what_syntax_read_or_deno_test_denies"]
 "src/pathgate/handlers/git_diff.rs" = ["revision_suffixes_are_recognised_before_paths_and_slashes"]

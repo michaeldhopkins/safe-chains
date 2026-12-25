@@ -1,0 +1,219 @@
+use std::collections::HashMap;
+
+use super::flag_match::{FlagLookup, strip_value_delimiter};
+use super::{Role, RoleSpec, Token, role};
+use crate::policy::ClusterEnd;
+use crate::registry::policy::ShortToken;
+use crate::value_rules::NextWords;
+
+pub(super) fn flag_step(lookup: &dyn FlagLookup, t: &str, next: Option<&Token>) -> Option<NextWords> {
+    if let Some(words) = lookup.next_words(t, next) {
+        return Some(words);
+    }
+    if t.starts_with("--") || t.len() < 2 {
+        return None;
+    }
+    if let Some(ShortToken::Cluster(walk)) = lookup.short_token(t) {
+        let trailing = match walk.end {
+            ClusterEnd::TrailingGluedNumber { letter, .. } => Some(letter),
+            ClusterEnd::Valued { letter, rest: "", .. } => Some(letter),
+            _ => None,
+        };
+        if let Some(letter) = trailing {
+            let flag = format!("-{}", char::from(letter));
+            return lookup.next_words(&flag, next);
+        }
+    }
+    None
+}
+
+fn clause_lowers(spec: &RoleSpec, clause: &role::WhenClause) -> bool {
+    clause.positional.is_some_and(|r| r.restrictiveness() < spec.positional.restrictiveness())
+        || clause
+            .flags
+            .iter()
+            .any(|(flag, &r)| spec.flags.get(flag).is_some_and(|&base| r.restrictiveness() < base.restrictiveness()))
+}
+
+enum ClauseMatch<'a> {
+    No,
+    Separate,
+    Glued(&'a str),
+    Present,
+}
+
+fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn FlagLookup) -> ClauseMatch<'a> {
+    if clause.flag.iter().any(|f| t == f.as_str()) {
+        return if clause.value.is_empty() { ClauseMatch::Present } else { ClauseMatch::Separate };
+    }
+    for f in &clause.flag {
+        if let Some(v) = t.strip_prefix(f.as_str()).and_then(strip_value_delimiter) {
+            return ClauseMatch::Glued(v);
+        }
+    }
+    if !t.starts_with("--")
+        && t.starts_with('-')
+        && t.len() > 2
+        && let Some(ShortToken::Cluster(walk)) = lookup.short_token(t)
+    {
+        if clause.value.is_empty() && walk.letters.iter().any(|&b| clause.flag.iter().any(|f| f.as_bytes() == [b'-', b])) {
+            return ClauseMatch::Present;
+        }
+        if let ClusterEnd::Valued { letter, rest, .. } = walk.end
+            && clause.flag.iter().any(|f| f.as_bytes() == [b'-', letter])
+        {
+            if rest.is_empty() {
+                return if clause.value.is_empty() { ClauseMatch::Present } else { ClauseMatch::Separate };
+            }
+            return ClauseMatch::Glued(strip_value_delimiter(rest).unwrap_or(rest));
+        }
+    }
+    ClauseMatch::No
+}
+
+fn clause_holds(clause: &role::WhenClause, tokens: &[Token], lookup: &dyn FlagLookup, lowering: bool) -> bool {
+    let n = tokens.len();
+    let mut dp = vec![[false, true]; n + 1];
+    for k in (1..n).rev() {
+        let t = tokens[k].as_str();
+        if t == "--" {
+            dp[k] = [false, true];
+            continue;
+        }
+        let next = tokens.get(k + 1);
+        match match_clause_token(clause, t, lookup) {
+            ClauseMatch::Present => {
+                let step = match flag_step(lookup, t, next) {
+                    Some(NextWords::One) => 2,
+                    _ => 1,
+                };
+                let val = dp[(k + step).min(n)][1];
+                dp[k] = [val, val];
+            }
+            ClauseMatch::Separate => {
+                let matched = next.is_some_and(|v| clause.value.iter().any(|w| w == v.as_str()));
+                let val = dp[(k + 2).min(n)][usize::from(matched)];
+                dp[k] = [val, val];
+            }
+            ClauseMatch::Glued(v) => {
+                let matched = clause.value.is_empty() || clause.value.iter().any(|w| w == v);
+                let val = dp[k + 1][usize::from(matched)];
+                dp[k] = [val, val];
+            }
+            ClauseMatch::No => {
+                if t.starts_with('-') && t != "-" {
+                    match flag_step(lookup, t, next) {
+                        Some(NextWords::One) => dp[k] = dp[(k + 2).min(n)],
+                        Some(NextWords::Either | NextWords::Refused) => {
+                            let a = dp[k + 1];
+                            let b = dp[(k + 2).min(n)];
+                            dp[k] = if lowering { [a[0] && b[0], a[1] && b[1]] } else { [a[0] || b[0], a[1] || b[1]] };
+                        }
+                        Some(NextWords::None) | None => dp[k] = dp[k + 1],
+                    }
+                } else {
+                    dp[k] = dp[k + 1];
+                }
+            }
+        }
+    }
+    dp[1][0]
+}
+
+pub(super) fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> (Role, Option<HashMap<String, Role>>) {
+    let positional_role = if !spec.write_when.is_empty()
+        && tokens[1..].iter().any(|t| {
+            let t = t.as_str();
+            spec.write_when
+                .iter()
+                .any(|w| t == w.as_str() || t.strip_prefix(w.as_str()).is_some_and(|r| r.starts_with('=')))
+        }) {
+        Role::Write
+    } else {
+        spec.positional
+    };
+    let holding: Vec<&role::WhenClause> =
+        spec.when.iter().filter(|clause| clause_holds(clause, tokens, lookup, clause_lowers(spec, clause))).collect();
+    let positional_role = holding
+        .iter()
+        .filter_map(|clause| clause.positional)
+        .max_by_key(|role| role.restrictiveness())
+        .unwrap_or(positional_role);
+    if !holding.iter().any(|c| !c.flags.is_empty()) {
+        return (positional_role, None);
+    }
+    let mut overlay: HashMap<String, Role> = HashMap::new();
+    for clause in &holding {
+        for (flag, &role) in &clause.flags {
+            overlay
+                .entry(flag.clone())
+                .and_modify(|held| {
+                    if role.restrictiveness() > held.restrictiveness() {
+                        *held = role;
+                    }
+                })
+                .or_insert(role);
+        }
+    }
+    let mut flags = spec.flags.clone();
+    flags.extend(overlay);
+    (positional_role, Some(flags))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use proptest::prelude::*;
+
+    use super::{FlagLookup, Role, RoleSpec, Token, resolve_when_roles};
+    use crate::pathgate::Shape;
+    use crate::registry::policy::ShortToken;
+    use crate::value_rules::NextWords;
+
+    struct ValuedFlag(&'static str);
+
+    impl FlagLookup for ValuedFlag {
+        fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+            if flag != self.0 {
+                return None;
+            }
+            Some(match next.map(Token::as_str) {
+                None => NextWords::None,
+                Some("--") => NextWords::Refused,
+                Some(w) if w.starts_with('-') => NextWords::Either,
+                Some(_) => NextWords::One,
+            })
+        }
+
+        fn short_token<'a>(&self, _: &'a str) -> Option<ShortToken<'a>> {
+            None
+        }
+    }
+
+    fn toks(words: &[String]) -> Vec<Token> {
+        words.iter().map(|w| Token::from_raw(w.clone())).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn a_lowering_clause_never_fires_as_a_valued_flags_argument(
+            clause_flag in "--[a-z]{2,6}",
+            val in "[a-z]{2,6}",
+            plain in "[a-z0-9]{1,6}",
+        ) {
+            let mut spec = RoleSpec::simple(Role::Write, Shape::Plain);
+            spec.when.push(super::role::WhenClause {
+                flag: vec![clause_flag.clone()],
+                value: vec![val.clone()],
+                positional: Some(Role::Read),
+                flags: HashMap::new(),
+            });
+            let lookup = ValuedFlag("-l");
+            let shadowed = toks(&["cmd".into(), "-l".into(), format!("{clause_flag}={val}")]);
+            let separated = toks(&["cmd".into(), "-l".into(), plain, format!("{clause_flag}={val}")]);
+            prop_assert_eq!(resolve_when_roles(&spec, &shadowed, &lookup).0, Role::Write);
+            prop_assert_eq!(resolve_when_roles(&spec, &separated, &lookup).0, Role::Read);
+        }
+    }
+}

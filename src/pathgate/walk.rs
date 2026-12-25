@@ -1,71 +1,8 @@
 use super::flag_match::{Consumed, FlagLookup};
-use super::{
-    HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
-    pattern_flags, role,
-};
+use super::when::{flag_step, resolve_when_roles};
+use super::{HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, copy_reaches, gate, gate_at, judge, match_flag, pattern_flags, role};
 use crate::engine::resolve::link_mode::{Links, Reading};
 use crate::engine::resolve::locus::WordPosition;
-
-/// The positional role this invocation's `when` clauses select, and the flag map they overlay.
-fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token]) -> (Role, Option<HashMap<String, Role>>) {
-    // `write_when`: a mode flag promotes this invocation's positionals from their declared role to
-    // WRITE. Computed once over the whole token list, because the flag may appear after the paths
-    // (`ansible-lint site.yml --fix`) as readily as before them.
-    // Matches `--fix` AND `--fix=all`. An exact comparison would silently stop firing the moment a
-    // tool's fix flag grew a value — `ansible-lint --fix=all` is a real spelling — and the gate
-    // would vanish with nothing to show for it. Prefix-matching on `=` fails in the safe direction:
-    // a longer flag that merely starts the same (`--fixture`) does not match, because the next
-    // character must be `=` or the token must end.
-    let positional_role = if !spec.write_when.is_empty()
-        && tokens[1..].iter().any(|t| {
-            let t = t.as_str();
-            spec.write_when
-                .iter()
-                .any(|w| t == w.as_str() || t.strip_prefix(w.as_str()).is_some_and(|r| r.starts_with('=')))
-        }) {
-        Role::Write
-    } else {
-        spec.positional
-    };
-    // A value-aware clause REPLACES that role rather than promoting it — `dart format` defaults to
-    // rewriting its operands and steps DOWN to `read` under `-o show`, which no promote-only
-    // mechanism can express. Where several clauses match, the most restrictive wins, so an entry
-    // that overlaps itself fails safe rather than depending on the order it was written in.
-    let holding: Vec<&role::WhenClause> = spec.when.iter().filter(|clause| clause_holds(clause, tokens)).collect();
-    let positional_role = holding
-        .iter()
-        .filter_map(|clause| clause.positional)
-        .max_by_key(|role| role.restrictiveness())
-        .unwrap_or(positional_role);
-    // Only pay for the overlay when a clause actually re-roles something; every other gate walks
-    // the spec's own map, which is the overwhelmingly common case.
-    if !holding.iter().any(|c| !c.flags.is_empty()) {
-        return (positional_role, None);
-    }
-    // A holding clause may also re-role FLAGS. Built as an overlay rather than mutating the spec,
-    // and resolved most-restrictive-first for the same reason the positional role is: two clauses
-    // that disagree about one flag must not depend on the order they were declared in.
-    // The overlay is resolved among the CLAUSES first, then REPLACES the spec's entry — it does not
-    // max against it. Maxing against the spec would make a clause unable to lower a flag's role,
-    // which is the direction that matters: `gomodifytags -file` is declared `write` so the
-    // undecidable case fails closed, and the clause's job is to say when it is only a read.
-    let mut overlay: HashMap<String, Role> = HashMap::new();
-    for clause in &holding {
-        for (flag, &role) in &clause.flags {
-            overlay
-                .entry(flag.clone())
-                .and_modify(|held| {
-                    if role.restrictiveness() > held.restrictiveness() {
-                        *held = role;
-                    }
-                })
-                .or_insert(role);
-        }
-    }
-    let mut flags = spec.flags.clone();
-    flags.extend(overlay);
-    (positional_role, Some(flags))
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WalkStep {
@@ -115,7 +52,7 @@ impl<'a> WalkCtx<'a> {
                 return WalkStep::Deny;
             }
             if let Some(next) = self.tokens.get(i + 1) {
-                let words = self.unmapped_next_words(t, next);
+                let words = flag_step(self.flag_lookup, t, Some(next));
                 if crate::cst::opaque::is_flag_probe(next.as_str()) && words == Some(crate::value_rules::NextWords::One) {
                     return WalkStep::Next(2);
                 }
@@ -135,27 +72,6 @@ impl<'a> WalkCtx<'a> {
             return WalkStep::Next(1);
         }
         WalkStep::Positional
-    }
-
-    fn unmapped_next_words(&self, t: &str, next: &Token) -> Option<crate::value_rules::NextWords> {
-        if let Some(words) = self.flag_lookup.next_words(t, Some(next)) {
-            return Some(words);
-        }
-        if t.starts_with("--") || t.len() < 2 {
-            return None;
-        }
-        if let Some(crate::registry::policy::ShortToken::Cluster(walk)) = self.flag_lookup.short_token(t) {
-            let trailing = match walk.end {
-                crate::policy::ClusterEnd::TrailingGluedNumber { letter, .. } => Some(letter),
-                crate::policy::ClusterEnd::Valued { letter, rest: "", .. } => Some(letter),
-                _ => None,
-            };
-            if let Some(letter) = trailing {
-                let flag = format!("-{}", char::from(letter));
-                return self.flag_lookup.next_words(&flag, Some(next));
-            }
-        }
-        None
     }
 
     fn glued_unmapped_denied(&self, t: &str) -> bool {
@@ -396,7 +312,7 @@ impl<'a> WalkCtx<'a> {
 /// `walk` for a command whose policy says which flags stand alone: such a flag takes a value only
 /// glued or after `=`, as `policy::takes_next_word` reads it, so both walkers consume the same words.
 pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_lookup: &dyn FlagLookup) -> bool {
-    let (positional_role, overlay) = resolve_when_roles(spec, tokens);
+    let (positional_role, overlay) = resolve_when_roles(spec, tokens, flag_lookup);
     let flags = overlay.as_ref().unwrap_or(&spec.flags);
     let raw_args: Vec<&str> = tokens.iter().map(Token::as_str).collect();
     let verb = raw_args[0];
@@ -473,7 +389,7 @@ mod tests {
         for order in [[Role::Read, Role::Write], [Role::Write, Role::Read]] {
             let mut spec = RoleSpec::simple(Role::Read, Shape::Plain);
             spec.when = order.map(clause).to_vec();
-            let (_, flags) = super::resolve_when_roles(&spec, &toks(&["tool".to_string(), "-w".to_string()]));
+            let (_, flags) = super::resolve_when_roles(&spec, &toks(&["tool".to_string(), "-w".to_string()]), &no_lookup());
             assert_eq!(flags.and_then(|flags| flags.get("-f").copied()), Some(Role::Write), "{order:?}");
         }
     }

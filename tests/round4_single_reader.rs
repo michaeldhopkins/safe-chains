@@ -168,6 +168,7 @@ fn lowering_when_clause_does_not_read_another_flags_value() {
     for line in [
         "dart format -l --output=show ~/notes.txt",
         "dart format --style --output=show ~/notes.txt",
+        "dotnet format --severity --folder /tmp/evil.sln",
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }

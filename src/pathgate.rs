@@ -354,53 +354,6 @@ fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool
     }
 }
 
-/// Whether `clause` holds over these tokens: one of its flag spellings is present, and — when the
-/// clause names values — that flag carries one of them.
-///
-/// Reads the LAST occurrence, because that is what the tools do: `dart format -o write -o show`
-/// formats to stdout. Taking the first would let a trailing flag silently move the invocation into
-/// the writing mode while the gate still judged it a read.
-///
-/// An UNRECOGNIZED value does not hold the clause. That is the fail-closed direction here and it
-/// matters: `dart format -o something-new` keeps the declared default (`write`) rather than
-/// stepping down to `read`, so a value this entry has never heard of cannot talk the gate into
-/// treating a rewrite as a read.
-fn clause_holds(clause: &role::WhenClause, tokens: &[Token]) -> bool {
-    let mut found = None;
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        // `--` ends flag scanning, as it does for the shell and for `check_flags`/`first_positional`.
-        //
-        // Without this the clause read `dart format -- -o show ~/notes.txt` as selecting the
-        // printing mode, while the tool takes `-o` and `show` as OPERANDS and rewrites them in
-        // place. The gate then judged a write as a read. It is a hole only where a clause LOWERS
-        // the role, which is exactly the case this mechanism was built for; where a clause raises
-        // it (`gofmt -- -w x`) the same mistake over-denies instead.
-        if t == "--" {
-            break;
-        }
-        if let Some(spelling) = clause.flag.iter().find(|f| t == f.as_str()) {
-            let _ = spelling;
-            found = Some(tokens.get(i + 1).map(Token::as_str));
-            i += 2;
-            continue;
-        }
-        if let Some((head, glued)) = t.split_once('=')
-            && clause.flag.iter().any(|f| head == f.as_str())
-        {
-            found = Some(Some(glued));
-        }
-        i += 1;
-    }
-    match found {
-        None => false,
-        // Presence alone selects the clause — `write_when`'s semantics in the general form.
-        Some(_) if clause.value.is_empty() => true,
-        Some(value) => value.is_some_and(|v| clause.value.iter().any(|w| w == v)),
-    }
-}
-
 /// Walk the arguments once: gate each mapped flag's value by its role, then assign roles to the
 /// bare positionals via the positional policy. Any gated path at a sensitive locus → deny.
 #[cfg(test)]
@@ -428,6 +381,7 @@ pub(crate) use role::{dotnet_logger_verdict, go_compiler_flags_verdict, go_ldfla
 use role::{judge, judge_at};
 mod flag_match;
 mod walk;
+mod when;
 #[cfg(test)]
 use walk::is_remote;
 use walk::walk_for;
