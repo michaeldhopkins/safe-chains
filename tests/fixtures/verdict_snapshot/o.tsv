@@ -1670,11 +1670,15 @@ opt --help x	safe-write
 opt --version	safe-write
 opt -?	safe-write
 opt -S a.bc	safe-write
+opt -S a.bc -o ./out.ll	safe-write
+opt -S a.bc -o /etc/x	denied
 opt -h	safe-write
 opt -load ./plugin.so a.bc	safe-write
 opt -load x	safe-write
 opt -load-pass-plugin x	safe-write
+opt -o x	safe-write
 opt -v	safe-write
+opt a.bc -o ~/.zshrc	denied
 opt x	safe-write
 optipng	denied
 optipng --help	safe-write

@@ -2869,11 +2869,17 @@ gfold x	inert
 gfortran	denied
 gfortran --help	safe-write
 gfortran --help --version	safe-write
+gfortran --help -J x	safe-write
 gfortran --help x	safe-write
 gfortran --version	safe-write
+gfortran -J x	safe-write
+gfortran -MF x	safe-write
 gfortran -V	safe-write
 gfortran -h	safe-write
+gfortran -o ./out.o a.f90	safe-write
+gfortran -o x	safe-write
 gfortran -v	safe-write
+gfortran a.f90 -o ~/.zshrc	denied
 gfortran x	safe-write
 ggroups	inert
 ggroups --help	inert
@@ -11383,65 +11389,107 @@ gmv ~/.ssh/id_rsa out	denied
 gnatchop	denied
 gnatchop --help	safe-write
 gnatchop --help --version	safe-write
+gnatchop --help -D x	safe-write
 gnatchop --help x	safe-write
 gnatchop --version	safe-write
+gnatchop -D x	safe-write
 gnatchop -h	safe-write
+gnatchop -o x	safe-write
+gnatchop -oF x	safe-write
+gnatchop -of x	safe-write
 gnatchop -v	safe-write
 gnatchop x	safe-write
 gnatfind	denied
 gnatfind --help	safe-write
 gnatfind --help --version	safe-write
+gnatfind --help -D x	safe-write
 gnatfind --help x	safe-write
 gnatfind --version	safe-write
+gnatfind -D x	safe-write
 gnatfind -h	safe-write
+gnatfind -o x	safe-write
+gnatfind -oF x	safe-write
+gnatfind -of x	safe-write
 gnatfind -v	safe-write
 gnatfind x	safe-write
 gnatkr	denied
 gnatkr --help	safe-write
 gnatkr --help --version	safe-write
+gnatkr --help -D x	safe-write
 gnatkr --help x	safe-write
 gnatkr --version	safe-write
+gnatkr -D x	safe-write
 gnatkr -h	safe-write
+gnatkr -o x	safe-write
+gnatkr -oF x	safe-write
+gnatkr -of x	safe-write
 gnatkr -v	safe-write
 gnatkr x	safe-write
 gnatls	denied
 gnatls --help	safe-write
 gnatls --help --version	safe-write
+gnatls --help -D x	safe-write
 gnatls --help x	safe-write
 gnatls --version	safe-write
+gnatls -D x	safe-write
 gnatls -h	safe-write
+gnatls -o x	safe-write
+gnatls -oF x	safe-write
+gnatls -of x	safe-write
 gnatls -v	safe-write
 gnatls x	safe-write
 gnatmake	denied
 gnatmake --help	safe-write
 gnatmake --help --version	safe-write
+gnatmake --help -D x	safe-write
 gnatmake --help x	safe-write
 gnatmake --version	safe-write
+gnatmake -D x	safe-write
 gnatmake -h	safe-write
+gnatmake -o ./out a.adb	safe-write
+gnatmake -o x	safe-write
+gnatmake -oF x	safe-write
+gnatmake -of x	safe-write
 gnatmake -v	safe-write
+gnatmake a.adb -o ~/.zshrc	denied
 gnatmake x	safe-write
 gnatpp	denied
 gnatpp --help	safe-write
 gnatpp --help --version	safe-write
+gnatpp --help -D x	safe-write
 gnatpp --help x	safe-write
 gnatpp --version	safe-write
+gnatpp -D x	safe-write
 gnatpp -h	safe-write
+gnatpp -o x	safe-write
+gnatpp -oF x	safe-write
+gnatpp -of x	safe-write
 gnatpp -v	safe-write
 gnatpp x	safe-write
 gnatprep	denied
 gnatprep --help	safe-write
 gnatprep --help --version	safe-write
+gnatprep --help -D x	safe-write
 gnatprep --help x	safe-write
 gnatprep --version	safe-write
+gnatprep -D x	safe-write
 gnatprep -h	safe-write
+gnatprep -o x	safe-write
+gnatprep -oF x	safe-write
+gnatprep -of x	safe-write
 gnatprep -v	safe-write
 gnatprep x	safe-write
 gnatxref	denied
 gnatxref --help	safe-write
 gnatxref --help --version	safe-write
+gnatxref --help -D x	safe-write
 gnatxref --help x	safe-write
 gnatxref --version	safe-write
+gnatxref -D x	safe-write
 gnatxref -h	safe-write
+gnatxref -o x	safe-write
+gnatxref -oF x	safe-write
+gnatxref -of x	safe-write
 gnatxref -v	safe-write
 gnatxref x	safe-write
 gnice	denied

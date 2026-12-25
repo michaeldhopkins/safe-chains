@@ -2798,8 +2798,12 @@ just --summary	inert
 just --unsorted	denied
 just --variables	inert
 just --version	denied
+just -f - --evaluate	denied
 just -f ./justfile --evaluate	inert
+just -f /tmp/evil --evaluate	denied
 just -f x	denied
 just -l	inert
 just -u	denied
+just .. --evaluate	denied
+just /tmp/evil/ --evaluate	denied
 just x	denied

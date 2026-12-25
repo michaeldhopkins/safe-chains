@@ -985,17 +985,27 @@ flake8 x	safe-read
 flang	denied
 flang --help	safe-write
 flang --help --version	safe-write
+flang --help -J x	safe-write
 flang --help x	safe-write
 flang --version	safe-write
+flang -J x	safe-write
+flang -MF x	safe-write
 flang -h	safe-write
+flang -o ./out.o a.f90	safe-write
+flang -o x	safe-write
 flang -v	safe-write
+flang a.f90 -o ~/.zshrc	denied
 flang x	safe-write
 flang-new	denied
 flang-new --help	safe-write
 flang-new --help --version	safe-write
+flang-new --help -J x	safe-write
 flang-new --help x	safe-write
 flang-new --version	safe-write
+flang-new -J x	safe-write
+flang-new -MF x	safe-write
 flang-new -h	safe-write
+flang-new -o x	safe-write
 flang-new -v	safe-write
 flang-new x	safe-write
 flay	denied

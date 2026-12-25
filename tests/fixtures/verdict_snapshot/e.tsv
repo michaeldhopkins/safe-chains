@@ -522,10 +522,13 @@ elixir x	denied
 em++	denied
 em++ --help	safe-write
 em++ --help --version	safe-write
+em++ --help -MF x	safe-write
 em++ --help x	safe-write
 em++ --version	safe-write
 em++ -?	safe-write
+em++ -MF x	safe-write
 em++ -h	safe-write
+em++ -o x	safe-write
 em++ -v	safe-write
 em++ x	safe-write
 emacs	inert
@@ -561,11 +564,16 @@ emar x	safe-write
 emcc	denied
 emcc --help	safe-write
 emcc --help --version	safe-write
+emcc --help -MF x	safe-write
 emcc --help x	safe-write
 emcc --version	safe-write
 emcc -?	safe-write
+emcc -MF x	safe-write
 emcc -h	safe-write
+emcc -o ./out.js a.c	safe-write
+emcc -o x	safe-write
 emcc -v	safe-write
+emcc a.c -o ~/.zshrc	denied
 emcc x	safe-write
 emconfigure	denied
 emconfigure --help	inert
@@ -667,7 +675,7 @@ env --help	denied
 env --version	denied
 env --xyzzy FOO=bar cat	denied
 env -i FOO=bar	inert
-env -i PATH=/usr/bin ls	inert
+env -i PATH=/usr/bin ls	denied
 env -u FOO	denied
 env -u FOO git log	inert
 env -x FOO=bar ls	denied

@@ -3802,13 +3802,13 @@ dotenv -- ls	inert
 dotenv --help	denied
 dotenv --version	denied
 dotenv --xyzzy ls	denied
-dotenv -c test bundle exec rspec	safe-read
+dotenv -c test bundle exec rspec	denied
 dotenv -c x	denied
 dotenv -e .env.local git log	inert
 dotenv -e /tmp/evil.env ls	denied
 dotenv -e x	denied
 dotenv -f .env rm -rf /	denied
-dotenv -f .env.test bundle exec rspec	safe-read
+dotenv -f .env.test bundle exec rspec	denied
 dotenv -f .env.test cat README.md	safe-read
 dotenv -f /etc/shadow ls	denied
 dotenv -f /tmp/evil.env ls	denied
@@ -3817,7 +3817,7 @@ dotenv -v GIT_PAGER=/tmp/evil -- git log	denied
 dotenv -v LD_PRELOAD=/tmp/x.so -- ls	denied
 dotenv -v PATH=/tmp/evil -- git log	denied
 dotenv bash -c 'ls && rm -rf /'	denied
-dotenv bundle exec rspec spec/foo_spec.rb	safe-read
+dotenv bundle exec rspec spec/foo_spec.rb	denied
 dotenv ls	inert
 dotenv rm -rf /	denied
 dotenv x	denied

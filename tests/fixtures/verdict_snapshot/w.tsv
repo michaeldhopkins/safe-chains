@@ -144,12 +144,22 @@ wandb verify -h	safe-read
 wandb verify x	safe-read
 wandb x	denied
 wasm-ld	denied
+wasm-ld --Map x	safe-write
+wasm-ld --dependency-file x	safe-write
 wasm-ld --help	safe-write
+wasm-ld --help --Map x	safe-write
 wasm-ld --help --version	safe-write
 wasm-ld --help x	safe-write
+wasm-ld --plugin x	safe-write
+wasm-ld --reproduce x	safe-write
 wasm-ld --version	safe-write
 wasm-ld -?	safe-write
+wasm-ld -Map x	safe-write
+wasm-ld -dependency-file x	safe-write
 wasm-ld -h	safe-write
+wasm-ld -o x	safe-write
+wasm-ld -plugin x	safe-write
+wasm-ld -reproduce x	safe-write
 wasm-ld -v	safe-write
 wasm-ld x	safe-write
 wasm-objdump	denied

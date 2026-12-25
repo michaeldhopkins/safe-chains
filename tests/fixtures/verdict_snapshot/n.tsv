@@ -66,11 +66,18 @@ nano ~/.ssh/id_ed25519	denied
 nasm	denied
 nasm --help	safe-write
 nasm --help --version	safe-write
+nasm --help -MF x	safe-write
 nasm --help x	safe-write
 nasm --version	safe-write
 nasm -?	safe-write
+nasm -MF x	safe-write
+nasm -Z x	safe-write
 nasm -h	safe-write
+nasm -l x	safe-write
+nasm -o ./out.o a.asm	safe-write
+nasm -o x	safe-write
 nasm -v	safe-write
+nasm a.asm -o ~/.zshrc	denied
 nasm x	safe-write
 nativescript	denied
 nativescript --help	inert

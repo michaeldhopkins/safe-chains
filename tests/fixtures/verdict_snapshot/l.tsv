@@ -557,21 +557,44 @@ ld -o x	safe-write
 ld -plugin x	safe-write
 ld x	safe-write
 ld.lld	denied
+ld.lld --Map x	safe-write
+ld.lld --dependency-file x	safe-write
 ld.lld --help	safe-write
+ld.lld --help --Map x	safe-write
 ld.lld --help --version	safe-write
 ld.lld --help x	safe-write
+ld.lld --plugin x	safe-write
+ld.lld --reproduce x	safe-write
 ld.lld --version	safe-write
 ld.lld -?	safe-write
+ld.lld -Map x	safe-write
+ld.lld -dependency-file x	safe-write
 ld.lld -h	safe-write
+ld.lld -o ./out a.o	safe-write
+ld.lld -o x	safe-write
+ld.lld -plugin /tmp/evil.so a.o	denied
+ld.lld -plugin x	safe-write
+ld.lld -reproduce x	safe-write
 ld.lld -v	safe-write
+ld.lld a.o -o ~/.zshrc	denied
 ld.lld x	safe-write
 ld64.lld	denied
+ld64.lld --Map x	safe-write
+ld64.lld --dependency-file x	safe-write
 ld64.lld --help	safe-write
+ld64.lld --help --Map x	safe-write
 ld64.lld --help --version	safe-write
 ld64.lld --help x	safe-write
+ld64.lld --plugin x	safe-write
+ld64.lld --reproduce x	safe-write
 ld64.lld --version	safe-write
 ld64.lld -?	safe-write
+ld64.lld -Map x	safe-write
+ld64.lld -dependency-file x	safe-write
 ld64.lld -h	safe-write
+ld64.lld -o x	safe-write
+ld64.lld -plugin x	safe-write
+ld64.lld -reproduce x	safe-write
 ld64.lld -v	safe-write
 ld64.lld x	safe-write
 ldapcompare	denied
@@ -1624,28 +1647,52 @@ litecli x	denied
 llc	denied
 llc --help	safe-write
 llc --help --version	safe-write
+llc --help -o x	safe-write
 llc --help x	safe-write
 llc --version	safe-write
 llc -?	safe-write
 llc -h	safe-write
+llc -o ./out.s a.bc	safe-write
+llc -o x	safe-write
 llc -v	safe-write
+llc a.bc -o ~/.zshrc	denied
 llc x	safe-write
 lld	denied
+lld --Map x	safe-write
+lld --dependency-file x	safe-write
 lld --help	safe-write
+lld --help --Map x	safe-write
 lld --help --version	safe-write
 lld --help x	safe-write
+lld --plugin x	safe-write
+lld --reproduce x	safe-write
 lld --version	safe-write
 lld -?	safe-write
+lld -Map x	safe-write
+lld -dependency-file x	safe-write
 lld -h	safe-write
+lld -o x	safe-write
+lld -plugin x	safe-write
+lld -reproduce x	safe-write
 lld -v	safe-write
 lld x	safe-write
 lld-link	denied
+lld-link --Map x	safe-write
+lld-link --dependency-file x	safe-write
 lld-link --help	safe-write
+lld-link --help --Map x	safe-write
 lld-link --help --version	safe-write
 lld-link --help x	safe-write
+lld-link --plugin x	safe-write
+lld-link --reproduce x	safe-write
 lld-link --version	safe-write
 lld-link -?	safe-write
+lld-link -Map x	safe-write
+lld-link -dependency-file x	safe-write
 lld-link -h	safe-write
+lld-link -o x	safe-write
+lld-link -plugin x	safe-write
+lld-link -reproduce x	safe-write
 lld-link -v	safe-write
 lld-link x	safe-write
 lldb	denied
@@ -1746,10 +1793,14 @@ llvm-ar x	safe-write
 llvm-as	denied
 llvm-as --help	safe-write
 llvm-as --help --version	safe-write
+llvm-as --help -o x	safe-write
 llvm-as --help x	safe-write
 llvm-as --version	safe-write
 llvm-as -?	safe-write
 llvm-as -h	safe-write
+llvm-as -o ./out.bc a.ll	safe-write
+llvm-as -o x	safe-write
+llvm-as a.ll -o ~/.zshrc	denied
 llvm-as x	safe-write
 llvm-config	safe-read
 llvm-config --help	safe-read
@@ -1761,11 +1812,17 @@ llvm-config -h	safe-read
 llvm-config x	safe-read
 llvm-cov	denied
 llvm-cov --help	safe-write
+llvm-cov --help --output-dir x	safe-write
 llvm-cov --help --version	safe-write
 llvm-cov --help x	safe-write
+llvm-cov --output-dir x	safe-write
 llvm-cov --version	safe-write
 llvm-cov -?	safe-write
 llvm-cov -h	safe-write
+llvm-cov -o x	safe-write
+llvm-cov -output-dir x	safe-write
+llvm-cov show --output-dir ~/.zshrc a	denied
+llvm-cov show -o ~/.zshrc a	denied
 llvm-cov x	safe-write
 llvm-cxxfilt	safe-read
 llvm-cxxfilt --help	safe-read
@@ -1778,42 +1835,62 @@ llvm-cxxfilt x	safe-read
 llvm-dis	denied
 llvm-dis --help	safe-write
 llvm-dis --help --version	safe-write
+llvm-dis --help -o x	safe-write
 llvm-dis --help x	safe-write
 llvm-dis --version	safe-write
 llvm-dis -?	safe-write
 llvm-dis -h	safe-write
+llvm-dis -o ./out.ll a.bc	safe-write
+llvm-dis -o x	safe-write
+llvm-dis a.bc -o ~/.zshrc	denied
 llvm-dis x	safe-write
 llvm-dwp	denied
 llvm-dwp --help	safe-write
 llvm-dwp --help --version	safe-write
+llvm-dwp --help -o x	safe-write
 llvm-dwp --help x	safe-write
 llvm-dwp --version	safe-write
 llvm-dwp -?	safe-write
 llvm-dwp -h	safe-write
+llvm-dwp -o ./out.dwp a.dwo	safe-write
+llvm-dwp -o x	safe-write
+llvm-dwp a.dwo -o ~/.zshrc	denied
 llvm-dwp x	safe-write
 llvm-libtool-darwin	denied
 llvm-libtool-darwin --help	safe-write
 llvm-libtool-darwin --help --version	safe-write
+llvm-libtool-darwin --help -o x	safe-write
 llvm-libtool-darwin --help x	safe-write
 llvm-libtool-darwin --version	safe-write
 llvm-libtool-darwin -?	safe-write
 llvm-libtool-darwin -h	safe-write
+llvm-libtool-darwin -o ./liba.a a.o	safe-write
+llvm-libtool-darwin -o x	safe-write
+llvm-libtool-darwin a.o -o ~/.zshrc	denied
 llvm-libtool-darwin x	safe-write
 llvm-link	denied
 llvm-link --help	safe-write
 llvm-link --help --version	safe-write
+llvm-link --help -o x	safe-write
 llvm-link --help x	safe-write
 llvm-link --version	safe-write
 llvm-link -?	safe-write
 llvm-link -h	safe-write
+llvm-link -o ./out.bc a.bc	safe-write
+llvm-link -o x	safe-write
+llvm-link a.bc -o ~/.zshrc	denied
 llvm-link x	safe-write
 llvm-mc	denied
 llvm-mc --help	safe-write
 llvm-mc --help --version	safe-write
+llvm-mc --help -o x	safe-write
 llvm-mc --help x	safe-write
 llvm-mc --version	safe-write
 llvm-mc -?	safe-write
 llvm-mc -h	safe-write
+llvm-mc -o ./out.o a.s	safe-write
+llvm-mc -o x	safe-write
+llvm-mc a.s -o ~/.zshrc	denied
 llvm-mc x	safe-write
 llvm-nm	denied
 llvm-nm --help	safe-read
@@ -1853,19 +1930,34 @@ llvm-otool -show-objdump-command	inert
 llvm-otool x	inert
 llvm-pdbutil	denied
 llvm-pdbutil --help	safe-read
-llvm-pdbutil --help --version	safe-read
+llvm-pdbutil --help --pdb	safe-write
+llvm-pdbutil --help --pdb x	safe-write
 llvm-pdbutil --help x	safe-read
+llvm-pdbutil --pdb	safe-write
+llvm-pdbutil --pdb x	safe-write
 llvm-pdbutil --version	safe-read
 llvm-pdbutil -?	safe-read
 llvm-pdbutil -h	safe-read
+llvm-pdbutil -o	safe-write
+llvm-pdbutil -o x	safe-write
+llvm-pdbutil -pdb	safe-write
+llvm-pdbutil -pdb x	safe-write
+llvm-pdbutil dump a.pdb	safe-read
 llvm-pdbutil x	safe-read
+llvm-pdbutil yaml2pdb -pdb=~/.zshrc a.yaml	denied
 llvm-profdata	denied
 llvm-profdata --help	safe-write
+llvm-profdata --help --output x	safe-write
 llvm-profdata --help --version	safe-write
 llvm-profdata --help x	safe-write
+llvm-profdata --output x	safe-write
 llvm-profdata --version	safe-write
 llvm-profdata -?	safe-write
 llvm-profdata -h	safe-write
+llvm-profdata -o x	safe-write
+llvm-profdata -output x	safe-write
+llvm-profdata merge a.profraw -o ./out.profdata	safe-write
+llvm-profdata merge a.profraw -o ~/.zshrc	denied
 llvm-profdata x	safe-write
 llvm-ranlib	denied
 llvm-ranlib --help	safe-write
@@ -1902,10 +1994,14 @@ llvm-size x	safe-read
 llvm-strip	denied
 llvm-strip --help	safe-write
 llvm-strip --help --version	safe-write
+llvm-strip --help -o x	safe-write
 llvm-strip --help x	safe-write
 llvm-strip --version	safe-write
 llvm-strip -?	safe-write
 llvm-strip -h	safe-write
+llvm-strip -o ./out.o a.o	safe-write
+llvm-strip -o x	safe-write
+llvm-strip -o ~/.zshrc a.o	denied
 llvm-strip x	safe-write
 llvm-symbolizer	safe-read
 llvm-symbolizer --help	safe-read
@@ -1925,11 +2021,20 @@ llvm-undname -h	safe-read
 llvm-undname x	safe-read
 llvm-xray	denied
 llvm-xray --help	safe-read
-llvm-xray --help --version	safe-read
+llvm-xray --help --output	safe-write
+llvm-xray --help --output x	safe-write
 llvm-xray --help x	safe-read
+llvm-xray --output	safe-write
+llvm-xray --output x	safe-write
 llvm-xray --version	safe-read
 llvm-xray -?	safe-read
 llvm-xray -h	safe-read
+llvm-xray -o	safe-write
+llvm-xray -o x	safe-write
+llvm-xray -output	safe-write
+llvm-xray -output x	safe-write
+llvm-xray convert -o ./out a	safe-write
+llvm-xray convert -o ~/.zshrc a	denied
 llvm-xray x	safe-read
 ln	denied
 ln --backup	denied

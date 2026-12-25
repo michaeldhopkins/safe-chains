@@ -454,10 +454,16 @@ yarn x	denied
 yasm	denied
 yasm --help	safe-write
 yasm --help --version	safe-write
+yasm --help -E x	safe-write
 yasm --help x	safe-write
 yasm --version	safe-write
 yasm -?	safe-write
+yasm -E x	safe-write
 yasm -h	safe-write
+yasm -l x	safe-write
+yasm -o ./out.o a.asm	safe-write
+yasm -o x	safe-write
+yasm a.asm -o ~/.zshrc	denied
 yasm x	safe-write
 yes	inert
 yes --help	inert
