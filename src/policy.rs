@@ -216,6 +216,15 @@ pub(crate) fn every_positional_matches<S: FlagSet + ?Sized, V: FlagSet + ?Sized>
     walk::scan_positionals(tokens, standalone, valued, tolerance, accept).map(|scan| scan.all_accepted)
 }
 
+pub(crate) fn first_positionals<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &'a [Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+) -> Vec<(usize, &'a str)> {
+    walk::first_positionals(tokens, standalone, valued, tolerance)
+}
+
 #[cfg(test)]
 mod spelling_tests;
 

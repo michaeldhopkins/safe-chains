@@ -46,7 +46,9 @@ pub(in crate::registry) fn misshapen(shape: Option<PositionalShape>, tokens: &[T
         )
         .is_some_and(|ok| !ok);
     }
-    super::super::policy::first_positional(tokens, policy).is_some_and(|first| !shape.matches(first))
+    super::super::policy::first_positionals(tokens, policy)
+        .into_iter()
+        .any(|(_, first)| !shape.matches(first))
 }
 
 #[cfg(test)]

@@ -344,53 +344,18 @@ pub(super) fn min_positional_fits(parent: &str, toml: &super::types::TomlSub, po
     }
 }
 
+pub(super) fn first_positionals<'a>(tokens: &'a [Token], policy: &OwnedPolicy) -> Vec<(usize, &'a str)> {
+    crate::policy::first_positionals(tokens, policy.standalone.as_slice(), policy.valued.as_slice(), policy.tolerance)
+}
+
+#[cfg(test)]
 pub(super) fn first_positional<'a>(tokens: &'a [Token], policy: &OwnedPolicy) -> Option<&'a str> {
     first_positional_at(tokens, policy).map(|(_, s)| s)
 }
 
-/// [`first_positional`], plus WHERE it was found.
-///
-/// The index is what lets a caller split an invocation at the executor: everything up to and
-/// including that token is the command's own grammar and can be checked against its flag policy,
-/// while everything after it is the SCRIPT's argv and cannot. `dispatch_executor` needs exactly
-/// that split — see the comment there.
-///
-/// Expressed as one walk with `first_positional` delegating to it, rather than two functions that
-/// scan independently: the value and its index must never disagree about which token is the
-/// executor, and two copies of this loop is how they would.
+#[cfg(test)]
 pub(super) fn first_positional_at<'a>(tokens: &'a [Token], policy: &OwnedPolicy) -> Option<(usize, &'a str)> {
-    let standalone = policy.standalone.as_slice();
-    let valued = policy.valued.as_slice();
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = &tokens[i];
-        let s = t.as_str();
-        if s == "--" {
-            return tokens.get(i + 1).map(|t| (i + 1, t.as_str()));
-        }
-        if s == "-" || !s.starts_with('-') {
-            return Some((i, s));
-        }
-        if standalone.contains_flag(s) {
-            i += 1;
-            continue;
-        }
-        if valued.contains_flag(s) {
-            i += 2;
-            continue;
-        }
-        if let Some((flag, _)) = s.split_once('=')
-            && valued.contains_flag(flag)
-        {
-            i += 1;
-            continue;
-        }
-        // Unknown flag: bail out — it's the policy validator's job to
-        // accept or reject. Either way, we've reached the end of the
-        // recognized flag run without finding a positional.
-        return None;
-    }
-    None
+    first_positionals(tokens, policy).into_iter().next()
 }
 
 #[cfg(test)]

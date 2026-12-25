@@ -304,46 +304,21 @@ pub(super) fn dispatch_executor(
     passes_argv: bool,
 ) -> Verdict {
     match kind {
-        ExecutorKind::File => match super::policy::first_positional_at(tokens, policy).and_then(|(at, first)| {
-            // How much of the invocation the command's own grammar governs.
-            //
-            // This used to check NOTHING once a first positional resolved, so `max_positional`
-            // went unenforced and a command that OPENS its extra positionals was handed them:
-            // `karma start ./ok.conf.js /etc/evil.conf.js` was admitted, the second path being
-            // a second config karma loads and runs. `karma` and `tilt` each grew a `path_gate`
-            // to compensate, which worked but left the next such command to inherit the hole.
-            //
-            // Checking only the PREFIX up to the executor — TODO's first suggestion — does not
-            // fix it, which was measured rather than reasoned: the prefix contains exactly one
-            // positional by construction, so `max_positional = 1` always passes and the second
-            // config is still never counted. That approach is a no-op for the case it targets.
-            //
-            // So the command DECLARES whether trailing tokens are its own. An interpreter
-            // passes them to the script (`python3 ./task.py --flag arg`) and its grammar
-            // genuinely cannot describe them, so only the prefix is checked. Everything else is
-            // governed in full, which is the enforcing default a new entry gets for free.
-            let governed = if passes_argv { &tokens[..=at] } else { tokens };
-            check_owned(governed, policy).then_some(first)
-        }) {
-            // `-` is STDIN, not a file. Every interpreter reads its program from stdin when given
-            // it, so the code being run is not in the workspace and is not in the command string
-            // either — the classifier cannot see it at all. It was resolving as a bare relative
-            // path, which classifies worktree-local, so `curl … | python3 -` auto-approved: remote
-            // code execution straight through the allowlist. `/dev/stdin` and `/dev/fd/0` already
-            // denied as absolute foreign paths; only the short spelling slipped.
-            Some("-") => Verdict::Denied,
-            // A declared shape the executor path must satisfy (`go run` → `go-package`):
-            // a remote import path is not a worktree executor, so it denies here.
-            Some(first) if shape.is_some_and(|s| !s.matches(first)) => Verdict::Denied,
-            // Only the locus, NOT `check_owned`. For an interpreter every token after the script
-            // is the SCRIPT's argv (`python3 ./task.py --flag arg`), so the command's own flag
-            // grammar cannot describe it. The cost is that `max_positional` goes unenforced here
-            // — see TODO.md; a command that needs its positionals gated declares a `path_gate`
-            // with the `exec` role instead of relying on this.
-            Some(first) => crate::engine::resolve::execute_file_verdict(first),
-            None if check_owned(tokens, policy) => Verdict::Allowed(level),
-            None => Verdict::Denied,
-        },
+        ExecutorKind::File => {
+            let candidates = super::policy::first_positionals(tokens, policy);
+            if candidates.is_empty() {
+                return if check_owned(tokens, policy) { Verdict::Allowed(level) } else { Verdict::Denied };
+            }
+            let mut combined = Verdict::Allowed(SafetyLevel::Inert);
+            for (at, first) in candidates {
+                let governed = if passes_argv { &tokens[..=at] } else { tokens };
+                if !check_owned(governed, policy) || first == "-" || shape.is_some_and(|s| !s.matches(first)) {
+                    return Verdict::Denied;
+                }
+                combined = combined.combine(crate::engine::resolve::execute_file_verdict(first));
+            }
+            combined
+        }
         ExecutorKind::Project => {
             if !check_owned(tokens, policy) {
                 return Verdict::Denied;

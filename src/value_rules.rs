@@ -67,8 +67,8 @@ impl ValueRules {
         (!listed(&self.number) || is_number(value)) && (!listed(&self.ends_at_dollar) || ends_only_at_the_end(value))
     }
 
-    pub(crate) fn allows_equals(&self, flag: &str) -> bool {
-        self.short_value != ShortValue::FirstLetter && flag.starts_with("--")
+    pub(crate) fn allows_equals(&self) -> bool {
+        self.short_value != ShortValue::FirstLetter
     }
 }
 

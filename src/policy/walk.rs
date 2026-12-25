@@ -14,6 +14,10 @@ impl PositionalScan {
         Self { min_count: 0, max_count: 0, all_accepted: true }
     }
 
+    fn one(accepted: bool) -> Self {
+        Self { min_count: 1, max_count: 1, all_accepted: accepted }
+    }
+
     fn push(&mut self, accepted: bool) {
         self.min_count += 1;
         self.max_count += 1;
@@ -45,7 +49,8 @@ struct FlagWalk<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized> {
     tolerance: FlagTolerance,
 }
 
-enum ClusterStep {
+enum Step {
+    EndOfOptions,
     Next(usize),
     Positional,
     Either,
@@ -53,123 +58,147 @@ enum ClusterStep {
 }
 
 impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
-    fn scan_memo(
-        &self,
-        tokens: &[Token],
-        start: usize,
-        accept: &mut dyn FnMut(&str) -> bool,
-        memo: &mut Vec<Option<Option<PositionalScan>>>,
-    ) -> Option<PositionalScan> {
-        if let Some(cached) = memo[start] {
-            return cached;
+    fn step_one(&self, tokens: &[Token], i: usize) -> Step {
+        let t = &tokens[i];
+        if *t == "--" {
+            return Step::EndOfOptions;
         }
-        let result = self.scan(tokens, start, accept, memo);
-        memo[start] = Some(result);
-        result
+        if self.tolerance.reads_commands.plus && t.starts_with('+') && !t[1..].bytes().all(|b| b.is_ascii_digit()) {
+            return Step::Refused;
+        }
+        if !t.starts_with('-') || (*t == "-" && !self.standalone.contains_flag(t)) {
+            return Step::Positional;
+        }
+        if self.tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit()) {
+            return Step::Next(1);
+        }
+        if self.standalone.contains_flag(t) || self.valued.contains_flag(t) {
+            return match value_words(self.standalone, self.valued, self.tolerance.values, t.as_str(), tokens.get(i + 1)) {
+                NextWords::None => Step::Next(1),
+                NextWords::One => Step::Next(2),
+                NextWords::Refused => Step::Refused,
+                NextWords::Either => Step::Either,
+            };
+        }
+        if let Some((flag, value)) = t.as_str().split_once('=') {
+            if self.tolerance.values.is_some_and(|rules| !rules.allows_equals()) {
+                return Step::Refused;
+            }
+            if self.valued.contains_flag(flag) {
+                if self.tolerance.values.is_some_and(|rules| !rules.accepts(flag, value)) {
+                    return Step::Refused;
+                }
+                return Step::Next(1);
+            }
+            return if self.tolerance.unknown.allows_long() { Step::Positional } else { Step::Refused };
+        }
+        let long = t.starts_with("--");
+        if long || (self.tolerance.single_dash_words && t.len() > 1) {
+            let ok = if long { self.tolerance.unknown.allows_long() } else { self.tolerance.unknown.allows_short() };
+            return if ok { Step::Positional } else { Step::Refused };
+        }
+        self.scan_cluster(t.as_str(), tokens.get(i + 1))
     }
 
-    fn branch_both(
+    fn scan_from_either(
         &self,
         tokens: &[Token],
-        i: usize,
+        split: usize,
         prefix: PositionalScan,
         accept: &mut dyn FnMut(&str) -> bool,
-        memo: &mut Vec<Option<Option<PositionalScan>>>,
     ) -> Option<PositionalScan> {
-        if memo.is_empty() {
-            memo.resize(tokens.len() + 1, None);
+        let n = tokens.len();
+        let mut dp: Vec<Option<PositionalScan>> = vec![None; n + 1];
+        dp[n] = Some(PositionalScan::empty());
+        let mut dd_ok = true;
+        for k in (split + 1..n).rev() {
+            let tok_ok = accept(tokens[k].as_str());
+            dp[k] = match self.step_one(tokens, k) {
+                Step::EndOfOptions => Some(PositionalScan { min_count: n - k - 1, max_count: n - k - 1, all_accepted: dd_ok }),
+                Step::Positional => dp[k + 1].map(|tail| PositionalScan::one(tok_ok).append(tail)),
+                Step::Next(words) => dp[(k + words).min(n)],
+                Step::Either => dp[k + 1].zip(dp[(k + 2).min(n)]).map(|(a, b)| a.stricter(b)),
+                Step::Refused => None,
+            };
+            dd_ok = dd_ok && tok_ok;
         }
-        let skip_zero = self.scan_memo(tokens, i + 1, accept, memo)?;
-        let skip_one = self.scan_memo(tokens, i + 2, accept, memo)?;
+        let skip_zero = dp[split + 1]?;
+        let skip_one = dp[(split + 2).min(n)]?;
         Some(prefix.append(skip_zero.stricter(skip_one)))
     }
 
-    fn scan(
-        &self,
-        tokens: &[Token],
-        start: usize,
-        accept: &mut dyn FnMut(&str) -> bool,
-        memo: &mut Vec<Option<Option<PositionalScan>>>,
-    ) -> Option<PositionalScan> {
-        let mut i = start;
+    fn scan(&self, tokens: &[Token], accept: &mut dyn FnMut(&str) -> bool) -> Option<PositionalScan> {
+        let mut i = 1;
         let mut scan = PositionalScan::empty();
         while i < tokens.len() {
-            let t = &tokens[i];
-
-            if *t == "--" {
-                for rest in &tokens[i + 1..] {
-                    scan.push(accept(rest.as_str()));
-                }
-                break;
-            }
-
-            if self.tolerance.reads_commands.plus && t.starts_with('+') && !t[1..].bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-
-            if !t.starts_with('-') || (*t == "-" && !self.standalone.contains_flag(t)) {
-                scan.push(accept(t.as_str()));
-                i += 1;
-                continue;
-            }
-
-            if self.tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit()) {
-                i += 1;
-                continue;
-            }
-
-            if self.standalone.contains_flag(t) || self.valued.contains_flag(t) {
-                match value_words(self.standalone, self.valued, self.tolerance.values, t.as_str(), tokens.get(i + 1)) {
-                    NextWords::None => i += 1,
-                    NextWords::One => i += 2,
-                    NextWords::Refused => return None,
-                    NextWords::Either => return self.branch_both(tokens, i, scan, accept, memo),
-                }
-                continue;
-            }
-
-            if let Some((flag, value)) = t.as_str().split_once('=')
-                && self.tolerance.values.is_none_or(|rules| rules.allows_equals(flag))
-            {
-                if self.valued.contains_flag(flag) {
-                    if self.tolerance.values.is_some_and(|rules| !rules.accepts(flag, value)) {
-                        return None;
+            match self.step_one(tokens, i) {
+                Step::EndOfOptions => {
+                    for rest in &tokens[i + 1..] {
+                        scan.push(accept(rest.as_str()));
                     }
-                    i += 1;
-                    continue;
+                    break;
                 }
-                if self.tolerance.unknown.allows_long() {
-                    scan.push(accept(t.as_str()));
-                    i += 1;
-                    continue;
-                }
-                return None;
-            }
-
-            let long = t.starts_with("--");
-            if long || (self.tolerance.single_dash_words && t.len() > 1) {
-                if !(if long { self.tolerance.unknown.allows_long() } else { self.tolerance.unknown.allows_short() }) {
-                    return None;
-                }
-                scan.push(accept(t.as_str()));
-                i += 1;
-                continue;
-            }
-
-            match self.scan_cluster(t.as_str(), tokens.get(i + 1)) {
-                ClusterStep::Next(words) => i += words,
-                ClusterStep::Positional => {
-                    scan.push(accept(t.as_str()));
+                Step::Positional => {
+                    scan.push(accept(tokens[i].as_str()));
                     i += 1;
                 }
-                ClusterStep::Either => return self.branch_both(tokens, i, scan, accept, memo),
-                ClusterStep::Refused => return None,
+                Step::Next(words) => i += words,
+                Step::Either => return self.scan_from_either(tokens, i, scan, accept),
+                Step::Refused => return None,
             }
         }
         Some(scan)
     }
 
-    fn scan_cluster(&self, token: &str, next: Option<&Token>) -> ClusterStep {
+    fn first_positionals<'a>(&self, tokens: &'a [Token]) -> Vec<(usize, &'a str)> {
+        let mut i = 1;
+        while i < tokens.len() {
+            match self.step_one(tokens, i) {
+                Step::EndOfOptions => return tokens.get(i + 1).map(|t| vec![(i + 1, t.as_str())]).unwrap_or_default(),
+                Step::Positional => return vec![(i, tokens[i].as_str())],
+                Step::Next(words) => i += words,
+                Step::Refused => return Vec::new(),
+                Step::Either => return self.first_positionals_branched(tokens, i),
+            }
+        }
+        Vec::new()
+    }
+
+    fn first_positionals_branched<'a>(&self, tokens: &'a [Token], split: usize) -> Vec<(usize, &'a str)> {
+        let n = tokens.len();
+        let mut visited = vec![false; n + 1];
+        let mut stack = vec![(split + 2).min(n), split + 1];
+        let mut found = Vec::new();
+        while let Some(mut i) = stack.pop() {
+            while i < n && !visited[i] {
+                visited[i] = true;
+                match self.step_one(tokens, i) {
+                    Step::EndOfOptions => {
+                        if let Some(t) = tokens.get(i + 1) {
+                            found.push((i + 1, t.as_str()));
+                        }
+                        break;
+                    }
+                    Step::Positional => {
+                        found.push((i, tokens[i].as_str()));
+                        break;
+                    }
+                    Step::Next(words) => i += words,
+                    Step::Either => {
+                        stack.push((i + 2).min(n));
+                        stack.push(i + 1);
+                        break;
+                    }
+                    Step::Refused => break,
+                }
+            }
+        }
+        found.sort_by_key(|&(idx, _)| idx);
+        found.dedup_by_key(|&mut (idx, _)| idx);
+        found
+    }
+
+    fn scan_cluster(&self, token: &str, next: Option<&Token>) -> Step {
         let bytes = token.as_bytes();
         let mut j = 1;
         while j < bytes.len() {
@@ -179,10 +208,10 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
                 if j + 1 == bytes.len() {
                     let flag = format!("-{}", char::from(b));
                     return match value_words(self.standalone, self.valued, self.tolerance.values, &flag, next) {
-                        NextWords::None => ClusterStep::Next(1),
-                        NextWords::One => ClusterStep::Next(2),
-                        NextWords::Either => ClusterStep::Either,
-                        NextWords::Refused => ClusterStep::Refused,
+                        NextWords::None => Step::Next(1),
+                        NextWords::One => Step::Next(2),
+                        NextWords::Either => Step::Either,
+                        NextWords::Refused => Step::Refused,
                     };
                 }
                 j += 1 + digits;
@@ -195,18 +224,18 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
             }
             if self.valued.contains_short(b) {
                 if glued {
-                    return ClusterStep::Next(1);
+                    return Step::Next(1);
                 }
                 return match short_value_words(self.standalone, self.valued, self.tolerance.values, token, j, next) {
-                    NextWords::None => ClusterStep::Next(1),
-                    NextWords::One => ClusterStep::Next(2),
-                    NextWords::Either => ClusterStep::Either,
-                    NextWords::Refused => ClusterStep::Refused,
+                    NextWords::None => Step::Next(1),
+                    NextWords::One => Step::Next(2),
+                    NextWords::Either => Step::Either,
+                    NextWords::Refused => Step::Refused,
                 };
             }
-            return if self.tolerance.unknown.allows_short() { ClusterStep::Positional } else { ClusterStep::Refused };
+            return if self.tolerance.unknown.allows_short() { Step::Positional } else { Step::Refused };
         }
-        ClusterStep::Next(1)
+        Step::Next(1)
     }
 }
 
@@ -218,5 +247,15 @@ pub(super) fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     mut accept: impl FnMut(&str) -> bool,
 ) -> Option<PositionalScan> {
     let walk = FlagWalk { standalone, valued, tolerance };
-    walk.scan(tokens, 1, &mut accept, &mut Vec::new())
+    walk.scan(tokens, &mut accept)
+}
+
+pub(super) fn first_positionals<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &'a [Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+) -> Vec<(usize, &'a str)> {
+    let walk = FlagWalk { standalone, valued, tolerance };
+    walk.first_positionals(tokens)
 }
