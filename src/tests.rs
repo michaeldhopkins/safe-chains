@@ -2101,7 +2101,7 @@ safe! {
     csplit_workspace_regex: "csplit ./book.txt /^Chapter/ {*}",
     // a real network URL — its in-path `..` is a URL segment, not a filesystem escape
     curl_url_with_dotdot: "curl https://x.com/a/../b",
-    aria2c_url_with_dotdot: "aria2c http://x.com/a/../b",
+    aria2c_url_with_dotdot: "aria2c -d downloads http://x.com/a/../b",
 }
 
 /// A command wrapper must RE-VALIDATE the command it runs — it can never turn a denied inner

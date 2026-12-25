@@ -1211,7 +1211,7 @@ mod behavior_specs {
         spec_wget_worktree_out: "wget -O /tmp/x.zip http://x",
         // scheme-aware locus: a network URL is not a local path, so a `..` in it never denies
         spec_curl_network_dotdot: "curl https://x.com/a/../b",
-        spec_aria2c_network_dotdot: "aria2c http://x.com/a/../b",
+        spec_aria2c_network_dotdot: "aria2c -d downloads http://x.com/a/../b",
         // system-write set: worktree forms still allow (patterns/effects/identities untouched)
         spec_sox_worktree: "sox in.wav out.wav reverb",
         spec_csplit_worktree: "csplit -f ./out file.txt /1/",

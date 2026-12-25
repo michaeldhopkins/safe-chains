@@ -105,7 +105,7 @@ fn ordinary_addresses_in_address_positions_stay_approved() {
     for cmd in [
         "curl https://x.com/a/../b",
         "curl https://x.com/a/../b -o out.json",
-        "aria2c http://x.com/a/../b",
+        "aria2c -o out.bin http://x.com/a/../b",
         "wget https://example.com/a.tar.gz",
         "open https://example.com",
         "git -c core.askPass=false ls-remote https://github.com/foo/bar",
@@ -114,7 +114,7 @@ fn ordinary_addresses_in_address_positions_stay_approved() {
     }
     for cmd in [
         "curl https://x.com/a/../b",
-        "aria2c http://x.com/a/../b",
+        "aria2c -o out.bin http://x.com/a/../b",
         "wget https://example.com/a.tar.gz",
         "open -u https://example.com",
         "git -c core.askPass=false ls-remote https://github.com/foo/bar",
