@@ -501,10 +501,12 @@ fn cd_through_outside_or_divergent_link_asks_while_same_place_keeps_answer() {
         format!("cd {abs_ol} && bash x.sh"),
         "cd a/b/ol && cd ../evil && bash x.sh".to_string(),
         "cd a/b/ol && cd .. && echo x > a.txt".to_string(),
+        "cd a/b/ol && cd .. && git status".to_string(),
         "pushd a/b/ol/../evil && bash x.sh".to_string(),
         "cd a/b/ol && cat ../../fake-home/.claude/.credentials.json".to_string(),
         "cd a/b/ol && bash ../evil/x.sh".to_string(),
-        "cd deep_link/.. && echo x > a.txt".to_string(),
+        "cd deep_link/.. && echo x > .git/config".to_string(),
+        "cd deep_link/../.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && bash x.sh".to_string(),
         "cd loop_a/.. && echo x > a.txt".to_string(),
@@ -522,6 +524,8 @@ fn cd_through_outside_or_divergent_link_asks_while_same_place_keeps_answer() {
         "cd same_link/../other && echo x > a.txt".to_string(),
         "cd same_link/../other && bash x.sh".to_string(),
         "cd same_link && cd ../other && echo x > a.txt".to_string(),
+        "cd deep_link/.. && echo x > a.txt".to_string(),
+        "cd deep_link && cd .. && git status".to_string(),
     ] {
         assert!(f.cli_allows(&f.root, &cmd), "CLI refused ordinary/same-place cd: {cmd}");
         assert!(f.hook_allows(&f.root, &cmd), "hook refused ordinary/same-place cd: {cmd}");
@@ -546,15 +550,16 @@ proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig::with_cases(32))]
     #[test]
     fn cd_dotdot_asks_whenever_spelled_and_followed_places_differ(
-        kind in 0usize..4,
+        kind in 0usize..5,
         form in 0usize..4,
     ) {
         let f = LinkFixture::new();
-        let (first, tail, same_place) = match kind {
+        let (first, tail, both_inside_root) = match kind {
             0 => ("sub", "../other", true),
             1 => ("same_link", "../other", true),
-            2 => ("a/b/ol", "../evil", false),
-            _ => ("deep_link", "..", false),
+            2 => ("deep_link", "..", true),
+            3 => ("a/b/ol", "../evil", false),
+            _ => ("deep_link", "../..", false),
         };
         let cmd = match form {
             0 => format!("cd {first}/{tail} && echo x > a.txt"),
@@ -563,6 +568,6 @@ proptest::proptest! {
             _ => format!("cd {first} && cd {tail} && echo x > a.txt"),
         };
         let verdict = command_verdict_in(&cmd, PathCtx::new(Some(f.root.clone()), Root::Known(f.root.clone()), None));
-        proptest::prop_assert_eq!(verdict.is_allowed(), same_place, "cmd={}", cmd);
+        proptest::prop_assert_eq!(verdict.is_allowed(), both_inside_root, "cmd={}", cmd);
     }
 }
