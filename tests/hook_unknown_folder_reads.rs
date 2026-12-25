@@ -148,3 +148,77 @@ fn a_json_array_is_not_an_envelope_for_any_harness() {
     }
     assert!(read.is_empty(), "read as an envelope: {read:#?}");
 }
+
+/// Cursor defaults to `none`; every other supported tool keeps `developer`, and `--unknown-folder`
+/// still wins over the default in every tool, Cursor included.
+#[test]
+fn missing_folder_default_is_none_only_for_cursor_and_flag_wins() {
+    let expected: &[(&str, FolderLevel)] = &[
+        ("claude", FolderLevel::Developer),
+        ("codex", FolderLevel::Developer),
+        ("antigravity", FolderLevel::Developer),
+        ("cursor", FolderLevel::None),
+        ("gemini", FolderLevel::Developer),
+        ("grok", FolderLevel::Developer),
+        ("copilot", FolderLevel::Developer),
+        ("qwen", FolderLevel::Developer),
+        ("droid", FolderLevel::Developer),
+        ("opencode", FolderLevel::Developer),
+    ];
+    let registry = safe_chains::targets::registry();
+    let mut names: Vec<&str> = registry.iter().map(|t| t.name()).collect();
+    let mut listed: Vec<&str> = expected.iter().map(|(n, _)| *n).collect();
+    names.sort_unstable();
+    listed.sort_unstable();
+    assert_eq!(names, listed, "table must cover every supported tool");
+
+    let _home = isolate_home::home();
+    let _ctx = pathctx::enter(PathCtx::new(Some(UNKNOWN_WORKDIR.to_string()), Root::Known("/work/projects/app".to_string()), None));
+    for target in &registry {
+        let want = expected.iter().find(|(n, _)| *n == target.name()).expect("in table").1;
+        for format in target.hook_formats() {
+            assert_eq!(
+                safe_chains::targets::unknown_folder_level(format, None),
+                Some(want),
+                "{}: default unknown-folder level",
+                target.name()
+            );
+            for choice in [FolderLevel::None, FolderLevel::Reads, FolderLevel::Developer, FolderLevel::Workspace] {
+                assert_eq!(
+                    safe_chains::targets::unknown_folder_level(format, Some(choice)),
+                    Some(choice),
+                    "{}: --unknown-folder={} must win",
+                    target.name(),
+                    choice.name()
+                );
+            }
+        }
+    }
+
+    let fixture = Fixture::new();
+    let cursor_read = fixture.envelope("cat config").to_string();
+    let (stdout, stderr, code) =
+        hooks::run_hook_in(&["hook", "cursor", "--unknown-folder=reads"], &cursor_read, Some(&fixture.project), Some(fixture.home.path()));
+    assert_eq!(code, 0, "cursor --unknown-folder=reads: {stderr}");
+    let body: Value = serde_json::from_str(stdout.trim()).expect("cursor JSON");
+    assert_eq!(body["permission"], "allow", "cursor --unknown-folder=reads must override default none: {stdout}");
+
+    let codex_env = json!({
+        "hook_event_name": "PermissionRequest",
+        "tool_name": "Bash",
+        "tool_input": {"command": "echo hi > out.txt"},
+        "cwd": fixture.project,
+    })
+    .to_string();
+    let (stdout, stderr, code) = hooks::run_hook_in(&["hook", "codex"], &codex_env, Some(&fixture.project), Some(fixture.home.path()));
+    assert_eq!(code, 0, "codex default: {stderr}");
+    let body: Value = serde_json::from_str(stdout.trim()).unwrap_or(Value::Null);
+    assert_eq!(
+        body.pointer("/hookSpecificOutput/decision/behavior").and_then(Value::as_str),
+        Some("allow"),
+        "codex default developer must approve plain write: {stdout}"
+    );
+    let (stdout, stderr, code) =
+        hooks::run_hook_in(&["hook", "codex", "--unknown-folder=none"], &codex_env, Some(&fixture.project), Some(fixture.home.path()));
+    assert_eq!((stdout.as_str(), code), ("", 0), "codex --unknown-folder=none must withhold approval: {stderr}");
+}
