@@ -14,13 +14,6 @@ mod hooks;
 mod plain_hook;
 use plain_hook::run_hook;
 
-/// These tests are about what the `developer` level approves; the default approves nothing that
-/// needs the folder.
-fn choose_developer(home: &std::path::Path) {
-    std::fs::create_dir_all(home.join(".config")).expect("mkdir .config");
-    std::fs::write(home.join(".config/safe-chains.toml"), "[unknown_folder]\nwrites = \"developer\"\n").expect("write config");
-}
-
 struct Sandbox {
     home: tempfile::TempDir,
     proj: String,
@@ -31,7 +24,6 @@ impl Sandbox {
         let home = hooks::canonical_tempdir();
         let proj = format!("{}/projects/proj", home.path().display());
         std::fs::create_dir_all(format!("{proj}/sub")).expect("mkdir");
-        choose_developer(home.path());
         Self { home, proj }
     }
 
@@ -555,8 +547,7 @@ fn a_lower_configured_level_withholds_the_approval() {
     let s = Sandbox::new();
     let home = hooks::canonical_tempdir();
     std::fs::create_dir_all(home.path().join(".config")).expect("mkdir");
-    std::fs::write(home.path().join(".config/safe-chains.toml"), "level = \"paranoid\"\n[unknown_folder]\nwrites = \"developer\"\n")
-        .expect("write config");
+    std::fs::write(home.path().join(".config/safe-chains.toml"), "level = \"paranoid\"\n").expect("write config");
     let read = s.permission_request("Bash", "cat README.md");
     assert_eq!(behavior(&s.codex(&read)).as_deref(), Some("allow"), "precondition: the read is approved at the default level");
     assert_eq!(s.codex_at_home(home.path(), &read), "", "paranoid must not approve a file read");

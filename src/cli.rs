@@ -147,8 +147,7 @@ pub enum Subcommand {
 
         /// How far to assume a project when this tool does not say which folder the command runs
         /// in: none, reads, developer or workspace. Overrides `[unknown_folder] writes` in
-        /// ~/.config/safe-chains.toml. Default: none, which approves nothing that reads or writes
-        /// in the folder.
+        /// ~/.config/safe-chains.toml. Default: none for Cursor, developer for every other tool.
         #[arg(long, value_name = "LEVEL", value_parser = ["none", "reads", "developer", "workspace"])]
         unknown_folder: Option<String>,
 

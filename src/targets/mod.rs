@@ -295,11 +295,20 @@ fn within_unknown_workdir_ceiling(format: &dyn HookFormat, verdict: crate::Verdi
         || matches!(verdict, Verdict::Allowed(level) if level <= SafetyLevel::SafeRead)
 }
 
+pub fn default_unknown_folder_level(target_name: &str) -> crate::pathctx::anchor::FolderLevel {
+    match target_name {
+        "cursor" => crate::pathctx::anchor::FolderLevel::None,
+        _ => crate::pathctx::anchor::FolderLevel::DEFAULT,
+    }
+}
+
 pub fn unknown_folder_level(
+    target_name: &str,
     format: &dyn HookFormat,
     flag: Option<crate::pathctx::anchor::FolderLevel>,
 ) -> Option<crate::pathctx::anchor::FolderLevel> {
-    command_folder_is_unknown(format).then(|| flag.unwrap_or_else(|| crate::registry::folder_config::user_setting().level()))
+    let default = default_unknown_folder_level(target_name);
+    command_folder_is_unknown(format).then(|| flag.unwrap_or_else(|| crate::registry::folder_config::user_setting().level_or(default)))
 }
 
 pub(crate) fn env_root(var: &str) -> Option<String> {

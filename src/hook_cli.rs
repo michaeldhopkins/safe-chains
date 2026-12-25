@@ -190,7 +190,7 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     safe_chains::pathctx::note_reported_cwd(reported, runs_there);
     // Only a caller that declares its commands run in a sandbox (`--sandboxed`) may honour `repository_roots`.
     let _sandboxed = opts.sandboxed.then(safe_chains::pathctx::consumer::enter_sandboxed_consumer);
-    let _folder = targets::unknown_folder_level(format, opts.unknown_folder).map(safe_chains::pathctx::folder::enter);
+    let _folder = targets::unknown_folder_level(target_name, format, opts.unknown_folder).map(safe_chains::pathctx::folder::enter);
     // The auto-approve ceiling comes from the write-protected user config (`~/.config/safe-chains.toml`,
     // `level = "…"`). Absent → the default developer band. An UPPER level (network-admin) RAISES it —
     // git push / bulk-object-read become reachable; a LOWER level (reader/editor) TIGHTENS it — a read-

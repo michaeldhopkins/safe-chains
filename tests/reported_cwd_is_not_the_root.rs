@@ -550,9 +550,6 @@ fn a_root_that_climbs_through_a_link_asks_for_every_harness_that_names_a_root() 
     for dir in [&app, &other, &deep] {
         std::fs::create_dir_all(dir).expect("mkdir");
     }
-    // A call naming no folder is judged at the chosen level, which is what reads the root here.
-    std::fs::create_dir_all(home.join(".config")).expect("mkdir .config");
-    std::fs::write(home.join(".config/safe-chains.toml"), "[unknown_folder]\nwrites = \"developer\"\n").expect("write config");
     let ordinary = projects.join("link-to-app");
     std::os::unix::fs::symlink(&app, &ordinary).expect("ordinary link");
     std::os::unix::fs::symlink(&other, app.join("to-other")).expect("link to other");

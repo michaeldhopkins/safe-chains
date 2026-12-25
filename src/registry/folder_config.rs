@@ -9,7 +9,7 @@ use crate::pathctx::anchor::FolderLevel;
 /// What the user config says about writes in an unknown folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
-    /// No config, or no `writes` in it: the default level applies.
+    /// No config, or no `writes` in it: the tool's default level applies.
     Unset,
     Level(FolderLevel),
     /// The file or the value could not be read. Treated as `none`, the strictest level, since a
@@ -19,8 +19,12 @@ pub enum Setting {
 
 impl Setting {
     pub fn level(&self) -> FolderLevel {
+        self.level_or(FolderLevel::DEFAULT)
+    }
+
+    pub fn level_or(&self, default: FolderLevel) -> FolderLevel {
         match self {
-            Setting::Unset => FolderLevel::DEFAULT,
+            Setting::Unset => default,
             Setting::Level(l) => *l,
             Setting::Unreadable(_) => FolderLevel::None,
         }
@@ -73,13 +77,16 @@ mod tests {
         assert_eq!(parse(""), Setting::Unset);
         assert_eq!(parse("level = \"editor\"\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n"), Setting::Unset);
         assert_eq!(parse("[unknown_folder]\n"), Setting::Unset);
-        assert_eq!(Setting::Unset.level(), FolderLevel::None);
+        assert_eq!(Setting::Unset.level(), FolderLevel::Developer);
+        assert_eq!(Setting::Unset.level_or(FolderLevel::None), FolderLevel::None);
+        assert_eq!(Setting::Unset.level_or(FolderLevel::Developer), FolderLevel::Developer);
         for bad in
             ["[unknown_folder]\nwrites = \"devloper\"\n", "[unknown_folder]\nwrites = 3\n", "not toml {{{", "unknown_folder = \"reads\"\n"]
         {
             let got = parse(bad);
             assert!(matches!(got, Setting::Unreadable(_)), "{bad}: {got:?}");
             assert_eq!(got.level(), FolderLevel::None, "{bad}");
+            assert_eq!(got.level_or(FolderLevel::Developer), FolderLevel::None, "{bad}");
         }
     }
 }

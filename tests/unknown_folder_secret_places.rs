@@ -1,12 +1,11 @@
-//! The rule behind the default folder level, stated against the classifier itself: what is approved
-//! without knowing the folder is approved in every folder, the worst ones included.
+//! The rule behind Cursor's default folder level (`none`), stated against the classifier itself:
+//! what is approved without knowing the folder is approved in every folder, the worst ones included.
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
-use safe_chains::pathctx::anchor::FolderLevel;
 use safe_chains::pathctx::{self, PathCtx, Root, folder};
-use safe_chains::targets::UNKNOWN_WORKDIR;
+use safe_chains::targets::{self, UNKNOWN_WORKDIR};
 
 const ROOT: &str = "/work/projects/app";
 
@@ -28,7 +27,7 @@ fn allowed(command: &str) -> bool {
 
 fn allowed_unknown(command: &str) -> bool {
     let _ctx = pathctx::enter(PathCtx::new(Some(UNKNOWN_WORKDIR.to_string()), Root::Known(ROOT.to_string()), None));
-    let _folder = folder::enter(FolderLevel::DEFAULT);
+    let _folder = folder::enter(targets::default_unknown_folder_level("cursor"));
     allowed(command)
 }
 

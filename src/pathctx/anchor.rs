@@ -73,7 +73,7 @@ pub enum FolderLevel {
 }
 
 impl FolderLevel {
-    pub const DEFAULT: FolderLevel = FolderLevel::None;
+    pub const DEFAULT: FolderLevel = FolderLevel::Developer;
     pub const NAMES: [&'static str; 4] = ["none", "reads", "developer", "workspace"];
 
     pub fn parse(name: &str) -> Option<FolderLevel> {
