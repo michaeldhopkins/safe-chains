@@ -420,7 +420,6 @@ fn plain_msbuild_properties_and_pytest_ini_options_are_approved() {
 fn a_valued_flag_that_is_not_a_path_still_takes_any_value() {
     for command in [
         "rspec --tag ~slow spec",
-        "rspec --pattern /tmp/y/x spec",
         "pytest -k /tmp/y tests",
         "pytest --basetemp ./tmp tests",
         "pytest -m slow tests",

@@ -192,11 +192,19 @@ pub(crate) fn rails_settings_refused(tokens: &[Token]) -> bool {
         .filter(|word| !word.starts_with('-'))
         .filter_map(|word| word.split_once('='))
         .collect();
-    !crate::pathctx::rails_env::settings_are_safe(&trailing, mode) || rails_test_selects_non_test_env(tokens)
+    !crate::pathctx::rails_env::settings_are_safe(&trailing, mode) || rails_test_flags_refused(tokens)
 }
 
-fn rails_test_selects_non_test_env(tokens: &[Token]) -> bool {
-    if tokens.get(1).map(Token::as_str) != Some("test") {
+fn is_rails_test_sub(tokens: &[Token]) -> bool {
+    tokens.get(1).map(Token::as_str).is_some_and(|sub| sub == "test" || sub.starts_with("test:"))
+}
+
+fn name_filter_reads_like_path(value: &str) -> bool {
+    value.starts_with('/') && !(value.len() >= 2 && value.ends_with('/'))
+}
+
+fn rails_test_flags_refused(tokens: &[Token]) -> bool {
+    if !is_rails_test_sub(tokens) {
         return false;
     }
     let mut i = 2;
@@ -218,6 +226,28 @@ fn rails_test_selects_non_test_env(tokens: &[Token]) -> bool {
             }
         } else if let Some(val) = word.strip_prefix("-e").filter(|rest| !rest.is_empty())
             && val != "test"
+        {
+            return true;
+        }
+        if matches!(word, "-n" | "--name") {
+            if tokens.get(i + 1).map(Token::as_str).is_some_and(name_filter_reads_like_path) {
+                return true;
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(val) = word.strip_prefix("--name=").or_else(|| word.strip_prefix("-n=")) {
+            if name_filter_reads_like_path(val) {
+                return true;
+            }
+        } else if let Some(val) = word.strip_prefix("-n").filter(|rest| !rest.is_empty()) {
+            if name_filter_reads_like_path(val) {
+                return true;
+            }
+        } else if word.starts_with('-')
+            && !word.starts_with("--")
+            && word.ends_with('n')
+            && tokens.get(i + 1).map(Token::as_str).is_some_and(name_filter_reads_like_path)
         {
             return true;
         }

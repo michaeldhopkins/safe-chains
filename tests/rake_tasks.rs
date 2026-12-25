@@ -340,3 +340,63 @@ fn rake_rails_test_and_rspec_share_one_settings_gate_across_all_spellings() {
         assert!(verdict_in_project(cmd).is_allowed(), "ordinary command must stay allowed: {cmd}");
     }
 }
+
+#[test]
+fn ruby_runner_code_operands_and_name_filters_gate_outside_files() {
+    let denied = [
+        "rails test:system /tmp/e.rb",
+        "rails test:units /tmp/e.rb",
+        "rails test:functionals /tmp/e.rb",
+        "rails test:integration /tmp/e.rb",
+        "bundle exec rails test:system /tmp/e.rb",
+        "rails test:system .git/e.rb",
+        "rails test -n /tmp/evil.rb",
+        "rails test --name /tmp/evil.rb",
+        "rails test --name=/tmp/evil.rb",
+        "rails test -n=/tmp/evil.rb",
+        "rails test -n/tmp/evil.rb",
+        "rails test -n /",
+        "rails test:system -n /tmp/evil.rb",
+        "rails test:units -e production",
+        "rspec -O /tmp/o",
+        "rspec --options /tmp/o",
+        "rspec --options=/tmp/o",
+        "bundle exec rspec -O /tmp/o",
+        "rspec -P /tmp/x",
+        "rspec --pattern /tmp/evil.rb",
+        "rspec --pattern=/tmp/evil.rb",
+        "bundle exec rspec -P /tmp/evil.rb",
+        "parallel_rspec /tmp/x_spec.rb",
+        "parallel_test /tmp/x_test.rb",
+        "parallel_cucumber /tmp/x.feature",
+        "parallel_rspec -o -r/tmp/x.rb spec",
+        "parallel_rspec --test-options -r/tmp/x.rb spec",
+        "parallel_rspec --test-options=-r/tmp/x.rb spec",
+        "parallel_rspec -o=-r/tmp/x.rb spec",
+        "bundle exec parallel_rspec /tmp/x_spec.rb",
+        "bundle exec parallel_rspec -o '-r/tmp/x.rb' spec",
+    ];
+    for cmd in denied {
+        assert_eq!(verdict_in_project(cmd), Verdict::Denied, "must deny: {cmd}");
+    }
+
+    let allowed = [
+        "rails test:system test/system/login_test.rb",
+        "rails test:units test/models/user_test.rb",
+        "rails test:functionals test/controllers/users_controller_test.rb",
+        "rails test:integration test/integration/flow_test.rb",
+        "rails test -n test_login",
+        "rails test -n /user/",
+        "rails test --name /test_user/",
+        "rails test --name=/test_user/",
+        "rspec -O .rspec",
+        "rspec --options ./spec/custom.opts",
+        "rspec -P spec/models/user_spec.rb",
+        "parallel_rspec spec",
+        "parallel_test -n 4 test",
+        "parallel_cucumber features",
+    ];
+    for cmd in allowed {
+        assert!(verdict_in_project(cmd).is_allowed(), "must allow: {cmd}");
+    }
+}

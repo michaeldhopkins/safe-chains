@@ -656,6 +656,22 @@ flags = { "--deprecation-out" = "write", "--out" = "write", "-o" = "write" }
 positional = "exec"
 flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
 
+[roles."rails test:system"]
+positional = "exec"
+flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
+
+[roles."rails test:units"]
+positional = "exec"
+flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
+
+[roles."rails test:functionals"]
+positional = "exec"
+flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
+
+[roles."rails test:integration"]
+positional = "exec"
+flags = { "-n" = "ignore", "--name" = "ignore", "-e" = "ignore", "--environment" = "ignore", "--seed" = "ignore" }
+
 # `--out`/`-o` names the report file. The autocorrect family (-a/-A/-x and the deprecated
 # --auto-correct* / --safe-auto-correct spellings) REWRITES every inspected file in place, so under
 # any of them the positionals are write-targets; a bare run only reports.
