@@ -41,7 +41,7 @@ fn env_unset_long_spellings_match_short_repeated_and_mixed() {
             format!("env -i --unset=FOO -u BAR --unset BAZ PATH=/usr/bin {inner}"),
             format!("env --ignore-environment --unset=FOO -u BAR PATH=/usr/bin {inner}"),
         ] {
-            assert_eq!(verdict_in_project(&cleared_form), Verdict::Denied, "{cleared_form}");
+            assert_eq!(verdict_in_project(&cleared_form), base, "{cleared_form}");
         }
     }
     for denied in [
@@ -157,12 +157,39 @@ fn unsetting_protective_variables_is_refused_in_every_spelling() {
             assert!(!allowed_in_project(&form), "must refuse dropping protective var: {form}");
         }
     }
-    for clear_cmd in
-        ["env -i mise ls", "env -i cargo build", "env -i git fetch", "env -i ls", "env --ignore-environment ls", "env -i PATH=/usr/bin ls"]
-    {
+    for clear_cmd in [
+        "env -i mise ls",
+        "env -i PATH=/usr/bin mise ls",
+        "env -i PATH=/usr/bin timeout 10 mise ls",
+        "env -i PATH=/usr/bin bash -c 'mise ls'",
+        "env -i cargo build",
+        "env -i PATH=/usr/bin cargo build",
+        "env -i git fetch",
+        "env -i PATH=/usr/bin git fetch",
+        "env -i npx eslint src/",
+        "env -i PATH=/usr/bin npx eslint src/",
+        "env -i kubectl version --client",
+        "env -i PATH=/usr/bin kubectl version --client",
+        "env -i bash -c 'ls'",
+        "env -i git status",
+        "env -i PATH= ls",
+        "env -i PATH=/tmp/evil ls",
+    ] {
         assert!(!allowed_in_project(clear_cmd), "must refuse env -i dropping protective vars: {clear_cmd}");
     }
-    assert!(allowed_in_project("env -i FOO=bar"));
+    for clear_ok in [
+        "env -i ls",
+        "env --ignore-environment ls",
+        "env -i date",
+        "env -i PATH=/usr/bin ls",
+        "env -i PATH=/usr/bin:/bin git status",
+        "env -i HOME=/work/u/proj/x PATH=/usr/bin:/bin git status",
+        "env -i PATH=/usr/bin:/bin bash -c 'ls'",
+        "env -i PATH=/usr/bin:/bin npm_config_strict_ssl=true npx eslint src/",
+        "env -i FOO=bar",
+    ] {
+        assert!(allowed_in_project(clear_ok), "must allow env -i when no protective var for inner cmd is dropped: {clear_ok}");
+    }
     assert!(allowed_in_project("export -n FOO; ls"));
     assert!(allowed_in_project("declare +x FOO; ls"));
     for benign in ["FOO", "GIT_PAGER", "LD_PRELOAD", "GIT_SSL_NO_VERIFY", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "HOME"] {

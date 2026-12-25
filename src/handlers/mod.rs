@@ -157,6 +157,9 @@ pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
     if verdict.is_allowed() && crate::pathgate::should_deny(crate::registry::canonical_name(cmd), tokens) {
         return Verdict::Denied;
     }
+    if verdict.is_allowed() && crate::envvars::cleared_env_refuses(crate::registry::canonical_name(cmd), tokens, verdict) {
+        return Verdict::Denied;
+    }
     if verdict.is_allowed() && refuses_its_arguments(tokens, verdict) {
         return Verdict::Denied;
     }

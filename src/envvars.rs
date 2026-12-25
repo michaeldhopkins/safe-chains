@@ -37,8 +37,8 @@ mod option_string;
 mod prefix;
 pub(crate) use exported::exported_verdict;
 pub(crate) use prefix::{
-    clear_env_verdict, deferred_env, eager_env, is_plain_assignment_name, is_reading_git_invocation, prefix_assignment_verdict,
-    unset_verdict,
+    cleared_env_refuses, deferred_env, eager_env, enter_cleared_env, is_plain_assignment_name, is_reading_git_invocation,
+    prefix_assignment_verdict, unset_verdict,
 };
 mod rebind;
 use option_string::option_string_verdict;

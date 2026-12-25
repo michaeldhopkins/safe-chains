@@ -55,8 +55,8 @@ pub fn is_safe_env(tokens: &[Token]) -> Verdict {
         return if cleared && !expands { assigned } else { Verdict::Denied };
     }
     let _config = crate::pathctx::bind_ripgrep_config(config);
+    let _cleared = cleared.then(|| crate::envvars::enter_cleared_env(&pairs));
     if cleared {
-        assigned = assigned.combine(crate::envvars::clear_env_verdict());
         unset.extend(crate::cst::opaque::SESSION_VARS.iter().filter(|name| **name != "PWD").map(ToString::to_string));
     }
     let _unset = crate::cst::enter_unset(unset);
@@ -331,7 +331,7 @@ pub fn command_docs() -> Vec<crate::docs::CommandDoc> {
         CommandDoc::handler(
             "env",
             "https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation",
-            "Strips flags (-u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.",
+            "Strips flags (-i, --ignore-environment, -u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.",
             "wrappers",
         ),
         CommandDoc::handler(
@@ -371,6 +371,7 @@ mod tests {
         env_multiple_vars: "env FOO=bar BAZ=qux git status",
         env_unset_flag: "env -u FOO git log",
         env_cleared_vars_only: "env -i FOO=bar",
+        env_ignore_flag_with_restated_path: "env -i PATH=/usr/bin ls",
         nice_safe_command: "nice git log",
         nice_with_priority: "nice -n 10 cargo test",
         ionice_safe_command: "ionice git log",
@@ -384,7 +385,7 @@ mod tests {
     }
 
     denied! {
-        env_ignore_flag_drops_protective_vars: "env -i PATH=/usr/bin ls",
+        env_ignore_flag_drops_protective_vars: "env -i mise ls",
         dotenv_bundle_exec_rspec_denied: "dotenv bundle exec rspec spec/foo_spec.rb",
         dotenv_with_file_rspec_denied: "dotenv -f .env.test bundle exec rspec",
         dotenv_with_cascade_rspec_denied: "dotenv -c test bundle exec rspec",

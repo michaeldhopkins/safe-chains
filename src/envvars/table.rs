@@ -115,6 +115,8 @@ pub(super) struct Entry {
     empty: Empty,
     #[serde(default)]
     unset: Unset,
+    #[serde(default)]
+    protects: Vec<String>,
     /// On `command`: a value that names a path is judged as a file the project runs, and a bare
     /// name is judged as a command.
     #[serde(default)]
@@ -182,6 +184,7 @@ pub(crate) struct Rule {
     pub(super) syntax: OptionSyntax,
     pub(super) presence: bool,
     pub(crate) unset: Unset,
+    pub(crate) protects: Vec<String>,
     pub(super) project_path: ProjectPath,
     pub(super) usual: Vec<String>,
 }
@@ -212,6 +215,7 @@ pub(super) static TABLE: LazyLock<Compiled> = LazyLock::new(|| {
             syntax: entry.syntax,
             presence: entry.empty == Empty::Judged,
             unset: entry.unset,
+            protects: entry.protects,
             project_path: entry.project_path,
             usual: entry.usual,
         };

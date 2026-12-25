@@ -333,10 +333,12 @@ measured = false
 [env.PATH]
 shape = "command-search"
 unset = "refused"
+protects = ["path-search"]
 because = "the shell finds every bare command name in these folders, in order (measured: PATH=<dir> and an empty PATH both ran a planted program named after a safe tool)"
 [env.path]
 shape = "command-search"
 unset = "refused"
+protects = ["path-search"]
 because = "zsh ties the path array to PATH, so assigning or appending to it changes where bare names are found (measured: path+=(.) ran a planted program)"
 
 # ── Terminal multiplexers ────────────────────────────────────────────────────
@@ -364,6 +366,7 @@ measured = false
 [env.MISE_PARANOID]
 shape = "opaque"
 unset = "refused"
+protects = ["mise"]
 because = "enables mise's paranoid security checks (strict config trust and integrity verification); turning it off or unsetting it weakens them"
 measured = false
 [env."MISE_*"]
@@ -1001,6 +1004,7 @@ measured = false
 shape = "allowed-values"
 allowed = ["true", "TRUE", "1"]
 unset = "refused"
+protects = ["npm", "npx", "pnpm", "yarn", "corepack", "bun"]
 because = "false/0 turns off certificate checks on every npm/pnpm registry fetch; true/1 and empty keep strict SSL on"
 measured = false
 [env.npm_config_cafile]
@@ -1100,6 +1104,7 @@ because = "additional object directories to read"
 [env.GIT_ALLOW_PROTOCOL]
 shape = "opaque"
 unset = "refused"
+protects = ["git-network", "cargo", "jj", "go", "mise", "bundle", "gem", "pip", "uv", "npm", "pnpm", "yarn", "composer", "brew", "gh", "glab"]
 because = "the transports git may use; listing ext lets a remote URL name a command git runs"
 measured = false
 [env."GIT_TRACE*"]
@@ -1768,11 +1773,13 @@ measured = false
 [env.CARGO_HTTP_SSL_VERSION]
 shape = "opaque"
 unset = "refused"
+protects = ["cargo", "rustup"]
 because = "http.ssl-version: the TLS versions cargo accepts, so an old one lets a proxy downgrade and alter downloads"
 measured = false
 [env.CARGO_HTTP_SSL_VERSION_MIN]
 shape = "opaque"
 unset = "refused"
+protects = ["cargo", "rustup"]
 because = "http.ssl-version.min, the lowest TLS version cargo accepts"
 measured = false
 [env.CARGO_HTTP_SSL_VERSION_MAX]
@@ -1783,6 +1790,7 @@ measured = false
 shape = "allowed-values"
 allowed = ["true"]
 unset = "refused"
+protects = ["cargo", "rustup"]
 because = "http.check-revoke: false makes cargo accept a revoked certificate; true and empty keep revocation checks on"
 measured = false
 # git reads these for every https transport, including the git cargo runs under
@@ -1804,11 +1812,13 @@ measured = false
 [env.GIT_SSL_VERSION]
 shape = "opaque"
 unset = "refused"
+protects = ["git-network", "cargo", "jj", "go", "mise", "bundle", "gem", "pip", "uv", "npm", "pnpm", "yarn", "composer", "brew", "gh", "glab"]
 because = "the TLS version git asks curl for, so an old one allows a downgrade"
 measured = false
 [env.GIT_SSL_CIPHER_LIST]
 shape = "opaque"
 unset = "refused"
+protects = ["git-network", "cargo", "jj", "go", "mise", "bundle", "gem", "pip", "uv", "npm", "pnpm", "yarn", "composer", "brew", "gh", "glab"]
 because = "the ciphers git lets curl use, so a weak list allows a downgrade"
 measured = false
 [env."CARGO_CREDENTIAL_ALIAS_*"]
@@ -2298,6 +2308,7 @@ measured = false
 [env.KUBECTL_KUBERC]
 shape = "opaque"
 unset = "refused"
+protects = ["kubectl"]
 because = "switches kubectl's reading of a kuberc file on or off"
 measured = false
 [env.KUBECACHEDIR]
