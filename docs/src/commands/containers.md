@@ -8,7 +8,7 @@
 - **images**: Flags: --all, --digests, --help, --history, --json, --no-trunc, --noheading, --quiet, -a, -h, -n, -q. Valued: --filter, --format, -f. Positional args accepted
 - **info**: Flags: --debug, --help, -h. Valued: --format
 - **inspect**: Flags: --help, -h. Valued: --format, --type, -f, -t. Positional args accepted
-- **version**: Flags: --help, -h. Valued: --format, --json
+- **version**: Flags: --help, --json, -h. Valued: --format
 - Allowed standalone flags: --help, --version, -h, -v
 
 ### `buildctl`

@@ -220,6 +220,7 @@
 - **session**: Flags: --help, -h
 - **timings**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
+- Bare invocation allowed
 
 **Examples:**
 

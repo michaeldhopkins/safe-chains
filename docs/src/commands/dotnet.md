@@ -78,12 +78,12 @@
 
 - **database list**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --json, --project, --startup-project, -p, -s
 - **database**: Flags: --help, -h, --verbose
-- **dbcontext info**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --context, --framework, --json, --project, --runtime, --startup-project, -c, -p, -s
-- **dbcontext list**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --json, --project, --startup-project, -p, -s
+- **dbcontext info**: Flags: --help, --json, --no-build, --prefix-output, -h. Valued: --configuration, --context, --framework, --project, --runtime, --startup-project, -c, -p, -s
+- **dbcontext list**: Flags: --help, --json, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --project, --startup-project, -p, -s
 - **dbcontext**: Flags: --help, -h, --verbose
 - **help**: Positional args accepted
 - **migrations has-pending-model-changes**: Flags: --help, --no-build, -h. Valued: --configuration, --context, --framework, --project, --startup-project, -c, -p, -s
-- **migrations list**: Flags: --help, --no-build, --no-color, --no-connect, --prefix-output, -h. Valued: --configuration, --connection, --context, --framework, --json, --msbuildprojectextensionspath, --project, --runtime, --startup-project, -c, -p, -s
+- **migrations list**: Flags: --help, --json, --no-build, --no-color, --no-connect, --prefix-output, -h. Valued: --configuration, --connection, --context, --framework, --msbuildprojectextensionspath, --project, --runtime, --startup-project, -c, -p, -s
 - **migrations**: Flags: --help, -h, --verbose
 - Allowed standalone flags: --help, --version, -h, -v
 

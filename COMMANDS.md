@@ -839,7 +839,7 @@ Aliases: `whatis`
 - **board list**: Flags: --help, --watch, -h, -w. Valued: --discovery-timeout, --format
 - **board listall**: Flags: --help, -h. Valued: --format
 - **board search**: Flags: --help, --show-hidden, -h. Valued: --format
-- **compile**: Flags: --clean, --export-binaries, --help, --only-compilation-database, --quiet, --show-properties, --verbose, --warnings, -h, -q, -v. Valued: --build-cache-path, --build-path, --build-property, --config-file, --encrypt-key, --export-dir, --fqbn, --input-dir, --input-file, --keys-keychain, --libraries, --library, --log-file, --log-level, --no-color, --optimize-for-debug, --port, --profile, --programmer, --protocol, --show-properties, --sign-key, --vid-pid, --warnings, --upload. Positional args accepted
+- **compile**: Flags: --clean, --export-binaries, --help, --no-color, --only-compilation-database, --quiet, --show-properties, --verbose, --warnings, -h, -q, -v. Valued: --build-cache-path, --build-path, --build-property, --config-file, --encrypt-key, --export-dir, --fqbn, --input-dir, --input-file, --keys-keychain, --libraries, --library, --log-file, --log-level, --optimize-for-debug, --port, --profile, --programmer, --protocol, --show-properties, --sign-key, --vid-pid, --warnings, --upload. Positional args accepted
 - **completion**: Flags: --help, -h. Positional args accepted
 - **config dump**: Flags: --help, -h. Valued: --format
 - **config get**: Flags: --help, -h
@@ -2383,8 +2383,8 @@ Aliases: `@biomejs/biome`
 ### `bombardier`
 <p class="cmd-url"><a href="https://github.com/codesenberg/bombardier">https://github.com/codesenberg/bombardier</a></p>
 
-- Allowed standalone flags: --help, --version, -h, -v
-- Allowed valued flags: --body, --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --method, --no-print, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -k, -l, -m, -n, -o, -p, -q, -r, -t
+- Allowed standalone flags: --help, --no-print, --version, -h, -v
+- Allowed valued flags: --body, --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --method, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -k, -l, -m, -n, -o, -p, -q, -r, -t
 - Hyphen-prefixed positional arguments accepted
 
 ### `borg`
@@ -2539,7 +2539,7 @@ Aliases: `@biomejs/biome`
 - **images**: Flags: --all, --digests, --help, --history, --json, --no-trunc, --noheading, --quiet, -a, -h, -n, -q. Valued: --filter, --format, -f. Positional args accepted
 - **info**: Flags: --debug, --help, -h. Valued: --format
 - **inspect**: Flags: --help, -h. Valued: --format, --type, -f, -t. Positional args accepted
-- **version**: Flags: --help, -h. Valued: --format, --json
+- **version**: Flags: --help, --json, -h. Valued: --format
 - Allowed standalone flags: --help, --version, -h, -v
 
 ### `buildctl`
@@ -4701,12 +4701,12 @@ Aliases: `neato`, `twopi`, `circo`, `fdp`, `sfdp`, `patchwork`, `osage`, `nop`
 
 - **database list**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --json, --project, --startup-project, -p, -s
 - **database**: Flags: --help, -h, --verbose
-- **dbcontext info**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --context, --framework, --json, --project, --runtime, --startup-project, -c, -p, -s
-- **dbcontext list**: Flags: --help, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --json, --project, --startup-project, -p, -s
+- **dbcontext info**: Flags: --help, --json, --no-build, --prefix-output, -h. Valued: --configuration, --context, --framework, --project, --runtime, --startup-project, -c, -p, -s
+- **dbcontext list**: Flags: --help, --json, --no-build, --prefix-output, -h. Valued: --configuration, --framework, --project, --startup-project, -p, -s
 - **dbcontext**: Flags: --help, -h, --verbose
 - **help**: Positional args accepted
 - **migrations has-pending-model-changes**: Flags: --help, --no-build, -h. Valued: --configuration, --context, --framework, --project, --startup-project, -c, -p, -s
-- **migrations list**: Flags: --help, --no-build, --no-color, --no-connect, --prefix-output, -h. Valued: --configuration, --connection, --context, --framework, --json, --msbuildprojectextensionspath, --project, --runtime, --startup-project, -c, -p, -s
+- **migrations list**: Flags: --help, --json, --no-build, --no-color, --no-connect, --prefix-output, -h. Valued: --configuration, --connection, --context, --framework, --msbuildprojectextensionspath, --project, --runtime, --startup-project, -c, -p, -s
 - **migrations**: Flags: --help, -h, --verbose
 - Allowed standalone flags: --help, --version, -h, -v
 
@@ -5515,6 +5515,13 @@ Aliases: `gfalse`
 
 - Allowed standalone flags: --brief, --debug, --dereference, --extension, --help, --keep-going, --list, --mime, --mime-encoding, --mime-type, --no-buffer, --no-dereference, --no-pad, --no-sandbox, --preserve-date, --print0, --raw, --special-files, --uncompress, --uncompress-noreport, --version, -0, -D, -I, -L, -N, -S, -V, -Z, -b, -d, -h, -i, -k, -l, -n, -p, -r, -s, -z
 - Allowed valued flags: --exclude, --exclude-quiet, --files-from, --magic-file, --parameter, --separator, -F, -P, -e, -f, -m
+
+**Examples:**
+
+- `file ./a`
+- `file -b ./a`
+- `file -f ./list.txt`
+- `file -m ./magic ./a`
 
 ### `fileproviderctl`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/fileproviderctl.1.html">https://keith.github.io/xcode-man-pages/fileproviderctl.1.html</a></p>
@@ -6856,8 +6863,8 @@ Aliases: `godot4`
 ### `gotestsum`
 <p class="cmd-url"><a href="https://github.com/gotestyourself/gotestsum">https://github.com/gotestyourself/gotestsum</a></p>
 
-- Allowed standalone flags: --debug, --dry-run, --force-cache, --format-hide-empty-pkg, --help, --ignore-non-json-output-lines, --junitfile-hide-empty-pkg, --no-color, --raw-command, --rerun-fails-only-root-cases, --watch, --watch-chdir, -h
-- Allowed valued flags: --format, --format-hivis, --format-icons, --hide-summary, --junitfile, --junitfile-project-name, --junitfile-testcase-classname, --junitfile-testsuite-name, --max-fails, --packages, --post-run-command, --rerun-fails, --rerun-fails-max-failures, --rerun-fails-report, --rerun-fails-run-root-test, --watch-skip-tests
+- Allowed standalone flags: --debug, --dry-run, --force-cache, --format-hide-empty-pkg, --format-hivis, --help, --ignore-non-json-output-lines, --junitfile-hide-empty-pkg, --no-color, --raw-command, --rerun-fails-only-root-cases, --rerun-fails-run-root-test, --watch, --watch-chdir, -h, --rerun-fails
+- Allowed valued flags: --format, --format-icons, --hide-summary, --junitfile, --junitfile-project-name, --junitfile-testcase-classname, --junitfile-testsuite-name, --max-fails, --packages, --post-run-command, --rerun-fails-max-failures, --rerun-fails-report, --watch-skip-tests, --rerun-fails
 - Bare invocation allowed
 
 **Examples:**
@@ -7274,7 +7281,7 @@ Aliases: `ghead`
 - **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --args, --concurrency, --selector, --values, -l
 - **list**: Flags: --help, --keep-temp-dir, --output, --skip-charts, -h. Valued: --output, --selector, -l
 - **status**: Flags: --help, -h. Valued: --args, --concurrency, --selector, -l
-- **template**: Flags: --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --debug, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
+- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
 - **version**: Flags: --full, --help, --output, -h. Valued: --output, -o
 - Allowed standalone flags: --help, --version, -h, -v
 
@@ -8371,7 +8378,7 @@ Aliases: `nbconvert`
 
 - **archive**: Flags: --exclude-env-vars, --help, -h. Valued: --archive-out, --config, --include-system-env-vars, --out, -O, -c, -o. Positional args accepted
 - **completion**: Flags: --help, -h. Positional args accepted
-- **convert**: Flags: --correlate, --help, -h. Valued: --enable-status-code-checks, --no-batch, --only, --output, --return-on-failed-check, --skip, -o. Positional args accepted
+- **convert**: Flags: --correlate, --help, --no-batch, -h. Valued: --enable-status-code-checks, --only, --output, --return-on-failed-check, --skip, -o. Positional args accepted
 - **help**: Positional args accepted
 - **inspect**: Flags: --execution-requirements, --help, -h. Positional args accepted
 - **version**: Flags: --help, -h
@@ -15697,6 +15704,7 @@ Aliases: `gsort`
 - **session**: Flags: --help, -h
 - **timings**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
+- Bare invocation allowed
 
 **Examples:**
 
@@ -17663,8 +17671,8 @@ Aliases: `vi`, `view`, `rvim`, `vimdiff`, `rview`, `ex`
 ### `vyper`
 <p class="cmd-url"><a href="https://docs.vyperlang.org/en/latest/compiling-a-contract.html">https://docs.vyperlang.org/en/latest/compiling-a-contract.html</a></p>
 
-- Allowed standalone flags: --abi, --abi-python, --asm, --ast, --bin-runtime, --bytecode, --bytecode-runtime, --combined-json, --debug, --devdoc, --external-interface, --help, --hex-ir, --interface, --ir, --metadata, --no-bytecode-metadata, --opcodes, --opcodes-runtime, --source-map, --standard-json, --storage-layout, --traceback, --userdoc, --version, -f, -h
-- Allowed valued flags: --evm-version, -f, --no-optimize, --optimize, --output-dir, --output-format, --storage-layout, -O, -o, -p, --root-folder
+- Allowed standalone flags: --abi, --abi-python, --asm, --ast, --bin-runtime, --bytecode, --bytecode-runtime, --combined-json, --debug, --devdoc, --external-interface, --help, --hex-ir, --interface, --ir, --metadata, --no-bytecode-metadata, --no-optimize, --opcodes, --opcodes-runtime, --source-map, --standard-json, --storage-layout, --traceback, --userdoc, --version, -f, -h
+- Allowed valued flags: --evm-version, -f, --optimize, --output-dir, --output-format, --storage-layout, -O, -o, -p, --root-folder
 - Hyphen-prefixed positional arguments accepted
 
 ### `w`
@@ -17928,7 +17936,7 @@ Aliases: `vi`, `view`, `rvim`, `vimdiff`, `rview`, `ex`
 <p class="cmd-url"><a href="https://www.gnu.org/software/wget/">https://www.gnu.org/software/wget/</a></p>
 
 - Allowed standalone flags: --ask-password, --auth-no-challenge, --background, --backup-converted, --backups, --cache, --check-certificate, --content-disposition, --continue, --convert-file-only, --convert-links, --debug, --delete-after, --dns-cache, --dont-remove-listing, --follow-ftp, --force-directories, --force-html, --ftp-stmlf, --help, --hsts, --html-extension, --http-keep-alive, --ignore-case, --ignore-length, --inet4-only, --inet6-only, --keep-badhash, --keep-session-cookies, --metalink-over-http, --mirror, --no-check-certificate, --no-clobber, --no-config, --no-cookies, --no-directories, --no-dns-cache, --no-glob, --no-host-directories, --no-hsts, --no-http-keep-alive, --no-iri, --no-parent, --no-passive-ftp, --no-proxy, --no-remove-listing, --no-use-server-timestamps, --no-verbose, --no-warc-compression, --no-warc-digests, --no-warc-keep-log, --page-requisites, --passive-ftp, --preserve-permissions, --protocol-directories, --proxy, --quiet, --random-wait, --recursive, --relative, --report-speed, --retr-symlinks, --retry-connrefused, --save-headers, --server-response, --show-progress, --span-hosts, --spider, --strict-comments, --timestamping, --unlink, --use-server-timestamps, --verbose, --version, --warc-cdx, --xattr, -4, -6, -E, -F, -H, -K, -L, -N, -S, -V, -b, -c, -d, -h, -k, -m, -nc, -nd, -nh, -nv, -p, -q, -r, -s, -v, -x, -Z, --cookies, --restrict-file-names
-- Allowed valued flags: --certificate, --certificate-type, --ciphers, --config, --connect-timeout, --crl-file, --cut-dirs, --directory-prefix, --dns-servers, --dns-timeout, --domains, --egd-file, --exclude-directories, --exclude-domains, --execute, --follow-tags, --ftp-password, --ftp-user, --header, --hsts-file, --http-password, --http-user, --ignore-tags, --include-directories, --input-file, --input-metalink, --level, --limit-rate, --load-cookies, --local-encoding, --max-redirect, --metalink-index, --output-document, --output-file, --password, --post-data, --post-file, --prefer-family, --preferred-location, --private-key, --private-key-type, --progress, --proxy-password, --proxy-user, --quota, --random-file, --read-timeout, --referer, --regex-type, --reject, --reject-regex, --rejected-log, --remote-encoding, --retry-on-http-error, --save-cookies, --secure-protocol, --start-pos, --timeout, --tries, --user, --user-agent, --wait, --waitretry, --warc-dedup, --warc-file, --warc-header, --warc-max-size, --warc-tempdir, -A, -B, -D, -I, -O, -P, -Q, -R, -T, -U, -X, -Y, -a, -e, -i, -l, -o, -t, -w, --cookies, --restrict-file-names
+- Allowed valued flags: --certificate, --certificate-type, --ciphers, --config, --connect-timeout, --crl-file, --cut-dirs, --directory-prefix, --dns-servers, --dns-timeout, --domains, --egd-file, --exclude-directories, --exclude-domains, --follow-tags, --ftp-password, --ftp-user, --header, --hsts-file, --http-password, --http-user, --ignore-tags, --include-directories, --input-file, --input-metalink, --level, --limit-rate, --load-cookies, --local-encoding, --max-redirect, --metalink-index, --output-document, --output-file, --password, --post-data, --post-file, --prefer-family, --preferred-location, --private-key, --private-key-type, --progress, --proxy-password, --proxy-user, --quota, --random-file, --read-timeout, --referer, --regex-type, --reject, --reject-regex, --rejected-log, --remote-encoding, --retry-on-http-error, --save-cookies, --secure-protocol, --start-pos, --timeout, --tries, --user, --user-agent, --wait, --waitretry, --warc-dedup, --warc-file, --warc-header, --warc-max-size, --warc-tempdir, -A, -B, -D, -I, -O, -P, -Q, -R, -T, -U, -X, -Y, -a, -i, -l, -o, -t, -w, --cookies, --restrict-file-names
 - Hyphen-prefixed positional arguments accepted
 
 **Examples:**
@@ -18344,8 +18352,8 @@ Aliases: `gwhoami`
 ### `xxd`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/xxd.1.html">https://man7.org/linux/man-pages/man1/xxd.1.html</a></p>
 
-- Allowed standalone flags: --autoskip, --bits, --capitalize, --decimal, --ebcdic, --help, --include, --little-endian, --plain, --postscript, --revert, --uppercase, --version, -C, -E, -V, -a, -b, -d, -e, -h, -i, -p, -r, -u, -decimal, -include, -plain, -postscript, -ps, -uppercase
-- Allowed valued flags: --color, --cols, --groupsize, --len, --name, --offset, --seek, -R, -c, -g, -l, -n, -o, -s, -cols, -groupsize, -len, -name, -offset, -seek, -skip
+- Allowed standalone flags: --autoskip, --bits, --capitalize, --decimal, --color, --ebcdic, --help, --include, --little-endian, --plain, --postscript, --revert, --uppercase, --version, -C, -E, -V, -a, -b, -d, -e, -h, -i, -p, -r, -u, -decimal, -include, -plain, -postscript, -ps, -uppercase
+- Allowed valued flags: --cols, --groupsize, --len, --name, --offset, --seek, -R, -c, -g, -l, -n, -o, -s, -cols, -groupsize, -len, -name, -offset, -seek, -skip
 - Bare invocation allowed
 
 **Examples:**

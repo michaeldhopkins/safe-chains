@@ -774,7 +774,7 @@ Aliases: `g++`, `cc`, `c++`
 - **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --args, --concurrency, --selector, --values, -l
 - **list**: Flags: --help, --keep-temp-dir, --output, --skip-charts, -h. Valued: --output, --selector, -l
 - **status**: Flags: --help, -h. Valued: --args, --concurrency, --selector, -l
-- **template**: Flags: --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --debug, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
+- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
 - **version**: Flags: --full, --help, --output, -h. Valued: --output, -o
 - Allowed standalone flags: --help, --version, -h, -v
 
