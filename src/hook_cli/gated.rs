@@ -54,7 +54,7 @@ pub(super) fn gated_response(
                 engine_level,
                 confined_unknown,
             );
-            return format.render_deny(&reason);
+            return format.render_deny(&with_folder_remedy(format, reason));
         }
         safe_chains::targets::GatedPolicy::Ask => {
             if deny_unapproved {
@@ -75,7 +75,7 @@ pub(super) fn gated_response(
                 engine_level,
                 confined_unknown,
             );
-            return format.render_ask(&reason);
+            return format.render_ask(&with_folder_remedy(format, reason));
         }
         safe_chains::targets::GatedPolicy::Defer => {
             if deny_unapproved {
@@ -85,6 +85,15 @@ pub(super) fn gated_response(
     }
 
     finish_deferred(format, &input.command, explanation, engine_level, overreach, boundary, overreach_why.as_deref())
+}
+
+/// Adds what the agent can do about a folder the hook was not told, where the harness has a way.
+fn with_folder_remedy(format: &dyn HookFormat, reason: String) -> String {
+    let unknown = safe_chains::pathctx::cwd().is_some_and(|cwd| safe_chains::pathctx::folder::is_unknown(&cwd));
+    match format.folder_remedy().filter(|_| unknown) {
+        Some(remedy) => format!("{reason} {remedy}"),
+        None => reason,
+    }
 }
 
 /// A Defer harness does not veto. Several refused segments are named here, each with its own fix.

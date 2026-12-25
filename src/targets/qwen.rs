@@ -100,7 +100,7 @@ struct QwenHookEnvelope {
 
 impl HookFormat for QwenHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: QwenHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: QwenHookEnvelope = super::envelope(stdin)?;
         if let Some(name) = &envelope.tool_name
             && name != QwenHookFormat::SHELL_TOOL
             && name != "Bash"

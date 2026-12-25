@@ -116,7 +116,7 @@ impl HookFormat for CopilotHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
         // Copilot 1.0.129 sends `toolArgs` as an object; older builds sent a JSON-encoded string.
         // Accept both so existing callers keep working alongside the current CLI.
-        let envelope: CopilotHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: CopilotHookEnvelope = super::envelope(stdin)?;
 
         // No matcher: every tool arrives here. A named non-bash tool abstains. A missing name is
         // not a tool we recognized, so the envelope is unreadable.

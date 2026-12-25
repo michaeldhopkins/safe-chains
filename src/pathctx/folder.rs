@@ -59,14 +59,21 @@ pub fn level() -> Option<FolderLevel> {
     LEVEL.with(Cell::get)
 }
 
-/// Whether writes are being judged at all: a level above `reads` is in force.
+/// Whether writes are being judged one by one: a level other than `reads` is in force. At `none`
+/// that is what lets a write that names its own place through, and nothing else.
 pub fn judges_writes() -> bool {
-    level().is_some_and(|l| l > FolderLevel::Reads)
+    level().is_some_and(|l| l != FolderLevel::Reads)
 }
 
 /// What this evaluation decided, in order, for `--explain`.
 pub fn notes() -> Vec<Note> {
     NOTES.with(|n| n.borrow().clone())
+}
+
+/// Whether `cwd` is unknown and nothing is to be assumed about it: whatever a command takes from
+/// the folder it runs in is then unjudged.
+pub(crate) fn assumes_nothing_in(cwd: &str) -> bool {
+    level() == Some(FolderLevel::None) && is_unknown(cwd)
 }
 
 /// Whether `cwd` is the unknown folder or a directory below it (`cd sub` from there).
@@ -90,6 +97,10 @@ pub(super) fn place(cwd: &str, path: &str, stated: Option<Use>) -> Option<String
     let level = level()?;
     if path.starts_with('/') || path.starts_with('~') || !is_unknown(cwd) {
         return None;
+    }
+    // The folder could be `~/.ssh`, so a relative path names nothing that can be judged.
+    if level == FolderLevel::None {
+        return Some(NOWHERE.to_string());
     }
     if !use_.mutates() && super::reported_is_secret() {
         return Some(NOWHERE.to_string());
@@ -158,7 +169,7 @@ pub(crate) fn judge_leaf(tokens: &[Token], with_env: bool, classify: impl FnOnce
         return verdict;
     }
     let here_unknown = super::cwd().is_some_and(|c| is_unknown(&c));
-    let Some(level) = level().filter(|l| *l > FolderLevel::Reads && here_unknown) else {
+    let Some(level) = level().filter(|l| *l != FolderLevel::Reads && here_unknown) else {
         let verdict = verdict.combine(cwd_write_verdict(declared, frame.named_write || frame.nested_accounted));
         if verdict.is_allowed() {
             mark_parent_accounted();

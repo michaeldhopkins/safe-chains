@@ -144,16 +144,19 @@ Cursor exposes a dedicated `beforeShellExecution` event that fires only on shell
     "beforeShellExecution": [
       {
         "command": "safe-chains hook cursor",
-        "timeout": 30
+        "timeout": 30,
+        "failClosed": true
       }
     ]
   }
 }
 ```
 
-Cursor hooks fail-open by default. If you want safe-chains failures to block (rather than silently letting commands through), add `"failClosed": true` to the entry.
+Cursor runs a command when its hook fails, unless the entry says `"failClosed": true`. Setup writes it. If your entry lacks it, setup says so and leaves your file as it is. safe-chains answers within about ten seconds, and a command it cannot check in that time is not approved.
 
-safe-chains was last run inside Cursor's CLI (`cursor-agent` 2026.07.16) on 2026-07-17: the hook ran, a `deny` stopped the command, and an `allow` did not skip Cursor's own prompt. Newer Cursor versions have not been tested.
+Cursor tells the hook which folder a command runs in only when the model sets `working_directory` on its Shell tool, and its shell keeps the folder from one command to the next. Without `working_directory`, safe-chains approves nothing that reads or writes in the folder, and its refusal says to set it.
+
+What Cursor does with a hook's answer was last checked in its CLI (`cursor-agent` 2026.12.23) on 2026-12-25, non-interactively, with a project-level hooks file and a stand-in hook that gave each answer. A `deny` stopped the command. With `failClosed`, an empty answer or exit code 1 stopped it too; without it, both let the command run. An `ask` did not stop the command under `--force`. Not tested on this version: whether an `allow` skips Cursor's own prompt (it did not in 2026.07.16), what Cursor does when the hook times out, and the Cursor IDE.
 
 ## Grok CLI (xAI)
 

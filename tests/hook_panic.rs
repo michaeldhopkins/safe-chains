@@ -323,8 +323,10 @@ fn test_codex_permission_request_panic_exits_2() {
 #[test]
 fn failure_output_is_render_failure() {
     let _home = isolate_home::home();
-    let hook = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/hook_cli.rs")).expect("hook_cli.rs");
-    assert!(hook.contains("render_failure("), "the failure body is built inline instead of HookFormat::render_failure");
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let read = |file: &str| std::fs::read_to_string(src.join(file)).unwrap_or_else(|_| panic!("read {file}"));
+    let hook = read("hook_cli.rs");
+    assert!(read("hook_fail.rs").contains("render_failure("), "the failure body is built inline instead of HookFormat::render_failure");
     assert!(!hook.contains("\"decision\": \"deny\""), "antigravity's failure decision is still inlined in the hook");
 }
 

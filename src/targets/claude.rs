@@ -91,7 +91,7 @@ struct ClaudeHookEnvelope {
 
 impl HookFormat for ClaudeHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: ClaudeHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: ClaudeHookEnvelope = super::envelope(stdin)?;
         // Self-filter on the tool before requiring `tool_input.command`: a real Read/Write/Edit
         // envelope carries no `command` field, and must stay silent rather than trigger an ask.
         if let Some(name) = &envelope.tool_name

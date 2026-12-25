@@ -1,12 +1,12 @@
 # Security
 
-safe-chains is an allowlist-only command checker. It auto-approves bash commands that it can verify as safe. Any command not explicitly recognized is left for the human to approve.
+safe-chains is an allowlist-only command checker. It auto-approves bash commands that it can verify as safe. Any command not explicitly recognized is not approved.
 
 ## What it prevents
 
 Auto-approval of destructive, write, or state-changing commands. An agentic tool cannot use safe-chains to bypass permission prompts for `rm`, `git push`, `sed -i`, `curl -X POST`, or any command/flag combination not in the allowlist.
 
-Auto-approval of **credential reads**. `cat ~/.ssh/id_rsa`, `~/.aws/credentials`, `~/.npmrc`, `/etc/shadow`, another user's home, a raw device — refused, and a directory grant never widens to reach one. Also refused: any command that reads files it never names, since there is nothing to check the shield against — a recursive search, glob, traversal or recursive copy rooted above your project (`grep -r secret ~`, `cp -r ~ ./backup`).
+Auto-approval of **credential reads**. `cat ~/.ssh/id_rsa`, `~/.aws/credentials`, `~/.npmrc`, `/etc/shadow`, another user's home, a raw device — refused, and a directory grant never widens to reach one. Also refused: any command that reads files it never names, since there is nothing to check the shield against — a recursive search, glob, traversal or recursive copy rooted above your project (`grep -r secret ~`, `cp -r ~ ./backup`). Where the tool does not say which folder a command runs in, nothing that reads or writes there is approved ([details](safety-levels.md#when-the-hook-cannot-see-the-folder)).
 
 Note the shape of this: ordinary reads outside your project **are** auto-approved (`cat /etc/hosts`, `cat ~/.zshrc`). The protection is about which file, not where it sits.
 
@@ -30,7 +30,7 @@ A project's `.safe-chains.toml` must be trusted before safe-chains honors it. Se
 
 - Information disclosure inside your project: files in your project (and any [trusted directories](how-it-works.md#trusted-directories) you grant) are readable, so `cat .env` sends their contents to the model provider. safe-chains gates by location, not by content; it won't stop a read inside a directory you've allowed.
 - Filesystem confinement: safe-chains is NOT a sandbox. If you manually approve a dangerous command, safe-chains will not stop it. If you replace a safe binary with an evil binary, safe-chains will let it run. It reads command strings with no analysis of the binary it's running. The one exception is a glob such as `*.txt`: it lists what the glob matches in the working directory, to make sure none of the names starts with a dash and could be read as an option, like a file named `-rf`. Links created by another process racing the check, or brought into a tree by git, jj, or an archive unpacker on the same line, are not seen before the command runs. For real confinement, pair it with an OS sandbox or the harness's own file controls. safe-chains' job is to auto-approve the safe commands so the prompts you DO get are meaningful.
-- Unrecognized commands: commands safe-chains doesn't handle are passed through to the normal permission flow for your harness.
+- Unrecognized commands: safe-chains does not approve them. What happens next depends on the tool: some ask you, and some, Cursor among them, are told to block the command.
 - **Anything that is not a shell command.** safe-chains is a hook on the shell tool. It sees the command string an agent is about to run and nothing else. An agent's own file-editing tools, the ones that read and write files directly without going through a shell, never reach it. So the protections below hold for the shell and not beyond it: safe-chains will refuse `echo x > ~/.config/safe-chains.toml` in the shell, and it cannot see that same file being rewritten by a file-edit tool. Use your harness's own file permissions for that; safe-chains is not a substitute for them. This is worth re-checking now and then, because harnesses add tools, and a new tool that runs commands some other way is a new surface safe-chains does not cover yet.
 - Chaining with broad approvals: if you add patterns like `Bash(bash *)` to your Claude Code settings, safe-chains will match them per-segment without recursive validation, matching Claude Code's own behavior. Those patterns apply only when the harness is Claude Code; another tool running safe-chains gets its own classification and nothing borrowed. See [Cleaning up approved commands](configuration.md#cleaning-up-approved-commands).
 

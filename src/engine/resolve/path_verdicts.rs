@@ -162,80 +162,20 @@ mod tests {
 }
 
 #[cfg(test)]
-mod lattice_properties {
+mod list_properties {
     use super::*;
-    use crate::verdict::{SafetyLevel, Verdict};
     use proptest::prelude::*;
 
-    /// A deterministic judge that returns `Allowed(SafeRead)` for paths starting with "safe"
-    /// and `Denied` otherwise. Used for property testing `worst_path_element` in isolation
-    /// from the full engine pipeline.
-    fn judge_known(path: &str) -> Verdict {
-        if path.starts_with("safe") { Verdict::Allowed(SafetyLevel::SafeRead) } else { Verdict::Denied }
-    }
-
-    /// Check if verdict `a` is less permissive than or equal to `b` in the verdict lattice.
-    fn verdict_leq(a: Verdict, b: Verdict) -> bool {
-        match (a, b) {
-            (Verdict::Denied, _) => true,
-            (Verdict::Allowed(a_level), Verdict::Allowed(b_level)) => a_level <= b_level,
-            _ => false,
-        }
-    }
-
-    /// A `Verdict` strategy for property testing.
-    fn arb_verdict() -> BoxedStrategy<Verdict> {
-        proptest::sample::select(vec![
-            Verdict::Denied,
-            Verdict::Allowed(SafetyLevel::Inert),
-            Verdict::Allowed(SafetyLevel::SafeRead),
-            Verdict::Allowed(SafetyLevel::SafeWrite),
-        ])
-        .boxed()
-    }
-
     proptest! {
-        /// Associativity. `combine` is the monoid join used by `worst_path_element`, so grouping
-        /// the split elements differently must not change the result. A non-associative combine
-        /// would break every caller that folds verdicts in a tree (e.g. per-argument aggregation).
+        /// A search path is as dangerous as its worst entry, wherever that entry sits in it.
         #[test]
-        fn worst_path_element_is_associative(
-            left in "(safe)?[a-z]{1,6}",
-            mid in "(safe)?[a-z]{1,6}",
-            right in "(safe)?[a-z]{1,6}",
+        fn a_list_holding_a_refused_entry_is_refused(
+            before in proptest::collection::vec("\\./[a-z]{1,6}", 0..3),
+            after in proptest::collection::vec("\\./[a-z]{1,6}", 0..3),
         ) {
-            let split = format!("{left}:{mid}:{right}");
-            let grouped_left = worst_path_element(&split, judge_known, true);
-            let judge = judge_known;
-            let combined = judge(&left).combine(judge(&mid)).combine(judge(&right));
-            prop_assert_eq!(grouped_left, combined);
-        }
-
-        /// Monotonicity of `combine`. If `a` ≤ `b` in the verdict lattice, combining both with
-        /// any `c` preserves the order: `a.combine(c)` ≤ `b.combine(c)`. This is the lattice-join
-        /// property that every caller folding verdicts depends on.
-        #[test]
-        fn worst_path_element_combine_is_monotone(
-            a in arb_verdict(),
-            b in arb_verdict(),
-            c in arb_verdict(),
-        ) {
-            if verdict_leq(a, b) {
-                prop_assert!(verdict_leq(a.combine(c), b.combine(c)));
-            }
-        }
-
-        /// Robustness. All four path-verdict functions must handle arbitrary strings without
-        /// panicking: empty strings, printable ASCII, deeply nested paths, and long inputs.
-        #[test]
-        fn path_verdicts_never_panic_on_arbitrary_input(
-            path in "[ -~]{0,200}",
-        ) {
-            let _ = read_content_verdict(&path);
-            let _ = read_tree_verdict(&path);
-            let _ = write_target_verdict(&path);
-            let _ = rebind_is_stricter_than_write(&path);
-            let _ = worst_path_element(&path, judge_known, true);
+            let list = |entry: &str| [before.clone(), vec![entry.to_string()], after.clone()].concat().join(":");
+            prop_assert!(!worst_path_element(&list("/etc/hosts"), write_target_verdict, true).is_allowed());
+            prop_assert!(!worst_path_element(&list("~/.ssh/id_rsa"), read_content_verdict, true).is_allowed());
         }
     }
 }

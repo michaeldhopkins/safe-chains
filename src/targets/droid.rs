@@ -106,7 +106,7 @@ struct DroidHookEnvelope {
 
 impl HookFormat for DroidHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: DroidHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: DroidHookEnvelope = super::envelope(stdin)?;
         if let Some(name) = &envelope.tool_name
             && name != "Execute"
         {

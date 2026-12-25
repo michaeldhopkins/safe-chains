@@ -59,3 +59,31 @@ fn cursor_setup_writes_fail_closed_and_tells_about_an_entry_without_it() {
     assert!(format!("{stdout}{stderr}").contains("\"failClosed\": true"), "not told: {stdout}{stderr}");
     assert_eq!(std::fs::read_to_string(&path).expect("read"), old, "the person's file is theirs");
 }
+
+#[test]
+fn a_command_that_cannot_be_judged_in_time_is_refused_in_each_harness_dialect() {
+    let home = hooks::canonical_tempdir();
+    for target in safe_chains::targets::registry() {
+        let Some(format) = target.hook_format() else { continue };
+        let envelope = format.cwd_envelope("ls", Some(&json!(home.path())));
+        let mut command = std::process::Command::new(hooks::binary());
+        command
+            .args(["hook", target.name()])
+            .env("HOME", home.path())
+            .env_remove("XDG_CONFIG_HOME")
+            .env("SAFE_CHAINS_TEST_HOOK_DEADLINE_MS", "0")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = command.spawn().expect("spawn");
+        let _ = std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), envelope.as_bytes());
+        let out = child.wait_with_output().expect("wait");
+        let expected = format.render_failure(safe_chains::targets::RefusalCause::TooSlow);
+        assert_eq!(
+            (String::from_utf8_lossy(&out.stdout).into_owned(), out.status.code()),
+            (expected.stdout, Some(expected.exit_code)),
+            "{}",
+            target.name()
+        );
+    }
+}

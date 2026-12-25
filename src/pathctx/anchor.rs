@@ -62,6 +62,8 @@ impl Anchor {
 /// command passes when it passes both, and this one never loosens what `--level` refuses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FolderLevel {
+    /// Nothing that depends on the folder: no relative path is read or written.
+    None,
     /// Reads only; every write goes to the harness's prompt.
     Reads,
     /// What a developer approves in a known project, except deletion and paths that climb out.
@@ -71,11 +73,12 @@ pub enum FolderLevel {
 }
 
 impl FolderLevel {
-    pub const DEFAULT: FolderLevel = FolderLevel::Developer;
-    pub const NAMES: [&'static str; 3] = ["reads", "developer", "workspace"];
+    pub const DEFAULT: FolderLevel = FolderLevel::None;
+    pub const NAMES: [&'static str; 4] = ["none", "reads", "developer", "workspace"];
 
     pub fn parse(name: &str) -> Option<FolderLevel> {
         match name {
+            "none" => Some(FolderLevel::None),
             "reads" => Some(FolderLevel::Reads),
             "developer" => Some(FolderLevel::Developer),
             "workspace" => Some(FolderLevel::Workspace),
@@ -85,6 +88,7 @@ impl FolderLevel {
 
     pub fn name(self) -> &'static str {
         match self {
+            FolderLevel::None => "none",
             FolderLevel::Reads => "reads",
             FolderLevel::Developer => "developer",
             FolderLevel::Workspace => "workspace",
@@ -146,7 +150,7 @@ pub fn placement(path: &str, use_: Use, level: FolderLevel) -> Option<String> {
     if use_ == Use::Read {
         return read_placement(path);
     }
-    if level == FolderLevel::Reads {
+    if level <= FolderLevel::Reads {
         return None;
     }
     if let Some(segments) = normalize(path) {

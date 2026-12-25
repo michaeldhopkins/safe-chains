@@ -165,13 +165,18 @@ pub trait HookFormat: Send + Sync {
         HookResponse { stdout: String::new(), exit_code: 0 }
     }
 
+    /// What an agent can do when a refusal came from not knowing the folder.
+    fn folder_remedy(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Refusal when the hook cannot read the input, cannot place its directory, or did not finish.
     /// A crash keeps a `render_deny` that already refuses; otherwise exit 2 and an empty body.
     /// Unreadable and unplaceable input is exit 2 and an empty body. The caller prints the sentence
     /// on stderr only when the body is empty. Antigravity and Grok override this.
     fn render_failure(&self, cause: RefusalCause) -> HookResponse {
         match cause {
-            RefusalCause::Crashed => {
+            RefusalCause::Crashed | RefusalCause::TooSlow => {
                 let deny = self.render_deny(cause.sentence());
                 if deny.stdout.trim().is_empty() && deny.exit_code == 0 {
                     HookResponse { stdout: String::new(), exit_code: 2 }
@@ -218,6 +223,15 @@ pub trait HookFormat: Send + Sync {
     fn attach_warning(&self, response: HookResponse, _warning: &str) -> HookResponse {
         response
     }
+}
+
+/// Reads a harness's envelope, which is a JSON object. Serde would also take an array and fill a
+/// struct's fields from it by position.
+pub(crate) fn envelope<T: serde::de::DeserializeOwned>(stdin: &str) -> Result<T, ParseError> {
+    if !stdin.trim_start().starts_with('{') {
+        return Err(ParseError::unparseable("the envelope is not a JSON object"));
+    }
+    serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))
 }
 
 /// The working directory nothing can be inside: a relative path resolved against it lands outside
@@ -292,6 +306,7 @@ pub(crate) fn env_root(var: &str) -> Option<String> {
     std::env::var(var).ok().filter(|s| !s.is_empty())
 }
 
+#[derive(Clone)]
 pub struct HookResponse {
     pub stdout: String,
     pub exit_code: i32,

@@ -22,12 +22,20 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/codex")
 }
 
+/// These tests are about what the `developer` level approves; the default approves nothing that
+/// needs the folder.
+fn choose_developer(home: &std::path::Path) {
+    std::fs::create_dir_all(home.join(".config")).expect("mkdir .config");
+    std::fs::write(home.join(".config/safe-chains.toml"), "[unknown_folder]\nwrites = \"developer\"\n").expect("write config");
+}
+
 fn replay(version: &str) -> usize {
     let dir = fixtures().join(version);
     let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir).expect("fixture dir").map(|e| e.expect("entry").path()).collect();
     entries.sort();
     let home_dir = hooks::canonical_tempdir();
     let home = home_dir.path().to_string_lossy().into_owned();
+    choose_developer(home_dir.path());
     let mut cases = 0;
     for envelope_path in entries.iter().filter(|p| p.to_string_lossy().ends_with(".envelope.json")) {
         let stem = envelope_path.to_string_lossy().trim_end_matches(".envelope.json").to_string();
@@ -60,6 +68,18 @@ fn codex_0_172_0() {
 #[test]
 fn codex_0_178_0() {
     assert_eq!(replay("0.178.0"), 4, "expected safe, review-safe, remote-delete, and remote-bundle cases");
+}
+
+/// With no level chosen, a command that reads the folder it was not told is left to Codex's prompt.
+#[test]
+fn with_no_level_chosen_a_folder_less_git_status_is_not_approved() {
+    let home = hooks::canonical_tempdir();
+    let session = home.path().join("projects/proj");
+    std::fs::create_dir_all(&session).expect("mkdir");
+    let envelope = std::fs::read_to_string(fixtures().join("0.164.0/permission-request-safe.envelope.json")).expect("envelope");
+    let envelope = envelope.replace("/Users/me", &home.path().to_string_lossy());
+    let (stdout, _stderr, code) = hooks::run_hook_in(&["hook", "codex"], &envelope, Some(&session), Some(home.path()));
+    assert_eq!((stdout.as_str(), code), ("", 0));
 }
 
 #[test]

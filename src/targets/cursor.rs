@@ -37,6 +37,9 @@ impl Target for CursorTarget {
             let mut settings: Value = serde_json::from_str(&contents).map_err(|e| format!("Could not parse {}: {e}", path.display()))?;
 
             if has_safe_chains_hook(&settings) {
+                if let Some(note) = fail_open_note(&settings) {
+                    return Ok(InstallOutcome::NeedsAttention { path, note });
+                }
                 return Ok(InstallOutcome::AlreadyConfigured { path });
             }
 
@@ -80,7 +83,7 @@ struct CursorHookEnvelope {
 
 impl HookFormat for CursorHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let mut envelope: CursorHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let mut envelope: CursorHookEnvelope = super::envelope(stdin)?;
         if let Some(event) = envelope.hook_event_name.as_deref()
             && event != Self::SHELL_EVENT
         {
@@ -92,7 +95,7 @@ impl HookFormat for CursorHookFormat {
             None => return Err(ParseError::unparseable("missing field `command`")),
         };
         let root = (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0));
-        let reported = Some(envelope.cwd.unwrap_or_default());
+        let reported = Some(envelope.cwd.filter(|cwd| Path::new(cwd).is_dir()).unwrap_or_default());
         Ok(HookInput::new(command, super::envelope_dirs(root, reported, super::CwdSource::Model, None), None, None))
     }
 
@@ -129,6 +132,13 @@ impl HookFormat for CursorHookFormat {
         super::GatedPolicy::Deny
     }
 
+    fn folder_remedy(&self) -> Option<&'static str> {
+        Some(
+            "safe-chains was not told which folder this command runs in, so it approves nothing that reads or writes there. \
+             Run it again with the Shell tool's `working_directory` set to the folder.",
+        )
+    }
+
     fn render_deny(&self, reason: &str) -> HookResponse {
         let body = json!({
             "permission": "deny",
@@ -160,19 +170,32 @@ fn hook_entry(binary: &str) -> Value {
     json!({
         "command": binary,
         "timeout": 30,
+        "failClosed": true,
     })
 }
 
-fn has_safe_chains_hook(settings: &Value) -> bool {
+fn safe_chains_entries(settings: &Value) -> impl Iterator<Item = &Value> {
     settings
         .get("hooks")
         .and_then(|h| h.get("beforeShellExecution"))
         .and_then(|arr| arr.as_array())
-        .is_some_and(|entries| {
-            entries
-                .iter()
-                .any(|entry| entry.get("command").and_then(|c| c.as_str()).is_some_and(|cmd| cmd.contains("safe-chains")))
-        })
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry.get("command").and_then(|c| c.as_str()).is_some_and(|cmd| cmd.contains("safe-chains")))
+}
+
+fn has_safe_chains_hook(settings: &Value) -> bool {
+    safe_chains_entries(settings).next().is_some()
+}
+
+/// What to tell someone whose entry predates `failClosed`. Their file is left as it is.
+fn fail_open_note(settings: &Value) -> Option<&'static str> {
+    safe_chains_entries(settings)
+        .any(|entry| entry.get("failClosed").and_then(Value::as_bool) != Some(true))
+        .then_some(
+            "without \"failClosed\": true, Cursor runs the command when the hook fails. \
+             Add \"failClosed\": true to the safe-chains entry under hooks.beforeShellExecution.",
+        )
 }
 
 fn add_hook(settings: &mut Value, binary: &str) -> Result<(), String> {
@@ -307,7 +330,7 @@ mod tests {
     fn parse_input_extracts_top_level_command() {
         let parsed = CursorHookFormat.parse_input(CURSOR_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.raw_cwd(), Some("/Users/me/project"));
+        assert_eq!(parsed.raw_cwd(), Some(""), "a folder that is not there is no folder");
     }
 
     #[test]
@@ -318,9 +341,9 @@ mod tests {
 
     #[test]
     fn parse_input_takes_the_project_root_from_workspace_roots() {
-        let stdin = r#"{"command": "ls", "cwd": "/w/p/sub", "workspace_roots": ["/w/p", "/w/other"]}"#;
+        let stdin = r#"{"command": "ls", "cwd": "/usr/bin", "workspace_roots": ["/w/p", "/w/other"]}"#;
         let parsed = CursorHookFormat.parse_input(stdin).unwrap();
-        assert_eq!(parsed.raw_cwd(), Some("/w/p/sub"));
+        assert_eq!(parsed.raw_cwd(), Some("/usr/bin"));
         assert_eq!(parsed.raw_root(), Some("/w/p"), "first workspace root");
         // absent workspace_roots → no root
         let bare = CursorHookFormat.parse_input(r#"{"command": "ls"}"#).unwrap();

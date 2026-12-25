@@ -57,13 +57,20 @@ you have ever clicked through.
 
 ## When the hook cannot see the folder
 
-Some tools don't tell the hook which folder a command runs in: Codex's `PermissionRequest` when the command runs in the project folder itself, older Codex, and a Codex `PreToolUse` marked as running on another machine. There, a
-second setting decides how far writes are approved:
+Some tools don't tell the hook which folder a command runs in: Cursor unless the model sets
+`working_directory` on its Shell tool, Codex's `PermissionRequest` when the command runs in the
+project folder itself, older Codex, and a Codex `PreToolUse` marked as running on another machine.
+There safe-chains approves nothing that reads or writes in that folder: `cat notes.md` and
+`cargo build` are not approved, while `echo hi` and `cat /etc/hosts` are.
+
+If you accept that the folder may be somewhere you would not choose, such as `~/.ssh`, a second
+setting lets safe-chains assume it is a project:
 
 | Level | Approves | Examples |
 |-------|----------|----------|
+| `none` | Nothing that reads or writes in the folder (default) | `echo hi`, `cat /etc/hosts` |
 | `reads` | Reads only; every write goes to your tool's prompt | `cat notes.md`, `grep -r foo src` |
-| `developer` | Also ordinary writes, a tool's own build output and edits, and running the project (default) | `echo x > notes.md`, `cargo build`, `git commit -am x` |
+| `developer` | Also ordinary writes, a tool's own build output and edits, and running the project | `echo x > notes.md`, `cargo build`, `git commit -am x` |
 | `workspace` | Also deleting and writing into a neighbouring project | `rm -rf build`, `cp a ../lib/` |
 
 No level approves a path that climbs out of the folder, or a write to a name that means something
@@ -73,9 +80,12 @@ Set it in `~/.config/safe-chains.toml`:
 
 ```toml
 [unknown_folder]
-writes = "reads"
+writes = "developer"
 ```
 
-For one tool, pass it to the hook, which wins over the file: `safe-chains hook codex --unknown-folder=reads`.
+For one tool, pass it to the hook, which wins over the file: `safe-chains hook codex --unknown-folder=developer`.
+
+In Cursor the shell keeps its folder from one command to the next, so with any level but `none` a
+read after `cd ~/.ssh` is approved there. No level approves a relative write in Cursor.
 To check a single command the way the hook would: `safe-chains --unknown-folder reads "cargo fmt"`, and
 add `--explain` to see how each write was judged.

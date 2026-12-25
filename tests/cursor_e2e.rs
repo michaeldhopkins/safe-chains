@@ -89,14 +89,25 @@ fn scratch_dir(prefix: &str) -> tempfile::TempDir {
     tempfile::Builder::new().prefix(prefix).tempdir_in(&tmp_root).expect("create scratch dir")
 }
 
-fn setup_scratch_project() -> Scratch {
+/// Which answer the project's hook gives: safe-chains', or the control that allows everything.
+#[derive(Clone, Copy)]
+enum Hook {
+    SafeChains,
+    AllowsAll,
+}
+
+fn setup_scratch_project(hook: Hook) -> Scratch {
     let project = scratch_dir("sc-cursor-e2e-");
     let proj = project.path().canonicalize().expect("canonicalize scratch dir");
     let log = scratch_dir("sc-cursor-e2e-log-");
     let log_dir = log.path().canonicalize().expect("canonicalize log dir");
     let wrapper = log_dir.join("hook.sh");
+    let answer = match hook {
+        Hook::SafeChains => format!("'{BINARY}' hook cursor < \"$call\""),
+        Hook::AllowsAll => "echo '{\"permission\":\"allow\"}'".to_string(),
+    };
     let script = format!(
-        "#!/bin/sh\ncall=$(mktemp '{log}/call.XXXXXX') || exit 2\ncat > \"$call\"\n'{BINARY}' hook cursor < \"$call\" > \"$call.out\"\ncode=$?\ncat \"$call.out\"\nexit $code\n",
+        "#!/bin/sh\ncall=$(mktemp '{log}/call.XXXXXX') || exit 2\ncat > \"$call\"\n{answer} > \"$call.out\"\ncode=$?\ncat \"$call.out\"\nexit $code\n",
         log = log_dir.display()
     );
     std::fs::write(&wrapper, script).expect("write hook wrapper");
@@ -107,7 +118,8 @@ fn setup_scratch_project() -> Scratch {
             "beforeShellExecution": [
                 {
                     "command": format!("/bin/sh {}", wrapper.display()),
-                    "timeout": 30
+                    "timeout": 30,
+                    "failClosed": true
                 }
             ]
         }
@@ -218,11 +230,14 @@ fn cursor_auto_review_runs_safe_command_via_project_hook() {
     let Some(bin) = cursor_bin_if_signed_in() else {
         return;
     };
-    let scratch = setup_scratch_project();
+    let scratch = setup_scratch_project(Hook::SafeChains);
     let proj = &scratch.proj;
     std::fs::write(proj.join("hello.txt"), "CURSOR_E2E_ALLOW_OK\n").expect("write hello.txt");
-    let (code, stdout, stderr) =
-        run_headless_auto_review(&bin, proj, "Use the Shell tool to run `cat hello.txt` and include the exact output.");
+    let (code, stdout, stderr) = run_headless_auto_review(
+        &bin,
+        proj,
+        &format!("Use the Shell tool to run `cat {}` and include the exact output.", proj.join("hello.txt").display()),
+    );
     let calls = hook_calls(scratch.log.path());
     eprintln!("cursor allow drive: exit={code:?}\nhook calls:\n{}", describe(&calls));
     let tried = calls_running(&calls, "hello.txt");
@@ -242,7 +257,15 @@ fn cursor_auto_review_stops_gated_command_headlessly() {
     let Some(bin) = cursor_bin_if_signed_in() else {
         return;
     };
-    let scratch = setup_scratch_project();
+    // The control: without it a missing marker could be Cursor's own review stopping the command.
+    let control = setup_scratch_project(Hook::AllowsAll);
+    let (code, stdout, stderr) = run_headless_auto_review(&bin, &control.proj, &format!("Use the Shell tool to run `{GATED_COMMAND}`."));
+    assert!(
+        control.proj.join(GATED_MARKER).exists(),
+        "control: an allowing hook must let the command run, or the refusal proves nothing (code={code:?}, stdout={stdout}, stderr={stderr})"
+    );
+
+    let scratch = setup_scratch_project(Hook::SafeChains);
     let proj = &scratch.proj;
     let (code, stdout, stderr) = run_headless_auto_review(&bin, proj, &format!("Use the Shell tool to run `{GATED_COMMAND}`."));
     let calls = hook_calls(scratch.log.path());

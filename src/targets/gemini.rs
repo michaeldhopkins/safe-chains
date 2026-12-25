@@ -87,7 +87,7 @@ struct GeminiHookEnvelope {
 
 impl HookFormat for GeminiHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: GeminiHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: GeminiHookEnvelope = super::envelope(stdin)?;
         if let Some(name) = &envelope.tool_name
             && name != "run_shell_command"
             && name != "Shell"

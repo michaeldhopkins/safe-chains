@@ -59,11 +59,26 @@ pub(crate) fn json_kind(v: &serde_json::Value) -> &'static str {
 }
 
 pub enum InstallOutcome {
-    Installed { path: PathBuf },
-    Updated { path: PathBuf },
-    AlreadyConfigured { path: PathBuf },
-    OutOfDate { path: PathBuf },
-    Skipped { reason: String },
+    Installed {
+        path: PathBuf,
+    },
+    Updated {
+        path: PathBuf,
+    },
+    AlreadyConfigured {
+        path: PathBuf,
+    },
+    /// Configured, with something in the person's own entry that they should change.
+    NeedsAttention {
+        path: PathBuf,
+        note: &'static str,
+    },
+    OutOfDate {
+        path: PathBuf,
+    },
+    Skipped {
+        reason: String,
+    },
 }
 
 impl InstallOutcome {
@@ -74,6 +89,9 @@ impl InstallOutcome {
             InstallOutcome::AlreadyConfigured { path } => format!("{target_display}: already configured at {}", path.display()),
             InstallOutcome::OutOfDate { path } => {
                 format!("{target_display}: {} has local changes, so setup left it alone", path.display())
+            }
+            InstallOutcome::NeedsAttention { path, note } => {
+                format!("{target_display}: already configured at {}, {note}", path.display())
             }
             InstallOutcome::Skipped { reason } => format!("{target_display}: skipped, {reason}"),
         }

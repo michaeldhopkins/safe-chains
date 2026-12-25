@@ -156,7 +156,7 @@ impl CodexHookFormat {
     }
 
     fn parse_with_root(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
-        let envelope: CodexHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: CodexHookEnvelope = super::envelope(stdin)?;
         if let Some(event) = &envelope.hook_event_name
             && event != "PreToolUse"
         {
@@ -277,7 +277,7 @@ impl CodexPermissionRequestFormat {
     }
 
     fn parse_with_root(&self, stdin: &str, root: Option<String>) -> Result<HookInput, ParseError> {
-        let envelope: PermissionRequestEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: PermissionRequestEnvelope = super::envelope(stdin)?;
         if envelope.hook_event_name != "PermissionRequest" {
             return Err(ParseError::unknown_event(format!("not a PermissionRequest: {}", envelope.hook_event_name)));
         }

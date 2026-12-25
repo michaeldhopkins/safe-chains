@@ -175,14 +175,25 @@ mod proptests {
     use proptest::prelude::*;
 
     proptest! {
+        /// Once refused, every later charge is refused until the next input, which starts clean.
         #[test]
-        fn charge_is_sticky_once_exhausted(input_len in any::<u32>()) {
-            reset(input_len as usize);
-            let limit = STEP_BASE + STEPS_PER_BYTE * u64::from(input_len);
-            let _ = charge(0, STEP_BYTES * (limit as usize + 1));
+        fn a_spent_budget_stays_spent_until_the_next_input(first in 0..4096usize, next in 0..4096usize, later in 0..64u64) {
+            reset(first);
+            prop_assert!(!charge(u64::MAX / 2, 0));
+            prop_assert!(!charge(later, 0));
             prop_assert!(spent());
-            prop_assert!(!charge(1, 0));
-            prop_assert!(spent());
+            reset(next);
+            prop_assert!(!spent());
+            prop_assert!(charge(1, 0));
+        }
+
+        /// A longer input is never allowed less work than a shorter one.
+        #[test]
+        fn a_longer_input_is_allowed_no_less(short in 0..100_000usize, more in 0..100_000usize, attempts in 0..5_000_000u64) {
+            reset(short);
+            let fits = charge(attempts, 0);
+            reset(short + more);
+            prop_assert!(!fits || charge(attempts, 0));
         }
     }
 }

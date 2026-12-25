@@ -68,6 +68,9 @@ impl EnvSetup {
         let scratchpad_dir = canonical_tempdir();
         let inside_path = home_dir.path().join("projects/app");
         fs::create_dir_all(&inside_path).expect("create inside dir");
+        // These rows are about what the `developer` level approves where the folder is unknown.
+        fs::create_dir_all(home_dir.path().join(".config")).expect("mkdir .config");
+        fs::write(home_dir.path().join(".config/safe-chains.toml"), "[unknown_folder]\nwrites = \"developer\"\n").expect("write config");
         let session_id = "sess-12345678".to_string();
         let scratch_under_tmp = scratchpad_dir.path().join(&session_id).join("work");
         fs::create_dir_all(&scratch_under_tmp).expect("create scratchpad dir");

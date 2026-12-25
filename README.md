@@ -1,6 +1,6 @@
 # `safe-chains`
 
-safe-chains approves safe shell commands so an agent doesn't ask you each time. It runs as a hook for Claude Code, Codex, Cursor, Copilot, Grok, Antigravity, Qwen Code, Factory Droid and OpenCode, as an MCP server, or from the command line.
+safe-chains approves safe shell commands so an agent doesn't ask you each time. It runs as a hook for Claude Code, Codex, Cursor, Copilot, Grok, Antigravity, Qwen Code, Factory Droid and OpenCode, as an MCP server, or from the command line. In some of these, Cursor among them, its hook is useful for blocking a command rather than for approving one without a prompt.
 
 It knows more than 1,600 commands and checks each subcommand, flag and file path: `git log` is approved and `git push` is not. Commands joined by `&&`, `|` or `;` are checked one by one, and so are the bodies of `for`, `while` and `if`. Add your own commands in `~/.config/safe-chains.toml`.
 
@@ -24,7 +24,7 @@ This adds the Claude Code pre-hook to `~/.claude/settings.json`. Restart Claude 
 
 ## Usage
 
-With the hook configured, safe-chains runs automatically. No interaction needed. Safe commands are approved, everything else goes through the normal permission prompt.
+With the hook configured, safe-chains runs automatically. No interaction needed. Safe commands are approved. What happens to the rest depends on the tool: Claude Code asks you as usual, while Cursor is told to block it.
 
 As a CLI tool:
 

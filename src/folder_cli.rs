@@ -43,7 +43,7 @@ pub fn explain(level: Option<FolderLevel>, overall: Verdict) -> bool {
     let writes = matches!(overall, Verdict::Allowed(l) if l > SafetyLevel::SafeRead);
     print!("{}", render(level, &folder::notes(), writes));
     match overall {
-        Verdict::Allowed(l) => level > FolderLevel::Reads || l <= SafetyLevel::SafeRead,
+        Verdict::Allowed(l) => level != FolderLevel::Reads || l <= SafetyLevel::SafeRead,
         Verdict::Denied => false,
     }
 }

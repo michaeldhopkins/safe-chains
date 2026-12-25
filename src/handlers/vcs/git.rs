@@ -176,7 +176,8 @@ fn lands_outside_the_project(dir: Option<String>, reads_only: bool) -> bool {
     let Some(dir) = dir else {
         return false;
     };
-    if dir == crate::pathctx::UNRESOLVED_CWD {
+    // With no folder the repository could be any, a dotfiles one in `~` included.
+    if dir == crate::pathctx::UNRESOLVED_CWD || crate::pathctx::folder::assumes_nothing_in(&dir) {
         return true;
     }
     let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {

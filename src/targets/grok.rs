@@ -117,7 +117,7 @@ impl HookFormat for GrokHookFormat {
     /// snake_case names would miss that example, so the parser requires the camelCase keys. A
     /// snake_case envelope does not parse, and the hook denies it.
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let envelope: GrokHookEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let envelope: GrokHookEnvelope = super::envelope(stdin)?;
         // Self-filter on the tool. The hook is configured with a matcher, but a hook that fails
         // closed answers every envelope it reads, so one that names no shell tool is refused: an
         // envelope without the name cannot be told from a call to another tool. The error is

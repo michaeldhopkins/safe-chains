@@ -12,7 +12,7 @@ pub enum Setting {
     /// No config, or no `writes` in it: the default level applies.
     Unset,
     Level(FolderLevel),
-    /// The file or the value could not be read. Treated as `reads`, the strictest level, since a
+    /// The file or the value could not be read. Treated as `none`, the strictest level, since a
     /// typo must not be what loosens it.
     Unreadable(String),
 }
@@ -22,7 +22,7 @@ impl Setting {
         match self {
             Setting::Unset => FolderLevel::DEFAULT,
             Setting::Level(l) => *l,
-            Setting::Unreadable(_) => FolderLevel::Reads,
+            Setting::Unreadable(_) => FolderLevel::None,
         }
     }
 }
@@ -69,17 +69,17 @@ mod tests {
     }
 
     #[test]
-    fn absent_is_the_default_and_unreadable_is_reads() {
+    fn absent_is_the_default_and_unreadable_is_none() {
         assert_eq!(parse(""), Setting::Unset);
         assert_eq!(parse("level = \"editor\"\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n"), Setting::Unset);
         assert_eq!(parse("[unknown_folder]\n"), Setting::Unset);
-        assert_eq!(Setting::Unset.level(), FolderLevel::Developer);
+        assert_eq!(Setting::Unset.level(), FolderLevel::None);
         for bad in
             ["[unknown_folder]\nwrites = \"devloper\"\n", "[unknown_folder]\nwrites = 3\n", "not toml {{{", "unknown_folder = \"reads\"\n"]
         {
             let got = parse(bad);
             assert!(matches!(got, Setting::Unreadable(_)), "{bad}: {got:?}");
-            assert_eq!(got.level(), FolderLevel::Reads, "{bad}");
+            assert_eq!(got.level(), FolderLevel::None, "{bad}");
         }
     }
 }

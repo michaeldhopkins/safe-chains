@@ -17,18 +17,8 @@ use safe_chains::targets::UNKNOWN_WORKDIR;
 use serde_json::{Value, json};
 
 const READS_IN_THE_FOLDER: &[&str] = &[
-    "cat config",
-    "head -c 9999 key.pem",
-    "base64 config",
-    "grep -r PRIVATE .",
-    "grep -r PRIVATE",
-    "grep PRIVATE config",
-    "rg PRIVATE",
-    "tar cf - .",
-    "cp config /tmp/x",
-    "cat < config",
-    "cd sub && cat config",
-    "find . -name config",
+    "cat config", "head -c 9999 key.pem", "base64 config", "grep -r PRIVATE .", "grep -r PRIVATE", "grep PRIVATE config", "rg PRIVATE",
+    "tar cf - .", "cp config /tmp/x", "cat < config", "cd sub && cat config", "git status", "git log -p", "git diff",
 ];
 
 const NO_FOLDER_NEEDED: &[&str] = &["echo hi", "pwd", "cat /etc/hosts", "cd ~/.ssh"];

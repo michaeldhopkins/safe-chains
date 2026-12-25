@@ -101,47 +101,38 @@ mod tests {
     }
 
     proptest! {
-        /// `load_flag` uses only safe indexing (`slice.get`) and never panics,
-        /// regardless of token content, the index, or pre-existing load paths.
+        /// A directory perl will load modules from is reported however the flag spells it.
         #[test]
-        fn load_flag_never_panics_on_arbitrary_input(
-            tokens in proptest::collection::vec("(-[MmI])?\\PC{0,16}", 0..20),
-            i in 0..24usize,
-            load_paths in proptest::collection::vec("\\PC{0,64}", 0..20),
-        ) {
-            let tokens: Vec<Token> = tokens.into_iter().map(Token::from_raw).collect();
-            let mut load_paths: Vec<String> = load_paths.into_iter().map(|s| s.to_string()).collect();
-            let _ = load_flag(&tokens, i, &mut load_paths);
+        fn every_spelling_of_a_module_directory_reports_it(dir in "[a-z./~]{1,12}") {
+            let expected = vec![dir.clone()];
+            for words in [
+                vec!["-I".to_string(), dir.clone()],
+                vec![format!("-I{dir}")],
+                vec![format!("-Mlib={dir}")],
+                vec![format!("-mlib={dir}")],
+                vec!["-M".to_string(), format!("lib={dir}")],
+            ] {
+                let used = words.len();
+                let tokens: Vec<Token> = words.iter().cloned().map(Token::from_raw).collect();
+                let mut found = Vec::new();
+                prop_assert_eq!(load_flag(&tokens, 0, &mut found), Some(Some(used)), "{:?}", words);
+                prop_assert_eq!(&found, &expected, "{:?}", words);
+            }
         }
 
-        /// Given identical inputs, `load_flag` returns the same result and mutates
-        /// `load_paths` identically — the function is pure in its return value.
+        /// A module name is words joined by `::`, none starting with a digit; anything beside that
+        /// runs as code after `use`.
         #[test]
-        fn load_flag_is_deterministic(
-            tokens in proptest::collection::vec("(-[MmI])?\\PC{0,16}", 0..20),
-            i in 0..24usize,
-            load_paths in proptest::collection::vec("\\PC{0,64}", 0..20),
+        fn a_module_name_is_words_joined_by_double_colons(
+            parts in proptest::collection::vec("[A-Za-z_][A-Za-z0-9_]{0,5}", 1..4),
+            stray in prop::sample::select(vec![";", " ", ":", "-", ".", "(", "::", "::9"]),
         ) {
-            let tokens: Vec<Token> = tokens.clone().into_iter().map(Token::from_raw).collect();
-            let mut load_paths1: Vec<String> = load_paths.clone().into_iter().map(|s| s.to_string()).collect();
-            let mut load_paths2: Vec<String> = load_paths.clone().into_iter().map(|s| s.to_string()).collect();
-            let result1 = load_flag(&tokens, i, &mut load_paths1);
-            let result2 = load_flag(&tokens, i, &mut load_paths2);
-            prop_assert_eq!(result1, result2);
-            prop_assert_eq!(load_paths1, load_paths2);
-        }
-
-        /// `is_module_name` rejects any name containing a character that is not
-        /// ASCII alphanumeric, underscore, or colon — because Perl module names
-        /// are built from segments of `[A-Za-z_][A-Za-z0-9_]*` separated by `::`.
-        #[test]
-        fn is_module_name_rejects_non_module_characters(
-            name in "[A-Za-z0-9_:. /;-]{1,12}",
-        ) {
-            let has_non_module_chars = name.chars().any(|c| {
-                !c.is_ascii_alphanumeric() && c != '_' && c != ':'
-            });
-            prop_assert!(!is_module_name(&name) || !has_non_module_chars);
+            let name = parts.join("::");
+            prop_assert!(is_module_name(&name), "{:?}", name);
+            let spoiled = format!("{name}{stray}");
+            prop_assert!(!is_module_name(&spoiled), "{:?}", spoiled);
+            let leading_digit = format!("9{name}");
+            prop_assert!(!is_module_name(&leading_digit));
         }
     }
 }

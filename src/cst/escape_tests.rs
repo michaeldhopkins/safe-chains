@@ -166,26 +166,36 @@ proptest! {
 }
 
 proptest! {
-    /// The text returned by heredoc_line is never longer than the input: every line-continuation
-    /// removed shortens the output by one byte, and no other operation adds bytes.
+    /// Lines split by continuations are read as one in a body that expands, and left as written in
+    /// one that does not.
     #[test]
-    fn heredoc_line_output_length_is_at_most_input_length(
-        s in "[a-z\\\\\n]{0,24}",
-        start in any::<prop::sample::Index>(),
-        joins in any::<bool>(),
+    fn a_heredoc_line_is_its_continued_lines_joined(
+        parts in prop::collection::vec("[a-zA-Z $]{0,6}", 1..5),
+        tail in "[a-z]{0,6}",
     ) {
-        let start = start.index(s.len() + 1);
-        let (_, text) = heredoc_line(&s, start, joins);
-        prop_assert!(text.len() <= s.len() - start, "output {} > input {}", text.len(), s.len() - start);
+        let written = parts.join("\\\n");
+        let source = format!("{written}\n{tail}");
+        prop_assert_eq!(heredoc_line(&source, 0, true), (written.len(), parts.concat()));
+        let first = written.split('\n').next().unwrap_or_default();
+        prop_assert_eq!(heredoc_line(&source, 0, false), (first.len(), first.to_string()));
     }
 
-    /// plain_at is only asked about a line continuation that is in the input, wherever it sits.
+    /// An escaped backslash at the end of a line is not a continuation.
     #[test]
-    fn plain_at_never_panics_on_valid_input(
-        before in prop::collection::vec(prop::sample::select(b"a$= (\\\n".to_vec()), 0..8),
-        after in prop::collection::vec(prop::sample::select(b"a$= (\\\n".to_vec()), 0..8),
-    ) {
-        let bytes = [before.as_slice(), b"\\\n", after.as_slice()].concat();
-        let _ = plain_at(&bytes, before.len());
+    fn an_even_run_of_backslashes_does_not_join(word in "[a-z]{0,6}", pairs in 1..4usize, tail in "[a-z]{0,6}") {
+        let line = format!("{word}{}", "\\\\".repeat(pairs));
+        prop_assert_eq!(heredoc_line(&format!("{line}\n{tail}"), 0, true), (line.len(), line.clone()));
+    }
+
+    /// Removing a continuation inside a word only joins text. One that splits an operator or `$(`
+    /// would make a token that was not written.
+    #[test]
+    fn a_continuation_is_plain_in_a_word_and_not_inside_a_token(left in "[a-z]{1,6}", right in "[a-z]{1,6}") {
+        let word = format!("{left}\\\n{right}");
+        prop_assert!(plain_at(word.as_bytes(), left.len()));
+        for (head, rest) in [("$", "(ls)"), ("&", "& ls"), ("|", "| ls"), (">", "> f")] {
+            let split = format!("{left} {head}\\\n{rest}");
+            prop_assert!(!plain_at(split.as_bytes(), left.len() + 2), "{split:?}");
+        }
     }
 }

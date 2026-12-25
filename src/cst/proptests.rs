@@ -658,93 +658,31 @@ proptest! {
             "Unicode-suffixed command was approved: {}", mangled);
     }
 
-    /// `find_sub_close` must never panic regardless of input shape.
+    /// The close of a substitution is the `)` after its body, whatever parentheses the body nests
+    /// or hides in quotes and escapes, and whatever follows it.
     #[test]
-    fn find_sub_close_never_panics(input in "[ -~]{0,500}") {
-        let _ = find_sub_close(&input);
-    }
-
-    /// When `find_sub_close` returns `Some(idx)`, the character at `idx` must actually be `)`.
-    #[test]
-    fn find_sub_close_returns_valid_close(input in "[ -~]{0,500}") {
-        if let Some(idx) = find_sub_close(&input) {
-            prop_assert!(
-                idx < input.len(),
-                "returned index {} is out of bounds for length {}",
-                idx,
-                input.len()
-            );
-            prop_assert_eq!(
-                input.as_bytes()[idx],
-                b')',
-                "expected ')' at index {}, found '{}'",
-                idx,
-                input.as_bytes()[idx] as char
-            );
-        }
-    }
-
-    /// The paren balance up to (but not including) the returned close must be exactly 0, meaning
-    /// the returned `)` is the first one at paren-depth zero — the exact invariant `find_sub_close`
-    /// guarantees.
-    #[test]
-    fn find_sub_close_paren_balance_is_zero(input in "[ -~]{0,500}") {
-        if let Some(idx) = find_sub_close(&input) {
-            let balance = paren_balance(&input, idx);
-            prop_assert_eq!(
-                balance, 0,
-                "balance at close index {} is {} (expected 0) for input {:?}",
-                idx, balance, input
-            );
-        }
+    fn the_close_of_a_substitution_is_the_one_after_its_body(body in sub_body(), tail in "[ -~]{0,20}") {
+        prop_assert_eq!(find_sub_close(&format!("{body}){tail}")), Some(body.len()));
+        prop_assert_eq!(find_sub_close(&body), None);
     }
 }
 
-/// Walk `body` up to (but not including) position `end`, skipping quoted regions and escapes, and
-/// return the paren balance (opens minus closes).
-fn paren_balance(body: &str, end: usize) -> i64 {
-    let b = body.as_bytes();
-    let mut balance: i64 = 0;
-    let mut i = 0;
-    while i < end && i < b.len() {
-        match b[i] {
-            b'\\' => {
-                i += 2;
-                continue;
-            }
-            b'\'' => {
-                i += 1;
-                while i < end && b[i] != b'\'' {
-                    i += 1;
-                }
-                if i >= end {
-                    return balance;
-                }
-                i += 1;
-                continue;
-            }
-            quote @ (b'"' | b'`') => {
-                i += 1;
-                while i < end && b[i] != quote {
-                    if b[i] == b'\\' {
-                        i += 2;
-                    } else {
-                        i += 1;
-                    }
-                }
-                if i >= end {
-                    return balance;
-                }
-                i += 1;
-                continue;
-            }
-            b'(' => balance += 1,
-            b')' => balance -= 1,
-            _ => {}
-        }
-        i += 1;
-    }
-    balance
+/// Text whose parentheses are all accounted for: plain words, quoted and escaped parentheses, and
+/// nested pairs.
+fn sub_body() -> impl Strategy<Value = String> {
+    let atom = prop_oneof![
+        "[a-z ;|]{0,5}",
+        "'[a-z()\"` ]{0,5}'",
+        "\"[a-z()' ]{0,5}\"",
+        "`[a-z()' ]{0,5}`",
+        prop::sample::select(vec!["\\)", "\\(", "\\'", "\\\"", "\\`"]).prop_map(str::to_string),
+    ];
+    atom.prop_recursive(3, 24, 4, |inner| {
+      prop_oneof![
+          prop::collection::vec(inner.clone(), 0..4).prop_map(|parts| parts.concat()),
+          inner.prop_map(|body| format!("({body})")),
+      ]
+  })
 }
 
 // ── Function/variable resolution: concrete cases ────────────────────────────────────────────────

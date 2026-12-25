@@ -602,23 +602,14 @@ Tested: agy 1.6.4 2026-12-25
 Verified: claude 2.1.355 2026-12-22
 Tested: claude 2.1.358 2026-12-25
 
-### Cursor CLI (`cursor-agent`) — pages checked 2026-12-24; installed CLI 2026.12.23 not tested
+### Cursor CLI (`cursor-agent`) — Verified live CLI v2026.12.23, 2026-12-25
 
-The installed program is `cursor-agent` 2026.12.23-045d656 (`--version` answers, with the
-usual home folder and with an empty one). `https://cursor.com/docs/hooks` now redirects to
-[the Agents Window hooks page](https://docs.grok.com/build/agents-window/hooks), which does not
-name `cursor-agent` or a CLI version, and `https://cursor.com/docs/cli/changelog` redirects to the
-[Grok Build changelog](https://grok.com/product/build/changelog), which has no `cursor-agent`
-entry. So nothing published says whether the CLI's hook behavior changed.
-
-**Not driven on 2026-12-24.** With an empty home folder, no sign-in and `--endpoint` on loopback,
-the program's first request is `POST /auth/exchange_user_api_key`, and it rejects a made-up key.
-It takes its model from Cursor's own service, not from a model API, so the stand-in endpoint the
-other harness tests use cannot drive it. It also ignores `NO_PROXY` for loopback.
-The last live drive, below, is `cursor-agent` v2026.07.16.
+Driven with `cursor-agent` 2026.12.23-045d656, non-interactively (`-p --trust --force --model auto`),
+with a project-level `.cursor/hooks.json` that recorded what it was sent. Contract also checked
+against [Hooks](https://cursor.com/docs/hooks).
 
 - **Event safe-chains installs.** `~/.cursor/hooks.json` (`version: 1`) →
-  `hooks.beforeShellExecution[]`, timeout 30 seconds, no matcher. A matcher on this
+  `hooks.beforeShellExecution[]`, timeout 30 seconds, `failClosed: true`, no matcher. A matcher on this
   event is tested against the shell command string. Input is top-level `command`,
   `cwd`, and `sandbox`, plus the common fields `conversation_id`, `generation_id`,
   `model`, `hook_event_name`, `cursor_version`, `workspace_roots`, `user_email`,
@@ -628,26 +619,31 @@ The last live drive, below, is `cursor-agent` v2026.07.16.
   permission hook blocks the action. Exit 2 is a deny. Any other non-zero exit
   fails open unless `failClosed` is true. A timeout is seconds and fails open
   the same way.
-- **Second shell event.** `preToolUse` with `tool_name` `Shell` carries
-  `tool_input.command` and `tool_input.working_directory`. Its output `permission`
-  is `allow` or `deny`; `ask` is accepted by the schema and not enforced. safe-chains
-  does not install that event. Its parser accepts `beforeShellExecution` only.
-- **Live drive (v2026.07.16, 2026-07-17).** The hook fired. `cwd` arrived empty and
-  the parser took `workspace_roots[0]` as the root. `permission: "deny"` blocked
-  `echo` and showed `user_message`. `permission: "allow"` did not skip the
-  command allowlist prompt ("Run this command? Not in allowlist: cat"), including
-  from a wrapper that always returned allow. The [CLI changelog](https://cursor.com/docs/cli/changelog)
-  through v2026.10.08 does not say that `allow` is now honored. The ignored-allow report is forum thread 144244.
+- **The folder (live).** The shell keeps a `cd` between calls (`cd sub`, then `pwd` printed `sub`).
+  `cwd` is `""` on every call where the model passes no `working_directory`, after a `cd` too.
+  When it passes one, `cwd` is that folder, the command runs there, and the shell stays there for
+  later calls, which again send `""`.
+- **Second shell event (live).** `preToolUse` with `tool_name` `Shell` carries
+  `tool_input.{command, cwd, timeout}` and a top-level `cwd`, both with the same value as
+  `beforeShellExecution`'s, so it says nothing more about the folder. safe-chains does not install it.
+- **Answers (live, `beforeShellExecution`, each with an always-allow control that ran).**
+  `deny` and exit 2 stopped the command, as did output that is not JSON, with and without
+  `failClosed`. Empty output and exit 1 let it run without `failClosed` and stopped it with it.
+  `ask` let it run under `--force`, with and without `failClosed`.
+- **Not driven.** A timed-out hook, a missing hook file, `preToolUse` verdicts, `--auto-review`
+  verdicts (the account's usage limit ended the session), the interactive prompt and the IDE.
+  The published contract says a timeout fails open unless `failClosed` is true. On v2026.07.16,
+  `allow` did not skip the allowlist prompt (forum thread 144244).
 - **What safe-chains emits.** `permission: "deny"` with `user_message` and
   `agent_message`, exit 0, for a gated command. `permission: "allow"` for a safe
   command. Unreadable or unparsed hook input exits 2 (`safe-chains could not read
-  the hook input`); a parsed gated command does not emit `ask`. While the v2026.07.16 result holds, the deny
-  is the protective lever and the allow is inert. A gated command is a hard block;
+  the hook input`); a parsed gated command does not emit `ask`. Until `allow` is seen to skip the prompt, the deny
+  is the protective lever. A gated command is a hard block;
   the escape is a safe-chains grant, not Cursor's prompt.
 
-Tested: cursor 2026.07.16 2026-07-17
+Tested: cursor 2026.12.23 2026-12-25
 
-Verified: cursor 2026.07.16 2026-07-17
+Verified: cursor 2026.12.23 2026-12-25
 
 ### Droid (Factory) — Verified live CLI v1.39.0, 2026-12-22
 

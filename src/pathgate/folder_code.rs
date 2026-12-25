@@ -38,7 +38,8 @@ pub(super) fn denies_read(cmd: &str, tokens: &[crate::parse::Token]) -> bool {
 
 fn unknown_at_reads() -> bool {
     let Some(cwd) = crate::pathctx::cwd() else { return false };
-    crate::pathctx::folder::is_unknown(&cwd) && crate::pathctx::folder::level() == Some(crate::pathctx::anchor::FolderLevel::Reads)
+    crate::pathctx::folder::is_unknown(&cwd)
+        && crate::pathctx::folder::level().is_some_and(|level| level <= crate::pathctx::anchor::FolderLevel::Reads)
 }
 
 std::thread_local! {

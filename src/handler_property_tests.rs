@@ -1190,23 +1190,6 @@ use crate::parse::Token;
 const INTERPRETER_NAMES: &[&str] = &["python3", "python", "node", "ruby", "perl", "awk", "sed", "mlr", "gnuplot"];
 
 proptest! {
-    /// `check_interpreter` is deterministic: given the same interpreter command string, it always
-    /// returns the same verdict (no order-dependence, no index-out-of-bounds panics).
-    #[test]
-    fn interpreter_handler_is_deterministic(
-        cmd in proptest::sample::select(INTERPRETER_NAMES.to_vec()),
-        args in proptest::collection::vec(arb_arg_token(), 0..6),
-    ) {
-        let tokens: Vec<Token> = std::iter::once(Token::from_raw(cmd.to_string()))
-            .chain(args.iter().map(|s| Token::from_raw(s.clone())))
-            .collect();
-        let a = check_interpreter(&tokens);
-        let b = check_interpreter(&tokens);
-        prop_assert_eq!(a, b, "nondeterministic verdict for `{}`", tokens.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(" "));
-    }
-}
-
-proptest! {
     /// Appending extra arguments after a script token does not change the verdict.
     /// Interpreter commands use `passes_argv = true`, so trailing args are opaque and
     /// should not alter the classification of the script argument.

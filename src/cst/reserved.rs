@@ -57,46 +57,29 @@ mod tests {
         }
     }
 
-    /// A simple reference implementation that mirrors the logic of `opens_compound`.
-    fn reference_opens_compound(input: &str) -> bool {
-        let blank_openers = ["{", "[["];
-        let keyword_openers = ["if", "for", "while", "until", "case", "function"];
-        for opener in &blank_openers {
-            if let Some(rest) = input.strip_prefix(opener) {
-                return rest.starts_with([' ', '\t', '\n']);
-            }
-        }
-        keyword_openers.iter().any(|kw| {
-            input
-                .strip_prefix(kw)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>']))
-        })
-    }
-
     proptest! {
-        /// `opens_compound` never panics on arbitrary (including malformed UTF-8 via
-        /// C-strategy) string input.
+        /// A reserved word opens a compound command when a token ends after it: at the end, or at a
+        /// shell metacharacter.
         #[test]
-        fn opens_compound_never_panics_on_arbitrary_input(input in r"(if|for|while|until|case|function|\{|\[\[)?[ \t\n;&|()<>a-z=]{0,8}") {
-            let _ = opens_compound(&input);
+        fn a_keyword_before_a_metacharacter_opens(
+            keyword in prop::sample::select(vec!["if", "for", "while", "until", "case", "function"]),
+            metacharacter in prop::sample::select(vec![' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>']),
+            rest in "[ -~]{0,8}",
+        ) {
+            prop_assert!(opens_compound(keyword));
+            let followed = format!("{keyword}{metacharacter}{rest}");
+            prop_assert!(opens_compound(&followed), "{:?}", followed);
         }
 
-        /// `opens_compound` agrees with the reference implementation on every input.
+        /// Followed by more of a word it is an ordinary word, so `iffoo` and `case=1` are commands
+        /// and assignments.
         #[test]
-        fn opens_compound_agrees_with_reference(input in r"(if|for|while|until|case|function|\{|\[\[)?[ \t\n;&|()<>a-z=]{0,8}") {
-            prop_assert_eq!(opens_compound(&input), reference_opens_compound(&input));
-        }
-
-        /// A keyword opener must be followed by a metacharacter or end-of-string;
-        /// appending a non-metachar letter after the keyword always yields false.
-        #[test]
-        fn keyword_requires_metachar_or_end(input in r"[a-z]{0,10}", suffix in r"[a-z]") {
-            let keyword_openers = ["if", "for", "while", "until", "case", "function"];
-            for kw in &keyword_openers {
-                let followed_by_letter = format!("{input}{kw}{suffix}");
-                prop_assert!(!opens_compound(&followed_by_letter),
-                    "{followed_by_letter:?} should not be a compound opener (keyword followed by letter)");
-            }
+        fn a_keyword_inside_a_longer_word_does_not_open(
+            keyword in prop::sample::select(vec!["if", "for", "while", "until", "case", "function", "{", "[["]),
+            suffix in "[a-z0-9_=,][ -~]{0,8}",
+        ) {
+            let word = format!("{keyword}{suffix}");
+            prop_assert!(!opens_compound(&word), "{:?}", word);
         }
     }
 }

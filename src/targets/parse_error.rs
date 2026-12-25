@@ -55,6 +55,7 @@ pub enum RefusalCause {
     Unreadable,
     Unplaceable,
     Crashed,
+    TooSlow,
 }
 
 impl RefusalCause {
@@ -62,6 +63,7 @@ impl RefusalCause {
         match self {
             Self::Unreadable | Self::Unplaceable => "safe-chains could not read the hook input",
             Self::Crashed => "safe-chains did not approve this, and the command did not run. safe-chains could not classify the command.",
+            Self::TooSlow => "safe-chains did not approve this, and the command did not run. Checking the command took too long.",
         }
     }
 }

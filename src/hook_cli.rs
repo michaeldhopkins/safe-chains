@@ -7,7 +7,7 @@
 //! Split out of `main.rs` when the file-length gate went in: `main.rs` was over the limit, and the
 //! hook is a self-contained surface that shares nothing with argument parsing but `process::exit`.
 
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::process;
 
 use safe_chains::pathctx::anchor::FolderLevel;
@@ -68,8 +68,7 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
                 }
             }
         };
-        let _ = io::stdout().write_all(format!("{}\n", response.stdout).as_bytes());
-        process::exit(response.exit_code);
+        crate::hook_fail::answer(&targets::HookResponse { stdout: format!("{}\n", response.stdout), ..response });
     }
     if opts.deny_unapproved && target.hook_format_for_mode("", true).is_none() {
         eprintln!("{}: this target does not support --deny-unapproved.", target.display_name());
@@ -117,12 +116,11 @@ fn run_antigravity(target: &dyn targets::Target, opts: &HookOptions) -> ! {
 }
 
 fn antigravity_exit(response: targets::HookResponse) -> ! {
-    let _ = io::stdout().write_all(response.stdout.as_bytes());
-    process::exit(response.exit_code);
+    crate::hook_fail::answer(&response)
 }
 
 fn arm_failure_deny(format: &dyn HookFormat) {
-    crate::hook_fail::arm(format.render_failure(RefusalCause::Crashed));
+    crate::hook_fail::arm(format);
 }
 
 #[cfg(any(test, feature = "test-home"))]
@@ -282,8 +280,7 @@ fn emit_response(format: &dyn HookFormat, response: targets::HookResponse) -> ! 
         Some(warning) => format.attach_warning(response, &warning),
         None => response,
     };
-    let _ = io::stdout().write_all(response.stdout.as_bytes());
-    process::exit(response.exit_code);
+    crate::hook_fail::answer(&response)
 }
 
 #[cfg(test)]

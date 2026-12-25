@@ -157,9 +157,7 @@ owed = [
 "src/cst/sub_close.rs" = [
   "src/cst/parse.rs::a_random_unclosed_nest_parses_in_linear_work",
   "src/cst/proptests.rs::roundtrip",
-  "src/cst/proptests.rs::find_sub_close_never_panics",
-  "src/cst/proptests.rs::find_sub_close_returns_valid_close",
-  "src/cst/proptests.rs::find_sub_close_paren_balance_is_zero",
+  "src/cst/proptests.rs::the_close_of_a_substitution_is_the_one_after_its_body",
 ]
 "src/cst/ansi_c.rs" = [
   "src/cst/opaque_tests.rs::ansi_c_hex_spelling_is_the_same_word",
@@ -176,8 +174,9 @@ owed = [
 "src/cst/escape.rs" = [
   "src/cst/escape_tests.rs::a_line_continuation_inside_a_word_never_changes_the_verdict",
   "src/cst/classify_budget_tests.rs::backtick_substitutions_never_parse_more_than_the_allowance",
-  "src/cst/escape_tests.rs::heredoc_line_output_length_is_at_most_input_length",
-  "src/cst/escape_tests.rs::plain_at_never_panics_on_valid_input",
+  "src/cst/escape_tests.rs::a_heredoc_line_is_its_continued_lines_joined",
+  "src/cst/escape_tests.rs::an_even_run_of_backslashes_does_not_join",
+  "src/cst/escape_tests.rs::a_continuation_is_plain_in_a_word_and_not_inside_a_token",
 ]
 "src/cst/opaque/declared.rs" = ["src/cst/opaque_tests.rs::a_rebound_variable_is_not_read_stale"]
 "src/cst/opaque/items.rs" = ["src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word"]
@@ -198,13 +197,13 @@ owed = [
 ]
 "src/handlers/perl_load.rs" = [
   "src/cst/opaque_tests.rs::registry_commands_never_trust_an_unknown_word",
-  "load_flag_never_panics_on_arbitrary_input",
-  "load_flag_is_deterministic",
-  "is_module_name_rejects_non_module_characters",
+  "every_spelling_of_a_module_directory_reports_it",
+  "a_module_name_is_words_joined_by_double_colons",
 ]
 "src/cst/brace.rs" = ["src/cst/brace_bash_tests.rs::a_brace_word_is_exact_or_unresolved", "src/cst/brace_bash_tests.rs::a_sequence_brace_is_exact_or_unresolved"]
 "src/cst/budget.rs" = [
-  "charge_is_sticky_once_exhausted",
+  "a_spent_budget_stays_spent_until_the_next_input",
+  "a_longer_input_is_allowed_no_less",
 ]
 "src/cst/classify_budget.rs" = [
   "src/cst/classify_budget_tests.rs::delegation_never_parses_more_than_the_allowance",
@@ -213,7 +212,7 @@ owed = [
 "src/cst/scope_budget.rs" = ["src/cst/scope_budget.rs::sources_never_multiply_the_binding_set"]
 "src/cst/search_quote.rs" = ["src/cst/search_quote_tests.rs::a_dollar_the_shell_keeps_in_a_search_path_is_refused"]
 "src/cst/stdin_fed.rs" = ["src/cst/stdin_fed_tests.rs::an_editor_is_refused_exactly_when_its_standard_input_is_fed", "src/cst/stdin_fed_tests.rs::only_a_line_number_passes_as_a_plus_operand"]
-"src/cst/reserved.rs" = ["opens_compound_agrees_with_reference", "opens_compound_never_panics_on_arbitrary_input", "keyword_requires_metachar_or_end"]
+"src/cst/reserved.rs" = ["a_keyword_before_a_metacharacter_opens", "a_keyword_inside_a_longer_word_does_not_open"]
 "src/pathctx/anchor.rs" = [
   "src/pathctx/anchor_tests.rs::a_placed_write_is_plain_and_stays_put",
   "src/pathctx/anchor_tests.rs::a_placed_read_stays_put_and_names_no_secret",
@@ -237,9 +236,7 @@ owed = [
   "named_entry_pointing_to_stdin_or_foreign_path_is_denied",
   "src/cst/proptests.rs::redirect_to_auto_executed_target_is_denied",
   "src/cst/proptests.rs::file_redirect_promotes_to_safewrite",
-  "src/engine/resolve/path_verdicts.rs::worst_path_element_is_associative",
-  "src/engine/resolve/path_verdicts.rs::worst_path_element_combine_is_monotone",
-  "src/engine/resolve/path_verdicts.rs::path_verdicts_never_panic_on_arbitrary_input",
+  "src/engine/resolve/path_verdicts.rs::a_list_holding_a_refused_entry_is_refused",
 ]
 "src/registry/cwd_writes.rs" = ["only_a_well_formed_declaration_lowers"]
 "src/registry/build_archetype_flags.rs" = ["valued_joins_the_flag_and_command_lists"]
