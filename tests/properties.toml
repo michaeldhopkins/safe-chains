@@ -771,6 +771,7 @@ owed = [
   "src/pathgate/handlers/url_download.rs::ordinary_url_filenames_remain_allowed_for_curl_and_wget",
 ]
 "src/pathgate/handlers/xattr.rs" = ["bare_and_name_only_xattr_never_deny_while_writes_to_protected_paths_always_deny"]
+"src/pathgate/handlers/zip.rs" = ["zip_always_writes_archive_and_only_writes_inputs_when_moving"]
 "src/policy.rs" = [
   "src/handler_property_tests.rs::flag_forms_classify_identically",
   "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",

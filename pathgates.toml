@@ -91,7 +91,7 @@ write = [
   # gzip's `zforce` renames each operand to end in .gz
   "zforce",
   # in-place (re)compressors / optimizers that rewrite the file in its directory
-  "bzip2", "xz", "lzma", "zstd", "lz4", "brotli", "compress", "zip",
+  "bzip2", "xz", "lzma", "zstd", "lz4", "brotli", "compress",
   "pigz", "unpigz", "pbzip2", "plzip", "lzip", "optipng", "jpegoptim",
   # sox: its output is a positional but EFFECTS follow it (`sox in out reverb`), so last_write
   # can't find the output — gate every positional as a write. Cost: a home INPUT prompts (grant
@@ -175,6 +175,9 @@ folder_code = [
 # a credential to stdout, and a read gate denies a credential read.
 [roles.unzip]
 positional = "read"
+
+[roles.zip]
+handler = "zip_mode"
 
 # HTTP downloaders: the URL operand is gated by read locus, but the locus layer is scheme-aware
 # — a network URL admits (so `curl https://x/a/../b` does NOT false-deny on the `..`) and a

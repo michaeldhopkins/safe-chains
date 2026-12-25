@@ -52,6 +52,27 @@ impl SafeChainsPrograms {
     }
 }
 
+pub(crate) fn programs_below(base: &str) -> Vec<String> {
+    let folders = session_folders();
+    let Some((folder, physical)) = placed_folder_pair(base, &folders) else {
+        return Vec::new();
+    };
+    let programs = SafeChainsPrograms::gather(&folders);
+    let fold = super::super::current_os() == "macos";
+    let globbed = base.contains(['*', '?', '[']);
+    [&folder, &physical]
+        .into_iter()
+        .flat_map(|candidate| programs.below(candidate, fold, true))
+        .filter_map(|(place, rest)| {
+            if globbed {
+                place.to_str().map(str::to_string)
+            } else {
+                rest.to_str().map(|rest| format!("{}/{rest}", base.trim_end_matches('/')))
+            }
+        })
+        .collect()
+}
+
 pub(crate) fn folder_holds_protected(base: &str) -> bool {
     let folders = session_folders();
     let places = OpenCodePlaces::gather(&folders);

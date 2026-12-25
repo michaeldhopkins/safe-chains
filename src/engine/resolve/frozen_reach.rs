@@ -114,6 +114,7 @@ fn removal_keeps(operand: &str, reach: &Reach) -> bool {
 pub(crate) fn landed(source: &str, dest: &str, follow: bool) -> Vec<String> {
     let mut landed = landed_names(source, dest, follow);
     landed.extend(opencode_places::reached_below(dest));
+    landed.extend(opencode_places::programs_below(dest));
     landed
 }
 

@@ -22,13 +22,14 @@ mod url_download;
 pub(crate) use url_download::{DownloadSource, check_download};
 mod xattr;
 mod xcodebuild;
+mod zip;
 
 /// Names known to `dispatch` — the test guard checks the TOML uses exactly these.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
     "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "gotestsum_raw_command", "jj_destination",
     "jj_repository", "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read",
-    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program",
+    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program", "zip_mode",
 ];
 
 pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
@@ -55,6 +56,7 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "xattr_mode" => xattr::mode(tokens),
         "xcodebuild_settings" => xcodebuild_settings(tokens),
         "yq_program" => jq::yq_program(tokens),
+        "zip_mode" => zip::zip_mode(tokens),
         _ => true,
     }
 }

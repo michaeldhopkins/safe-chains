@@ -1,3 +1,4 @@
+use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
@@ -5,7 +6,7 @@ use super::metadata::{could_be_the_component, glob_names_protected};
 use crate::pathctx;
 
 mod programs;
-pub(crate) use programs::{SafeChainsPrograms, folder_holds_protected};
+pub(crate) use programs::{SafeChainsPrograms, folder_holds_protected, programs_below};
 
 #[derive(PartialEq)]
 struct Anchor {
@@ -134,18 +135,43 @@ fn push_unique(list: &mut Vec<Anchor>, new: Anchor) {
     }
 }
 
+const MAX_PLUGIN_ENTRIES: usize = 2048;
+
 fn anchor_plugin_links(plugin_dir: &Path, places: &mut OpenCodePlaces) {
-    let Ok(entries) = std::fs::read_dir(plugin_dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        if !entry.file_type().is_ok_and(|ft| ft.is_symlink()) {
+    let mut visited = HashSet::new();
+    let mut queue = VecDeque::from([plugin_dir.to_path_buf()]);
+    if let Ok(canon) = std::fs::canonicalize(plugin_dir) {
+        visited.insert(canon);
+    }
+    let mut seen = 0usize;
+    while let Some(dir) = queue.pop_front() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
+        };
+        for entry in entries.flatten() {
+            seen += 1;
+            if seen > MAX_PLUGIN_ENTRIES {
+                return;
+            }
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            let path = entry.path();
+            if ft.is_symlink() {
+                let is_dir = std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir());
+                let list = if is_dir { &mut places.dirs } else { &mut places.files };
+                push_unique(list, anchor(&path, false));
+                if is_dir && let Ok(canon) = std::fs::canonicalize(&path) && visited.insert(canon) {
+                    queue.push_back(path);
+                }
+            } else if ft.is_dir()
+                && entry.file_name() != ".git"
+                && let Ok(canon) = std::fs::canonicalize(&path)
+                && visited.insert(canon)
+            {
+                queue.push_back(path);
+            }
         }
-        let path = entry.path();
-        let is_dir = std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir());
-        let list = if is_dir { &mut places.dirs } else { &mut places.files };
-        push_unique(list, anchor(&path, false));
     }
 }
 
