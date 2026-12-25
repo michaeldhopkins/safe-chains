@@ -37,7 +37,7 @@ pub(crate) use protection::{
     workspace_root_status,
 };
 #[cfg(test)]
-pub(crate) use protection::{anchored_protected_paths_here, with_repository_roots};
+pub(crate) use protection::{anchored_protected_paths_here, take_region_scans, with_repository_roots};
 
 /// Which faces a user grant may NOT widen (write-protected config vs rebind-frozen parent dir).
 #[derive(Debug, Clone, Copy, PartialEq)]

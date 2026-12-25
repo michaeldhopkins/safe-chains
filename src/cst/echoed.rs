@@ -8,6 +8,8 @@
 //! so `echo x . | xargs chmod -R 755` is judged on `.`. A piece xargs would rewrite (quotes,
 //! backslashes) or a `printf` format that builds paths from pieces stands for no known path.
 
+use std::collections::HashSet;
+
 use crate::engine::facet::LocalLocus;
 use crate::engine::resolve::{frozen_reach, frozen_walk, locus};
 
@@ -25,15 +27,33 @@ pub(crate) fn printed_item(name: &str, args: &[&str]) -> Option<String> {
         return None;
     }
     let pieces: Vec<&str> = printed.iter().flat_map(|a| a.split_whitespace()).collect();
-    let unreadable = |p: &&str| !crate::engine::resolve::read_content_verdict(p).is_allowed();
-    let unwritable = |p: &&str| !crate::engine::resolve::write_target_verdict(p).is_allowed();
-    let reaches = |p: &&str| !frozen_reach::read_through(p).is_empty();
-    if pieces.len() > 1 && (pieces.iter().any(unreadable) || (pieces.iter().any(unwritable) && pieces.iter().any(reaches))) {
-        return None;
+    let multiple = pieces.len() > 1;
+    let mut seen = HashSet::new();
+    let mut any_unwritable = false;
+    let mut any_reaches = false;
+    let mut best = None;
+    for piece in pieces.into_iter().rev() {
+        if !seen.insert(piece) {
+            continue;
+        }
+        let unreadable = !crate::engine::resolve::read_content_verdict(piece).is_allowed();
+        if multiple && unreadable {
+            return None;
+        }
+        let unwritable = !crate::engine::resolve::write_target_verdict(piece).is_allowed();
+        let reaches = !frozen_reach::read_through(piece).is_empty();
+        any_unwritable |= unwritable;
+        any_reaches |= reaches;
+        if multiple && any_unwritable && any_reaches {
+            return None;
+        }
+        let locus = locus::read_locus(piece).max(locus::write_locus(piece)).max(locus::rebind_locus(piece));
+        let rank = (unreadable, unwritable, reaches, locus);
+        if best.is_none_or(|(best_rank, _)| rank > best_rank) {
+            best = Some((rank, piece));
+        }
     }
-    let rank =
-        |p: &&str| (unreadable(p), unwritable(p), reaches(p), locus::read_locus(p).max(locus::write_locus(p)).max(locus::rebind_locus(p)));
-    Some(pieces.into_iter().max_by_key(rank).map_or_else(|| "sc_item".to_string(), str::to_string))
+    Some(best.map_or_else(|| "sc_item".to_string(), |(_, piece)| piece.to_string()))
 }
 
 pub(crate) fn ls_prints_operands(args: &[&str]) -> bool {

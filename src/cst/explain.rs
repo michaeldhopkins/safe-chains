@@ -132,8 +132,10 @@ pub(crate) fn first_denied_stage(pipeline: &Pipeline) -> Option<&Cmd> {
         if !verdict.is_allowed() {
             return Some(cmd);
         }
-        items = super::opaque::stage_shape(cmd, items);
-        prev = Some(cmd);
+        if stage + 1 < pipeline.commands.len() {
+            items = super::opaque::stage_shape(cmd, items);
+            prev = Some(cmd);
+        }
     }
     None
 }

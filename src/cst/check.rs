@@ -216,8 +216,10 @@ pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
             acc = acc.combine(wrap(stage, &mut || {
                 let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
                 let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
-                items = super::opaque::stage_shape(cmd, items);
-                stream = (stage + 1 < pipeline.commands.len()).then(|| stage_output_repr(cmd, stream.as_deref()));
+                if stage + 1 < pipeline.commands.len() {
+                    items = super::opaque::stage_shape(cmd, items);
+                    stream = Some(stage_output_repr(cmd, stream.as_deref()));
+                }
                 v
             }));
         }

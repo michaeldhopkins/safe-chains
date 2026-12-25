@@ -28,6 +28,66 @@ pub(super) fn role_is_protective(role: &Role) -> bool {
         || role.read_locus > LocalLocus::WorktreeTrusted
 }
 
+#[cfg(test)]
+thread_local! {
+    static REGION_SCANS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn take_region_scans() -> u64 {
+    REGION_SCANS.with(|c| c.replace(0))
+}
+
+type RootKey = (String, Option<String>, &'static str);
+type Places = Option<Vec<(String, bool)>>;
+struct RootProtections {
+    plain: Places,
+    folded: Places,
+    root_folds: bool,
+}
+thread_local! {
+    static ROOT_PROTECTION_CACHE: std::cell::RefCell<Option<(RootKey, Option<RootProtections>)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn root_protections(root: &str, home: Option<&str>) -> Option<RootProtections> {
+    let root_cmp = comparable(root);
+    if holds_a_home(&root_cmp, home) || protection_or_ancestor_covers(Spelled::of(root).as_str()) {
+        return None;
+    }
+    let root_folded = fold_for_protection(&root_cmp, FoldKind::SystemLinks);
+    let home_folded = home.map(|h| fold_for_protection(h, FoldKind::SystemLinks).into_owned());
+    let root_folds = root_folded.as_ref() != root_cmp;
+    let plain = places_the_root_meets(&root_cmp, home);
+    let folded = if root_folds || home_folded.as_deref() != home {
+        places_the_root_meets(&root_folded, home_folded.as_deref())
+    } else {
+        plain.clone()
+    };
+    Some(RootProtections { plain, folded, root_folds })
+}
+
+fn places_the_root_meets(root_cmp: &str, home: Option<&str>) -> Places {
+    let mut places = Vec::new();
+    for node in REGIONS.nodes.iter().filter(|n| n.applies_here() && role_is_protective(&n.role)) {
+        let Some((place, sub)) = fixed_place(&node.matcher) else { continue };
+        #[cfg(test)]
+        REGION_SCANS.with(|c| c.set(c.get().saturating_add(1)));
+        let (place, subtree) = match (place.strip_prefix('~'), home) {
+            (Some(rest), Some(h)) => (comparable(&format!("{h}{rest}")), sub || node.role.frozen == Frozen::Rebind),
+            (Some(_), None) => return None,
+            (None, _) => (comparable(&place), sub || node.role.frozen == Frozen::Rebind),
+        };
+        if under(&place, root_cmp) || (subtree && under(root_cmp, &place)) {
+            places.push((place, subtree));
+        }
+    }
+    Some(places)
+}
+
+fn covers_path(places: Option<&[(String, bool)]>, path: &str) -> bool {
+    places.is_none_or(|places| places.iter().any(|(place, subtree)| (*subtree && under(path, place)) || under(place, path)))
+}
+
 /// Whether absolute `abs`, inside the workspace `root`, must keep its absolute spelling instead of
 /// becoming a root-relative worktree path.
 ///
@@ -51,44 +111,26 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
     {
         return true;
     }
-    let home = crate::pathctx::home_dir();
+    let (home, os) = (crate::pathctx::home_dir(), current_os());
     // The root and a followed path are spelled as the disk has them, and `$HOME` may be a link.
     let (abs, root) = (under_home_as_named(abs, home.as_deref()), under_home_as_named(root, home.as_deref()));
     let (abs, root) = (abs.as_str(), root.as_str());
-    let root_cmp = comparable(root);
-    if holds_a_home(&root_cmp, home.as_deref()) || protection_or_ancestor_covers(Spelled::of(root).as_str()) {
-        return true;
-    }
-    let path = comparable(&literal_dir(abs));
-    if has_fixed_protection(&root_cmp, &path, home.as_deref()) {
-        return true;
-    }
-    let root_folded = fold_for_protection(&root_cmp, FoldKind::SystemLinks);
-    let path_folded = fold_for_protection(&path, FoldKind::SystemLinks);
-    if root_folded.as_ref() == root_cmp && path_folded.as_ref() == path {
-        return false;
-    }
-    let home_folded = home.as_deref().map(|h| fold_for_protection(h, FoldKind::SystemLinks).into_owned());
-    has_fixed_protection(&root_folded, &path_folded, home_folded.as_deref())
-}
-
-fn has_fixed_protection(root_cmp: &str, path: &str, home: Option<&str>) -> bool {
-    REGIONS
-        .nodes
-        .iter()
-        .filter(|n| n.applies_here() && role_is_protective(&n.role))
-        .filter_map(|n| {
-            let (place, sub) = fixed_place(&n.matcher)?;
-            Some((place, sub || n.role.frozen == Frozen::Rebind))
-        })
-        .any(|(place, subtree)| {
-            let place = match (place.strip_prefix('~'), home) {
-                (Some(rest), Some(h)) => comparable(&format!("{h}{rest}")),
-                (Some(_), None) => return true,
-                (None, _) => comparable(&place),
-            };
-            (under(&place, root_cmp) || (subtree && under(root_cmp, &place))) && ((subtree && under(path, &place)) || under(&place, path))
-        })
+    ROOT_PROTECTION_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if !cache.as_ref().is_some_and(|((r, h, o), _)| r == root && h == &home && *o == os) {
+            *cache = Some(((root.to_string(), home.clone(), os), root_protections(root, home.as_deref())));
+        }
+        let Some(places) = cache.as_ref().and_then(|(_, places)| places.as_ref()) else { return true };
+        let path = comparable(&literal_dir(abs));
+        if covers_path(places.plain.as_deref(), &path) {
+            return true;
+        }
+        let path_folded = fold_for_protection(&path, FoldKind::SystemLinks);
+        if !places.root_folds && path_folded.as_ref() == path {
+            return false;
+        }
+        covers_path(places.folded.as_deref(), &path_folded)
+    })
 }
 
 /// `path` with the folder `$HOME` leads to written as `$HOME`, which is how the region table and

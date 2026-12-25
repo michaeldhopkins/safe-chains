@@ -37,6 +37,8 @@ pub use item_shape::{Binding, Facts, ItemShape, ItemShapeGuard, binding, enter_l
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
 pub(crate) use lexical::{home_dir, is_data_volume_prefix, names_data_volume_dotdot, names_data_volume_dotdot_joined};
 use place::physical;
+#[cfg(test)]
+pub(crate) use place::take_place_steps;
 pub(crate) use place::{
     Here, Placed, here, join_cwd_candidates, join_cwd_chdir, keeps_the_link, on_the_link,
     physical::{DATA_VOLUME, system_spelling},

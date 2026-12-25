@@ -25,6 +25,13 @@ thread_local! {
     static ON_THE_LINK: Cell<bool> = const { Cell::new(false) };
     static HERE: RefCell<Option<Here>> = const { RefCell::new(None) };
     static EXTENDED_GLOB_CWD: Cell<bool> = const { Cell::new(false) };
+    #[cfg(test)]
+    static PLACE_STEPS: Cell<u64> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn take_place_steps() -> u64 {
+    PLACE_STEPS.with(|c| c.replace(0))
 }
 
 pub(super) fn swap_extended_glob_cwd(ext: bool) -> bool {
@@ -189,6 +196,8 @@ pub(crate) fn place_at(pos: crate::engine::resolve::locus::WordPosition<'_>, pat
 }
 
 fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
+    #[cfg(test)]
+    PLACE_STEPS.with(|c| c.set(c.get().saturating_add(1)));
     if path.contains('$') {
         return Placed::unknown(path);
     }
