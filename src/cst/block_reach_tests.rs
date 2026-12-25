@@ -84,6 +84,76 @@ fn an_entry_still_approves_what_cannot_reach_a_block() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+const MERGE: &str = "[[command]]\nname = \"gh\"\n[[command.sub]]\nname = \"pr\"\n[[command.sub.sub]]\nname = \"merge\"\ndeny = true\n\n";
+
+fn blocked_as_spelled(rules: &str, words: &[&str]) -> bool {
+    let tokens: Vec<crate::parse::Token> = words.iter().map(|word| crate::parse::Token::from_test(word)).collect();
+    with_test_commands(rules, || crate::registry::denied_as_spelled(&tokens))
+}
+
+/// An option safe-chains does not list does not hide a subcommand, and is not by itself one.
+#[test]
+fn a_blocked_subcommand_is_reached_only_by_its_word_or_by_a_word_nobody_can_read() {
+    let table: &[(&str, &[&str], bool)] = &[
+        // options before the subcommand
+        (PUSH, &["git", "--version"], false),
+        (PUSH, &["git", "--help"], false),
+        (PUSH, &["git", "--made-up", "status"], false),
+        (PUSH, &["git", "--no-pager", "push"], true),
+        (PUSH, &["git", "--help", "push"], true),
+        (PUSH, &["git", "--made-up", "PUSH"], true),
+        (PUSH, &["git", "--made-up", "value", "push"], true),
+        (PUSH, &["git", "--made-up", "-C", "there", "push"], true),
+        // an option's value that is the blocked word
+        (PUSH, &["git", "-C", "push", "status"], false),
+        (PUSH, &["git", "-c", "push", "log"], false),
+        (PUSH, &["git", "-C", "push", "push"], true),
+        (PUSH, &["git", "--made-up", "push", "status"], true),
+        // joined values
+        (PUSH, &["git", "--git-dir=push", "status"], false),
+        (PUSH, &["git", "--git-dir=there", "push"], true),
+        (PUSH, &["git", "--made-up=1", "status"], false),
+        (PUSH, &["git", "--made-up=1", "push"], true),
+        (PUSH, &["git", "--made-up=push", "status"], true),
+        // --
+        (PUSH, &["git", "--"], false),
+        (PUSH, &["git", "--", "status"], false),
+        (PUSH, &["git", "--", "push"], true),
+        // words nobody can read
+        (PUSH, &["git", "$X"], true),
+        (PUSH, &["git", "-$X", "status"], true),
+        (PUSH, &["git", "--made-up", "$X"], true),
+        (PUSH, &["git", "--made-up", "status", "pu?h"], true),
+        (PUSH, &["git", "--made-up", "{push,status}"], true),
+        (PUSH, &["git", "--made-up", "__SAFE_CHAINS_CMDSUB__"], true),
+        // two words deep
+        (MERGE, &["gh", "--version"], false),
+        (MERGE, &["gh", "--made-up", "pr", "view"], false),
+        (MERGE, &["gh", "--made-up", "pr", "merge"], true),
+        (MERGE, &["gh", "pr", "--made-up", "merge"], true),
+        (MERGE, &["gh", "pr", "--made-up", "view"], false),
+        (MERGE, &["gh", "--made-up", "merge"], false),
+    ];
+    let wrong: Vec<String> = table
+        .iter()
+        .filter(|(rules, words, blocked)| blocked_as_spelled(rules, words) != *blocked)
+        .map(|(_, words, blocked)| format!("{words:?} should be blocked: {blocked}"))
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_block_leaves_the_lines_that_cannot_reach_it_as_they_were() {
+    for rules in [PUSH.to_string(), entries() + PUSH] {
+        for line in ["git --version", "git --help", "git -C push status", "git --no-pager log"] {
+            assert!(approved(&rules, line), "{line}");
+        }
+        for line in ["git push", "git --help push", "git $UNKNOWN", "git --version $UNKNOWN", "echo push | xargs git", "git $(cat f)"] {
+            assert!(!approved(&rules, line), "{line}");
+        }
+    }
+}
+
 /// A command that cannot start another is not read for blocked names.
 #[test]
 fn a_command_that_starts_nothing_keeps_its_entry() {

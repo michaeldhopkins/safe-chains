@@ -2,7 +2,7 @@ mod build;
 pub(crate) mod custom;
 mod cwd_writes;
 mod deny;
-pub(crate) use deny::DenyRule;
+pub(crate) use deny::{DenyRule, DenySubStep};
 mod entries;
 pub mod folder_config;
 mod insert;

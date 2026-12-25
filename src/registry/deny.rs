@@ -154,15 +154,15 @@ impl DenyRule {
         let mut custom_subs = custom_spec.and_then(|s| subs_of(&s.kind));
         let mut toml_subs = toml_spec.and_then(|s| subs_of(&s.kind));
 
-        for step in &self.sub_path {
+        for (depth, step) in self.sub_path.iter().enumerate() {
             let Some(arg) = tokens.get(idx).map(Token::as_str) else {
                 return false;
             };
             let known = crate::pathctx::expand_vars(arg, false);
-            // A word that cannot be read, or a flag that is not listed, may be the subcommand or
-            // hide which word is.
-            if known.starts_with('-') || known.contains(['$', '*', '?', '[', '{', ' ']) || crate::cst::check::is_opaque_value(&known) {
-                return true;
+            // After a flag that is not listed, nobody knows which word is the subcommand. A word
+            // holding blanks may be several.
+            if known.starts_with('-') || known.contains(char::is_whitespace) || crate::cst::block_reach::unreadable(&known) {
+                return crate::cst::block_reach::words_could_reach(&self.sub_path[depth..], &tokens[idx..]);
             }
             let arg = &*known;
             if !step_matches(step, arg) {

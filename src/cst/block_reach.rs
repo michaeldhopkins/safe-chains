@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 use super::{Redir, SimpleCmd, Word, WordPart};
 use crate::parse::Token;
-use crate::registry::DenyRule;
+use crate::registry::{DenyRule, DenySubStep};
 
 #[derive(serde::Deserialize)]
 struct StartsNothing {
@@ -120,7 +120,7 @@ fn may_reach_a_block(name: &str, words: &[Word], redirects: &[Redir], piped_in: 
         }
     }
     let text = text.replace("\\\n", "").replace(['"', '\'', '\\'], "");
-    if text.contains(['$', '`', '*', '?', '[', '{', '}']) || text.contains("__SAFE_CHAINS") {
+    if unreadable(&text) {
         return true;
     }
     let tokens: Vec<String> = std::iter::once(name).chain(pieces(&text)).map(str::to_ascii_lowercase).collect();
@@ -152,10 +152,30 @@ fn last_part(word: &str) -> &str {
     word.rsplit('/').next().unwrap_or(word)
 }
 
+/// Whether a word's value is not on the line.
+pub(crate) fn unreadable(word: &str) -> bool {
+    word.contains(['$', '`', '*', '?', '[', '{', '}']) || word.contains("__SAFE_CHAINS") || super::check::is_opaque_value(word)
+}
+
+/// Whether the words of a command, from the first one whose place is unknown, could hold the rest
+/// of a blocked subcommand.
+pub(crate) fn words_could_reach(steps: &[DenySubStep], words: &[Token]) -> bool {
+    let words: Vec<_> = words.iter().map(|word| crate::pathctx::expand_vars(word.as_str(), false)).collect();
+    if words.iter().any(|word| unreadable(word)) {
+        return true;
+    }
+    let tokens: Vec<String> = words.iter().flat_map(|word| pieces(word)).map(str::to_ascii_lowercase).collect();
+    in_order(steps.iter().map(|step| &step.names), &tokens)
+}
+
 /// Whether the rule's command and subcommand words appear in order, anything between them.
 fn reaches(rule: &DenyRule, tokens: &[String]) -> bool {
+    in_order(std::iter::once(&rule.commands).chain(rule.sub_path.iter().map(|step| &step.names)), tokens)
+}
+
+fn in_order<'a>(mut steps: impl Iterator<Item = &'a Vec<String>>, tokens: &[String]) -> bool {
     let mut rest = tokens.iter();
-    std::iter::once(&rule.commands).chain(rule.sub_path.iter().map(|step| &step.names)).all(|names| {
+    steps.all(|names| {
         // A name such as `db:drop` is cut the way the line is.
         let spellings: Vec<Vec<String>> = names
             .iter()
