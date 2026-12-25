@@ -2194,7 +2194,7 @@ measured = false
 # is not. `exec-path` (not `command`) so both spellings judge the value the same
 # way — a bare name on $PATH stays trusted, a path into /tmp does not.
 [env.BORG_RSH]
-shape = "exec-path"
+shape = "remote-shell"
 single_value = true
 twin_flag = "borg --rsh {v} check repo"
 twin_base = "borg check repo"
@@ -2249,7 +2249,7 @@ single_value = true
 because = "where go-task writes the checksums that decide whether a task is skipped as up to date"
 measured = false
 [env.RESTIC_PASSWORD_COMMAND]
-shape = "exec-path"
+shape = "split-command"
 single_value = true
 twin_flag = "restic --password-command {v} snapshots"
 twin_base = "restic snapshots"

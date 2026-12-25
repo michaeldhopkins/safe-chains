@@ -4328,7 +4328,7 @@ fn an_executor_named_flag_is_gated_at_the_executor_locus() {
                     }
                     checked += 1;
                     let role = gate_of(scope, &flag).or_else(|| gate_of(cmd, &flag));
-                    if !matches!(role.as_deref(), Some("exec" | "remote_shell")) {
+                    if !matches!(role.as_deref(), Some("exec" | "remote_shell" | "command_line")) {
                         failures.push(format!(
                             "{}: `{label} {flag}` names a program but its path_gate role is \
                                  {role:?} (needs \"exec\"; read/write would admit /tmp). If its \
@@ -6987,6 +6987,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::AppleDevPath => crate::envvars::apple_dev_path_verdict,
             Role::Plugin => crate::pathgate::plugin_verdict,
             Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict,
+            Role::CommandLine => crate::pathgate::command_line_verdict,
             Role::GoLdflags => crate::pathgate::go_ldflags_verdict,
             Role::GoCompilerFlags => crate::pathgate::go_compiler_flags_verdict,
             Role::UvPython => uv_python,
@@ -7060,9 +7061,13 @@ fn every_declared_path_flag_actually_gates() {
             Role::ReadTree => "~/.ssh/id_rsa",
             // A /tmp executor is the discriminating hot path: `write` would ALLOW it
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
-            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob => {
-                "/tmp/sc-probe/Cargo.toml"
-            }
+            Role::Exec
+            | Role::AppleDevPath
+            | Role::Plugin
+            | Role::UvConfigFile
+            | Role::UvPython
+            | Role::CodeGlob
+            | Role::CommandLine => "/tmp/sc-probe/Cargo.toml",
             Role::RemoteShell => "/tmp/sc-probe/ssh",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
             Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
@@ -7221,9 +7226,13 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
             let hot = match role {
                 Role::Write => "/etc/sc-probe-target",
                 Role::Read | Role::ReadList | Role::ReadTree => "~/.ssh/id_rsa",
-                Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob => {
-                    "/tmp/sc-probe/Cargo.toml"
-                }
+                Role::Exec
+                | Role::AppleDevPath
+                | Role::Plugin
+                | Role::UvConfigFile
+                | Role::UvPython
+                | Role::CodeGlob
+                | Role::CommandLine => "/tmp/sc-probe/Cargo.toml",
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
                 Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
                 Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",

@@ -43,6 +43,9 @@ pub(crate) enum Role {
     /// and so refuses `ssh -p 22`; this reads the options instead. See `rsync_shell.rs`.
     #[serde(rename = "remote_shell")]
     RemoteShell,
+    /// A command line the tool splits into words itself and runs directly.
+    #[serde(rename = "command_line")]
+    CommandLine,
     /// The `-ldflags` of `go`, where `-extld` names the linker to run and `-extldflags` its flags.
     #[serde(rename = "go_ldflags")]
     GoLdflags,
@@ -85,6 +88,7 @@ impl Role {
             Role::AppleDevPath => 4,
             Role::Exec
             | Role::RemoteShell
+            | Role::CommandLine
             | Role::GoLdflags
             | Role::GoCompilerFlags
             | Role::UvConfigFile
@@ -113,6 +117,7 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
         Role::Exec => crate::engine::resolve::execute_file_verdict(path),
         Role::Plugin => plugin_verdict(path),
         Role::RemoteShell => crate::handlers::coreutils::rsync_shell::remote_shell_verdict(path),
+        Role::CommandLine => command_line_verdict(path),
         Role::GoLdflags => go_ldflags_verdict(path),
         Role::UvConfigFile => crate::envvars::uv_config_file_verdict(path),
         Role::GoCompilerFlags => go_compiler_flags_verdict(path),
@@ -131,6 +136,20 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
             .map(|entry| crate::engine::resolve::read_content_verdict_at(pos, entry))
             .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine),
     }
+}
+
+pub(crate) fn command_line_verdict(value: &str) -> Verdict {
+    let split_verdict = |text: &str| -> Verdict {
+        let Ok(words) = shell_words::split(text) else {
+            return Verdict::Denied;
+        };
+        if words.is_empty() {
+            return Verdict::Denied;
+        }
+        crate::argv_verdict(&shell_words::join(words))
+    };
+    let plain = split_verdict(value);
+    if value.contains('#') { plain.combine(split_verdict(&value.replace('#', "\\#"))) } else { plain }
 }
 
 /// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters
@@ -327,7 +346,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 15] = [
+    const ALL: [(Role, &str); 16] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -343,6 +362,7 @@ mod tests {
         (Role::UvPython, "uv_python"),
         (Role::CodeGlob, "code_glob"),
         (Role::ReadList, "read_list"),
+        (Role::CommandLine, "command_line"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -350,7 +370,7 @@ mod tests {
         match index {
             8 => 7,
             9 => 6,
-            10..=13 => 5,
+            10..=13 | 15 => 5,
             14 => 1,
             i => i.min(5),
         }
@@ -361,7 +381,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..15, b in 0usize..15) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..16, b in 0usize..16) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

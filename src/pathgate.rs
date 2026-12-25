@@ -415,7 +415,7 @@ fn gate_at(pos: crate::engine::resolve::locus::WordPosition<'_>, role: Role, pat
 
 pub(crate) mod chdir;
 mod role;
-pub(crate) use role::Role;
+pub(crate) use role::{Role, command_line_verdict};
 #[cfg(test)]
 pub(crate) use role::{go_compiler_flags_verdict, go_ldflags_verdict, plugin_verdict};
 use role::{judge, judge_at};

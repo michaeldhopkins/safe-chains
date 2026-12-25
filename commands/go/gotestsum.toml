@@ -52,4 +52,4 @@ examples_safe = [
 # A package path is code `go test` runs. The remaining values are format names and counts.
 [command.path_gate]
 positional = "exec"
-flags = { "--packages" = "exec", "--post-run-command" = "exec", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--watch-skip-tests" = "ignore" }
+flags = { "--packages" = "exec", "--post-run-command" = "command_line", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--watch-skip-tests" = "ignore" }

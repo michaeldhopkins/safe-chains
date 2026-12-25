@@ -38,7 +38,7 @@ valued = ["--debug-topic", "--lock-wait", "--remote-path", "--remote-ratelimit",
 # beside `--exclude-from` is never the ungated one, which can only refuse a pattern spelled like a
 # sensitive path.
 [command.path_gate]
-flags = { "--rsh" = "exec", "--remote-path" = "exec", "--patterns-from" = "read", "--exclude-from" = "read", "--exclude" = "read", "-e" = "read" }
+flags = { "--rsh" = "remote_shell", "--remote-path" = "exec", "--patterns-from" = "read", "--exclude-from" = "read", "--exclude" = "read", "-e" = "read" }
 
 [[command.sub]]
 name = "version"

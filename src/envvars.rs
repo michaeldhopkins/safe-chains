@@ -119,6 +119,7 @@ pub(crate) enum Shape {
     /// Exact allowed strings (`allowed` list) when non-empty; every other value asks.
     AllowedValues,
     CommandLine,
+    SplitCommand,
 }
 
 /// The shape of a listed variable's value, or `None` for a name we do not inspect.
@@ -162,6 +163,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::Command if rule.usual.iter().any(|name| name == value) => Verdict::Allowed(SafetyLevel::Inert),
         Shape::Command => program_with_unknown_args_verdict(value),
         Shape::CommandLine => crate::command_verdict(value),
+        Shape::SplitCommand => crate::pathgate::command_line_verdict(value),
         Shape::ExecPath => exec_path_verdict(value, !rule.single_value),
         Shape::AppleDevPath => apple_dev::apple_dev_path_verdict(value),
         Shape::DataPath => data_path_verdict(value, !rule.single_value),

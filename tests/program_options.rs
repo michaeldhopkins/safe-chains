@@ -13,7 +13,6 @@ const PROGRAM_FLAGS: &[(&str, &str, &str)] = &[
     ("helmfile", "--helm-binary", "lint"),
     ("helmfile", "-b", "lint"),
     ("kustomize build", "--helm-command", "."),
-    ("steep check", "--steep-command", ""),
     ("tcpdump -r a.pcap", "-z", ""),
     ("gotestsum", "--raw-command", ""),
 ];
@@ -110,7 +109,7 @@ fn honest_uses_stay_approved() {
         "mypy --python-executable .venv/bin/python a.py", "mypy a.py", "restic snapshots", "automator ./build.workflow", "ssh-add -l",
         "mypy --python-executable=python3 a.py", "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint",
         "helmfile -b helm lint", "helmfile -b ./bin/helm lint", "kustomize build --helm-command helm .",
-        "steep check --steep-command steep", "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip",
+        "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip",
     ] {
         assert!(ok(line), "{line}");
     }
@@ -140,6 +139,7 @@ const SPLIT_FLAGS: &[(&str, &str, &str)] = &[
     ("restic", "--password-command", "snapshots"),
     ("restic snapshots", "--password-command", ""),
     ("gotestsum", "--post-run-command", ""),
+    ("steep check", "--steep-command", ""),
 ];
 
 /// Text a shell would read as two commands, and a tool that splits it reads as one.
