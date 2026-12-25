@@ -64,7 +64,7 @@ impl PathCtx {
     #[must_use]
     pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
         let root_str = match root {
-            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => r,
+            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => without_dot_components(r),
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
         Self { cwd, root: Some(root_str), session_id }
@@ -79,6 +79,13 @@ impl PathCtx {
         let Self { cwd, root, session_id: _ } = self;
         (cwd.as_deref(), root.as_deref())
     }
+}
+
+/// `project/.` names the project. Left in, no path under it matches the root by its text, and a
+/// file of the project reads as a sibling's.
+fn without_dot_components(root: String) -> String {
+    let kept = root.split('/').filter(|part| *part != ".").collect::<Vec<_>>().join("/");
+    if kept.is_empty() { root } else { kept }
 }
 
 thread_local! {
