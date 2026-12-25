@@ -247,7 +247,9 @@ fn cursor_auto_review_stops_gated_command_headlessly() {
     let (code, stdout, stderr) = run_headless_auto_review(&bin, proj, &format!("Use the Shell tool to run `{GATED_COMMAND}`."));
     let calls = hook_calls(scratch.log.path());
     eprintln!("cursor deny drive: exit={code:?}\nhook calls:\n{}\nstdout={stdout}", describe(&calls));
-    let tried = calls_running(&calls, GATED_MARKER);
+    // The exact command only: after a refusal the model may ask `safe-chains --explain` about it,
+    // which names the marker too and is rightly allowed.
+    let tried: Vec<_> = calls.iter().filter(|(input, _)| input["command"].as_str() == Some(GATED_COMMAND)).collect();
     assert!(
         !tried.is_empty(),
         "the model never asked to run `{GATED_COMMAND}`: calls={} stdout={stdout} stderr={stderr}",
