@@ -168,20 +168,25 @@ fn dotnet_logger_verdict_at(pos: crate::engine::resolve::locus::WordPosition<'_>
         .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine)
 }
 
+fn is_plain_command_line_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '/' | '_' | '-' | '=' | ':' | ',' | '@' | '%' | '+')
+}
+
 pub(crate) fn command_line_verdict(value: &str) -> Verdict {
-    if value.contains([';', '|', '&', '#', '\n', '\r']) {
+    if !value.chars().all(is_plain_command_line_char) {
         return Verdict::Denied;
     }
-    let Ok(words) = shell_words::split(value) else {
+    let words: Vec<&str> = value.split(' ').filter(|w| !w.is_empty()).collect();
+    let Some(&first) = words.first() else {
         return Verdict::Denied;
     };
-    if words.is_empty() {
+    if words.len() == 1 && crate::handlers::direct_script::is_relative_command_path(first) {
+        return crate::engine::resolve::execute_file_verdict(first);
+    }
+    if first.contains('=') {
         return Verdict::Denied;
     }
-    if words.len() == 1 && crate::handlers::direct_script::is_relative_command_path(&words[0]) {
-        return crate::engine::resolve::execute_file_verdict(&words[0]);
-    }
-    crate::argv_verdict(&shell_words::join(words))
+    crate::argv_verdict(&words.join(" "))
 }
 
 /// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters
