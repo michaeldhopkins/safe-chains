@@ -107,6 +107,13 @@ fn without_dot_names(root: String) -> String {
     }
 }
 
+/// Install `ctx` as the ambient directory context until the returned [`Guard`] drops.
+///
+/// ```compile_fail
+/// #![deny(unused_must_use)]
+/// use safe_chains::pathctx::{PathCtx, Root, enter};
+/// enter(PathCtx::new(None, Root::Unknown, None));
+/// ```
 #[must_use]
 pub fn enter(mut ctx: PathCtx) -> Guard {
     let (reported, raw, here, remote) = (
