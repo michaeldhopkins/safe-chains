@@ -595,6 +595,13 @@ Three ways out, and this wants a decision rather than another pass:
 Nothing blocks the bound lift on this — it is a policy choice about how much of `~` opens — but it
 should be made deliberately rather than settled by which files someone happened to think of.
 
+## DECIDED (2026-12-25): a sibling project's code is not run unasked
+
+`bash ../other/x.sh`, `python3 ../other/x.py` and `cargo run --manifest-path ../other/Cargo.toml`
+were approved because the developer level's execute clause is a range that happens to include the
+`adjacent` rung. No record intended it: the taxonomy and this file give `adjacent` read and write,
+never execute. `execute_file_verdict` now refuses the rung.
+
 ## DECIDED (2026-08-16): sibling DELETE stays refused at developer — revisit on feel
 
 A sibling checkout (`../branchdiff`, the `adjacent` rung) is readable and writable at developer, but

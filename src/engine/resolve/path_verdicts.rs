@@ -4,7 +4,7 @@
 use super::capability::{executes, overwrites, reads_path_at, worst};
 use super::frozen_reach;
 use super::locus::{self, WordPosition, classify_locus, write_locus_at};
-use crate::engine::facet::{ExecutionTrust, Profile, Scale};
+use crate::engine::facet::{ExecutionTrust, LocalLocus, Profile, Scale};
 use crate::verdict::Verdict;
 
 /// The verdict for READING the content of `path` — used to gate an input-redirect source
@@ -129,7 +129,11 @@ pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
         let multi = worst_seen.unwrap_or_else(|| crate::engine::bridge::project(&worst("empty executor value")));
         return named.map_or(multi, |v| v.combine(multi));
     }
-    let cap = executes(classify_locus(path), ExecutionTrust::CallerFile, "runs code from a named file");
+    let locus = classify_locus(path);
+    if locus == LocalLocus::Adjacent {
+        return crate::engine::bridge::project(&worst("sibling project executor — the code is not the project's own (§6)"));
+    }
+    let cap = executes(locus, ExecutionTrust::CallerFile, "runs code from a named file");
     let whole = crate::engine::bridge::project(&Profile::of(vec![cap]));
     named.map_or(whole, |v| v.combine(whole))
 }
