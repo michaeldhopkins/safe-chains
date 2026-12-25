@@ -267,3 +267,29 @@ fn settings_values_are_judged_after_leading_blanks_and_for_each_word() {
         assert!(allowed(cmd), "refused: {cmd}");
     }
 }
+
+#[test]
+fn a_non_ascii_project_folder_written_from_tilde_is_approved_like_its_absolute_spelling() {
+    let cafe = "/Users/sc-rev/projects/caf\u{E9}";
+    for (abs_cmd, tilde_cmd) in [
+        (format!("GIT_DIR={cafe}/.git git log"), "GIT_DIR=~/projects/caf\u{E9}/.git git log"),
+        (format!("HOME={cafe} git log"), "HOME=~/projects/caf\u{E9} git log"),
+        (format!("HOME={cafe}/fixtures git log"), "HOME=~/projects/caf\u{E9}/fixtures git log"),
+        (format!("KUBECONFIG={cafe}/k git log"), "KUBECONFIG=~/projects/caf\u{E9}/k git log"),
+    ] {
+        assert!(allowed_in(HOME, cafe, &abs_cmd), "absolute refused: {abs_cmd}");
+        assert!(allowed_in(HOME, cafe, tilde_cmd), "tilde refused: {tilde_cmd}");
+    }
+    for bad in [
+        "GIT_DIR=~/projects/cafe\u{301}/.git git log",
+        "GIT_DIR=~/projects/CAF\u{C9}/.git git log",
+        "GIT_DIR=~/projects/caf\u{E9}/./.git git log",
+        "GIT_DIR=~/projects/caf\u{E9}-sib/.git git log",
+        "GIT_DIR=~/projects/sib/.git git log",
+    ] {
+        assert!(!allowed_in(HOME, cafe, bad), "approved: {bad}");
+    }
+    let parent_non_ascii = "/Users/sc-rev/proj\u{E9}/app";
+    assert!(allowed_in(HOME, parent_non_ascii, "HOME=~/proj\u{E9}/app git log"));
+    assert!(!allowed_in(HOME, parent_non_ascii, "HOME=~/proj\u{E9}/sib git log"));
+}
