@@ -1,0 +1,69 @@
+[[command]]
+name = "rust-lld"
+description = "Bundled LLVM LLD linker driver shipped with the Rust toolchain. Bare invocations reject linking with a generic driver notice; `-flavor <gnu|ld|darwin|ld64|wasm|link>` selects the target driver. Full linking reads object files, archives, linker scripts (`-T`), response files (`@file`), and LTO plugin shared objects (`--plugin`), and writes executables or shared libraries to `-o` or `/out:`. In GNU/ld flavor `-h` is `--soname` (takes a value), not help; in COFF `link` flavor `/version` is treated as an input file path rather than a version flag. Version and help flags without input files only print toolchain metadata and exit without reading or writing project files. Completely local with no network access. Ships on Rust's six-week release cadence tracking upstream LLVM releases, with a stable version and help flag surface."
+url = "https://lld.llvm.org/"
+researched_version = "Rust 1.99.0 (LLD 23.1.1)"
+bare = false
+bare_flags = ["--help", "--version", "-V", "-h", "-v"]
+examples_safe = [
+    "rust-lld --version",
+    "rust-lld -flavor gnu --version",
+    "rust-lld -flavor darwin --version",
+    "rust-lld -flavor wasm --version",
+    "rust-lld -flavor link --version",
+]
+examples_denied = [
+    "rust-lld",
+    "rust-lld a.o",
+    "rust-lld -flavor gnu -o out a.o",
+    "rust-lld -flavor gnu --plugin /tmp/evil.so",
+    "rust-lld -flavor gnu -h soname",
+    "rust-lld -flavor gnu @/etc/passwd",
+    "rust-lld -flavor link /version",
+]
+
+[[command.sub]]
+name = "-flavor"
+bare = false
+
+[[command.sub.sub]]
+name = "gnu"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--help", "--version", "-V", "-v"]
+
+[[command.sub.sub]]
+name = "ld"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--help", "--version", "-V", "-v"]
+
+[[command.sub.sub]]
+name = "darwin"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--help", "--version", "-help"]
+
+[[command.sub.sub]]
+name = "ld64"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--help", "--version", "-help"]
+
+[[command.sub.sub]]
+name = "wasm"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--help", "--version", "-V", "-v"]
+
+[[command.sub.sub]]
+name = "link"
+level = "Inert"
+bare = false
+max_positional = 0
+standalone = ["--version", "-?", "-help"]

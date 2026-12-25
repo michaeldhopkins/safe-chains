@@ -11,8 +11,8 @@ use crate::parse::Token;
 
 const EXPANDERS: &[&str] = &[
     "addr2line", "ar", "c++filt", "clang-format", "clang-tidy", "dsymutil", "dwarfdump", "javap", "jdeps", "kotlinc", "ld", "libtool",
-    "lipo", "llc", "lld", "nm", "objcopy", "objdump", "opt", "otool", "ranlib", "readelf", "scalac", "size", "strings", "strip", "swiftc",
-    "vtool", "xcrun",
+    "lipo", "llc", "lld", "nm", "objcopy", "objdump", "opt", "otool", "ranlib", "readelf", "rust-lld", "scalac", "size", "strings",
+    "strip", "swiftc", "vtool", "xcrun",
 ];
 
 const LLVM_PREFIX: &str = "llvm-";
