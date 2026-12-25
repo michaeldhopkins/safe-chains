@@ -212,8 +212,12 @@
 Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
 - Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --multiply-processes, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
-- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -n, -o, -p, -r, -s, -t
-- Hyphen-prefixed positional arguments accepted
+- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --type, -n, -p, -r, -s, -t
+
+**Examples:**
+
+- `parallel_rspec spec`
+- `parallel_test -n 4 test`
 
 ### `pry`
 <p class="cmd-url"><a href="https://github.com/pry/pry">https://github.com/pry/pry</a></p>

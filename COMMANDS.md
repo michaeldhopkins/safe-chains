@@ -933,7 +933,6 @@ Aliases: `gas`
 - Allowed standalone flags: --32, --64, --alternate, --compress-debug-sections, --dump-config, --fatal-warnings, --gdwarf-2, --gdwarf-3, --gdwarf-4, --gdwarf-5, --gdwarf-sections, --gen-debug, --gsframe, --gstabs, --gstabs+, --help, --info, --keep-locals, --mri, --no-info, --no-pad-sections, --no-warn, --nocompress-debug-sections, --reduce-memory-overheads, --sectname-subst, --statistics, --target-help, --traditional-format, --verbose, --version, --warn, --x32, -?, -D, -J, -K, -L, -M, -Q, -R, -V, -W, -Z, -arch_multiple, -dynamic, -f, -force_cpusubtype_ALL, -g, -h, -n, -nocpp, -q, -static, -v, -version, -w, -x
 - Allowed valued flags: --MD, --debug-prefix-map, --defsym, --elf-stt-common, --emulation, --gdwarf-cie-version, --generate-missing-build-notes, --hash-size, --listing-cont-lines, --listing-lhs-width, --listing-lhs-width2, --listing-rhs-width, --multibyte-handling, --scfi, --size-check, -I, -arch, -o
 - Bare invocation allowed
-- Hyphen-prefixed positional arguments accepted
 
 **Examples:**
 
@@ -5168,17 +5167,15 @@ Aliases: `@11ty/eleventy`
 ### `emar`
 <p class="cmd-url"><a href="https://emscripten.org/docs/tools_reference/emar.html">https://emscripten.org/docs/tools_reference/emar.html</a></p>
 
-- Allowed standalone flags: --help, --version, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -D, -S, -T, -U, -a, -b, -c, -d, -f, -h, -i, -l, -m, -o, -p, -q, -r, -s, -t, -u, -v, -x
 
 ### `emcc`
 <p class="cmd-url"><a href="https://emscripten.org/docs/tools_reference/emcc.html">https://emscripten.org/docs/tools_reference/emcc.html</a></p>
 
 Aliases: `em++`
 
-- Allowed standalone flags: --help, --version, -?, -h, -v
-- Allowed valued flags: -MF, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -?, -E, -M, -MD, -MM, -MMD, -MP, -O, -O0, -O1, -O2, -O3, -Ofast, -Og, -Os, -Oz, -S, -Wall, -Werror, -Wextra, -Wpedantic, -c, -fPIC, -fno-exceptions, -fno-rtti, -fpic, -fsyntax-only, -g, -g0, -g1, -g2, -g3, -h, -pedantic, -pipe, -pthread, -shared, -static, -v, -w
+- Allowed valued flags: -D, -I, -L, -MF, -MQ, -MT, -U, -l, -march, -mcpu, -mtune, -o, -std, -x
 
 **Examples:**
 
@@ -5222,7 +5219,7 @@ Aliases: `emmake`, `emranlib`, `emstrip`, `emrun`
 ### `env`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation</a></p>
 
-- Strips flags (-u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.
+- Strips flags (-i, --ignore-environment, -u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.
 
 ### `envoy`
 <p class="cmd-url"><a href="https://www.envoyproxy.io/docs/envoy/latest/operations/cli">https://www.envoyproxy.io/docs/envoy/latest/operations/cli</a></p>
@@ -5599,9 +5596,8 @@ Aliases: `gfalse`
 
 Aliases: `flang-new`
 
-- Allowed standalone flags: --help, --version, -h, -v
-- Allowed valued flags: -J, -MF, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -E, -M, -MD, -MM, -MMD, -MP, -O, -O0, -O1, -O2, -O3, -Ofast, -Og, -Os, -Oz, -S, -Wall, -Werror, -Wextra, -Wpedantic, -c, -fPIC, -fbackslash, -ffixed-form, -ffree-form, -fopenmp, -fpic, -fsyntax-only, -g, -h, -pedantic, -pipe, -shared, -static, -v, -w
+- Allowed valued flags: -D, -I, -J, -L, -MF, -MQ, -MT, -U, -l, -march, -mcpu, -mtune, -o, -std
 
 **Examples:**
 
@@ -6369,9 +6365,8 @@ Aliases: `g++`, `cc`, `c++`
 ### `gfortran`
 <p class="cmd-url"><a href="https://gcc.gnu.org/onlinedocs/gfortran/">https://gcc.gnu.org/onlinedocs/gfortran/</a></p>
 
-- Allowed standalone flags: --help, --version, -h, -v, -V
-- Allowed valued flags: -J, -MF, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -E, -M, -MD, -MM, -MMD, -MP, -O, -O0, -O1, -O2, -O3, -Ofast, -Og, -Os, -Oz, -S, -V, -Wall, -Werror, -Wextra, -Wpedantic, -c, -fPIC, -fbacktrace, -fbounds-check, -fdefault-integer-8, -fdefault-real-8, -ffixed-form, -ffree-form, -ffree-line-length-none, -fimplicit-none, -fopenmp, -fpic, -fsyntax-only, -g, -h, -pedantic, -pipe, -shared, -static, -v, -w
+- Allowed valued flags: -D, -I, -J, -L, -MF, -MQ, -MT, -U, -fcheck, -l, -march, -mcpu, -mtune, -o, -std
 
 **Examples:**
 
@@ -6675,9 +6670,8 @@ Aliases: `g++`, `cc`, `c++`
 
 Aliases: `gnatls`, `gnatchop`, `gnatpp`, `gnatkr`, `gnatxref`, `gnatfind`, `gnatprep`
 
-- Allowed standalone flags: --help, --version, -h, -v
-- Allowed valued flags: -D, -o, -oF, -of
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -O, -O0, -O1, -O2, -O3, -Os, -b, -c, -f, -g, -gnat2012, -gnat2022, -gnata, -gnatwa, -gnatwe, -gnatyy, -h, -k, -l, -m, -q, -s, -v, -z
+- Allowed valued flags: -D, -I, -P, -aI, -aO, -j, -o, -oF, -of
 
 **Examples:**
 
@@ -8355,8 +8349,8 @@ Aliases: `nbconvert`
 <p class="cmd-url"><a href="https://just.systems/man/en/">https://just.systems/man/en/</a></p>
 
 - Requires --dump, --evaluate, --list, --summary, --variables, -l.
-- Allowed standalone flags: --dump, --evaluate, --help, --list, --summary, --unsorted, --variables, --version, -l, -u
-- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, --list-submodules, -f
+- Allowed standalone flags: --dump, --evaluate, --help, --list, --list-submodules, --summary, --unsorted, --variables, --version, -l, -u
+- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, -f
 
 **Examples:**
 
@@ -9213,9 +9207,9 @@ Aliases: `glibtoolize`
 ### `llc`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llc.html">https://llvm.org/docs/CommandGuide/llc.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h, -v
-- Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -?, -O0, -O1, -O2, -O3, -h, -stats, -time-passes, -v, -verify-machineinstrs
+- Allowed valued flags: -code-model, -filetype, -float-abi, -fp-contract, -march, -mattr, -mcpu, -mtriple, -o, -relocation-model, -x
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9226,9 +9220,8 @@ Aliases: `glibtoolize`
 
 Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 
-- Allowed standalone flags: --help, --version, -?, -h, -v
-- Allowed valued flags: --Map, --dependency-file, --plugin, --reproduce, -Map, -dependency-file, -o, -plugin, -reproduce
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --allow-shlib-undefined, --allow-undefined, --as-needed, --build-id, --demangle, --eh-frame-hdr, --export-all, --gc-sections, --help, --no-as-needed, --no-demangle, --no-entry, --no-gc-sections, --no-threads, --no-undefined, --strip-all, --strip-debug, --threads, --version, -?, -Bdynamic, -Bstatic, -Bsymbolic, -S, -h, -nostdlib, -pie, -r, -s, -shared, -static, -v
+- Allowed valued flags: --Map, --dependency-file, --export, --plugin, --reproduce, --rpath, --soname, -L, -Map, -arch, -dependency-file, -e, -framework, -l, -o, -platform_version, -plugin, -reproduce, -rpath, -soname, -syslibroot, -u, -z
 
 **Examples:**
 
@@ -9260,15 +9253,15 @@ Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 
 Aliases: `llvm-ranlib`
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --thin, --version, -?, -D, -S, -T, -U, -a, -b, -c, -d, -f, -h, -i, -l, -m, -o, -p, -q, -r, -s, -t, -u, -v, -x
+- Allowed valued flags: --format
 
 ### `llvm-as`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-as.html">https://llvm.org/docs/CommandGuide/llvm-as.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --disable-output, --help, --preserve-bc-uselistorder, --version, -?, -disable-output, -f, -h, -preserve-bc-uselistorder
 - Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9283,9 +9276,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-cov`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-cov.html">https://llvm.org/docs/CommandGuide/llvm-cov.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: --output-dir, -o, -output-dir
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --show-branches, --show-line-counts, --show-regions, --summary-only, --use-color, --version, -?, -h, -show-line-counts, -show-regions, -summary-only, -use-color
+- Allowed valued flags: --format, --ignore-filename-regex, --instr-profile, --object, --output-dir, -format, -ignore-filename-regex, -instr-profile, -o, -object, -output-dir
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9294,16 +9287,16 @@ Aliases: `llvm-ranlib`
 ### `llvm-cxxfilt`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-cxxfilt.html">https://llvm.org/docs/CommandGuide/llvm-cxxfilt.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --help, --no-strip-underscore, --strip-underscore, --types, --version, -?, -_, -h, -n, -p, -t
+- Allowed valued flags: --format, -s
 - Bare invocation allowed
-- Hyphen-prefixed positional arguments accepted
 
 ### `llvm-dis`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-dis.html">https://llvm.org/docs/CommandGuide/llvm-dis.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --help, --preserve-ll-uselistorder, --show-annotations, --version, -?, -f, -h, -preserve-ll-uselistorder, -show-annotations
 - Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9312,9 +9305,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-dwp`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-dwp.html">https://llvm.org/docs/CommandGuide/llvm-dwp.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --continue-on-cu-index-overflow, --help, --version, -?, -h
+- Allowed valued flags: -e, -o
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9323,9 +9316,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-libtool-darwin`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-libtool-darwin.html">https://llvm.org/docs/CommandGuide/llvm-libtool-darwin.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -?, -D, -U, -V, -dynamic, -h, -no_warning_for_no_symbols, -static
+- Allowed valued flags: -L, -arch_only, -l, -o
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9334,9 +9327,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-link`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-link.html">https://llvm.org/docs/CommandGuide/llvm-link.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --help, --internalize, --only-needed, --suppress-warnings, --version, -?, -S, -h, -internalize, -only-needed, -suppress-warnings, -v
 - Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9345,9 +9338,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-mc`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-mc.html">https://llvm.org/docs/CommandGuide/llvm-mc.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --assemble, --disassemble, --help, --show-encoding, --show-inst, --version, -?, -assemble, -disassemble, -h, -show-encoding, -show-inst
+- Allowed valued flags: --arch, --filetype, --mattr, --mcpu, --triple, --x86-asm-syntax, -arch, -filetype, -mattr, -mcpu, -o, -triple, -x86-asm-syntax
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9356,20 +9349,20 @@ Aliases: `llvm-ranlib`
 ### `llvm-nm`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-nm.html">https://llvm.org/docs/CommandGuide/llvm-nm.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --defined-only, --demangle, --dynamic, --extern-only, --help, --no-demangle, --no-sort, --numeric-sort, --print-armap, --print-file-name, --print-size, --reverse-sort, --size-sort, --undefined-only, --version, -?, -A, -B, -C, -D, -P, -S, -U, -a, -g, -h, -j, -n, -o, -p, -r, -s, -u, -v
+- Allowed valued flags: --arch, --format, --radix, -f, -t
 
 ### `llvm-objcopy`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-objcopy.html">https://llvm.org/docs/CommandGuide/llvm-objcopy.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --discard-all, --discard-locals, --help, --only-keep-debug, --preserve-dates, --strip-all, --strip-all-gnu, --strip-debug, --strip-dwo, --strip-non-alloc, --strip-sections, --strip-unneeded, --version, -?, -S, -X, -d, -g, -h, -p, -x
+- Allowed valued flags: --binary-architecture, --input-target, --keep-symbol, --only-section, --output-target, --remove-section, --rename-section, --strip-symbol, -B, -I, -K, -N, -O, -R, -j
 
 ### `llvm-objdump`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-objdump.html">https://llvm.org/docs/CommandGuide/llvm-objdump.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --all-headers, --archive-headers, --demangle, --disassemble, --disassemble-all, --dwarf, --dynamic-reloc, --dynamic-syms, --file-headers, --full-contents, --headers, --help, --line-numbers, --macho, --no-show-raw-insn, --private-headers, --raw-clang-ast, --reloc, --section-headers, --source, --syms, --unwind-info, --version, -?, -C, -D, -R, -S, -T, -a, -d, -f, -h, -l, -m, -p, -r, -s, -t, -u, -x
+- Allowed valued flags: --arch, --disassemble-symbols, --mattr, --mcpu, --section, --start-address, --stop-address, --triple, -M, -j
 
 ### `llvm-otool`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-otool.html">https://llvm.org/docs/CommandGuide/llvm-otool.html</a></p>
@@ -9381,9 +9374,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-pdbutil`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-pdbutil.html">https://llvm.org/docs/CommandGuide/llvm-pdbutil.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --all, --files, --globals, --headers, --help, --lines, --modules, --publics, --streams, --summary, --symbols, --types, --version, -?, -all, -files, -globals, -h, -headers, -lines, -modules, -publics, -streams, -summary, -symbols, -types
 - Allowed valued flags: --pdb, -o, -pdb
-- Hyphen-prefixed positional arguments accepted
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9392,9 +9385,9 @@ Aliases: `llvm-ranlib`
 ### `llvm-profdata`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-profdata.html">https://llvm.org/docs/CommandGuide/llvm-profdata.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: --output, -o, -output
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --all-functions, --binary, --counts, --detailed-summary, --help, --instr, --sample, --sparse, --text, --version, -?, -all-functions, -binary, -counts, -detailed-summary, -h, -instr, -sample, -sparse, -text
+- Allowed valued flags: --output, --topn, -o, -output, -topn
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -9405,21 +9398,20 @@ Aliases: `llvm-ranlib`
 
 Aliases: `llvm-readelf`
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --all, --demangle, --dyn-syms, --dynamic-table, --file-headers, --headers, --help, --notes, --program-headers, --relocs, --section-headers, --sections, --symbols, --unwind, --version, --wide, -?, -C, -I, -S, -V, -W, -a, -d, -e, -h, -l, -n, -r, -s, -u
+- Allowed valued flags: --elf-output-style, --hex-dump, --string-dump, -p, -x
 
 ### `llvm-size`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-size.html">https://llvm.org/docs/CommandGuide/llvm-size.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --common, --help, --totals, --version, -?, -A, -B, -G, -d, -h, -m, -o, -t, -x
+- Allowed valued flags: --arch, --format, --radix
 
 ### `llvm-strip`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-strip.html">https://llvm.org/docs/CommandGuide/llvm-strip.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --discard-all, --discard-locals, --help, --preserve-dates, --strip-all, --strip-all-gnu, --strip-debug, --strip-dwo, --strip-sections, --strip-unneeded, --version, -?, -S, -X, -d, -g, -h, -p, -s, -x
+- Allowed valued flags: --keep-symbol, --remove-section, --strip-symbol, -K, -N, -R, -o
 
 **Examples:**
 
@@ -9428,23 +9420,27 @@ Aliases: `llvm-readelf`
 ### `llvm-symbolizer`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-symbolizer.html">https://llvm.org/docs/CommandGuide/llvm-symbolizer.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --addresses, --basenames, --demangle, --help, --inlines, --no-demangle, --no-inlines, --pretty-print, --relativenames, --version, -?, -C, -a, -f, -h, -i, -p, -s
+- Allowed valued flags: --exe, --functions, --obj, --output-style, -e
 - Bare invocation allowed
-- Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `llvm-symbolizer -e ./app 0x1000`
 
 ### `llvm-undname`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-undname.html">https://llvm.org/docs/CommandGuide/llvm-undname.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
+- Allowed standalone flags: --help, --no-access-specifier, --no-calling-convention, --no-member-type, --no-return-type, --version, -?, -h
 - Bare invocation allowed
-- Hyphen-prefixed positional arguments accepted
+- Single-dash words accepted as one option
 
 ### `llvm-xray`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-xray.html">https://llvm.org/docs/CommandGuide/llvm-xray.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: --output, -o, -output
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --symbolize, --version, -?, -h, -symbolize
+- Allowed valued flags: --format, --instr_map, --output, --sort, --top, -format, -instr_map, -o, -output, -sort, -top
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -10569,9 +10565,8 @@ Aliases: `pico`, `rnano`
 ### `nasm`
 <p class="cmd-url"><a href="https://www.nasm.us/">https://www.nasm.us/</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h, -v
-- Allowed valued flags: -MF, -Z, -l, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -?, -E, -M, -MD, -MG, -MP, -O, -O0, -O1, -O2, -O3, -Ox, -g, -h, -s, -t, -v, -w
+- Allowed valued flags: -D, -F, -I, -MF, -MQ, -MT, -U, -Z, -f, -i, -l, -o
 
 **Examples:**
 
@@ -11604,9 +11599,9 @@ Aliases: `god`
 ### `opt`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/opt.html">https://llvm.org/docs/CommandGuide/opt.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h, -v
-- Allowed valued flags: -load, -load-pass-plugin, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --disable-output, --help, --print-after-all, --print-before-all, --stats, --time-passes, --verify, --version, -?, -O0, -O1, -O2, -O3, -Os, -Oz, -S, -disable-output, -h, -print-after-all, -print-before-all, -stats, -time-passes, -v, -verify
+- Allowed valued flags: -load, -load-pass-plugin, -mattr, -mcpu, -mtriple, -o, -passes
+- Single-dash words accepted as one option
 
 **Examples:**
 
@@ -11873,8 +11868,12 @@ Aliases: `god`
 Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
 - Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --multiply-processes, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
-- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -n, -o, -p, -r, -s, -t
-- Hyphen-prefixed positional arguments accepted
+- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --type, -n, -p, -r, -s, -t
+
+**Examples:**
+
+- `parallel_rspec spec`
+- `parallel_test -n 4 test`
 
 ### `parcel`
 <p class="cmd-url"><a href="https://parceljs.org/">https://parceljs.org/</a></p>
@@ -18452,9 +18451,8 @@ Aliases: `lzmore`
 ### `yasm`
 <p class="cmd-url"><a href="https://yasm.tortall.net/">https://yasm.tortall.net/</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h
-- Allowed valued flags: -E, -l, -o
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --help, --version, -?, -M, -e, -h, -s, -w
+- Allowed valued flags: -D, -E, -I, -L, -U, -X, -a, -f, -g, -i, -l, -m, -o, -p, -r
 
 **Examples:**
 

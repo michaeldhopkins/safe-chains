@@ -945,8 +945,8 @@ Aliases: `g++`, `cc`, `c++`
 <p class="cmd-url"><a href="https://just.systems/man/en/">https://just.systems/man/en/</a></p>
 
 - Requires --dump, --evaluate, --list, --summary, --variables, -l.
-- Allowed standalone flags: --dump, --evaluate, --help, --list, --summary, --unsorted, --variables, --version, -l, -u
-- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, --list-submodules, -f
+- Allowed standalone flags: --dump, --evaluate, --help, --list, --list-submodules, --summary, --unsorted, --variables, --version, -l, -u
+- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, -f
 
 **Examples:**
 
