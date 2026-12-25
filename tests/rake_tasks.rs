@@ -273,7 +273,10 @@ fn rake_rails_test_and_rspec_share_one_settings_gate_across_all_spellings() {
     for cmd in denied {
         assert_eq!(verdict_in_project(cmd), Verdict::Denied, "must deny: {cmd}");
     }
+}
 
+#[test]
+fn ruby_runners_allow_plain_word_and_safe_settings() {
     let allowed = [
         "rake test",
         "bundle exec rake test",
@@ -379,7 +382,10 @@ fn ruby_runner_code_operands_and_name_filters_gate_outside_files() {
     for cmd in denied {
         assert_eq!(verdict_in_project(cmd), Verdict::Denied, "must deny: {cmd}");
     }
+}
 
+#[test]
+fn ruby_runner_code_operands_allow_project_files() {
     let allowed = [
         "rails test:system test/system/login_test.rb",
         "rails test:units test/models/user_test.rb",

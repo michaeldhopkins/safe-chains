@@ -1,65 +1,15 @@
 use crate::parse::Token;
 
 const COMPILER_COMMANDS: &[&str] = &[
-    "as",
-    "emar",
-    "emcc",
-    "emconfigure",
-    "flang",
-    "gfortran",
-    "gnatmake",
-    "llc",
-    "lld",
-    "lli",
-    "llvm-ar",
-    "llvm-as",
-    "llvm-config",
-    "llvm-cov",
-    "llvm-cxxfilt",
-    "llvm-dis",
-    "llvm-dwp",
-    "llvm-libtool-darwin",
-    "llvm-link",
-    "llvm-mc",
-    "llvm-nm",
-    "llvm-objcopy",
-    "llvm-objdump",
-    "llvm-pdbutil",
-    "llvm-profdata",
-    "llvm-readobj",
-    "llvm-size",
-    "llvm-strip",
-    "llvm-symbolizer",
-    "llvm-undname",
-    "llvm-xray",
-    "nasm",
-    "opt",
-    "rust-lld",
-    "tcc",
-    "yasm",
+    "as", "emar", "emcc", "emconfigure", "flang", "gfortran", "gnatmake", "llc", "lld", "lli", "llvm-ar", "llvm-as", "llvm-config",
+    "llvm-cov", "llvm-cxxfilt", "llvm-dis", "llvm-dwp", "llvm-libtool-darwin", "llvm-link", "llvm-mc", "llvm-nm", "llvm-objcopy",
+    "llvm-objdump", "llvm-pdbutil", "llvm-profdata", "llvm-readobj", "llvm-size", "llvm-strip", "llvm-symbolizer", "llvm-undname",
+    "llvm-xray", "nasm", "opt", "rust-lld", "tcc", "yasm",
 ];
 
 const PASSTHROUGH_PREFIXES: &[&str] = &[
-    "-Xclang",
-    "-Xflang",
-    "-Xpreprocessor",
-    "-Xassembler",
-    "-Xlinker",
-    "-Xdemangler",
-    "-Wl,",
-    "-Wp,",
-    "-Wa,",
-    "-mllvm",
-    "-cargs",
-    "-bargs",
-    "-largs",
-    "-wrapper",
-    "-fplugin",
-    "-dumpdir",
-    "-dumpbase",
-    "-pass-remarks-output",
-    "-specs",
-    "--specs",
+    "-Xclang", "-Xflang", "-Xpreprocessor", "-Xassembler", "-Xlinker", "-Xdemangler", "-Wl,", "-Wp,", "-Wa,", "-mllvm", "-cargs", "-bargs",
+    "-largs", "-wrapper", "-fplugin", "-dumpdir", "-dumpbase", "-pass-remarks-output", "-specs", "--specs",
 ];
 
 const LLD_WRITE_SLASH_FLAGS: &[&str] = &["/out", "/pdb", "/implib", "/lldmap", "/reproduce", "/manifestfile", "/def"];
@@ -128,10 +78,37 @@ fn refuses_flag_value(cmd: &str, flag: &str, value: &str) -> bool {
     }
     if matches!(
         flag,
-        "-MF" | "-of" | "-oF" | "-aI" | "-aO" | "-Map" | "--Map" | "-dependency-file" | "--dependency-file" | "-reproduce"
-            | "--reproduce" | "-plugin" | "--plugin" | "-load" | "-load-pass-plugin" | "-syslibroot" | "-instr-profile"
-            | "--instr-profile" | "-object" | "--object" | "-output-dir" | "--output-dir" | "-output" | "--output" | "-pdb"
-            | "--pdb" | "-instr_map" | "--instr_map" | "--exe" | "--obj" | "--MD"
+        "-MF"
+            | "-of"
+            | "-oF"
+            | "-aI"
+            | "-aO"
+            | "-Map"
+            | "--Map"
+            | "-dependency-file"
+            | "--dependency-file"
+            | "-reproduce"
+            | "--reproduce"
+            | "-plugin"
+            | "--plugin"
+            | "-load"
+            | "-load-pass-plugin"
+            | "-syslibroot"
+            | "-instr-profile"
+            | "--instr-profile"
+            | "-object"
+            | "--object"
+            | "-output-dir"
+            | "--output-dir"
+            | "-output"
+            | "--output"
+            | "-pdb"
+            | "--pdb"
+            | "-instr_map"
+            | "--instr_map"
+            | "--exe"
+            | "--obj"
+            | "--MD"
     ) {
         return false;
     }
@@ -170,17 +147,15 @@ fn refuses_passthrough(cmd: &str, token: &str) -> bool {
         return true;
     }
     if token.starts_with("-B") {
-        let allowed_b =
-            (cmd == "lld" && matches!(token, "-Bstatic" | "-Bdynamic" | "-Bsymbolic")) || (matches!(cmd, "llvm-objcopy" | "llvm-size") && token == "-B");
+        let allowed_b = (cmd == "lld" && matches!(token, "-Bstatic" | "-Bdynamic" | "-Bsymbolic"))
+            || (matches!(cmd, "llvm-objcopy" | "llvm-size") && token == "-B");
         if !allowed_b {
             return true;
         }
     }
     if token.starts_with("-load") {
         let allowed_load = cmd == "opt"
-            && (matches!(token, "-load" | "-load-pass-plugin")
-                || token.starts_with("-load=")
-                || token.starts_with("-load-pass-plugin="));
+            && (matches!(token, "-load" | "-load-pass-plugin") || token.starts_with("-load=") || token.starts_with("-load-pass-plugin="));
         if !allowed_load {
             return true;
         }

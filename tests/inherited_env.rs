@@ -58,38 +58,16 @@ fn inherited_rails_and_rake_env_vars_refuse_dangerous_values() {
     std::fs::create_dir_all(&proj).expect("mkdir proj");
 
     let test_commands = [
-        "rake test",
-        "rake test:db",
-        "rake db:test:prepare",
-        "rails test",
-        "rails db:test:prepare",
-        "rspec",
-        "parallel_rspec spec",
-        "parallel_test test",
-        "cucumber",
-        "bundle exec rake test",
-        "bundle exec rails test",
-        "bundle exec rspec",
-        "bundle exec parallel_rspec spec",
-        "bundle exec cucumber",
+        "rake test", "rake test:db", "rake db:test:prepare", "rails test", "rails db:test:prepare", "rspec", "parallel_rspec spec",
+        "parallel_test test", "cucumber", "bundle exec rake test", "bundle exec rails test", "bundle exec rspec",
+        "bundle exec parallel_rspec spec", "bundle exec cucumber",
     ];
     let general_commands = [
-        "rake -T",
-        "rake -P",
-        "rake routes",
-        "rails --version",
-        "rails routes",
-        "rails about",
-        "rails generate model User",
-        "bundle exec rake -T",
-        "bundle exec rails routes",
+        "rake -T", "rake -P", "rake routes", "rails --version", "rails routes", "rails about", "rails generate model User",
+        "bundle exec rake -T", "bundle exec rails routes",
     ];
-    let test_db_envs: &[(&str, &str)] = &[
-        ("RAILS_ENV", "production"),
-        ("RAILS_ENV", "development"),
-        ("RACK_ENV", "production"),
-        ("DATABASE_URL", "postgres://prod/app"),
-    ];
+    let test_db_envs: &[(&str, &str)] =
+        &[("RAILS_ENV", "production"), ("RAILS_ENV", "development"), ("RACK_ENV", "production"), ("DATABASE_URL", "postgres://prod/app")];
     for &(key, val) in test_db_envs {
         for cmd in test_commands {
             assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");

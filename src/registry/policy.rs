@@ -91,9 +91,7 @@ impl DispatchKind {
             | DispatchKind::WriteFlagged { policy, .. }
             | DispatchKind::Executor { policy, .. } => lists(&policy.valued),
             DispatchKind::FirstArg { valued, .. } | DispatchKind::Wrapper { valued, .. } => lists(valued),
-            DispatchKind::Branching { pre_valued, subs, .. } => {
-                lists(pre_valued) || subs.iter().any(|sub| sub.kind.declares_valued(flag))
-            }
+            DispatchKind::Branching { pre_valued, subs, .. } => lists(pre_valued) || subs.iter().any(|sub| sub.kind.declares_valued(flag)),
             DispatchKind::VerbChain(spec) => lists(&spec.main_valued),
             DispatchKind::Custom { subs, handler_policies, .. } => {
                 subs.iter().any(|sub| sub.kind.declares_valued(flag)) || handler_policies.values().any(|policy| lists(&policy.valued))

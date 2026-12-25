@@ -158,22 +158,11 @@ fn unsetting_protective_variables_is_refused_in_every_spelling() {
         }
     }
     for clear_cmd in [
-        "env -i mise ls",
-        "env -i PATH=/usr/bin mise ls",
-        "env -i PATH=/usr/bin timeout 10 mise ls",
-        "env -i PATH=/usr/bin bash -c 'mise ls'",
-        "env -i cargo build",
-        "env -i PATH=/usr/bin cargo build",
-        "env -i git fetch",
-        "env -i PATH=/usr/bin git fetch",
-        "env -i npx eslint src/",
-        "env -i PATH=/usr/bin npx eslint src/",
-        "env -i kubectl version --client",
-        "env -i PATH=/usr/bin kubectl version --client",
-        "env -i bash -c 'ls'",
-        "env -i git status",
-        "env -i PATH= ls",
-        "env -i PATH=/tmp/evil ls",
+        "env -i mise ls", "env -i PATH=/usr/bin mise ls", "env -i PATH=/usr/bin timeout 10 mise ls",
+        "env -i PATH=/usr/bin bash -c 'mise ls'", "env -i cargo build", "env -i PATH=/usr/bin cargo build", "env -i git fetch",
+        "env -i PATH=/usr/bin git fetch", "env -i npx eslint src/", "env -i PATH=/usr/bin npx eslint src/",
+        "env -i kubectl version --client", "env -i PATH=/usr/bin kubectl version --client", "env -i bash -c 'ls'", "env -i git status",
+        "env -i PATH= ls", "env -i PATH=/tmp/evil ls",
     ] {
         assert!(!allowed_in_project(clear_cmd), "must refuse env -i dropping protective vars: {clear_cmd}");
     }

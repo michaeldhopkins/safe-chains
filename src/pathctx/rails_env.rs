@@ -14,7 +14,9 @@ fn plain_word_is_safe(value: &str) -> bool {
     }
     !value.starts_with('-')
         && !value.contains("..")
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b',' | b'+' | b'@' | b'-'))
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b',' | b'+' | b'@' | b'-'))
 }
 
 fn test_file_list_is_safe(value: &str) -> bool {
@@ -381,7 +383,9 @@ fn inherited_env_is_dangerous(mode: RubySettingsMode, mut get: impl FnMut(&str) 
         return true;
     }
     mode == RubySettingsMode::TestOrTestDb
-        && (["RAILS_ENV", "RACK_ENV"].into_iter().any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && v != "test"))
+        && (["RAILS_ENV", "RACK_ENV"]
+            .into_iter()
+            .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && v != "test"))
             || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty()))
 }
 
