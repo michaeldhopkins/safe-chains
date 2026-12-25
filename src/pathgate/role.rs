@@ -175,13 +175,39 @@ pub(crate) fn command_line_verdict(value: &str) -> Verdict {
     let Some(&first) = words.first() else {
         return Verdict::Denied;
     };
-    if words.len() == 1 && crate::handlers::direct_script::is_relative_command_path(first) {
-        return crate::engine::resolve::execute_file_verdict(first);
+    if crate::handlers::direct_script::is_relative_command_path(first) {
+        return relative_script_command_verdict(&words);
     }
     if first.contains('=') {
         return Verdict::Denied;
     }
     crate::argv_verdict(&words.join(" "))
+}
+
+fn relative_script_command_verdict(words: &[&str]) -> Verdict {
+    let mut verdict = crate::engine::resolve::execute_file_verdict(words[0]);
+    if !verdict.is_allowed() {
+        return Verdict::Denied;
+    }
+    let tokens: Vec<Token> = words.iter().map(|w| Token::from_raw((*w).to_string())).collect();
+    let mut named = tokens.clone();
+    for spelling in crate::handlers::direct_script::spellings(tokens[0].command_name()) {
+        named[0] = Token::from_raw(spelling);
+        if crate::handlers::names_a_command(&named) {
+            let line: Vec<&str> = named.iter().map(Token::as_str).collect();
+            verdict = verdict.combine(crate::argv_verdict(&line.join(" ")));
+            if !verdict.is_allowed() {
+                return Verdict::Denied;
+            }
+        }
+    }
+    for &arg in &words[1..] {
+        verdict = verdict.combine(crate::engine::resolve::execute_file_verdict(arg));
+        if !verdict.is_allowed() {
+            return Verdict::Denied;
+        }
+    }
+    verdict
 }
 
 /// Rollup evaluates a plugin value that contains `{`, `=`, or `,` as JavaScript. Those characters

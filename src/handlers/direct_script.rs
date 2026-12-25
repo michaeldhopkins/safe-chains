@@ -67,7 +67,7 @@ pub(crate) fn judged(tokens: &[Token], judge: impl Fn(&[Token]) -> Verdict) -> V
     verdict
 }
 
-fn spellings(name: &str) -> Vec<String> {
+pub(crate) fn spellings(name: &str) -> Vec<String> {
     let folded = without_build_hash(&name.to_ascii_lowercase().replace('_', "-")).to_string();
     let stem = folded
         .split_once('.')

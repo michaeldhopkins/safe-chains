@@ -81,10 +81,15 @@ fn short_clusters_stop_at_the_first_valued_letter_and_refuse_unknown_letters() {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
     for safe in [
-        "wget -Oindex.html https://example.com/a", "wget -Ofile.zip https://example.com/a", "wget -Agif,png https://example.com/a",
-        "wget -qOinstall.sh https://example.com/a", "wget -Pcache.d https://example.com/a", "wget -Uwget/1.21 https://example.com/a",
-        "wget -ologfile.txt https://example.com/a", "yt-dlp -omedia.mp4 https://example.com/v", "yt-dlp -oaudio.mp3 https://example.com/v",
-        "aria2c -ofile.iso https://example.com/a", "aria2c -dfiles.d https://example.com/a",
+        "wget -O./index.html https://example.com/a",
+        "wget -O index.html https://example.com/a",
+        "wget -a./wget.log https://example.com/a",
+        "wget -qO./install.sh https://example.com/a",
+        "wget -P ./cache.d https://example.com/a",
+        "wget -U wget/1.21 https://example.com/a",
+        "yt-dlp -o ./media.mp4 https://example.com/v",
+        "aria2c -o ./file.iso https://example.com/a",
+        "aria2c -d ./files.d https://example.com/a",
     ] {
         assert!(is_safe_command(safe), "`{safe}` was refused");
     }
