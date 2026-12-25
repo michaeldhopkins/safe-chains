@@ -294,8 +294,6 @@ erb_lint	--custom-rule-files	untriaged	-	-	-
 eslint	--ignore-path	untriaged	-	-	-	
 espeak-ng	--path	untriaged	-	-	-	
 eza	--group-directories-first-dirs	untriaged	-	-	-	
-file	--files-from	untriaged	-	-	-	
-file	--magic-file	untriaged	-	-	-	
 findmnt	--direction	untriaged	-	-	-	
 findmnt	--tab-file	untriaged	-	-	-	
 flake8	--filename	untriaged	-	-	-	

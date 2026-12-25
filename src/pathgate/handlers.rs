@@ -347,13 +347,6 @@ const XCODEBUILD_VALUED: &[&str] = &[
 fn xcodebuild_settings(tokens: &[Token]) -> bool {
     xcodebuild::xcodebuild_settings(tokens)
 }
-/// `Some(true)` when `token` is `flag=value`; `Some(false)` when it is a valued flag whose
-/// value is the next token.
-fn valued_assignment(token: &str, valued: &[&str]) -> Option<bool> {
-    valued
-        .iter()
-        .find_map(|f| if token == *f { Some(false) } else { token.strip_prefix(f).filter(|r| r.starts_with('=')).map(|_| true) })
-}
 
 #[cfg(test)]
 mod tests {

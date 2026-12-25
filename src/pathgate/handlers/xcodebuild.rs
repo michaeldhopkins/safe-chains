@@ -12,7 +12,7 @@ pub(super) fn xcodebuild_settings(tokens: &[Token]) -> bool {
         {
             return true;
         }
-        if let Some(glued) = super::valued_assignment(t, super::XCODEBUILD_VALUED) {
+        if let Some(glued) = valued_assignment(t, super::XCODEBUILD_VALUED) {
             i += if glued { 1 } else { 2 };
             continue;
         }
@@ -75,6 +75,14 @@ fn names_a_tool_or_install_root(key: &str) -> bool {
 
 fn leaves_the_project(text: &str) -> bool {
     text.contains(['/', '~', '$', '`']) || text.contains("..")
+}
+
+/// `Some(true)` when `token` is `flag=value`; `Some(false)` when it is a valued flag whose
+/// value is the next token.
+fn valued_assignment(token: &str, valued: &[&str]) -> Option<bool> {
+    valued.iter().find_map(|flag| {
+        if token == *flag { Some(false) } else { token.strip_prefix(flag).filter(|rest| rest.starts_with('=')).map(|_| true) }
+    })
 }
 
 #[cfg(test)]

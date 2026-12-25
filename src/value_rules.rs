@@ -83,6 +83,16 @@ pub(crate) fn short_value_words(rules: Option<&ValueRules>, token: &str, at: usi
     if rest.is_empty() { value_words(rules, &flag, next) } else { rules.is_none_or(|r| r.accepts(&flag, rest)).then_some(0) }
 }
 
+/// How many words a flag that takes an optional number takes from the next one. A word that opens
+/// with a digit is that flag's, and what follows the digits in it is read as more flags (`lsof -o
+/// 5v` runs `-v`), so anything but a whole number is not read.
+pub(crate) fn separate_number_words(next: Option<&Token>) -> Option<usize> {
+    let Some(word) = next.map(Token::as_str).filter(|word| word.starts_with(|c: char| c.is_ascii_digit())) else {
+        return Some(0);
+    };
+    word.bytes().all(|b| b.is_ascii_digit()).then_some(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,5 @@
 use crate::parse::{Token, WordSet};
-use crate::value_rules::{ValueRules, short_value_words, value_words};
+use crate::value_rules::{ValueRules, separate_number_words, short_value_words, value_words};
 
 mod package;
 mod shape;
@@ -338,16 +338,6 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         i += 1;
     }
     Some(PositionalScan { count, all_accepted })
-}
-
-/// How many words a flag that takes an optional number takes from the next one. A word that opens
-/// with a digit is that flag's, and what follows the digits in it is read as more flags (`lsof -o
-/// 5v` runs `-v`), so anything but a whole number is not read.
-fn separate_number_words(next: Option<&Token>) -> Option<usize> {
-    let Some(word) = next.map(Token::as_str).filter(|word| word.starts_with(|c: char| c.is_ascii_digit())) else {
-        return Some(0);
-    };
-    word.bytes().all(|b| b.is_ascii_digit()).then_some(1)
 }
 
 #[cfg(test)]

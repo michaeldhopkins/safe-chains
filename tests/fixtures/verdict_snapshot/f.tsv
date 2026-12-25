@@ -561,19 +561,23 @@ file -S	inert
 file -V	inert
 file -Z	inert
 file -b	inert
+file -b ./a	inert
 file -d	inert
 file -e x	inert
+file -f ./list.txt	inert
 file -f x	inert
 file -h	inert
 file -i	inert
 file -k	inert
 file -l	inert
+file -m ./magic ./a	inert
 file -m x	inert
 file -n	inert
 file -p	inert
 file -r	inert
 file -s	inert
 file -z	inert
+file ./a	inert
 file x	inert
 fileproviderctl	denied
 fileproviderctl --help	inert

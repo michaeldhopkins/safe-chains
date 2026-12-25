@@ -4,6 +4,7 @@ description = "Identifies file types by examining file contents against a databa
 url = "https://man7.org/linux/man-pages/man1/file.1.html"
 level = "Inert"
 bare = false
+examples_safe = ["file ./a", "file -b ./a", "file -f ./list.txt", "file -m ./magic ./a"]
 standalone = [
     "--brief", "--debug", "--dereference", "--extension",
     "--help", "--keep-going", "--list", "--mime", "--mime-encoding",
