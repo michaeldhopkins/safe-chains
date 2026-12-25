@@ -57,24 +57,52 @@ fn inherited_rails_and_rake_env_vars_refuse_dangerous_values() {
     let proj = home.path().join("projects/app");
     std::fs::create_dir_all(&proj).expect("mkdir proj");
 
-    let commands = [
-        "rake test", "rake test:db", "rake db:test:prepare", "rake -T", "rake -P", "rails test", "rspec", "bundle exec rake test",
-        "bundle exec rake -T", "bundle exec rails test", "bundle exec rspec",
+    let test_commands = [
+        "rake test",
+        "rake test:db",
+        "rake db:test:prepare",
+        "rails test",
+        "rails db:test:prepare",
+        "rspec",
+        "parallel_rspec spec",
+        "parallel_test test",
+        "cucumber",
+        "bundle exec rake test",
+        "bundle exec rails test",
+        "bundle exec rspec",
+        "bundle exec parallel_rspec spec",
+        "bundle exec cucumber",
     ];
-    let dangerous_envs: &[(&str, &str)] = &[
+    let general_commands = [
+        "rake -T",
+        "rake -P",
+        "rake routes",
+        "rails --version",
+        "rails routes",
+        "rails about",
+        "rails generate model User",
+        "bundle exec rake -T",
+        "bundle exec rails routes",
+    ];
+    let test_db_envs: &[(&str, &str)] = &[
         ("RAILS_ENV", "production"),
         ("RAILS_ENV", "development"),
         ("RACK_ENV", "production"),
         ("DATABASE_URL", "postgres://prod/app"),
-        ("RAKEOPT", "-f/tmp/Rakefile"),
     ];
-    for &(key, val) in dangerous_envs {
-        for cmd in commands {
+    for &(key, val) in test_db_envs {
+        for cmd in test_commands {
             assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");
         }
+        for cmd in general_commands {
+            assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 0, "inherited {key}={val} must allow `{cmd}`");
+        }
+    }
+    for cmd in test_commands.into_iter().chain(general_commands) {
+        assert_eq!(run_cli(home.path(), &proj, &[("RAKEOPT", Some("-f/tmp/Rakefile"))], cmd), 1, "inherited RAKEOPT must ask on `{cmd}`");
     }
     for envs in [vec![], vec![("RAILS_ENV", Some("test"))], vec![("RACK_ENV", Some("test"))]] {
-        for cmd in commands {
+        for cmd in test_commands.into_iter().chain(general_commands) {
             assert_eq!(run_cli(home.path(), &proj, &envs, cmd), 0, "inherited {envs:?} must allow `{cmd}`");
         }
     }

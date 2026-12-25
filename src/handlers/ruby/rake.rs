@@ -82,11 +82,21 @@ fn check_inspect(tokens: &[Token]) -> Option<Verdict> {
         return saw_inspect.then_some(Verdict::Denied);
     }
 
-    saw_inspect.then(
-        || {
-            if crate::pathctx::rails_env::settings_are_safe(&[]) { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
-        },
-    )
+    saw_inspect.then(|| {
+        if crate::pathctx::rails_env::settings_are_safe(&[], crate::pathctx::rails_env::RubySettingsMode::General) {
+            Verdict::Allowed(SafetyLevel::Inert)
+        } else {
+            Verdict::Denied
+        }
+    })
+}
+
+fn rake_task_mode(task_name: &str) -> crate::pathctx::rails_env::RubySettingsMode {
+    if task_name == "test" || is_test_subtask(task_name) || matches!(task_name, "spec" | "db:test:prepare" | "db:test:load") {
+        crate::pathctx::rails_env::RubySettingsMode::TestOrTestDb
+    } else {
+        crate::pathctx::rails_env::RubySettingsMode::General
+    }
 }
 
 fn check_task(tokens: &[Token]) -> Verdict {
@@ -128,7 +138,7 @@ fn check_task(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
 
-    if !crate::pathctx::rails_env::settings_are_safe(&assignments) {
+    if !crate::pathctx::rails_env::settings_are_safe(&assignments, rake_task_mode(task_name)) {
         return Verdict::Denied;
     }
     let mut env_verdict = Verdict::Allowed(SafetyLevel::Inert);
@@ -156,7 +166,11 @@ pub fn check_rake(tokens: &[Token]) -> Verdict {
         return Verdict::Denied;
     }
     if tokens.len() == 2 && lists(policy_standalone("bare"), tokens[1].as_str()) {
-        return if crate::pathctx::rails_env::settings_are_safe(&[]) { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
+        return if crate::pathctx::rails_env::settings_are_safe(&[], crate::pathctx::rails_env::RubySettingsMode::General) {
+            Verdict::Allowed(SafetyLevel::Inert)
+        } else {
+            Verdict::Denied
+        };
     }
     if let Some(verdict) = check_inspect(tokens) {
         return verdict;
@@ -165,13 +179,20 @@ pub fn check_rake(tokens: &[Token]) -> Verdict {
 }
 
 pub(crate) fn rails_settings_refused(tokens: &[Token]) -> bool {
+    let mode = match tokens.get(1).map(Token::as_str) {
+        Some(sub) if sub == "test" || sub.starts_with("test:") || matches!(sub, "db:test:prepare" | "db:test:load") => {
+            crate::pathctx::rails_env::RubySettingsMode::TestOrTestDb
+        }
+        _ => crate::pathctx::rails_env::RubySettingsMode::General,
+    };
     let trailing: Vec<(&str, &str)> = tokens[1..]
         .iter()
         .map(Token::as_str)
+        .take_while(|word| *word != "--")
         .filter(|word| !word.starts_with('-'))
         .filter_map(|word| word.split_once('='))
         .collect();
-    !crate::pathctx::rails_env::settings_are_safe(&trailing) || rails_test_selects_non_test_env(tokens)
+    !crate::pathctx::rails_env::settings_are_safe(&trailing, mode) || rails_test_selects_non_test_env(tokens)
 }
 
 fn rails_test_selects_non_test_env(tokens: &[Token]) -> bool {

@@ -205,7 +205,9 @@ pub(crate) fn refuses_its_arguments(tokens: &[Token], verdict: Verdict) -> bool 
                 || ancestor_code::cargo_loads_config_out_of_sight()
         }
         "rails" => ancestor_code::rails_loads_a_binstub_out_of_sight() || ruby::rake::rails_settings_refused(tokens),
-        "rspec" => !crate::pathctx::rails_env::settings_are_safe(&[]),
+        "rspec" | "parallel_test" | "cucumber" => {
+            !crate::pathctx::rails_env::settings_are_safe(&[], crate::pathctx::rails_env::RubySettingsMode::TestOrTestDb)
+        }
         "chmod" => coreutils::chmod_mode::sets_an_id_bit(tokens),
         "mkdir" => coreutils::chmod_mode::mkdir_mode_sets_an_id_bit(tokens),
         "rsync" => {

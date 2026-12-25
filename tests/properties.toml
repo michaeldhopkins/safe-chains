@@ -537,11 +537,11 @@ owed = [
   "db_test_prepare_only_approves_with_test_or_unset_env_and_no_database_url",
 ]
 "src/pathctx/rails_env.rs" = [
-  "database_url_always_denies_test_only_regardless_of_other_assignments",
-  "rails_env_approves_only_when_unset_or_exact_test",
-  "non_test_rails_env_is_sticky_even_if_followed_by_test",
-  "nested_guards_restore_outer_state_on_drop",
-  "unlisted_setting_names_always_deny_and_safe_names_allow",
+  "src/pathctx/rails_env_tests.rs::database_url_denies_test_mode_and_allows_general_mode",
+  "src/pathctx/rails_env_tests.rs::rails_env_approves_test_mode_only_when_exact_test",
+  "src/pathctx/rails_env_tests.rs::plain_word_passes_under_any_unlisted_name_and_metachars_deny",
+  "src/pathctx/rails_env_tests.rs::testopts_accepts_only_listed_verbose_seed_and_name_flags",
+  "src/pathctx/rails_env_tests.rs::nested_guards_restore_outer_state_on_drop",
 ]
 "src/handlers/safe_chains.rs" = ["no_rule_change_is_ever_approved", "no_rule_change_is_approved_through_cargo_run"]
 "src/handlers/shell.rs" = [
@@ -973,5 +973,6 @@ owed = [
 "src/pathctx/link_flag_order_tests.rs" = "where a flag stands on a line that names a link (#[cfg(test)] mod in pathctx/place_tests.rs)"
 "src/pathctx/link_glob_folder_tests.rs" = "guarded names behind oddly named links (#[cfg(test)] mod in pathctx/place_tests.rs)"
 "src/pathctx/place_spelled_apart_tests.rs" = "one folder spelled two ways (#[cfg(test)] mod in pathctx/place_tests.rs)"
+"src/pathctx/rails_env_tests.rs" = "the Ruby settings suite (#[cfg(test)] mod in pathctx/rails_env.rs)"
 "src/pathctx/root_consumers_tests.rs" = "the project-root reader ratchet (#[cfg(test)] mod in pathctx.rs)"
 "src/outside_dir.rs" = "scratch directories for tests that must sit outside the temporary root and the home"

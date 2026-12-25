@@ -198,7 +198,7 @@ fn statement_assignments(pipeline: &Pipeline) -> Vec<(String, String)> {
 /// A word's CERTAIN literal value for binding, or the unpinnable sentinel when uncertain. Resolves
 /// `$refs` against the current scope first, then requires no residual `$` and no substitution
 /// sentinel — a substitution (`$(…)`), an unbound var, or a reassignment-to-uncertain all fail here.
-pub(super) fn certain_value(word: &Word) -> String {
+pub(crate) fn certain_value(word: &Word) -> String {
     let text = word.eval();
     if crate::pathctx::names_a_loop_var(&text) {
         return UNCERTAIN_VALUE.to_string();
