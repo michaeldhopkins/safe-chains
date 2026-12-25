@@ -75,6 +75,20 @@ fn a_home_value_that_is_not_written_plainly_is_refused() {
 }
 
 #[test]
+fn a_config_file_or_repository_that_is_not_written_plainly_is_refused() {
+    let mut commands = Vec::new();
+    for variable in ["GIT_DIR", "GIT_COMMON_DIR", "GIT_CONFIG_GLOBAL", "JJ_CONFIG"] {
+        for value in ["/System/Volumes/Data/Users/sc-rev/projects/app/x", "/Users/sc-rev/projects/app/./x", "/Users/SC-REV/projects/app/x"] {
+            commands.push(format!("{variable}={value} git log"));
+        }
+    }
+    none_approved(HOME, "/Users/sc-rev/projects/app", &commands);
+    for variable in ["GIT_DIR", "GIT_CONFIG_GLOBAL"] {
+        assert!(allowed(&format!("{variable}=/Users/sc-rev/projects/app/x git log")), "{variable}");
+    }
+}
+
+#[test]
 fn a_plainly_written_folder_is_still_approved() {
     for value in ["/Users/sc-rev", "/Users/sc-rev/", "/Users/sc-rev/.cache/x", "~", "~/.config", "/Users/sc-rev/projects/app/.git"] {
         assert!(allowed(&format!("HOME={value} git log")), "{value}");
