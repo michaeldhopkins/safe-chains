@@ -80,54 +80,27 @@ fn has_zsh_pattern_flag(line: &str) -> bool {
             i += 2;
             continue;
         }
-        if bytes[i] == b'(' && zsh_flag_hash_follows(bytes, i + 1) {
-            return true;
+        if bytes[i] == b'(' {
+            let next = bytes.get(i + 1).copied();
+            if next == Some(b'#') {
+                return true;
+            }
+            let certain_literal = match next {
+                Some(b'\\') => bytes.get(i + 2).is_some_and(|&b| b != b'\n'),
+                Some(b) => {
+                    b.is_ascii_alphanumeric()
+                        || matches!(
+                            b,
+                            b'/' | b'.' | b'_' | b'-' | b':' | b',' | b'+' | b'@' | b'%' | b'=' | b' ' | b'\t' | b'\n' | b')'
+                        )
+                }
+                None => true,
+            };
+            if !certain_literal && bytes[i + 1..].contains(&b'#') {
+                return true;
+            }
         }
         i += 1;
-    }
-    false
-}
-
-fn zsh_flag_hash_follows(bytes: &[u8], mut i: usize) -> bool {
-    while i < bytes.len() {
-        match bytes[i] {
-            b'#' => return true,
-            b'\'' if bytes.get(i + 1) == Some(&b'\'') => i += 2,
-            b'"' => {
-                let start = i + 1;
-                let Some(rel_end) = bytes[start..].iter().position(|&b| b == b'"') else {
-                    return false;
-                };
-                let inner = &bytes[start..start + rel_end];
-                if !inner.is_empty() && !inner.iter().any(|&b| matches!(b, b'$' | b'`')) {
-                    return false;
-                }
-                i = start + rel_end + 1;
-            }
-            b'$' => match bytes.get(i + 1) {
-                Some(b'\'') if bytes.get(i + 2) == Some(&b'\'') => i += 3,
-                Some(b'{') => {
-                    let Some(rel_end) = bytes[i + 2..].iter().position(|&b| b == b'}') else {
-                        return false;
-                    };
-                    i += 2 + rel_end + 1;
-                }
-                Some(b'(') => {
-                    let Some(rel_end) = bytes[i + 2..].iter().position(|&b| b == b')') else {
-                        return false;
-                    };
-                    i += 2 + rel_end + 1;
-                }
-                Some(b) if b.is_ascii_alphabetic() || *b == b'_' => {
-                    i += 2;
-                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                        i += 1;
-                    }
-                }
-                _ => return false,
-            },
-            _ => return false,
-        }
     }
     false
 }
