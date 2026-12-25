@@ -2777,7 +2777,7 @@ just --dump --justfile x	inert
 just --dump --list	inert
 just --dump --list-heading x	inert
 just --dump --list-prefix x	inert
-just --dump --list-submodules x	inert
+just --dump --list-submodules	inert
 just --dump --summary	inert
 just --dump --unsorted	inert
 just --dump --variables	inert
@@ -2793,7 +2793,7 @@ just --justfile x	denied
 just --list	inert
 just --list-heading x	denied
 just --list-prefix x	denied
-just --list-submodules x	denied
+just --list-submodules	denied
 just --summary	inert
 just --unsorted	denied
 just --variables	inert

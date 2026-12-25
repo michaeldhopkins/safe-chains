@@ -2869,16 +2869,67 @@ gfold x	inert
 gfortran	denied
 gfortran --help	safe-write
 gfortran --help --version	safe-write
-gfortran --help -J x	safe-write
+gfortran --help -D x	safe-write
 gfortran --help x	safe-write
 gfortran --version	safe-write
+gfortran -D x	safe-write
+gfortran -E	safe-write
+gfortran -I x	safe-write
 gfortran -J x	safe-write
+gfortran -L x	safe-write
+gfortran -M	safe-write
+gfortran -MD	safe-write
 gfortran -MF x	safe-write
+gfortran -MM	safe-write
+gfortran -MMD	safe-write
+gfortran -MP	safe-write
+gfortran -MQ x	safe-write
+gfortran -MT x	safe-write
+gfortran -O	safe-write
+gfortran -O0	safe-write
+gfortran -O1	safe-write
+gfortran -O2	safe-write
+gfortran -O3	safe-write
+gfortran -Ofast	safe-write
+gfortran -Og	safe-write
+gfortran -Os	safe-write
+gfortran -Oz	safe-write
+gfortran -S	safe-write
+gfortran -U x	safe-write
 gfortran -V	safe-write
+gfortran -Wall	safe-write
+gfortran -Werror	safe-write
+gfortran -Wextra	safe-write
+gfortran -Wpedantic	safe-write
+gfortran -c	safe-write
+gfortran -fPIC	safe-write
+gfortran -fbacktrace	safe-write
+gfortran -fbounds-check	safe-write
+gfortran -fcheck x	safe-write
+gfortran -fdefault-integer-8	safe-write
+gfortran -fdefault-real-8	safe-write
+gfortran -ffixed-form	safe-write
+gfortran -ffree-form	safe-write
+gfortran -ffree-line-length-none	safe-write
+gfortran -fimplicit-none	safe-write
+gfortran -fopenmp	safe-write
+gfortran -fpic	safe-write
+gfortran -fsyntax-only	safe-write
+gfortran -g	safe-write
 gfortran -h	safe-write
+gfortran -l x	safe-write
+gfortran -march x	safe-write
+gfortran -mcpu x	safe-write
+gfortran -mtune x	safe-write
 gfortran -o ./out.o a.f90	safe-write
 gfortran -o x	safe-write
+gfortran -pedantic	safe-write
+gfortran -pipe	safe-write
+gfortran -shared	safe-write
+gfortran -static	safe-write
+gfortran -std x	safe-write
 gfortran -v	safe-write
+gfortran -w	safe-write
 gfortran a.f90 -o ~/.zshrc	denied
 gfortran x	safe-write
 ggroups	inert
@@ -11393,11 +11444,38 @@ gnatchop --help -D x	safe-write
 gnatchop --help x	safe-write
 gnatchop --version	safe-write
 gnatchop -D x	safe-write
+gnatchop -I x	safe-write
+gnatchop -O	safe-write
+gnatchop -O0	safe-write
+gnatchop -O1	safe-write
+gnatchop -O2	safe-write
+gnatchop -O3	safe-write
+gnatchop -Os	safe-write
+gnatchop -P x	safe-write
+gnatchop -aI x	safe-write
+gnatchop -aO x	safe-write
+gnatchop -b	safe-write
+gnatchop -c	safe-write
+gnatchop -f	safe-write
+gnatchop -g	safe-write
+gnatchop -gnat2012	safe-write
+gnatchop -gnat2022	safe-write
+gnatchop -gnata	safe-write
+gnatchop -gnatwa	safe-write
+gnatchop -gnatwe	safe-write
+gnatchop -gnatyy	safe-write
 gnatchop -h	safe-write
+gnatchop -j x	safe-write
+gnatchop -k	safe-write
+gnatchop -l	safe-write
+gnatchop -m	safe-write
 gnatchop -o x	safe-write
 gnatchop -oF x	safe-write
 gnatchop -of x	safe-write
+gnatchop -q	safe-write
+gnatchop -s	safe-write
 gnatchop -v	safe-write
+gnatchop -z	safe-write
 gnatchop x	safe-write
 gnatfind	denied
 gnatfind --help	safe-write
@@ -11406,11 +11484,38 @@ gnatfind --help -D x	safe-write
 gnatfind --help x	safe-write
 gnatfind --version	safe-write
 gnatfind -D x	safe-write
+gnatfind -I x	safe-write
+gnatfind -O	safe-write
+gnatfind -O0	safe-write
+gnatfind -O1	safe-write
+gnatfind -O2	safe-write
+gnatfind -O3	safe-write
+gnatfind -Os	safe-write
+gnatfind -P x	safe-write
+gnatfind -aI x	safe-write
+gnatfind -aO x	safe-write
+gnatfind -b	safe-write
+gnatfind -c	safe-write
+gnatfind -f	safe-write
+gnatfind -g	safe-write
+gnatfind -gnat2012	safe-write
+gnatfind -gnat2022	safe-write
+gnatfind -gnata	safe-write
+gnatfind -gnatwa	safe-write
+gnatfind -gnatwe	safe-write
+gnatfind -gnatyy	safe-write
 gnatfind -h	safe-write
+gnatfind -j x	safe-write
+gnatfind -k	safe-write
+gnatfind -l	safe-write
+gnatfind -m	safe-write
 gnatfind -o x	safe-write
 gnatfind -oF x	safe-write
 gnatfind -of x	safe-write
+gnatfind -q	safe-write
+gnatfind -s	safe-write
 gnatfind -v	safe-write
+gnatfind -z	safe-write
 gnatfind x	safe-write
 gnatkr	denied
 gnatkr --help	safe-write
@@ -11419,11 +11524,38 @@ gnatkr --help -D x	safe-write
 gnatkr --help x	safe-write
 gnatkr --version	safe-write
 gnatkr -D x	safe-write
+gnatkr -I x	safe-write
+gnatkr -O	safe-write
+gnatkr -O0	safe-write
+gnatkr -O1	safe-write
+gnatkr -O2	safe-write
+gnatkr -O3	safe-write
+gnatkr -Os	safe-write
+gnatkr -P x	safe-write
+gnatkr -aI x	safe-write
+gnatkr -aO x	safe-write
+gnatkr -b	safe-write
+gnatkr -c	safe-write
+gnatkr -f	safe-write
+gnatkr -g	safe-write
+gnatkr -gnat2012	safe-write
+gnatkr -gnat2022	safe-write
+gnatkr -gnata	safe-write
+gnatkr -gnatwa	safe-write
+gnatkr -gnatwe	safe-write
+gnatkr -gnatyy	safe-write
 gnatkr -h	safe-write
+gnatkr -j x	safe-write
+gnatkr -k	safe-write
+gnatkr -l	safe-write
+gnatkr -m	safe-write
 gnatkr -o x	safe-write
 gnatkr -oF x	safe-write
 gnatkr -of x	safe-write
+gnatkr -q	safe-write
+gnatkr -s	safe-write
 gnatkr -v	safe-write
+gnatkr -z	safe-write
 gnatkr x	safe-write
 gnatls	denied
 gnatls --help	safe-write
@@ -11432,11 +11564,38 @@ gnatls --help -D x	safe-write
 gnatls --help x	safe-write
 gnatls --version	safe-write
 gnatls -D x	safe-write
+gnatls -I x	safe-write
+gnatls -O	safe-write
+gnatls -O0	safe-write
+gnatls -O1	safe-write
+gnatls -O2	safe-write
+gnatls -O3	safe-write
+gnatls -Os	safe-write
+gnatls -P x	safe-write
+gnatls -aI x	safe-write
+gnatls -aO x	safe-write
+gnatls -b	safe-write
+gnatls -c	safe-write
+gnatls -f	safe-write
+gnatls -g	safe-write
+gnatls -gnat2012	safe-write
+gnatls -gnat2022	safe-write
+gnatls -gnata	safe-write
+gnatls -gnatwa	safe-write
+gnatls -gnatwe	safe-write
+gnatls -gnatyy	safe-write
 gnatls -h	safe-write
+gnatls -j x	safe-write
+gnatls -k	safe-write
+gnatls -l	safe-write
+gnatls -m	safe-write
 gnatls -o x	safe-write
 gnatls -oF x	safe-write
 gnatls -of x	safe-write
+gnatls -q	safe-write
+gnatls -s	safe-write
 gnatls -v	safe-write
+gnatls -z	safe-write
 gnatls x	safe-write
 gnatmake	denied
 gnatmake --help	safe-write
@@ -11445,12 +11604,39 @@ gnatmake --help -D x	safe-write
 gnatmake --help x	safe-write
 gnatmake --version	safe-write
 gnatmake -D x	safe-write
+gnatmake -I x	safe-write
+gnatmake -O	safe-write
+gnatmake -O0	safe-write
+gnatmake -O1	safe-write
+gnatmake -O2	safe-write
+gnatmake -O3	safe-write
+gnatmake -Os	safe-write
+gnatmake -P x	safe-write
+gnatmake -aI x	safe-write
+gnatmake -aO x	safe-write
+gnatmake -b	safe-write
+gnatmake -c	safe-write
+gnatmake -f	safe-write
+gnatmake -g	safe-write
+gnatmake -gnat2012	safe-write
+gnatmake -gnat2022	safe-write
+gnatmake -gnata	safe-write
+gnatmake -gnatwa	safe-write
+gnatmake -gnatwe	safe-write
+gnatmake -gnatyy	safe-write
 gnatmake -h	safe-write
+gnatmake -j x	safe-write
+gnatmake -k	safe-write
+gnatmake -l	safe-write
+gnatmake -m	safe-write
 gnatmake -o ./out a.adb	safe-write
 gnatmake -o x	safe-write
 gnatmake -oF x	safe-write
 gnatmake -of x	safe-write
+gnatmake -q	safe-write
+gnatmake -s	safe-write
 gnatmake -v	safe-write
+gnatmake -z	safe-write
 gnatmake a.adb -o ~/.zshrc	denied
 gnatmake x	safe-write
 gnatpp	denied
@@ -11460,11 +11646,38 @@ gnatpp --help -D x	safe-write
 gnatpp --help x	safe-write
 gnatpp --version	safe-write
 gnatpp -D x	safe-write
+gnatpp -I x	safe-write
+gnatpp -O	safe-write
+gnatpp -O0	safe-write
+gnatpp -O1	safe-write
+gnatpp -O2	safe-write
+gnatpp -O3	safe-write
+gnatpp -Os	safe-write
+gnatpp -P x	safe-write
+gnatpp -aI x	safe-write
+gnatpp -aO x	safe-write
+gnatpp -b	safe-write
+gnatpp -c	safe-write
+gnatpp -f	safe-write
+gnatpp -g	safe-write
+gnatpp -gnat2012	safe-write
+gnatpp -gnat2022	safe-write
+gnatpp -gnata	safe-write
+gnatpp -gnatwa	safe-write
+gnatpp -gnatwe	safe-write
+gnatpp -gnatyy	safe-write
 gnatpp -h	safe-write
+gnatpp -j x	safe-write
+gnatpp -k	safe-write
+gnatpp -l	safe-write
+gnatpp -m	safe-write
 gnatpp -o x	safe-write
 gnatpp -oF x	safe-write
 gnatpp -of x	safe-write
+gnatpp -q	safe-write
+gnatpp -s	safe-write
 gnatpp -v	safe-write
+gnatpp -z	safe-write
 gnatpp x	safe-write
 gnatprep	denied
 gnatprep --help	safe-write
@@ -11473,11 +11686,38 @@ gnatprep --help -D x	safe-write
 gnatprep --help x	safe-write
 gnatprep --version	safe-write
 gnatprep -D x	safe-write
+gnatprep -I x	safe-write
+gnatprep -O	safe-write
+gnatprep -O0	safe-write
+gnatprep -O1	safe-write
+gnatprep -O2	safe-write
+gnatprep -O3	safe-write
+gnatprep -Os	safe-write
+gnatprep -P x	safe-write
+gnatprep -aI x	safe-write
+gnatprep -aO x	safe-write
+gnatprep -b	safe-write
+gnatprep -c	safe-write
+gnatprep -f	safe-write
+gnatprep -g	safe-write
+gnatprep -gnat2012	safe-write
+gnatprep -gnat2022	safe-write
+gnatprep -gnata	safe-write
+gnatprep -gnatwa	safe-write
+gnatprep -gnatwe	safe-write
+gnatprep -gnatyy	safe-write
 gnatprep -h	safe-write
+gnatprep -j x	safe-write
+gnatprep -k	safe-write
+gnatprep -l	safe-write
+gnatprep -m	safe-write
 gnatprep -o x	safe-write
 gnatprep -oF x	safe-write
 gnatprep -of x	safe-write
+gnatprep -q	safe-write
+gnatprep -s	safe-write
 gnatprep -v	safe-write
+gnatprep -z	safe-write
 gnatprep x	safe-write
 gnatxref	denied
 gnatxref --help	safe-write
@@ -11486,11 +11726,38 @@ gnatxref --help -D x	safe-write
 gnatxref --help x	safe-write
 gnatxref --version	safe-write
 gnatxref -D x	safe-write
+gnatxref -I x	safe-write
+gnatxref -O	safe-write
+gnatxref -O0	safe-write
+gnatxref -O1	safe-write
+gnatxref -O2	safe-write
+gnatxref -O3	safe-write
+gnatxref -Os	safe-write
+gnatxref -P x	safe-write
+gnatxref -aI x	safe-write
+gnatxref -aO x	safe-write
+gnatxref -b	safe-write
+gnatxref -c	safe-write
+gnatxref -f	safe-write
+gnatxref -g	safe-write
+gnatxref -gnat2012	safe-write
+gnatxref -gnat2022	safe-write
+gnatxref -gnata	safe-write
+gnatxref -gnatwa	safe-write
+gnatxref -gnatwe	safe-write
+gnatxref -gnatyy	safe-write
 gnatxref -h	safe-write
+gnatxref -j x	safe-write
+gnatxref -k	safe-write
+gnatxref -l	safe-write
+gnatxref -m	safe-write
 gnatxref -o x	safe-write
 gnatxref -oF x	safe-write
 gnatxref -of x	safe-write
+gnatxref -q	safe-write
+gnatxref -s	safe-write
 gnatxref -v	safe-write
+gnatxref -z	safe-write
 gnatxref x	safe-write
 gnice	denied
 gnice --adjustment x	denied

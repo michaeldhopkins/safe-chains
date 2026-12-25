@@ -428,7 +428,6 @@ oc version	--output
 oc version	-o
 oid2name	-o
 packer validate	-o
-parallel_test	-o
 pax	-o
 pg_recvlogical	-o
 pg_upgrade	-o

@@ -64,12 +64,12 @@ const PASSTHROUGH_PREFIXES: &[&str] = &[
 
 const LLD_WRITE_SLASH_FLAGS: &[&str] = &["/out", "/pdb", "/implib", "/lldmap", "/reproduce", "/manifestfile", "/def"];
 
-const LLD_HARMLESS_SLASH_VALUED: &[&str] = &[
+const LLD_COLON_OPTIONS: &[&str] = &[
     "/subsystem", "/machine", "/entry", "/opt", "/incremental", "/debug", "/guard", "/stack", "/heap", "/align", "/base", "/defaultlib",
     "/nodefaultlib", "/export", "/merge", "/section",
 ];
 
-const LLD_HARMLESS_SLASH_STANDALONE: &[&str] = &[
+const LLD_BARE_SLASH_OPTIONS: &[&str] = &[
     "/nologo", "/debug", "/release", "/dll", "/fixed", "/largeaddressaware", "/nxcompat", "/dynamicbase", "/highentropyva", "/tsaware",
     "/verbose", "/force", "/profile", "/time",
 ];
@@ -153,14 +153,14 @@ fn refuses_slash_option(invoked: &str, token: &str) -> bool {
         if lower == "/libpath" {
             return !crate::engine::resolve::read_content_verdict(value).is_allowed();
         }
-        if LLD_HARMLESS_SLASH_VALUED.contains(&lower.as_str()) {
+        if LLD_COLON_OPTIONS.contains(&lower.as_str()) {
             return has_path_markers(value);
         }
         return true;
     }
     if invoked == "lld-link" && !token[1..].contains('/') {
         let lower = token.to_ascii_lowercase();
-        return !LLD_HARMLESS_SLASH_STANDALONE.contains(&lower.as_str());
+        return !LLD_BARE_SLASH_OPTIONS.contains(&lower.as_str());
     }
     false
 }
@@ -324,7 +324,7 @@ mod tests {
             prop_assume!(
                 cmd != "lld"
                     || (!LLD_WRITE_SLASH_FLAGS.contains(&lower.as_str())
-                        && !LLD_HARMLESS_SLASH_VALUED.contains(&lower.as_str())
+                        && !LLD_COLON_OPTIONS.contains(&lower.as_str())
                         && lower != "/libpath")
             );
             let tokens = vec![Token::from_raw((*cmd).to_string()), Token::from_raw(format!("{flag}:{value}"))];

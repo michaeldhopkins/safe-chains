@@ -71,8 +71,8 @@ impl DispatchKind {
             | DispatchKind::Executor { policy, .. } => lists(&policy.standalone),
             DispatchKind::FirstArg { standalone, .. } => lists(standalone),
             DispatchKind::Wrapper { standalone, bare_flags, .. } => lists(standalone) || lists(bare_flags),
-            DispatchKind::Branching { pre_standalone, subs, .. } => {
-                lists(pre_standalone) || subs.iter().any(|sub| sub.kind.declares_standalone(flag))
+            DispatchKind::Branching { pre_standalone, bare_flags, subs, .. } => {
+                lists(pre_standalone) || lists(bare_flags) || subs.iter().any(|sub| sub.kind.declares_standalone(flag))
             }
             DispatchKind::VerbChain(spec) => lists(&spec.main_standalone),
             DispatchKind::Custom { subs, handler_policies, .. } => {

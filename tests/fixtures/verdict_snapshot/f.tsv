@@ -985,28 +985,118 @@ flake8 x	safe-read
 flang	denied
 flang --help	safe-write
 flang --help --version	safe-write
-flang --help -J x	safe-write
+flang --help -D x	safe-write
 flang --help x	safe-write
 flang --version	safe-write
+flang -D x	safe-write
+flang -E	safe-write
+flang -I x	safe-write
 flang -J x	safe-write
+flang -L x	safe-write
+flang -M	safe-write
+flang -MD	safe-write
 flang -MF x	safe-write
+flang -MM	safe-write
+flang -MMD	safe-write
+flang -MP	safe-write
+flang -MQ x	safe-write
+flang -MT x	safe-write
+flang -O	safe-write
+flang -O0	safe-write
+flang -O1	safe-write
+flang -O2	safe-write
+flang -O3	safe-write
+flang -Ofast	safe-write
+flang -Og	safe-write
+flang -Os	safe-write
+flang -Oz	safe-write
+flang -S	safe-write
+flang -U x	safe-write
+flang -Wall	safe-write
+flang -Werror	safe-write
+flang -Wextra	safe-write
+flang -Wpedantic	safe-write
+flang -c	safe-write
+flang -fPIC	safe-write
+flang -fbackslash	safe-write
+flang -ffixed-form	safe-write
+flang -ffree-form	safe-write
+flang -fopenmp	safe-write
+flang -fpic	safe-write
+flang -fsyntax-only	safe-write
+flang -g	safe-write
 flang -h	safe-write
+flang -l x	safe-write
+flang -march x	safe-write
+flang -mcpu x	safe-write
+flang -mtune x	safe-write
 flang -o ./out.o a.f90	safe-write
 flang -o x	safe-write
+flang -pedantic	safe-write
+flang -pipe	safe-write
+flang -shared	safe-write
+flang -static	safe-write
+flang -std x	safe-write
 flang -v	safe-write
+flang -w	safe-write
 flang a.f90 -o ~/.zshrc	denied
 flang x	safe-write
 flang-new	denied
 flang-new --help	safe-write
 flang-new --help --version	safe-write
-flang-new --help -J x	safe-write
+flang-new --help -D x	safe-write
 flang-new --help x	safe-write
 flang-new --version	safe-write
+flang-new -D x	safe-write
+flang-new -E	safe-write
+flang-new -I x	safe-write
 flang-new -J x	safe-write
+flang-new -L x	safe-write
+flang-new -M	safe-write
+flang-new -MD	safe-write
 flang-new -MF x	safe-write
+flang-new -MM	safe-write
+flang-new -MMD	safe-write
+flang-new -MP	safe-write
+flang-new -MQ x	safe-write
+flang-new -MT x	safe-write
+flang-new -O	safe-write
+flang-new -O0	safe-write
+flang-new -O1	safe-write
+flang-new -O2	safe-write
+flang-new -O3	safe-write
+flang-new -Ofast	safe-write
+flang-new -Og	safe-write
+flang-new -Os	safe-write
+flang-new -Oz	safe-write
+flang-new -S	safe-write
+flang-new -U x	safe-write
+flang-new -Wall	safe-write
+flang-new -Werror	safe-write
+flang-new -Wextra	safe-write
+flang-new -Wpedantic	safe-write
+flang-new -c	safe-write
+flang-new -fPIC	safe-write
+flang-new -fbackslash	safe-write
+flang-new -ffixed-form	safe-write
+flang-new -ffree-form	safe-write
+flang-new -fopenmp	safe-write
+flang-new -fpic	safe-write
+flang-new -fsyntax-only	safe-write
+flang-new -g	safe-write
 flang-new -h	safe-write
+flang-new -l x	safe-write
+flang-new -march x	safe-write
+flang-new -mcpu x	safe-write
+flang-new -mtune x	safe-write
 flang-new -o x	safe-write
+flang-new -pedantic	safe-write
+flang-new -pipe	safe-write
+flang-new -shared	safe-write
+flang-new -static	safe-write
+flang-new -std x	safe-write
 flang-new -v	safe-write
+flang-new -w	safe-write
 flang-new x	safe-write
 flay	denied
 flay -# x	safe-read

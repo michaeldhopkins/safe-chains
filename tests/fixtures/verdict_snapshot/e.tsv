@@ -522,14 +522,63 @@ elixir x	denied
 em++	denied
 em++ --help	safe-write
 em++ --help --version	safe-write
-em++ --help -MF x	safe-write
+em++ --help -D x	safe-write
 em++ --help x	safe-write
 em++ --version	safe-write
 em++ -?	safe-write
+em++ -D x	safe-write
+em++ -E	safe-write
+em++ -I x	safe-write
+em++ -L x	safe-write
+em++ -M	safe-write
+em++ -MD	safe-write
 em++ -MF x	safe-write
+em++ -MM	safe-write
+em++ -MMD	safe-write
+em++ -MP	safe-write
+em++ -MQ x	safe-write
+em++ -MT x	safe-write
+em++ -O	safe-write
+em++ -O0	safe-write
+em++ -O1	safe-write
+em++ -O2	safe-write
+em++ -O3	safe-write
+em++ -Ofast	safe-write
+em++ -Og	safe-write
+em++ -Os	safe-write
+em++ -Oz	safe-write
+em++ -S	safe-write
+em++ -U x	safe-write
+em++ -Wall	safe-write
+em++ -Werror	safe-write
+em++ -Wextra	safe-write
+em++ -Wpedantic	safe-write
+em++ -c	safe-write
+em++ -fPIC	safe-write
+em++ -fno-exceptions	safe-write
+em++ -fno-rtti	safe-write
+em++ -fpic	safe-write
+em++ -fsyntax-only	safe-write
+em++ -g	safe-write
+em++ -g0	safe-write
+em++ -g1	safe-write
+em++ -g2	safe-write
+em++ -g3	safe-write
 em++ -h	safe-write
+em++ -l x	safe-write
+em++ -march x	safe-write
+em++ -mcpu x	safe-write
+em++ -mtune x	safe-write
 em++ -o x	safe-write
+em++ -pedantic	safe-write
+em++ -pipe	safe-write
+em++ -pthread	safe-write
+em++ -shared	safe-write
+em++ -static	safe-write
+em++ -std x	safe-write
 em++ -v	safe-write
+em++ -w	safe-write
+em++ -x x	safe-write
 em++ x	safe-write
 emacs	inert
 emacs --debug-init	inert
@@ -559,20 +608,90 @@ emar --help	safe-write
 emar --help --version	safe-write
 emar --help x	safe-write
 emar --version	safe-write
+emar -D	safe-write
+emar -S	safe-write
+emar -T	safe-write
+emar -U	safe-write
+emar -a	safe-write
+emar -b	safe-write
+emar -c	safe-write
+emar -d	safe-write
+emar -f	safe-write
 emar -h	safe-write
+emar -i	safe-write
+emar -l	safe-write
+emar -m	safe-write
+emar -o	safe-write
+emar -p	safe-write
+emar -q	safe-write
+emar -r	safe-write
+emar -s	safe-write
+emar -t	safe-write
+emar -u	safe-write
+emar -v	safe-write
+emar -x	safe-write
 emar x	safe-write
 emcc	denied
 emcc --help	safe-write
 emcc --help --version	safe-write
-emcc --help -MF x	safe-write
+emcc --help -D x	safe-write
 emcc --help x	safe-write
 emcc --version	safe-write
 emcc -?	safe-write
+emcc -D x	safe-write
+emcc -E	safe-write
+emcc -I x	safe-write
+emcc -L x	safe-write
+emcc -M	safe-write
+emcc -MD	safe-write
 emcc -MF x	safe-write
+emcc -MM	safe-write
+emcc -MMD	safe-write
+emcc -MP	safe-write
+emcc -MQ x	safe-write
+emcc -MT x	safe-write
+emcc -O	safe-write
+emcc -O0	safe-write
+emcc -O1	safe-write
+emcc -O2	safe-write
+emcc -O3	safe-write
+emcc -Ofast	safe-write
+emcc -Og	safe-write
+emcc -Os	safe-write
+emcc -Oz	safe-write
+emcc -S	safe-write
+emcc -U x	safe-write
+emcc -Wall	safe-write
+emcc -Werror	safe-write
+emcc -Wextra	safe-write
+emcc -Wpedantic	safe-write
+emcc -c	safe-write
+emcc -fPIC	safe-write
+emcc -fno-exceptions	safe-write
+emcc -fno-rtti	safe-write
+emcc -fpic	safe-write
+emcc -fsyntax-only	safe-write
+emcc -g	safe-write
+emcc -g0	safe-write
+emcc -g1	safe-write
+emcc -g2	safe-write
+emcc -g3	safe-write
 emcc -h	safe-write
+emcc -l x	safe-write
+emcc -march x	safe-write
+emcc -mcpu x	safe-write
+emcc -mtune x	safe-write
 emcc -o ./out.js a.c	safe-write
 emcc -o x	safe-write
+emcc -pedantic	safe-write
+emcc -pipe	safe-write
+emcc -pthread	safe-write
+emcc -shared	safe-write
+emcc -static	safe-write
+emcc -std x	safe-write
 emcc -v	safe-write
+emcc -w	safe-write
+emcc -x x	safe-write
 emcc a.c -o ~/.zshrc	denied
 emcc x	safe-write
 emconfigure	denied
@@ -675,7 +794,8 @@ env --help	denied
 env --version	denied
 env --xyzzy FOO=bar cat	denied
 env -i FOO=bar	inert
-env -i PATH=/usr/bin ls	denied
+env -i PATH=/usr/bin ls	inert
+env -i mise ls	denied
 env -u FOO	denied
 env -u FOO git log	inert
 env -x FOO=bar ls	denied

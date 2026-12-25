@@ -643,7 +643,6 @@ parallel_cucumber --serialize-stdout	safe-read
 parallel_cucumber --single	safe-read
 parallel_cucumber --specify-groups x	safe-read
 parallel_cucumber --suffix x	safe-read
-parallel_cucumber --test-options x	safe-read
 parallel_cucumber --type x	safe-read
 parallel_cucumber --verbose	safe-read
 parallel_cucumber --verbose-command	safe-read
@@ -653,7 +652,6 @@ parallel_cucumber --version	denied
 parallel_cucumber -h	safe-read
 parallel_cucumber -i	safe-read
 parallel_cucumber -n x	safe-read
-parallel_cucumber -o x	safe-read
 parallel_cucumber -p x	safe-read
 parallel_cucumber -q	safe-read
 parallel_cucumber -r x	safe-read
@@ -685,7 +683,6 @@ parallel_rspec --serialize-stdout	safe-read
 parallel_rspec --single	safe-read
 parallel_rspec --specify-groups x	safe-read
 parallel_rspec --suffix x	safe-read
-parallel_rspec --test-options x	safe-read
 parallel_rspec --type x	safe-read
 parallel_rspec --verbose	safe-read
 parallel_rspec --verbose-command	safe-read
@@ -695,12 +692,14 @@ parallel_rspec --version	denied
 parallel_rspec -h	safe-read
 parallel_rspec -i	safe-read
 parallel_rspec -n x	safe-read
-parallel_rspec -o x	safe-read
+parallel_rspec -o -r/tmp/x.rb spec	denied
 parallel_rspec -p x	safe-read
 parallel_rspec -q	safe-read
 parallel_rspec -r x	safe-read
 parallel_rspec -s x	safe-read
 parallel_rspec -t x	safe-read
+parallel_rspec /tmp/x_spec.rb	denied
+parallel_rspec spec	safe-read
 parallel_rspec x	safe-read
 parallel_spinach	denied
 parallel_spinach --combine-stderr	safe-read
@@ -727,7 +726,6 @@ parallel_spinach --serialize-stdout	safe-read
 parallel_spinach --single	safe-read
 parallel_spinach --specify-groups x	safe-read
 parallel_spinach --suffix x	safe-read
-parallel_spinach --test-options x	safe-read
 parallel_spinach --type x	safe-read
 parallel_spinach --verbose	safe-read
 parallel_spinach --verbose-command	safe-read
@@ -737,7 +735,6 @@ parallel_spinach --version	denied
 parallel_spinach -h	safe-read
 parallel_spinach -i	safe-read
 parallel_spinach -n x	safe-read
-parallel_spinach -o x	safe-read
 parallel_spinach -p x	safe-read
 parallel_spinach -q	safe-read
 parallel_spinach -r x	safe-read
@@ -769,7 +766,6 @@ parallel_test --serialize-stdout	safe-read
 parallel_test --single	safe-read
 parallel_test --specify-groups x	safe-read
 parallel_test --suffix x	safe-read
-parallel_test --test-options x	safe-read
 parallel_test --type x	safe-read
 parallel_test --verbose	safe-read
 parallel_test --verbose-command	safe-read
@@ -778,8 +774,8 @@ parallel_test --verbose-rerun-command	safe-read
 parallel_test --version	denied
 parallel_test -h	safe-read
 parallel_test -i	safe-read
+parallel_test -n 4 test	safe-read
 parallel_test -n x	safe-read
-parallel_test -o x	safe-read
 parallel_test -p x	safe-read
 parallel_test -q	safe-read
 parallel_test -r x	safe-read

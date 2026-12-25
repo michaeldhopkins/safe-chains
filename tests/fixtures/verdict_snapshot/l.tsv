@@ -558,44 +558,126 @@ ld -plugin x	safe-write
 ld x	safe-write
 ld.lld	denied
 ld.lld --Map x	safe-write
+ld.lld --allow-shlib-undefined	safe-write
+ld.lld --allow-shlib-undefined --Map x	safe-write
+ld.lld --allow-shlib-undefined --allow-undefined	safe-write
+ld.lld --allow-shlib-undefined x	safe-write
+ld.lld --allow-undefined	safe-write
+ld.lld --as-needed	safe-write
+ld.lld --build-id	safe-write
+ld.lld --demangle	safe-write
 ld.lld --dependency-file x	safe-write
+ld.lld --eh-frame-hdr	safe-write
+ld.lld --export x	safe-write
+ld.lld --export-all	safe-write
+ld.lld --gc-sections	safe-write
 ld.lld --help	safe-write
-ld.lld --help --Map x	safe-write
-ld.lld --help --version	safe-write
-ld.lld --help x	safe-write
+ld.lld --no-as-needed	safe-write
+ld.lld --no-demangle	safe-write
+ld.lld --no-entry	safe-write
+ld.lld --no-gc-sections	safe-write
+ld.lld --no-threads	safe-write
+ld.lld --no-undefined	safe-write
 ld.lld --plugin x	safe-write
 ld.lld --reproduce x	safe-write
+ld.lld --rpath x	safe-write
+ld.lld --soname x	safe-write
+ld.lld --strip-all	safe-write
+ld.lld --strip-debug	safe-write
+ld.lld --threads	safe-write
 ld.lld --version	safe-write
 ld.lld -?	safe-write
+ld.lld -Bdynamic	safe-write
+ld.lld -Bstatic	safe-write
+ld.lld -Bsymbolic	safe-write
+ld.lld -L x	safe-write
 ld.lld -Map x	safe-write
+ld.lld -S	safe-write
+ld.lld -arch x	safe-write
 ld.lld -dependency-file x	safe-write
+ld.lld -e x	safe-write
+ld.lld -framework x	safe-write
 ld.lld -h	safe-write
+ld.lld -l x	safe-write
+ld.lld -nostdlib	safe-write
 ld.lld -o ./out a.o	safe-write
 ld.lld -o x	safe-write
+ld.lld -pie	safe-write
+ld.lld -platform_version x	safe-write
 ld.lld -plugin /tmp/evil.so a.o	denied
 ld.lld -plugin x	safe-write
+ld.lld -r	safe-write
 ld.lld -reproduce x	safe-write
+ld.lld -rpath x	safe-write
+ld.lld -s	safe-write
+ld.lld -shared	safe-write
+ld.lld -soname x	safe-write
+ld.lld -static	safe-write
+ld.lld -syslibroot x	safe-write
+ld.lld -u x	safe-write
 ld.lld -v	safe-write
+ld.lld -z x	safe-write
 ld.lld a.o -o ~/.zshrc	denied
 ld.lld x	safe-write
 ld64.lld	denied
 ld64.lld --Map x	safe-write
+ld64.lld --allow-shlib-undefined	safe-write
+ld64.lld --allow-shlib-undefined --Map x	safe-write
+ld64.lld --allow-shlib-undefined --allow-undefined	safe-write
+ld64.lld --allow-shlib-undefined x	safe-write
+ld64.lld --allow-undefined	safe-write
+ld64.lld --as-needed	safe-write
+ld64.lld --build-id	safe-write
+ld64.lld --demangle	safe-write
 ld64.lld --dependency-file x	safe-write
+ld64.lld --eh-frame-hdr	safe-write
+ld64.lld --export x	safe-write
+ld64.lld --export-all	safe-write
+ld64.lld --gc-sections	safe-write
 ld64.lld --help	safe-write
-ld64.lld --help --Map x	safe-write
-ld64.lld --help --version	safe-write
-ld64.lld --help x	safe-write
+ld64.lld --no-as-needed	safe-write
+ld64.lld --no-demangle	safe-write
+ld64.lld --no-entry	safe-write
+ld64.lld --no-gc-sections	safe-write
+ld64.lld --no-threads	safe-write
+ld64.lld --no-undefined	safe-write
 ld64.lld --plugin x	safe-write
 ld64.lld --reproduce x	safe-write
+ld64.lld --rpath x	safe-write
+ld64.lld --soname x	safe-write
+ld64.lld --strip-all	safe-write
+ld64.lld --strip-debug	safe-write
+ld64.lld --threads	safe-write
 ld64.lld --version	safe-write
 ld64.lld -?	safe-write
+ld64.lld -Bdynamic	safe-write
+ld64.lld -Bstatic	safe-write
+ld64.lld -Bsymbolic	safe-write
+ld64.lld -L x	safe-write
 ld64.lld -Map x	safe-write
+ld64.lld -S	safe-write
+ld64.lld -arch x	safe-write
 ld64.lld -dependency-file x	safe-write
+ld64.lld -e x	safe-write
+ld64.lld -framework x	safe-write
 ld64.lld -h	safe-write
+ld64.lld -l x	safe-write
+ld64.lld -nostdlib	safe-write
 ld64.lld -o x	safe-write
+ld64.lld -pie	safe-write
+ld64.lld -platform_version x	safe-write
 ld64.lld -plugin x	safe-write
+ld64.lld -r	safe-write
 ld64.lld -reproduce x	safe-write
+ld64.lld -rpath x	safe-write
+ld64.lld -s	safe-write
+ld64.lld -shared	safe-write
+ld64.lld -soname x	safe-write
+ld64.lld -static	safe-write
+ld64.lld -syslibroot x	safe-write
+ld64.lld -u x	safe-write
 ld64.lld -v	safe-write
+ld64.lld -z x	safe-write
 ld64.lld x	safe-write
 ldapcompare	denied
 ldapcompare --help	denied
@@ -1647,53 +1729,152 @@ litecli x	denied
 llc	denied
 llc --help	safe-write
 llc --help --version	safe-write
-llc --help -o x	safe-write
+llc --help -code-model x	safe-write
 llc --help x	safe-write
 llc --version	safe-write
 llc -?	safe-write
+llc -O0	safe-write
+llc -O1	safe-write
+llc -O2	safe-write
+llc -O3	safe-write
+llc -code-model x	safe-write
+llc -filetype x	safe-write
+llc -float-abi x	safe-write
+llc -fp-contract x	safe-write
 llc -h	safe-write
+llc -march x	safe-write
+llc -mattr x	safe-write
+llc -mcpu x	safe-write
+llc -mtriple x	safe-write
 llc -o ./out.s a.bc	safe-write
 llc -o x	safe-write
+llc -relocation-model x	safe-write
+llc -stats	safe-write
+llc -time-passes	safe-write
 llc -v	safe-write
+llc -verify-machineinstrs	safe-write
+llc -x x	safe-write
 llc a.bc -o ~/.zshrc	denied
 llc x	safe-write
 lld	denied
 lld --Map x	safe-write
+lld --allow-shlib-undefined	safe-write
+lld --allow-shlib-undefined --Map x	safe-write
+lld --allow-shlib-undefined --allow-undefined	safe-write
+lld --allow-shlib-undefined x	safe-write
+lld --allow-undefined	safe-write
+lld --as-needed	safe-write
+lld --build-id	safe-write
+lld --demangle	safe-write
 lld --dependency-file x	safe-write
+lld --eh-frame-hdr	safe-write
+lld --export x	safe-write
+lld --export-all	safe-write
+lld --gc-sections	safe-write
 lld --help	safe-write
-lld --help --Map x	safe-write
-lld --help --version	safe-write
-lld --help x	safe-write
+lld --no-as-needed	safe-write
+lld --no-demangle	safe-write
+lld --no-entry	safe-write
+lld --no-gc-sections	safe-write
+lld --no-threads	safe-write
+lld --no-undefined	safe-write
 lld --plugin x	safe-write
 lld --reproduce x	safe-write
+lld --rpath x	safe-write
+lld --soname x	safe-write
+lld --strip-all	safe-write
+lld --strip-debug	safe-write
+lld --threads	safe-write
 lld --version	safe-write
 lld -?	safe-write
+lld -Bdynamic	safe-write
+lld -Bstatic	safe-write
+lld -Bsymbolic	safe-write
+lld -L x	safe-write
 lld -Map x	safe-write
+lld -S	safe-write
+lld -arch x	safe-write
 lld -dependency-file x	safe-write
+lld -e x	safe-write
+lld -framework x	safe-write
 lld -h	safe-write
+lld -l x	safe-write
+lld -nostdlib	safe-write
 lld -o x	safe-write
+lld -pie	safe-write
+lld -platform_version x	safe-write
 lld -plugin x	safe-write
+lld -r	safe-write
 lld -reproduce x	safe-write
+lld -rpath x	safe-write
+lld -s	safe-write
+lld -shared	safe-write
+lld -soname x	safe-write
+lld -static	safe-write
+lld -syslibroot x	safe-write
+lld -u x	safe-write
 lld -v	safe-write
+lld -z x	safe-write
 lld x	safe-write
 lld-link	denied
 lld-link --Map x	safe-write
+lld-link --allow-shlib-undefined	safe-write
+lld-link --allow-shlib-undefined --Map x	safe-write
+lld-link --allow-shlib-undefined --allow-undefined	safe-write
+lld-link --allow-shlib-undefined x	safe-write
+lld-link --allow-undefined	safe-write
+lld-link --as-needed	safe-write
+lld-link --build-id	safe-write
+lld-link --demangle	safe-write
 lld-link --dependency-file x	safe-write
+lld-link --eh-frame-hdr	safe-write
+lld-link --export x	safe-write
+lld-link --export-all	safe-write
+lld-link --gc-sections	safe-write
 lld-link --help	safe-write
-lld-link --help --Map x	safe-write
-lld-link --help --version	safe-write
-lld-link --help x	safe-write
+lld-link --no-as-needed	safe-write
+lld-link --no-demangle	safe-write
+lld-link --no-entry	safe-write
+lld-link --no-gc-sections	safe-write
+lld-link --no-threads	safe-write
+lld-link --no-undefined	safe-write
 lld-link --plugin x	safe-write
 lld-link --reproduce x	safe-write
+lld-link --rpath x	safe-write
+lld-link --soname x	safe-write
+lld-link --strip-all	safe-write
+lld-link --strip-debug	safe-write
+lld-link --threads	safe-write
 lld-link --version	safe-write
 lld-link -?	safe-write
+lld-link -Bdynamic	safe-write
+lld-link -Bstatic	safe-write
+lld-link -Bsymbolic	safe-write
+lld-link -L x	safe-write
 lld-link -Map x	safe-write
+lld-link -S	safe-write
+lld-link -arch x	safe-write
 lld-link -dependency-file x	safe-write
+lld-link -e x	safe-write
+lld-link -framework x	safe-write
 lld-link -h	safe-write
+lld-link -l x	safe-write
+lld-link -nostdlib	safe-write
 lld-link -o x	safe-write
+lld-link -pie	safe-write
+lld-link -platform_version x	safe-write
 lld-link -plugin x	safe-write
+lld-link -r	safe-write
 lld-link -reproduce x	safe-write
+lld-link -rpath x	safe-write
+lld-link -s	safe-write
+lld-link -shared	safe-write
+lld-link -soname x	safe-write
+lld-link -static	safe-write
+lld-link -syslibroot x	safe-write
+lld-link -u x	safe-write
 lld-link -v	safe-write
+lld-link -z x	safe-write
 lld-link x	safe-write
 lldb	denied
 lldb --attach-pid 1234	denied
@@ -1783,23 +1964,52 @@ llm templates -h	inert
 llm templates x	inert
 llm x	denied
 llvm-ar	denied
+llvm-ar --format x	safe-write
 llvm-ar --help	safe-write
-llvm-ar --help --version	safe-write
+llvm-ar --help --format x	safe-write
+llvm-ar --help --thin	safe-write
 llvm-ar --help x	safe-write
+llvm-ar --thin	safe-write
 llvm-ar --version	safe-write
 llvm-ar -?	safe-write
+llvm-ar -D	safe-write
+llvm-ar -S	safe-write
+llvm-ar -T	safe-write
+llvm-ar -U	safe-write
+llvm-ar -a	safe-write
+llvm-ar -b	safe-write
+llvm-ar -c	safe-write
+llvm-ar -d	safe-write
+llvm-ar -f	safe-write
 llvm-ar -h	safe-write
+llvm-ar -i	safe-write
+llvm-ar -l	safe-write
+llvm-ar -m	safe-write
+llvm-ar -o	safe-write
+llvm-ar -p	safe-write
+llvm-ar -q	safe-write
+llvm-ar -r	safe-write
+llvm-ar -s	safe-write
+llvm-ar -t	safe-write
+llvm-ar -u	safe-write
+llvm-ar -v	safe-write
+llvm-ar -x	safe-write
 llvm-ar x	safe-write
 llvm-as	denied
+llvm-as --disable-output	safe-write
+llvm-as --disable-output --help	safe-write
+llvm-as --disable-output -o x	safe-write
+llvm-as --disable-output x	safe-write
 llvm-as --help	safe-write
-llvm-as --help --version	safe-write
-llvm-as --help -o x	safe-write
-llvm-as --help x	safe-write
+llvm-as --preserve-bc-uselistorder	safe-write
 llvm-as --version	safe-write
 llvm-as -?	safe-write
+llvm-as -disable-output	safe-write
+llvm-as -f	safe-write
 llvm-as -h	safe-write
 llvm-as -o ./out.bc a.ll	safe-write
 llvm-as -o x	safe-write
+llvm-as -preserve-bc-uselistorder	safe-write
 llvm-as a.ll -o ~/.zshrc	denied
 llvm-as x	safe-write
 llvm-config	safe-read
@@ -1811,46 +2021,80 @@ llvm-config -?	safe-read
 llvm-config -h	safe-read
 llvm-config x	safe-read
 llvm-cov	denied
+llvm-cov --format x	safe-write
 llvm-cov --help	safe-write
-llvm-cov --help --output-dir x	safe-write
-llvm-cov --help --version	safe-write
+llvm-cov --help --format x	safe-write
+llvm-cov --help --show-branches	safe-write
 llvm-cov --help x	safe-write
+llvm-cov --ignore-filename-regex x	safe-write
+llvm-cov --instr-profile x	safe-write
+llvm-cov --object x	safe-write
 llvm-cov --output-dir x	safe-write
+llvm-cov --show-branches	safe-write
+llvm-cov --show-line-counts	safe-write
+llvm-cov --show-regions	safe-write
+llvm-cov --summary-only	safe-write
+llvm-cov --use-color	safe-write
 llvm-cov --version	safe-write
 llvm-cov -?	safe-write
+llvm-cov -format x	safe-write
 llvm-cov -h	safe-write
+llvm-cov -ignore-filename-regex x	safe-write
+llvm-cov -instr-profile x	safe-write
 llvm-cov -o x	safe-write
+llvm-cov -object x	safe-write
 llvm-cov -output-dir x	safe-write
+llvm-cov -show-line-counts	safe-write
+llvm-cov -show-regions	safe-write
+llvm-cov -summary-only	safe-write
+llvm-cov -use-color	safe-write
 llvm-cov show --output-dir ~/.zshrc a	denied
 llvm-cov show -o ~/.zshrc a	denied
 llvm-cov x	safe-write
 llvm-cxxfilt	safe-read
+llvm-cxxfilt --format x	safe-read
 llvm-cxxfilt --help	safe-read
-llvm-cxxfilt --help --version	safe-read
+llvm-cxxfilt --help --format x	safe-read
+llvm-cxxfilt --help --no-strip-underscore	safe-read
 llvm-cxxfilt --help x	safe-read
+llvm-cxxfilt --no-strip-underscore	safe-read
+llvm-cxxfilt --strip-underscore	safe-read
+llvm-cxxfilt --types	safe-read
 llvm-cxxfilt --version	safe-read
 llvm-cxxfilt -?	safe-read
+llvm-cxxfilt -_	safe-read
 llvm-cxxfilt -h	safe-read
+llvm-cxxfilt -n	safe-read
+llvm-cxxfilt -p	safe-read
+llvm-cxxfilt -s x	safe-read
+llvm-cxxfilt -t	safe-read
 llvm-cxxfilt x	safe-read
 llvm-dis	denied
 llvm-dis --help	safe-write
-llvm-dis --help --version	safe-write
+llvm-dis --help --preserve-ll-uselistorder	safe-write
 llvm-dis --help -o x	safe-write
 llvm-dis --help x	safe-write
+llvm-dis --preserve-ll-uselistorder	safe-write
+llvm-dis --show-annotations	safe-write
 llvm-dis --version	safe-write
 llvm-dis -?	safe-write
+llvm-dis -f	safe-write
 llvm-dis -h	safe-write
 llvm-dis -o ./out.ll a.bc	safe-write
 llvm-dis -o x	safe-write
+llvm-dis -preserve-ll-uselistorder	safe-write
+llvm-dis -show-annotations	safe-write
 llvm-dis a.bc -o ~/.zshrc	denied
 llvm-dis x	safe-write
 llvm-dwp	denied
+llvm-dwp --continue-on-cu-index-overflow	safe-write
+llvm-dwp --continue-on-cu-index-overflow --help	safe-write
+llvm-dwp --continue-on-cu-index-overflow -e x	safe-write
+llvm-dwp --continue-on-cu-index-overflow x	safe-write
 llvm-dwp --help	safe-write
-llvm-dwp --help --version	safe-write
-llvm-dwp --help -o x	safe-write
-llvm-dwp --help x	safe-write
 llvm-dwp --version	safe-write
 llvm-dwp -?	safe-write
+llvm-dwp -e x	safe-write
 llvm-dwp -h	safe-write
 llvm-dwp -o ./out.dwp a.dwo	safe-write
 llvm-dwp -o x	safe-write
@@ -1859,62 +2103,216 @@ llvm-dwp x	safe-write
 llvm-libtool-darwin	denied
 llvm-libtool-darwin --help	safe-write
 llvm-libtool-darwin --help --version	safe-write
-llvm-libtool-darwin --help -o x	safe-write
+llvm-libtool-darwin --help -L x	safe-write
 llvm-libtool-darwin --help x	safe-write
 llvm-libtool-darwin --version	safe-write
 llvm-libtool-darwin -?	safe-write
+llvm-libtool-darwin -D	safe-write
+llvm-libtool-darwin -L x	safe-write
+llvm-libtool-darwin -U	safe-write
+llvm-libtool-darwin -V	safe-write
+llvm-libtool-darwin -arch_only x	safe-write
+llvm-libtool-darwin -dynamic	safe-write
 llvm-libtool-darwin -h	safe-write
+llvm-libtool-darwin -l x	safe-write
+llvm-libtool-darwin -no_warning_for_no_symbols	safe-write
 llvm-libtool-darwin -o ./liba.a a.o	safe-write
 llvm-libtool-darwin -o x	safe-write
+llvm-libtool-darwin -static	safe-write
 llvm-libtool-darwin a.o -o ~/.zshrc	denied
 llvm-libtool-darwin x	safe-write
 llvm-link	denied
 llvm-link --help	safe-write
-llvm-link --help --version	safe-write
+llvm-link --help --internalize	safe-write
 llvm-link --help -o x	safe-write
 llvm-link --help x	safe-write
+llvm-link --internalize	safe-write
+llvm-link --only-needed	safe-write
+llvm-link --suppress-warnings	safe-write
 llvm-link --version	safe-write
 llvm-link -?	safe-write
+llvm-link -S	safe-write
 llvm-link -h	safe-write
+llvm-link -internalize	safe-write
 llvm-link -o ./out.bc a.bc	safe-write
 llvm-link -o x	safe-write
+llvm-link -only-needed	safe-write
+llvm-link -suppress-warnings	safe-write
+llvm-link -v	safe-write
 llvm-link a.bc -o ~/.zshrc	denied
 llvm-link x	safe-write
 llvm-mc	denied
+llvm-mc --arch x	safe-write
+llvm-mc --assemble	safe-write
+llvm-mc --assemble --arch x	safe-write
+llvm-mc --assemble --disassemble	safe-write
+llvm-mc --assemble x	safe-write
+llvm-mc --disassemble	safe-write
+llvm-mc --filetype x	safe-write
 llvm-mc --help	safe-write
-llvm-mc --help --version	safe-write
-llvm-mc --help -o x	safe-write
-llvm-mc --help x	safe-write
+llvm-mc --mattr x	safe-write
+llvm-mc --mcpu x	safe-write
+llvm-mc --show-encoding	safe-write
+llvm-mc --show-inst	safe-write
+llvm-mc --triple x	safe-write
 llvm-mc --version	safe-write
+llvm-mc --x86-asm-syntax x	safe-write
 llvm-mc -?	safe-write
+llvm-mc -arch x	safe-write
+llvm-mc -assemble	safe-write
+llvm-mc -disassemble	safe-write
+llvm-mc -filetype x	safe-write
 llvm-mc -h	safe-write
+llvm-mc -mattr x	safe-write
+llvm-mc -mcpu x	safe-write
 llvm-mc -o ./out.o a.s	safe-write
 llvm-mc -o x	safe-write
+llvm-mc -show-encoding	safe-write
+llvm-mc -show-inst	safe-write
+llvm-mc -triple x	safe-write
+llvm-mc -x86-asm-syntax x	safe-write
 llvm-mc a.s -o ~/.zshrc	denied
 llvm-mc x	safe-write
 llvm-nm	denied
+llvm-nm --arch x	safe-read
+llvm-nm --defined-only	safe-read
+llvm-nm --defined-only --arch x	safe-read
+llvm-nm --defined-only --demangle	safe-read
+llvm-nm --defined-only x	safe-read
+llvm-nm --demangle	safe-read
+llvm-nm --dynamic	safe-read
+llvm-nm --extern-only	safe-read
+llvm-nm --format x	safe-read
 llvm-nm --help	safe-read
-llvm-nm --help --version	safe-read
-llvm-nm --help x	safe-read
+llvm-nm --no-demangle	safe-read
+llvm-nm --no-sort	safe-read
+llvm-nm --numeric-sort	safe-read
+llvm-nm --print-armap	safe-read
+llvm-nm --print-file-name	safe-read
+llvm-nm --print-size	safe-read
+llvm-nm --radix x	safe-read
+llvm-nm --reverse-sort	safe-read
+llvm-nm --size-sort	safe-read
+llvm-nm --undefined-only	safe-read
 llvm-nm --version	safe-read
 llvm-nm -?	safe-read
+llvm-nm -A	safe-read
+llvm-nm -B	denied
+llvm-nm -C	safe-read
+llvm-nm -D	safe-read
+llvm-nm -P	safe-read
+llvm-nm -S	safe-read
+llvm-nm -U	safe-read
+llvm-nm -a	safe-read
+llvm-nm -f x	safe-read
+llvm-nm -g	safe-read
 llvm-nm -h	safe-read
+llvm-nm -j	safe-read
+llvm-nm -n	safe-read
+llvm-nm -o	safe-read
+llvm-nm -p	safe-read
+llvm-nm -r	safe-read
+llvm-nm -s	safe-read
+llvm-nm -t x	safe-read
+llvm-nm -u	safe-read
+llvm-nm -v	safe-read
 llvm-nm x	safe-read
 llvm-objcopy	denied
+llvm-objcopy --binary-architecture x	safe-write
+llvm-objcopy --discard-all	safe-write
+llvm-objcopy --discard-all --binary-architecture x	safe-write
+llvm-objcopy --discard-all --discard-locals	safe-write
+llvm-objcopy --discard-all x	safe-write
+llvm-objcopy --discard-locals	safe-write
 llvm-objcopy --help	safe-write
-llvm-objcopy --help --version	safe-write
-llvm-objcopy --help x	safe-write
+llvm-objcopy --input-target x	safe-write
+llvm-objcopy --keep-symbol x	safe-write
+llvm-objcopy --only-keep-debug	safe-write
+llvm-objcopy --only-section x	safe-write
+llvm-objcopy --output-target x	safe-write
+llvm-objcopy --preserve-dates	safe-write
+llvm-objcopy --remove-section x	safe-write
+llvm-objcopy --rename-section x	safe-write
+llvm-objcopy --strip-all	safe-write
+llvm-objcopy --strip-all-gnu	safe-write
+llvm-objcopy --strip-debug	safe-write
+llvm-objcopy --strip-dwo	safe-write
+llvm-objcopy --strip-non-alloc	safe-write
+llvm-objcopy --strip-sections	safe-write
+llvm-objcopy --strip-symbol x	safe-write
+llvm-objcopy --strip-unneeded	safe-write
 llvm-objcopy --version	safe-write
 llvm-objcopy -?	safe-write
+llvm-objcopy -B x	safe-write
+llvm-objcopy -I x	safe-write
+llvm-objcopy -K x	safe-write
+llvm-objcopy -N x	safe-write
+llvm-objcopy -O x	safe-write
+llvm-objcopy -R x	safe-write
+llvm-objcopy -S	safe-write
+llvm-objcopy -X	safe-write
+llvm-objcopy -d	safe-write
+llvm-objcopy -g	safe-write
 llvm-objcopy -h	safe-write
+llvm-objcopy -j x	safe-write
+llvm-objcopy -p	safe-write
+llvm-objcopy -x	safe-write
 llvm-objcopy x	safe-write
 llvm-objdump	denied
+llvm-objdump --all-headers	safe-read
+llvm-objdump --all-headers --arch x	safe-read
+llvm-objdump --all-headers --archive-headers	safe-read
+llvm-objdump --all-headers x	safe-read
+llvm-objdump --arch x	safe-read
+llvm-objdump --archive-headers	safe-read
+llvm-objdump --demangle	safe-read
+llvm-objdump --disassemble	safe-read
+llvm-objdump --disassemble-all	safe-read
+llvm-objdump --disassemble-symbols x	safe-read
+llvm-objdump --dwarf	safe-read
+llvm-objdump --dynamic-reloc	safe-read
+llvm-objdump --dynamic-syms	safe-read
+llvm-objdump --file-headers	safe-read
+llvm-objdump --full-contents	safe-read
+llvm-objdump --headers	safe-read
 llvm-objdump --help	safe-read
-llvm-objdump --help --version	safe-read
-llvm-objdump --help x	safe-read
+llvm-objdump --line-numbers	safe-read
+llvm-objdump --macho	safe-read
+llvm-objdump --mattr x	safe-read
+llvm-objdump --mcpu x	safe-read
+llvm-objdump --no-show-raw-insn	safe-read
+llvm-objdump --private-headers	safe-read
+llvm-objdump --raw-clang-ast	safe-read
+llvm-objdump --reloc	safe-read
+llvm-objdump --section x	safe-read
+llvm-objdump --section-headers	safe-read
+llvm-objdump --source	safe-read
+llvm-objdump --start-address x	safe-read
+llvm-objdump --stop-address x	safe-read
+llvm-objdump --syms	safe-read
+llvm-objdump --triple x	safe-read
+llvm-objdump --unwind-info	safe-read
 llvm-objdump --version	safe-read
 llvm-objdump -?	safe-read
+llvm-objdump -C	safe-read
+llvm-objdump -D	safe-read
+llvm-objdump -M x	safe-read
+llvm-objdump -R	safe-read
+llvm-objdump -S	safe-read
+llvm-objdump -T	safe-read
+llvm-objdump -a	safe-read
+llvm-objdump -d	safe-read
+llvm-objdump -f	safe-read
 llvm-objdump -h	safe-read
+llvm-objdump -j x	safe-read
+llvm-objdump -l	safe-read
+llvm-objdump -m	safe-read
+llvm-objdump -p	safe-read
+llvm-objdump -r	safe-read
+llvm-objdump -s	safe-read
+llvm-objdump -t	safe-read
+llvm-objdump -u	safe-read
+llvm-objdump -x	safe-read
 llvm-objdump x	safe-read
 llvm-otool	denied
 llvm-otool --help	inert
@@ -1929,110 +2327,312 @@ llvm-otool -object-tool-path x	inert
 llvm-otool -show-objdump-command	inert
 llvm-otool x	inert
 llvm-pdbutil	denied
+llvm-pdbutil --all	safe-read
+llvm-pdbutil --all --files	safe-read
+llvm-pdbutil --all --pdb x	safe-write
+llvm-pdbutil --all x	safe-read
+llvm-pdbutil --files	safe-read
+llvm-pdbutil --globals	safe-read
+llvm-pdbutil --headers	safe-read
 llvm-pdbutil --help	safe-read
-llvm-pdbutil --help --pdb	safe-write
-llvm-pdbutil --help --pdb x	safe-write
-llvm-pdbutil --help x	safe-read
+llvm-pdbutil --lines	safe-read
+llvm-pdbutil --modules	safe-read
 llvm-pdbutil --pdb	safe-write
 llvm-pdbutil --pdb x	safe-write
+llvm-pdbutil --publics	safe-read
+llvm-pdbutil --streams	safe-read
+llvm-pdbutil --summary	safe-read
+llvm-pdbutil --symbols	safe-read
+llvm-pdbutil --types	safe-read
 llvm-pdbutil --version	safe-read
 llvm-pdbutil -?	safe-read
+llvm-pdbutil -all	safe-read
+llvm-pdbutil -files	safe-read
+llvm-pdbutil -globals	safe-read
 llvm-pdbutil -h	safe-read
+llvm-pdbutil -headers	safe-read
+llvm-pdbutil -lines	safe-read
+llvm-pdbutil -modules	safe-read
 llvm-pdbutil -o	safe-write
 llvm-pdbutil -o x	safe-write
 llvm-pdbutil -pdb	safe-write
 llvm-pdbutil -pdb x	safe-write
+llvm-pdbutil -publics	safe-read
+llvm-pdbutil -streams	safe-read
+llvm-pdbutil -summary	safe-read
+llvm-pdbutil -symbols	safe-read
+llvm-pdbutil -types	safe-read
 llvm-pdbutil dump a.pdb	safe-read
 llvm-pdbutil x	safe-read
 llvm-pdbutil yaml2pdb -pdb=~/.zshrc a.yaml	denied
 llvm-profdata	denied
+llvm-profdata --all-functions	safe-write
+llvm-profdata --all-functions --binary	safe-write
+llvm-profdata --all-functions --output x	safe-write
+llvm-profdata --all-functions x	safe-write
+llvm-profdata --binary	safe-write
+llvm-profdata --counts	safe-write
+llvm-profdata --detailed-summary	safe-write
 llvm-profdata --help	safe-write
-llvm-profdata --help --output x	safe-write
-llvm-profdata --help --version	safe-write
-llvm-profdata --help x	safe-write
+llvm-profdata --instr	safe-write
 llvm-profdata --output x	safe-write
+llvm-profdata --sample	safe-write
+llvm-profdata --sparse	safe-write
+llvm-profdata --text	safe-write
+llvm-profdata --topn x	safe-write
 llvm-profdata --version	safe-write
 llvm-profdata -?	safe-write
+llvm-profdata -all-functions	safe-write
+llvm-profdata -binary	safe-write
+llvm-profdata -counts	safe-write
+llvm-profdata -detailed-summary	safe-write
 llvm-profdata -h	safe-write
+llvm-profdata -instr	safe-write
 llvm-profdata -o x	safe-write
 llvm-profdata -output x	safe-write
+llvm-profdata -sample	safe-write
+llvm-profdata -sparse	safe-write
+llvm-profdata -text	safe-write
+llvm-profdata -topn x	safe-write
 llvm-profdata merge a.profraw -o ./out.profdata	safe-write
 llvm-profdata merge a.profraw -o ~/.zshrc	denied
 llvm-profdata x	safe-write
 llvm-ranlib	denied
+llvm-ranlib --format x	safe-write
 llvm-ranlib --help	safe-write
-llvm-ranlib --help --version	safe-write
+llvm-ranlib --help --format x	safe-write
+llvm-ranlib --help --thin	safe-write
 llvm-ranlib --help x	safe-write
+llvm-ranlib --thin	safe-write
 llvm-ranlib --version	safe-write
 llvm-ranlib -?	safe-write
+llvm-ranlib -D	safe-write
+llvm-ranlib -S	safe-write
+llvm-ranlib -T	safe-write
+llvm-ranlib -U	safe-write
+llvm-ranlib -a	safe-write
+llvm-ranlib -b	safe-write
+llvm-ranlib -c	safe-write
+llvm-ranlib -d	safe-write
+llvm-ranlib -f	safe-write
 llvm-ranlib -h	safe-write
+llvm-ranlib -i	safe-write
+llvm-ranlib -l	safe-write
+llvm-ranlib -m	safe-write
+llvm-ranlib -o	safe-write
+llvm-ranlib -p	safe-write
+llvm-ranlib -q	safe-write
+llvm-ranlib -r	safe-write
+llvm-ranlib -s	safe-write
+llvm-ranlib -t	safe-write
+llvm-ranlib -u	safe-write
+llvm-ranlib -v	safe-write
+llvm-ranlib -x	safe-write
 llvm-ranlib x	safe-write
 llvm-readelf	denied
+llvm-readelf --all	safe-read
+llvm-readelf --all --demangle	safe-read
+llvm-readelf --all --elf-output-style x	safe-read
+llvm-readelf --all x	safe-read
+llvm-readelf --demangle	safe-read
+llvm-readelf --dyn-syms	safe-read
+llvm-readelf --dynamic-table	safe-read
+llvm-readelf --elf-output-style x	safe-read
+llvm-readelf --file-headers	safe-read
+llvm-readelf --headers	safe-read
 llvm-readelf --help	safe-read
-llvm-readelf --help --version	safe-read
-llvm-readelf --help x	safe-read
+llvm-readelf --hex-dump x	safe-read
+llvm-readelf --notes	safe-read
+llvm-readelf --program-headers	safe-read
+llvm-readelf --relocs	safe-read
+llvm-readelf --section-headers	safe-read
+llvm-readelf --sections	safe-read
+llvm-readelf --string-dump x	safe-read
+llvm-readelf --symbols	safe-read
+llvm-readelf --unwind	safe-read
 llvm-readelf --version	safe-read
+llvm-readelf --wide	safe-read
 llvm-readelf -?	safe-read
+llvm-readelf -C	safe-read
+llvm-readelf -I	safe-read
+llvm-readelf -S	safe-read
+llvm-readelf -V	safe-read
+llvm-readelf -W	safe-read
+llvm-readelf -a	safe-read
+llvm-readelf -d	safe-read
+llvm-readelf -e	safe-read
 llvm-readelf -h	safe-read
+llvm-readelf -l	safe-read
+llvm-readelf -n	safe-read
+llvm-readelf -p x	safe-read
+llvm-readelf -r	safe-read
+llvm-readelf -s	safe-read
+llvm-readelf -u	safe-read
+llvm-readelf -x x	safe-read
 llvm-readelf x	safe-read
 llvm-readobj	denied
+llvm-readobj --all	safe-read
+llvm-readobj --all --demangle	safe-read
+llvm-readobj --all --elf-output-style x	safe-read
+llvm-readobj --all x	safe-read
+llvm-readobj --demangle	safe-read
+llvm-readobj --dyn-syms	safe-read
+llvm-readobj --dynamic-table	safe-read
+llvm-readobj --elf-output-style x	safe-read
+llvm-readobj --file-headers	safe-read
+llvm-readobj --headers	safe-read
 llvm-readobj --help	safe-read
-llvm-readobj --help --version	safe-read
-llvm-readobj --help x	safe-read
+llvm-readobj --hex-dump x	safe-read
+llvm-readobj --notes	safe-read
+llvm-readobj --program-headers	safe-read
+llvm-readobj --relocs	safe-read
+llvm-readobj --section-headers	safe-read
+llvm-readobj --sections	safe-read
+llvm-readobj --string-dump x	safe-read
+llvm-readobj --symbols	safe-read
+llvm-readobj --unwind	safe-read
 llvm-readobj --version	safe-read
+llvm-readobj --wide	safe-read
 llvm-readobj -?	safe-read
+llvm-readobj -C	safe-read
+llvm-readobj -I	safe-read
+llvm-readobj -S	safe-read
+llvm-readobj -V	safe-read
+llvm-readobj -W	safe-read
+llvm-readobj -a	safe-read
+llvm-readobj -d	safe-read
+llvm-readobj -e	safe-read
 llvm-readobj -h	safe-read
+llvm-readobj -l	safe-read
+llvm-readobj -n	safe-read
+llvm-readobj -p x	safe-read
+llvm-readobj -r	safe-read
+llvm-readobj -s	safe-read
+llvm-readobj -u	safe-read
+llvm-readobj -x x	safe-read
 llvm-readobj x	safe-read
 llvm-size	denied
+llvm-size --arch x	safe-read
+llvm-size --common	safe-read
+llvm-size --common --arch x	safe-read
+llvm-size --common --help	safe-read
+llvm-size --common x	safe-read
+llvm-size --format x	safe-read
 llvm-size --help	safe-read
-llvm-size --help --version	safe-read
-llvm-size --help x	safe-read
+llvm-size --radix x	safe-read
+llvm-size --totals	safe-read
 llvm-size --version	safe-read
 llvm-size -?	safe-read
+llvm-size -A	safe-read
+llvm-size -B	safe-read
+llvm-size -G	safe-read
+llvm-size -d	safe-read
 llvm-size -h	safe-read
+llvm-size -m	safe-read
+llvm-size -o	safe-read
+llvm-size -t	safe-read
+llvm-size -x	safe-read
 llvm-size x	safe-read
 llvm-strip	denied
+llvm-strip --discard-all	safe-write
+llvm-strip --discard-all --discard-locals	safe-write
+llvm-strip --discard-all --keep-symbol x	safe-write
+llvm-strip --discard-all x	safe-write
+llvm-strip --discard-locals	safe-write
 llvm-strip --help	safe-write
-llvm-strip --help --version	safe-write
-llvm-strip --help -o x	safe-write
-llvm-strip --help x	safe-write
+llvm-strip --keep-symbol x	safe-write
+llvm-strip --preserve-dates	safe-write
+llvm-strip --remove-section x	safe-write
+llvm-strip --strip-all	safe-write
+llvm-strip --strip-all-gnu	safe-write
+llvm-strip --strip-debug	safe-write
+llvm-strip --strip-dwo	safe-write
+llvm-strip --strip-sections	safe-write
+llvm-strip --strip-symbol x	safe-write
+llvm-strip --strip-unneeded	safe-write
 llvm-strip --version	safe-write
 llvm-strip -?	safe-write
+llvm-strip -K x	safe-write
+llvm-strip -N x	safe-write
+llvm-strip -R x	safe-write
+llvm-strip -S	safe-write
+llvm-strip -X	safe-write
+llvm-strip -d	safe-write
+llvm-strip -g	safe-write
 llvm-strip -h	safe-write
 llvm-strip -o ./out.o a.o	safe-write
 llvm-strip -o x	safe-write
 llvm-strip -o ~/.zshrc a.o	denied
+llvm-strip -p	safe-write
+llvm-strip -s	safe-write
+llvm-strip -x	safe-write
 llvm-strip x	safe-write
 llvm-symbolizer	safe-read
+llvm-symbolizer --addresses	safe-read
+llvm-symbolizer --addresses --basenames	safe-read
+llvm-symbolizer --addresses --exe x	safe-read
+llvm-symbolizer --addresses x	safe-read
+llvm-symbolizer --basenames	safe-read
+llvm-symbolizer --demangle	safe-read
+llvm-symbolizer --exe x	safe-read
+llvm-symbolizer --functions x	safe-read
 llvm-symbolizer --help	safe-read
-llvm-symbolizer --help --version	safe-read
-llvm-symbolizer --help x	safe-read
+llvm-symbolizer --inlines	safe-read
+llvm-symbolizer --no-demangle	safe-read
+llvm-symbolizer --no-inlines	safe-read
+llvm-symbolizer --obj x	safe-read
+llvm-symbolizer --output-style x	safe-read
+llvm-symbolizer --pretty-print	safe-read
+llvm-symbolizer --relativenames	safe-read
 llvm-symbolizer --version	safe-read
 llvm-symbolizer -?	safe-read
+llvm-symbolizer -C	safe-read
+llvm-symbolizer -a	safe-read
+llvm-symbolizer -e ./app 0x1000	safe-read
+llvm-symbolizer -e x	safe-read
+llvm-symbolizer -e ~/.ssh/id_rsa 0x1000	denied
+llvm-symbolizer -f	safe-read
 llvm-symbolizer -h	safe-read
+llvm-symbolizer -i	safe-read
+llvm-symbolizer -p	safe-read
+llvm-symbolizer -s	safe-read
 llvm-symbolizer x	safe-read
 llvm-undname	safe-read
 llvm-undname --help	safe-read
-llvm-undname --help --version	safe-read
+llvm-undname --help --no-access-specifier	safe-read
 llvm-undname --help x	safe-read
+llvm-undname --no-access-specifier	safe-read
+llvm-undname --no-calling-convention	safe-read
+llvm-undname --no-member-type	safe-read
+llvm-undname --no-return-type	safe-read
 llvm-undname --version	safe-read
 llvm-undname -?	safe-read
 llvm-undname -h	safe-read
 llvm-undname x	safe-read
 llvm-xray	denied
+llvm-xray --format x	safe-read
 llvm-xray --help	safe-read
+llvm-xray --help --format x	safe-read
 llvm-xray --help --output	safe-write
-llvm-xray --help --output x	safe-write
 llvm-xray --help x	safe-read
+llvm-xray --instr_map x	safe-read
 llvm-xray --output	safe-write
 llvm-xray --output x	safe-write
+llvm-xray --sort x	safe-read
+llvm-xray --symbolize	safe-read
+llvm-xray --top x	safe-read
 llvm-xray --version	safe-read
 llvm-xray -?	safe-read
+llvm-xray -format x	safe-read
 llvm-xray -h	safe-read
+llvm-xray -instr_map x	safe-read
 llvm-xray -o	safe-write
 llvm-xray -o x	safe-write
 llvm-xray -output	safe-write
 llvm-xray -output x	safe-write
+llvm-xray -sort x	safe-read
+llvm-xray -symbolize	safe-read
+llvm-xray -top x	safe-read
 llvm-xray convert -o ./out a	safe-write
 llvm-xray convert -o ~/.zshrc a	denied
 llvm-xray x	safe-read

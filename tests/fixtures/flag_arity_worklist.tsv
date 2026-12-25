@@ -106,7 +106,6 @@ ruff version	--output-format
 say	--quality
 skopeo inspect	--config
 swiftlint fix	--format
-systemctl status	--lines
 tac	--before
 terraform-docs	--indent
 terraform-docs	--type
@@ -121,7 +120,6 @@ vipe	--suffix
 vite build	--app
 vitest	--reporter
 w	--from
-wc	--lines
 webpack	--env
 webpack	--mode
 webpack	--target

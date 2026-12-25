@@ -145,22 +145,63 @@ wandb verify x	safe-read
 wandb x	denied
 wasm-ld	denied
 wasm-ld --Map x	safe-write
+wasm-ld --allow-shlib-undefined	safe-write
+wasm-ld --allow-shlib-undefined --Map x	safe-write
+wasm-ld --allow-shlib-undefined --allow-undefined	safe-write
+wasm-ld --allow-shlib-undefined x	safe-write
+wasm-ld --allow-undefined	safe-write
+wasm-ld --as-needed	safe-write
+wasm-ld --build-id	safe-write
+wasm-ld --demangle	safe-write
 wasm-ld --dependency-file x	safe-write
+wasm-ld --eh-frame-hdr	safe-write
+wasm-ld --export x	safe-write
+wasm-ld --export-all	safe-write
+wasm-ld --gc-sections	safe-write
 wasm-ld --help	safe-write
-wasm-ld --help --Map x	safe-write
-wasm-ld --help --version	safe-write
-wasm-ld --help x	safe-write
+wasm-ld --no-as-needed	safe-write
+wasm-ld --no-demangle	safe-write
+wasm-ld --no-entry	safe-write
+wasm-ld --no-gc-sections	safe-write
+wasm-ld --no-threads	safe-write
+wasm-ld --no-undefined	safe-write
 wasm-ld --plugin x	safe-write
 wasm-ld --reproduce x	safe-write
+wasm-ld --rpath x	safe-write
+wasm-ld --soname x	safe-write
+wasm-ld --strip-all	safe-write
+wasm-ld --strip-debug	safe-write
+wasm-ld --threads	safe-write
 wasm-ld --version	safe-write
 wasm-ld -?	safe-write
+wasm-ld -Bdynamic	safe-write
+wasm-ld -Bstatic	safe-write
+wasm-ld -Bsymbolic	safe-write
+wasm-ld -L x	safe-write
 wasm-ld -Map x	safe-write
+wasm-ld -S	safe-write
+wasm-ld -arch x	safe-write
 wasm-ld -dependency-file x	safe-write
+wasm-ld -e x	safe-write
+wasm-ld -framework x	safe-write
 wasm-ld -h	safe-write
+wasm-ld -l x	safe-write
+wasm-ld -nostdlib	safe-write
 wasm-ld -o x	safe-write
+wasm-ld -pie	safe-write
+wasm-ld -platform_version x	safe-write
 wasm-ld -plugin x	safe-write
+wasm-ld -r	safe-write
 wasm-ld -reproduce x	safe-write
+wasm-ld -rpath x	safe-write
+wasm-ld -s	safe-write
+wasm-ld -shared	safe-write
+wasm-ld -soname x	safe-write
+wasm-ld -static	safe-write
+wasm-ld -syslibroot x	safe-write
+wasm-ld -u x	safe-write
 wasm-ld -v	safe-write
+wasm-ld -z x	safe-write
 wasm-ld x	safe-write
 wasm-objdump	denied
 wasm-objdump --debug	safe-read
