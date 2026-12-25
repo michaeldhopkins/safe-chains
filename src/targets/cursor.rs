@@ -76,8 +76,6 @@ struct CursorHookEnvelope {
     cwd: Option<String>,
     #[serde(default)]
     workspace_roots: Vec<String>,
-    #[serde(default)]
-    session_id: Option<String>,
 }
 
 impl HookFormat for CursorHookFormat {
@@ -94,7 +92,8 @@ impl HookFormat for CursorHookFormat {
             None => return Err(ParseError::unparseable("missing field `command`")),
         };
         let root = (!envelope.workspace_roots.is_empty()).then(|| envelope.workspace_roots.swap_remove(0));
-        Ok(HookInput::new(command, super::envelope_dirs(root, envelope.cwd, super::CwdSource::Model, None), envelope.session_id, None))
+        let reported = Some(envelope.cwd.unwrap_or_default());
+        Ok(HookInput::new(command, super::envelope_dirs(root, reported, super::CwdSource::Model, None), None, None))
     }
 
     fn decision_pointer(&self) -> &'static str {
@@ -326,13 +325,6 @@ mod tests {
         // absent workspace_roots → no root
         let bare = CursorHookFormat.parse_input(r#"{"command": "ls"}"#).unwrap();
         assert_eq!(bare.raw_root(), None);
-    }
-
-    #[test]
-    fn parse_input_reads_the_session_id_when_cursor_sends_one() {
-        let with = CursorHookFormat.parse_input(r#"{"command":"ls","session_id":"sess-1"}"#).unwrap();
-        assert_eq!(with.session_id.as_deref(), Some("sess-1"));
-        assert_eq!(CursorHookFormat.parse_input(r#"{"command":"ls"}"#).unwrap().session_id, None);
     }
 
     #[test]

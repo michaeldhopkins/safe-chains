@@ -53,8 +53,7 @@ impl Fixture {
 
     fn permission(&self, envelope: &Value) -> (Option<String>, String, i32) {
         let project: &Path = &self.project;
-        let (stdout, stderr, code) =
-            hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(project), Some(self.home.path()));
+        let (stdout, stderr, code) = hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(project), Some(self.home.path()));
         let answer = serde_json::from_str::<Value>(stdout.trim())
             .ok()
             .and_then(|body| body.get("permission").and_then(Value::as_str).map(str::to_string));
@@ -69,10 +68,7 @@ impl Fixture {
     fn assert_refused(&self, envelope: &Value) {
         let (answer, detail, code) = self.permission(envelope);
         assert_ne!(answer.as_deref(), Some("allow"), "{envelope} was approved: {detail}");
-        assert!(
-            answer.as_deref() == Some("deny") || code == 2,
-            "{envelope} must be refused, not left to Cursor (exit {code}): {detail}"
-        );
+        assert!(answer.as_deref() == Some("deny") || code == 2, "{envelope} must be refused, not left to Cursor (exit {code}): {detail}");
     }
 }
 
