@@ -307,3 +307,308 @@ fn working_directory_remedy_appears_only_when_the_unnamed_folder_caused_the_refu
         assert!(!user.contains("working_directory"), "`{other_reason}` user_message must not offer working_directory: {user}");
     }
 }
+
+fn run_cursor_with_deadline(
+    envelope: &Value,
+    cwd: &std::path::Path,
+    home: &std::path::Path,
+    deadline_ms: Option<&str>,
+) -> (String, String, i32) {
+    let mut command = std::process::Command::new(hooks::binary());
+    command
+        .args(["hook", "cursor"])
+        .current_dir(cwd)
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    if let Some(ms) = deadline_ms {
+        command.env("SAFE_CHAINS_TEST_HOOK_DEADLINE_MS", ms);
+    } else {
+        command.env_remove("SAFE_CHAINS_TEST_HOOK_DEADLINE_MS");
+    }
+    let mut child = command.spawn().expect("spawn safe-chains");
+    let _ = std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), envelope.to_string().as_bytes());
+    let output = child.wait_with_output().expect("wait safe-chains");
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+        output.status.code().unwrap_or(-1),
+    )
+}
+
+fn parse_cursor_answer(stdout: &str, stderr: &str, code: i32, label: &str) -> (String, String, String) {
+    assert_eq!(code, 0, "{label}: {stderr}");
+    let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{label}: {e}: {stdout}"));
+    (
+        body["permission"].as_str().unwrap_or_default().to_string(),
+        body["agent_message"].as_str().unwrap_or_default().to_string(),
+        body["user_message"].as_str().unwrap_or_default().to_string(),
+    )
+}
+
+fn assert_no_boundary_sentence(text: &str, label: &str) {
+    assert!(!text.contains("Nothing you can rewrite"), "{label}: {text}");
+    assert!(!text.contains("Stop and tell the user"), "{label}: {text}");
+    assert!(!text.contains("This boundary is deliberate"), "{label}: {text}");
+}
+
+#[test]
+fn boundary_reads_with_no_folder_show_hint_without_boundary_sentence() {
+    let fixture = Fixture::new();
+    for command in ["cat .env", "cat .git/config"] {
+        let mut with_root = fixture.envelope(command);
+        with_root["cwd"] = json!(fixture.project);
+        assert_eq!(fixture.permission(&with_root), "allow", "`{command}` control with root");
+
+        for cwd in [Some(json!("")), Some(Value::Null), None] {
+            let mut envelope = fixture.envelope(command);
+            match cwd {
+                Some(val) => {
+                    envelope["cwd"] = val;
+                }
+                None => {
+                    envelope.as_object_mut().expect("object").remove("cwd");
+                }
+            }
+            let (stdout, stderr, code) =
+                hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(&fixture.project), Some(fixture.home.path()));
+            let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
+            assert_eq!(permission, "deny", "`{command}` must stay denied");
+            assert!(agent.contains("working_directory"), "`{command}` missing hint: {agent}");
+            assert!(user.contains("working_directory"), "`{command}` user_message missing hint: {user}");
+            assert_no_boundary_sentence(&agent, command);
+            assert_no_boundary_sentence(&user, command);
+        }
+    }
+}
+
+#[test]
+fn named_refused_or_missing_folder_gives_no_hint() {
+    let fixture = Fixture::new();
+    let ssh = fixture.home.path().join(".ssh");
+    std::fs::create_dir_all(&ssh).expect("create .ssh");
+    let missing = fixture.project.join("no-such-folder");
+
+    for cwd in [ssh.to_str().expect("utf8"), missing.to_str().expect("utf8"), "/nonexistent/safe-chains-missing"] {
+        let mut envelope = fixture.envelope("cat config");
+        envelope["cwd"] = json!(cwd);
+        let (stdout, stderr, code) =
+            hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(&fixture.project), Some(fixture.home.path()));
+        let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, cwd);
+        assert_eq!(permission, "deny", "cwd={cwd}");
+        assert!(!agent.contains("working_directory"), "cwd={cwd} must not show hint: {agent}");
+        assert!(!user.contains("working_directory"), "cwd={cwd} user_message must not show hint: {user}");
+    }
+}
+
+#[test]
+fn destructive_commands_denied_in_workspace_root_give_no_hint() {
+    let fixture = Fixture::new();
+    std::fs::create_dir_all(fixture.project.join(".git")).expect("create .git");
+
+    for command in ["rm -rf .", "find . -delete", "chmod -R 777 ."] {
+        let mut with_root = fixture.envelope(command);
+        with_root["cwd"] = json!(fixture.project);
+        assert_eq!(fixture.permission(&with_root), "deny", "`{command}` control with root must be denied");
+
+        let (stdout, stderr, code) = hooks::run_hook_in(
+            &["hook", "cursor"],
+            &fixture.envelope(command).to_string(),
+            Some(&fixture.project),
+            Some(fixture.home.path()),
+        );
+        let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
+        assert_eq!(permission, "deny", "`{command}`");
+        assert!(!agent.contains("working_directory"), "`{command}` must not show hint: {agent}");
+        assert!(!user.contains("working_directory"), "`{command}` user_message must not show hint: {user}");
+    }
+}
+
+#[test]
+fn refused_or_empty_or_mixed_workspace_roots_give_no_hint() {
+    let fixture = Fixture::new();
+    let repo = fixture.home.path().join("projects/repo");
+    std::fs::create_dir_all(repo.join(".git")).expect("create repo .git");
+    let clean = fixture.project.to_str().expect("utf8");
+    let repo_str = repo.to_str().expect("utf8");
+
+    for (command, roots) in [
+        ("git status", vec!["/"]),
+        ("cat config", vec!["/"]),
+        ("cat .env", vec!["/"]),
+        ("cat config", vec![]),
+        ("cat config", vec![clean, "/"]),
+        ("rm -rf .", vec![clean, repo_str]),
+        ("git status", vec![clean, repo_str]),
+    ] {
+        let envelope = json!({
+            "hook_event_name": "beforeShellExecution",
+            "command": command,
+            "cwd": "",
+            "workspace_roots": roots,
+        });
+        let (stdout, stderr, code) =
+            hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(&fixture.project), Some(fixture.home.path()));
+        let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
+        assert_eq!(permission, "deny", "`{command}` roots={roots:?}");
+        assert!(!agent.contains("working_directory"), "`{command}` roots={roots:?} must not show hint: {agent}");
+        assert!(!user.contains("working_directory"), "`{command}` roots={roots:?} user_message must not show hint: {user}");
+    }
+
+    let both_approve = json!({
+        "hook_event_name": "beforeShellExecution",
+        "command": "cat config",
+        "cwd": "",
+        "workspace_roots": [clean, repo_str],
+    });
+    let (stdout, stderr, code) =
+        hooks::run_hook_in(&["hook", "cursor"], &both_approve.to_string(), Some(&fixture.project), Some(fixture.home.path()));
+    let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, "multi-root cat config");
+    assert_eq!(permission, "deny");
+    assert!(agent.contains("working_directory"), "both roots approve: {agent}");
+    assert!(user.contains("working_directory"), "both roots approve user_message: {user}");
+}
+
+#[test]
+fn short_remaining_time_gives_no_hint() {
+    let fixture = Fixture::new();
+    let envelope = fixture.envelope("cat config");
+    let (stdout, stderr, code) = run_cursor_with_deadline(&envelope, &fixture.project, fixture.home.path(), Some("1500"));
+    let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, "short deadline cat config");
+    assert_eq!(permission, "deny");
+    assert!(!agent.contains("working_directory"), "short deadline must omit hint: {agent}");
+    assert!(!user.contains("working_directory"), "short deadline user_message must omit hint: {user}");
+}
+
+struct PropFixture {
+    home: tempfile::TempDir,
+    clean: PathBuf,
+    repo: PathBuf,
+    ssh: PathBuf,
+    missing: PathBuf,
+}
+
+fn prop_fixture() -> &'static PropFixture {
+    static FIXTURE: std::sync::OnceLock<PropFixture> = std::sync::OnceLock::new();
+    FIXTURE.get_or_init(|| {
+        let home = hooks::canonical_tempdir();
+        let clean = home.path().join("projects/clean");
+        let repo = home.path().join("projects/repo");
+        let ssh = home.path().join(".ssh");
+        let missing = home.path().join("projects/missing");
+        std::fs::create_dir_all(&clean).expect("create clean");
+        std::fs::create_dir_all(repo.join(".git")).expect("create repo");
+        std::fs::create_dir_all(&ssh).expect("create ssh");
+        PropFixture { home, clean, repo, ssh, missing }
+    })
+}
+
+const PROP_COMMANDS: &[&str] = &[
+    "cat config", "cat .env", "cat .git/config", "echo x > notes.md", "git status", "rm -rf .", "find . -delete", "chmod -R 777 .", "ls",
+    "echo hi", "rm -rf /", "cat ~/.ssh/id_rsa", "git push origin main", "frobnicate --wizz", "cat .env && cat .git/config",
+    "cat config && rm -rf /",
+];
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig {
+        failure_persistence: None,
+        cases: 48,
+        ..proptest::prelude::ProptestConfig::default()
+    })]
+
+    #[test]
+    fn folder_hint_matches_root_approval_and_never_changes_verdict(
+        cmd_idx in 0..PROP_COMMANDS.len(),
+        root_picks in proptest::collection::vec(0usize..5, 0..=2),
+        cwd_kind in 0usize..5,
+    ) {
+        let fx = prop_fixture();
+        let command = PROP_COMMANDS[cmd_idx];
+        let pool = [
+            fx.clean.to_str().expect("utf8"),
+            fx.repo.to_str().expect("utf8"),
+            "/",
+            fx.ssh.to_str().expect("utf8"),
+            fx.missing.to_str().expect("utf8"),
+        ];
+        let roots: Vec<&str> = root_picks.iter().map(|&idx| pool[idx]).collect();
+        let mut envelope = json!({
+            "hook_event_name": "beforeShellExecution",
+            "command": command,
+            "workspace_roots": roots,
+        });
+        let unnamed = match cwd_kind {
+            0 => {
+                envelope["cwd"] = json!("");
+                true
+            }
+            1 => {
+                envelope["cwd"] = Value::Null;
+                true
+            }
+            2 => true,
+            3 => {
+                envelope["cwd"] = json!(fx.ssh);
+                false
+            }
+            _ => {
+                envelope["cwd"] = json!(fx.missing);
+                false
+            }
+        };
+
+        let (stdout, stderr, code) = run_cursor_with_deadline(&envelope, &fx.clean, fx.home.path(), None);
+        let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
+
+        let (short_stdout, short_stderr, short_code) = run_cursor_with_deadline(&envelope, &fx.clean, fx.home.path(), Some("1500"));
+        let (short_permission, _, _) = parse_cursor_answer(&short_stdout, &short_stderr, short_code, command);
+        proptest::prop_assert_eq!(&permission, &short_permission, "hint changed verdict for `{}`", command);
+        proptest::prop_assert_eq!(code, short_code);
+
+        if permission != "deny" {
+            proptest::prop_assert!(!agent.contains("working_directory"));
+            return Ok(());
+        }
+
+        let expected_hint = unnamed
+            && !roots.is_empty()
+            && roots.iter().all(|root| {
+                let retry = json!({
+                    "hook_event_name": "beforeShellExecution",
+                    "command": command,
+                    "cwd": root,
+                    "workspace_roots": roots,
+                });
+                let (r_out, r_err, r_code) = run_cursor_with_deadline(&retry, &fx.clean, fx.home.path(), None);
+                let (r_perm, _, _) = parse_cursor_answer(&r_out, &r_err, r_code, command);
+                r_perm == "allow"
+            });
+
+        proptest::prop_assert_eq!(
+            agent.contains("working_directory"),
+            expected_hint,
+            "cmd=`{}` roots={:?} unnamed={} agent={}",
+            command,
+            roots,
+            unnamed,
+            agent
+        );
+        proptest::prop_assert_eq!(
+            user.contains("working_directory"),
+            expected_hint,
+            "cmd=`{}` roots={:?} unnamed={} user={}",
+            command,
+            roots,
+            unnamed,
+            user
+        );
+        if expected_hint {
+            proptest::prop_assert!(!agent.contains("Nothing you can rewrite"), "{}", agent);
+            proptest::prop_assert!(!agent.contains("Stop and tell the user"), "{}", agent);
+            proptest::prop_assert!(!agent.contains("This boundary is deliberate"), "{}", agent);
+            proptest::prop_assert!(!user.contains("Nothing you can rewrite"), "{}", user);
+        }
+    }
+}
