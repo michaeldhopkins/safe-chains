@@ -4,6 +4,7 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+use proptest::prelude::*;
 use safe_chains::is_safe_command;
 
 #[test]
@@ -51,6 +52,9 @@ fn a_name_the_line_asks_the_shell_to_set_is_not_known() {
         ("match", "[[ /etc/x =~ (.*) ]]"),
         ("MATCH", "[[ /etc/x =~ .* ]]"),
         ("match", "[[ /etc/x = (#b)(*) ]]"),
+        ("match", "[[ /etc/passwd = (#ib)(*) ]]"),
+        ("MATCH", "[[ /etc/passwd = (#im)* ]]"),
+        ("match", "[[ /etc/passwd = (#bi)(*) ]]"),
         ("MATCH", "x=${y//(#m)*/z}"),
         ("match", "[[ /etc/x -regex-match (.*) ]]"),
         ("REPLY", "read <<< /etc/x"),
@@ -70,5 +74,23 @@ fn a_name_the_line_asks_the_shell_to_set_is_not_known() {
         {
             assert!(!is_safe_command(&line), "`{line}` was approved");
         }
+    }
+    for line in [
+        "match=./a; [[ /etc/passwd = (#ib)(*) ]]; rm -rf $match",
+        "MATCH=./a; [[ /etc/passwd = (#im)* ]]; echo y > $MATCH",
+        "match=./a; [[ /etc/passwd = (#bi)(*) ]]; echo y > $match",
+    ] {
+        assert!(!is_safe_command(line), "`{line}` was approved");
+    }
+}
+
+proptest! {
+    #[test]
+    fn any_zsh_pattern_flag_combination_marks_match_unknown(
+        flags in "[a-zA-Z0-9]{1,5}",
+        name in prop::sample::select(vec!["match", "MATCH"]),
+    ) {
+        let line = format!("{name}=./a; [[ /etc/passwd = (#{flags})(*) ]]; rm -rf \"${name}\"");
+        prop_assert!(!is_safe_command(&line), "`{}` was approved", line);
     }
 }

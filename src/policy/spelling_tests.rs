@@ -115,4 +115,29 @@ proptest! {
             prop_assert_eq!(count(&tokens), expected, "{:?}", spelled);
         }
     }
+
+    #[test]
+    fn first_letter_rules_refuse_equals_and_suffixed_long_names(
+        dash in prop::sample::select(vec!["-", "--"]),
+        name in prop::sample::select(vec!["cols", "group", "groupsize", "offset", "seek", "skip", "len", "name"]),
+        equals in any::<bool>(),
+        tail in "[a-z0-9]{1,5}",
+    ) {
+        let words = |flags: &[&str]| flags.iter().map(|flag| (*flag).to_string()).collect::<Vec<_>>();
+        let rules = Box::leak(Box::new(ValueRules {
+            short_value: crate::value_rules::ShortValue::FirstLetter,
+            dashed_value: true,
+            ..ValueRules::default()
+        }));
+        let tolerance = FlagTolerance { values: Some(rules), ..FlagTolerance::strict() };
+        let standalone = words(&["-r"]);
+        let valued = words(&[
+            "--cols", "--groupsize", "--len", "--name", "--offset", "--seek",
+            "-c", "-g", "-l", "-n", "-o", "-s",
+            "-cols", "-groupsize", "-len", "-name", "-offset", "-seek", "-skip",
+        ]);
+        let flag = format!("{dash}{name}{}{tail}", if equals { "=" } else { "" });
+        let tokens: Vec<Token> = ["xxd", "-r", &flag, "-c", "./p", "out"].iter().map(|w| Token::from_test(w)).collect();
+        prop_assert_eq!(count_positionals(&tokens, &standalone, &valued, tolerance), None, "{}", flag);
+    }
 }
