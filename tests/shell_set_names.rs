@@ -93,10 +93,11 @@ fn a_name_the_line_asks_the_shell_to_set_is_not_known() {
 proptest! {
     #[test]
     fn any_zsh_pattern_flag_combination_marks_match_unknown(
+        prefix in prop::sample::select(vec!["", "\"\"", "''", "$''", "\"\"''", "$empty", "\"$empty\""]),
         flags in "[a-zA-Z0-9]{1,5}",
         name in prop::sample::select(vec!["match", "MATCH"]),
     ) {
-        let line = format!("{name}=./a; [[ /etc/passwd = (#{flags})(*) ]]; rm -rf \"${name}\"");
+        let line = format!("{name}=./a; [[ /etc/passwd = ({prefix}#{flags})(*) ]]; rm -rf \"${name}\"");
         prop_assert!(!is_safe_command(&line), "`{}` was approved", line);
     }
 }
