@@ -439,3 +439,6 @@ fn a_file_url_is_placed_by_whichever_of_its_two_readings_reaches_further() {
     let climbing = place(&format!("file://../..{base}/proj/src/a.rs"), None);
     assert_ne!(climbing.judged(), "src/a.rs", "the literal reading leaves the project");
 }
+
+#[path = "place_spelled_apart_tests.rs"]
+mod spelled_apart;

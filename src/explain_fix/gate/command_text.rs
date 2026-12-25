@@ -7,7 +7,7 @@
 pub(super) fn leads_out_through_a_link(word: &str) -> bool {
     // In the unknown folder the command still runs in the folder the harness reported, so that is
     // where its links are met.
-    let Some(cwd) = crate::pathctx::folder_on_disk() else {
+    let Some(cwd) = crate::pathctx::folder_on_disk().map(|cwd| crate::pathctx::physical_directory(&cwd)) else {
         return false;
     };
     // With no known root the working directory is the most that can be taken as the workspace, so a

@@ -27,7 +27,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
 /// times, and what they do when it holds the unknown folder. Only the path context's own module can
 /// reach the ambient context, so only its files are searched.
 const FIELD_READERS: &[(&str, usize, &str)] = &[
-    ("src/pathctx.rs", 1, "a `cd` keeps the root as it was"),
+    ("src/pathctx.rs", 3, "`enter` resolves it, which leaves the unknown folder as it is; a `cd` keeps the root as it was"),
     ("src/pathctx/home.rs", 1, "a `~/` path never lies inside the unknown folder, so it stays a home path"),
     (
         "src/pathctx/place.rs",

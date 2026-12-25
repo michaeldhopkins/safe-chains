@@ -85,12 +85,17 @@ thread_local! {
     static REPORTED_RAW: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
+/// Put `ctx` in force until the guard drops.
+///
+/// The one place the project root is resolved: the context holds the folder the kernel opens, so no
+/// later check can tell how the root was spelled.
 #[must_use]
-pub fn enter(ctx: PathCtx) -> Guard {
+pub fn enter(mut ctx: PathCtx) -> Guard {
     let reported = REPORTED.with(|r| r.replace(ctx.cwd.clone()));
     let raw = REPORTED_RAW.with(|r| r.replace(None));
     let here = place::swap_here(None);
     physical::evaluation_begins();
+    ctx.root = ctx.root.map(|root| physical::root(&root));
     Guard(CURRENT.with(|c| c.replace(ctx)), Some((reported, raw, here)))
 }
 
@@ -160,10 +165,7 @@ pub fn cwd() -> Option<String> {
 /// it, including a root that is itself a protected place.
 pub(crate) fn placed_in_root(placed: &Placed) -> bool {
     match root() {
-        Root::Known(root) if root.starts_with('/') => {
-            let real = physical::root(&root);
-            real != UNRESOLVED_CWD && crate::engine::resolve::regions::lies_in_root(placed, &real)
-        }
+        Root::Known(root) if root.starts_with('/') => crate::engine::resolve::regions::lies_in_root(placed, &root),
         Root::Known(_) | Root::Unknown => false,
     }
 }

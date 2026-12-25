@@ -48,8 +48,9 @@ pub(super) fn in_scratch(value: &str) -> bool {
     if is_unpinnable(&abs) || crate::pathctx::under_temp(&dir) {
         return true;
     }
-    let mut spellings = vec![abs.clone()];
-    spellings.extend(spelled_as_the_projects_parent(&abs));
+    // The root is held as the disk has it, so a path that goes through a link is asked in that form too.
+    let mut spellings = vec![crate::pathctx::physical_directory(&abs), abs];
+    spellings.extend(spellings.clone().iter().filter_map(|p| spelled_as_the_projects_parent(p)));
     spellings
         .iter()
         .flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))])

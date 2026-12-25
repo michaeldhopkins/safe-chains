@@ -40,8 +40,11 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
     if crate::pathctx::folder::is_unknown(root) {
         return true;
     }
-    let root_cmp = comparable(root);
     let home = crate::pathctx::home_dir();
+    // The root and a followed path are spelled as the disk has them, and `$HOME` may be a link.
+    let (abs, root) = (under_home_as_named(abs, home.as_deref()), under_home_as_named(root, home.as_deref()));
+    let (abs, root) = (abs.as_str(), root.as_str());
+    let root_cmp = comparable(root);
     if holds_a_home(&root_cmp, home.as_deref()) || protection_or_ancestor_covers(root) {
         return true;
     }
@@ -63,6 +66,21 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
             (under(&place, &root_cmp) || (subtree && under(&root_cmp, &place)))
                 && ((subtree && under(&path, &place)) || under(&place, &path))
         })
+}
+
+/// `path` with the folder `$HOME` leads to written as `$HOME`, which is how the region table and
+/// the home checks name it.
+fn under_home_as_named(path: &str, home: Option<&str>) -> String {
+    if let Some(home) = home {
+        let real = crate::pathctx::physical_directory(home);
+        let below = path
+            .strip_prefix(real.trim_end_matches('/'))
+            .filter(|rest| rest.is_empty() || rest.starts_with('/'));
+        if let Some(below) = below.filter(|_| real != home) {
+            return format!("{}{below}", home.trim_end_matches('/'));
+        }
+    }
+    path.to_string()
 }
 
 fn region_node_covers(path: &str) -> bool {
