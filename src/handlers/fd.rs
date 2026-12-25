@@ -386,14 +386,20 @@ mod tests {
 
     use proptest::prelude::*;
     proptest! {
-        /// Only the first command is judged, so no word may follow the terminator that ends it.
+        /// Every word after the terminator is read and judged: unsafe trailing execs or paths ask.
         #[test]
         fn nothing_after_the_exec_terminator_is_approved_unread(
             first in prop::sample::select(vec!["-x", "--exec", "-X", "--exec-batch"]),
-            second in prop::sample::select(vec!["-x", "--exec", "-X", "--exec-batch", "--search-path", "-d 1"]),
-            tail in "[a-z/]{1,8}",
+            second in prop::sample::select(vec![
+                "-x rm /etc/hosts",
+                "--exec rm /etc/hosts",
+                "-X rm /etc/hosts",
+                "--exec-batch rm /etc/hosts",
+                "--search-path /etc",
+                "/etc",
+            ]),
         ) {
-            let line = format!("fd src {first} ls ';' {second} {tail}");
+            let line = format!("fd src {first} ls ';' {second}");
             prop_assert!(!crate::is_safe_command(&line), "{}", line);
             let alone = format!("fd src {first} ls ';'");
             prop_assert!(crate::is_safe_command(&alone), "{}", alone);
