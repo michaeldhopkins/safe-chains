@@ -44,7 +44,6 @@ pub(crate) fn judged(tokens: &[Token], judge: impl Fn(&[Token]) -> Verdict) -> V
         }
     }
     if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str()))
-        && !crate::handlers::judges_its_own_path(tokens)
         && crate::registry::custom_dispatch(tokens).is_none()
     {
         return Verdict::Denied;

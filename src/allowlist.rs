@@ -267,7 +267,7 @@ fn path_gate_denies(cmd: &SimpleCmd) -> bool {
     if crate::pathgate::should_deny(basename, &tokens) {
         return true;
     }
-    let spelled = crate::engine::resolve::dispatch_name(first);
+    let spelled = crate::engine::resolve::invocation_name(first);
     spelled != first.command_name() && crate::pathgate::should_deny(crate::registry::canonical_name(spelled), &tokens)
 }
 

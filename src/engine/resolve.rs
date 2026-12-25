@@ -649,11 +649,6 @@ pub(crate) fn invocation_name(token: &Token) -> &str {
     if trusted_command_path(token.as_str()) { token.command_name() } else { token.as_str() }
 }
 
-pub(crate) fn dispatch_name(token: &Token) -> &str {
-    let basename = token.command_name();
-    if basename == "queue-run.sh" { basename } else { invocation_name(token) }
-}
-
 fn plain_tool_name(s: &str) -> bool {
     !s.is_empty()
         && s != "."

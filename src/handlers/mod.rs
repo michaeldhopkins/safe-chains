@@ -118,10 +118,6 @@ pub fn custom_sub_handlers() -> HashMap<&'static str, HandlerFn> {
     ])
 }
 
-pub(crate) fn judges_its_own_path(tokens: &[Token]) -> bool {
-    tokens.first().is_some_and(|first| first.command_name() == "queue-run.sh")
-}
-
 pub(crate) fn names_a_command(tokens: &[Token]) -> bool {
     tokens.first().is_some_and(|first| named_verdict(first.command_name(), tokens).is_some())
 }
@@ -148,7 +144,7 @@ pub fn dispatch(tokens: &[Token]) -> Verdict {
 }
 
 pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
-    let cmd = crate::engine::resolve::dispatch_name(&tokens[0]);
+    let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
     let verdict = named_verdict(cmd, tokens).unwrap_or(Verdict::Denied);
     // Cross-cutting path-operand gate (audit fix): a legacy content-reader/writer must not
     // read/write a sensitive path just because its own handler ignored the operand's locus.
@@ -304,7 +300,7 @@ fn full_registry() -> Vec<&'static CommandEntry> {
 /// list missed them and `config add 'bash -c x'` drafted an override for bash.
 pub(crate) fn is_built_in(name: &str) -> bool {
     let tokens = [Token::from_raw(name.to_string())];
-    let cmd = crate::engine::resolve::dispatch_name(&tokens[0]);
+    let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
     shell::dispatch(cmd, &tokens).is_some()
         || wrappers::dispatch(cmd, &tokens).is_some()
         || node::dispatch(cmd, &tokens).is_some()
