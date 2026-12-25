@@ -46,6 +46,11 @@ pub fn enter(level: FolderLevel) -> Guard {
     Guard(LEVEL.with(|l| l.replace(Some(level))))
 }
 
+#[must_use]
+pub fn clear() -> Guard {
+    Guard(LEVEL.with(|l| l.replace(None)))
+}
+
 pub struct Guard(Option<FolderLevel>);
 
 impl Drop for Guard {

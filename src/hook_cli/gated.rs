@@ -54,7 +54,7 @@ pub(super) fn gated_response(
                 engine_level,
                 confined_unknown,
             );
-            return format.render_deny(&with_folder_remedy(format, reason));
+            return format.render_deny(&with_folder_remedy(format, &input.command, threshold, engine_level, confined_unknown, reason));
         }
         safe_chains::targets::GatedPolicy::Ask => {
             if deny_unapproved {
@@ -75,7 +75,7 @@ pub(super) fn gated_response(
                 engine_level,
                 confined_unknown,
             );
-            return format.render_ask(&with_folder_remedy(format, reason));
+            return format.render_ask(&with_folder_remedy(format, &input.command, threshold, engine_level, confined_unknown, reason));
         }
         safe_chains::targets::GatedPolicy::Defer => {
             if deny_unapproved {
@@ -87,13 +87,39 @@ pub(super) fn gated_response(
     finish_deferred(format, &input.command, explanation, engine_level, overreach, boundary, overreach_why.as_deref())
 }
 
-/// Adds what the agent can do about a folder the hook was not told, where the harness has a way.
-fn with_folder_remedy(format: &dyn HookFormat, reason: String) -> String {
-    let unknown = safe_chains::pathctx::cwd().is_some_and(|cwd| safe_chains::pathctx::folder::is_unknown(&cwd));
-    match format.folder_remedy().filter(|_| unknown) {
+fn with_folder_remedy(
+    format: &dyn HookFormat,
+    command: &str,
+    threshold: safe_chains::SafetyLevel,
+    engine_level: Option<&'static safe_chains::engine::level::Level>,
+    confined_unknown: bool,
+    reason: String,
+) -> String {
+    match format
+        .folder_remedy()
+        .filter(|_| !confined_unknown && refused_for_unknown_folder(command, threshold, engine_level))
+    {
         Some(remedy) => format!("{reason} {remedy}"),
         None => reason,
     }
+}
+
+fn refused_for_unknown_folder(
+    command: &str,
+    threshold: safe_chains::SafetyLevel,
+    engine_level: Option<&'static safe_chains::engine::level::Level>,
+) -> bool {
+    if !safe_chains::pathctx::cwd().is_some_and(|cwd| safe_chains::pathctx::folder::is_unknown(&cwd)) {
+        return false;
+    }
+    let dir = match safe_chains::pathctx::root() {
+        safe_chains::pathctx::Root::Known(root) if !root.is_empty() && !safe_chains::pathctx::folder::is_unknown(&root) => root,
+        safe_chains::pathctx::Root::Known(_) | safe_chains::pathctx::Root::Unknown => "/safe-chains-named-folder".to_string(),
+    };
+    let _ctx =
+        safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(Some(dir.clone()), safe_chains::pathctx::Root::Known(dir), None));
+    let _folder = safe_chains::pathctx::folder::clear();
+    safe_chains::command_verdict_ceilinged(command, threshold, engine_level).is_allowed()
 }
 
 /// A Defer harness does not veto. Several refused segments are named here, each with its own fix.

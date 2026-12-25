@@ -19,6 +19,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ("src/handlers/ancestor_code.rs", 1, "a cargo or rails command is refused"),
     ("src/handlers/ruby/gemfile.rs", 1, "a bundle command is refused"),
     ("src/handlers/vcs/git.rs", 1, "a directory counts as outside the project unless granted for writing"),
+    ("src/hook_cli/gated.rs", 1, "counterfactual check uses a placeholder named folder to decide whether to mention working_directory"),
     ("src/pathctx.rs", 1, "nothing lies in the root"),
     ("src/pathctx/folder.rs", 3, "no workspace and not the session's own trust root, so folder writes and code are refused"),
     ("src/pathctx/root.rs", 1, "an unknown root stays unknown"),

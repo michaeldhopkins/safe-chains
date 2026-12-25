@@ -252,3 +252,32 @@ fn missing_folder_default_is_none_only_for_cursor_and_flag_wins() {
         assert_eq!((stdout.as_str(), code), ("", 0), "codex --unknown-folder=none must withhold `{command}`: {stderr}");
     }
 }
+
+#[test]
+fn working_directory_remedy_appears_only_when_the_unnamed_folder_caused_the_refusal() {
+    let fixture = Fixture::new();
+    let message = |command: &str| {
+        let (stdout, stderr, code) = hooks::run_hook_in(
+            &["hook", "cursor"],
+            &fixture.envelope(command).to_string(),
+            Some(&fixture.project),
+            Some(fixture.home.path()),
+        );
+        assert_eq!(code, 0, "{command}: {stderr}");
+        let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{command}: {e}: {stdout}"));
+        assert_eq!(body["permission"], "deny", "{command}: {body}");
+        (body["agent_message"].as_str().unwrap_or_default().to_string(), body["user_message"].as_str().unwrap_or_default().to_string())
+    };
+
+    for folder_caused in ["cat config", "echo x > notes.md", "git status", "grep foo src", "cat < config"] {
+        let (agent, user) = message(folder_caused);
+        assert!(agent.contains("working_directory"), "`{folder_caused}` should offer working_directory: {agent}");
+        assert!(user.contains("working_directory"), "`{folder_caused}` user_message should offer working_directory: {user}");
+    }
+
+    for other_reason in ["rm -rf /", "cat ~/.ssh/id_rsa", "git push origin main", "frobnicate --wizz", "cat config && rm -rf /"] {
+        let (agent, user) = message(other_reason);
+        assert!(!agent.contains("working_directory"), "`{other_reason}` must not offer working_directory: {agent}");
+        assert!(!user.contains("working_directory"), "`{other_reason}` user_message must not offer working_directory: {user}");
+    }
+}
