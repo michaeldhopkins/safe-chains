@@ -19,7 +19,7 @@ const SUB_KEYS: &[&str] = &[
     "name", "per_database", "candidate", "profile", "fact", "source", "judgment", "aliases", "level", "bare", "max_positional",
     "min_positional", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash", "standalone", "valued",
     "optional_valued", "optional_word", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag", "output_path_flags",
-    "writes_cwd", "output_dirs", "loopback_valued", "loopback_localizes", "nested_bare", "require_any", "first_arg",
+    "writes_cwd", "output_dirs", "loopback_valued", "deny", "loopback_localizes", "nested_bare", "require_any", "first_arg",
     "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag_values", "ascii_letter_flags",
     "refuse_operands", "write_flags", "delegate_after", "delegate_skip", "executor", "executor_redirect_flag", "positional_shape",
     "passes_argv", "doc_body", "passthrough", "values",
@@ -175,6 +175,12 @@ mod tests {
     }
 
     #[test]
+    fn a_project_may_deny_one_subcommand() {
+        let source = "[[command]]\nname = \"mytool\"\n[[command.sub]]\nname = \"run\"\ndeny = true\n";
+        assert_eq!(load_project_entries(source).map(|entries| entries.denies.len()), Ok(1));
+    }
+
+    #[test]
     fn error_messages_never_echo_arbitrary_toml_keys_or_values() {
         let secret = "CANARY_SECRET_TOKEN_7721";
         let sources = [
@@ -193,7 +199,7 @@ mod tests {
     fn every_builtin_command_toml_matches_project_schema() {
         fn strip_forbidden(val: &mut Value, top: bool) {
             if let Some(table) = val.as_table_mut() {
-                for key in ["output", "handler", "handler_policy", "fallback", "matrix", "policy"] {
+                for key in ["output", "handler", "handler_policy", "fallback", "matrix", "policy", "profile"] {
                     table.remove(key);
                 }
                 for key in FORBIDDEN_EVAL_KEYS {

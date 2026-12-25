@@ -5,7 +5,7 @@ safe-chains ships definitions for hundreds of tools. To add an in-house CLI or c
 - **`~/.config/safe-chains.toml`** applies everywhere.
 - **`.safe-chains.toml`**, in a repository or a folder above it, applies to that project once you pin it.
 
-A project's entries can add commands, replace a built-in command's rules (path checks included), or set `deny = true` so that safe-chains never auto-approves a command there. Where your own file and a project's name the same command, yours applies.
+A project's entries can add commands, replace a built-in command's rules (except the check on sensitive paths, [below](#an-entry-does-what-it-says)), or set `deny = true` so that safe-chains never auto-approves a command there. Where your own file and a project's name the same command, yours applies.
 
 ## Project files must be trusted
 
@@ -170,7 +170,7 @@ An entry for a command that runs others, such as `sudo`, `env` or `xargs`, cover
 Three things still apply:
 
 - **A `deny` wins.** With `deny = true` on `rm`, safe-chains also asks about `sudo rm`, `xargs rm` and `sh -c 'rm x'`, whatever else approves them. `git rm` is a different command and is not affected.
-- **Sensitive paths still ask** when the entry names the command that opens them. An entry for `cat` does not approve `cat ~/.ssh/id_rsa`. An entry's own `path_gate` applies as well.
+- **A secret file still asks.** An entry for a command does not let that command open a sensitive path: with an entry for `cat`, yours or a project's, `cat ~/.ssh/id_rsa` still asks, and so does `head ~/.aws/credentials` with an entry for `head`. An entry's own `path_gate` applies as well.
 - **The rest of the line is judged as before**: a second command, a redirect, a variable set in front, a `$(...)`.
 
 ## Add a tool safe-chains doesn't know

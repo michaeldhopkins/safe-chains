@@ -6,8 +6,10 @@
 //! In `tests/support/` rather than `tests/`, because cargo builds every top-level `tests/*.rs` as
 //! its own test binary and a helper module is not a test.
 
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::io::{Read, Write};
+use std::process::{Child, Command, Stdio};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 pub fn binary() -> &'static str {
     env!("CARGO_BIN_EXE_safe-chains")
@@ -45,7 +47,7 @@ pub fn run_hook_in(
     if let Some(dir) = dir {
         command.current_dir(dir);
     }
-    let mut child = command
+    let child = command
         .args(args)
         .env("HOME", home)
         .env_remove("XDG_CONFIG_HOME")
@@ -54,14 +56,42 @@ pub fn run_hook_in(
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn safe-chains");
-    match child.stdin.as_mut().expect("stdin was piped").write_all(stdin_payload.as_bytes()) {
-        Ok(()) => {}
-        // Short-circuit error paths (e.g. unknown subcommand) exit before reading stdin, which
-        // races with our write and surfaces as BrokenPipe. The test is asserting on stdout/exit
-        // code, not on a successful stdin handshake — tolerate the race.
-        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
-        Err(e) => panic!("write to safe-chains stdin failed: {e}"),
-    }
-    let out = child.wait_with_output().expect("wait");
-    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code().unwrap_or(-1))
+    finish(child, stdin_payload.as_bytes())
+}
+
+const ANSWER_LIMIT: Duration = Duration::from_secs(20);
+
+/// Sends `stdin` and waits for the answer. A child that gives none in [`ANSWER_LIMIT`] is stopped
+/// and the test fails, so a hook that hangs cannot hang the suite.
+pub fn finish(mut child: Child, stdin: &[u8]) -> (String, String, i32) {
+    let mut input = child.stdin.take().expect("stdin was piped");
+    let sent = stdin.to_vec();
+    // Error paths exit before reading stdin, which races with the write, so its result is ignored.
+    let writer = std::thread::spawn(move || input.write_all(&sent));
+    // Both pipes are drained on threads, so a full pipe cannot look like a hang.
+    let stdout = drain(child.stdout.take().expect("stdout was piped"));
+    let stderr = drain(child.stderr.take().expect("stderr was piped"));
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait") {
+            break status;
+        }
+        if started.elapsed() > ANSWER_LIMIT {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("safe-chains did not answer within {ANSWER_LIMIT:?}");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let _ = writer.join();
+    let text = |reader: JoinHandle<Vec<u8>>| String::from_utf8_lossy(&reader.join().expect("read the answer")).into_owned();
+    (text(stdout), text(stderr), status.code().unwrap_or(-1))
+}
+
+fn drain(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        bytes
+    })
 }

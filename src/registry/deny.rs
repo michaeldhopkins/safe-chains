@@ -280,7 +280,13 @@ pub(crate) fn is_custom_denied_in(denies: &[DenyRule], tokens: &[Token]) -> bool
     let custom_spec = super::entries::entry_for_token(first);
     let canon = custom_spec.or_else(|| super::lookup::spec_by_name(cmd)).map_or(cmd, |s| s.name.as_str());
     let toml_spec = super::lookup::spec_by_name(canon).or_else(|| super::lookup::spec_by_name(cmd));
-    denies.iter().any(|rule| rule.matches(tokens, cmd, canon, custom_spec, toml_spec))
+    // An entry written under another spelling of a built-in command (`sh` for `bash`) does not
+    // take that spelling out from under a deny of the built-in name.
+    let builtin = super::lookup::spec_by_name(cmd);
+    denies.iter().any(|rule| {
+        rule.matches(tokens, cmd, canon, custom_spec, toml_spec)
+            || builtin.is_some_and(|spec| rule.matches(tokens, cmd, &spec.name, None, Some(spec)))
+    })
 }
 
 #[cfg(test)]

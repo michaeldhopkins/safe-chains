@@ -258,7 +258,17 @@ pub(crate) fn inspect_project_config() -> Vec<project_scan::InspectedProjectFile
         .and_then(|p| fs::read_to_string(p).ok())
         .map(|s| parse_trusted(&s))
         .unwrap_or_default();
-    project_scan::scan_from_with_climb(&start, &trusted, climbs()).inspected
+    let mut scan = project_scan::scan_from_with_climb(&start, &trusted, climbs());
+    // The summaries ask the registry what is built in, so the scan cannot write them: the scan is
+    // also how the registry loads, and it would wait on itself for ever.
+    if let Some((file, entries)) = &scan.active {
+        for inspected in scan.inspected.iter_mut().filter(|inspected| &inspected.file == file) {
+            if let project_scan::InspectedStatus::Pinned { summaries } = &mut inspected.status {
+                *summaries = entries.specs.iter().map(summarize_spec_line).collect();
+            }
+        }
+    }
+    scan.inspected
 }
 
 /// Formats one loaded `CommandSpec` rule line for `safe-chains config list`.

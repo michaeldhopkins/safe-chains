@@ -100,12 +100,11 @@ pub(crate) fn scan_from_with_climb(start: &Path, trusted: &[TrustedEntry], climb
         if let Some(entry) = inspect_dir(current, trusted) {
             match entry.status {
                 ScanStatus::Pinned { entries } => {
-                    let summaries = entries.specs.iter().map(super::summarize_spec_line).collect();
                     result.active = Some((entry.file.clone(), entries));
                     result.inspected.push(InspectedProjectFile {
                         file: entry.file,
                         dir: entry.dir,
-                        status: InspectedStatus::Pinned { summaries },
+                        status: InspectedStatus::Pinned { summaries: Vec::new() },
                     });
                     break;
                 }
