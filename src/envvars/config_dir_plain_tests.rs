@@ -246,3 +246,24 @@ fn coverage_process_start_and_maven_basedir_need_the_plain_spelling() {
         assert!(allowed(cmd), "refused: {cmd}");
     }
 }
+
+#[test]
+fn settings_values_are_judged_after_leading_blanks_and_for_each_word() {
+    for cmd in [
+        "OPENSSL_CONF=' /System/Volumes/Data/Users/sc-rev/projects/app/k' openssl version",
+        "OPENSSL_CONF='\t/Users/sc-rev/projects/app/./k' openssl version",
+        "KUBECONFIG=' /Users/sc-rev/projects/app//k' kubectl get pods",
+        "KUBECONFIG='./a /System/Volumes/Data/Users/sc-rev/projects/app/k' kubectl get pods",
+        "KUBECONFIG='./a name=/System/Volumes/Data/Users/sc-rev/projects/app/k' kubectl get pods",
+        "KUBECONFIG='name= /System/Volumes/Data/Users/sc-rev/projects/app/k' kubectl get pods",
+        "KUBECONFIG='./a\t/Users/sc-rev/projects/app/./k' kubectl get pods",
+    ] {
+        assert!(!allowed(cmd), "approved: {cmd}");
+    }
+    for cmd in [
+        "OPENSSL_CONF=' /Users/sc-rev/projects/app/k' openssl version",
+        "KUBECONFIG='./a /Users/sc-rev/projects/app/k' kubectl get pods",
+    ] {
+        assert!(allowed(cmd), "refused: {cmd}");
+    }
+}
