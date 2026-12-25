@@ -205,8 +205,12 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> WorkspaceRoot {
 }
 
 fn in_known_workspace(path: &str, home: Option<&str>) -> bool {
-    if let Some(h) = home.map(|h| h.trim_end_matches('/')).filter(|h| !h.is_empty())
-        && let Some(rel) = path.strip_prefix(h).and_then(|r| r.strip_prefix('/'))
+    // On macOS `/var/x` and `/private/var/x` are one folder. A hook may hand over either while
+    // `HOME` carries the other, so both sides are read in the same spelling.
+    let spelled = |p: &str| if current_os() == "macos" { crate::pathctx::system_spelling(p.to_string()) } else { p.to_string() };
+    let placed = spelled(path);
+    if let Some(h) = home.map(|h| spelled(h.trim_end_matches('/'))).filter(|h| !h.is_empty())
+        && let Some(rel) = placed.strip_prefix(&h).and_then(|r| r.strip_prefix('/'))
         && (rel == "projects" || rel.starts_with("projects/") || (rel.starts_with(".worktrees/") && !rel[".worktrees/".len()..].is_empty()))
     {
         return true;
