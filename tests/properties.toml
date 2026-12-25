@@ -345,7 +345,8 @@ owed = [
   "the_surroundings_alone_are_approved",
   "awk_operands_and_the_option_policy_count_the_same_operands",
 ]
-"src/engine/resolve/link_mode.rs" = ["a_follow_flag_before_the_operands_end_always_follows"]
+"src/engine/resolve/link_mode.rs" = ["a_follow_flag_before_the_operands_end_always_follows", "a_flag_moved_behind_the_operands_never_drops_a_reading"]
+"src/engine/resolve/link_mode/flag_region.rs" = ["an_operand_ends_the_region"]
 "src/engine/resolve/tar_paths.rs" = ["a_relative_path_lands_below_the_change_directory_and_an_anchored_one_ignores_it", "only_a_colon_before_the_first_slash_names_a_host"]
 "src/cst/pager_set.rs" = ["naming_the_pager_marks_the_line"]
 "src/cst/opaque/glob/dropped.rs" = ["a_pattern_is_dropped_only_on_a_line_that_turns_the_option_on"]
@@ -885,6 +886,8 @@ owed = [
 "src/tests.rs" = "the crate's example test suite"
 "src/userconfig/tests.rs" = "userconfig's test suite"
 "src/pathctx/place_tests.rs" = "the placing suite (#[cfg(test)] mod in pathctx.rs)"
+"src/pathctx/link_flag_order_tests.rs" = "where a flag stands on a line that names a link (#[cfg(test)] mod in pathctx/place_tests.rs)"
+"src/pathctx/link_glob_folder_tests.rs" = "guarded names behind oddly named links (#[cfg(test)] mod in pathctx/place_tests.rs)"
 "src/pathctx/place_spelled_apart_tests.rs" = "one folder spelled two ways (#[cfg(test)] mod in pathctx/place_tests.rs)"
 "src/pathctx/root_consumers_tests.rs" = "the project-root reader ratchet (#[cfg(test)] mod in pathctx.rs)"
 "src/outside_dir.rs" = "scratch directories for tests that must sit outside the temporary root and the home"

@@ -5,13 +5,18 @@
 //! are placed without following the last component, as a rebind's are. A flag that makes them follow
 //! links (`cp -L`, `rsync -L`) is looked for anywhere in a flag word, and a long one by any prefix,
 //! so a misread flag can only make the command follow. A flag that makes them act on the link is
-//! read word by word, stopping at a flag that takes a value.
+//! read word by word, stopping at a flag that takes a value, and is taken at its word only before
+//! the first operand (`flag_region`).
 //!
 //! A recursive command may still go into a folder named through a link: GNU `chmod -R` does unless a
 //! `-P` stops it, and macOS `cp -r` copies what links lead to. Another implementation of the same
 //! name acts on the link, so such a command is judged both ways and the stricter answer stands.
 
+pub(crate) mod flag_region;
+
 struct Rule {
+    /// Where the flags end for a program that stops at the first operand.
+    grammar: flag_region::Grammar<'static>,
     walk: Walk,
     by_default: bool,
     itself_short: &'static [u8],
@@ -39,6 +44,7 @@ const NO_WALK: Walk =
     Walk { recurse_short: b"", recurse_long: &[], into_short: b"", out_short: b"", into_by_default: false, follows_tree: false };
 
 const NONE: Rule = Rule {
+    grammar: flag_region::Grammar { valued_short: b"", valued_long: &[], letters: None },
     walk: NO_WALK,
     by_default: false,
     itself_short: b"",
@@ -67,6 +73,8 @@ fn rule(name: &str) -> Option<Rule> {
             follow_long: &["--dereference"],
             valued_short: b"St",
             valued_long: &["--suffix", "--target-directory"],
+            // BSD `-S` takes no value, so the word after it may be the first operand.
+            grammar: flag_region::Grammar { valued_short: b"t", valued_long: &["--suffix", "--target-directory"], letters: None },
             ..NONE
         },
         // GNU's `-H` default holds beside `-h`, which changes only what is done to a link itself.
@@ -84,6 +92,8 @@ fn rule(name: &str) -> Option<Rule> {
             follow_short: b"LH",
             follow_long: &["--dereference"],
             valued_long: &["--reference"],
+            // A dash word with a mode letter (`-w`) is the mode, which BSD reads as the first operand.
+            grammar: flag_region::Grammar { valued_short: b"", valued_long: &["--reference"], letters: Some(b"CEHILNPRVcfhinv") },
             ..NONE
         },
         "chflags" => Rule { itself_short: b"h", follow_short: b"LH", ..NONE },
@@ -103,26 +113,36 @@ pub(crate) enum Reading {
     Either,
 }
 
+/// The command's rule, and its arguments as a program that reads flags anywhere sees them and as
+/// one that stops at the first operand does.
+fn ways<'a, 'w>(words: &'a [&'w str]) -> Option<(Rule, [&'a [&'w str]; 2])> {
+    let (name, args) = words.split_first()?;
+    let rule = rule(name.rsplit('/').next().unwrap_or(name))?;
+    let stopped = &args[..flag_region::leading(args, rule.grammar)];
+    Some((rule, [args, stopped]))
+}
+
 /// How the command `words` (its name first) reads a link named as a source operand.
 pub(crate) fn reading(words: &[&str]) -> Reading {
-    let Some(rule) = words.first().and_then(|w| rule(w.rsplit('/').next().unwrap_or(w))) else {
-        return Reading::Follow;
-    };
-    if follows(&rule, &words[1..]) || !(rule.by_default || sets_itself(&rule, &words[1..])) {
-        Reading::Follow
-    } else if enters_a_named_link(&rule, &words[1..]) {
-        Reading::Either
-    } else {
-        Reading::OnLink
-    }
+    let Some((rule, ways)) = ways(words) else { return Reading::Follow };
+    let [anywhere, stopped] = ways.map(|args| {
+        if follows(&rule, args) || !(rule.by_default || sets_itself(&rule, args)) {
+            Reading::Follow
+        } else if enters_a_named_link(&rule, args) {
+            Reading::Either
+        } else {
+            Reading::OnLink
+        }
+    });
+    if anywhere == stopped { anywhere } else { Reading::Either }
 }
 
 /// Whether the command `words` follows links while it walks a tree (`cp -RL`, `cp -r`, `rsync -L`).
 pub(crate) fn follows_links(words: &[&str]) -> bool {
-    words
-        .first()
-        .and_then(|w| rule(w.rsplit('/').next().unwrap_or(w)))
-        .is_some_and(|rule| follows(&rule, &words[1..]) || (rule.walk.follows_tree && enters_a_named_link(&rule, &words[1..])))
+    ways(words).is_some_and(|(rule, ways)| {
+        ways.iter()
+            .any(|args| follows(&rule, args) || (rule.walk.follows_tree && enters_a_named_link(&rule, args)))
+    })
 }
 
 /// Whether some implementation's recursive walk goes into a folder named through a link. A letter in
@@ -352,6 +372,32 @@ mod tests {
         }
 
         proptest! {
+            /// Written behind the operands, a flag keeps every reading of the line without it and
+            /// of the line that leads with it that follows the link.
+            #[test]
+            fn a_flag_moved_behind_the_operands_never_drops_a_reading(
+                name in prop::sample::select(vec!["cp", "chmod", "chflags", "/bin/cp"]),
+                before in prop::collection::vec(prop::sample::select(vec!["-R", "-r", "-a", "-p", "-v", "-H", "-L"]), 0..4),
+                flag in prop::sample::select(vec!["-P", "-h", "-R", "-a", "--no-dereference"]),
+            ) {
+                let line = |front: Option<&'static str>, back: Option<&'static str>| {
+                    let mut words = vec![name];
+                    words.extend(front);
+                    words.extend(before.iter().copied());
+                    words.extend(["l", "x"]);
+                    words.extend(back);
+                    words
+                };
+                let (behind, without, first) = (line(None, Some(flag)), line(None, None), line(Some(flag), None));
+                for other in [&without, &first] {
+                    let followed = super::super::reading(other) != super::super::Reading::OnLink;
+                    if followed {
+                        prop_assert!(super::super::reading(&behind) != super::super::Reading::OnLink, "{:?} {:?}", behind, other);
+                    }
+                }
+                prop_assert!(follows_links(&behind) || !follows_links(&without), "{:?}", behind);
+            }
+
             #[test]
             fn a_follow_flag_before_the_operands_end_always_follows(
                 name in prop::sample::select(vec!["cp", "rsync", "chmod", "/bin/cp"]),

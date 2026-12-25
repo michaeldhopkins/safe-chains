@@ -2,6 +2,7 @@
 
 use super::capability::{Placing, breadth_scale, mutates, observes, observes_path, overwrites, relocates, transfer_profile, worst};
 use super::flags::{behavior_flag_present, walk_value};
+use super::link_mode::flag_region;
 use super::locus;
 use crate::engine::facet::{Capability, Profile, Scale};
 use crate::parse::Token;
@@ -36,8 +37,10 @@ pub(super) fn resolve_transfer(
             _ => return worst("behavior: transfer needs a source and a destination — worst-cased (§0)"),
         }
     };
+    let set = set_flags(&spec.valued_short, &spec.valued_long, tokens);
+    // Not to overwrite is the milder answer, so it is believed only before the first operand.
     let no_clobber = if t.clobber_flags.is_empty() {
-        t.no_clobber_flags.iter().any(|f| behavior_flag_present(tokens, f))
+        set.iter().any(|(f, leading)| *leading && t.no_clobber_flags.contains(f))
     } else {
         // A clobber flag PRESENT means overwrite; its absence is the no-clobber default.
         !t.clobber_flags.iter().any(|f| behavior_flag_present(tokens, f))
@@ -68,26 +71,44 @@ pub(super) fn resolve_transfer(
     // rebinds denied `ln -t ~/.config a`, which is an ordinary link into a directory you granted —
     // the same container-versus-object mistake the write face made before this face existed.
     let dest_face = if t.rebinds_destination && !dest_is_container { locus::Face::Rebind } else { locus::Face::Write };
-    let set = set_flags(&spec.valued_short, &spec.valued_long, tokens);
-    let no_deref = set.iter().any(|(f, _)| matches!(f.as_str(), "-n" | "-h" | "--no-dereference"));
-    let replaced = t.rebinds_destination && !dest_is_container && !dest.ends_with('/') && replaces(dest, no_deref);
-    let targets = if t.rebinds_destination { link_targets(t, &sources, dest, (dest_is_container, replaced), &set) } else { Vec::new() };
+    // `-n` after an operand replaces the link for GNU `ln` and is one more operand to BSD's, so the
+    // destination is then judged both ways.
+    let replaced = |leading_only: bool| {
+        let no_deref = set
+            .iter()
+            .any(|(f, leading)| (*leading || !leading_only) && matches!(f.as_str(), "-n" | "-h" | "--no-dereference"));
+        t.rebinds_destination && !dest_is_container && !dest.ends_with('/') && replaces(dest, no_deref)
+    };
+    let mut placements = vec![replaced(true)];
+    if replaced(false) != placements[0] {
+        placements.push(!placements[0]);
+    }
+    let targets: Vec<String> = if t.rebinds_destination {
+        placements
+            .iter()
+            .flat_map(|&replaced| link_targets(t, &sources, dest, (dest_is_container, replaced), &set))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let read_at: Vec<&str> = if t.rebinds_destination { targets.iter().map(String::as_str).collect() } else { sources.clone() };
     let mut prof = Profile::of(Vec::new());
     for &on_link in link_modes {
-        let one = transfer_profile(
-            &read_at,
-            dest,
-            transfer_scale,
-            Placing { face: source_face, on_link, dest_is_entry: replaced },
-            dest_face,
-            |loc, sc| match t.source {
-                TransferSource::Observe => observes(loc, sc, "transfer reads the source at its locus"),
-                TransferSource::Relocate => relocates(loc, sc),
-            },
-            |loc, sc| overwrites(loc, sc, no_clobber),
-        );
-        prof.capabilities.extend(one.capabilities);
+        for &replaced in &placements {
+            let one = transfer_profile(
+                &read_at,
+                dest,
+                transfer_scale,
+                Placing { face: source_face, on_link, dest_is_entry: replaced },
+                dest_face,
+                |loc, sc| match t.source {
+                    TransferSource::Observe => observes(loc, sc, "transfer reads the source at its locus"),
+                    TransferSource::Relocate => relocates(loc, sc),
+                },
+                |loc, sc| overwrites(loc, sc, no_clobber),
+            );
+            prof.capabilities.extend(one.capabilities);
+        }
     }
     prof.capabilities.extend(flag_caps);
     prof.capabilities.extend(targets.iter().map(String::as_str).map(reaches));
@@ -163,12 +184,15 @@ fn replaces(dest: &str, no_deref: bool) -> bool {
 /// GNU ln under POSIXLY_CORRECT, read every word after it as an operand, so a later flag may not be one.
 fn set_flags(valued_short: &[u8], valued_long: &[String], tokens: &[Token]) -> Vec<(String, bool)> {
     let mut set = Vec::new();
-    let mut leading = true;
-    let mut words = tokens.iter().skip(1).map(Token::as_str);
-    while let Some(word) = words.next() {
+    let args: Vec<&str> = tokens.iter().skip(1).map(Token::as_str).collect();
+    let long: Vec<&str> = valued_long.iter().map(String::as_str).collect();
+    let stop = flag_region::leading(&args, flag_region::Grammar { valued_short, valued_long: &long, letters: None });
+    let mut words = args.into_iter().enumerate();
+    while let Some((at_word, word)) = words.next() {
         if word == "--" {
             break;
         }
+        let leading = at_word < stop;
         if let Some(long) = word.strip_prefix("--") {
             let (name, glued) = long.split_once('=').map_or((long, false), |(name, _)| (name, true));
             let name = format!("--{name}");
@@ -186,8 +210,6 @@ fn set_flags(valued_short: &[u8], valued_long: &[String], tokens: &[Token]) -> V
                     break;
                 }
             }
-        } else {
-            leading = false;
         }
     }
     set

@@ -442,3 +442,9 @@ fn a_file_url_is_placed_by_whichever_of_its_two_readings_reaches_further() {
 
 #[path = "place_spelled_apart_tests.rs"]
 mod spelled_apart;
+
+#[path = "link_flag_order_tests.rs"]
+mod flag_order;
+
+#[path = "link_glob_folder_tests.rs"]
+mod glob_folder;

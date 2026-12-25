@@ -3,6 +3,7 @@
 //! BSD pax reads a word after the first operand as one more operand, so a late `-P` never stops it
 //! following links, and the word is walked as a source too.
 
+use crate::engine::resolve::link_mode::flag_region;
 use crate::parse::Token;
 use crate::policy::consumes_next_value;
 
@@ -15,6 +16,7 @@ pub(super) fn pax(tokens: &[Token]) -> Option<Read> {
     let mut write = false;
     let mut extract = false;
     let mut operands = Vec::new();
+    let stop = first_operand(tokens, &PAX_VALUED.iter().filter_map(|&c| u8::try_from(c).ok()).collect::<Vec<_>>(), &[]);
     let mut i = 1;
     while i < tokens.len() {
         let word = tokens[i].as_str();
@@ -23,7 +25,7 @@ pub(super) fn pax(tokens: &[Token]) -> Option<Read> {
             break;
         }
         if let Some(cluster) = word.strip_prefix('-').filter(|cluster| !cluster.is_empty()) {
-            let late = !operands.is_empty();
+            let late = i >= stop;
             if late {
                 operands.push(word.to_string());
             }
@@ -43,6 +45,12 @@ pub(super) fn pax(tokens: &[Token]) -> Option<Read> {
         return Some(names_from_stdin());
     }
     Some(Read { trees: sources, places: Vec::new(), unresolved: false })
+}
+
+/// The index in `tokens` of the first word a program that stops at the first operand takes as one.
+fn first_operand(tokens: &[Token], valued_short: &[u8], valued_long: &[&str]) -> usize {
+    let args: Vec<&str> = tokens.iter().skip(1).map(Token::as_str).collect();
+    1 + flag_region::leading(&args, flag_region::Grammar { valued_short, valued_long, letters: None })
 }
 
 fn pax_letters(cluster: &str, follow: &mut Option<bool>, write: &mut bool, extract: &mut bool, late: bool) -> bool {
@@ -153,6 +161,12 @@ struct DiffScan<'a> {
 pub(super) fn diff(tokens: &[Token]) -> Option<Read> {
     let (standalone, valued) = crate::registry::command_flag_sets("diff").unwrap_or((&[], &[]));
     let mut scan = DiffScan { recursive: false, noderef: false, trees: Vec::new(), standalone, valued };
+    let short: Vec<u8> = valued
+        .iter()
+        .filter_map(|f| f.strip_prefix('-').filter(|f| f.len() == 1).map(|f| f.as_bytes()[0]))
+        .collect();
+    let long: Vec<&str> = valued.iter().map(String::as_str).filter(|f| f.starts_with("--")).collect();
+    let stop = first_operand(tokens, &short, &long);
     let mut i = 1;
     while i < tokens.len() {
         let word = tokens[i].as_str();
@@ -161,7 +175,12 @@ pub(super) fn diff(tokens: &[Token]) -> Option<Read> {
                 .extend(tokens[i + 1..].iter().map(|token| token.as_str().to_string()).filter(|path| path != "-"));
             break;
         }
+        let noderef = scan.noderef;
         if let Some(step) = diff_flag(word, tokens.get(i + 1), &mut scan) {
+            // `--no-dereference` loosens the answer, so after an operand it is not taken.
+            if i >= stop {
+                scan.noderef = noderef;
+            }
             i += step;
             continue;
         }

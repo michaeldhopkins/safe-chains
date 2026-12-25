@@ -31,7 +31,7 @@ const WHOLE_PROJECT: [&str; 7] =
     ["rm -rf {p}", "chmod -R 755 .", "chmod -R 755 {p}", "find . -delete", "find {p} -delete", "cp -R . /tmp/x", "mv {p} /tmp/x"];
 
 /// Like `linked_home`, in the temporary folder: a test may list it, which it may not under `/Users`.
-fn listable_home() -> (tempfile::TempDir, String) {
+pub(super) fn listable_home() -> (tempfile::TempDir, String) {
     let dir = tempfile::Builder::new().prefix("sc-apart-").tempdir().expect("scratch");
     let home = dir.path().canonicalize().expect("canonical").to_str().expect("utf-8").to_string();
     let home = crate::pathctx::system_spelling(home);
