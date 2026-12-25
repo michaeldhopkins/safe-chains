@@ -86,6 +86,9 @@ pub(crate) enum Shape {
     OptionString,
     ConfigDir,
     ConfigFile,
+    /// `ExecPath` for a variable that names a settings file or folder: a value written from `/` or
+    /// `~` must also be written plainly below the home or the project.
+    SettingsPath,
     UvConfigFile,
     /// The value names a rustup toolchain, as `cargo +name` does. A path selects a toolchain
     /// directory whose binaries then run, so only the name shape the `+name` selector admits passes.
@@ -165,6 +168,7 @@ pub(crate) fn assignment_verdict(name: &str, value: &str) -> Verdict {
         Shape::CommandLine => crate::command_verdict(value),
         Shape::SplitCommand => crate::pathgate::command_line_verdict(value),
         Shape::ExecPath => exec_path_verdict(value, !rule.single_value),
+        Shape::SettingsPath => worst_element(value, config_dir::settings_path_verdict, !rule.single_value),
         Shape::AppleDevPath => apple_dev::apple_dev_path_verdict(value),
         Shape::DataPath => data_path_verdict(value, !rule.single_value),
         Shape::DataWrite => worst_element(value, crate::engine::resolve::write_target_verdict, !rule.single_value),

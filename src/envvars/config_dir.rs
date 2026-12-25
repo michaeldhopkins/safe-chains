@@ -15,27 +15,54 @@ pub(crate) fn uv_config_file_verdict(value: &str) -> Verdict {
 }
 
 pub(super) fn config_file_verdict(value: &str) -> Verdict {
-    if in_scratch(value) {
+    if in_scratch(value) || !written_plainly(value) {
         return Verdict::Denied;
     }
     crate::engine::resolve::execute_file_verdict(value)
 }
 
-/// Admits a folder only as written plainly below the home or the project. Another spelling of
-/// either is not known to be the same folder, so it gets no approval.
-fn in_a_normal_folder(value: &str) -> bool {
-    let home = crate::pathctx::home_dir().filter(|home| home.len() > 1);
-    if value.strip_prefix('~').is_some_and(is_plain) || home.is_some_and(|home| plainly_below(value, &home)) {
-        return true;
+/// A settings file or folder that may also be named relative to where the command runs: the executor
+/// rule, and a value written from `/` or `~` must be written plainly too. A leading `name=` is
+/// dropped first, as the executor rule drops it.
+pub(super) fn settings_path_verdict(value: &str) -> Verdict {
+    let mut file = value;
+    while let Some((name, rest)) = file.split_once('=')
+        && !name.contains('/')
+    {
+        file = rest;
     }
+    if file.starts_with(['/', '~']) && !written_plainly(file) {
+        return Verdict::Denied;
+    }
+    crate::engine::resolve::execute_file_verdict(value)
+}
+
+/// Whether a value names a place as written plainly below the home or the project. Another spelling
+/// of either is not known to be the same place, so it gets no approval.
+fn written_plainly(value: &str) -> bool {
+    plainly_in_the_home(value) || plainly_in_the_project(value)
+}
+
+fn plainly_in_the_home(value: &str) -> bool {
+    let home = crate::pathctx::home_dir().filter(|home| home.len() > 1);
+    value.strip_prefix('~').is_some_and(is_plain) || home.is_some_and(|home| plainly_below(value, &home))
+}
+
+fn plainly_in_the_project(value: &str) -> bool {
     let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {
         return false;
     };
+    !root.trim_end_matches('/').is_empty() && plainly_below(value, &root)
+}
+
+fn in_a_normal_folder(value: &str) -> bool {
+    if plainly_in_the_home(value) {
+        return true;
+    }
     let Some(abs) = crate::pathctx::join_cwd(None, value) else {
         return false;
     };
-    !root.trim_end_matches('/').is_empty()
-        && plainly_below(value, &root)
+    plainly_in_the_project(value)
         && [abs.clone(), format!("{}/x", abs.trim_end_matches('/'))]
             .iter()
             .all(|p| matches!(read_locus(p), LocalLocus::Worktree | LocalLocus::WorktreeTrusted | LocalLocus::User))

@@ -78,7 +78,8 @@ fn a_home_value_that_is_not_written_plainly_is_refused() {
 fn a_config_file_or_repository_that_is_not_written_plainly_is_refused() {
     let mut commands = Vec::new();
     for variable in ["GIT_DIR", "GIT_COMMON_DIR", "GIT_CONFIG_GLOBAL", "JJ_CONFIG"] {
-        for value in ["/System/Volumes/Data/Users/sc-rev/projects/app/x", "/Users/sc-rev/projects/app/./x", "/Users/SC-REV/projects/app/x"] {
+        for value in ["/System/Volumes/Data/Users/sc-rev/projects/app/x", "/Users/sc-rev/projects/app/./x", "/Users/SC-REV/projects/app/x"]
+        {
             commands.push(format!("{variable}={value} git log"));
         }
     }
@@ -156,5 +157,72 @@ fn a_root_with_a_dot_component_answers_as_without_it() {
         for cmd in &commands {
             assert_eq!(allowed_in(HOME, &root, cmd), allowed_in(HOME, plain, cmd), "{cmd} with root {root}");
         }
+    }
+}
+
+/// Variables whose value is a path that is not a settings file or folder, so another spelling of the
+/// project's own folder is judged as the plain one is.
+const NOT_SETTINGS: &[&str] = &[
+    "ANSIBLE_ACTION_PLUGINS", "ANSIBLE_BECOME_PLUGINS", "ANSIBLE_CACHE_PLUGINS", "ANSIBLE_CALLBACK_PLUGINS", "ANSIBLE_CLICONF_PLUGINS",
+    "ANSIBLE_COLLECTIONS_PATH", "ANSIBLE_COLLECTIONS_PATHS", "ANSIBLE_CONNECTION_PLUGINS", "ANSIBLE_DOC_FRAGMENT_PLUGINS",
+    "ANSIBLE_FILTER_PLUGINS", "ANSIBLE_HTTPAPI_PLUGINS", "ANSIBLE_INVENTORY_PLUGINS", "ANSIBLE_LIBRARY", "ANSIBLE_LOG_PATH",
+    "ANSIBLE_LOOKUP_PLUGINS", "ANSIBLE_MODULE_UTILS", "ANSIBLE_NETCONF_PLUGINS", "ANSIBLE_PLAYBOOK_DIR", "ANSIBLE_ROLES_PATH",
+    "ANSIBLE_STRATEGY_PLUGINS", "ANSIBLE_TERMINAL_PLUGINS", "ANSIBLE_TEST_PLUGINS", "ANSIBLE_VARS_PLUGINS", "AR", "AWKLIBPATH",
+    "BASH_LOADABLES_PATH", "BORG_CACHE_DIR", "BORG_KEY_FILE", "BORG_REMOTE_PATH", "BORG_RSH", "BUNDLE_GEMFILE", "CARGO",
+    "CARGO_BUILD_ARTIFACT_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO_BUILD_OUT_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_MUTANTS_OUTPUT",
+    "CARGO_TARGET_DIR", "CC", "CC_MASM_ASM", "CLANG_PATH", "CLASSPATH", "CMAKE", "CMAKE_PREFIX_PATH", "CMAKE_TOOLCHAIN_FILE",
+    "COMPILER_PATH", "CORECLR_PROFILER_PATH", "COVERAGE_PROCESS_START", "CROSS_COMPILE", "CXX", "DEP_X_ROOT", "DEVELOPER_DIR",
+    "DOTNET_STARTUP_HOOKS", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "EMCMAKE", "EMMAKE", "FPATH",
+    "FREI0R_PATH", "GCC_EXEC_PREFIX", "GCONV_PATH", "GEM_HOME", "GEM_PATH", "GETCONF_DIR", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_TRACEX", "GOROOT", "HELM_PLUGINS", "JAVACMD", "JAVA_HOME", "JULIA_DEPOT_PATH",
+    "JULIA_LOAD_PATH", "LADSPA_PATH", "LANG", "LD", "LD_AUDIT", "LD_LIBRARY_PATH", "LD_PRELOAD", "LESSHISTFILE", "LIBCLANG_PATH",
+    "LIBCLANG_STATIC_PATH", "LLVM_CONFIG_PATH", "LOCPATH", "MAGIC", "MAKEFILES", "MALLOC_TRACE", "MANPATH", "MANSECT", "MAVEN_BASEDIR",
+    "MODULE_PATH", "NLSPATH", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE", "NVCC", "OPENSSL_DIR", "OPENSSL_ENGINES", "OPENSSL_INCLUDE_DIR",
+    "OPENSSL_LIB_DIR", "OPENSSL_MODULES", "PATH", "PERL5LIB", "PERLLIB", "PKG_CONFIG", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_PATH",
+    "PKG_CONFIG_SYSROOT_DIR", "PROTOC", "PYTEST_PLUGINS", "PYTHONHOME", "PYTHONPATH", "PYTHONPYCACHEPREFIX", "PYTHONUSERBASE", "RANLIB",
+    "RESTIC_PASSWORD_COMMAND", "RSYNC_PARTIAL_DIR", "RUBYGEMS_GEMDEPS", "RUBYLIB", "RUSTFMT", "RUSTUP_TRACE_DIR", "RUST_TARGET_PATH",
+    "SDKROOT", "SSLKEYLOGFILE", "SWIFT_EXEC", "SYSROOT", "TASK_TEMP_DIR", "TERMINFO", "TERMINFO_DIRS", "TOOLCHAINS", "UV_PROJECT",
+    "UV_PYTHON", "UV_WORKING_DIR", "UV_WORKING_DIRECTORY", "VIRTUAL_ENV", "WASI_SDK_PATH", "WASI_SYSROOT", "XCODE_TOOLCHAIN",
+    "YARN_YARN_PATH", "fpath", "module_path", "npm_config_node_gyp", "npm_config_onload_script", "path",
+];
+
+/// The listed name whose rule a `HOST_`, `TARGET_` or per-target spelling takes.
+fn listed_name(name: &str) -> &str {
+    let base = name
+        .strip_prefix("HOST_")
+        .or_else(|| name.strip_prefix("TARGET_"))
+        .or_else(|| name.strip_suffix("_X"));
+    base.filter(|base| crate::envvars::TABLE.exact.contains_key(*base)).unwrap_or(name)
+}
+
+#[test]
+fn every_variable_that_names_settings_needs_the_plain_spelling() {
+    let table = &*crate::envvars::TABLE;
+    let mut names: Vec<String> = table.exact.keys().cloned().collect();
+    names.extend(table.globs.iter().map(|(before, after, _)| format!("{before}X{after}")));
+    let root = "/Users/sc-rev/projects/app";
+    let mut approved: Vec<String> = names
+        .into_iter()
+        .filter(|name| ["/./x", "//x"].iter().any(|tail| allowed(&format!("{name}={root}{tail} git log"))))
+        .map(|name| listed_name(&name).to_string())
+        .collect();
+    approved.sort();
+    approved.dedup();
+    let mut listed: Vec<String> = NOT_SETTINGS.iter().map(ToString::to_string).collect();
+    listed.sort();
+    assert_eq!(approved, listed, "a path variable names settings (give it a plain-spelling shape) or is listed");
+}
+
+#[test]
+fn a_settings_file_named_from_the_project_keeps_its_answer() {
+    for value in ["./k", "k", "/Users/sc-rev/projects/app/k", "~/projects/app/.git"] {
+        let plain = format!("KUBECONFIG={value} git log");
+        let code = format!("CLASSPATH={value} git log");
+        assert_eq!(allowed(&plain), allowed(&code), "{value}");
+    }
+    assert!(allowed("KUBECONFIG=./k git log"));
+    assert!(allowed("KUBECONFIG=/Users/sc-rev/projects/app/k git log"));
+    for value in ["/Users/sc-rev/projects/app/./k", "name=/Users/sc-rev/projects/app/./k", "./k:/Users/sc-rev/projects/app//k"] {
+        assert!(!allowed(&format!("KUBECONFIG={value} git log")), "{value}");
     }
 }

@@ -20,6 +20,8 @@
 #   exec-path  the value names a path SUPPLYING CODE → gated at the executor locus, like cargo's
 #              `--manifest-path`. Worktree allows; /tmp, home and system paths deny. This is not the
 #              read rule: `cat /tmp/x.so` is a fine read, while LOADING /tmp/x.so is not.
+#   settings-path  `exec-path` for a variable that names a settings file or folder: a value written
+#              from `/` or `~` must also be written plainly, as for config-dir.
 #   data-path  the value names a path read or written as DATA → ordinary read/write locus.
 #   data-write the value names a file the process WRITES (a trace, a key log) → the write locus.
 #   opaque     the value cannot be judged on its own → presence denies, whatever the value.
@@ -35,7 +37,8 @@
 #                item by item the same way, and `read` into it or a bash nameref (`declare -n`) is
 #                refused, since either sets it without an assignment.
 #   config-file  the value names a config file or repository that can name programs to run → the
-#                exec-path rule, and never a temp root or sibling project either.
+#                exec-path rule, and never a temp root or sibling project either. It must be written
+#                plainly, as for config-dir.
 #   toolchain-name  the value names a rustup toolchain → allowed only in the shape `cargo +name`
 #                accepts (letters, digits, `.`, `_`, `-`, starting with a letter or digit); rustup
 #                reads a value with a path separator as a toolchain directory and runs its binaries.
@@ -538,7 +541,7 @@ because = "python auto-imports sitecustomize from this path at startup (measured
 shape = "exec-path"
 because = "relocates the interpreter's own standard library"
 [env.PYTHONSTARTUP]
-shape = "exec-path"
+shape = "settings-path"
 because = "executed at interactive interpreter start (measured: NOT executed for `python3 -c`)"
 [env.RUBYLIB]
 shape = "exec-path"
@@ -595,7 +598,7 @@ shape = "exec-path"
 because = "a Gemfile rubygems evaluates as Ruby at interpreter start"
 measured = false
 [env.OPENSSL_CONF]
-shape = "exec-path"
+shape = "settings-path"
 because = "an openssl.cnf can load engines and providers, which are shared objects"
 measured = false
 [env.OPENSSL_ENGINES]
@@ -607,7 +610,7 @@ shape = "exec-path"
 because = "the directory OpenSSL 3 loads provider shared objects from"
 measured = false
 [env.OPENSSL_CONF_INCLUDE]
-shape = "exec-path"
+shape = "settings-path"
 because = "directory OpenSSL 3 searches for .include directives in openssl.cnf"
 measured = false
 [env.OPENSSL_DIR]
@@ -794,10 +797,10 @@ shape = "exec-path"
 measured = false
 because = "CoreCLR loads this native profiler library"
 [env.PHPRC]
-shape = "exec-path"
+shape = "settings-path"
 because = "names a php.ini, which can set auto_prepend_file to execute code before every script (measured: executes)"
 [env.PHP_INI_SCAN_DIR]
-shape = "exec-path"
+shape = "settings-path"
 because = "a directory of additional php.ini files, same effect as PHPRC (measured: executes)"
 # ── Config locations ─────────────────────────────────────────────────────────
 # git and jj config can name programs they run (core.pager, diff tools, core.fsmonitor, aliases,
@@ -931,7 +934,7 @@ shape = "exec-path"
 because = "folders ansible loads roles from, whose tasks and bundled plugins it runs"
 measured = false
 [env.ANSIBLE_HOME]
-shape = "exec-path"
+shape = "settings-path"
 because = "the folder under which ansible looks for collections and plugins by default"
 measured = false
 [env.ANSIBLE_PLAYBOOK_DIR]
@@ -967,7 +970,7 @@ shape = "command"
 because = "the shell npm runs package scripts with. npm reads its npm_config_* variables in any letter case"
 measured = false
 [env.npm_config_prefix]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "npm runs package.json scripts from this directory, the environment spelling of --prefix"
 measured = false
@@ -1083,7 +1086,7 @@ shape = "config-file"
 because = "the file git config reads and writes, which can define aliases and core.pager"
 measured = false
 [env.R_PROFILE_USER]
-shape = "exec-path"
+shape = "settings-path"
 because = "R sources this at startup (measured: ran under Rscript)"
 
 # ── Data paths ───────────────────────────────────────────────────────────────
@@ -1100,7 +1103,7 @@ because = "retargets the shared git dir, which holds config"
 shape = "config-file"
 because = "git runs its helpers from this directory (git-upload-pack on fetch, git-remote-*), so a planted helper runs"
 [env.GIT_WORK_TREE]
-shape = "exec-path"
+shape = "settings-path"
 because = "retargets the working tree git acts on"
 [env.GIT_INDEX_FILE]
 shape = "data-path"
@@ -1182,7 +1185,7 @@ because = "a file of fzf options, read as FZF_DEFAULT_OPTS is"
 shape = "command-line"
 because = "fzf runs this to list its input when stdin is a terminal"
 [env.RIPGREP_CONFIG_PATH]
-shape = "exec-path"
+shape = "settings-path"
 because = "a file of rg arguments, which can add --pre (a program rg runs on every file searched)"
 [env.JJ_CONFIG]
 shape = "config-file"
@@ -1645,12 +1648,12 @@ path_flags = [{ flag = "-XX:HeapDumpPath", role = "write" }]
 because = "passed to the JVM running Maven"
 measured = false
 [env.M2_HOME]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "the Maven installation the mvnw script keeps when it is set and passes as -Dmaven.home, the directory whose lib/ext Maven loads. Apache Maven 3.5.0 removed this variable from bin/mvn"
 measured = false
 [env.MAVEN_HOME]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "the Maven installation directory the launcher passes as -Dmaven.home, from which Maven loads lib/ext and, since 3.10, conf/extensions.xml. Current bin/mvn assigns it from the script's own directory"
 measured = false
@@ -2092,7 +2095,7 @@ shape = "command"
 because = "glab pipes output through this, ahead of PAGER"
 measured = false
 [env.BAT_CONFIG_PATH]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "a file of bat options, which can set --pager"
 measured = false
@@ -2164,7 +2167,7 @@ single_value = true
 because = "relocates the Go toolchain binaries and standard library"
 measured = false
 [env.GOENV]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "a file of default Go environment variables, GOFLAGS among them"
 measured = false
@@ -2216,17 +2219,17 @@ shape = "command"
 because = "borg runs this command and reads the new passphrase from its output when a key is created or changed"
 measured = false
 [env.BORG_BASE_DIR]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "the base of borg's config, keys, cache and security folders, which borg writes and trusts on the next run"
 measured = false
 [env.BORG_CONFIG_DIR]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "where borg keeps its keys and security records, written and trusted on the next run"
 measured = false
 [env.BORG_KEYS_DIR]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "where borg reads and writes the keys of keyfile-mode repositories"
 measured = false
@@ -2236,7 +2239,7 @@ single_value = true
 because = "the key file borg decrypts a repository with, and writes when one is created"
 measured = false
 [env.BORG_SECURITY_DIR]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "borg's record of each repository's location and key type, written and checked on the next run, so another one hides a relocated or downgraded repository"
 measured = false
@@ -2305,7 +2308,7 @@ shape = "opaque"
 because = "rsync runs it through the shell, with %H replaced by the host, to reach an rsync daemon in place of a TCP connection, so any value is a command line"
 measured = false
 [env.KUBECONFIG]
-shape = "exec-path"
+shape = "settings-path"
 because = "a kubeconfig can carry a users[].user.exec credential plugin the client RUNS (the --kubeconfig twin)"
 [env.KUBECTL_EXTERNAL_DIFF]
 shape = "command"
