@@ -6,6 +6,7 @@ researched_version = "macOS 14 / Xcode 15 (Apple ld; ld_prime default)"
 level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
+single_dash_words = true
 standalone = ["--help", "--version"]
 valued = ["-o"]
 

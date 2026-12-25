@@ -130,10 +130,14 @@ impl<'a> CollectedFlags<'a> {
         let standalone = MultiSet(self.standalone);
         let valued = MultiSet(self.valued);
         let whole = MultiSet(self.whole);
+        let equals_valued = token
+            .split_once('=')
+            .is_some_and(|(flag, _)| self.values.is_none_or(|r| r.allows_equals()) && valued.contains_flag(flag));
         if self.single_dash_words
             || standalone.contains_flag(token)
             || valued.contains_flag(token)
             || whole.contains_flag(token)
+            || equals_valued
             || (self.numeric_dash && token.len() > 1 && token[1..].bytes().all(|b| b.is_ascii_digit()))
         {
             return Some(ShortToken::WholeFlag);
