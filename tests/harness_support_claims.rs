@@ -378,6 +378,49 @@ Tested: qwen never
         assert!(errors.iter().any(|e| e.contains("malformed Tested line")), "{errors:?}");
     }
 
+    fn unclaimed(errors: &[String], harness: &str) -> bool {
+        errors.iter().any(|e| e.contains(&format!("`{harness}` is named as supported")))
+    }
+
+    #[test]
+    fn a_marker_exempts_the_harness_it_is_said_of_and_no_other_on_the_line() {
+        for readme in [
+            "Gemini CLI is retired, and it runs as a hook for Qwen Code.\n",
+            "It runs as a hook for Qwen Code; Gemini CLI is sunset.\n",
+            "Gemini CLI is not supported. It runs as a hook for Qwen Code.\n",
+        ] {
+            let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
+            assert!(unclaimed(&errors, "qwen"), "{readme}: {errors:?}");
+            assert!(!unclaimed(&errors, "gemini"), "{readme}: {errors:?}");
+        }
+        let readme = "We'd love to support OpenCode, but it currently has no way to run this kind of hook.\n";
+        let errors = check_harness_support(sample_behaviors(), readme, &[], &sample_targets());
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn a_claim_wrapped_over_two_lines_is_seen() {
+        let readme = "It runs as a hook for Factory\nDroid.\n";
+        let behaviors = format!("{}\nTested: droid never\n", sample_behaviors());
+        let errors = check_harness_support(&behaviors, readme, &[], &sample_targets());
+        assert!(unclaimed(&errors, "droid"), "{errors:?}");
+        for page in ["safe-chains runs as a hook for\nQwen Code.\n", "Run `safe-chains hook\nqwen` to start.\n"] {
+            let docs = vec![("docs/src/how.md".to_string(), page.to_string())];
+            let errors = check_harness_support(sample_behaviors(), "", &docs, &sample_targets());
+            assert!(unclaimed(&errors, "qwen"), "{page}: {errors:?}");
+        }
+    }
+
+    #[test]
+    fn a_word_in_place_of_a_version_is_not_a_tested_line() {
+        for word in ["untested", "no", "unknown"] {
+            let behaviors = sample_behaviors().replace("Tested: codex 0.178.0 2026-12-22", &format!("Tested: codex {word} 2026-12-22"));
+            let errors = check_harness_support(&behaviors, "Hooks for Codex.\n", &[], &sample_targets());
+            assert!(errors.iter().any(|e| e.contains("malformed Tested line")), "{word}: {errors:?}");
+            assert!(unclaimed(&errors, "codex"), "{word}: {errors:?}");
+        }
+    }
+
     #[test]
     fn word_boundary_ignores_android_for_droid() {
         let docs = vec![("docs/src/SUMMARY.md".to_string(), "- [Android](commands/android.md)\n".to_string())];
