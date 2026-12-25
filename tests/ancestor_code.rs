@@ -125,3 +125,30 @@ fn a_project_reached_through_a_symlink_keeps_its_own_files_and_refuses_outside_o
     write(&real_base.join("bin/rails"), "APP_PATH\n");
     assert!(!approved_in(&app, "rails --version"), "a bin/rails above the symlinked project must be refused");
 }
+
+#[test]
+fn a_folder_that_does_not_exist_yet_walks_up_from_the_nearest_existing_parent() {
+    let tree = tree();
+    let cargo_parent = project(&tree.home, "cargo-missing-child");
+    write(&cargo_parent.parent().expect("parent").join(".cargo/config.toml"), "[build]\nrustc-wrapper = \"/tmp/w\"\n");
+    for cmd in
+        ["mkdir newdir && cd newdir && cargo metadata", "mkdir -p a/b/c && cd a/b/c && cargo tree", "git init zz && cd zz && cargo tree"]
+    {
+        assert!(!approved_in(&cargo_parent, cmd), "must refuse ancestor cargo config from missing child: {cmd}");
+    }
+
+    let cargo_own = project(&tree.home, "cargo-own-missing-child");
+    write(&cargo_own.join(".cargo/config.toml"), "[build]\nrustc-wrapper = \"wrapper\"\n");
+    assert!(approved_in(&cargo_own, "mkdir newdir && cd newdir && cargo metadata"));
+
+    let rails_parent = project(&tree.home, "rails-missing-child");
+    write(&rails_parent.parent().expect("parent").join("bin/rails"), "APP_PATH\n");
+    for cmd in ["mkdir newdir && cd newdir && rails --version", "mkdir -p a/b && cd a/b && rails routes"] {
+        assert!(!approved_in(&rails_parent, cmd), "must refuse ancestor bin/rails from missing child: {cmd}");
+    }
+
+    let rails_own = project(&tree.home, "rails-own-missing-child");
+    write(&rails_own.parent().expect("parent").join("bin/rails"), "APP_PATH\n");
+    write(&rails_own.join("bin/rails"), "APP_PATH\n");
+    assert!(approved_in(&rails_own, "mkdir newdir && cd newdir && rails --version"));
+}

@@ -7,9 +7,10 @@
 //! file is not an ancestor of the project. Rails walks upward for `bin/rails` or `script/rails` and
 //! runs the nearest one; finding none means the installed `rails` does not boot an application.
 //!
-//! An unresolved working directory or an unknown project root refuses. A directory that cannot be
-//! resolved on disk does not, as with the Gemfile walk. A file in the directory that contains the
-//! project is still outside it.
+//! An unresolved working directory or an unknown project root refuses. A directory that does not
+//! exist yet walks up from its nearest existing parent, so `mkdir new && cd new && cargo metadata`
+//! still sees every ancestor config or binstub it inherits. A file in the directory that contains
+//! the project is still outside it.
 
 use std::path::{Path, PathBuf};
 
@@ -42,7 +43,11 @@ fn starting_directory(root: &str) -> Option<PathBuf> {
         .filter(|c| c.starts_with('/') && c != crate::pathctx::UNRESOLVED_CWD && !crate::pathctx::folder::is_unknown(c))
         .or_else(|| Some(root.to_string()))
         .filter(|c| c.starts_with('/'))?;
-    std::fs::canonicalize(cwd).ok()
+    nearest_existing_canonical(Path::new(&cwd))
+}
+
+fn nearest_existing_canonical(path: &Path) -> Option<PathBuf> {
+    path.ancestors().find_map(|ancestor| std::fs::canonicalize(ancestor).ok())
 }
 
 fn any_cargo_config_untrusted(start: &Path, root: &str, phys_root: Option<&Path>) -> bool {
