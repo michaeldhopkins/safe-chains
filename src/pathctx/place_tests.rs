@@ -522,3 +522,93 @@ fn every_path_entry_point_refuses_data_volume_with_dotdot() {
     let _link_ctx = inside(&base);
     assert_eq!(place("dvlink/../../../Users/sc-rev/.claude/.credentials.json", Some(Use::Read)).judged(), super::UNRESOLVED_CWD);
 }
+
+#[test]
+fn every_path_entry_point_refuses_home_with_dotdot_on_macos_and_allows_it_on_linux() {
+    let home = "/Users/sc-rev";
+    let root = "/Users/sc-rev/projects/app";
+    let _home = super::enter_home(home.to_string());
+    crate::engine::resolve::regions::with_os("macos", || {
+        let _ctx = enter(PathCtx::new(Some(root.to_string()), super::Root::Known(root.to_string()), None));
+        let spellings = [
+            "/home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/Home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/HOME/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/\u{210E}ome/../../Data/Users/sc-rev/projects/app/x.sh",
+            "//home//./../../Data/Users/sc-rev/projects/app/x.sh",
+            "/private/../home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/.nofollow/home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/.resolve/0/home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/Volumes/Macintosh HD/home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "file:///home/../../Data/Users/sc-rev/projects/app/x.sh",
+            "/.VolumeIcon.icns/../../Data/Users/sc-rev/projects/app/x.sh",
+        ];
+        for path in spellings {
+            assert_eq!(super::lexical::lexical_join("/", path), super::UNRESOLVED_CWD, "lexical_join: {path}");
+            assert_eq!(super::lexical::express_relative_to_root(path, root), super::UNRESOLVED_CWD, "express_relative_to_root: {path}");
+            assert_eq!(super::place::physical::resolve(path, true).as_deref(), Some(super::UNRESOLVED_CWD), "physical::resolve: {path}");
+            assert_eq!(super::place::physical::resolve_chdir(path).as_deref(), Some(super::UNRESOLVED_CWD), "physical::resolve_chdir: {path}");
+            assert_eq!(place(path, Some(Use::Read)).judged(), super::UNRESOLVED_CWD, "place: {path}");
+            assert_eq!(super::join_cwd(Some(root), path).as_deref(), Some(super::UNRESOLVED_CWD), "join_cwd: {path}");
+            assert_eq!(super::join_cwd_chdir(Some(root), path).as_deref(), Some(super::UNRESOLVED_CWD), "join_cwd_chdir: {path}");
+            assert_eq!(super::placed_literal_directory(path), super::UNRESOLVED_CWD, "placed_literal_directory: {path}");
+            assert!(super::anchor::normalize(path).is_none(), "anchor::normalize: {path}");
+            assert_eq!(crate::engine::resolve::locus::canonicalize(path), super::UNRESOLVED_CWD, "canonicalize: {path}");
+            assert_eq!(crate::engine::resolve::locus::read_locus(path), crate::engine::facet::LocalLocus::Machine, "read_locus: {path}");
+            assert_eq!(crate::engine::resolve::locus::write_locus(path), crate::engine::facet::LocalLocus::Machine, "write_locus: {path}");
+            assert_eq!(crate::engine::resolve::locus::rebind_locus(path), crate::engine::facet::LocalLocus::Machine, "rebind_locus: {path}");
+            assert!(!crate::engine::resolve::execute_file_verdict(path).is_allowed(), "execute_file_verdict: {path}");
+            assert!(crate::engine::resolve::regions::keeps_absolute(path, root), "keeps_absolute: {path}");
+            assert!(!crate::engine::resolve::regions::lies_in_root(&place(path, None), root), "lies_in_root: {path}");
+            assert!(crate::targets::CanonPath::resolve_dir(path).is_none(), "CanonPath::resolve_dir: {path}");
+        }
+        assert!(!crate::engine::resolve::trusted_command_path("/home/../../Data/Users/sc-rev/.cargo/bin/cargo"));
+        assert_eq!(super::lexical::lexical_join("/home", "../../Data/Users/sc-rev/.claude/.credentials.json"), super::UNRESOLVED_CWD);
+        assert_eq!(super::lexical::lexical_join(super::UNRESOLVED_CWD, "../../Data/Users/sc-rev/.claude/.credentials.json"), super::UNRESOLVED_CWD);
+        assert_eq!(super::join_cwd(Some("/home"), "..").as_deref(), Some(super::UNRESOLVED_CWD));
+        assert_eq!(super::join_cwd_chdir(Some("/home"), "..").as_deref(), Some(super::UNRESOLVED_CWD));
+        assert_eq!(super::join_cwd(Some(super::UNRESOLVED_CWD), "../../Data/Users").as_deref(), Some(super::UNRESOLVED_CWD));
+        assert_eq!(super::join_cwd(Some(root), "../home").as_deref(), Some("/Users/sc-rev/projects/home"));
+        assert_eq!(super::join_cwd(Some(root), "home/..").as_deref(), Some(root));
+        if cfg!(target_os = "macos") {
+            let (_dir, base) = tree();
+            symlink("/home", format!("{base}/proj/homelink")).expect("symlink /home");
+            let _link_ctx = inside(&base);
+            assert_eq!(place("homelink/../../Data/Users/sc-rev/.claude/.credentials.json", Some(Use::Read)).judged(), super::UNRESOLVED_CWD);
+            assert_eq!(place("/tmp/..", Some(Use::Read)).judged(), "/private");
+            assert_eq!(place("/var/..", Some(Use::Read)).judged(), "/private");
+            assert_eq!(place("/etc/..", Some(Use::Read)).judged(), "/private");
+            assert_eq!(place("/tmp/..", Some(Use::Read)).judged(), place("/private/tmp/..", Some(Use::Read)).judged());
+            assert_eq!(place("/var/..", Some(Use::Read)).judged(), place("/private/var/..", Some(Use::Read)).judged());
+            assert_eq!(place("/etc/..", Some(Use::Read)).judged(), place("/private/etc/..", Some(Use::Read)).judged());
+        }
+    });
+    crate::engine::resolve::regions::with_os("linux", || {
+        let linux_root = "/home/u/proj";
+        let _ctx = enter(PathCtx::new(Some(format!("{linux_root}/sub")), super::Root::Known(linux_root.to_string()), None));
+        assert_eq!(place("../a", Some(Use::Read)).judged(), "a");
+        assert_eq!(place("/home/u/proj/a/../b", Some(Use::Read)).judged(), "b");
+        assert_eq!(super::lexical::lexical_join("/home/u/proj", "../sib"), "/home/u/sib");
+    });
+}
+
+#[test]
+fn session_folder_in_data_volume_spelling_becomes_plain_on_macos() {
+    crate::engine::resolve::regions::with_os("macos", || {
+        let ctx = PathCtx::new(
+            Some("/System/Volumes/Data/Users/sc-rev/projects/app".into()),
+            super::Root::Known("/System/Volumes/Data/Users/sc-rev/projects/app".into()),
+            None,
+        );
+        assert_eq!(ctx.test_dirs(), (Some("/Users/sc-rev/projects/app"), Some("/Users/sc-rev/projects/app")));
+        let non_firmlink = PathCtx::new(
+            Some("/System/Volumes/Data/mnt".into()),
+            super::Root::Known("/Users/sc-rev/projects/app".into()),
+            None,
+        );
+        assert_eq!(non_firmlink.test_dirs(), (Some("/System/Volumes/Data/mnt"), Some("/Users/sc-rev/projects/app")));
+        let _ctx = enter(ctx);
+        note_reported_cwd(Some("/System/Volumes/Data/Users/sc-rev/projects/app".into()), true);
+        assert_eq!(here().map(|h| h.logical), Some("/Users/sc-rev/projects/app".to_string()));
+    });
+}
