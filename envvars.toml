@@ -1658,7 +1658,7 @@ single_value = true
 because = "the Maven installation directory the launcher passes as -Dmaven.home, from which Maven loads lib/ext and, since 3.10, conf/extensions.xml. Current bin/mvn assigns it from the script's own directory"
 measured = false
 [env.MAVEN_BASEDIR]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "Maven 3.9 and 3.10 use this as the project base when it is set, prepend that directory's .mvn/jvm.config to the JVM options, and load .mvn/extensions.xml from the project base"
 measured = false
@@ -2051,7 +2051,7 @@ single_value = true
 because = "python writes compiled .pyc files under this directory"
 measured = false
 [env.COVERAGE_PROCESS_START]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "coverage.py's startup hook reads this config file at interpreter start"
 measured = false
