@@ -1399,7 +1399,6 @@ wget --check-certificate	safe-write
 wget --ciphers x	safe-write
 wget --config x	denied
 wget --connect-timeout x	safe-write
-wget --content-disposition	safe-write
 wget --continue	safe-write
 wget --convert-file-only	safe-write
 wget --convert-links	safe-write
@@ -1443,7 +1442,7 @@ wget --include-directories x	safe-write
 wget --inet4-only	safe-write
 wget --inet6-only	safe-write
 wget --input-file x	denied
-wget --input-metalink x	safe-write
+wget --input-metalink x	denied
 wget --keep-badhash	safe-write
 wget --keep-session-cookies	safe-write
 wget --level x	safe-write

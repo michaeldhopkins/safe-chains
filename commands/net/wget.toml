@@ -8,7 +8,7 @@ bare = false
 tolerate_unknown_short = true
 standalone = [
     "--ask-password", "--auth-no-challenge", "--background", "--backup-converted", "--backups",
-    "--cache", "--check-certificate", "--content-disposition", "--continue",
+    "--cache", "--check-certificate", "--continue",
     "--convert-file-only", "--convert-links", "--debug", "--delete-after", "--dns-cache",
     "--dont-remove-listing", "--follow-ftp", "--force-directories",
     "--force-html", "--ftp-stmlf", "--help", "--hsts", "--html-extension",

@@ -1049,12 +1049,17 @@ mod tests {
     /// never silently fail-open a gate, and a removed gate can't leave a dead handler.
     #[test]
     fn pathgate_handler_names_resolve() {
-        let declared: std::collections::HashSet<&str> = GATES.roles.values().filter_map(RoleSpec::handler_name).collect();
+        let declared: std::collections::HashSet<&str> = GATES
+            .roles
+            .values()
+            .chain(crate::registry::toml_command_names().into_iter().filter_map(crate::registry::command_path_gate))
+            .filter_map(RoleSpec::handler_name)
+            .collect();
         for name in &declared {
-            assert!(handlers::NAMES.contains(name), "pathgates.toml uses unknown handler `{name}`");
+            assert!(handlers::NAMES.contains(name), "path gate uses unknown handler `{name}`");
         }
         for name in handlers::NAMES {
-            assert!(declared.contains(name), "handler `{name}` is defined but unused in pathgates.toml");
+            assert!(declared.contains(name), "handler `{name}` is defined but unused in pathgates.toml or commands/");
         }
     }
 

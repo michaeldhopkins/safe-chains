@@ -48,3 +48,6 @@ standalone = [
     "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-GitHub-Api-Version",
     "X-Request-ID", "X-Requested-With",
 ]
+
+[command.path_gate]
+handler = "curl_download"

@@ -752,6 +752,11 @@ owed = [
 ]
 "src/pathgate/handlers/ncu.rs" = ["manifest_role_follows_upgrade_flag_in_every_position"]
 "src/pathgate/handlers/plist.rs" = ["plist_readers_are_never_laxer_than_cat", "a_non_option_dash_o_never_relaxes_a_rewrite"]
+"src/pathgate/handlers/url_download.rs" = [
+  "url_derived_filename_agrees_with_explicit_curl_output",
+  "ordinary_url_filenames_remain_allowed_for_curl_and_wget",
+  "globbed_or_unreadable_urls_always_deny_when_deriving_filename",
+]
 "src/pathgate/handlers/xattr.rs" = ["bare_and_name_only_xattr_never_deny_while_writes_to_protected_paths_always_deny"]
 "src/policy.rs" = [
   "src/handler_property_tests.rs::flag_forms_classify_identically",
