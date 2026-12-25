@@ -429,6 +429,7 @@ mod tests {
             ("\\/a/b", false, 4),
             ("[/]/x", false, 2),
             ("[/]/x", true, 4),
+            ("[]/]/x", true, 5),
             ("[/", true, 2),
             ("a\\", false, 2),
         ] {
