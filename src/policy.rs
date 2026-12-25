@@ -1,13 +1,14 @@
 use crate::parse::{Token, WordSet};
 use crate::value_rules::ValueRules;
 
+mod cluster;
 mod package;
 mod shape;
 mod walk;
 
 pub use package::is_debian_package_operand;
 pub use shape::{PositionalShape, is_go_local_package, is_local_path, looks_like_path};
-pub(crate) use walk::{ClusterEnd, ClusterWalk, walk_cluster};
+pub(crate) use cluster::{ClusterEnd, ClusterWalk, walk_cluster};
 
 /// Whether unrecognized flag-shaped tokens are denied or silently accepted
 /// as positional arguments. The default (Strict) makes the allowlist
@@ -224,6 +225,25 @@ pub(crate) fn first_positionals<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tolerance: FlagTolerance,
 ) -> Vec<(usize, &'a str)> {
     walk::first_positionals(tokens, standalone, valued, tolerance)
+}
+
+pub(crate) fn has_unvalued_flag<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &[Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+) -> bool {
+    walk::has_unvalued_flag(tokens, standalone, valued, tolerance)
+}
+
+pub(crate) fn flag_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &[Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+    wanted: &[String],
+) -> bool {
+    walk::flag_given(tokens, standalone, valued, tolerance, wanted)
 }
 
 #[cfg(test)]

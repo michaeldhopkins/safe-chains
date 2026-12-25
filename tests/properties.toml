@@ -740,6 +740,10 @@ owed = [
   "src/handler_property_tests.rs::flag_forms_classify_identically",
   "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
 ]
+"src/policy/cluster.rs" = [
+  "src/pathgate/flag_match.rs::path_gate_and_policy_walk_read_a_random_cluster_the_same_way",
+  "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
+]
 "src/policy/walk.rs" = [
   "src/handler_property_tests.rs::flag_forms_classify_identically",
   "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
@@ -796,6 +800,9 @@ owed = [
 ]
 "src/registry/docs.rs" = ["every_verdict_changing_tolerance_appears_in_policy_and_fallback_docs"]
 "src/registry/insert.rs" = []
+"src/registry/short_cluster.rs" = [
+  "src/pathgate/flag_match.rs::path_gate_and_policy_walk_read_a_random_cluster_the_same_way",
+]
 "src/registry/policy.rs" = [
   "a_tail_token_outside_the_passthrough_lists_is_never_allowed",
   "a_tail_of_listed_flags_with_the_guard_is_allowed_at_the_passthrough_level",
