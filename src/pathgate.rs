@@ -22,7 +22,7 @@ use crate::engine::resolve::frozen_reach::copy_reaches;
 use crate::handlers::pattern_flags::{self, PatternStep};
 use crate::parse::Token;
 use crate::verdict::Verdict;
-use flag_match::match_flag;
+use flag_match::{FlagWords, match_flag};
 pub use fuzz_judges::{judge_for_flag, judge_for_positional};
 
 /// How bare positionals map to roles, beyond the flat `positional` default.
@@ -313,67 +313,38 @@ fn deny_in_place(cmd: &str, tokens: &[Token]) -> bool {
     // deny if EITHER fires — the gate only ever adds denials, and a command with a central
     // `[roles.X]` (its positionals) plus a co-located flag gate must honor both, or the latter is
     // silently shadowed (e.g. `qpdf`'s `last_write` positionals + its `--password-file` read).
-    let standalone = |flag: &str| crate::registry::policy::declares_standalone(cmd, flag);
+    let flag_words = |flag: &str, next: Option<&Token>| crate::registry::policy::flag_next_words(cmd, flag, next);
     let central = if let Some(spec) = GATES.roles.get(cmd) {
-        apply_for(spec, tokens, &standalone)
+        apply_for(spec, tokens, &flag_words)
     } else if GATES.read.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::Read, Shape::Plain), tokens, &standalone)
+        walk_for(&RoleSpec::simple(Role::Read, Shape::Plain), tokens, &flag_words)
     } else if GATES.read_tree_after_first.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::ReadTree, Shape::SkipFirst), tokens, &standalone)
+        walk_for(&RoleSpec::simple(Role::ReadTree, Shape::SkipFirst), tokens, &flag_words)
     } else if GATES.write.contains(cmd) {
-        walk_for(&RoleSpec::simple(Role::Write, Shape::Plain), tokens, &standalone)
+        walk_for(&RoleSpec::simple(Role::Write, Shape::Plain), tokens, &flag_words)
     } else {
         false
     };
-    let own = crate::registry::command_path_gate(cmd).is_some_and(|spec| apply_for(spec, tokens, &standalone));
-    // SUB-SCOPED gate, spelled `[roles."smbutil statshares"]`. A flag's role AND ARITY can differ
-    // per subcommand, and a command-wide gate cannot say so: `smbutil -f` is a mounted-share path
-    // on `statshares` but a BOOLEAN on `view`, so gating it command-wide made
-    // `smbutil view -f //server` deny — the gate ate the operand as `-f`'s value. The same shape is
-    // why `rbs annotate` (rewrites its operands; siblings only read) had no expressible gate, and
-    // why `dart format` needed a Rust handler.
-    //
-    // Applied from the sub's own token onward, so the sub name lands where the walk expects the
-    // command name and is skipped exactly as `tokens[0]` is for a command-scoped gate.
-    //
-    // EVERY bare token is tried, not just `tokens[1]`. Checking only the second token was a
-    // FAIL-OPEN: a flag before the sub walks straight past the gate, and plenty of commands accept
-    // one — with a gate on `helm list`, `helm list ~/.ssh/authorized_keys` denied while
-    // `helm --namespace foo list ~/.ssh/authorized_keys` was allowed. Scanning for "the first bare
-    // token" does not fix it either, because a valued pre-flag's VALUE is itself bare (`foo` above).
-    //
-    // Trying all of them needs no flag-arity knowledge at this layer and fails CLOSED: the cost is
-    // that a positional whose text happens to equal a sub name engages that sub's gate, which can
-    // only ever add a denial.
+    let own = crate::registry::command_path_gate(cmd).is_some_and(|spec| apply_for(spec, tokens, &flag_words));
     let sub = SUB_SCOPED.contains(cmd)
         && tokens[..role::sub_scoped_end(tokens)].iter().enumerate().skip(1).any(|(i, t)| {
-            let scoped = (!t.as_str().starts_with('-')).then(|| GATES.roles.get(&format!("{cmd} {}", t.as_str()))).flatten();
-            scoped.is_some_and(|spec| apply_for(spec, &tokens[i..], &standalone))
+            let sub_name = t.as_str();
+            let scoped = (!sub_name.starts_with('-')).then(|| GATES.roles.get(&format!("{cmd} {sub_name}"))).flatten();
+            let sub_words = |flag: &str, next: Option<&Token>| crate::registry::policy::sub_flag_next_words(cmd, sub_name, flag, next);
+            scoped.is_some_and(|spec| apply_for(spec, &tokens[i..], &sub_words))
         });
     central || own || sub
 }
 
-/// Gate `tokens` against `spec`: an operation-aware `handler` (if declared) replaces the
-/// declarative walk, otherwise the positional/shape/flags walk runs.
 #[cfg(test)]
 fn apply(spec: &RoleSpec, tokens: &[Token]) -> bool {
-    apply_for(spec, tokens, &|_| false)
+    apply_for(spec, tokens, &|_, _| None)
 }
 
-pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool) -> bool {
+pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<'_>) -> bool {
     match &spec.handler {
-        // A handler used to REPLACE the walk, which silently discarded the spec's flag map. No spec
-        // declares both today, so nothing was mis-gated — but it is a trap laid for whoever needs
-        // one: adding `handler = …` to `[roles."cargo"]` would have dropped its `--target-dir` and
-        // `--out-dir` gates while appearing to add protection, the same silent-shadowing the
-        // `central || own` comment warns about one layer up.
-        //
-        // The walk runs only when the spec actually declares flags. That matters: with an EMPTY
-        // flag map, `walk` gates every path argument by `spec.positional`, so running it
-        // unconditionally would ADD denials to the handler-only specs (`ar`, `textutil`) that rely
-        // on their handler deciding roles per operation.
-        Some(name) => handlers::dispatch(name, tokens) || (!spec.flags.is_empty() && walk_for(spec, tokens, standalone)),
-        None => walk_for(spec, tokens, standalone),
+        Some(name) => handlers::dispatch(name, tokens) || (!spec.flags.is_empty() && walk_for(spec, tokens, flag_words)),
+        None => walk_for(spec, tokens, flag_words),
     }
 }
 
@@ -428,7 +399,7 @@ fn clause_holds(clause: &role::WhenClause, tokens: &[Token]) -> bool {
 /// bare positionals via the positional policy. Any gated path at a sensitive locus → deny.
 #[cfg(test)]
 fn walk(spec: &RoleSpec, tokens: &[Token]) -> bool {
-    walk_for(spec, tokens, &|_| false)
+    walk_for(spec, tokens, &|_, _| None)
 }
 
 fn gate(role: Role, path: &str) -> bool {

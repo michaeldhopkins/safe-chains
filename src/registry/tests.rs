@@ -1837,9 +1837,9 @@ fn pure_wrapper_bare_flags_are_inert_only_alone() {
     let doc = spec.to_command_doc();
     assert!(doc.description.contains("- Recursively validates the inner command."));
     assert!(doc.description.contains("- Allowed standalone flags: --help, -h, --version"), "{}", doc.description);
-    assert!(spec.kind.declares_standalone("--preserve-status"));
-    assert!(spec.kind.declares_standalone("--help"));
-    assert!(!spec.kind.declares_standalone("--nonexistent"));
+    assert_eq!(spec.kind.flag_next_words("--preserve-status", None), Some(crate::value_rules::NextWords::None));
+    assert_eq!(spec.kind.flag_next_words("--help", None), Some(crate::value_rules::NextWords::None));
+    assert_eq!(spec.kind.flag_next_words("--nonexistent", None), None);
 
     let plain_wrapper = load_one(
         r#"

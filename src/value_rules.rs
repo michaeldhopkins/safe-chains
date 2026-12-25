@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use crate::parse::Token;
-use crate::policy::consumes_next_value;
+use crate::policy::{FlagSet, consumes_next_value};
 
 /// Where a program takes the value of a valued short letter from. `rest_of_word` is getopt.
 /// `next_word` takes the following word and goes on reading letters from the same one, so only
@@ -14,6 +14,25 @@ pub enum ShortValue {
     RestOfWord,
     NextWord,
     FirstLetter,
+}
+
+/// How many following words a bare flag (without `=value`) takes from the next token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NextWords {
+    None,
+    One,
+    Either,
+    Refused,
+}
+
+impl NextWords {
+    pub(crate) fn merge(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Refused, _) | (_, Self::Refused) => Self::Refused,
+            (a, b) if a == b => a,
+            _ => Self::Either,
+        }
+    }
 }
 
 /// How a command reads option values where getopt's rules would approve more than it does.
@@ -38,12 +57,18 @@ pub struct ValueRules {
     /// that word is no flag and the words after it are not the value.
     #[serde(default)]
     pub dashed_value: bool,
+    #[serde(skip)]
+    pub(crate) optional_valued: Vec<String>,
 }
 
 impl ValueRules {
     pub fn accepts(&self, flag: &str, value: &str) -> bool {
         let listed = |flags: &[String]| flags.iter().any(|f| f == flag);
         (!listed(&self.number) || is_number(value)) && (!listed(&self.ends_at_dollar) || ends_only_at_the_end(value))
+    }
+
+    pub(crate) fn allows_equals(&self, flag: &str) -> bool {
+        self.short_value != ShortValue::FirstLetter && flag.starts_with("--")
     }
 }
 
@@ -56,41 +81,89 @@ fn ends_only_at_the_end(value: &str) -> bool {
     !unknown && value.find('$').is_none_or(|at| at + 1 == value.len())
 }
 
-/// How many of the following words the valued `flag` takes, or `None` where the line cannot be
-/// read. A `--` there is the value to getopt and the end of the options to every later reader, so
-/// it is read as neither.
-pub(crate) fn value_words(rules: Option<&ValueRules>, flag: &str, next: Option<&Token>) -> Option<usize> {
-    if next.is_some_and(|word| *word == "--") {
-        return None;
+/// How many of the following words `flag` (without `=value`) takes from `next`, given one flag
+/// table. A `--` there is the value to getopt and the end of the options to every later reader,
+/// so it is refused. Where `next` starts with `-` and the command has no `dashed_value` rule,
+/// callers judge both readings and take the stricter answer.
+pub(crate) fn value_words<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    standalone: &S,
+    valued: &V,
+    rules: Option<&ValueRules>,
+    flag: &str,
+    next: Option<&Token>,
+) -> NextWords {
+    if flag.len() == 2 && rules.is_some_and(|r| r.glued_number.contains_short(flag.as_bytes()[1])) {
+        return separate_number_words(next);
     }
-    match next {
-        Some(word) if rules.is_some_and(|r| r.dashed_value) || consumes_next_value(next) => {
-            rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1)
-        }
-        _ => Some(0),
+    let joined_only =
+        rules.is_some_and(|r| r.optional_valued.contains_flag(flag) || (flag.len() == 2 && r.glued.contains_short(flag.as_bytes()[1])));
+    if joined_only {
+        return NextWords::None;
     }
+    let is_standalone = standalone.contains_flag(flag);
+    let is_valued = valued.contains_flag(flag);
+    if is_standalone && !is_valued {
+        return NextWords::None;
+    }
+    let Some(word) = next else {
+        return NextWords::None;
+    };
+    if is_standalone && is_valued {
+        return if *word == "--" { NextWords::None } else { NextWords::Either };
+    }
+    if !is_valued {
+        return NextWords::Either;
+    }
+    if *word == "--" {
+        return NextWords::Refused;
+    }
+    if rules.is_some_and(|r| r.dashed_value) || consumes_next_value(Some(word)) {
+        return if rules.is_none_or(|r| r.accepts(flag, word.as_str())) { NextWords::One } else { NextWords::Refused };
+    }
+    if rules.is_some_and(|r| !r.accepts(flag, word.as_str())) {
+        return NextWords::Refused;
+    }
+    NextWords::Either
 }
 
 /// [`value_words`] for the valued letter at byte `at` of the joined word `token`.
-pub(crate) fn short_value_words(rules: Option<&ValueRules>, token: &str, at: usize, next: Option<&Token>) -> Option<usize> {
+pub(crate) fn short_value_words<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    standalone: &S,
+    valued: &V,
+    rules: Option<&ValueRules>,
+    token: &str,
+    at: usize,
+    next: Option<&Token>,
+) -> NextWords {
     let flag = format!("-{}", char::from(token.as_bytes()[at]));
     let rest = &token[at + 1..];
     match rules.map(|r| r.short_value) {
-        Some(ShortValue::FirstLetter) if at != 1 => return None,
-        Some(ShortValue::NextWord) if !rest.is_empty() => return rest.bytes().all(|b| b.is_ascii_digit()).then_some(0),
+        Some(ShortValue::FirstLetter) if at != 1 => return NextWords::Refused,
+        Some(ShortValue::FirstLetter) if !rest.is_empty() => {
+            return if is_number(rest) { NextWords::None } else { NextWords::Refused };
+        }
+        Some(ShortValue::NextWord) if !rest.is_empty() => {
+            return if rest.bytes().all(|b| b.is_ascii_digit()) { NextWords::None } else { NextWords::Refused };
+        }
         _ => {}
     }
-    if rest.is_empty() { value_words(rules, &flag, next) } else { rules.is_none_or(|r| r.accepts(&flag, rest)).then_some(0) }
+    if rest.is_empty() {
+        value_words(standalone, valued, rules, &flag, next)
+    } else if rules.is_none_or(|r| r.accepts(&flag, rest)) {
+        NextWords::None
+    } else {
+        NextWords::Refused
+    }
 }
 
 /// How many words a flag that takes an optional number takes from the next one. A word that opens
 /// with a digit is that flag's, and what follows the digits in it is read as more flags (`lsof -o
 /// 5v` runs `-v`), so anything but a whole number is not read.
-pub(crate) fn separate_number_words(next: Option<&Token>) -> Option<usize> {
+fn separate_number_words(next: Option<&Token>) -> NextWords {
     let Some(word) = next.map(Token::as_str).filter(|word| word.starts_with(|c: char| c.is_ascii_digit())) else {
-        return Some(0);
+        return NextWords::None;
     };
-    word.bytes().all(|b| b.is_ascii_digit()).then_some(1)
+    if word.bytes().all(|b| b.is_ascii_digit()) { NextWords::One } else { NextWords::Refused }
 }
 
 #[cfg(test)]

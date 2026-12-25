@@ -48,7 +48,7 @@ pub(super) fn jj_repository(tokens: &[Token]) -> bool {
         .collect();
     let spec = RoleSpec { positional: Role::Ignore, shape: Shape::Plain, flags, handler: None, write_when: Vec::new(), when: Vec::new() };
     let moved = moved_from_root();
-    walk_for(&spec, tokens, &|flag| crate::registry::policy::declares_standalone("jj", flag))
+    walk_for(&spec, tokens, &|flag, next| crate::registry::policy::flag_next_words("jj", flag, next))
         || tokens.iter().skip(1).map(Token::as_str).take_while(|t| *t != "--").any(|t| t.starts_with("-R="))
         || (judges_here(moved) && crate::pathgate::judge(role, ".") == crate::verdict::Verdict::Denied)
         || (role == Role::Write && writes_a_trust_root(tokens, moved))
@@ -76,7 +76,7 @@ pub(super) fn jj_destination(tokens: &[Token]) -> bool {
         when: Vec::new(),
     };
     tokens.iter().enumerate().skip(1).any(|(i, t)| {
-        t.as_str() == creates && walk_for(&spec, &tokens[i..], &|flag| crate::registry::policy::declares_standalone("jj", flag))
+        t.as_str() == creates && walk_for(&spec, &tokens[i..], &|flag, next| crate::registry::policy::flag_next_words("jj", flag, next))
     })
 }
 

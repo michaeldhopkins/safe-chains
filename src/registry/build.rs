@@ -59,10 +59,7 @@ pub(super) fn build_policy(
     numeric_dash: Option<bool>,
 ) -> OwnedPolicy {
     let (mut standalone, mut valued) = (standalone, valued);
-    for flag in optional_valued {
-        standalone.push(flag.clone());
-        valued.push(flag);
-    }
+    let values = validate::record_optional_valued(&mut standalone, &mut valued, optional_valued);
     let unknown = match (tolerate_unknown_short.unwrap_or(false), tolerate_unknown_long.unwrap_or(false)) {
         (false, false) => UnknownTolerance::Strict,
         (true, false) => UnknownTolerance::Short,
@@ -76,7 +73,7 @@ pub(super) fn build_policy(
         bare: bare.unwrap_or(true),
         max_positional,
         min_positional: None,
-        tolerance: FlagTolerance { unknown, numeric_dash: numeric_dash.unwrap_or(false), ..FlagTolerance::strict() },
+        tolerance: FlagTolerance { unknown, numeric_dash: numeric_dash.unwrap_or(false), values, ..FlagTolerance::strict() },
         passthrough: None,
         toolchain_selector: false,
     }

@@ -1,3 +1,4 @@
+use super::flag_match::FlagWords;
 use super::{
     HashMap, PatternStep, Role, RoleSpec, Shape, Token, Verdict, clause_holds, copy_reaches, gate, gate_at, judge, match_flag,
     pattern_flags, role,
@@ -67,7 +68,7 @@ fn resolve_when_roles(spec: &RoleSpec, tokens: &[Token]) -> (Role, Option<HashMa
 
 /// `walk` for a command whose policy says which flags stand alone: such a flag takes a value only
 /// glued or after `=`, as `policy::takes_next_word` reads it, so both walkers consume the same words.
-pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&str) -> bool) -> bool {
+pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], flag_words: FlagWords<'_>) -> bool {
     let (positional_role, overlay) = resolve_when_roles(spec, tokens);
     let flags = overlay.as_ref().unwrap_or(&spec.flags);
     let raw_args: Vec<&str> = tokens.iter().map(Token::as_str).collect();
@@ -84,7 +85,7 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
             }
             break;
         }
-        if let Some((role, values, consumed)) = match_flag(flags, tokens, i, standalone) {
+        if let Some((role, values, consumed)) = match_flag(flags, tokens, i, flag_words) {
             // A DECLARED flag's value skips the pre-filter and is always judged. The declaration
             // already says this token is a path operand of this role, so asking "does it look like
             // a path?" second-guesses it — and every miss in this gate has been a value the filter
@@ -206,6 +207,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::{Role, RoleSpec, Shape, Token, walk_for};
+    use crate::value_rules::NextWords;
 
     fn toks(words: &[String]) -> Vec<Token> {
         words.iter().map(|word| Token::from_raw(word.clone())).collect()
@@ -232,7 +234,7 @@ mod tests {
         let spec = RoleSpec::simple(Role::Write, Shape::Plain);
         for words in [["curl", "--", "gopher2://host/x"].as_slice(), &["curl", "-o", "--", "gopher2://host/x"]] {
             let words: Vec<String> = words.iter().map(ToString::to_string).collect();
-            assert!(walk_for(&spec, &toks(&words), &|_| false), "{words:?}");
+            assert!(walk_for(&spec, &toks(&words), &|_, _| None), "{words:?}");
         }
     }
 
@@ -247,8 +249,8 @@ mod tests {
         let _context = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
         let spec = RoleSpec::simple(Role::ReadTree, Shape::Remote);
         let copy = |flags: &str| toks(&["rsync", flags, "src/", "d/"].map(String::from));
-        assert!(walk_for(&spec, &copy("-aK"), &|_| false));
-        assert!(!walk_for(&spec, &copy("-a"), &|_| false));
+        assert!(walk_for(&spec, &copy("-aK"), &|_, _| None));
+        assert!(!walk_for(&spec, &copy("-a"), &|_, _| None));
     }
 
     proptest! {
@@ -271,8 +273,8 @@ mod tests {
                 toks(&words)
             };
             let (outside, inside) = (format!("/etc/{}", leaf), format!("./{}", leaf));
-            prop_assert!(walk_for(&spec, &line(outside), &|_| false));
-            prop_assert!(!walk_for(&spec, &line(inside), &|_| false));
+            prop_assert!(walk_for(&spec, &line(outside), &|_, _| None));
+            prop_assert!(!walk_for(&spec, &line(inside), &|_, _| None));
         }
 
         #[test]
@@ -283,8 +285,8 @@ mod tests {
             let mut spec = RoleSpec::simple(Role::Write, Shape::Plain);
             spec.flags = HashMap::from([(flag.clone(), Role::Ignore)]);
             let tokens = toks(&["tool".to_string(), flag.clone(), format!("/etc/{leaf}")]);
-            prop_assert!(walk_for(&spec, &tokens, &|word| word == flag));
-            prop_assert!(!walk_for(&spec, &tokens, &|_| false));
+            prop_assert!(walk_for(&spec, &tokens, &|word, _| (word == flag).then_some(NextWords::None)));
+            prop_assert!(!walk_for(&spec, &tokens, &|_, _| None));
         }
     }
 }

@@ -1,8 +1,9 @@
 use crate::parse::Token;
-use crate::policy::{FlagSet, FlagTolerance, UnknownTolerance, check_flags, consumes_next_value, count_positionals, takes_next_word};
+use crate::policy::{FlagSet, FlagTolerance, UnknownTolerance, consumes_next_value, positional_bounds, takes_next_word};
+use crate::value_rules::{NextWords, ValueRules, value_words};
 use crate::verdict::{SafetyLevel, Verdict};
 
-use super::types::{DispatchKind, PassthroughSpec, TomlLevel, TomlPassthrough};
+use super::types::{DispatchKind, PassthroughSpec, SubSpec, TomlLevel, TomlPassthrough};
 
 #[derive(Debug, Clone)]
 pub struct OwnedPolicy {
@@ -49,11 +50,38 @@ impl OwnedPolicy {
     }
 }
 
-/// Whether the command's policy lists `flag` as standalone in any of its scopes, so the flag takes
-/// a value only glued or after `=`. The path gate consumes the next word by the same rule the
-/// policy walker does (`policy::takes_next_word`). `cmd` is already canonicalized by the caller.
-pub(crate) fn declares_standalone(cmd: &str, flag: &str) -> bool {
-    super::lookup_spec(cmd).is_some_and(|spec| spec.kind.declares_standalone(flag))
+fn policy_flag_words<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    standalone: &S,
+    valued: &V,
+    rules: Option<&ValueRules>,
+    flag: &str,
+    next: Option<&Token>,
+) -> Option<NextWords> {
+    (standalone.contains_flag(flag) || valued.contains_flag(flag)).then(|| value_words(standalone, valued, rules, flag, next))
+}
+
+fn merge_next_words(acc: Option<NextWords>, item: Option<NextWords>) -> Option<NextWords> {
+    match (acc, item) {
+        (Some(a), Some(b)) => Some(a.merge(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// How many following words `flag` (without `=value`) takes from `next` according to `cmd`'s own
+/// flag table, or `None` when `cmd`'s table does not mention `flag`.
+pub(crate) fn flag_next_words(cmd: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+    super::lookup_spec(cmd).and_then(|spec| spec.kind.flag_next_words(flag, next))
+}
+
+/// [`flag_next_words`] scoped to subcommand `sub` when `cmd` defines one, falling back to `cmd`.
+pub(crate) fn sub_flag_next_words(cmd: &str, sub: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+    super::lookup_spec(cmd)
+        .and_then(|spec| spec.kind.sub_flag_next_words(sub, flag, next).or_else(|| spec.kind.flag_next_words(flag, next)))
+}
+
+fn sub_spec_flag_words(sub: &SubSpec, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+    let from_profile = policy_flag_words(&sub.allowed_standalone, &sub.allowed_valued, None, flag, next);
+    merge_next_words(from_profile, sub.kind.flag_next_words(flag, next))
 }
 
 pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
@@ -61,25 +89,53 @@ pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
 }
 
 impl DispatchKind {
-    /// Whether any scope of this command lists `flag` as standalone.
-    pub(super) fn declares_standalone(&self, flag: &str) -> bool {
-        let lists = |flags: &[String]| flags.iter().any(|f| f == flag);
+    pub(super) fn flag_next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
         match self {
             DispatchKind::Policy { policy, .. }
             | DispatchKind::RequireAny { policy, .. }
             | DispatchKind::WriteFlagged { policy, .. }
-            | DispatchKind::Executor { policy, .. } => lists(&policy.standalone),
-            DispatchKind::FirstArg { standalone, .. } => lists(standalone),
-            DispatchKind::Wrapper { standalone, bare_flags, .. } => lists(standalone) || lists(bare_flags),
-            DispatchKind::Branching { pre_standalone, bare_flags, subs, .. } => {
-                lists(pre_standalone) || lists(bare_flags) || subs.iter().any(|sub| sub.kind.declares_standalone(flag))
+            | DispatchKind::Executor { policy, .. } => {
+                policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next)
             }
-            DispatchKind::VerbChain(spec) => lists(&spec.main_standalone),
-            DispatchKind::Custom { subs, handler_policies, .. } => {
-                subs.iter().any(|sub| sub.kind.declares_standalone(flag))
-                    || handler_policies.values().any(|policy| lists(&policy.standalone))
+            DispatchKind::FirstArg { standalone, valued, .. } => policy_flag_words(standalone, valued, None, flag, next),
+            DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
+                let normal = policy_flag_words(standalone, valued, None, flag, next);
+                let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
+                merge_next_words(normal, bare)
             }
-            DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => false,
+            DispatchKind::Branching { pre_standalone, pre_valued, bare_flags, subs, .. } => {
+                let pre = policy_flag_words(pre_standalone, pre_valued, None, flag, next);
+                let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
+                let acc = merge_next_words(pre, bare);
+                subs.iter().fold(acc, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)))
+            }
+            DispatchKind::VerbChain(spec) => policy_flag_words(&spec.main_standalone, &spec.main_valued, None, flag, next),
+            DispatchKind::Custom { subs, handler_policies, fallback, .. } => {
+                let from_subs = subs.iter().fold(None, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)));
+                let from_handlers = handler_policies.values().fold(from_subs, |acc, policy| {
+                    merge_next_words(acc, policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next))
+                });
+                let from_fallback = fallback
+                    .as_ref()
+                    .and_then(|fb| policy_flag_words(&fb.policy.standalone, &fb.policy.valued, fb.policy.tolerance.values, flag, next));
+                merge_next_words(from_handlers, from_fallback)
+            }
+            DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => None,
+        }
+    }
+
+    pub(super) fn sub_flag_next_words(&self, sub_name: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+        match self {
+            DispatchKind::Branching { pre_standalone, pre_valued, subs, .. } => {
+                let sub = subs.iter().find(|sub| sub.name == sub_name)?;
+                let pre = policy_flag_words(pre_standalone, pre_valued, None, flag, next);
+                merge_next_words(pre, sub_spec_flag_words(sub, flag, next))
+            }
+            DispatchKind::Custom { subs, .. } => {
+                let sub = subs.iter().find(|sub| sub.name == sub_name)?;
+                sub_spec_flag_words(sub, flag, next)
+            }
+            _ => None,
         }
     }
 
@@ -189,11 +245,15 @@ pub(super) fn check_owned(tokens: &[Token], policy: &OwnedPolicy) -> bool {
     let attached = super::optional_word::with_attached_count(tokens, &policy.optional_word);
     let tokens = attached.as_deref().unwrap_or(tokens);
     let (standalone, valued) = (policy.standalone.as_slice(), policy.valued.as_slice());
-    !(policy.tolerance.reads_commands.stdin && crate::cst::stdin_fed::fed())
-        && check_flags(tokens, standalone, valued, policy.bare, policy.max_positional, policy.tolerance)
-        && policy
-            .min_positional
-            .is_none_or(|min| count_positionals(tokens, standalone, valued, policy.tolerance).is_some_and(|n| n >= min))
+    if policy.tolerance.reads_commands.stdin && crate::cst::stdin_fed::fed() {
+        return false;
+    }
+    if tokens.len() == 1 {
+        return policy.bare && policy.min_positional.is_none_or(|min| min == 0);
+    }
+    positional_bounds(tokens, standalone, valued, policy.tolerance).is_some_and(|(min, max)| {
+        policy.max_positional.is_none_or(|cap| max <= cap) && policy.min_positional.is_none_or(|floor| min >= floor)
+    })
 }
 
 /// Reads `reads_commands_from`: `"plus"` limits a `+word` operand to a line number, and `"stdin"`

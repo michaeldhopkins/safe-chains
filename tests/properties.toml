@@ -737,6 +737,11 @@ owed = [
   "src/handler_property_tests.rs::flag_forms_classify_identically",
   "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
 ]
+"src/policy/walk.rs" = [
+  "src/handler_property_tests.rs::flag_forms_classify_identically",
+  "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
+  "src/policy/spelling_tests.rs::first_letter_rules_refuse_equals_and_suffixed_long_names",
+]
 "src/value_rules.rs" = ["a_number_followed_by_an_option_is_never_accepted", "nothing_may_follow_a_dollar"]
 "src/policy/package.rs" = ["a_package_name_matches_and_a_path_spelling_does_not"]
 "src/policy/shape.rs" = ["a_repository_address_is_never_a_local_path"]

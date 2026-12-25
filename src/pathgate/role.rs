@@ -282,8 +282,10 @@ fn strip_just_overrides_for_gate(tokens: &[Token]) -> Cow<'_, [Token]> {
         }
         if !after_sep
             && t.starts_with('-')
-            && crate::registry::policy::declares_valued("just", t)
-            && !crate::registry::policy::declares_standalone("just", t)
+            && matches!(
+                crate::registry::policy::flag_next_words("just", t, tokens.get(i + 1)),
+                Some(crate::value_rules::NextWords::One)
+            )
         {
             out.push(tokens[i].clone());
             if let Some(val) = tokens.get(i + 1) {

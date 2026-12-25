@@ -8,24 +8,28 @@ level = "SafeRead"
 bare = true
 standalone = [
     "--debug", "--dry-run", "--force-cache",
-    "--format-hide-empty-pkg",
+    "--format-hide-empty-pkg", "--format-hivis",
     "--help", "--ignore-non-json-output-lines",
     "--junitfile-hide-empty-pkg",
     "--no-color", "--raw-command", "--rerun-fails-only-root-cases",
+    "--rerun-fails-run-root-test",
     "--watch", "--watch-chdir",
     "-h",
 ]
 valued = [
-    "--format", "--format-hivis",
+    "--format",
     "--format-icons", "--hide-summary",
     "--junitfile",
     "--junitfile-project-name", "--junitfile-testcase-classname",
     "--junitfile-testsuite-name",
     "--max-fails", "--packages",
     "--post-run-command",
-    "--rerun-fails", "--rerun-fails-max-failures",
+    "--rerun-fails-max-failures",
     "--rerun-fails-report",
-    "--rerun-fails-run-root-test", "--watch-skip-tests",
+    "--watch-skip-tests",
+]
+optional_valued = [
+    "--rerun-fails",
 ]
 write_flags = [
     "--junitfile",
@@ -48,4 +52,4 @@ examples_safe = [
 # A package path is code `go test` runs. The remaining values are format names and counts.
 [command.path_gate]
 positional = "exec"
-flags = { "--packages" = "exec", "--post-run-command" = "exec", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-hivis" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--rerun-fails-run-root-test" = "ignore", "--watch-skip-tests" = "ignore" }
+flags = { "--packages" = "exec", "--post-run-command" = "exec", "--junitfile" = "write", "--rerun-fails-report" = "write", "--format" = "ignore", "--format-icons" = "ignore", "--hide-summary" = "ignore", "--junitfile-project-name" = "ignore", "--junitfile-testcase-classname" = "ignore", "--junitfile-testsuite-name" = "ignore", "--max-fails" = "ignore", "--rerun-fails" = "ignore", "--rerun-fails-max-failures" = "ignore", "--watch-skip-tests" = "ignore" }

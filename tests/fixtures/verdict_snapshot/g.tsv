@@ -12671,7 +12671,7 @@ gotestsum --force-cache	safe-read
 gotestsum --format testname	safe-read
 gotestsum --format x	safe-read
 gotestsum --format-hide-empty-pkg	safe-read
-gotestsum --format-hivis x	safe-read
+gotestsum --format-hivis	safe-read
 gotestsum --format-icons x	safe-read
 gotestsum --help	safe-read
 gotestsum --hide-summary x	safe-read
@@ -12689,13 +12689,14 @@ gotestsum --no-color	safe-read
 gotestsum --packages x	safe-read
 gotestsum --post-run-command x	safe-read
 gotestsum --raw-command	safe-read
+gotestsum --rerun-fails	safe-read
 gotestsum --rerun-fails --rerun-fails-report ./rerun.txt	safe-write
 gotestsum --rerun-fails x	safe-read
 gotestsum --rerun-fails-max-failures x	safe-read
 gotestsum --rerun-fails-only-root-cases	safe-read
 gotestsum --rerun-fails-report	safe-write
 gotestsum --rerun-fails-report x	safe-write
-gotestsum --rerun-fails-run-root-test x	safe-read
+gotestsum --rerun-fails-run-root-test	safe-read
 gotestsum --version	denied
 gotestsum --watch	safe-read
 gotestsum --watch-chdir	safe-read

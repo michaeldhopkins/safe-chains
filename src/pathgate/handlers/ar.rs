@@ -14,7 +14,7 @@ pub(crate) fn ar_archive(tokens: &[Token]) -> bool {
             continue;
         }
         if matches!(t, "--plugin" | "--target" | "--format" | "--output" | "-X")
-            || (crate::registry::policy::declares_valued(canonical, t) && !crate::registry::policy::declares_standalone(canonical, t))
+            || matches!(crate::registry::policy::flag_next_words(canonical, t, None), Some(crate::value_rules::NextWords::One))
         {
             if it.next().is_some_and(|v| bad_opt(t, v)) {
                 return true;

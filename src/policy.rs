@@ -1,8 +1,9 @@
 use crate::parse::{Token, WordSet};
-use crate::value_rules::{ValueRules, separate_number_words, short_value_words, value_words};
+use crate::value_rules::ValueRules;
 
 mod package;
 mod shape;
+mod walk;
 
 pub use package::is_debian_package_operand;
 pub use shape::{PositionalShape, is_go_local_package, is_local_path, looks_like_path};
@@ -189,7 +190,17 @@ pub fn count_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     valued: &V,
     tolerance: FlagTolerance,
 ) -> Option<usize> {
-    scan_positionals(tokens, standalone, valued, tolerance, |_| true).map(|scan| scan.count)
+    walk::scan_positionals(tokens, standalone, valued, tolerance, |_| true).map(|scan| scan.max_count)
+}
+
+/// Both bounds on the positional count when a flag's consumption is ambiguous.
+pub(crate) fn positional_bounds<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &[Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+) -> Option<(usize, usize)> {
+    walk::scan_positionals(tokens, standalone, valued, tolerance, |_| true).map(|scan| (scan.min_count, scan.max_count))
 }
 
 /// Whether every positional `check_flags` would count is accepted. `None` where the flag walk
@@ -202,142 +213,7 @@ pub(crate) fn every_positional_matches<S: FlagSet + ?Sized, V: FlagSet + ?Sized>
     tolerance: FlagTolerance,
     accept: impl FnMut(&str) -> bool,
 ) -> Option<bool> {
-    scan_positionals(tokens, standalone, valued, tolerance, accept).map(|scan| scan.all_accepted)
-}
-
-struct PositionalScan {
-    count: usize,
-    all_accepted: bool,
-}
-
-/// The words a flag that takes no value of its own covers, or `None` where `t` is no such flag.
-/// `Some(None)` is a number given apart that may not be read as one.
-fn bare_flag_words<S: FlagSet + ?Sized>(
-    t: &Token,
-    next: Option<&Token>,
-    standalone: &S,
-    tolerance: FlagTolerance,
-) -> Option<Option<usize>> {
-    if tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit()) {
-        return Some(Some(1));
-    }
-    if t.len() == 2 && tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(t.as_bytes()[1])) {
-        return Some(separate_number_words(next).map(|words| words + 1));
-    }
-    standalone.contains_flag(t).then_some(Some(1))
-}
-
-fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
-    tokens: &[Token],
-    standalone: &S,
-    valued: &V,
-    tolerance: FlagTolerance,
-    mut accept: impl FnMut(&str) -> bool,
-) -> Option<PositionalScan> {
-    let mut i = 1;
-    let mut count: usize = 0;
-    let mut all_accepted = true;
-    let mut saw = |s: &str| {
-        count += 1;
-        if !accept(s) {
-            all_accepted = false;
-        }
-    };
-    while i < tokens.len() {
-        let t = &tokens[i];
-
-        if *t == "--" {
-            for rest in &tokens[i + 1..] {
-                saw(rest.as_str());
-            }
-            break;
-        }
-
-        if tolerance.reads_commands.plus && t.starts_with('+') && !t[1..].bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-
-        if !t.starts_with('-') || (*t == "-" && !standalone.contains_flag(t)) {
-            saw(t.as_str());
-            i += 1;
-            continue;
-        }
-
-        if let Some(words) = bare_flag_words(t, tokens.get(i + 1), standalone, tolerance) {
-            i += words?;
-            continue;
-        }
-
-        if valued.contains_flag(t) {
-            i += 1 + value_words(tolerance.values, t.as_str(), tokens.get(i + 1))?;
-            continue;
-        }
-
-        if let Some((flag, value)) = t.as_str().split_once('=')
-            && (tolerance.values.is_none() || flag.starts_with("--"))
-        {
-            if valued.contains_flag(flag) {
-                if tolerance.values.is_some_and(|rules| !rules.accepts(flag, value)) {
-                    return None;
-                }
-                i += 1;
-                continue;
-            }
-            // `--foo=value` forms are governed by the long-flag tolerance.
-            if tolerance.unknown.allows_long() {
-                saw(t.as_str());
-                i += 1;
-                continue;
-            }
-            return None;
-        }
-
-        let long = t.starts_with("--");
-        if long || (tolerance.single_dash_words && t.len() > 1) {
-            if !(if long { tolerance.unknown.allows_long() } else { tolerance.unknown.allows_short() }) {
-                return None;
-            }
-            saw(t.as_str());
-            i += 1;
-            continue;
-        }
-
-        let bytes = t.as_bytes();
-        let mut j = 1;
-        let mut clustered_positional = false;
-        while j < bytes.len() {
-            let b = bytes[j];
-            if tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(b)) {
-                let digits = bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
-                if j + 1 == bytes.len() {
-                    i += separate_number_words(tokens.get(i + 1))?;
-                }
-                j += 1 + digits;
-                continue;
-            }
-            let glued = tolerance.values.is_some_and(|rules| rules.glued.contains_short(b));
-            if !glued && standalone.contains_short(b) {
-                j += 1;
-                continue;
-            }
-            if valued.contains_short(b) {
-                if !glued {
-                    i += short_value_words(tolerance.values, t.as_str(), j, tokens.get(i + 1))?;
-                }
-                break;
-            }
-            if tolerance.unknown.allows_short() {
-                clustered_positional = true;
-                break;
-            }
-            return None;
-        }
-        if clustered_positional {
-            saw(t.as_str());
-        }
-        i += 1;
-    }
-    Some(PositionalScan { count, all_accepted })
+    walk::scan_positionals(tokens, standalone, valued, tolerance, accept).map(|scan| scan.all_accepted)
 }
 
 #[cfg(test)]

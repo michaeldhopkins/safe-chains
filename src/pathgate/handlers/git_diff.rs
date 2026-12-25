@@ -5,7 +5,7 @@ use crate::pathgate::{Role, gate};
 
 pub(in crate::pathgate) fn git_diff(tokens: &[Token]) -> bool {
     let flags: HashMap<String, Role> = crate::pathgate::GATES.roles.get("git diff").map(|spec| spec.flags.clone()).unwrap_or_default();
-    let standalone = |flag: &str| crate::registry::policy::declares_standalone("git", flag);
+    let flag_words = |flag: &str, next: Option<&Token>| crate::registry::policy::sub_flag_next_words("git", "diff", flag, next);
     let mut after_dash = false;
     let mut no_index = false;
     let mut i = 1;
@@ -21,7 +21,7 @@ pub(in crate::pathgate) fn git_diff(tokens: &[Token]) -> bool {
             i += 1;
             continue;
         }
-        if !after_dash && let Some((_role, _value, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &standalone) {
+        if !after_dash && let Some((_role, _value, consumed)) = super::super::flag_match::match_flag(&flags, tokens, i, &flag_words) {
             i += consumed;
             continue;
         }

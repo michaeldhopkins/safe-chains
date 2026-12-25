@@ -27,11 +27,11 @@ pub(super) fn syntax_read(tokens: &[Token]) -> bool {
 
 /// Composes `deno test`'s execution limits with `syntax_read` for `deno check`.
 pub(super) fn check(tokens: &[Token]) -> bool {
-    let standalone = |flag: &str| crate::registry::policy::declares_standalone("deno", flag);
+    let flag_words = |flag: &str, next: Option<&Token>| crate::registry::policy::sub_flag_next_words("deno", "test", flag, next);
     let test_denied = super::super::GATES
         .roles
         .get("deno test")
-        .is_some_and(|spec| super::super::apply_for(spec, tokens, &standalone));
+        .is_some_and(|spec| super::super::apply_for(spec, tokens, &flag_words));
     test_denied || syntax_read(tokens) || crate::handlers::interpreter::syntax_check_operand(tokens)
 }
 

@@ -1,13 +1,21 @@
 //! `gotestsum --raw-command` runs its positional words as a command in place of `go test`.
 
 use crate::parse::Token;
+use crate::value_rules::NextWords;
 
-/// pflag's spellings of a false boolean.
 const OFF: &[&str] = &["0", "f", "F", "false", "FALSE", "False"];
 
 pub(super) fn raw_command(tokens: &[Token]) -> bool {
-    let mut raw = false;
-    let mut i = 1;
+    let mut visited = vec![[false; 2]; tokens.len() + 1];
+    raw_command_from(tokens, 1, false, &mut visited)
+}
+
+fn raw_command_from(tokens: &[Token], mut i: usize, mut raw: bool, visited: &mut [[bool; 2]]) -> bool {
+    let slot = usize::from(raw);
+    if visited[i][slot] {
+        return false;
+    }
+    visited[i][slot] = true;
     while let Some(word) = tokens.get(i).map(Token::as_str) {
         if word == "--" {
             i += 1;
@@ -17,11 +25,23 @@ pub(super) fn raw_command(tokens: &[Token]) -> bool {
             break;
         }
         let (flag, value) = word.split_once('=').map_or((word, None), |(flag, value)| (flag, Some(value)));
-        if flag == "--raw-command" {
-            raw = !value.is_some_and(|value| OFF.contains(&value));
+        if flag == "--raw-command" && !value.is_some_and(|value| OFF.contains(&value)) {
+            raw = true;
         }
-        let takes_next = value.is_none() && !crate::registry::policy::declares_standalone("gotestsum", flag);
-        i += if takes_next { 2 } else { 1 };
+        if value.is_some() {
+            i += 1;
+            continue;
+        }
+        let next = tokens.get(i + 1);
+        let fallback = if next.is_some() { NextWords::Either } else { NextWords::None };
+        match crate::registry::policy::flag_next_words("gotestsum", flag, next).unwrap_or(fallback) {
+            NextWords::None => i += 1,
+            NextWords::One => i += 2,
+            NextWords::Refused => return true,
+            NextWords::Either => {
+                return raw_command_from(tokens, i + 1, raw, visited) || raw_command_from(tokens, i + 2, raw, visited);
+            }
+        }
     }
     let command = tokens.get(i..).unwrap_or_default();
     if !raw || command.is_empty() {

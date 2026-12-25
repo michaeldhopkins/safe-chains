@@ -1,7 +1,22 @@
 use super::super::types::{OwnedPolicy, TomlCommand, TomlMatrixAction};
 
+pub(super) fn record_optional_valued(
+    standalone: &mut Vec<String>,
+    valued: &mut Vec<String>,
+    optional_valued: Vec<String>,
+) -> Option<&'static crate::value_rules::ValueRules> {
+    if optional_valued.is_empty() {
+        return None;
+    }
+    for flag in &optional_valued {
+        standalone.push(flag.clone());
+        valued.push(flag.clone());
+    }
+    Some(Box::leak(Box::new(crate::value_rules::ValueRules { optional_valued, ..crate::value_rules::ValueRules::default() })))
+}
+
 pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<(), String> {
-    let Some(rules) = rules else { return Ok(()) };
+    let Some(mut rules) = rules else { return Ok(()) };
     for flag in rules.glued.iter().chain(&rules.glued_number) {
         let short = flag.len() == 2 && flag.starts_with('-');
         if !short || policy.standalone.contains(flag) || policy.valued.contains(flag) {
@@ -16,6 +31,9 @@ pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Optio
     for flag in rules.glued.iter().chain(&rules.glued_number) {
         policy.standalone.push(flag.clone());
         policy.valued.push(flag.clone());
+    }
+    if let Some(existing) = policy.tolerance.values {
+        rules.optional_valued.extend(existing.optional_valued.iter().cloned());
     }
     policy.tolerance.values = Some(Box::leak(Box::new(rules)));
     Ok(())
