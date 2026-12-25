@@ -1021,7 +1021,10 @@ mod tests {
             .to_string();
             let input = CodexHookFormat.parse_in(&pre_tool_use, Some(root.clone())).expect("a PreToolUse envelope parses");
             proptest::prop_assert_eq!(input.raw_root(), Some(root.as_str()));
-            proptest::prop_assert_eq!(input.raw_cwd_declared(), folder.starts_with('/') && folder.trim_end_matches('/') != root);
+            proptest::prop_assert_eq!(
+                input.raw_cwd_declared(),
+                folder.is_empty() || (folder.starts_with('/') && folder.trim_end_matches('/') != root)
+            );
         }
 
         /// `tool_target_is_remote: true` is the only 0.175-0.178 `PreToolUse` field that moves

@@ -362,9 +362,9 @@ pub(super) fn envelope_dirs(
     reported_source: CwdSource,
     declared: Option<&str>,
 ) -> HookEnvelopeDirs {
+    let empty_reported = reported.as_deref() == Some("");
     let top_level = reported.filter(|folder| !folder.is_empty());
-    let reported_cwd = top_level.clone().or_else(|| Some(UNKNOWN_WORKDIR.to_string()));
-    let (cwd, mut cwd_declared) = declared_cwd(reported_cwd, declared);
+    let (cwd, mut cwd_declared) = declared_cwd(top_level.clone().or_else(|| Some(UNKNOWN_WORKDIR.to_string())), declared);
     if let Some(dir) = declared {
         if let Some(root_dir) = root.as_deref()
             && dir.starts_with('/')
@@ -374,6 +374,7 @@ pub(super) fn envelope_dirs(
         }
         return HookEnvelopeDirs { cwd, cwd_declared, root };
     }
+    cwd_declared |= empty_reported;
     if reported_source == CwdSource::Model
         && let (Some(root_dir), Some(folder)) = (root.as_deref(), top_level.as_deref())
         && folder.starts_with('/')
@@ -389,19 +390,11 @@ pub(super) fn envelope_dirs(
 /// project is where the writes and the code land, so the project stops being the root. A named
 /// directory inside the project keeps it. The directory the harness reported keeps it too.
 pub(crate) fn project_root_beside(cwd_declared: bool, cwd: &str, project: Option<String>) -> String {
-    let placed = placed_directory(cwd);
-    // Open the root the same way. A project typed through a link still holds a directory that
-    // resolves inside it; comparing the typed spelling drops that project.
+    let placed = crate::pathctx::placed_literal_directory(cwd);
     let inside = project
         .as_deref()
         .is_some_and(|root| directory_holds(&placed, &crate::pathctx::physical_directory(root)));
     if cwd_declared && !inside { UNKNOWN_WORKDIR.to_string() } else { project.unwrap_or_else(|| cwd.to_string()) }
-}
-
-/// The directory `chdir(2)` opens for `cwd`. Folding `..` before the link is followed climbs
-/// from the link, and the kernel climbs from the link's target.
-fn placed_directory(cwd: &str) -> String {
-    crate::pathctx::placed_literal_directory(cwd)
 }
 
 fn directory_holds(dir: &str, root: &str) -> bool {
@@ -448,10 +441,11 @@ mod tests {
                 }
                 None => {
                     proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(top_clean.unwrap_or(UNKNOWN_WORKDIR)));
-                    let expected_declared = from_model
-                        && top_clean.is_some_and(|folder| {
-                            folder.starts_with('/') && folder != UNKNOWN_WORKDIR && !super::super::codex::is_the_root("/w", folder)
-                        });
+                    let expected_declared = top.as_deref() == Some("")
+                        || (from_model
+                            && top_clean.is_some_and(|folder| {
+                                folder.starts_with('/') && folder != UNKNOWN_WORKDIR && !super::super::codex::is_the_root("/w", folder)
+                            }));
                     proptest::prop_assert_eq!(dirs.cwd_declared, expected_declared);
                 }
             }

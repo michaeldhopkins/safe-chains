@@ -522,6 +522,9 @@ mod tests {
             let reported = top.as_deref().filter(|c| !c.is_empty()).unwrap_or(super::super::UNKNOWN_WORKDIR).to_string();
             let (expected_cwd, mut expected_declared) = super::super::declared_cwd(Some(reported), arg.as_deref());
             expected_declared |= arg.as_deref().is_some_and(|dir| !dir.starts_with('/'));
+            if arg.is_none() && top.as_deref() == Some("") {
+                expected_declared = true;
+            }
             if let Some(folder) = top.as_deref().filter(|folder| !folder.is_empty())
                 && folder.starts_with('/')
                 && !super::super::codex::is_the_root("/w", folder)
