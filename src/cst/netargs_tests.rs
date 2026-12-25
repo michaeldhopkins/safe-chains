@@ -165,7 +165,7 @@ fn every_approved_wrapper_carries_the_mark_inward() {
     let wrappers = [
         "timeout 5", "env", "env X=1", "nice", "nice -n 5", "nohup", "time", "exec", "builtin", "stdbuf -oL", "caffeinate", "chronic",
         "unbuffer", "sudo", "doas", "command", "dotenv", "hyperfine", "watch", "flock ./l", "xcrun", "npx", "uv run", "bundle exec",
-        "mise exec --", "direnv exec .", "heavy-slot.sh run --label l --", "sh -c", "bash -c", "zsh -c", "ssh host", "tmux run-shell",
+        "mise exec --", "direnv exec .", "queue-run.sh run --label l --", "sh -c", "bash -c", "zsh -c", "ssh host", "tmux run-shell",
     ];
     let mut failures = Vec::new();
     let mut checked = Vec::new();
@@ -226,10 +226,16 @@ fn word_matching() {
     assert!(!names_word("fetcher", "fetch"));
     assert!(!names_word("-remote=x", "-remote"));
     assert!(flag_present("-qi", "-i"));
+    assert!(flag_present("-qi./.env", "-i"));
+    assert!(flag_present("-bqi./.env", "-i"));
+    assert!(flag_present("-qa./.env", "-a"));
+    assert!(flag_present("-qeuse_askpass=/tmp/evil", "-e"));
     assert!(flag_present("-iurls.txt", "-i"));
     assert!(flag_present("--input-file=x", "--input-file"));
     assert!(!flag_present("--quiet", "-i"));
     assert!(!flag_present("-O-", "-i"));
+    assert!(!flag_present("-O./index.html", "-i"));
+    assert!(!flag_present("-a./wget.log", "-e"));
     assert!(!flag_present("-q", "-i"));
 }
 

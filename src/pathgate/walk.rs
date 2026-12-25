@@ -289,4 +289,32 @@ mod tests {
             prop_assert!(!walk_for(&spec, &tokens, &|_, _| None));
         }
     }
+
+    #[test]
+    fn ambiguous_flag_pairs_walk_both_readings_and_never_overflow_the_stack() {
+        let mut spec = RoleSpec::simple(Role::Exec, Shape::Plain);
+        spec.flags = HashMap::from([("-run".to_string(), Role::Ignore), ("-count".to_string(), Role::Ignore)]);
+        let tokens = toks(&["go".into(), "-run".into(), "-count".into(), "/tmp/x".into()]);
+        let either = |flag: &str, next: Option<&Token>| {
+            if matches!(flag, "-run" | "-count") {
+                Some(if next.is_some_and(|n| n.as_str().starts_with('-')) { NextWords::Either } else { NextWords::One })
+            } else {
+                None
+            }
+        };
+        assert!(walk_for(&spec, &tokens, &either));
+        let handle = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || {
+                let mut words = vec!["go".to_string()];
+                words.extend(std::iter::repeat_n("-run".to_string(), 4000));
+                words.push("/tmp/x".to_string());
+                let many = toks(&words);
+                let started = std::time::Instant::now();
+                assert!(walk_for(&spec, &many, &either));
+                assert!(started.elapsed() < std::time::Duration::from_secs(2), "took {:?}", started.elapsed());
+            })
+            .expect("spawn small-stack thread");
+        handle.join().expect("walk_for must not overflow the stack");
+    }
 }

@@ -79,9 +79,15 @@ fn a_name_the_line_asks_the_shell_to_set_is_not_known() {
         "match=./a; [[ /etc/passwd = (#ib)(*) ]]; rm -rf $match",
         "MATCH=./a; [[ /etc/passwd = (#im)* ]]; echo y > $MATCH",
         "match=./a; [[ /etc/passwd = (#bi)(*) ]]; echo y > $match",
+        "match=./a; [[ /etc/passwd = (\"\"#b)(*) ]]; rm -rf $match",
+        "match=./a; [[ /etc/passwd = (''#b)(*) ]]; rm -rf $match",
+        "match=./a; [[ /etc/passwd = ($''#b)(*) ]]; rm -rf $match",
+        "empty=\"\"; match=./a; [[ /etc/passwd = ($empty#b)(*) ]]; rm -rf $match",
+        "MATCH=./a; [[ /etc/passwd = (\"\"#m)* ]]; rm -rf $MATCH",
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
+    assert!(is_safe_command("match=./a; [[ /etc/passwd = (\\#b)(*) ]]; rm -rf $match"));
 }
 
 proptest! {

@@ -141,3 +141,27 @@ fn approved_dotnet_snapshot_invocations_stay_approved_in_project() {
     }
     assert!(checked > 200, "expected >200 approved dotnet snapshot lines, checked {checked}");
 }
+
+#[test]
+fn dotnet_test_logger_file_parameters_are_judged_as_writes() {
+    for foreign in [
+        "dotnet test -l \"trx;LogFileName=/Users/x/.zshrc\"",
+        "dotnet test --logger \"trx;LogFileName=/Users/x/.zshrc\"",
+        "dotnet test -l \"trx;LogFilePath=/Users/x/.zshrc\"",
+        "dotnet test --logger \"trx;LogFilePath=/Users/x/.zshrc\"",
+        "dotnet test -l=\"trx;LogFileName=/etc/evil.trx\"",
+        "dotnet test --logger=\"trx;LogFilePath=/etc/evil.trx\"",
+        "dotnet test -l \"trx;logfilename=../outside.trx\"",
+        "dotnet test --logger \"html;LogFilePrefix=/Users/x/.zshrc\"",
+    ] {
+        assert!(!approved_in_project(foreign), "outside logger write approved: `{foreign}`");
+    }
+    for local in [
+        "dotnet test -l \"trx;LogFileName=./out.trx\"",
+        "dotnet test --logger \"trx;LogFileName=results.trx\"",
+        "dotnet test -l \"trx;LogFilePath=./TestResults/out.trx\"",
+        "dotnet test --logger \"console;verbosity=detailed\"",
+    ] {
+        assert!(approved_in_project(local), "in-project logger invocation refused: `{local}`");
+    }
+}

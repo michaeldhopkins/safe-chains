@@ -63,4 +63,22 @@ mod tests {
             prop_assert!(!raw_command(&line));
         }
     }
+
+    #[test]
+    fn thousands_of_ambiguous_flags_answer_quickly_without_overflowing_the_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| {
+                let mut line = vec![Token::from_raw("gotestsum".to_string())];
+                line.extend(std::iter::repeat_n(Token::from_raw("--format".to_string()), 4000));
+                line.push(Token::from_raw("--raw-command".to_string()));
+                line.push(Token::from_raw("git".to_string()));
+                line.push(Token::from_raw("push".to_string()));
+                let started = std::time::Instant::now();
+                assert!(raw_command(&line));
+                assert!(started.elapsed() < std::time::Duration::from_secs(2), "took {:?}", started.elapsed());
+            })
+            .expect("spawn small-stack thread");
+        handle.join().expect("gotestsum raw_command must not overflow the stack");
+    }
 }

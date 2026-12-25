@@ -140,4 +140,52 @@ proptest! {
         let tokens: Vec<Token> = ["xxd", "-r", &flag, "-c", "./p", "out"].iter().map(|w| Token::from_test(w)).collect();
         prop_assert_eq!(count_positionals(&tokens, &standalone, &valued, tolerance), None, "{}", flag);
     }
+
+    #[test]
+    fn gaining_optional_valued_never_loosens_a_single_dash_word_with_equals(
+        short_standalone in proptest::char::range('a', 'f'),
+        short_valued in proptest::char::range('g', 'l'),
+        key in "[a-z_]{1,8}",
+        rhs in "[a-z0-9./:_-]{1,10}",
+        tolerate_short in any::<bool>(),
+    ) {
+        let standalone = vec![format!("-{short_standalone}")];
+        let valued = vec![format!("-{short_valued}")];
+        let unknown = if tolerate_short { UnknownTolerance::Short } else { UnknownTolerance::Strict };
+        let without = FlagTolerance { unknown, ..FlagTolerance::strict() };
+        let optional = Box::leak(Box::new(ValueRules {
+            optional_valued: vec!["--opt".into()],
+            ..ValueRules::default()
+        }));
+        let with_opt = FlagTolerance { unknown, values: Some(optional), ..FlagTolerance::strict() };
+        let mut s_with = standalone.clone();
+        s_with.push("--opt".into());
+        let mut v_with = valued.clone();
+        v_with.push("--opt".into());
+        let word = format!("-{short_standalone}{short_valued}{key}={rhs}");
+        let tokens: Vec<Token> = ["cmd", &word, "arg"].iter().map(|w| Token::from_test(w)).collect();
+        let before = count_positionals(&tokens, &standalone, &valued, without);
+        let after = count_positionals(&tokens, &s_with, &v_with, with_opt);
+        prop_assert!(before.is_some() || after.is_none(), "word `{word}` became looser: before={before:?}, after={after:?}");
+    }
+}
+
+#[test]
+fn thousands_of_ambiguous_flags_answer_quickly_without_overflowing_the_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(|| {
+            let standalone: Vec<String> = vec!["-a".into()];
+            let valued: Vec<String> = vec!["-a".into()];
+            let mut words = vec!["cmd".to_string()];
+            words.extend(std::iter::repeat_n("-a".to_string(), 4000));
+            words.push("operand".to_string());
+            let tokens: Vec<Token> = words.into_iter().map(Token::from_raw).collect();
+            let started = std::time::Instant::now();
+            let bounds = positional_bounds(&tokens, &standalone, &valued, FlagTolerance::strict());
+            assert_eq!(bounds, Some((0, 1)));
+            assert!(started.elapsed() < std::time::Duration::from_secs(2), "took {:?}", started.elapsed());
+        })
+        .expect("spawn small-stack thread");
+    handle.join().expect("policy walk must not overflow the stack");
 }

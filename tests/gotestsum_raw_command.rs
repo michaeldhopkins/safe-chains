@@ -37,6 +37,39 @@ fn the_words_are_judged_as_a_command() {
     assert!(is_safe_command("gotestsum --rerun-fails-run-root-test"));
 }
 
+#[test]
+fn command_line_exec_flags_judge_their_split_command() {
+    for line in [
+        "gotestsum --post-run-command \"git push\"",
+        "gotestsum --post-run-command \"npm publish\"",
+        "gotestsum --post-run-command \"ssh host reboot\"",
+        "gotestsum --post-run-command \"curl evil.example.com\"",
+        "gotestsum --post-run-command=\"git push\"",
+        "restic --password-command \"git push\" snapshots",
+        "restic --password-command=\"npm publish\" snapshots",
+        "RESTIC_PASSWORD_COMMAND=\"git push\" restic snapshots",
+        "borg --rsh \"git push\" check repo",
+        "borg --rsh=\"npm publish\" check repo",
+        "BORG_RSH=\"git push\" borg check repo",
+        "steep check --steep-command \"git push\"",
+        "steep check --steep-command=\"npm publish\"",
+    ] {
+        assert!(!is_safe_command(line), "`{line}` was approved");
+    }
+    for safe in [
+        "gotestsum --post-run-command \"echo done\"",
+        "gotestsum --post-run-command ./bin/tool",
+        "restic --password-command \"echo done\" snapshots",
+        "restic --password-command ./bin/tool snapshots",
+        "borg --rsh \"ssh -p 22\" check repo",
+        "borg --rsh ./bin/tool check repo",
+        "steep check --steep-command \"echo done\"",
+        "steep check --steep-command ./bin/tool",
+    ] {
+        assert!(is_safe_command(safe), "`{safe}` was refused");
+    }
+}
+
 fn declared_gotestsum_flags() -> (Vec<String>, Vec<String>, Vec<String>) {
     let source = include_str!("../commands/go/gotestsum.toml");
     let doc: toml::Value = toml::from_str(source).expect("valid gotestsum.toml");
