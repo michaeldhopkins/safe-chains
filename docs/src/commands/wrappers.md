@@ -14,7 +14,7 @@
 ### `env`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#env-invocation</a></p>
 
-- Strips flags (-i, --ignore-environment, -u, --unset) and KEY=VALUE pairs, then recursively validates the inner command.
+- Strips flags (-u, --unset) and KEY=VALUE pairs, then recursively validates the inner command; bare env -i KEY=VALUE prints only the given pairs.
 
 ### `hyperfine`
 <p class="cmd-url"><a href="https://github.com/sharkdp/hyperfine#readme">https://github.com/sharkdp/hyperfine#readme</a></p>
