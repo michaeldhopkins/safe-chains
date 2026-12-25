@@ -183,19 +183,25 @@ pub(crate) fn judge_leaf(tokens: &[Token], with_env: bool, classify: impl FnOnce
 /// line moves the write with it, exactly as it moves a relative operand. A leaf that declares a
 /// fixed target (`writes_cwd = "none"`), or that named what it wrote and declares no folder write,
 /// writes nothing here. The folder the harness reported is the session's own when it lies in the
-/// project root, and is not judged, nor is an unknown one (the unknown-folder mode's), nor a missing
-/// one, as for a relative path.
+/// project root, and is judged only inside a write-frozen folder (`.git`), where a file the tool
+/// writes is as protected as a named one. An unknown folder is not judged (the unknown-folder
+/// mode's), nor a missing one, as for a relative path.
 fn cwd_write_verdict(declared: Option<Anchor>, named_write: bool) -> Verdict {
     let in_folder = matches!(declared, Some(Anchor::ImplicitOutput | Anchor::ImplicitSource | Anchor::RunsFolderCode));
     let Some(cwd) = super::cwd().filter(|cwd| !is_unknown(cwd)) else {
         return Verdict::Allowed(SafetyLevel::Inert);
     };
-    if declared == Some(Anchor::Free) || (named_write && !in_folder) {
+    let frozen = crate::engine::resolve::frozen_reach::is_in_frozen_folder(&cwd);
+    let elsewhere = super::moved_by_cd() || !within_root(&cwd);
+    if declared == Some(Anchor::Free) || (named_write && !in_folder) || !(frozen || elsewhere) {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     let frame = FrameGuard::push(None);
-    let mut verdict = crate::engine::resolve::write_target_verdict(A_FILE_IN_THE_FOLDER);
-    if super::moved_by_cd() || !within_root(&cwd) {
+    let mut verdict = Verdict::Allowed(SafetyLevel::Inert);
+    if frozen {
+        verdict = verdict.combine(crate::engine::resolve::write_target_verdict(A_FILE_IN_THE_FOLDER));
+    }
+    if elsewhere {
         verdict = verdict.combine(crate::engine::resolve::write_target_verdict("."));
     }
     frame.pop();

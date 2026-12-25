@@ -32,3 +32,13 @@ fn an_ordinary_folder_of_the_project_keeps_the_verdict() {
         }
     }
 }
+
+#[test]
+fn a_session_rooted_at_the_home_folder_keeps_the_verdict() {
+    for home in ["/Users/probeuser", "/Users/probeuser/.claude"] {
+        let _ctx = enter(PathCtx::new(Some(home.to_string()), Root::Known(home.to_string()), None));
+        for command in WRITERS {
+            assert!(safe_chains::is_safe_command(command), "`{command}` was refused in {home}");
+        }
+    }
+}

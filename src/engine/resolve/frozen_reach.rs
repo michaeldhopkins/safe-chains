@@ -244,6 +244,16 @@ pub(crate) fn runs_unreviewed_code(path: &str) -> bool {
     is_packaged(last) || (path.ends_with('/') && is_frozen(last)) || dirs.split('/').any(|part| is_frozen(part) || is_packaged(part))
 }
 
+/// Whether the code at `path` is not the project's own: unreviewed, or in a sibling project.
+pub(crate) fn not_the_projects_own_code(path: &str) -> bool {
+    runs_unreviewed_code(path) || super::locus::classify_locus(path) == crate::engine::facet::LocalLocus::Adjacent
+}
+
+/// Whether the folder `path` names is a write-frozen folder or lies inside one.
+pub(crate) fn is_in_frozen_folder(path: &str) -> bool {
+    crate::pathctx::place(path, None).into_judged().split('/').any(is_frozen)
+}
+
 /// Whether a tool that runs the code of the folder `path` names would run files from installed
 /// packages or a frozen folder: the folder itself counts, since the tool reads the files inside it.
 pub(crate) fn is_unreviewed_folder(path: &str) -> bool {

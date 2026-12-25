@@ -4,7 +4,7 @@
 use super::capability::{executes, overwrites, reads_path_at, worst};
 use super::frozen_reach;
 use super::locus::{self, WordPosition, classify_locus, write_locus_at};
-use crate::engine::facet::{ExecutionTrust, LocalLocus, Profile, Scale};
+use crate::engine::facet::{ExecutionTrust, Profile, Scale};
 use crate::verdict::Verdict;
 
 /// The verdict for READING the content of `path` — used to gate an input-redirect source
@@ -108,8 +108,8 @@ pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
             "process-substitution executor — the code that would run is a command's output (§6)",
         ));
     }
-    if path.contains("://") || locus::url::file_url_local(path).is_some() || frozen_reach::runs_unreviewed_code(path) {
-        return crate::engine::bridge::project(&worst("URL, package or frozen-folder executor — the code is not the project's own (§6)"));
+    if path.contains("://") || locus::url::file_url_local(path).is_some() || frozen_reach::not_the_projects_own_code(path) {
+        return crate::engine::bridge::project(&worst("URL, package, frozen or sibling executor — the code is not the project's own (§6)"));
     }
     if path.split_whitespace().count() > 1 {
         let mut worst_seen = None;
@@ -129,11 +129,7 @@ pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
         let multi = worst_seen.unwrap_or_else(|| crate::engine::bridge::project(&worst("empty executor value")));
         return named.map_or(multi, |v| v.combine(multi));
     }
-    let locus = classify_locus(path);
-    if locus == LocalLocus::Adjacent {
-        return crate::engine::bridge::project(&worst("sibling project executor — the code is not the project's own (§6)"));
-    }
-    let cap = executes(locus, ExecutionTrust::CallerFile, "runs code from a named file");
+    let cap = executes(classify_locus(path), ExecutionTrust::CallerFile, "runs code from a named file");
     let whole = crate::engine::bridge::project(&Profile::of(vec![cap]));
     named.map_or(whole, |v| v.combine(whole))
 }
