@@ -210,6 +210,23 @@ struct PositionalScan {
     all_accepted: bool,
 }
 
+/// The words a flag that takes no value of its own covers, or `None` where `t` is no such flag.
+/// `Some(None)` is a number given apart that may not be read as one.
+fn bare_flag_words<S: FlagSet + ?Sized>(
+    t: &Token,
+    next: Option<&Token>,
+    standalone: &S,
+    tolerance: FlagTolerance,
+) -> Option<Option<usize>> {
+    if tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit()) {
+        return Some(Some(1));
+    }
+    if t.len() == 2 && tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(t.as_bytes()[1])) {
+        return Some(separate_number_words(next).map(|words| words + 1));
+    }
+    standalone.contains_flag(t).then_some(Some(1))
+}
+
 fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tokens: &[Token],
     standalone: &S,
@@ -246,9 +263,8 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
             continue;
         }
 
-        let numeric = tolerance.numeric_dash && t.len() > 1 && t[1..].bytes().all(|b| b.is_ascii_digit());
-        if numeric || standalone.contains_flag(t) {
-            i += 1;
+        if let Some(words) = bare_flag_words(t, tokens.get(i + 1), standalone, tolerance) {
+            i += words?;
             continue;
         }
 
@@ -276,22 +292,14 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
             return None;
         }
 
-        if t.starts_with("--") {
-            if tolerance.unknown.allows_long() {
-                saw(t.as_str());
-                i += 1;
-                continue;
+        let long = t.starts_with("--");
+        if long || (tolerance.single_dash_words && t.len() > 1) {
+            if !(if long { tolerance.unknown.allows_long() } else { tolerance.unknown.allows_short() }) {
+                return None;
             }
-            return None;
-        }
-
-        if tolerance.single_dash_words && t.len() > 1 {
-            if tolerance.unknown.allows_short() {
-                saw(t.as_str());
-                i += 1;
-                continue;
-            }
-            return None;
+            saw(t.as_str());
+            i += 1;
+            continue;
         }
 
         let bytes = t.as_bytes();
@@ -300,7 +308,11 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         while j < bytes.len() {
             let b = bytes[j];
             if tolerance.values.is_some_and(|rules| rules.glued_number.contains_short(b)) {
-                j += 1 + bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
+                let digits = bytes[j + 1..].iter().take_while(|d| d.is_ascii_digit()).count();
+                if j + 1 == bytes.len() {
+                    i += separate_number_words(tokens.get(i + 1))?;
+                }
+                j += 1 + digits;
                 continue;
             }
             let glued = tolerance.values.is_some_and(|rules| rules.glued.contains_short(b));
@@ -326,6 +338,16 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         i += 1;
     }
     Some(PositionalScan { count, all_accepted })
+}
+
+/// How many words a flag that takes an optional number takes from the next one. A word that opens
+/// with a digit is that flag's, and what follows the digits in it is read as more flags (`lsof -o
+/// 5v` runs `-v`), so anything but a whole number is not read.
+fn separate_number_words(next: Option<&Token>) -> Option<usize> {
+    let Some(word) = next.map(Token::as_str).filter(|word| word.starts_with(|c: char| c.is_ascii_digit())) else {
+        return Some(0);
+    };
+    word.bytes().all(|b| b.is_ascii_digit()).then_some(1)
 }
 
 #[cfg(test)]

@@ -9,13 +9,8 @@ use safe_chains::is_safe_command;
 #[test]
 fn the_second_operand_is_still_seen_as_the_file_written() {
     for line in [
-        "xxd -r -c -o ./hex ~/.zshrc",
-        "xxd -r -o -c ./hex ~/.zshrc",
-        "xxd -r -s -o ./hex ~/.zshrc",
-        "xxd -r -len -o ./hex ~/.zshrc",
-        "xxd -r --cols -o ./hex ~/.zshrc",
-        "xxd -r --color ./hex ~/.zshrc",
-        "uniq -f -c ./in ./out",
+        "xxd -r -c -o ./hex ~/.zshrc", "xxd -r -o -c ./hex ~/.zshrc", "xxd -r -s -o ./hex ~/.zshrc", "xxd -r -len -o ./hex ~/.zshrc",
+        "xxd -r --cols -o ./hex ~/.zshrc", "xxd -r --color ./hex ~/.zshrc", "uniq -f -c ./in ./out",
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
