@@ -1195,7 +1195,6 @@ const EXECUTOR_FLAGS: &[(&str, &str)] = &[
     ("sandbox-exec -f {p} ls", "the profile deciding what the sandboxed process may do"),
     ("rsync --rsh {p} ./src/ ./dst/", "the remote shell rsync executes"),
     ("rsync -e {p} ./src/ ./dst/", "same flag, short spelling"),
-    ("gotestsum --raw-command {p}", "replaces the test command with this program"),
     ("gotestsum --post-run-command {p}", "run after the test run"),
     ("mypy --python-executable {p} ./src", "mypy runs it to inspect the environment"),
     ("pip-sync --python-executable {p}", "pip-sync invokes it to install"),

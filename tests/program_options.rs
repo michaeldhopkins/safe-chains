@@ -111,7 +111,6 @@ fn honest_uses_stay_approved() {
         "mypy --python-executable=python3 a.py", "pip-sync --python-executable .venv/bin/python", "helmfile --helm-binary helm3 lint",
         "helmfile -b helm lint", "helmfile -b ./bin/helm lint", "kustomize build --helm-command helm .",
         "steep check --steep-command steep", "steep check --steep-command=./bin/steep", "tcpdump -r a.pcap -z gzip",
-        "gotestsum --raw-command ./script.sh",
     ] {
         assert!(ok(line), "{line}");
     }
@@ -124,6 +123,7 @@ fn the_words_after_the_separator_are_judged_as_the_command_they_become() {
         "leaks -atExit -- unknown-program-zz",
         "leaks --atExit -- sh -c unknown-program-zz",
         "gotestsum --raw-command -- unknown-program-zz",
+        "gotestsum --raw-command ./script.sh",
         "gotestsum --format testname --raw-command -- sh -c unknown-program-zz",
         "gotestsum -- -exec unknown-program-zz ./...",
         "gotestsum -- -toolexec=unknown-program-zz ./...",

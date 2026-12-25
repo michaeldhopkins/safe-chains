@@ -64,6 +64,7 @@ fn reading_into_a_listed_variable_is_refused_since_its_value_is_unknown() {
         "export -T X chpwd_functions; X=f; cd src",
         "readonly -T X=f chpwd_functions; cd src",
         "typeset -gT X HOME",
+        "typeset -T X words; X=a:b",
         "declare HOM?=x; git log",
         "export GIT_DI[R]=x; git status",
         "typeset HOM{E,}=x; git log",
@@ -78,7 +79,7 @@ fn reading_into_a_listed_variable_is_refused_since_its_value_is_unknown() {
     }
     for cmd in [
         "read -r line <<< x", "read -p 'Name?' line <<< x", "read 'line?Name? ' <<< x", "read XHOME <<< x", "echo HOME",
-        "typeset -T X words; X=a:b", "export FOO=\"$BAR\"", "declare x=$(echo hi)",
+        "export FOO=\"$BAR\"", "declare x=$(echo hi)",
     ] {
         assert!(allowed(cmd), "should be allowed: {cmd}");
     }
