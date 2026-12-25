@@ -6022,6 +6022,68 @@ run-s --version	inert
 run-s -h	inert
 run-s -v	inert
 run-s x	denied
+rust-lld	denied
+rust-lld --help	inert
+rust-lld --help --version	denied
+rust-lld --help x	denied
+rust-lld --version	inert
+rust-lld -V	inert
+rust-lld -flavor	denied
+rust-lld -flavor darwin	denied
+rust-lld -flavor darwin --help	inert
+rust-lld -flavor darwin --help --version	inert
+rust-lld -flavor darwin --help x	denied
+rust-lld -flavor darwin --version	inert
+rust-lld -flavor darwin -help	inert
+rust-lld -flavor darwin x	denied
+rust-lld -flavor gnu	denied
+rust-lld -flavor gnu --help	inert
+rust-lld -flavor gnu --help --version	inert
+rust-lld -flavor gnu --help x	denied
+rust-lld -flavor gnu --plugin /tmp/evil.so	denied
+rust-lld -flavor gnu --version	inert
+rust-lld -flavor gnu -V	inert
+rust-lld -flavor gnu -h soname	denied
+rust-lld -flavor gnu -o out a.o	denied
+rust-lld -flavor gnu -v	inert
+rust-lld -flavor gnu @/etc/passwd	denied
+rust-lld -flavor gnu x	denied
+rust-lld -flavor ld	denied
+rust-lld -flavor ld --help	inert
+rust-lld -flavor ld --help --version	inert
+rust-lld -flavor ld --help x	denied
+rust-lld -flavor ld --version	inert
+rust-lld -flavor ld -V	inert
+rust-lld -flavor ld -v	inert
+rust-lld -flavor ld x	denied
+rust-lld -flavor ld64	denied
+rust-lld -flavor ld64 --help	inert
+rust-lld -flavor ld64 --help --version	inert
+rust-lld -flavor ld64 --help x	denied
+rust-lld -flavor ld64 --version	inert
+rust-lld -flavor ld64 -help	inert
+rust-lld -flavor ld64 x	denied
+rust-lld -flavor link	denied
+rust-lld -flavor link --version	inert
+rust-lld -flavor link --version -?	inert
+rust-lld -flavor link --version x	denied
+rust-lld -flavor link -?	inert
+rust-lld -flavor link -help	inert
+rust-lld -flavor link /version	denied
+rust-lld -flavor link x	denied
+rust-lld -flavor wasm	denied
+rust-lld -flavor wasm --help	inert
+rust-lld -flavor wasm --help --version	inert
+rust-lld -flavor wasm --help x	denied
+rust-lld -flavor wasm --version	inert
+rust-lld -flavor wasm -V	inert
+rust-lld -flavor wasm -v	inert
+rust-lld -flavor wasm x	denied
+rust-lld -flavor x	denied
+rust-lld -h	inert
+rust-lld -v	inert
+rust-lld a.o	denied
+rust-lld x	denied
 rustc	denied
 rustc +	denied
 rustc +../x	denied
