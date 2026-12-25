@@ -110,6 +110,9 @@ fn at_or_below_a_trust_root(path: &str) -> bool {
     let Some(absolute) = crate::pathctx::join_cwd(cwd.as_deref(), path).filter(|p| p.starts_with('/')) else {
         return false;
     };
+    if absolute == crate::pathctx::UNRESOLVED_CWD {
+        return true;
+    }
     let mut current = absolute.as_str();
     while let Some((parent, _)) = current.rsplit_once('/') {
         let parent = if parent.is_empty() { "/" } else { parent };

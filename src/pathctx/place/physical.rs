@@ -33,6 +33,7 @@ const MAX_STEPS: usize = 8192;
 #[derive(Clone)]
 enum Lookup {
     Missing,
+    Unreadable,
     Other,
     Link(Option<String>),
 }
@@ -40,6 +41,15 @@ enum Lookup {
 thread_local! {
     static MEMO: RefCell<HashMap<String, Lookup>> = RefCell::new(HashMap::new());
     static EVALUATIONS: Cell<usize> = const { Cell::new(0) };
+    #[cfg(test)]
+    static CHDIR_RESOLUTIONS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(in crate::pathctx) fn count_chdir_resolutions<T>(f: impl FnOnce() -> T) -> (T, usize) {
+    let before = CHDIR_RESOLUTIONS.get();
+    let out = f();
+    (out, CHDIR_RESOLUTIONS.get().saturating_sub(before))
 }
 
 /// Every lookup made while an evaluation is in force is remembered until it ends, so all the checks
@@ -80,7 +90,8 @@ fn lookup(path: &str) -> Lookup {
             Lookup::Link(std::fs::read_link(path).ok().and_then(|t| t.to_str().map(str::to_string)))
         }
         Ok(_) => Lookup::Other,
-        Err(_) => Lookup::Missing,
+        Err(err) if matches!(err.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => Lookup::Missing,
+        Err(_) => Lookup::Unreadable,
     };
     if remember {
         MEMO.with(|m| m.borrow_mut().insert(path.to_string(), found.clone()));
@@ -123,6 +134,8 @@ pub(in crate::pathctx) fn resolve(raw: &str, follow_last: bool) -> Option<String
 /// `root`): when nothing exists under either reading and the resolved folder still holds a pattern
 /// character without existing as a plain name, it is unresolvable.
 pub(in crate::pathctx) fn resolve_chdir(raw: &str) -> Option<String> {
+    #[cfg(test)]
+    CHDIR_RESOLUTIONS.set(CHDIR_RESOLUTIONS.get() + 1);
     resolve_with(raw, true, true)
 }
 
@@ -138,7 +151,7 @@ fn resolve_with(raw: &str, follow_last: bool, chdir: bool) -> Option<String> {
     let follow_last = follow_last || path.ends_with('/') || path.ends_with("/.");
     let mut budget = Budget { entries: 0, matches: 0, steps: 0 };
     let state = WalkState { done: Vec::new(), links: Vec::new(), missing: None, unmatched_at: None, respelled: false };
-    let Some(readings) = walk_readings(state, parts(path, true), follow_last, &mut budget) else {
+    let Some(readings) = walk_readings(state, parts(path, true), follow_last, chdir, &mut budget) else {
         return Some(crate::pathctx::UNRESOLVED_CWD.to_string());
     };
     if readings.is_empty() {
@@ -214,7 +227,13 @@ fn step_parent(state: &mut WalkState) -> bool {
     true
 }
 
-fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follow_last: bool, budget: &mut Budget) -> Option<Vec<Reading>> {
+fn walk_readings(
+    mut state: WalkState,
+    mut todo: VecDeque<(String, bool)>,
+    follow_last: bool,
+    chdir: bool,
+    budget: &mut Budget,
+) -> Option<Vec<Reading>> {
     while let Some((part, expandable)) = todo.pop_front() {
         if part == "." {
             continue;
@@ -252,7 +271,7 @@ fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follo
             for name in candidates {
                 let mut next = todo.clone();
                 next.push_front((name, false));
-                out.extend(walk_readings(state.clone(), next, follow_last, budget)?);
+                out.extend(walk_readings(state.clone(), next, follow_last, chdir, budget)?);
             }
             return Some(out);
         }
@@ -282,6 +301,13 @@ fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follo
             }
             Lookup::Other => state.done.push(part),
             Lookup::Missing => {
+                state.missing = Some(state.done.len());
+                state.done.push(part);
+            }
+            Lookup::Unreadable => {
+                if chdir || todo.iter().any(|(p, _)| p == "..") {
+                    return None;
+                }
                 state.missing = Some(state.done.len());
                 state.done.push(part);
             }

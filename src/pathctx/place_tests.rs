@@ -579,9 +579,11 @@ fn home_dotdot_links_and_system_links_behave_per_os() {
     crate::engine::resolve::regions::with_os("linux", || {
         assert!(!super::names_data_volume_dotdot("/home/u/proj/a/../b"));
         assert_eq!(super::lexical::lexical_join("/home/u/proj", "../sib"), "/home/u/sib");
-        assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some("/home/u/proj"));
-        if !cfg!(target_os = "macos") {
+        if cfg!(target_os = "macos") {
+            assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some(super::UNRESOLVED_CWD));
+        } else {
             let linux_root = "/home/u/proj";
+            assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some(linux_root));
             let _ctx = enter(PathCtx::new(Some(format!("{linux_root}/sub")), super::Root::Known(linux_root.to_string()), None));
             assert_eq!(place("../a", Some(Use::Read)).judged(), "a");
             assert_eq!(place("/home/u/proj/a/../b", Some(Use::Read)).judged(), "b");
@@ -632,12 +634,24 @@ fn plain_cd_checks_physical_only_when_dotdot_follows_a_component() {
     symlink("loop_a", format!("{root}/loop_b")).expect("loop_b");
 
     let _ctx = enter(PathCtx::new(Some(root.clone()), super::Root::Known(root.clone()), None));
-    assert_eq!(super::join_cwd(Some(&root), "src").as_deref(), Some(format!("{root}/src").as_str()));
-    assert_eq!(super::join_cwd(Some(&root), "src/../other").as_deref(), Some(format!("{root}/other").as_str()));
-    assert_eq!(super::join_cwd(Some(&root), "same_link/../other").as_deref(), Some(format!("{root}/other").as_str()));
+    let (res, calls) = super::place::physical::count_chdir_resolutions(|| super::join_cwd(Some(&root), "src"));
+    assert_eq!(res.as_deref(), Some(format!("{root}/src").as_str()));
+    assert_eq!(calls, 0, "no extra disk reads without ..");
+
+    let (res, calls) = super::place::physical::count_chdir_resolutions(|| super::join_cwd(Some(&root), "src/../other"));
+    assert_eq!(res.as_deref(), Some(format!("{root}/other").as_str()));
+    assert_eq!(calls, 1, "one resolution for plain cd with ..");
+
+    let (res, calls) = super::place::physical::count_chdir_resolutions(|| super::join_cwd(Some(&root), "same_link/../other"));
+    assert_eq!(res.as_deref(), Some(format!("{root}/other").as_str()));
+    assert_eq!(calls, 1, "one resolution for same-place link cd with ..");
+
     assert_eq!(super::join_cwd(Some(&root), "out_link/..").as_deref(), Some(super::UNRESOLVED_CWD));
     assert_eq!(super::join_cwd(Some(&format!("{root}/out_link")), "..").as_deref(), Some(super::UNRESOLVED_CWD));
-    assert_eq!(super::join_cwd(Some(&root), "loop_a/..").as_deref(), Some(super::UNRESOLVED_CWD));
+
+    let (res, calls) = super::place::physical::count_chdir_resolutions(|| super::join_cwd(Some(&root), "loop_a/.."));
+    assert_eq!(res.as_deref(), Some(super::UNRESOLVED_CWD));
+    assert_eq!(calls, 1, "one resolution for unreadable/looping link cd with ..");
 
     let locked = std::path::PathBuf::from(format!("{root}/locked"));
     let mut perms = std::fs::metadata(&locked).expect("meta").permissions();

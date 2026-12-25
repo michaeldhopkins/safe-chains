@@ -115,6 +115,9 @@ fn protection_or_ancestor_covers(path: &str) -> bool {
     let Some(norm) = crate::pathctx::join_cwd(None, path).filter(|p| p.starts_with('/')) else {
         return region_node_covers(path);
     };
+    if norm == crate::pathctx::UNRESOLVED_CWD {
+        return true;
+    }
     let mut cur = norm.as_str();
     loop {
         if region_node_covers(cur) {

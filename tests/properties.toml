@@ -903,6 +903,7 @@ owed = [
 "src/handlers/followed_read.rs" = "lists the tree a command that follows links would read"
 "src/handlers/followed_read/ackrc.rs" = "reads the environment and the ack config files it names"
 "src/handlers/followed_read/archive.rs" = "lists the trees pax, 7z and diff read when they follow links"
+"src/pathctx/place/boot_volume.rs" = "reads /Volumes symlink targets once to identify the macOS boot volume link"
 "src/pathctx/place/physical.rs" = "reads the filesystem: lstat, readlink and directory listings along a path"
 "src/pathctx/place.rs" = "reads the thread-local directory context and, through place/physical, the filesystem"
 "src/registry/custom.rs" = "reads .safe-chains.toml and ~/.config/safe-chains.toml"

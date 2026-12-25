@@ -15,6 +15,7 @@ use super::lexical::{
 };
 use super::{CURRENT, UNRESOLVED_CWD, anchor, folder};
 
+pub(in crate::pathctx) mod boot_volume;
 pub(in crate::pathctx) mod physical;
 
 thread_local! {
@@ -360,11 +361,47 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         }
         format!("{}/{expanded}", c.trim_end_matches('/'))
     };
-    if names_data_volume_dotdot(&raw) {
-        return Some(UNRESOLVED_CWD.to_string());
+    Some(chdir_lands(&raw, physical))
+}
+
+fn has_dotdot_after_component(path: &str) -> bool {
+    path.split('/')
+        .filter(|s| !matches!(*s, "" | "."))
+        .skip_while(|s| *s == "..")
+        .skip(1)
+        .any(|s| s == "..")
+}
+
+fn chdir_lands(raw: &str, physical: bool) -> String {
+    let lexical = lexical_join("/", raw);
+    if lexical == UNRESOLVED_CWD {
+        return lexical;
     }
-    let resolved = physical.then(|| physical::resolve_chdir(&raw)).flatten();
-    Some(resolved.unwrap_or_else(|| lexical_join("/", &raw)))
+    if physical {
+        return physical::resolve_chdir(raw).unwrap_or(lexical);
+    }
+    if !has_dotdot_after_component(raw) {
+        return lexical;
+    }
+    let (disk_raw, disk_lexical) = match here_below(raw) {
+        Some(disk) => {
+            let lex = lexical_join("/", &disk);
+            if lex == UNRESOLVED_CWD {
+                return UNRESOLVED_CWD.to_string();
+            }
+            (std::borrow::Cow::Owned(disk), std::borrow::Cow::Owned(lex))
+        }
+        None => (std::borrow::Cow::Borrowed(raw), std::borrow::Cow::Borrowed(lexical.as_str())),
+    };
+    match physical::resolve_chdir(&disk_raw) {
+        None => lexical,
+        Some(followed) if followed != UNRESOLVED_CWD => {
+            use crate::engine::resolve::regions::Spelled;
+            let lex_followed = physical::resolve_chdir(&disk_lexical).unwrap_or_else(|| disk_lexical.into_owned());
+            if Spelled::of(&lex_followed) == Spelled::of(&followed) { lexical } else { UNRESOLVED_CWD.to_string() }
+        }
+        Some(_) => UNRESOLVED_CWD.to_string(),
+    }
 }
 
 /// Base directory and relative tail where `cd` of a declared substitution lands. `None` when

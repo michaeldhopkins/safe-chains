@@ -240,8 +240,15 @@ pub(crate) fn is_data_volume_prefix<S: AsRef<str>>(segments: &[S]) -> bool {
         let seg = segments[i].as_ref();
         if may_be_one_name(seg, ".nofollow") || may_be_one_name(seg, "private") {
             i += 1;
-        } else if may_be_one_name(seg, ".resolve") || (is_macos && may_be_one_name(seg, "Volumes")) {
+        } else if may_be_one_name(seg, ".resolve") {
             i = (i + 2).min(segments.len());
+        } else if is_macos
+            && may_be_one_name(seg, "Volumes")
+            && segments
+                .get(i + 1)
+                .is_some_and(|name| super::place::boot_volume::is_boot_volume_link(name.as_ref()))
+        {
+            i += 2;
         } else {
             break;
         }

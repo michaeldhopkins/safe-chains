@@ -396,7 +396,8 @@ impl LinkFixture {
             format!("{unknown_root}/a/b"),
             format!("{unknown_root}/sub"),
             format!("{unknown_root}/other"),
-            format!("{outside}"),
+            outside.clone(),
+            format!("{base_short}/fake-home/.claude"),
             format!("{real_parent}/app/sub"),
             format!("{real_parent}/app/other"),
         ] {
@@ -406,7 +407,7 @@ impl LinkFixture {
         std::fs::write(format!("{root}/other/x.sh"), "echo ok\n").expect("write");
         std::fs::write(format!("{root}/x.sh"), "echo ok\n").expect("write");
         std::fs::write(format!("{outside}/x.sh"), "echo evil\n").expect("write");
-        std::fs::write(format!("{base_short}/outside/secret"), "s\n").expect("write");
+        std::fs::write(format!("{base_short}/fake-home/.claude/.credentials.json"), "{}\n").expect("write");
 
         std::os::unix::fs::symlink(&outside, format!("{root}/a/b/ol")).expect("symlink ol");
         std::os::unix::fs::symlink(&outside, format!("{unknown_root}/a/b/ol")).expect("symlink unknown ol");
@@ -501,7 +502,8 @@ fn cd_through_outside_or_divergent_link_asks_while_same_place_keeps_answer() {
         "cd a/b/ol && cd ../evil && bash x.sh".to_string(),
         "cd a/b/ol && cd .. && echo x > a.txt".to_string(),
         "pushd a/b/ol/../evil && bash x.sh".to_string(),
-        "cd a/b/ol && cat ../secret".to_string(),
+        "cd a/b/ol && cat ../../fake-home/.claude/.credentials.json".to_string(),
+        "cd a/b/ol && bash ../evil/x.sh".to_string(),
         "cd deep_link/.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && bash x.sh".to_string(),
