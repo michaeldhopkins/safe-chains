@@ -469,8 +469,8 @@ Aliases: `pip3`
 ### `sphinx-build`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>
 
-- Allowed standalone flags: --builders, --color, --exception-on-warning, --fail-on-warning, --fresh-env, --full-traceback, --help, --isolated, --keep-going, --nitpicky, --no-color, --pdb, --quiet, --really-quiet, --show-traceback, --silent, --verbose, --version, --write-all, -E, -I, -M, -N, -P, -Q, -T, -W, -a, -b, -h, -n, -q, -v
-- Allowed valued flags: --builder, --conf-dir, --doctree-dir, --filenames, --html-define, --include, --jobs, --language, --name-suffix, --tag, --warning-file, -A, -c, -d, -j, -t, -w
+- Allowed standalone flags: --builders, --color, --exception-on-warning, --fail-on-warning, --fresh-env, --full-traceback, --help, --isolated, --keep-going, --nitpicky, --no-color, --pdb, --quiet, --really-quiet, --show-traceback, --silent, --verbose, --version, --write-all, -E, -I, -M, -N, -P, -Q, -T, -W, -a, -h, -n, -q, -v
+- Allowed valued flags: --builder, --conf-dir, --doctree-dir, --filenames, --html-define, --include, --jobs, --language, --name-suffix, --tag, --warning-file, -A, -b, -c, -d, -j, -t, -w
 
 ### `sphinx-quickstart`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/en/master/man/sphinx-quickstart.html">https://www.sphinx-doc.org/en/master/man/sphinx-quickstart.html</a></p>

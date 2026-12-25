@@ -855,7 +855,7 @@ Aliases: `g++`, `cc`, `c++`
 - **list expired**: Flags: --help, -h. Valued: --source, -s
 - **list future**: Flags: --help, -h. Valued: --source, -s
 - **list published**: Flags: --help, -h. Valued: --source, -s
-- **new**: Flags: --force, --help, --quiet, -f, -h. Valued: --baseURL, --contentDir, --environment, --kind, --source, -b, -c, -e, -k, -s
+- **new**: Flags: --force, --help, --quiet, -h. Valued: --baseURL, --contentDir, --environment, --kind, --source, -b, -c, -e, -k, -s
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
 
@@ -2200,8 +2200,8 @@ Aliases: `python`
 ### `webpack`
 <p class="cmd-url"><a href="https://webpack.js.org/api/cli/">https://webpack.js.org/api/cli/</a></p>
 
-- Allowed standalone flags: --analyze, --bail, --cache, --color, --devtool, --disable-interpret, --env, --extends, --fail-on-warnings, --help, --hot, --json, --mode, --no-cache, --no-color, --no-stats, --no-watch, --no-watch-options-stdin, --profile, --progress, --target, --version, --watch, --watch-options-stdin, -d, -h, -j, -t, -v, -w
-- Allowed valued flags: -c, -o, --config, --config-name, --entry, --merge, --name, --node-env, --output-clean, --output-filename, --output-path, --output-public-path, --source-map, --stats
+- Allowed standalone flags: --analyze, --bail, --cache, --color, --devtool, --disable-interpret, --env, --extends, --fail-on-warnings, --help, --hot, --json, --mode, --no-cache, --no-color, --no-stats, --no-watch, --no-watch-options-stdin, --profile, --progress, --target, --version, --watch, --watch-options-stdin, -d, -h, -j, -v, -w
+- Allowed valued flags: -c, -o, -t, --config, --config-name, --entry, --merge, --name, --node-env, --output-clean, --output-filename, --output-path, --output-public-path, --source-map, --stats
 - Bare invocation allowed
 
 ### `workon`
