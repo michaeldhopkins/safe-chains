@@ -7,7 +7,7 @@
 //! run of characters within its component, and the path is refused when a protected node could
 //! then name it. A non-ASCII name that could not be a protected one is unaffected.
 
-use super::metadata::{glob_may_match, wildcard_may_match};
+use super::metadata::{glob_may_match, non_ascii_may_match};
 use super::{Matcher, REGIONS, Role, home_spelling, more_restrictive};
 use unicode_normalization::UnicodeNormalization;
 
@@ -75,7 +75,7 @@ fn fits(pattern: &str, name: &str) -> bool {
 }
 
 fn fits_segment(pattern: &str, name: &str) -> bool {
-    if pattern.contains(['*', '?', '[']) { wildcard_may_match(pattern, name) } else { pattern.eq_ignore_ascii_case(name) }
+    if pattern.contains(['*', '?', '[']) { non_ascii_may_match(pattern, name) } else { pattern.eq_ignore_ascii_case(name) }
 }
 
 fn fits_all(pattern: &[String], node: &[&str]) -> bool {

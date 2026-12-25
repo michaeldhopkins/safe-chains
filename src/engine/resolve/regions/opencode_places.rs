@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
-use super::metadata::{could_be_the_component, glob_may_match};
+use super::metadata::{could_be_the_component, glob_names_protected};
 use crate::pathctx;
 
 #[derive(PartialEq)]
@@ -9,6 +9,7 @@ struct Anchor {
     lexical: PathBuf,
     physical: PathBuf,
     pointed_at: bool,
+    exists: bool,
 }
 
 #[derive(Default)]
@@ -118,8 +119,10 @@ fn setting_places(raw: &OsStr, homes: &[PathBuf], bases: &[PathBuf]) -> Option<V
 fn anchor(raw: &Path, from_setting: bool) -> Anchor {
     let lexical = normalize_lexical(raw);
     let physical = resolve_physical(&lexical);
-    let linked = std::fs::symlink_metadata(&lexical).is_ok_and(|meta| meta.file_type().is_symlink());
-    Anchor { lexical, physical, pointed_at: from_setting || linked }
+    let meta = if pathctx::target_is_remote() { None } else { std::fs::symlink_metadata(&lexical).ok() };
+    let exists = meta.is_some();
+    let linked = meta.is_some_and(|meta| meta.file_type().is_symlink());
+    Anchor { lexical, physical, pointed_at: from_setting || linked, exists }
 }
 
 fn push_unique(list: &mut Vec<Anchor>, new: Anchor) {
@@ -185,7 +188,7 @@ impl OpenCodePlaces {
 
     pub(crate) fn covers(&self, candidate: &Path, fold: bool, asked: Asked) -> bool {
         let lands = |a: &Anchor, extent: Extent| {
-            let globs = asked.shell && a.pointed_at;
+            let globs = asked.shell && (a.pointed_at || a.exists);
             let how = Comparison { fold, extent, globs };
             [&a.lexical, &a.physical].iter().any(|place| could_land(candidate, place, how))
         };
@@ -214,7 +217,7 @@ impl OpenCodePlaces {
 
 fn same_component(spelled: Component<'_>, expected: Component<'_>, fold: bool, globs: bool) -> bool {
     match (spelled.as_os_str().to_str(), expected.as_os_str().to_str()) {
-        (Some(p), Some(e)) => could_be_the_component(p, e, fold) || (globs && p.contains(['*', '?', '[']) && glob_may_match(p, e)),
+        (Some(p), Some(e)) => could_be_the_component(p, e, fold) || (globs && glob_names_protected(p, e)),
         _ => spelled == expected,
     }
 }

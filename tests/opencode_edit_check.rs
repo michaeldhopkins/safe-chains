@@ -380,3 +380,95 @@ fn setup_updates_the_shipped_0248_double_dash_plugin() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("plugin updated"), "0.248 shipped plugin must update cleanly: {stdout}");
 }
+
+#[test]
+fn short_globs_for_hooks_json_ask_through_claude_and_opencode_hooks() {
+    let fixture = Fixture::new();
+    std::fs::create_dir_all(fixture.project.join(".agents")).expect("mkdir .agents");
+    std::fs::create_dir_all(fixture.project.join("_agents")).expect("mkdir _agents");
+
+    let run_claude = |command: &str| -> String {
+        let envelope = serde_json::json!({
+            "tool_name": "Bash",
+            "tool_input": { "command": command },
+            "cwd": fixture.project,
+        })
+        .to_string();
+        let mut hook = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        hook.args(["hook", "claude"])
+            .current_dir(&fixture.project)
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("CLAUDE_PROJECT_DIR", &fixture.project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = hook.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+
+    let cases = [
+        "cp a.json .agents/h*.json",
+        "cp a.json .agents/*.json",
+        "cp a.json .agents/*",
+        "tee .agents/h*.json",
+        "sed -i s/a/b/ .agents/*.json",
+        "mv a.json .agents/h*.json",
+        "cd .agents && cp ../a.json h*.json",
+        "cp a.json _agents/h*.json",
+        "cp a.json .agents/ho*.json",
+    ];
+    for command in cases {
+        let claude_out = run_claude(command);
+        assert!(!claude_out.contains("\"allow\""), "claude hook wrongly allowed `{command}` (absent): {claude_out}");
+        assert_eq!(fixture.shell(&[], command), "ask", "opencode hook wrongly allowed `{command}` (absent)");
+    }
+    std::fs::write(fixture.project.join(".agents/hooks.json"), "{}").expect("write .agents/hooks.json");
+    std::fs::write(fixture.project.join("_agents/hooks.json"), "{}").expect("write _agents/hooks.json");
+    for command in cases {
+        let claude_out = run_claude(command);
+        assert!(!claude_out.contains("\"allow\""), "claude hook wrongly allowed `{command}` (present): {claude_out}");
+        assert_eq!(fixture.shell(&[], command), "ask", "opencode hook wrongly allowed `{command}` (present)");
+    }
+}
+
+#[test]
+fn short_globs_for_opencode_config_ask_only_when_config_exists() {
+    let fixture = Fixture::new();
+    for command in [
+        "rm *.json",
+        "rm target/*",
+        "cp a.json *.json",
+        "sed -i s/a/b/ *.json",
+        "cp a.json o*.json",
+        "rm o*.json",
+    ] {
+        assert_eq!(fixture.shell(&[], command), "allow", "without opencode.json `{command}` should stay ordinary");
+    }
+    assert_eq!(fixture.shell(&[], "cp a.json opencode.json"), "ask");
+    assert_eq!(fixture.shell(&[], "echo x > opencode.jsonc"), "ask");
+
+    std::fs::write(fixture.project.join("opencode.json"), "{}").expect("write opencode.json");
+    for command in [
+        "cp a.json o*.json",
+        "cp a.json *.json",
+        "cp a.json ????????.json",
+        "tee o*.json",
+        "sed -i s/a/b/ *.json",
+        "sed -i s/a/b/ o*.json",
+        "rm o*.json",
+        "rm *.json",
+        "echo x > o*",
+        "echo x > *.json",
+        "cp a.json op*.json",
+        "cp a.json opencode.*",
+        "cp a.json [o]pencode.json",
+    ] {
+        assert_eq!(fixture.shell(&[], command), "ask", "with opencode.json `{command}` must ask");
+    }
+    assert_eq!(fixture.shell(&[], "rm *.txt"), "allow");
+    assert_eq!(fixture.shell(&[], "cat *.json"), "allow");
+}

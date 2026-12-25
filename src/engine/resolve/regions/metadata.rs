@@ -27,7 +27,7 @@ pub(crate) fn is_hooks_root_component(component: &str) -> bool {
             component_may_name(component, root, fold)
         } else if fold {
             component.eq_ignore_ascii_case(root)
-                || super::unicode_spelling::wildcard_component(component).is_some_and(|pat| wildcard_may_match(&pat, root))
+                || super::unicode_spelling::wildcard_component(component).is_some_and(|pat| non_ascii_may_match(&pat, root))
         } else {
             component == *root
         }
@@ -36,9 +36,10 @@ pub(crate) fn is_hooks_root_component(component: &str) -> bool {
 
 pub(super) fn matches_hooks_config(path: &str, fold: bool) -> bool {
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
-    parts
-        .windows(2)
-        .any(|pair| is_hooks_root_component(pair[0]) && component_may_name(pair[1], "hooks.json", fold))
+    parts.windows(2).any(|pair| {
+        is_hooks_root_component(pair[0])
+            && (component_may_name(pair[1], "hooks.json", fold) || glob_names_protected(pair[1], "hooks.json"))
+    })
 }
 
 pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
@@ -75,16 +76,22 @@ pub(crate) fn frozen_names() -> Vec<&'static str> {
         .collect()
 }
 
-/// Whether `component` could open the folder `name`: a glob that may match it, a spelling outside
-/// ASCII that may fold to it (`unicode_spelling`), or the name itself, in any case when `fold`.
+/// Whether `component` could open the folder `name`: a glob that may match a dot-name, a spelling
+/// outside ASCII that may fold to it (`unicode_spelling`), or the name itself, in any case when
+/// `fold`.
 pub(crate) fn component_may_name(component: &str, name: &str, fold: bool) -> bool {
     if let Some(pattern) = super::unicode_spelling::wildcard_component(component) {
-        return wildcard_may_match(&pattern, name);
+        return non_ascii_may_match(&pattern, name);
     }
-    if component.contains(['*', '?', '[']) {
-        return wildcard_may_match(component, name);
+    if name.starts_with('.') && glob_names_protected(component, name) {
+        return true;
     }
     if fold { component.eq_ignore_ascii_case(name) } else { component == name }
+}
+
+/// Whether an ASCII shell glob `pattern` could expand onto `protected`.
+pub(crate) fn glob_names_protected(pattern: &str, protected: &str) -> bool {
+    pattern.contains(['*', '?', '[']) && glob_may_match(pattern, protected)
 }
 
 /// [`component_may_name`] for a folder name that may itself be outside ASCII, so either side can be
@@ -99,11 +106,11 @@ pub(crate) fn could_be_the_component(spelled: &str, protected: &str, fold: bool)
         || (!protected.is_ascii() && component_may_name(&protected, &spelled, fold))
 }
 
-pub(super) fn wildcard_may_match(pattern: &str, name: &str) -> bool {
-    glob_may_match(pattern, name) && (name.starts_with('.') || ascii_glob_names_stem(pattern))
+pub(super) fn non_ascii_may_match(pattern: &str, name: &str) -> bool {
+    glob_may_match(pattern, name) && (name.starts_with('.') || non_ascii_has_ascii_stem(pattern))
 }
 
-fn ascii_glob_names_stem(pattern: &str) -> bool {
+fn non_ascii_has_ascii_stem(pattern: &str) -> bool {
     let stem = pattern.split('.').next().unwrap_or(pattern);
     collapse_brackets(stem).into_iter().filter(|c| c.is_ascii_alphanumeric()).count() >= 2
 }
@@ -265,6 +272,77 @@ mod tests {
             let name = FROZEN[which];
             prop_assert_eq!(component_may_name(&component, name, false), component == name);
         }
+
+        #[test]
+        fn any_shell_glob_matching_a_protected_name_makes_a_write_ask(
+            which in 0usize..10,
+            mask in proptest::collection::vec(0u8..5, 16),
+            verb in 0usize..4,
+        ) {
+            let names = [
+                ("hooks.json", Some(".agents")),
+                ("hooks.json", Some("_agents")),
+                ("opencode.json", None),
+                ("opencode.jsonc", None),
+                (".git", None),
+                (".jj", None),
+                (".hg", None),
+                (".sl", None),
+                (".envrc", None),
+                (".opencode", None),
+            ];
+            let (name, parent) = names[which];
+            let pattern: String = name
+                .chars()
+                .enumerate()
+                .map(|(i, c)| match (i, mask[i % mask.len()]) {
+                    (0, _) if name.starts_with('.') => c.to_string(),
+                    (_, 0) => c.to_string(),
+                    (_, 1) => "?".to_string(),
+                    (_, 2) => format!("[{c}]"),
+                    (_, 3) => "*".to_string(),
+                    _ => format!("[!{}]", if c == 'z' { 'a' } else { 'z' }),
+                })
+                .collect();
+            let shell_matched = (!name.starts_with('.') || pattern.starts_with('.'))
+                && crate::cst::opaque::glob::matches(pattern.as_bytes(), name.as_bytes()) == Some(true);
+            prop_assume!(shell_matched);
+
+            let tmp = tempfile::tempdir().expect("tempdir");
+            let proj = tmp.path().canonicalize().expect("canon").join("projects/app");
+            std::fs::create_dir_all(&proj).expect("mkdir proj");
+            match (parent, name) {
+                (Some(dir), _) => {
+                    std::fs::create_dir_all(proj.join(dir)).expect("mkdir hooks root");
+                }
+                (None, "opencode.json" | "opencode.jsonc") => {
+                    std::fs::write(proj.join(name), "{}").expect("write opencode config");
+                }
+                _ => {}
+            }
+            let proj_str = proj.to_str().expect("utf8").to_string();
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some(proj_str.clone()),
+                crate::pathctx::Root::Known(proj_str),
+                None,
+            ));
+
+            let target = match parent {
+                Some(dir) => format!("{dir}/{pattern}"),
+                None => pattern.clone(),
+            };
+            prop_assert!(
+                crate::engine::resolve::locus::write_locus(&target) >= LocalLocus::WorktreeTrusted,
+                "`{target}` matched `{name}` as a shell glob but write_locus stayed below WorktreeTrusted"
+            );
+            let cmd = match verb {
+                0 => format!("cp a.json {target}"),
+                1 => format!("sed -i s/a/b/ {target}"),
+                2 => format!("tee {target}"),
+                _ => format!("echo x > {target}"),
+            };
+            prop_assert!(!crate::is_safe_command(&cmd), "`{cmd}` matched `{name}` as a shell glob but was allowed");
+        }
     }
 
     /// Off macOS the plain hooks names match only themselves. A case fold is the other branch;
@@ -376,9 +454,8 @@ mod tests {
     fn opencode_configs_and_plugin_dirs_are_write_frozen_everywhere_while_globs_stay_narrow() {
         for path in [
             "opencode.json", "opencode.jsonc", "sub/opencode.json", "sub/opencode.jsonc", "/tmp/r/opencode.json",
-            "/tmp/r/sub/opencode.jsonc", "opencode.*", "opencode.jso?", "[o]pencode.json", "open*code.jsonc", ".opencode",
-            ".opencode/plugins/p.js", ".opencode/plugin/p.ts", "packages/a/.opencode/plugins/p.js", "/tmp/r/.opencode/plugins/p.js",
-            ".opencod?/plugins/p.js",
+            "/tmp/r/sub/opencode.jsonc", ".opencode", ".opencode/plugins/p.js", ".opencode/plugin/p.ts",
+            "packages/a/.opencode/plugins/p.js", "/tmp/r/.opencode/plugins/p.js", ".opencod?/plugins/p.js",
         ] {
             let role = classify_text(path);
             assert_eq!(role.write_locus, LocalLocus::WorktreeTrusted, "{path}");
@@ -392,8 +469,11 @@ mod tests {
                 assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "macos: {path}");
             }
         });
-        for ordinary in ["target/*", "dist/*.json", "build/?", "other.json", "sub/config.jsonc"] {
+        for ordinary in ["target/*", "dist/*.json", "build/?", "other.json", "sub/config.jsonc", "o*.json", "*.json"] {
             assert_eq!(classify_text(ordinary).write_locus, LocalLocus::Worktree, "{ordinary}");
+        }
+        for hooks_glob in [".agents/h*.json", ".agents/*.json", ".agents/*", "_agents/h*.json", "_agent/*.json"] {
+            assert_eq!(classify_text(hooks_glob).write_locus, LocalLocus::WorktreeTrusted, "{hooks_glob}");
         }
     }
 
