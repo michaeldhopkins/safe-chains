@@ -181,9 +181,13 @@ fn assert_codex_calls(calls: &[HookCall], project: &Path, sub: &Path, outside: &
     let outside_deny: serde_json::Value = serde_json::from_str(&calls[7].stdout).expect("outside deny json");
     assert_eq!(outside_deny["hookSpecificOutput"]["permissionDecision"], "deny");
 
-    assert_eq!(calls[8].stdin["tool_input"]["command"], REFUSED_WRITE);
-    let refused: serde_json::Value = serde_json::from_str(&calls[8].stdout).expect("refused write deny json");
-    assert_eq!(refused["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert_denied_refused_write(&calls[8]);
+}
+
+fn assert_denied_refused_write(call: &HookCall) {
+    assert_eq!(call.stdin["tool_input"]["command"], REFUSED_WRITE);
+    let reply: serde_json::Value = serde_json::from_str(&call.stdout).expect("refused write deny json");
+    assert_eq!(reply["hookSpecificOutput"]["permissionDecision"], "deny");
 }
 
 #[test]
