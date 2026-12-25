@@ -54,7 +54,7 @@ pub(super) fn walk_depth() -> u32 {
 }
 
 impl ScopeWalk {
-    pub(super) fn enter() -> Self {
+    pub(super) fn enter(script: &super::Script) -> Self {
         let top = SCOPE_WALKS.with(|d| {
             let n = d.get();
             d.set(n + 1);
@@ -65,6 +65,7 @@ impl ScopeWalk {
             SCOPE_SPENT.with(|s| s.set(false));
             super::check::forget_poisoned_functions();
             super::arith::forget_numeric_names();
+            pathctx::read_shell_setters(script);
         }
         ScopeWalk
     }
@@ -73,6 +74,9 @@ impl ScopeWalk {
 impl Drop for ScopeWalk {
     fn drop(&mut self) {
         SCOPE_WALKS.with(|d| d.set(d.get().saturating_sub(1)));
+        if walk_depth() == 0 {
+            pathctx::forget_shell_setters();
+        }
     }
 }
 

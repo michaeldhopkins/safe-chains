@@ -37,7 +37,7 @@ pub(super) fn script_verdict(script: &Script) -> Verdict {
 /// per-segment explain classified the `ls` call without the definition in scope, the hook's coverage
 /// fallback (which uses the explainer) would re-allow the very thing the whole-command verdict denied.
 pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt) -> T, merge: impl Fn(T, T) -> T) -> Vec<T> {
-    let (_walk, _dot_names) = (ScopeWalk::enter(), super::opaque::glob::enter_dot_names(script));
+    let (_walk, _dot_names) = (ScopeWalk::enter(script), super::opaque::glob::enter_dot_names(script));
     let (_pager, _taint, _cdable_vars) =
         (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script), super::cd::enter_cdable_vars(script));
     let _globs = super::opaque::glob::enter_dropped_patterns(script);

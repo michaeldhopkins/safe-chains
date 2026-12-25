@@ -41,6 +41,7 @@ pub(crate) use place::{
 };
 pub use place::{join_cwd, join_cwd_mode};
 pub use vars::{LoopGuard, VarGuard, enter_loop_var, enter_var, expand_vars, names_a_loop_var};
+pub(crate) use vars::{forget_shell_setters, read_shell_setters};
 
 /// The working directory and project root for the command under evaluation.
 ///

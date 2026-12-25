@@ -50,9 +50,64 @@ pub(super) enum Bound {
 /// Variables bash or zsh sets by itself to a path, a word or command text, from their manuals.
 /// A value the line gave one of them may be gone by the time it is read.
 const SET_BY_THE_SHELL: &[&str] = &[
-    "_", "BASH_ARGV", "BASH_ARGV0", "BASH_COMMAND", "BASH_REMATCH", "BASH_SOURCE", "COPROC", "DIRSTACK", "FUNCNAME", "MAPFILE", "MATCH",
-    "OLDPWD", "OPTARG", "PWD", "READLINE_LINE", "REPLY", "argv", "dirstack", "match", "reply",
+    "_", "BASH_ARGV", "BASH_ARGV0", "BASH_COMMAND", "BASH_REMATCH", "BASH_SOURCE", "COPROC", "DIRSTACK", "FUNCNAME", "MAPFILE", "OLDPWD",
+    "OPTARG", "PWD", "READLINE_LINE", "dirstack",
 ];
+
+/// Names zsh and bash set only when a script asks, so a script's own variable of the same name
+/// keeps its value unless something in the line can ask. Each row: the names, the commands and
+/// operators that set them, and the pattern flags that do.
+type Asked = (&'static [&'static str], &'static [&'static str], &'static [&'static str]);
+
+const SET_WHEN_ASKED: &[Asked] = &[
+    (&["match", "MATCH"], &["=~", "-regex-match", "-pcre-match", "pcre_match", "zregexparse", "regexp-replace"], &["(#m)", "(#b)", "=~"]),
+    (&["reply", "REPLY"], &["read", "select", "vared", "getln", "zselect", "ztcp", "zsocket", "zparseopts"], &[]),
+    (&["argv"], &["set", "shift", "read", "vared", "zparseopts", "function"], &["()"]),
+];
+
+/// Words that run text the line does not show, which may ask for any of them.
+const RUNS_UNSEEN: &[&str] = &["eval", "source", "emulate", "autoload", "trap", "zle"];
+
+thread_local! {
+    static ASKED: RefCell<Option<Vec<&'static str>>> = const { RefCell::new(None) };
+}
+
+/// The names in [`SET_WHEN_ASKED`] that `line` can ask the shell to set. It reads the words and
+/// not the tree, so quoted text counts too.
+fn asked_for(line: &str) -> Vec<&'static str> {
+    let (mut words, mut unseen, mut starts) = (Vec::new(), false, true);
+    for raw in line.split_whitespace() {
+        let word: String = raw.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
+        let bare = word.trim_matches(|c| matches!(c, ';' | '{' | '}' | '(' | ')' | '&' | '|'));
+        unseen |= starts && (bare == "." || bare.starts_with('$')) || RUNS_UNSEEN.contains(&bare);
+        starts = word.ends_with([';', '|', '&', '{', '(', ')'])
+            || matches!(bare, "then" | "do" | "else" | "builtin" | "command")
+            || starts && bare.contains('=');
+        words.push(bare.to_string());
+    }
+    SET_WHEN_ASKED
+        .iter()
+        .filter(|(_, commands, flags)| {
+            unseen || words.iter().any(|w| commands.contains(&w.as_str())) || flags.iter().any(|f| line.contains(f))
+        })
+        .flat_map(|(names, ..)| names.iter().copied())
+        .collect()
+}
+
+/// Read the whole line once, for the outermost walk: an inner script is part of its text.
+pub(crate) fn read_shell_setters(line: &impl std::fmt::Display) {
+    ASKED.with(|a| *a.borrow_mut() = Some(asked_for(&line.to_string())));
+}
+
+pub(crate) fn forget_shell_setters() {
+    ASKED.with(|a| *a.borrow_mut() = None);
+}
+
+fn set_by_the_shell(name: &str) -> bool {
+    SET_BY_THE_SHELL.contains(&name)
+        || SET_WHEN_ASKED.iter().any(|(names, ..)| names.contains(&name))
+            && ASKED.with(|a| a.borrow().as_ref().is_none_or(|asked| asked.contains(&name)))
+}
 
 /// zsh keeps each pair as one value: an assignment to either name changes both.
 const TIED: &[(&str, &str)] = &[
@@ -73,7 +128,7 @@ const TIED: &[(&str, &str)] = &[
 pub(super) fn lookup(name: &str) -> Option<Bound> {
     let (seq, bound) = latest(name)?;
     let partner = TIED.iter().find_map(|&(a, b)| if name == a { Some(b) } else { (name == b).then_some(a) });
-    let replaced = SET_BY_THE_SHELL.contains(&name) || partner.and_then(latest).is_some_and(|(later, _)| later > seq);
+    let replaced = set_by_the_shell(name) || partner.and_then(latest).is_some_and(|(later, _)| later > seq);
     Some(if replaced { Bound::Value(crate::cst::eval::PATH_STANDIN.to_string()) } else { bound })
 }
 

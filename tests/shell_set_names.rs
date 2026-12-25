@@ -31,3 +31,44 @@ fn ordinary_values_and_numbers_are_judged_as_before() {
         assert!(is_safe_command(line), "`{line}` was refused");
     }
 }
+
+#[test]
+fn a_name_the_shell_sets_only_when_asked_keeps_the_scripts_value_until_it_is_asked() {
+    for name in ["match", "MATCH", "reply", "REPLY", "argv"] {
+        for line in [
+            format!("{name}=./a; rm -rf \"${name}\""),
+            format!("{name}=./a; find . -name x; rm -rf \"${name}\""),
+            format!("{name}=./a; if true; then rm -rf \"${name}\"; fi"),
+        ] {
+            assert!(is_safe_command(&line), "`{line}` was refused");
+        }
+    }
+}
+
+#[test]
+fn a_name_the_line_asks_the_shell_to_set_is_not_known() {
+    for (name, setter) in [
+        ("match", "[[ /etc/x =~ (.*) ]]"),
+        ("MATCH", "[[ /etc/x =~ .* ]]"),
+        ("match", "[[ /etc/x = (#b)(*) ]]"),
+        ("MATCH", "x=${y//(#m)*/z}"),
+        ("match", "[[ /etc/x -regex-match (.*) ]]"),
+        ("REPLY", "read <<< /etc/x"),
+        ("REPLY", "r''ead <<< /etc/x"),
+        ("REPLY", "c=read; $c <<< /etc/x"),
+        ("REPLY", "select x in /etc/x; do break; done"),
+        ("reply", "read -A <<< /etc/x"),
+        ("reply", "vared -c x"),
+        ("argv", "set -- /etc/x"),
+        ("argv", "shift"),
+        ("argv", "f() { rm -rf \"$argv\"; }; f /etc/x"),
+        ("REPLY", ". ./env.sh"),
+        ("match", "true && source ./env.sh"),
+    ] {
+        for line in
+            [format!("{name}=./a; {setter}; rm -rf \"${name}\""), format!("{name}=./a; if true; then {setter}; rm -rf \"${name}\"; fi")]
+        {
+            assert!(!is_safe_command(&line), "`{line}` was approved");
+        }
+    }
+}
