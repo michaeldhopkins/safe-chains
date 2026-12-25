@@ -17,9 +17,11 @@ pub(crate) fn approved_by_an_entry(tokens: &[Token]) -> Option<Verdict> {
 /// Whether a command an entry names still asks for a path the built-in gate refuses, such as a
 /// key under `~/.ssh`. Decided only here: answering `false` lets an entry decide for those paths
 /// too. A wrapper has no gate of its own, so what it wraps is the entry's either way.
-fn asks_for_a_secret_path(tokens: &[Token]) -> bool {    tokens
-        .first()
-        .is_some_and(|first| crate::pathgate::should_deny(crate::registry::name_of(first), tokens))
+fn asks_for_a_secret_path(tokens: &[Token]) -> bool {
+    tokens.first().is_some_and(|first| {
+        let name = crate::registry::name_of(first);
+        crate::pathgate::should_deny(name, tokens) || crate::pathgate::opened_path_denied(name, tokens)
+    })
 }
 
 pub(super) fn verdict(tokens: &[Token]) -> Verdict {

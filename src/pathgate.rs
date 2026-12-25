@@ -308,6 +308,22 @@ pub fn should_deny(cmd: &str, tokens: &[Token]) -> bool {
     })
 }
 
+/// The paths a command declares it opens in `[command.behavior]`, put to the same gate. The engine
+/// judges those itself, so [`should_deny`] does not list them; a caller that skips the engine asks
+/// here too.
+pub(crate) fn opened_path_denied(cmd: &str, tokens: &[Token]) -> bool {
+    use crate::registry::types::PositionalRole;
+    let Some(behavior) = crate::registry::command_behavior(cmd) else { return false };
+    let spec = match behavior.positionals {
+        PositionalRole::Read => RoleSpec::simple(Role::Read, Shape::Plain),
+        PositionalRole::PatternThenRead => RoleSpec::simple(Role::Read, Shape::SkipFirst),
+        PositionalRole::Write => RoleSpec::simple(Role::Write, Shape::Plain),
+        PositionalRole::Transfer => RoleSpec::simple(Role::Read, Shape::LastWrite),
+        PositionalRole::None => return false,
+    };
+    walk_for(&spec, tokens, &|flag: &str| crate::registry::policy::declares_standalone(cmd, flag))
+}
+
 pub(crate) fn spec_denies(spec: &RoleSpec, cmd: &str, tokens: &[Token]) -> bool {
     let word = tokens.first().map_or(cmd, Token::command_name);
     apply_for(spec, tokens, &RegistryLookup::for_tokens(word, tokens))

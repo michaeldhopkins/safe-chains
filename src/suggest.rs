@@ -240,7 +240,7 @@ fn collect_word<'a>(word: &'a Word, out: &mut Vec<&'a SimpleCmd>) {
 /// spelling). Custom user commands that already ALLOW an invocation are caught earlier by the
 /// `AlreadyAllowed` check, so they need not be enumerated here.
 pub(crate) fn is_known(name: &str) -> bool {
-    known_names().contains(registry::name_of(&crate::parse::Token::from_raw(name.to_string()))) || crate::handlers::is_built_in(name)
+    known_names().contains(registry::builtin_name(name)) || crate::handlers::is_built_in(name)
 }
 
 fn known_names() -> &'static BTreeSet<String> {

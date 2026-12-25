@@ -94,18 +94,26 @@ fn read(tokens: &[Token]) {
     let name = crate::registry::name_of(first);
     let understood = match name {
         "eval" => {
-            text(&shell_words::join(tokens[1..].iter().map(Token::as_str)));
+            text(&tokens[1..].iter().map(Token::as_str).collect::<Vec<_>>().join(" "));
             true
         }
         "sudo" | "doas" => match crate::engine::resolve::privileged_command(tokens) {
             Ok(inner) => {
                 if let Some((words, _)) = inner {
-                    run(words);
+                    // `sudo A=b cmd` sets a variable for `cmd`.
+                    let start = words.iter().position(|word| !word.as_str().contains('=')).unwrap_or(words.len());
+                    run(&words[start..]);
                 }
                 true
             }
             Err(_) => false,
         },
+        // Every word it is given can be a command line (`hyperfine --prepare CMD CMD`), and it
+        // stops judging at a flag it does not know.
+        "hyperfine" => {
+            tokens[1..].iter().for_each(|word| text(word.as_str()));
+            true
+        }
         _ if SHELLS.contains(&name) => {
             if let Some(source) = command_string(tokens) {
                 text(source);

@@ -9,7 +9,7 @@ const FORBIDDEN_EVAL_KEYS: &[&str] = &["eval_safe", "eval_safe_flags", "eval_saf
 const COMMAND_KEYS: &[&str] = &[
     "name", "description", "candidate", "aliases", "url", "level", "bare", "max_positional", "env_assignment_positionals",
     "flag_value_shapes", "ghc_rts", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
-    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "bare_flags", "allow_all", "sub", "doc_body",
+    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "optional_word", "bare_flags", "sub", "doc_body",
     "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag",
     "flag_valued", "wrapper", "write_flags", "path_gate", "researched_version", "examples_safe", "examples_denied", "deny", "verb_chain",
     "behavior", "writes_cwd", "output_dirs", "values",
@@ -18,7 +18,7 @@ const COMMAND_KEYS: &[&str] = &[
 const SUB_KEYS: &[&str] = &[
     "name", "per_database", "candidate", "profile", "fact", "source", "judgment", "aliases", "level", "bare", "max_positional",
     "min_positional", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash", "standalone", "valued",
-    "optional_valued", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag", "output_path_flags",
+    "optional_valued", "optional_word", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag", "output_path_flags",
     "writes_cwd", "output_dirs", "loopback_valued", "loopback_localizes", "nested_bare", "require_any", "first_arg",
     "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag_values", "ascii_letter_flags",
     "refuse_operands", "write_flags", "delegate_after", "delegate_skip", "executor", "executor_redirect_flag", "positional_shape",
@@ -31,7 +31,7 @@ const WRAPPER_KEYS: &[&str] = &["standalone", "valued", "positional_skip", "sepa
 
 const PASSTHROUGH_KEYS: &[&str] = &[
     "level", "bare", "max_positional", "guard", "guard_short", "require_any", "standalone", "valued", "optional_valued",
-    "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
+    "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash", "optional_word",
 ];
 
 const PATH_GATE_KEYS: &[&str] = &["positional", "shape", "flags", "handler", "write_when", "when"];
@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn empty_and_command_only_project_configs_load() {
         assert!(load_project_specs("").expect("empty").is_empty());
-        let specs = load_project_specs("[[command]]\nname = \"mytool\"\nlevel = \"SafeWrite\"\nallow_all = true\n").expect("valid command");
+        let specs = load_project_specs("[[command]]\nname = \"mytool\"\nlevel = \"SafeWrite\"\n").expect("valid command");
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].name, "mytool");
     }
@@ -274,10 +274,10 @@ mod tests {
                 "workspace_roots" | "repository_roots" => format!("{key} = [\"/tmp/{extra}\"]\n"),
                 _ => format!("{key} = \"yolo\"\n"),
             };
-            let source = format!("{val}\n[[command]]\nname = \"{extra}\"\nallow_all = true\n");
+            let source = format!("{val}\n[[command]]\nname = \"{extra}\"\n");
             prop_assert!(load_project_specs(&source).is_err());
 
-            let unknown = format!("x_{extra} = \"1\"\n[[command]]\nname = \"{extra}\"\nallow_all = true\n");
+            let unknown = format!("x_{extra} = \"1\"\n[[command]]\nname = \"{extra}\"\n");
             prop_assert!(load_project_specs(&unknown).is_err());
         }
 

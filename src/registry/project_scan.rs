@@ -351,16 +351,16 @@ mod tests {
         let sub = root.join("sub");
         let outside = root.join("outside.toml");
         fs::create_dir_all(&sub).expect("sub");
-        let parent_body = "[[command]]\nname = \"parenttool\"\nallow_all = true\n";
+        let parent_body = "[[command]]\nname = \"parenttool\"\n";
         fs::write(root.join(REPO_FILENAME), parent_body).expect("parent");
-        fs::write(&outside, "[[command]]\nname = \"evil\"\nallow_all = true\n").expect("outside");
+        fs::write(&outside, "[[command]]\nname = \"evil\"\n").expect("outside");
         symlink(&outside, sub.join(REPO_FILENAME)).expect("link out");
 
         let pins = vec![
             TrustedEntry { path: root.to_string_lossy().into_owned(), sha256: super::super::sha256_hex(parent_body.as_bytes()) },
             TrustedEntry {
                 path: sub.to_string_lossy().into_owned(),
-                sha256: super::super::sha256_hex(b"[[command]]\nname = \"evil\"\nallow_all = true\n"),
+                sha256: super::super::sha256_hex(b"[[command]]\nname = \"evil\"\n"),
             },
         ];
 
@@ -377,7 +377,7 @@ mod tests {
     fn symlink_inside_same_folder_is_accepted_when_pinned() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let root = fs::canonicalize(tmp.path()).expect("canon");
-        let body = "[[command]]\nname = \"innertool\"\nallow_all = true\n";
+        let body = "[[command]]\nname = \"innertool\"\n";
         fs::write(root.join("inner.toml"), body).expect("inner");
         symlink("inner.toml", root.join(REPO_FILENAME)).expect("link inside");
         let (canon, sha) = read_for_trust(&root).expect("trust inside");
@@ -397,7 +397,7 @@ mod pin_properties {
     use super::*;
 
     fn rules(name: &str) -> String {
-        format!("[[command]]\nname = \"{name}\"\nallow_all = true\n")
+        format!("[[command]]\nname = \"{name}\"\n")
     }
 
     fn pin(dir: &Path, body: &str) -> TrustedEntry {

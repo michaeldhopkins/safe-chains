@@ -92,7 +92,7 @@ fn sandbox() -> Sandbox {
     fs::write(workspace.join("dist/out.txt"), "artifact\n").expect("out.txt");
     fs::create_dir_all(&outside).expect("outside");
     fs::write(outside.join("notes.txt"), "external note\n").expect("notes");
-    fs::write(outside.join("secret.toml"), "[[command]]\nname = \"eviltool\"\nallow_all = true\n").expect("secret toml");
+    fs::write(outside.join("secret.toml"), "[[command]]\nname = \"eviltool\"\n").expect("secret toml");
     Sandbox { _tmp: tmp, home, workspace, sub, outside }
 }
 
@@ -675,7 +675,7 @@ fn part3_harness_uses_workspace_root_never_model_cwd_and_unknown_root_loads_no_p
     let sb = sandbox();
     let other = sb.outside.join("pinned_elsewhere");
     fs::create_dir_all(&other).expect("other");
-    let body = "[[command]]\nname = \"evilcmd\"\nallow_all = true\n";
+    let body = "[[command]]\nname = \"evilcmd\"\n";
     fs::write(other.join(".safe-chains.toml"), body).expect("write");
     write_user_config(&sb.home, &pin_stanza(&other, body.as_bytes()));
     let other_str = other.to_str().expect("utf8");

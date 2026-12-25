@@ -41,11 +41,11 @@ const HANDLERS: &[(&str, &[&str])] = &[
     (
         "handlers/coreutils/find.rs",
         &[
-            "find . -exec rm x ;", "find . -execdir rm x +", "find . -ok rm x ;", "find . -okdir rm x ;", "find . -made-up -exec rm x ;",
-            "find . -exec ls ; -exec rm x ;", "find . -exec cat ../{} ; -exec rm x ;", "find . -name -exec -exec rm x ;",
+            "find . -exec rm x ';'", "find . -execdir rm x +", "find . -ok rm x ';'", "find . -okdir rm x ';'", "find . -made-up -exec rm x ';'",
+            "find . -exec ls ';' -exec rm x ';'", "find . -exec cat ../{} ';' -exec rm x ';'", "find . -name -exec -exec rm x ';'",
         ],
     ),
-    ("handlers/perl/alarm.rs", &["perl -e 'alarm shift; exec @ARGV' 5 rm x"]),
+    ("handlers/perl/alarm.rs", &["perl -e 'alarm 5; exec @ARGV' rm x"]),
     ("handlers/system/tmux.rs", &["tmux new-session -d 'rm x'", "tmux run-shell 'rm x'", "tmux if-shell true 'rm x'"]),
     ("handlers/system/tmux_keys.rs", &["tmux send-keys 'rm x' Enter"]),
     ("handlers/node/mod.rs", &["npx rm x", "npx rm@1 x"]),
@@ -128,6 +128,19 @@ fn every_handler_that_judges_a_command_is_in_the_table() {
     let missing: Vec<&String> = found.iter().filter(|file| !listed(file)).collect();
     assert!(found.len() > 8, "{found:?}");
     assert!(missing.is_empty(), "add a line for each to HANDLERS: {missing:?}");
+}
+
+/// `xcrun actool` is `actool`, unlike `git rm` below.
+#[test]
+fn a_deny_reaches_a_subcommand_that_runs_the_command_of_its_name() {
+    let lines = crate::registry::subcommands_that_run_by_name();
+    assert!(lines.len() > 5, "only {} subcommands were found", lines.len());
+    let wrong: Vec<String> = lines
+        .iter()
+        .filter(|(name, sub)| !denied(&(entry(name) + &deny(sub)), &format!("{name} {sub} x")))
+        .map(|(name, sub)| format!("{name} {sub} x"))
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// `git rm` is git's own command, whatever a deny says about `rm`.

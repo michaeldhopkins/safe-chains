@@ -89,7 +89,7 @@ pub(crate) fn wrapped_samples(inner: &str) -> Vec<(String, String)> {
                 Some(format!("{} {}", separator.as_deref().unwrap_or(""), "1 ".repeat(*positional_skip)))
             }
             DispatchKind::DelegateAfterSeparator(delegate) => Some(delegate.separator.clone()),
-            DispatchKind::DelegateSkip { skip, .. } => Some("stable ".repeat(skip.saturating_sub(1))),
+            DispatchKind::DelegateSkip { skip: skip @ 1.., .. } => Some("stable ".repeat(skip - 1)),
             _ => None,
         };
         out.extend(words.map(|words| (name.to_string(), format!("{line} {words} {inner}"))));
@@ -102,6 +102,20 @@ pub(crate) fn wrapped_samples(inner: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (name, spec) in TOML_REGISTRY.iter() {
         visit(name, name, &spec.kind, &[], inner, &mut out);
+    }
+    out.sort();
+    out
+}
+
+/// Every built-in subcommand that runs the command of its own name (`xcrun actool`).
+#[cfg(test)]
+pub(crate) fn subcommands_that_run_by_name() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (name, spec) in TOML_REGISTRY.iter().filter(|(name, spec)| **name == spec.name) {
+        if let types::DispatchKind::Branching { subs, .. } | types::DispatchKind::Custom { subs, .. } = &spec.kind {
+            let by_name = subs.iter().filter(|sub| matches!(sub.kind, types::DispatchKind::DelegateSkip { skip: 0, .. }));
+            out.extend(by_name.map(|sub| (name.clone(), sub.name.clone())));
+        }
     }
     out.sort();
     out
