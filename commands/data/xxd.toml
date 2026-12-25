@@ -5,16 +5,16 @@ url = "https://man7.org/linux/man-pages/man1/xxd.1.html"
 level = "Inert"
 bare = true
 max_positional = 1
-values = { short_value = "first_letter" }
+values = { short_value = "first_letter", dashed_value = true }
 standalone = [
     "--autoskip", "--bits", "--capitalize", "--decimal",
-    "--ebcdic", "--help", "--include", "--little-endian", "--plain",
+    "--color", "--ebcdic", "--help", "--include", "--little-endian", "--plain",
     "--postscript", "--revert", "--uppercase", "--version",
     "-C", "-E", "-V", "-a", "-b", "-d", "-e", "-h", "-i", "-p", "-r", "-u",
     "-decimal", "-include", "-plain", "-postscript", "-ps", "-uppercase",
 ]
 valued = [
-    "--color", "--cols", "--groupsize", "--len", "--name", "--offset", "--seek",
+    "--cols", "--groupsize", "--len", "--name", "--offset", "--seek",
     "-R", "-c", "-g", "-l", "-n", "-o", "-s",
     "-cols", "-groupsize", "-len", "-name", "-offset", "-seek", "-skip",
 ]

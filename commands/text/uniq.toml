@@ -6,6 +6,7 @@ url = "https://www.gnu.org/software/coreutils/manual/coreutils.html#uniq-invocat
 level = "Inert"
 bare = true
 max_positional = 1
+values = { dashed_value = true }
 standalone = [
     "-D", "-V", "-c", "-d", "-h", "-i", "-u", "-z",
     "--count", "--help", "--ignore-case", "--repeated",

@@ -34,6 +34,10 @@ pub struct ValueRules {
     /// Flags whose value ends at a `$`, after which the program reads options again.
     #[serde(default)]
     pub ends_at_dollar: Vec<String>,
+    /// The program takes the next word as a valued flag's value even when it starts with `-`, so
+    /// that word is no flag and the words after it are not the value.
+    #[serde(default)]
+    pub dashed_value: bool,
 }
 
 impl ValueRules {
@@ -60,7 +64,9 @@ pub(crate) fn value_words(rules: Option<&ValueRules>, flag: &str, next: Option<&
         return None;
     }
     match next {
-        Some(word) if consumes_next_value(next) => rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1),
+        Some(word) if rules.is_some_and(|r| r.dashed_value) || consumes_next_value(next) => {
+            rules.is_none_or(|r| r.accepts(flag, word.as_str())).then_some(1)
+        }
         _ => Some(0),
     }
 }

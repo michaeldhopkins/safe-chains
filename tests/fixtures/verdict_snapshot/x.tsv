@@ -1224,11 +1224,11 @@ xv x	inert
 xxd	inert
 xxd --autoskip	inert
 xxd --autoskip --bits	inert
-xxd --autoskip --color x	inert
+xxd --autoskip --cols x	inert
 xxd --autoskip x	inert
 xxd --bits	inert
 xxd --capitalize	inert
-xxd --color x	inert
+xxd --color	inert
 xxd --cols x	inert
 xxd --decimal	inert
 xxd --ebcdic	inert

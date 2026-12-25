@@ -194,6 +194,9 @@
 #                              #   the rest of it as options (less), or takes
 #                              #   it only when it is one (ag -C).
 # ends_at_dollar = ["-P"]      # the value ends at `$` and options follow (less).
+# dashed_value = true          # a valued flag takes the next word even when it
+#                              #   starts with `-` (xxd, uniq), so a command
+#                              #   bounded by `max_positional` needs it.
 #
 # `glued` and `glued_number` flags are declared there only. `number` and
 # `ends_at_dollar` flags must be in `valued`. A valued flag followed by `--` is
