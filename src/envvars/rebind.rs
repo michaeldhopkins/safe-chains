@@ -43,7 +43,7 @@ pub(crate) fn rebinding_verdict(words: &[Word]) -> Verdict {
     // An option that is not one literal text could be any option: `typeset -$x` with x=T is `-T`,
     // `declare -$(echo n)` is a nameref, `read -a$(echo HOME)` names the array.
     let unread_option = || args.iter().zip(literal).any(|(w, &lit)| !lit && w.starts_with(['-', '+']));
-    let tie = || ties(args) && (unread() || ties_a_listed_variable(args));
+    let tie = || ties(args);
     let refused = match name.as_str() {
         "read" => unread() || unread_option() || args.iter().any(|w| names_a_listed_variable(w)),
         "unset" => {
@@ -67,16 +67,10 @@ fn command_name(word: &str) -> String {
     Token::from_raw(word.to_string()).command_name().to_string()
 }
 
-/// zsh's `typeset -T X chpwd_functions` ties a scalar to an array, so a later `X=f` sets the array
-/// through a name no table lists.
+/// zsh's `typeset -T X x` ties two names, so a later `x=f` sets `X` behind the value the line gave
+/// it, and no table lists either.
 fn ties(args: &[String]) -> bool {
     args.iter().any(|w| w.starts_with('-') && w.contains('T'))
-}
-
-fn ties_a_listed_variable(args: &[String]) -> bool {
-    args.iter()
-        .filter(|w| !w.starts_with(['-', '+']))
-        .any(|w| super::rule_of(w.split('=').next().unwrap_or_default()).is_some())
 }
 
 /// A declared name whose spelling is not its text: `declare HOM?=x` beside a file named `HOME=x`.

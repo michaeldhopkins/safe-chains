@@ -88,7 +88,6 @@ fn the_same_forms_pass_for_an_ordinary_name() {
     for line in [
         "echo $[1+2]", "echo hi; echo \"$_\"", "test -n \"$HOME\"; echo $_", "[ -f x ] && echo \"${_}\"", "echo ${HOME:1}",
         "echo ${HOME: 1}", "echo \"${HOME: -2}\"", "echo ${HOME:0: 3}", "echo ${x[ 1 ]}", "echo ${x:-a b}", "[[ -n ${HOME: 1} ]]",
-        "typeset -T DIRS dirs; echo $dirs", "typeset -T MY_DIRS d; echo \"${d[1]}\"",
     ] {
         assert!(is_safe_command(line), "expected approved: {line}");
     }

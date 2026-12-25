@@ -27,14 +27,7 @@ fn a_value_the_shell_replaces_is_never_known() {
 
 #[test]
 fn ordinary_values_and_numbers_are_judged_as_before() {
-    for line in [
-        "f=./a; rm -rf \"$f\"",
-        "CDPATH=./a; echo \"$CDPATH\"",
-        "lsof -o 5 ./a",
-        "lsof -o5 ./a",
-        "lsof -r 5",
-        "lsof -o ./a",
-    ] {
+    for line in ["f=./a; rm -rf \"$f\"", "CDPATH=./a; echo \"$CDPATH\"", "lsof -o 5 ./a", "lsof -o5 ./a", "lsof -r 5", "lsof -o ./a"] {
         assert!(is_safe_command(line), "`{line}` was refused");
     }
 }

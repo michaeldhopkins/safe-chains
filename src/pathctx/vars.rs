@@ -47,8 +47,37 @@ pub(super) enum Bound {
     Value(String),
 }
 
-/// The binding of `name` entered last, of either kind.
+/// Variables bash or zsh sets by itself to a path, a word or command text, from their manuals.
+/// A value the line gave one of them may be gone by the time it is read.
+const SET_BY_THE_SHELL: &[&str] = &[
+    "_", "BASH_ARGV", "BASH_ARGV0", "BASH_COMMAND", "BASH_REMATCH", "BASH_SOURCE", "COPROC", "DIRSTACK", "FUNCNAME", "MAPFILE", "MATCH",
+    "OLDPWD", "OPTARG", "PWD", "READLINE_LINE", "REPLY", "argv", "dirstack", "match", "reply",
+];
+
+/// zsh keeps each pair as one value: an assignment to either name changes both.
+const TIED: &[(&str, &str)] = &[
+    ("CDPATH", "cdpath"),
+    ("FIGNORE", "fignore"),
+    ("FPATH", "fpath"),
+    ("MAILPATH", "mailpath"),
+    ("MANPATH", "manpath"),
+    ("MODULE_PATH", "module_path"),
+    ("PATH", "path"),
+    ("PSVAR", "psvar"),
+    ("WATCH", "watch"),
+    ("ZSH_EVAL_CONTEXT", "zsh_eval_context"),
+];
+
+/// The binding of `name` entered last, of either kind. A bound name the shell changes by itself,
+/// or whose tied partner was bound after it, holds text nobody knows.
 pub(super) fn lookup(name: &str) -> Option<Bound> {
+    let (seq, bound) = latest(name)?;
+    let partner = TIED.iter().find_map(|&(a, b)| if name == a { Some(b) } else { (name == b).then_some(a) });
+    let replaced = SET_BY_THE_SHELL.contains(&name) || partner.and_then(latest).is_some_and(|(later, _)| later > seq);
+    Some(if replaced { Bound::Value(crate::cst::eval::PATH_STANDIN.to_string()) } else { bound })
+}
+
+fn latest(name: &str) -> Option<(u64, Bound)> {
     let looped = LOOP_VARS.with(|v| {
         v.borrow()
             .iter()
@@ -58,8 +87,8 @@ pub(super) fn lookup(name: &str) -> Option<Bound> {
     });
     let valued = VARS.with(|v| v.borrow().iter().rev().find(|b| b.name == name).map(|b| (b.seq, Bound::Value(b.value.clone()))));
     match (looped, valued) {
-        (Some((l, loop_bound)), Some((v, value))) => Some(if l > v { loop_bound } else { value }),
-        (Some((_, b)), None) | (None, Some((_, b))) => Some(b),
+        (Some((l, loop_bound)), Some((v, value))) => Some(if l > v { (l, loop_bound) } else { (v, value) }),
+        (Some(only), None) | (None, Some(only)) => Some(only),
         (None, None) => None,
     }
 }
