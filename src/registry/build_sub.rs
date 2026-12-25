@@ -20,7 +20,11 @@ pub(super) fn build_subs(
     handler_policies: &std::collections::HashMap<String, OwnedPolicy>,
 ) -> Result<Vec<SubSpec>, String> {
     let aliases = toml.aliases.clone();
-    let canonical = build_sub(parent, toml, handler_policies)?;
+    let mut canonical = build_sub(parent, toml, handler_policies)?;
+    let mut spellings = Vec::with_capacity(1 + aliases.len());
+    spellings.push(canonical.name.clone());
+    spellings.extend(aliases.iter().cloned());
+    canonical.spellings = spellings;
     let mut out = Vec::with_capacity(1 + aliases.len());
     for alias in aliases {
         out.push(SubSpec { name: alias, ..canonical.clone() });
@@ -165,6 +169,7 @@ fn build_denied_sub(parent: &str, toml: &TomlSub) -> Result<SubSpec, String> {
     );
     Ok(SubSpec {
         name: name.clone(),
+        spellings: vec![name.clone()],
         output: None,
         writes_cwd: None,
         name_match: if toml.per_database { NameMatch::WithDatabaseSuffix } else { NameMatch::Exact },
@@ -260,6 +265,7 @@ pub(super) fn build_sub(
     let output = lower_output(&format!("{parent} {name}"), toml.output.as_ref())?;
     let flag_values = super::super::glob_flags::flag_values(parent, &name, &toml)?;
     Ok(SubSpec {
+        spellings: vec![name.clone()],
         name,
         output,
         writes_cwd,

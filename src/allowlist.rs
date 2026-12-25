@@ -250,7 +250,6 @@ pub(crate) fn with_rules(cmd: &SimpleCmd, builtin: impl FnOnce(&SimpleCmd) -> Ve
 
 fn custom_denied(cmd: &SimpleCmd) -> bool {
     let tokens: Vec<Token> = cmd.words.iter().flat_map(|word| word.expand().into_iter().map(Token::from_raw)).collect();
-    let _line = crate::cst::block_reach::enter_command(cmd);
     crate::registry::denied_as_spelled(&tokens) || crate::cst::block_reach::refuses(&tokens)
 }
 

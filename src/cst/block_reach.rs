@@ -1,14 +1,13 @@
-//! Whether a line an entry would approve could reach a blocked command. It reads the line as text
-//! and only ever refuses, so it needs to understand no command: a refused entry counts as absent,
-//! and the built-in rules judge the line or it asks.
+//! Whether a line an entry would approve could reach a blocked command. It reads the whole command
+//! line as text under each quote-and-escape reading and only ever refuses, so it needs to understand
+//! no command: a refused entry counts as absent, and the built-in rules judge the line or it asks.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use super::{Redir, SimpleCmd, Word, WordPart};
 use crate::parse::Token;
-use crate::registry::{DenyRule, DenySubStep};
+use crate::registry::DenyRule;
 
 #[derive(serde::Deserialize)]
 struct StartsNothing {
@@ -21,67 +20,45 @@ static STARTS_NOTHING: LazyLock<HashSet<String>> = LazyLock::new(|| {
         .commands
 });
 
-const UNREAD: &str = "__SAFE_CHAINS_UNREAD__";
-
-/// The words of the command being judged, after its name, and the input it and the commands around
-/// it were given.
-#[derive(Default)]
-struct Line {
-    words: Option<Vec<Word>>,
-    redirects: Vec<Redir>,
-    piped: bool,
-}
-
 thread_local! {
-    static LINE: RefCell<Line> = RefCell::default();
+    static LINE: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 #[must_use]
-pub(crate) struct LineGuard(Option<Vec<Word>>, usize, bool);
+pub(crate) struct WholeLineGuard(bool);
 
-impl Drop for LineGuard {
+impl Drop for WholeLineGuard {
     fn drop(&mut self) {
-        LINE.with_borrow_mut(|line| {
-            line.words = self.0.take();
-            line.redirects.truncate(self.1);
-            line.piped = self.2;
-        });
+        if self.0 {
+            LINE.with_borrow_mut(|line| *line = None);
+        }
     }
 }
 
-/// Input that reaches every command judged while the guard is held.
-pub(super) fn enter_input(redirects: &[Redir], piped: bool) -> LineGuard {
+pub(crate) fn enter_line(input: &str) -> WholeLineGuard {
     LINE.with_borrow_mut(|line| {
-        let guard = LineGuard(line.words.clone(), line.redirects.len(), line.piped);
-        line.redirects.extend_from_slice(redirects);
-        line.piped |= piped;
-        guard
+        let outermost = line.is_none();
+        if outermost {
+            *line = Some(input.to_string());
+        }
+        WholeLineGuard(outermost)
     })
 }
 
-pub(crate) fn enter_command(cmd: &SimpleCmd) -> LineGuard {
-    let guard = enter_input(&cmd.redirs, false);
-    let values = cmd.env.iter().map(|(_, value)| value);
-    let words = cmd.words.iter().skip(1).chain(values).cloned().collect();
-    LINE.with_borrow_mut(|line| line.words = Some(words));
-    guard
-}
-
-/// Whether the entry for this line may not approve it.
 pub(crate) fn refuses(tokens: &[Token]) -> bool {
     let Some(name) = tokens.first() else { return false };
     if !crate::registry::has_deny_rules() || starts_nothing(name) {
         return false;
     }
-    LINE.with_borrow(|line| {
-        let as_given;
-        let words = if let Some(words) = &line.words {
-            words
-        } else {
-            as_given = tokens[1..].iter().map(|token| Word(vec![WordPart::SQuote(token.as_str().to_string())])).collect();
-            &as_given
-        };
-        may_reach_a_block(name.command_name(), words, &line.redirects, line.piped)
+    if super::stdin_fed::external_input() {
+        return true;
+    }
+    LINE.with_borrow(|line| match line.as_deref() {
+        Some(text) => may_reach_a_block(text),
+        None => {
+            let joined = tokens.iter().map(Token::as_str).collect::<Vec<_>>().join(" ");
+            may_reach_a_block(&joined)
+        }
     })
 }
 
@@ -90,108 +67,121 @@ fn starts_nothing(name: &Token) -> bool {
     (!word.contains('/') || crate::engine::resolve::trusted_command_path(word)) && STARTS_NOTHING.contains(crate::registry::name_of(name))
 }
 
-fn may_reach_a_block(name: &str, words: &[Word], redirects: &[Redir], piped_in: bool) -> bool {
-    if piped_in {
+fn may_reach_a_block(text: &str) -> bool {
+    if unreadable(text) {
         return true;
     }
-    let mut text = String::new();
-    for word in words {
-        text.push(' ');
-        render(word, &mut text);
-    }
-    for redirect in redirects {
-        text.push(' ');
-        match redirect {
-            Redir::HereStr(word) => render(word, &mut text),
-            // A quoted here-document's body is not kept by the parser.
-            Redir::HereDoc { body, .. } if !body.0.is_empty() => render(body, &mut text),
-            Redir::HereDoc { .. } => return true,
-            Redir::Write { target, .. } => render(target, &mut text),
-            Redir::Read { target, .. } | Redir::ReadWrite { target, .. } => {
-                if target.eval() != "/dev/null" {
-                    return true;
-                }
-            }
-            Redir::DupFd { src, .. } => {
-                if *src == 0 {
-                    return true;
-                }
-            }
-        }
-    }
-    let text = text.replace("\\\n", "").replace(['"', '\'', '\\'], "");
-    if unreadable(&text) {
-        return true;
-    }
-    let tokens: Vec<String> = std::iter::once(name).chain(pieces(&text)).map(str::to_ascii_lowercase).collect();
-    crate::registry::deny_rules().any(|rule| reaches(rule, &tokens))
+    let rules: Vec<_> = crate::registry::deny_rules().collect();
+    readings(text).any(|tokens| rules.iter().any(|rule| reaches(rule, &tokens)))
 }
 
-/// The text the shell passes on for `word`: only an unquoted or double-quoted variable that the
-/// line binds to known text is filled in.
-fn render(word: &Word, out: &mut String) {
-    for part in &word.0 {
-        match part {
-            WordPart::Lit(text) if crate::pathctx::names_a_loop_var(text) => out.push_str(UNREAD),
-            WordPart::Lit(text) => out.push_str(&crate::pathctx::expand_vars(text, false)),
-            WordPart::SQuote(text) => out.push_str(text),
-            WordPart::Escape(c) => out.push(*c),
-            WordPart::AnsiC(raw) => out.push_str(&super::ansi_c::decode(raw)),
-            WordPart::DQuote(inner) => render(inner, out),
-            WordPart::CmdSub(_) | WordPart::ProcSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) => out.push_str(UNREAD),
-        }
-    }
+fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '/')
 }
 
-fn pieces(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| c.is_whitespace() || ";|&(){}<>=,:'\"`".contains(c))
+fn split_word_chars(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !is_word_char(c))
         .filter(|piece| !piece.is_empty())
+        .map(str::to_ascii_lowercase)
+}
+
+fn pieces(text: &str, delete: &str, blank_bs: bool) -> Vec<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if blank_bs {
+                while chars.peek() == Some(&'\\') {
+                    chars.next();
+                }
+                let _ = chars.next();
+                out.push(' ');
+            } else if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+        } else if delete.contains(c) {
+            continue;
+        } else if matches!(c, '"' | '\'') && chars.peek() == Some(&c) {
+            chars.next();
+        } else if is_word_char(c) {
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(' ');
+        }
+    }
+    out.split_whitespace().map(str::to_string).collect()
+}
+
+fn readings(text: &str) -> impl Iterator<Item = Vec<String>> + '_ {
+    ["\"'[]()", "", "'[]()", "\"[]()"]
+        .into_iter()
+        .flat_map(move |delete| [false, true].into_iter().map(move |blank_bs| pieces(text, delete, blank_bs)))
 }
 
 fn last_part(word: &str) -> &str {
     word.rsplit('/').next().unwrap_or(word)
 }
 
-/// Whether a word's value is not on the line.
-pub(crate) fn unreadable(word: &str) -> bool {
-    word.contains(['$', '`', '*', '?', '[', '{', '}']) || word.contains("__SAFE_CHAINS") || super::check::is_opaque_value(word)
+fn has_letter_escape(text: &str) -> bool {
+    text.as_bytes()
+        .windows(2)
+        .any(|w| w[0] == b'\\' && matches!(w[1], b'x' | b'u' | b'U' | b'0'..=b'9'))
 }
 
-/// Whether the words of a command, from the first one whose place is unknown, could hold the rest
-/// of a blocked subcommand.
-pub(crate) fn words_could_reach(steps: &[DenySubStep], words: &[Token]) -> bool {
-    let words: Vec<_> = words.iter().map(|word| crate::pathctx::expand_vars(word.as_str(), false)).collect();
-    if words.iter().any(|word| unreadable(word)) {
-        return true;
-    }
-    let tokens: Vec<String> = words.iter().flat_map(|word| pieces(word)).map(str::to_ascii_lowercase).collect();
-    in_order(steps.iter().map(|step| &step.names), &tokens)
+fn has_inline_glob(text: &str) -> bool {
+    text.as_bytes()
+        .windows(3)
+        .any(|w| matches!(w[1], b'^' | b'#' | b'~') && w[0].is_ascii_alphabetic() && w[2].is_ascii_alphabetic())
 }
 
-/// Whether the rule's command and subcommand words appear in order, anything between them.
+pub(crate) fn unreadable(text: &str) -> bool {
+    text.contains(['$', '`', '*', '?', '[', '{'])
+        || text.contains("__SAFE_CHAINS")
+        || super::check::is_opaque_value(text)
+        || has_letter_escape(text)
+        || has_inline_glob(text)
+}
+
+pub(crate) fn words_could_reach(steps: &[Vec<String>], words: &[Token]) -> bool {
+    let text = words
+        .iter()
+        .map(|word| crate::pathctx::expand_vars(word.as_str(), false))
+        .collect::<Vec<_>>()
+        .join(" ");
+    unreadable(&text) || readings(&text).any(|tokens| in_order(steps, &tokens))
+}
+
 fn reaches(rule: &DenyRule, tokens: &[String]) -> bool {
-    in_order(std::iter::once(&rule.commands).chain(rule.sub_path.iter().map(|step| &step.names)), tokens)
+    in_order(&crate::registry::rule_steps(rule), tokens)
 }
 
-fn in_order<'a>(mut steps: impl Iterator<Item = &'a Vec<String>>, tokens: &[String]) -> bool {
-    let mut rest = tokens.iter();
-    steps.all(|names| {
-        // A name such as `db:drop` is cut the way the line is.
-        let spellings: Vec<Vec<String>> = names
-            .iter()
-            .map(|name| pieces(name).map(|piece| last_part(piece).to_ascii_lowercase()).collect())
-            .collect();
-        rest.any(|token| spellings.iter().any(|spelling| spelling.first().is_some_and(|piece| names_it(token, piece))))
-            && spellings
-                .iter()
-                .any(|spelling| spelling.iter().skip(1).all(|piece| rest.any(|token| names_it(token, piece))))
-    })
+fn in_order(steps: &[Vec<String>], tokens: &[String]) -> bool {
+    let mut rest = tokens;
+    for names in steps {
+        let Some(after) = names.iter().filter_map(|name| match_spelling(name, rest)).max_by_key(|s| s.len()) else {
+            return false;
+        };
+        rest = after;
+    }
+    true
 }
 
-/// A flag may hold the name glued on (`-prm`).
+fn match_spelling<'a>(name: &str, mut rest: &'a [String]) -> Option<&'a [String]> {
+    let mut parts = split_word_chars(name).peekable();
+    parts.peek()?;
+    for part in parts {
+        let want = last_part(&part);
+        let pos = rest.iter().position(|token| names_it(token, want))?;
+        rest = &rest[pos + 1..];
+    }
+    Some(rest)
+}
+
 fn names_it(token: &str, name: &str) -> bool {
     let word = last_part(token);
-    word == name || crate::registry::builtin_name(word) == name || token.starts_with('-') && token.ends_with(name)
+    word == name
+        || crate::registry::builtin_name(word) == name
+        || (token.starts_with('-') && !token.starts_with("--") && token.ends_with(name))
 }
 
 #[cfg(test)]

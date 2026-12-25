@@ -162,10 +162,11 @@ impl DenyRule {
             // After a flag that is not listed, nobody knows which word is the subcommand. A word
             // holding blanks may be several.
             if known.starts_with('-') || known.contains(char::is_whitespace) || crate::cst::block_reach::unreadable(&known) {
-                return crate::cst::block_reach::words_could_reach(&self.sub_path[depth..], &tokens[idx..]);
+                let steps = expand_sub_steps(&self.sub_path[depth..], toml_subs);
+                return crate::cst::block_reach::words_could_reach(&steps, &tokens[idx..]);
             }
             let arg = &*known;
-            if !step_matches(step, arg) {
+            if !step_matches(step, arg, toml_subs) {
                 return false;
             }
             let c_sub = custom_subs.and_then(|subs| find_sub(subs, arg));
@@ -252,7 +253,7 @@ fn subs_of(kind: &DispatchKind) -> Option<&[SubSpec]> {
 }
 
 fn find_sub<'a>(subs: &'a [SubSpec], arg: &str) -> Option<&'a SubSpec> {
-    subs.iter().find(|s| s.name == arg)
+    subs.iter().find(|s| s.name.eq_ignore_ascii_case(arg))
 }
 
 fn extend_sub_pre_flags(sub: Option<&SubSpec>, pre_s: &mut Vec<String>, pre_v: &mut Vec<String>) {
@@ -265,18 +266,58 @@ fn extend_sub_pre_flags(sub: Option<&SubSpec>, pre_s: &mut Vec<String>, pre_v: &
     }
 }
 
-fn step_matches(step: &DenySubStep, arg: &str) -> bool {
-    if step.names.iter().any(|n| n.eq_ignore_ascii_case(arg)) {
-        return true;
-    }
-    if !step.per_database {
-        return false;
-    }
-    let Some((base, dbname)) = arg.rsplit_once(':') else {
-        return false;
+fn step_matches(step: &DenySubStep, arg: &str, toml_subs: Option<&[SubSpec]>) -> bool {
+    let direct = |candidate: &str| {
+        if step.names.iter().any(|n| n.eq_ignore_ascii_case(candidate)) {
+            return true;
+        }
+        if !step.per_database {
+            return false;
+        }
+        let Some((base, dbname)) = candidate.rsplit_once(':') else {
+            return false;
+        };
+        let plain = !dbname.is_empty() && dbname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n.eq_ignore_ascii_case(base))
     };
-    let plain = !dbname.is_empty() && dbname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n.eq_ignore_ascii_case(base))
+    direct(arg)
+        || toml_subs.is_some_and(|subs| {
+            subs.iter()
+                .filter(|s| s.name.eq_ignore_ascii_case(arg))
+                .any(|s| s.spellings.iter().any(|name| direct(name)))
+        })
+}
+
+fn expand_sub_steps(sub_path: &[DenySubStep], mut toml_subs: Option<&[SubSpec]>) -> Vec<Vec<String>> {
+    let mut out = Vec::with_capacity(sub_path.len());
+    for step in sub_path {
+        let mut names = step.names.clone();
+        let mut next_subs = None;
+        if let Some(subs) = toml_subs {
+            for sub in subs {
+                if step.names.iter().any(|n| n.eq_ignore_ascii_case(&sub.name)) {
+                    push_unique(&mut names, &sub.spellings);
+                    if next_subs.is_none() {
+                        next_subs = subs_of(&sub.kind);
+                    }
+                }
+            }
+        }
+        out.push(names);
+        toml_subs = next_subs;
+    }
+    out
+}
+
+pub(crate) fn rule_steps(rule: &DenyRule) -> Vec<Vec<String>> {
+    let toml_spec = rule
+        .commands
+        .iter()
+        .find_map(|c| super::lookup::spec_by_name(c).or_else(|| super::lookup::spec_by_name(&c.to_ascii_lowercase())));
+    let mut steps = Vec::with_capacity(1 + rule.sub_path.len());
+    steps.push(rule.commands.clone());
+    steps.extend(expand_sub_steps(&rule.sub_path, toml_spec.and_then(|s| subs_of(&s.kind))));
+    steps
 }
 
 pub(crate) fn is_custom_denied_in(denies: &[DenyRule], tokens: &[Token]) -> bool {

@@ -12,13 +12,15 @@ use super::{Cmd, Pipeline, Redir};
 
 thread_local! {
     static FED: Cell<bool> = const { Cell::new(false) };
+    static EXTERNAL: Cell<bool> = const { Cell::new(false) };
 }
 
-struct FedGuard(bool);
+struct FedGuard(bool, bool);
 
 impl Drop for FedGuard {
     fn drop(&mut self) {
         FED.with(|c| c.set(self.0));
+        EXTERNAL.with(|c| c.set(self.1));
     }
 }
 
@@ -26,13 +28,20 @@ pub(crate) fn fed() -> bool {
     FED.with(Cell::get)
 }
 
+pub(crate) fn external_input() -> bool {
+    EXTERNAL.with(Cell::get)
+}
+
 /// Classify one pipeline stage, marked when its standard input is fed. Never clears a mark an
 /// enclosing stage set.
 pub(super) fn with_stage<T>(pipeline: &Pipeline, position: usize, run: impl FnOnce() -> T) -> T {
-    let marked = position > 0 || redirs(&pipeline.commands[position]).iter().any(feeds_stdin);
-    let prev = fed();
-    FED.with(|c| c.set(prev || marked));
-    let _guard = FedGuard(prev);
+    let list = redirs(&pipeline.commands[position]);
+    let marked = position > 0 || list.iter().any(feeds_stdin);
+    let ext = position > 0 || list.iter().any(reads_outside_line);
+    let (prev_fed, prev_ext) = (fed(), external_input());
+    FED.with(|c| c.set(prev_fed || marked));
+    EXTERNAL.with(|c| c.set(prev_ext || ext));
+    let _guard = FedGuard(prev_fed, prev_ext);
     run()
 }
 
@@ -58,6 +67,14 @@ fn feeds_stdin(redir: &Redir) -> bool {
         Redir::HereStr(_) | Redir::HereDoc { .. } => true,
         Redir::DupFd { src: 0, dst } => dst != "-",
         Redir::Read { .. } | Redir::ReadWrite { .. } | Redir::Write { .. } | Redir::DupFd { .. } => false,
+    }
+}
+
+fn reads_outside_line(redir: &Redir) -> bool {
+    match redir {
+        Redir::Read { target, .. } | Redir::ReadWrite { target, .. } => target.eval() != "/dev/null",
+        Redir::DupFd { src: 0, dst } => dst != "-",
+        Redir::HereStr(_) | Redir::HereDoc { .. } | Redir::Write { .. } | Redir::DupFd { .. } => false,
     }
 }
 

@@ -65,23 +65,26 @@ thread_local! {
     static LONE_OPEN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-pub(super) struct LineGuard(bool);
+pub(super) struct LineGuard {
+    outermost: bool,
+    _whole_line: super::block_reach::WholeLineGuard,
+}
 
 impl Drop for LineGuard {
     fn drop(&mut self) {
-        if self.0 {
+        if self.outermost {
             LONE_OPEN.set(None);
         }
     }
 }
 
 /// Held while a line is judged. Only the outermost line counts: what a wrapper hands on is part of it.
-pub(super) fn enter_line(script: &Script) -> LineGuard {
+pub(super) fn enter_line(input: &str, script: &Script) -> LineGuard {
     let outermost = LONE_OPEN.get().is_none();
     if outermost {
         LONE_OPEN.set(Some(is_lone_open(script)));
     }
-    LineGuard(outermost)
+    LineGuard { outermost, _whole_line: super::block_reach::enter_line(input) }
 }
 
 pub(crate) fn line_is_a_lone_open() -> bool {
@@ -120,7 +123,7 @@ fn new_process_verdict(input: &str, script_text: bool) -> Verdict {
         return Verdict::Denied;
     };
     let _own = NewProcess::enter(script_text);
-    let _line = enter_line(&script);
+    let _line = enter_line(input, &script);
     let verdict = script_verdict(&script);
     if super::scope_budget::walk_untrusted() {
         return Verdict::Denied; // shell state the walk could not track — fail closed

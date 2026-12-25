@@ -354,6 +354,7 @@ fn find_roots<'a>(args: &[&'a str]) -> Vec<&'a str> {
 }
 
 pub fn is_safe_pipeline(pipeline: &Pipeline) -> bool {
+    let _line = super::block_reach::enter_line(&pipeline.to_string());
     pipeline_verdict(pipeline).is_allowed()
 }
 
@@ -437,7 +438,6 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 }
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
-    let _line = super::block_reach::enter_command(cmd);
     if super::functions::sets_a_shell_hook(cmd)
         || super::leaf::reveals_a_secret(cmd)
         || super::rebinding::changes_a_value_in_front(cmd)

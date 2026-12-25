@@ -300,6 +300,7 @@ pub(in crate::registry) enum NameMatch {
 #[derive(Debug, Clone)]
 pub(in crate::registry) struct SubSpec {
     pub name: String,
+    pub spellings: Vec<String>,
     pub kind: DispatchKind,
     /// How this sub's name is matched against an argument.
     pub name_match: NameMatch,

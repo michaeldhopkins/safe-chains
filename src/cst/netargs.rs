@@ -97,7 +97,6 @@ pub(crate) fn with_stdin(pipeline: &Pipeline, position: usize, run: impl FnOnce(
         Cmd::Simple(_) | Cmd::FunctionDef { .. } => &[],
     };
     let _mark = enter(piped || redirs_carry(redirects));
-    let _input = super::block_reach::enter_input(redirects, position > 0);
     super::stdin_fed::with_stage(pipeline, position, run)
 }
 
