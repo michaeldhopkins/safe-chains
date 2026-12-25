@@ -6,11 +6,13 @@ use crate::registry::with_test_commands;
 
 const ENTRIES: &[&str] = &[
     "sudo", "env", "bash", "sh", "zsh", "fish", "xargs", "tmux", "npx", "fd", "hyperfine", "bundle", "find", "git", "mise",
-    "queue-run.sh", "gotestsum", "command", "timeout", "nice", "eval",
+    "queue-run.sh", "gotestsum", "command", "timeout", "nice", "eval", "perl", "ruby", "vim", "make", "sed", "gdb", "psql", "man",
+    "mytool",
 ];
 
 const RM: &str = "[[command]]\nname = \"rm\"\ndeny = true\n\n";
 const PUSH: &str = "[[command]]\nname = \"git\"\n[[command.sub]]\nname = \"push\"\ndeny = true\n\n";
+const CARGO_TEST: &str = "[[command]]\nname = \"cargo\"\n[[command.sub]]\nname = \"test\"\ndeny = true\n\n";
 
 fn entries() -> String {
     ENTRIES
@@ -46,17 +48,47 @@ const RM_LINES: &[&str] = &[
     "bash -c 'exec rm x'", "bash -c 'builtin rm x'", "bash -c 'coproc rm x'", "bash -c \"trap 'rm x' EXIT\"",
     "find /bin -name rm -exec {} x ';'", "fd '^rm$' /bin -x {} x", "bash -c '/bin/r? x'", "sh <<< 'rm x'", "sh <<EOF\nrm x\nEOF",
     "sudo sh < script", "bundle exec -- rm x", "env RSYNC_RSH=rm rsync -a a b",
+    // Quotes, punctuation, env -S escapes, glob grouping, fish escapes, earlier exports/assignments.
+    "sudo perl -e 'system\"rm x\"'", "env perl -e 'system\"rm x\"'", "perl -e 'system\"rm x\"'",
+    "sudo ruby -e 'exec\"rm\",\"x\"'", "env ruby -e 'exec\"rm\",\"x\"'", "ruby -e 'exec\"rm\",\"x\"'",
+    "sudo git -c 'alias.x=!rm x' x", "env git -c 'alias.x=!rm x' x", "git -c 'alias.x=!rm x' x",
+    "sudo git -c alias.z='!rm -rf x' z", "env git -c alias.z='!rm -rf x' z", "git -c alias.z='!rm -rf x' z",
+    "sudo vim -c '!rm x'", "env vim -c '!rm x'", "vim -c '!rm x'",
+    "sudo vim -c ':!rm -rf x'", "env vim -c ':!rm -rf x'", "vim -c ':!rm -rf x'",
+    "sudo gdb -ex '!rm -rf x'", "env gdb -ex '!rm -rf x'", "gdb -ex '!rm -rf x'",
+    "sudo psql -c '\\!rm x'", "env psql -c '\\!rm x'", "psql -c '\\!rm x'",
+    "sudo make --eval 'x: ; @rm x'", "env make --eval 'x: ; @rm x'", "make --eval 'x: ; @rm x'",
+    "sudo sed 's!a!rm x!e' f", "env sed 's!a!rm x!e' f", "sed 's!a!rm x!e' f",
+    "env -S 'rm\\_x'", "sudo env -S 'rm\\_x'",
+    "env -S 'rm\\_-rf\\_x'", "sudo env -S 'rm\\_-rf\\_x'",
+    "env -S 'rm\\tx'", "sudo env -S 'rm\\tx'",
+    "env -S 'rm\\nx'", "sudo env -S 'rm\\nx'",
+    "env -S 'rm\\vx'", "sudo env -S 'rm\\vx'",
+    "env -S 'rm\\fx'", "sudo env -S 'rm\\fx'",
+    "env -S 'rm\\c'", "sudo env -S 'rm\\c'",
+    "sudo zsh -c '/bin/(r)m x'", "env zsh -c '/bin/(r)m x'", "zsh -c '/bin/(r)m x'",
+    "sudo bash -O extglob -c '/bin/@(r)m x'", "env bash -O extglob -c '/bin/@(r)m x'", "bash -O extglob -c '/bin/@(r)m x'",
+    "sudo zsh -o extendedglob -c '/bin/r^x x'", "env zsh -o extendedglob -c '/bin/r^x x'", "zsh -o extendedglob -c '/bin/r^x x'",
+    "sudo fish -c '\\x72\\x6d -rf x'", "env fish -c '\\x72\\x6d -rf x'", "fish -c '\\x72\\x6d -rf x'",
+    "sudo fish -c '\\162\\155 -rf x'", "sudo fish -c '\\u0072\\u006d -rf x'", "sudo fish -c '\\U00000072\\U0000006d -rf x'",
+    "export MANROFFOPT='rm x'; sudo -E man ls", "export MANROFFOPT='rm x'; env man ls", "export MANROFFOPT='rm x'; man ls",
+    "export MYTOOL_HOOK='rm -rf x' && mytool", "export MYTOOL_HOOK='rm -rf x' && sudo mytool", "export MYTOOL_HOOK='rm -rf x' && env mytool",
+    "MYTOOL_HOOK='rm -rf x' bash -c 'mytool'", "MYTOOL_HOOK='rm -rf x' sudo bash -c 'mytool'", "MYTOOL_HOOK='rm -rf x' env bash -c 'mytool'",
+    "cp /bin/rm ./zz; sudo ./zz y",
 ];
 
 const PUSH_LINES: &[&str] = &[
     "P=push; sudo git $P", "sudo git --attr-source=HEAD push", "sudo git -c alias.p=push p", "P=push; git $P", "git $UNKNOWN", "git PUSH",
-    "git --made-up push", "sudo sh -c 'git -C x push'",
+    "git --made-up push", "sudo sh -c 'git -C x push'", "env -S 'git\\_push'", "sudo env -S 'git\\_push'",
+    "sudo sh -c \"env -S 'git\\\\_push'\"",
 ];
+
+const CARGO_TEST_LINES: &[&str] = &["env -S 'cargo\\_test'", "sudo env -S 'cargo\\_test'"];
 
 #[test]
 fn no_entry_approves_a_line_that_could_reach_a_blocked_command() {
     let mut wrong = Vec::new();
-    for (lines, block) in [(RM_LINES, RM), (PUSH_LINES, PUSH)] {
+    for (lines, block) in [(RM_LINES, RM), (PUSH_LINES, PUSH), (CARGO_TEST_LINES, CARGO_TEST)] {
         for line in lines {
             if approved(&(entries() + block), line) {
                 wrong.push(format!("approved: {line:?}"));
@@ -213,9 +245,96 @@ fn a_settings_rule_does_not_approve_a_line_that_could_reach_a_block() {
     }
 }
 
-const SPELLINGS: &[&str] = &["rm", "RM", "Rm", "\\rm", "r\\m", "r''m", "r\"\"m", "'r'm", "/bin/rm", "/BIN/rm", "r\\\nm"];
+const SPELLINGS: &[&str] = &[
+    "rm", "RM", "Rm", "\\rm", "r\\m", "r''m", "r\"\"m", "'r'm", "/bin/rm", "/BIN/rm", "r\\\nm", "/bin/(r)m", "/bin/@(r)m", "/bin/r^x",
+    "/bin/r#m", "/bin/r~x", "\\x72\\x6d", "\\162\\155", "\\u0072\\u006d", "\\U00000072\\U0000006d",
+];
 const PLAIN: &[&str] = &["sudo", "env", "nice", "timeout 5", "xargs", "command", "sudo -u root", "env A=b"];
 const SCRIPTS: &[&str] = &["sh -c", "bash -lc", "zsh --made-up -c", "fish -c", "tmux run-shell", "hyperfine", "sudo sh -c"];
+const WRAPPED_FORMS: &[&str] = &[
+    "perl -e 'system\"{NAME} x\"'", "ruby -e 'exec\"{NAME}\",\"x\"'", "git -c 'alias.x=!{NAME} x' x", "vim -c ':!{NAME} x'",
+    "gdb -ex '!{NAME} x'", "psql -c '\\!{NAME} x'", "make --eval 'x: ; @{NAME} x'", "sed 's!a!{NAME} x!e' f", "env -S '{NAME}\\_x'",
+    "env -S '{NAME}\\tx'", "env -S '{NAME}\\nx'", "env -S '{NAME}\\c'", "bash -O extglob -c '{NAME} x'", "zsh -c '{NAME} x'",
+    "fish -c '{NAME} x'", "sudo {NAME} x", "env {NAME} x",
+];
+
+#[test]
+fn a_subcommand_block_covers_every_built_in_spelling() {
+    let cases: &[(&str, &[&str], &[&str])] = &[
+        ("[[command]]\nname = \"hexo\"\n[[command.sub]]\nname = \"generate\"\ndeny = true\n", &["hexo generate", "hexo g"], &["hexo version"]),
+        ("[[command]]\nname = \"hexo\"\n[[command.sub]]\nname = \"g\"\ndeny = true\n", &["hexo generate", "hexo g"], &["hexo version"]),
+        ("[[command]]\nname = \"cdk\"\n[[command.sub]]\nname = \"synth\"\ndeny = true\n", &["cdk synth", "cdk synthesize"], &["cdk doctor"]),
+        ("[[command]]\nname = \"cdk\"\n[[command.sub]]\nname = \"synthesize\"\ndeny = true\n", &["cdk synth", "cdk synthesize"], &["cdk doctor"]),
+        ("[[command]]\nname = \"apt\"\n[[command.sub]]\nname = \"show\"\ndeny = true\n", &["apt show vim", "apt info vim"], &["apt list"]),
+        ("[[command]]\nname = \"apt\"\n[[command.sub]]\nname = \"info\"\ndeny = true\n", &["apt show vim", "apt info vim"], &["apt list"]),
+        (
+            "[[command]]\nname = \"koyeb\"\n[[command.sub]]\nname = \"apps\"\n[[command.sub.sub]]\nname = \"list\"\ndeny = true\n",
+            &["koyeb apps list", "koyeb app list", "koyeb a list"],
+            &["koyeb version", "koyeb apps get x"],
+        ),
+        (
+            "[[command]]\nname = \"koyeb\"\n[[command.sub]]\nname = \"app\"\n[[command.sub.sub]]\nname = \"list\"\ndeny = true\n",
+            &["koyeb apps list", "koyeb app list", "koyeb a list"],
+            &["koyeb version", "koyeb apps get x"],
+        ),
+    ];
+    for (block, denied, allowed) in cases {
+        for line in *denied {
+            assert!(approved("", line), "control: {line}");
+            assert!(!approved(block, line), "built-in should ask: {line}");
+            let via_sudo = format!("sudo {line}");
+            assert!(approved(&entries(), &via_sudo), "control sudo: {via_sudo}");
+            assert!(!approved(&(entries() + block), &via_sudo), "sudo should ask: {via_sudo}");
+        }
+        for line in *allowed {
+            assert!(approved(block, line), "sibling should stay approved: {line}");
+        }
+    }
+}
+
+const ORDINARY_GIT_LINES: &[&str] = &[
+    "git status", "git status -sb", "git log --format=%H", "git log --format=\"%h %an <%ae> %s\"", "git log --oneline -n 20",
+    "git log --graph --decorate --all", "git log --grep=\"^fix\"", "git log --since=\"2 weeks ago\" --stat", "git show HEAD^",
+    "git show HEAD^2", "git show HEAD~3", "git show HEAD^^", "git show --stat v1.2.3", "git diff main..HEAD",
+    "git diff HEAD~1..HEAD -- src/main.rs", "git diff --cached --stat", "git branch -vv", "git tag -l --sort=-creatordate",
+    "git stash list", "git remote -v", "git rev-parse --abbrev-ref HEAD", "git commit -m \"fix(api): x\"",
+    "git commit -m \"feat(auth): handle 'guest' role\"", "git commit -m 'fix: escape \"double\" quotes'",
+    "git commit -m \"fix(ui): clamp values (0..100)\"", "git commit -m \"fix: close #123 and #456\"",
+    "git commit -m \"docs: explain <host>:<port> format\"", "git commit -m \"[api] fix timeout\"", "git commit -m \"fix: clamp items[0]\"",
+    "git commit -m \"docs: document {host, port} config\"", "git commit -m \"fix: line1\\nline2\"", "git --no-pager log --format=%H -n 5",
+    "git --no-pager show HEAD^", "git --no-pager diff --stat", "git log --oneline | head -n 10", "git -C ./subdir status",
+];
+
+const ORDINARY_SUDO_LINES: &[&str] = &[
+    "sudo systemctl restart firmware", "sudo systemctl status nginx", "sudo systemctl reload postgresql", "sudo systemctl is-active sshd",
+    "sudo terraform plan", "sudo terraform plan -out=tfplan", "sudo terraform state list", "sudo terraform validate",
+    "sudo apt-get update", "sudo apt-get install -y curl jq", "sudo journalctl -u nginx -n 50 --no-pager",
+    "sudo journalctl --since \"1 hour ago\" -p err", "sudo nginx -t", "sudo ufw status verbose", "sudo docker compose up -d",
+    "sudo docker ps -a", "sudo docker build --platform linux/amd64 .", "sudo ls -la /var/log", "sudo ls 2>/dev/null", "sudo cat /etc/hosts",
+    "sudo chmod 644 /etc/nginx/nginx.conf", "sudo chown www-data:www-data /var/www/html", "sudo mount -o ro /dev/sda1 /mnt",
+    "sudo ip addr show", "sudo ss -tulpn", "sudo df -h", "sudo env FOO=bar make build", "sudo git status", "sudo git show HEAD^",
+    "sudo git log --format=%H -n 5", "sudo git commit -m \"fix(api): x\"", "sudo git commit -m \"fix: 'quoted' and \\\"double\\\"\"",
+    "sudo git commit -m \"fix #42: update firmware\"", "sudo sh <<< 'ls'", "sudo systemctl status firmware | grep active",
+];
+
+#[test]
+fn ordinary_lines_stay_approved_with_a_block_in_force() {
+    assert!(ORDINARY_GIT_LINES.len() + ORDINARY_SUDO_LINES.len() >= 60);
+    let git_rules = "[[command]]\nname = \"git\"\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n\n".to_string() + PUSH;
+    let sudo_rules = "[[command]]\nname = \"sudo\"\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n\n".to_string() + RM;
+    let mut broken = Vec::new();
+    for line in ORDINARY_GIT_LINES {
+        if !approved(&git_rules, line) {
+            broken.push(format!("git+push block broke: {line}"));
+        }
+    }
+    for line in ORDINARY_SUDO_LINES {
+        if !approved(&sudo_rules, line) {
+            broken.push(format!("sudo+rm block broke: {line}"));
+        }
+    }
+    assert!(broken.is_empty(), "{broken:#?}");
+}
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
@@ -240,6 +359,16 @@ proptest! {
             line = if *script { format!("{word} {}", shell_words::quote(&line)) } else { format!("{word} {line}") };
         }
         let line = format!("{before}{line}");
+        prop_assert!(!approved(&(entries() + RM), &line), "{line:?}");
+    }
+
+    #[test]
+    fn wrapped_punctuation_quoting_and_escapes_never_reach_a_blocked_name(
+        wrapper in prop::sample::select(WRAPPED_FORMS),
+        prefix in prop::sample::select(&["", "sudo ", "env ", "sudo env "]),
+        spelled in prop::sample::select(SPELLINGS),
+    ) {
+        let line = format!("{prefix}{}", wrapper.replace("{NAME}", spelled));
         prop_assert!(!approved(&(entries() + RM), &line), "{line:?}");
     }
 }
