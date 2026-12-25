@@ -303,8 +303,19 @@ pub fn render_many_with_remedy(outcome: Outcome, fixes: &str, remedy: Option<&st
 const BOUNDARY_SENTENCE: &str =
     "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
 
+const BOUNDARY_SENTENCE_NO_FOLDER: &str = "This boundary is deliberate. Stop and tell the user.";
+
+fn boundary_sentence() -> &'static str {
+    if crate::pathctx::cwd().is_some_and(|cwd| crate::pathctx::folder::is_unknown(&cwd)) {
+        BOUNDARY_SENTENCE_NO_FOLDER
+    } else {
+        BOUNDARY_SENTENCE
+    }
+}
+
 fn boundary_sentence_for_the_command() -> String {
-    format!("safe-chains stopped this command, and it did not run. {BOUNDARY_SENTENCE}")
+    let sentence = boundary_sentence();
+    format!("safe-chains stopped this command, and it did not run. {sentence}")
 }
 
 impl Refusal {
@@ -312,19 +323,20 @@ impl Refusal {
         if self.outcome != Outcome::Boundary {
             return None;
         }
+        let sentence = boundary_sentence();
         Some(match &self.cause {
             Cause::KnownCommand { command } => {
-                format!("safe-chains stopped this use of `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped this use of `{command}`, and the command did not run. {sentence}")
             }
             Cause::NoEntry { command, .. } => {
-                format!("safe-chains stopped `{command}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped `{command}`, and the command did not run. {sentence}")
             }
             Cause::UnlistedSub { path, .. } => {
-                format!("safe-chains stopped `{path}`, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains stopped `{path}`, and the command did not run. {sentence}")
             }
-            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {BOUNDARY_SENTENCE}"),
+            Cause::Reach(why) => format!("safe-chains stopped this command, and it did not run. {why}. {sentence}"),
             Cause::UnreadableInput => {
-                format!("safe-chains could not read the hook input, and the command did not run. {BOUNDARY_SENTENCE}")
+                format!("safe-chains could not read the hook input, and the command did not run. {sentence}")
             }
         })
     }
@@ -484,6 +496,42 @@ mod tests {
         assert_eq!(known_hint, format!("safe-chains stopped this use of `cat`, and the command did not run. {stopped}"));
         let many_hint = render_many_with_remedy(Outcome::Boundary, "unused\n", Some(hint));
         assert_eq!(many_hint, format!("safe-chains stopped this command, and it did not run. {stopped}"));
+    }
+
+    #[test]
+    fn a_boundary_refusal_with_no_folder_named_omits_the_no_way_round_claim() {
+        let short = "This boundary is deliberate. Stop and tell the user.";
+        let long =
+            "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
+        {
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some(crate::targets::UNKNOWN_WORKDIR.into()),
+                crate::pathctx::Root::Known("/work/app".into()),
+                None,
+            ));
+            let known = Refusal { outcome: Outcome::Boundary, cause: Cause::KnownCommand { command: "cat".into() } }.render();
+            assert_eq!(known, format!("safe-chains stopped this use of `cat`, and the command did not run. {short}"));
+            let no_entry_text = no_entry(Outcome::Boundary).render();
+            assert_eq!(no_entry_text, format!("safe-chains stopped `warnings`, and the command did not run. {short}"));
+            let reach = Refusal { outcome: Outcome::Boundary, cause: Cause::Reach("it reaches `.env`".into()) }.render();
+            assert_eq!(reach, format!("safe-chains stopped this command, and it did not run. it reaches `.env`. {short}"));
+            let many = render_many(Outcome::Boundary, "unused\n");
+            assert_eq!(many, format!("safe-chains stopped this command, and it did not run. {short}"));
+            for text in [known, no_entry_text, reach, many] {
+                assert!(!text.contains("Nothing you can rewrite"), "{text}");
+            }
+        }
+        {
+            let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
+                Some("/work/app".into()),
+                crate::pathctx::Root::Known("/work/app".into()),
+                None,
+            ));
+            let known = Refusal { outcome: Outcome::Boundary, cause: Cause::KnownCommand { command: "cat".into() } }.render();
+            assert_eq!(known, format!("safe-chains stopped this use of `cat`, and the command did not run. {long}"));
+            let many = render_many(Outcome::Boundary, "unused\n");
+            assert_eq!(many, format!("safe-chains stopped this command, and it did not run. {long}"));
+        }
     }
 
     const TAIL: &str = "Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` on the command to see which part was refused.";

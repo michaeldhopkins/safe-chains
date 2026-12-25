@@ -356,7 +356,10 @@ fn parse_cursor_answer(stdout: &str, stderr: &str, code: i32, label: &str) -> (S
 #[test]
 fn boundary_reads_with_no_folder_give_no_hint() {
     let fixture = Fixture::new();
-    for command in ["cat .env", "cat .git/config"] {
+    let short_boundary = "This boundary is deliberate. Stop and tell the user.";
+    let long_boundary =
+        "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it. Stop and tell the user.";
+    for command in ["cat .env", "cat .git/config", "cat .env && cat .git/config"] {
         let mut with_root = fixture.envelope(command);
         with_root["cwd"] = json!(fixture.project);
         assert_eq!(fixture.permission(&with_root), "allow", "`{command}` control with root");
@@ -377,10 +380,21 @@ fn boundary_reads_with_no_folder_give_no_hint() {
             assert_eq!(permission, "deny", "`{command}` must stay denied");
             assert!(!agent.contains("working_directory"), "`{command}` must not show hint: {agent}");
             assert!(!user.contains("working_directory"), "`{command}` user_message must not show hint: {user}");
-            assert!(agent.contains("This boundary is deliberate."), "`{command}` missing boundary sentence: {agent}");
-            assert!(user.contains("This boundary is deliberate."), "`{command}` user_message missing boundary sentence: {user}");
+            assert!(agent.contains(short_boundary), "`{command}` missing short boundary sentence: {agent}");
+            assert!(user.contains(short_boundary), "`{command}` user_message missing short boundary sentence: {user}");
+            assert!(!agent.contains("Nothing you can rewrite"), "`{command}` overclaimed with no folder: {agent}");
+            assert!(!user.contains("Nothing you can rewrite"), "`{command}` user_message overclaimed with no folder: {user}");
         }
     }
+
+    let mut named_boundary = fixture.envelope("tee /etc/sudoers");
+    named_boundary["cwd"] = json!(fixture.project);
+    let (stdout, stderr, code) =
+        hooks::run_hook_in(&["hook", "cursor"], &named_boundary.to_string(), Some(&fixture.project), Some(fixture.home.path()));
+    let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, "named folder boundary");
+    assert_eq!(permission, "deny");
+    assert!(agent.contains(long_boundary), "named folder boundary should keep full text: {agent}");
+    assert!(user.contains(long_boundary), "named folder boundary user_message should keep full text: {user}");
 }
 
 #[test]
