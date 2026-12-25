@@ -54,6 +54,10 @@ fn harness_aliases() -> Vec<(String, Vec<String>)> {
     map.into_iter().map(|(h, terms)| (h, terms.into_iter().collect())).collect()
 }
 
+fn is_version(s: &str) -> bool {
+    s.strip_prefix('v').unwrap_or(s).starts_with(|c: char| c.is_ascii_digit())
+}
+
 fn is_iso_date(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
@@ -82,7 +86,7 @@ fn parse_harness_behaviors(text: &str) -> (BTreeMap<String, TestedStatus>, Vec<S
                         errors.push(format!("HARNESS-BEHAVIORS.md:{line_no}: duplicate Tested line for `{harness}`"));
                     }
                 }
-                [harness, version, date] if *version != "never" && is_iso_date(date) => {
+                [harness, version, date] if is_version(version) && is_iso_date(date) => {
                     let status = TestedStatus::Version { version: (*version).to_string(), date: (*date).to_string() };
                     if tested.insert((*harness).to_string(), status).is_some() {
                         errors.push(format!("HARNESS-BEHAVIORS.md:{line_no}: duplicate Tested line for `{harness}`"));
@@ -125,6 +129,57 @@ fn is_non_support_line(lower: &str) -> bool {
         .any(|marker| lower.contains(marker))
 }
 
+/// Markdown with its hard wraps undone: one entry per paragraph, list item, table row, heading or
+/// line of a code block.
+fn units(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut fenced = false;
+    let mut open = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with("```") {
+            fenced = !fenced;
+            open = false;
+            continue;
+        }
+        if line.is_empty() {
+            open = false;
+            continue;
+        }
+        let alone = fenced || line.starts_with('#') || line.starts_with('|');
+        let number = line.trim_start_matches(|c: char| c.is_ascii_digit());
+        let item = line.starts_with("- ") || line.starts_with("* ") || (number.len() < line.len() && number.starts_with(". "));
+        match out.last_mut().filter(|_| open && !alone && !item) {
+            Some(last) => {
+                last.push(' ');
+                last.push_str(line);
+            }
+            None => out.push(line.to_string()),
+        }
+        open = !alone;
+    }
+    out
+}
+
+/// Each sentence of `text` in lower case, without the clauses that say something is not supported.
+/// A clause that says so without naming a harness is about the clause before it, which goes too.
+fn support_sentences(text: &str, aliases: &[(String, Vec<String>)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for unit in units(text) {
+        for sentence in unit.to_ascii_lowercase().split(". ") {
+            let mut kept: Vec<&str> = Vec::new();
+            for clause in sentence.split("; ").flat_map(|part| part.split(", ")) {
+                if !is_non_support_line(clause) {
+                    kept.push(clause);
+                } else if !aliases.iter().any(|(_, terms)| text_names_harness(clause, terms)) {
+                    kept.pop();
+                }
+            }
+            out.push(kept.join(", "));
+        }
+    }
+    out
+}
+
 fn has_cli_claim(lower: &str, names: &[String]) -> bool {
     names.iter().any(|name| {
         contains_word_ci(lower, &format!("--tool={name}"))
@@ -148,13 +203,9 @@ fn cli_names_for(harness: &str, aliases: &[String]) -> Vec<String> {
 
 fn claimed_in_readme(readme: &str, aliases: &[(String, Vec<String>)]) -> BTreeSet<String> {
     let mut claimed = BTreeSet::new();
-    for line in readme.lines() {
-        let lower = line.to_ascii_lowercase();
-        if is_non_support_line(&lower) {
-            continue;
-        }
+    for sentence in support_sentences(readme, aliases) {
         for (harness, terms) in aliases {
-            if text_names_harness(&lower, terms) {
+            if text_names_harness(&sentence, terms) {
                 claimed.insert(harness.clone());
             }
         }
@@ -183,7 +234,7 @@ fn claimed_in_configuration(config_md: &str, aliases: &[(String, Vec<String>)]) 
     }
     for (heading, body) in sections {
         let heading_lower = heading.to_ascii_lowercase();
-        let body_lower = body.to_ascii_lowercase();
+        let body_lower = units(&body).join("\n").to_ascii_lowercase();
         let has_setup = body_lower.contains("safe-chains --setup") || body_lower.contains("safe-chains hook ");
         for (harness, terms) in aliases {
             let cli_names = cli_names_for(harness, terms);
@@ -202,19 +253,18 @@ fn claimed_in_other_docs(docs: &[(String, String)], aliases: &[(String, Vec<Stri
         if rel == "docs/src/configuration.md" {
             continue;
         }
-        for line in content.lines() {
-            let lower = line.to_ascii_lowercase();
-            if is_non_support_line(&lower) {
-                continue;
+        let joined = units(content).join("\n").to_ascii_lowercase();
+        for (harness, terms) in aliases {
+            if has_cli_claim(&joined, &cli_names_for(harness, terms)) {
+                claimed.insert(harness.clone());
             }
-            let support_context = lower.contains("hook for")
-                || lower.contains("runs as a hook")
-                || lower.contains("supports ")
-                || lower.contains("run safe-chains under")
-                || lower.contains("--setup");
+        }
+        for sentence in support_sentences(content, aliases) {
+            let support_context = ["hook for", "runs as a hook", "supports ", "run safe-chains under", "--setup"]
+                .iter()
+                .any(|marker| sentence.contains(marker));
             for (harness, terms) in aliases {
-                let cli_names = cli_names_for(harness, terms);
-                if has_cli_claim(&lower, &cli_names) || (support_context && text_names_harness(&lower, terms)) {
+                if support_context && text_names_harness(&sentence, terms) {
                     claimed.insert(harness.clone());
                 }
             }
