@@ -300,6 +300,36 @@ fn docs_and_refusal_share_the_same_truthful_unknown_folder_sentence() {
 }
 
 #[test]
+fn cursor_approves_a_relative_write_only_when_the_folder_is_named() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let doc = std::fs::read_to_string(root.join("docs/src/safety-levels.md")).expect("read safety-levels.md");
+    assert!(
+        doc.contains("In Cursor, a relative write is approved only when the folder is named."),
+        "safety-levels.md missing relative-write sentence"
+    );
+    assert!(!doc.contains("No level approves a relative write in Cursor."), "safety-levels.md kept stale relative-write claim");
+
+    let fixture = Fixture::new();
+    for command in ["touch x", "echo x > notes.md", "mkdir sub"] {
+        let mut with_folder = fixture.envelope(command);
+        with_folder["cwd"] = json!(fixture.project);
+        assert_eq!(fixture.permission(&with_folder), "allow", "`{command}` should be approved when the folder is named");
+
+        let unnamed = fixture.envelope(command).to_string();
+        for level in ["none", "reads", "developer", "workspace"] {
+            let (stdout, stderr, code) = hooks::run_hook_in(
+                &["hook", "cursor", &format!("--unknown-folder={level}")],
+                &unnamed,
+                Some(&fixture.project),
+                Some(fixture.home.path()),
+            );
+            let (permission, _, _) = parse_cursor_answer(&stdout, &stderr, code, &format!("{command} {level}"));
+            assert_eq!(permission, "deny", "`{command}` at --unknown-folder={level} with no folder must not be approved");
+        }
+    }
+}
+
+#[test]
 fn working_directory_remedy_appears_only_when_the_unnamed_folder_caused_the_refusal() {
     let fixture = Fixture::new();
     let message = |command: &str| {

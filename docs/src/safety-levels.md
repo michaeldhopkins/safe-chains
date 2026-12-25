@@ -84,6 +84,6 @@ writes = "reads"
 For one tool, pass it to the hook, which wins over the file: `safe-chains hook codex --unknown-folder=reads`.
 
 In Cursor the shell keeps its folder from one command to the next, so with any level but `none` a
-read after `cd ~/.ssh` is approved there. No level approves a relative write in Cursor.
+read after `cd ~/.ssh` is approved there. In Cursor, a relative write is approved only when the folder is named.
 To check a single command the way the hook would: `safe-chains --unknown-folder reads "cargo fmt"`, and
 add `--explain` to see how each write was judged.
