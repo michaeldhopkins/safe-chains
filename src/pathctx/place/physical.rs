@@ -201,11 +201,7 @@ fn step_parent(state: &mut WalkState) -> bool {
     if crate::pathctx::is_data_volume_prefix(&state.done) {
         return false;
     }
-    if state
-        .done
-        .pop()
-        .is_some_and(|p| p.contains(crate::cst::eval::TAGGED_PREFIX) || p == "safe-chains-unknown-workdir")
-    {
+    if state.done.pop().is_some_and(|p| p.contains("__SAFE_CHAINS_") || p == "safe-chains-unknown-workdir") {
         return false;
     }
     let len = state.done.len();
@@ -269,11 +265,6 @@ fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follo
                 let target = target?;
                 if crate::pathctx::names_data_volume_dotdot(&target) {
                     return None;
-                }
-                if candidate == "/home" && target.trim_start_matches('/').trim_end_matches('/') == "System/Volumes/Data/home" {
-                    state.done.push(part);
-                    state.respelled = true;
-                    continue;
                 }
                 if is_system_link(&candidate, &target) {
                     state.respelled = true;

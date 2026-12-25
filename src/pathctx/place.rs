@@ -10,8 +10,8 @@ use std::cell::{Cell, RefCell};
 
 use super::home::home_path_inside_root;
 use super::lexical::{
-    expand_home, express_relative_to_root, home_dir, lexical_join, names_data_volume_dotdot, names_data_volume_dotdot_joined,
-    names_no_known_directory,
+    climbs_past_top_component, expand_home, express_relative_to_root, home_dir, lexical_join, names_data_volume_dotdot,
+    names_data_volume_dotdot_joined, names_no_known_directory, names_no_known_directory_other, plain_data_volume_session_dir,
 };
 use super::{CURRENT, UNRESOLVED_CWD, anchor, folder};
 
@@ -94,10 +94,9 @@ pub(super) fn note_here(reported: Option<&str>, runs_there: bool) {
                 && !c.contains("__SAFE_CHAINS_")
                 && !names_data_volume_dotdot(c)
         })
-        .map(|logical| Here {
-            physical: physical::resolve_chdir(logical).unwrap_or_else(|| lexical_join("/", logical)),
-            logical: logical.to_string(),
-            runs_there,
+        .map(|reported| {
+            let logical = plain_data_volume_session_dir(reported).unwrap_or_else(|| reported.to_string());
+            Here { physical: physical::resolve_chdir(&logical).unwrap_or_else(|| lexical_join("/", &logical)), logical, runs_there }
         });
     HERE.with(|h| *h.borrow_mut() = here);
 }
@@ -235,7 +234,9 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
         let ctx = c.borrow();
         match (ctx.cwd.as_deref(), ctx.root.as_deref()) {
             (Some(cwd), Some(root)) if cwd.starts_with('/') && root.starts_with('/') => {
-                if !path.starts_with('/') && names_data_volume_dotdot_joined(cwd, path) {
+                if !path.starts_with('/')
+                    && (names_data_volume_dotdot_joined(cwd, path) || (ctx.cwd_from_data_volume && climbs_past_top_component(cwd, path)))
+                {
                     return Placed::unknown(UNRESOLVED_CWD);
                 }
                 if !path.starts_with('/')
@@ -330,7 +331,12 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         Some(t) => t,
         None => return Some(UNRESOLVED_CWD.to_string()),
     };
-    if names_data_volume_dotdot(target) || names_no_known_directory(&expanded) {
+    if names_no_known_directory_other(&expanded) {
+        return Some(UNRESOLVED_CWD.to_string());
+    }
+    let is_file_url = crate::engine::resolve::locus::url::file_url_local(target).is_some();
+    let relative_to_cur = !is_file_url && !target.starts_with('~') && !expanded.starts_with('/') && cur.is_some_and(|c| c.starts_with('/'));
+    if !relative_to_cur && (names_data_volume_dotdot(target) || names_data_volume_dotdot(&expanded)) {
         return Some(UNRESOLVED_CWD.to_string());
     }
     let raw = if let Some((base, rel)) = declared_substitution_directory(cur, &expanded) {
@@ -349,6 +355,9 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         return Some(UNRESOLVED_CWD.to_string());
     } else {
         let c = cur.filter(|c| c.starts_with('/'))?;
+        if CURRENT.with(|ctx| ctx.borrow().cwd_from_data_volume) && climbs_past_top_component(c, &expanded) {
+            return Some(UNRESOLVED_CWD.to_string());
+        }
         format!("{}/{expanded}", c.trim_end_matches('/'))
     };
     if names_data_volume_dotdot(&raw) {

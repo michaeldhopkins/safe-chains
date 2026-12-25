@@ -146,7 +146,7 @@ pub(super) fn lexical_join(base: &str, rel: &str) -> String {
             ".." => {
                 if parts
                     .pop()
-                    .is_some_and(|part| part.contains(crate::cst::eval::TAGGED_PREFIX) || part == "safe-chains-unknown-workdir")
+                    .is_some_and(|part| part.contains("__SAFE_CHAINS_") || part == "safe-chains-unknown-workdir")
                 {
                     return super::UNRESOLVED_CWD.to_string();
                 }
@@ -157,78 +157,145 @@ pub(super) fn lexical_join(base: &str, rel: &str) -> String {
     format!("/{}", parts.join("/"))
 }
 
-/// Whether a `cd` target names a place we cannot pin: another user's home, a variable, an
-/// undeclared substitution, or a climb out of a declared one, whose locus says nothing about what
-/// lies above it.
-pub(super) fn names_no_known_directory(expanded: &str) -> bool {
-    let climbs_out_of_a_substitution = expanded.contains(crate::cst::eval::TAGGED_PREFIX) && expanded.split('/').any(|part| part == "..");
-    expanded.starts_with('~')
-        || expanded.contains('$')
-        || crate::cst::check::is_opaque_value(expanded)
-        || climbs_out_of_a_substitution
-        || names_data_volume_dotdot(expanded)
+/// Whether a `cd` target names a place we cannot pin for a reason other than the data-volume rule:
+/// another user's home, a variable, an undeclared substitution, or a climb out of a sentinel.
+pub(super) fn names_no_known_directory_other(expanded: &str) -> bool {
+    let climbs_out_of_a_sentinel = expanded.contains("__SAFE_CHAINS_") && expanded.split('/').any(|part| part == "..");
+    expanded.starts_with('~') || expanded.contains('$') || crate::cst::check::is_opaque_value(expanded) || climbs_out_of_a_sentinel
 }
 
-/// Whether `segments` begins with the macOS data-volume prefix (`/System/Volumes/Data`), ignoring
-/// any leading `/private` or macOS lookup prefixes (`/.nofollow`, `/.resolve/<flags>`) and
-/// matching each component under Unicode case/compatibility foldings.
+/// Whether a `cd` target names a place we cannot pin: another user's home, a variable, an
+/// undeclared substitution, a climb out of a sentinel, or a data-volume path with `..`.
+pub(super) fn names_no_known_directory(expanded: &str) -> bool {
+    names_no_known_directory_other(expanded) || names_data_volume_dotdot(expanded)
+}
+
+/// Prefixes at `/` that enter or link into the macOS APFS data volume (`/System/Volumes/Data`).
+///
+/// Each entry is `(segments, macos_only)`:
+/// - `["System", "Volumes", "Data"]`: the APFS data-volume mount point (`mount`, `synthetic.conf(5)`).
+/// - `["home"]`: found by `ls -l /` (`home -> /System/Volumes/Data/home`) and `/etc/auto_master`
+///   (`/home auto_home`). macOS-only because Linux keeps real user homes under `/home`.
+/// - `[".VolumeIcon.icns"]`: found by `ls -la /`
+///   (`.VolumeIcon.icns -> System/Volumes/Data/.VolumeIcon.icns`), the only other stock symlink at
+///   `/` targeting `System/Volumes/Data`. macOS-only.
+///
+/// `/etc/synthetic.conf` and `/etc/synthetic.d` (`synthetic.conf(5)`) carry only host-local
+/// entries (on this Mac, `nix`, a mount point rather than a link into the data volume).
+/// `/etc`, `/tmp` and `/var` link to `private/{etc,tmp,var}` and are followed directly.
+const DATA_VOLUME_PREFIXES: &[(&[&str], bool)] =
+    &[(&["System", "Volumes", "Data"], false), (&["home"], true), (&[".VolumeIcon.icns"], true)];
+
+/// Top-level APFS firmlinks from `/usr/share/firmlinks` whose path under `/System/Volumes/Data`
+/// names the same directory as at `/`.
+const MACOS_ROOT_FIRMLINKS: &[&str] = &["AppleInternal", "Applications", "Library", "Users", "Volumes", "cores", "opt", "pkg", "private"];
+
+/// Turn a session folder or project root reported under `/System/Volumes/Data/<firmlink>/...` into
+/// its plain macOS spelling once, so ordinary relative `..` inside the session keeps its answers.
+/// Non-firmlink folders (`mnt`, `home`) and any path holding `..` are left untouched.
+pub(super) fn plain_data_volume_session_dir(path: &str) -> Option<String> {
+    if crate::engine::resolve::regions::current_os() != "macos" || names_data_volume_dotdot(path) {
+        return None;
+    }
+    let rest = path.strip_prefix(super::DATA_VOLUME)?;
+    let after_slash = rest.strip_prefix('/')?;
+    let first = after_slash.split('/').next().unwrap_or("");
+    if !MACOS_ROOT_FIRMLINKS.contains(&first) {
+        return None;
+    }
+    Some(crate::engine::resolve::regions::Spelled::of(rest).as_str().to_string())
+}
+
+/// Whether joining relative `rel` onto `base` pops `base`'s top-level component.
+///
+/// Used when a session's folder was reported in `/System/Volumes/Data/<firmlink>/...` spelling:
+/// ordinary `..` below the firmlink stays in the same folder, while climbing past the firmlink in
+/// `bash`'s `cd -L` lands on `/System/Volumes/Data` instead of `/`.
+pub(super) fn climbs_past_top_component(base: &str, rel: &str) -> bool {
+    let mut depth = base.split('/').filter(|s| !s.is_empty() && *s != ".").count();
+    for seg in rel.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return true;
+                }
+            }
+            _ => depth += 1,
+        }
+    }
+    false
+}
+
+/// Whether `segments` begins with the macOS data-volume prefix or a root link into it, ignoring
+/// any leading `/private`, macOS lookup prefixes (`/.nofollow`, `/.resolve/<flags>`), or macOS
+/// boot-volume link (`/Volumes/<name>`), matching each component under Unicode case/compatibility
+/// foldings.
 pub(crate) fn is_data_volume_prefix<S: AsRef<str>>(segments: &[S]) -> bool {
-    use crate::engine::resolve::regions::unicode_spelling::may_be_one_name;
+    use crate::engine::resolve::regions::{current_os, unicode_spelling::may_be_one_name};
+    let is_macos = current_os() == "macos";
     let mut i = 0;
     while i < segments.len() {
         let seg = segments[i].as_ref();
         if may_be_one_name(seg, ".nofollow") || may_be_one_name(seg, "private") {
             i += 1;
-        } else if may_be_one_name(seg, ".resolve") {
+        } else if may_be_one_name(seg, ".resolve") || (is_macos && may_be_one_name(seg, "Volumes")) {
             i = (i + 2).min(segments.len());
         } else {
             break;
         }
     }
-    segments.len().saturating_sub(i) >= 3
-        && may_be_one_name(segments[i].as_ref(), "System")
-        && may_be_one_name(segments[i + 1].as_ref(), "Volumes")
-        && may_be_one_name(segments[i + 2].as_ref(), "Data")
+    let tail = &segments[i..];
+    DATA_VOLUME_PREFIXES.iter().any(|&(prefix, macos_only)| {
+        (!macos_only || is_macos)
+            && tail.len() >= prefix.len()
+            && prefix.iter().enumerate().all(|(k, want)| may_be_one_name(tail[k].as_ref(), want))
+    })
 }
 
-/// Whether `path` has or reaches the macOS data-volume prefix AND contains a `..` component.
+/// Whether `path` has or reaches the macOS data-volume prefix (or a root link into it) AND
+/// contains a `..` component.
 ///
-/// On macOS, firmlinks under `/System/Volumes/Data` make `..` climb to `/`, not to the text
-/// parent `/System/Volumes/Data`, so folding `..` as text names a different folder than the kernel
-/// opens. Every `..`-folding entry point shares this rule and treats such a path as unknown.
+/// On macOS, firmlinks under `/System/Volumes/Data` and links into it (such as `/home`) make `..`
+/// climb to a different folder than lexical text folding predicts. Every `..`-folding entry point
+/// shares this rule and treats such a path as unknown.
 pub(crate) fn names_data_volume_dotdot(path: &str) -> bool {
     let path = crate::engine::resolve::locus::url::file_url_local(path).unwrap_or(path);
-    names_data_volume_dotdot_segments(path.split('/'))
+    names_data_volume_dotdot_segments(path.starts_with('/'), path.split('/'))
 }
 
 /// Like [`names_data_volume_dotdot`] for `rel` joined onto `base` before any `..` folding.
 pub(crate) fn names_data_volume_dotdot_joined(base: &str, rel: &str) -> bool {
     let base = crate::engine::resolve::locus::url::file_url_local(base).unwrap_or(base);
     let rel = crate::engine::resolve::locus::url::file_url_local(rel).unwrap_or(rel);
-    names_data_volume_dotdot_segments(base.split('/').chain(rel.split('/')))
+    names_data_volume_dotdot_segments(base.starts_with('/'), base.split('/').chain(rel.split('/')))
 }
 
-fn names_data_volume_dotdot_segments<'a>(segments: impl Iterator<Item = &'a str> + Clone) -> bool {
+fn names_data_volume_dotdot_segments<'a>(anchored: bool, segments: impl Iterator<Item = &'a str> + Clone) -> bool {
     if !segments.clone().any(|seg| seg == "..") {
         return false;
     }
+    let mut could_be_at_top = anchored;
     let mut stack: Vec<&'a str> = Vec::new();
     for seg in segments {
         match seg {
             "" | "." => {}
             ".." => {
-                if is_data_volume_prefix(&stack) {
+                if could_be_at_top && is_data_volume_prefix(&stack) {
                     return true;
                 }
-                stack.pop();
+                if stack.pop().is_none() {
+                    could_be_at_top = true;
+                }
             }
             other => {
                 stack.push(other);
-                if is_data_volume_prefix(&stack) {
+                if could_be_at_top && is_data_volume_prefix(&stack) {
                     return true;
                 }
             }
         }
     }
-    is_data_volume_prefix(&stack)
+    could_be_at_top && is_data_volume_prefix(&stack)
 }

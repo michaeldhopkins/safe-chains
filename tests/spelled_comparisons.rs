@@ -50,7 +50,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("pathctx/home.rs", 0, 2, 0, "absolute-or-not; the root comparison is `express_relative_to_root`"),
     ("pathctx/lexical.rs", 4, 5, 0, "the home's source; the root prefix is `Spelled`; the listing guard is test only"),
     ("pathctx/place.rs", 1, 3, 0, "absolute-or-not"),
-    ("pathctx/place/physical.rs", 0, 1, 3, "the spelling `Spelled` uses, applied to resolved paths, plus macOS's `/home` system link"),
+    ("pathctx/place/physical.rs", 0, 0, 3, "the spelling `Spelled` uses, applied to resolved paths"),
     ("pathctx/root.rs", 0, 1, 0, "the unknown-folder sentinel"),
     ("pathctx/temp_root.rs", 0, 3, 0, "temporary roots, which list their own spellings; neither home nor project"),
     ("pathgate/handlers/jj.rs", 0, 2, 0, "both sides are `Spelled`"),

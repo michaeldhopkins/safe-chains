@@ -56,6 +56,10 @@ pub struct PathCtx {
     /// The harness's session id, when it supplies one. Only used to recognize this session's
     /// SCRATCHPAD — see [`in_session_scratchpad`].
     session_id: Option<String>,
+    /// Whether `cwd` was reported under `/System/Volumes/Data/<firmlink>/...` and turned into its
+    /// plain spelling; climbing past the top component in `bash` `cd -L` still lands on the data
+    /// volume, so such climbs become unknown.
+    cwd_from_data_volume: bool,
 }
 
 impl PathCtx {
@@ -65,25 +69,35 @@ impl PathCtx {
     /// sentinel so `folder_code` tools ask instead of trusting `cwd`.
     #[must_use]
     pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
-        let cwd = cwd.map(|c| if lexical::names_data_volume_dotdot(&c) { UNRESOLVED_CWD.to_string() } else { c });
+        let mut cwd_from_data_volume = false;
+        let cwd = cwd.map(|c| {
+            if lexical::names_data_volume_dotdot(&c) {
+                UNRESOLVED_CWD.to_string()
+            } else if let Some(plain) = lexical::plain_data_volume_session_dir(&c) {
+                cwd_from_data_volume = true;
+                plain
+            } else {
+                c
+            }
+        });
         let root_str = match root {
             Root::Known(r)
                 if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") && !lexical::names_data_volume_dotdot(&r) =>
             {
-                without_dot_names(r)
+                without_dot_names(lexical::plain_data_volume_session_dir(&r).unwrap_or(r))
             }
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
-        Self { cwd, root: Some(root_str), session_id }
+        Self { cwd, root: Some(root_str), session_id, cwd_from_data_volume }
     }
 
     const fn no_context() -> Self {
-        Self { cwd: None, root: None, session_id: None }
+        Self { cwd: None, root: None, session_id: None, cwd_from_data_volume: false }
     }
 
     #[cfg(test)]
     pub(crate) fn test_dirs(&self) -> (Option<&str>, Option<&str>) {
-        let Self { cwd, root, session_id: _ } = self;
+        let Self { cwd, root, session_id: _, cwd_from_data_volume: _ } = self;
         (cwd.as_deref(), root.as_deref())
     }
 }
@@ -183,7 +197,12 @@ pub(crate) fn enter_cwd_with_glob(cwd: Option<String>, extended_glob: bool) -> G
         let mut b = c.borrow_mut();
         // `session_id` is carried through unchanged: a `cd` mid-chain must not drop scratchpad
         // recognition (the session is the same session whatever directory it walks into).
-        PathCtx { cwd: std::mem::replace(&mut b.cwd, cwd), root: b.root.clone(), session_id: b.session_id.clone() }
+        PathCtx {
+            cwd: std::mem::replace(&mut b.cwd, cwd),
+            root: b.root.clone(),
+            session_id: b.session_id.clone(),
+            cwd_from_data_volume: b.cwd_from_data_volume,
+        }
     });
     Guard(prev, place::swap_extended_glob_cwd(extended_glob), None)
 }
@@ -357,7 +376,7 @@ mod tests {
         let _home = enter_home("/root".to_string());
         // A project that is itself a protected place keeps its paths absolute when placed.
         let holds = |root: &str| {
-            let _g = enter(PathCtx { cwd: Some(root.into()), root: Some(root.into()), session_id: None });
+            let _g = enter(PathCtx { cwd: Some(root.into()), root: Some(root.into()), session_id: None, cwd_from_data_volume: false });
             placed_in_root(&place("/root/.ssh/a", None))
         };
         assert!(holds("/root/.ssh"));
@@ -628,7 +647,7 @@ mod tests {
 
     #[test]
     fn relative_inside_the_project_stays_worktree_relative() {
-        let _g = enter(PathCtx::new(Some("/home/u/proj/sub".into()), Root::Known("/home/u/proj".into()), None));
+        let _g = enter(PathCtx::new(Some("/Users/u/proj/sub".into()), Root::Known("/Users/u/proj".into()), None));
         assert_eq!(resolve("x"), "sub/x", "cwd under root → root-relative");
         assert_eq!(resolve("./y"), "sub/y");
         assert_eq!(resolve("../z"), "z", ".. that stays inside root");
@@ -636,7 +655,7 @@ mod tests {
 
     #[test]
     fn relative_outside_the_project_becomes_absolute() {
-        let _g = enter(PathCtx::new(Some("/etc".into()), Root::Known("/home/u/proj".into()), None));
+        let _g = enter(PathCtx::new(Some("/etc".into()), Root::Known("/Users/u/proj".into()), None));
         assert_eq!(resolve("x"), "/etc/x", "cd /etc → the real target");
         assert_eq!(resolve("passwd"), "/etc/passwd");
         assert_eq!(resolve("no-such-dir/*"), "/etc/no-such-dir/*");
@@ -644,25 +663,25 @@ mod tests {
 
     #[test]
     fn dotdot_escaping_the_project_becomes_absolute() {
-        let _g = enter(PathCtx::new(Some("/home/u/proj".into()), Root::Known("/home/u/proj".into()), None));
+        let _g = enter(PathCtx::new(Some("/Users/u/proj".into()), Root::Known("/Users/u/proj".into()), None));
         assert_eq!(resolve("../../../etc/x"), "/etc/x");
     }
 
     #[test]
     fn absolute_in_root_becomes_root_relative_outside_stays_absolute() {
-        let _g = enter(PathCtx::new(Some("/home/u/proj/sub".into()), Root::Known("/home/u/proj".into()), None));
+        let _g = enter(PathCtx::new(Some("/Users/u/proj/sub".into()), Root::Known("/Users/u/proj".into()), None));
         // absolute INSIDE root → root-relative (worktree), matching the relative spelling
-        assert_eq!(resolve("/home/u/proj/main.rs"), "main.rs");
-        assert_eq!(resolve("/home/u/proj/sub/x"), "sub/x");
-        assert_eq!(resolve("/home/u/proj/a/../b"), "b", "normalized in place");
-        assert_eq!(resolve("/home/u/proj"), ".", "the project root itself");
+        assert_eq!(resolve("/Users/u/proj/main.rs"), "main.rs");
+        assert_eq!(resolve("/Users/u/proj/sub/x"), "sub/x");
+        assert_eq!(resolve("/Users/u/proj/a/../b"), "b", "normalized in place");
+        assert_eq!(resolve("/Users/u/proj"), ".", "the project root itself");
         // absolute OUTSIDE root → unchanged (classified as machine)
         assert_eq!(resolve("/usr/bin/x"), "/usr/bin/x");
-        assert_eq!(resolve("/home/u/proj/../../etc/x"), "/home/etc/x", "climbs to /home, still outside root");
-        assert_eq!(resolve("/home/u/proj/../../../etc/x"), "/etc/x", "escapes to /etc via ..");
+        assert_eq!(resolve("/Users/u/proj/../../etc/x"), "/Users/etc/x", "climbs to /Users, still outside root");
+        assert_eq!(resolve("/Users/u/proj/../../../etc/x"), "/etc/x", "escapes to /etc via ..");
         assert_eq!(
-            resolve("/home/u/proj-evil/secret"),
-            "/home/u/proj-evil/secret",
+            resolve("/Users/u/proj-evil/secret"),
+            "/Users/u/proj-evil/secret",
             "a sibling dir is not confused for inside by bare string prefix",
         );
         // home / unpinnable → returned as-is (the classifiers handle these)

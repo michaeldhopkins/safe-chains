@@ -204,13 +204,8 @@ fn home_with_dotdot_is_refused_in_every_spelling_and_surface() {
         assert!(!in_project(cmd).is_allowed(), "approved: {cmd}");
     }
     for secret in [
-        ".claude/.credentials.json",
-        ".config/gh/hosts.yml",
-        ".codex/auth.json",
-        ".claude.json",
-        ".cargo/credentials.toml",
-        "Library/Keychains/login.keychain-db",
-        "Library/Messages/chat.db",
+        ".claude/.credentials.json", ".config/gh/hosts.yml", ".codex/auth.json", ".claude.json", ".cargo/credentials.toml",
+        "Library/Keychains/login.keychain-db", "Library/Messages/chat.db",
     ] {
         let cmd = format!("cat /home/../../Data/Users/sc-rev/{secret}");
         assert!(!in_project(&cmd).is_allowed(), "approved: {cmd}");
@@ -231,6 +226,7 @@ fn home_with_dotdot_in_two_steps_is_refused() {
         "cd /home/../../Data/Users/sc-rev/.claude && cat .credentials.json",
         "cd /home/../../Data/Users/sc-rev/.claude && cat ../foo",
         r#"cd "/Volumes/Macintosh HD/home/../../Data/Users/sc-rev/.claude" && cat .credentials.json"#,
+        r#"cd "/Volumes/Macintosh HD/home" && cat ../../Data/Users/sc-rev/.claude/.credentials.json"#,
         r#"cd -P "/Volumes/Macintosh HD/home" && cat ../../Data/Users/sc-rev/.claude/.credentials.json"#,
         "cd /home && bash ../../Data/Users/sc-rev/projects/app/x.sh",
         "cd /home && echo x > ../../Data/Users/sc-rev/projects/app/n",
@@ -292,21 +288,9 @@ fn tmp_var_and_etc_are_followed_and_dotdot_matches_real_path() {
         ("cat /tmp/../etc/shadow", "cat /private/tmp/../etc/shadow", false),
         ("cat /var/../etc/shadow", "cat /private/var/../etc/shadow", false),
         ("cat /etc/../etc/shadow", "cat /private/etc/../etc/shadow", false),
-        (
-            "cat /tmp/../../Users/sc-rev/.claude/.credentials.json",
-            "cat /private/tmp/../../Users/sc-rev/.claude/.credentials.json",
-            false,
-        ),
-        (
-            "cat /var/../../Users/sc-rev/.claude/.credentials.json",
-            "cat /private/var/../../Users/sc-rev/.claude/.credentials.json",
-            false,
-        ),
-        (
-            "cat /etc/../../Users/sc-rev/.claude/.credentials.json",
-            "cat /private/etc/../../Users/sc-rev/.claude/.credentials.json",
-            false,
-        ),
+        ("cat /tmp/../../Users/sc-rev/.claude/.credentials.json", "cat /private/tmp/../../Users/sc-rev/.claude/.credentials.json", false),
+        ("cat /var/../../Users/sc-rev/.claude/.credentials.json", "cat /private/var/../../Users/sc-rev/.claude/.credentials.json", false),
+        ("cat /etc/../../Users/sc-rev/.claude/.credentials.json", "cat /private/etc/../../Users/sc-rev/.claude/.credentials.json", false),
     ] {
         let short_v = in_project(short).is_allowed();
         let real_v = in_project(real).is_allowed();
@@ -322,11 +306,8 @@ fn session_reported_in_data_volume_spelling_keeps_ordinary_dotdot_answers() {
     let home = home.to_str().expect("utf8");
     let root = format!("{home}/projects/app");
     let sub = format!("{root}/sub");
-    let dv_prefix = if root.starts_with("/var/") || root.starts_with("/tmp/") {
-        "/System/Volumes/Data/private"
-    } else {
-        "/System/Volumes/Data"
-    };
+    let dv_prefix =
+        if root.starts_with("/var/") || root.starts_with("/tmp/") { "/System/Volumes/Data/private" } else { "/System/Volumes/Data" };
     let dv_root = format!("{dv_prefix}{root}");
     let dv_sub = format!("{dv_prefix}{sub}");
     let run_dv = |cwd: &str, cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(cwd.to_string()), Root::Known(dv_root.clone()), None));
@@ -336,7 +317,8 @@ fn session_reported_in_data_volume_spelling_keeps_ordinary_dotdot_answers() {
         (root.as_str(), dv_root.as_str(), "cat ../sib/README.md", true),
         (root.as_str(), dv_root.as_str(), "cd sub && cat ../Cargo.toml", true),
         (root.as_str(), dv_root.as_str(), "cd .. && cat sib/README.md", true),
-        (root.as_str(), dv_root.as_str(), "git -C .. status", true),
+        (root.as_str(), dv_root.as_str(), "git -C .. status", false),
+        (sub.as_str(), dv_sub.as_str(), "git -C .. status", true),
         (sub.as_str(), dv_sub.as_str(), "cat ../Cargo.toml", true),
         (sub.as_str(), dv_sub.as_str(), "cd .. && cat Cargo.toml", true),
         (root.as_str(), dv_root.as_str(), "rm ../sib/x", false),
@@ -350,7 +332,7 @@ fn session_reported_in_data_volume_spelling_keeps_ordinary_dotdot_answers() {
     let users_dv = "/System/Volumes/Data/Users/sc-rev/projects/app";
     let run_users_dv =
         |cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(users_dv.to_string()), Root::Known(users_dv.to_string()), None));
-    assert!(run_users_dv("cat ../sib/a").is_allowed());
+    assert!(run_users_dv("cat src/../a").is_allowed());
     assert!(run_users_dv("cd sub && cat ../a").is_allowed());
     assert!(
         !run_users_dv("cd ../../../../.. && cat Data/Users/sc-rev/.claude/.credentials.json").is_allowed(),
