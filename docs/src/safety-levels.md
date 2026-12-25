@@ -66,7 +66,7 @@ tool:
 
 | Level | Approves | Examples |
 |-------|----------|----------|
-| `none` | With no folder named, relative reads, searches, and writes with `cat`, `head`, `base64`, `grep`, `rg`, `tar`, `cp`, redirects, `touch`, `mkdir`, `cargo build`, and `git` (`status`, `log`, `diff`, `commit`) are not approved, while listing names (`ls`, `find`) still is. Default for Cursor. | `echo hi`, `cat /etc/hosts` |
+| `none` | With no folder named, commands such as `cat config`, `grep -r KEY`, `touch x`, `git status` and `cargo build` are not approved, but listing names with `ls` or `find` still is. Default for Cursor. | `echo hi`, `cat /etc/hosts` |
 | `reads` | Reads only; every write goes to your tool's prompt | `cat notes.md`, `grep -r foo src` |
 | `developer` | Also ordinary writes, a tool's own build output and edits, and running the project (default for every other tool) | `echo x > notes.md`, `cargo build`, `git commit -am x` |
 | `workspace` | Also deleting and writing into a neighboring project | `rm -rf build`, `cp a ../lib/` |

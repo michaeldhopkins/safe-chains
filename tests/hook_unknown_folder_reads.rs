@@ -253,9 +253,14 @@ fn missing_folder_default_is_none_only_for_cursor_and_flag_wins() {
     }
 }
 
-const SHARED_UNKNOWN_FOLDER_SENTENCE: &str = "With no folder named, relative reads, searches, and writes with `cat`, `head`, `base64`, \
-    `grep`, `rg`, `tar`, `cp`, redirects, `touch`, `mkdir`, `cargo build`, and `git` (`status`, `log`, `diff`, `commit`) \
-    are not approved, while listing names (`ls`, `find`) still is.";
+const SHARED_UNKNOWN_FOLDER_SENTENCE: &str = "With no folder named, commands such as `cat config`, `grep -r KEY`, `touch x`, \
+    `git status` and `cargo build` are not approved, but listing names with `ls` or `find` still is.";
+
+const CONFIG_REMEDY_SENTENCE: &str =
+    "When the workspace folder would get a command approved, the refusal says so, unless it was stopped as a boundary.";
+
+const NAMED_DENIED_IN_SENTENCE: &[&str] = &["cat config", "grep -r KEY", "touch x", "git status", "cargo build"];
+const NAMED_ALLOWED_IN_SENTENCE: &[&str] = &["ls", "find"];
 
 const WRITES_IN_THE_FOLDER: &[&str] = &["echo x > notes.md", "touch notes.md", "mkdir sub", "cargo build", "git commit -am x"];
 
@@ -270,14 +275,24 @@ fn docs_and_refusal_share_the_same_truthful_unknown_folder_sentence() {
         assert!(!content.contains("Nothing that reads or writes in the folder"), "{rel} still overclaims");
         assert!(!content.contains("reading or writing files there is not approved"), "{rel} still overclaims");
     }
+    let config_doc = std::fs::read_to_string(root.join("docs/src/configuration.md")).expect("read configuration.md");
+    assert!(config_doc.contains(CONFIG_REMEDY_SENTENCE), "docs/src/configuration.md missing remedy sentence");
     let cursor = safe_chains::targets::find("cursor").expect("cursor target");
     let remedy = cursor.hook_format().expect("cursor format").folder_remedy().expect("cursor folder remedy");
     assert!(remedy.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "cursor folder_remedy missing shared sentence: {remedy}");
     assert!(!remedy.contains("reading or writing files there is not approved"), "cursor folder_remedy still overclaims: {remedy}");
 
     let fixture = Fixture::new();
-    for command in ["ls", "ls -la", "find . -type f"] {
+    for command in NAMED_ALLOWED_IN_SENTENCE {
+        assert!(SHARED_UNKNOWN_FOLDER_SENTENCE.contains(&format!("`{command}`")), "sentence missing `{command}`");
         assert_eq!(fixture.permission(&fixture.envelope(command)), "allow", "listing `{command}` stays approved");
+    }
+    for command in ["ls -la", "find . -type f"] {
+        assert_eq!(fixture.permission(&fixture.envelope(command)), "allow", "listing `{command}` stays approved");
+    }
+    for command in NAMED_DENIED_IN_SENTENCE {
+        assert!(SHARED_UNKNOWN_FOLDER_SENTENCE.contains(&format!("`{command}`")), "sentence missing `{command}`");
+        assert_eq!(fixture.permission(&fixture.envelope(command)), "deny", "`{command}` is not approved");
     }
     for command in READS_IN_THE_FOLDER.iter().chain(WRITES_IN_THE_FOLDER.iter()).copied() {
         assert_eq!(fixture.permission(&fixture.envelope(command)), "deny", "`{command}` is not approved");
