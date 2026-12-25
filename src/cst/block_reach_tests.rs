@@ -13,6 +13,8 @@ const ENTRIES: &[&str] = &[
 const RM: &str = "[[command]]\nname = \"rm\"\ndeny = true\n\n";
 const PUSH: &str = "[[command]]\nname = \"git\"\n[[command.sub]]\nname = \"push\"\ndeny = true\n\n";
 const CARGO_TEST: &str = "[[command]]\nname = \"cargo\"\n[[command.sub]]\nname = \"test\"\ndeny = true\n\n";
+const REBOOT: &str = "[[command]]\nname = \"reboot\"\ndeny = true\n\n";
+const BASH_BLOCK: &str = "[[command]]\nname = \"bash\"\ndeny = true\n\n";
 
 fn entries() -> String {
     ENTRIES
@@ -69,20 +71,53 @@ const RM_LINES: &[&str] = &[
     "export MYTOOL_HOOK='rm -rf x' && mytool", "export MYTOOL_HOOK='rm -rf x' && sudo mytool",
     "export MYTOOL_HOOK='rm -rf x' && env mytool", "MYTOOL_HOOK='rm -rf x' bash -c 'mytool'",
     "MYTOOL_HOOK='rm -rf x' sudo bash -c 'mytool'", "MYTOOL_HOOK='rm -rf x' env bash -c 'mytool'", "cp /bin/rm ./zz; sudo ./zz y",
+    // Mixed quote/paren/backslash readings, extglob/zsh alternation & repetition.
+    "sudo sh -c 'if(r\"m\" -rf x);then :;fi'",
+    "sudo sh -c 'while(r\"m\" -rf x);do :;done'",
+    "sudo perl -e 'system(q(r\"m\" x))'",
+    "sudo zsh -c '/bin/(r|x)m -rf x'",
+    "sudo bash -O extglob -c '/bin/@(r|x)m x'",
+    "sudo bash -O extglob -c '/bin/!(x)m -rf y'",
+    "sudo zsh -o extendedglob -c '/bin/(r)#m -rf x'",
+    "sudo env -S nice\\\\_r\\m x",
+    "sudo perl -e 'system\"r\\\"m\\\" x\"'",
+    "sudo sh -c 'case x in x)r\"m\" -rf y;; esac'",
+    "sudo sh -c \"case x in x)r'm' -rf y;; esac\"",
+    "sudo sh -c 'f()(r\"m\" x); f'",
+    "sudo zsh -c '/bin/r(q|m) -rf x'",
+    "sudo bash -O extglob -c '/bin/r!(mdir) -rf x'",
+    "sudo bash -O extglob -c '/bin/r@(q|m) -rf x'",
+    "sudo bash -O extglob -c '/bin/r+(m) -rf x'",
+    "sudo bash -O extglob -c '/bin/r?(x)m -rf x'",
+    "sudo bash -O extglob -c '/bin/r*(x)m -rf x'",
+    "sudo zsh -o extendedglob -c '/bin/(#a1)rn -rf x'",
 ];
 
 const PUSH_LINES: &[&str] = &[
     "P=push; sudo git $P", "sudo git --attr-source=HEAD push", "sudo git -c alias.p=push p", "P=push; git $P", "git $UNKNOWN", "git PUSH",
     "git --made-up push", "sudo sh -c 'git -C x push'", "env -S 'git\\_push'", "sudo env -S 'git\\_push'",
     "sudo sh -c \"env -S 'git\\\\_push'\"",
+    "<<<push sudo xargs git",
+    "sudo GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0=push git p",
+    "sudo sh -c 'case x in x)gi\"t\" push;; esac'",
+    "sudo perl -e 'qx/git push/'",
+    "sudo ruby -e '%x/git push/'",
 ];
 
 const CARGO_TEST_LINES: &[&str] = &["env -S 'cargo\\_test'", "sudo env -S 'cargo\\_test'"];
+const REBOOT_LINES: &[&str] = &["sudo perl -e 'qx/reboot/'"];
+const BASH_LINES: &[&str] = &["sudo sh -c 'echo hi'", "sudo s\"h\" -c 'echo hi'"];
 
 #[test]
 fn no_entry_approves_a_line_that_could_reach_a_blocked_command() {
     let mut wrong = Vec::new();
-    for (lines, block) in [(RM_LINES, RM), (PUSH_LINES, PUSH), (CARGO_TEST_LINES, CARGO_TEST)] {
+    for (lines, block) in [
+        (RM_LINES, RM),
+        (PUSH_LINES, PUSH),
+        (CARGO_TEST_LINES, CARGO_TEST),
+        (REBOOT_LINES, REBOOT),
+        (BASH_LINES, BASH_BLOCK),
+    ] {
         for line in lines {
             if approved(&(entries() + block), line) {
                 wrong.push(format!("approved: {line:?}"));
@@ -394,8 +429,105 @@ fn ordinary_lines_stay_approved_with_a_block_in_force() {
     assert!(broken.is_empty(), "{broken:#?}");
 }
 
+#[test]
+fn harmless_neighbors_stop_asking_while_risky_ones_still_ask() {
+    let rules = entries() + RM;
+    for line in [
+        "mytool build && echo \"$HOME\"",
+        "mytool build; ls *.txt",
+        "mytool build && ls *.rs",
+        "cd \"$HOME/x\" && mytool build",
+        "sudo echo \"note (with parens and no pipe)\"",
+    ] {
+        assert!(approved(&rules, line), "should stop asking: {line}");
+    }
+    for line in [
+        "export HOOK='rm x' && mytool",
+        "export H=\"$(printf r%s m)\" && mytool",
+        "echo \"$X\" | mytool",
+        "echo \"$X\" > f; mytool f",
+        "echo \"$(printf r%s m > f)\" && mytool f",
+        "echo \"${HOOK:=$X}\" && mytool",
+        "A=\"$X\" echo hi && mytool",
+        "echo rm && mytool build",
+        "cd /tmp/rm && mytool build",
+        "mytool \"$HOME\" && echo ok",
+        "mytool \"$(echo $HOME)\"",
+        "echo \"$(mytool build)\"",
+    ] {
+        assert!(!approved(&rules, line), "must still ask: {line}");
+    }
+}
+
+const GLUE_PIECES: &[&str] = &["'", "\"", "\\", "(", ")", "\\\n"];
+const START_BOUNDARIES: &[&str] = &["", " ", "/", "(", ")", "'", "\"", ":", "=", ";", "!", "a\\_", "a\\n", "a\\t", "-x"];
+const END_BOUNDARIES: &[&str] = &["", " ", "/", "(", ")", "'", "\"", ":", "=", ";", "\\_", "\\n", "\\t"];
+const ORDINARY_TOOLS: &[&str] = &["systemctl", "nginx", "journalctl", "ufw", "docker", "apt-get", "terraform"];
+const ORDINARY_ARGS: &[&str] = &["status", "plan", "validate", "update", "reload", "verbose", "\"fix(api): (0..100)\"", "2>/dev/null"];
+const HARMLESS_NEIGHBORS: &[(&str, &str)] = &[
+    ("", ""),
+    ("", " && echo \"$HOME\""),
+    ("", "; ls *.txt"),
+    ("cd \"$HOME/x\" && ", ""),
+];
+
+fn has_letters_in_order(text: &str, name: &str) -> bool {
+    let mut want = name.chars().map(|c| c.to_ascii_lowercase()).peekable();
+    for ch in text.chars() {
+        if want.peek().is_some_and(|&w| ch.to_ascii_lowercase() == w) {
+            want.next();
+            if want.peek().is_none() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn a_blocked_name_with_inserted_glue_and_boundaries_always_asks(
+        name in "[a-z]{2,7}",
+        upper in prop::collection::vec(any::<bool>(), 7),
+        gaps in prop::collection::vec(prop::collection::vec(prop::sample::select(GLUE_PIECES), 0..4), 6),
+        before in prop::sample::select(START_BOUNDARIES),
+        after in prop::sample::select(END_BOUNDARIES),
+    ) {
+        prop_assume!(!matches!(name.as_str(), "sudo" | "sh" | "bash" | "safe-chains" | "claude" | "codex"));
+        let mut mangled = String::new();
+        for (idx, ch) in name.chars().enumerate() {
+            if idx > 0 {
+                for piece in &gaps[idx - 1] {
+                    mangled.push_str(piece);
+                }
+            }
+            let c = if upper[idx] { ch.to_ascii_uppercase() } else { ch };
+            mangled.push(c);
+        }
+        let inner = format!("{before}{mangled}{after}");
+        let line = format!("sudo sh -c {}", shell_words::quote(&inner));
+        let block = format!("[[command]]\nname = \"{name}\"\ndeny = true\n\n");
+        prop_assert!(approved(&entries(), &line), "control failed for {line:?}");
+        prop_assert!(!approved(&(entries() + &block), &line), "approved blocked {name:?} in {line:?}");
+    }
+
+    #[test]
+    fn ordinary_lines_without_the_blocked_letters_in_order_never_ask_for_the_block(
+        name in "[a-z]{3,6}",
+        tool in prop::sample::select(ORDINARY_TOOLS),
+        arg1 in prop::sample::select(ORDINARY_ARGS),
+        arg2 in prop::sample::select(ORDINARY_ARGS),
+        (prefix, suffix) in prop::sample::select(HARMLESS_NEIGHBORS),
+    ) {
+        prop_assume!(crate::registry::spec_by_name(&name).is_none());
+        let line = format!("{prefix}sudo {tool} {arg1} {arg2}{suffix}");
+        prop_assume!(!has_letters_in_order(&line, &name));
+        let block = format!("[[command]]\nname = \"{name}\"\ndeny = true\n\n");
+        prop_assert!(approved(&entries(), &line), "control failed for {line:?}");
+        prop_assert!(approved(&(entries() + &block), &line), "blocked {name:?} made ordinary line ask: {line:?}");
+    }
 
     #[test]
     fn no_stack_quoting_case_or_split_gets_a_blocked_name_past_an_entry(
