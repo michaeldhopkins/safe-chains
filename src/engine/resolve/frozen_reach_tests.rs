@@ -100,7 +100,6 @@ fn an_ungranted_folder_outside_the_workspace_is_not_walked() {
     assert_eq!(within(&root, || frozen_below(&scratch, true)), Some(Reach::Found(format!("{scratch}/.git/f"))));
     let Some((_outside_d, outside)) = outside_project(&[".git/hooks"]) else {
         crate::outside_dir::uncovered();
-        return;
     };
     assert_eq!(within(&root, || frozen_below(&outside, true)), None);
     assert_eq!(within(&root, || frozen_below(&format!("{outside}/*"), true)), None);

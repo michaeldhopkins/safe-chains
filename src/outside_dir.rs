@@ -3,8 +3,7 @@
 //! Set `SAFE_CHAINS_TEST_OUTSIDE_DIR` to a folder outside every temporary root, outside
 //! `$HOME`, and one that `safe-chains config grant` would accept. [`writable_outside`] creates
 //! a directory there. When the variable is unset or the folder does not qualify, it returns
-//! `None`. Call [`uncovered`]: it prints [`UNCOVERED`], and it fails the test when
-//! `SAFE_CHAINS_REQUIRE_OUTSIDE` is set.
+//! `None`. Call [`uncovered`]: it always fails the test with [`UNCOVERED`].
 
 use std::path::{Path, PathBuf};
 
@@ -23,13 +22,10 @@ pub fn writable_outside() -> Option<tempfile::TempDir> {
     dir_in(&parent, home.as_deref())
 }
 
-/// Print [`UNCOVERED`]. Fail the test when `SAFE_CHAINS_REQUIRE_OUTSIDE` is set.
+/// Fail the test with [`UNCOVERED`].
 #[track_caller]
-pub fn uncovered() {
-    eprintln!("{UNCOVERED}");
-    if std::env::var_os("SAFE_CHAINS_REQUIRE_OUTSIDE").is_some() {
-        panic!("{UNCOVERED}");
-    }
+pub fn uncovered() -> ! {
+    panic!("{UNCOVERED}");
 }
 
 enum Home {
@@ -173,25 +169,20 @@ mod tests {
     }
 
     #[test]
-    fn uncovered_fails_only_when_required() {
-        let skipped = run_probe("outside_dir::tests::probe_uncovered", None, false);
-        let skipped_text = text_of(&skipped);
-        assert!(skipped.status.success(), "{skipped_text}");
-        assert!(skipped_text.contains("UNCOVERED_RETURNED"), "{skipped_text}");
-        assert!(skipped_text.contains(UNCOVERED), "{skipped_text}");
-
-        let required = run_probe("outside_dir::tests::probe_uncovered", None, true);
-        let required_text = text_of(&required);
-        assert!(!required.status.success(), "{required_text}");
-        assert!(!required_text.contains("UNCOVERED_RETURNED"), "{required_text}");
-        assert!(required_text.contains(UNCOVERED), "{required_text}");
+    fn uncovered_always_fails() {
+        for require in [false, true] {
+            let out = run_probe("outside_dir::tests::probe_uncovered", None, require);
+            let text = text_of(&out);
+            assert!(!out.status.success(), "require={require}: {text}");
+            assert!(!text.contains("UNCOVERED_RETURNED"), "require={require}: {text}");
+            assert!(text.contains(UNCOVERED), "require={require}: {text}");
+        }
     }
 
     #[test]
     fn the_configured_folder_qualifies() {
         let Some(dir) = writable_outside() else {
             uncovered();
-            return;
         };
         let home = match read_home() {
             Home::Set(value) => Some(value),
@@ -210,7 +201,6 @@ mod tests {
         let target_root = if inside_temp(checkout_target.to_str().expect("utf8")) {
             let Some(dir) = writable_outside() else {
                 uncovered();
-                return;
             };
             configured = dir;
             configured.path().to_path_buf()
@@ -306,10 +296,8 @@ mod tests {
 
     #[test]
     fn probe_uncovered() {
-        if std::env::var_os("SAFE_CHAINS_OUTSIDE_DIR_PROBE").is_none() {
-            return;
+        if std::env::var_os("SAFE_CHAINS_OUTSIDE_DIR_PROBE").is_some() {
+            uncovered();
         }
-        uncovered();
-        println!("UNCOVERED_RETURNED");
     }
 }

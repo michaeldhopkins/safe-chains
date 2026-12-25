@@ -66,7 +66,7 @@ cargo test
 
 All tests must pass before committing.
 
-Tests that need a directory outside every temporary root and the home read `SAFE_CHAINS_TEST_OUTSIDE_DIR`; set `SAFE_CHAINS_REQUIRE_OUTSIDE=1` to fail a test that has none.
+Tests that need a directory outside every temporary root and the home read `SAFE_CHAINS_TEST_OUTSIDE_DIR` and fail when none qualifies; they never print and pass.
 
 `tests/properties.toml` classifies every file under `src/` as pure, effectful or test-only and names the property tests of each pure one; a new module goes in it, and a pure file leaves `owed` when it gains a property.
 

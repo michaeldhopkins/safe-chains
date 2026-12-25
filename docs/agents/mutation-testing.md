@@ -22,6 +22,12 @@ General method is in the `rust-mutation-testing` skill. This is what is specific
   A MISSED mutant blocks the release until killed by a test or excluded with its reason. Nothing
   runs in CI after the push, and the old post-push workflow (`mutants.yml`) and rotating whole-tree
   `--shard` slices are retired (2026-11-23).
+- **Outside-folder tests never skip.** Tests that need a folder outside every temporary root and
+  `$HOME` fail when `SAFE_CHAINS_TEST_OUTSIDE_DIR` is unset or does not qualify. When
+  `SAFE_CHAINS_TEST_OUTSIDE_DIR` is unset, `scripts/mutants-run.sh` creates a temporary outside
+  folder itself (on macOS, an APFS RAM disk via `hdiutil attach -nomount ram://262144` and
+  `diskutil erasevolume APFS`, detached on exit; on Linux, under `${RUNNER_TOOL_CACHE:-/opt}`) and
+  exports `SAFE_CHAINS_REQUIRE_OUTSIDE=1`.
 - **Test-bound, and the dependencies' opt-level is the lever.** A mutant's rebuild is 2-5s locally;
   its test run is the full suite. The integration tests start the debug binary thousands of times,
   and each start parses the registry TOML inside the dependencies, so Cargo.toml's

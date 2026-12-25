@@ -365,7 +365,6 @@ fn the_cli_and_the_hook_agree_in_the_same_directory() {
     let workspace: &str = if safe_chains::pathctx::under_temp(checkout) {
         let Some(dir) = outside_dir::writable_outside() else {
             outside_dir::uncovered();
-            return;
         };
         outside = dir;
         outside.path().to_str().expect("utf8 outside dir")

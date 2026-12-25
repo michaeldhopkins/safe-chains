@@ -39,7 +39,6 @@ fn approves(home: &std::path::Path, cwd: &std::path::Path, command: &str) -> boo
 fn a_directory_option_on_codex_reported_cwd_is_judged_like_the_plain_command() {
     let Some((_base, home, proj)) = fixture(true) else {
         outside_dir::uncovered();
-        return;
     };
     assert!(!approves(&home, &proj, "rm -rf Documents"), "control: codex's reported cwd is not trusted for a recursive delete");
     let approved: Vec<&str> = [
@@ -74,7 +73,6 @@ fn a_glob_read_on_codex_reported_cwd_is_not_listed_there() {
     for project in [true, false] {
         let Some((_base, home, folder)) = fixture(project) else {
             outside_dir::uncovered();
-            return;
         };
         for dir in [folder.clone(), folder.join("sub")] {
             let approved: Vec<&str> = ["ls *", "ls -la *", "file *", "du -sh *", "stat *"]
@@ -90,7 +88,6 @@ fn a_glob_read_on_codex_reported_cwd_is_not_listed_there() {
 fn a_directory_option_on_codex_reported_plain_folder_is_judged_like_the_plain_command() {
     let Some((_base, home, folder)) = fixture(false) else {
         outside_dir::uncovered();
-        return;
     };
     let approved: Vec<&str> = [
         r#"tmux new-window -c . "rm -rf Documents""#,
@@ -108,7 +105,6 @@ fn a_directory_option_on_codex_reported_plain_folder_is_judged_like_the_plain_co
 fn the_claude_harness_still_knows_its_folder() {
     let Some((_base, home, folder)) = fixture(false) else {
         outside_dir::uncovered();
-        return;
     };
     let claude = |c: &str| {
         let payload = serde_json::json!({"tool_name":"Bash","tool_input":{"command":c},"cwd":folder,"session_id":"x"}).to_string();

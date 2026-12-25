@@ -96,6 +96,7 @@ fn run(case: &Case) -> Run {
         .env_remove("MUTANTS_BUDGET_PASSES")
         .env_remove("CARGO_MUTANTS_OUTPUT")
         .env("PATH", path)
+        .env("SAFE_CHAINS_TEST_OUTSIDE_DIR", dir.path())
         .env("STUB_RC", case.rc.to_string())
         .env("STUB_MISSED", case.missed.unwrap_or(""))
         .env("STUB_SLEEP", case.sleep.to_string())
@@ -234,6 +235,7 @@ fn a_symlink_at_the_output_path_is_refused_without_touching_its_target() {
         .env_remove("MUTANTS_BUDGET_PASSES")
         .env_remove("CARGO_MUTANTS_OUTPUT")
         .env("PATH", path)
+        .env("SAFE_CHAINS_TEST_OUTSIDE_DIR", dir.path())
         .env("MUTANTS_BUDGET", "60")
         .output()
         .expect("run script");
@@ -311,5 +313,74 @@ fn the_workflow_arguments_and_anything_after_a_double_dash_are_passed_through() 
         let mut case = Case::new(0, "");
         case.args = args.clone();
         assert_eq!(run(&case).code, 0, "{args:?}");
+    }
+}
+
+#[test]
+fn creates_and_detaches_outside_ram_disk_when_unset_on_macos() {
+    for (cargo_rc, diskutil_fail, expected_rc) in [(0, false, 0), (4, false, 4), (0, true, 70)] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bin = dir.path().join("bin");
+        std::fs::create_dir(&bin).expect("bin dir");
+        let trace = dir.path().join("trace.log");
+        let env_log = dir.path().join("cargo-env.log");
+
+        let write_stub = |name: &str, body: &str| {
+            let path = bin.join(name);
+            std::fs::write(&path, body).expect("write stub");
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        };
+        write_stub("uname", "#!/bin/bash\necho Darwin\n");
+        write_stub(
+            "hdiutil",
+            "#!/bin/bash\n\
+             echo \"hdiutil $*\" >> \"$STUB_TRACE\"\n\
+             [ \"$1\" = attach ] && echo '/dev/disk99  '\n\
+             exit 0\n",
+        );
+        write_stub(
+            "diskutil",
+            "#!/bin/bash\n\
+             echo \"diskutil $*\" >> \"$STUB_TRACE\"\n\
+             [ -n \"$STUB_DISKUTIL_FAIL\" ] && exit 1\n\
+             exit 0\n",
+        );
+        write_stub(
+            "cargo",
+            "#!/bin/bash\n\
+             printf 'DIR=%s\\nREQ=%s\\n' \"${SAFE_CHAINS_TEST_OUTSIDE_DIR:-}\" \"${SAFE_CHAINS_REQUIRE_OUTSIDE:-}\" > \"$STUB_ENV_LOG\"\n\
+             exit \"$STUB_RC\"\n",
+        );
+
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+        let mut cmd = Command::new("/bin/bash");
+        cmd.arg(script())
+            .current_dir(dir.path())
+            .env_remove("SAFE_CHAINS_TEST_OUTSIDE_DIR")
+            .env_remove("SAFE_CHAINS_REQUIRE_OUTSIDE")
+            .env_remove("MUTANTS_STATUS")
+            .env_remove("MUTANTS_BUDGET_PASSES")
+            .env_remove("CARGO_MUTANTS_OUTPUT")
+            .env("PATH", path)
+            .env("STUB_TRACE", &trace)
+            .env("STUB_ENV_LOG", &env_log)
+            .env("STUB_RC", cargo_rc.to_string())
+            .env("MUTANTS_BUDGET", "60");
+        if diskutil_fail {
+            cmd.env("STUB_DISKUTIL_FAIL", "1");
+        }
+        let out = cmd.output().expect("run script");
+        assert_eq!(out.status.code().unwrap_or(-1), expected_rc, "cargo_rc={cargo_rc} diskutil_fail={diskutil_fail}");
+
+        let trace_text = std::fs::read_to_string(&trace).expect("read trace");
+        assert!(trace_text.contains("hdiutil attach -nomount ram://262144"), "{trace_text}");
+        assert!(trace_text.contains("diskutil erasevolume APFS sc-outside-"), "{trace_text}");
+        assert!(trace_text.contains("hdiutil detach -force /dev/disk99"), "{trace_text}");
+
+        if !diskutil_fail {
+            let env_text = std::fs::read_to_string(&env_log).expect("read env log");
+            assert!(env_text.contains("DIR=/Volumes/sc-outside-"), "{env_text}");
+            assert!(env_text.contains("REQ=1"), "{env_text}");
+        }
     }
 }

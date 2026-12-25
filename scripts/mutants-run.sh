@@ -53,6 +53,49 @@ if [ -d "$results" ]; then
   rm -rf ./mutants.out
 fi
 
+outside_dev=""
+outside_dir=""
+cleanup_outside() {
+  if [ -n "$outside_dev" ]; then
+    hdiutil detach -force "$outside_dev" >/dev/null 2>&1 || true
+    outside_dev=""
+  fi
+  if [ -n "$outside_dir" ]; then
+    rm -rf "$outside_dir"
+    outside_dir=""
+  fi
+}
+trap cleanup_outside EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ -z "${SAFE_CHAINS_TEST_OUTSIDE_DIR:-}" ]; then
+  case "$(uname -s)" in
+    Darwin)
+      vol="sc-outside-$$-${RANDOM}"
+      outside_dev="$(hdiutil attach -nomount ram://262144 | awk '{print $1}')"
+      if [ -z "$outside_dev" ] || ! diskutil erasevolume APFS "$vol" "$outside_dev" >/dev/null; then
+        echo "::error::could not create outside RAM disk for tests"
+        exit 70
+      fi
+      export SAFE_CHAINS_TEST_OUTSIDE_DIR="/Volumes/$vol"
+      ;;
+    Linux)
+      base="${RUNNER_TOOL_CACHE:-/opt}"
+      outside_dir="$(mktemp -d "${base}/safe-chains-outside.XXXXXX")" || {
+        echo "::error::could not create outside folder under ${base}"
+        exit 70
+      }
+      export SAFE_CHAINS_TEST_OUTSIDE_DIR="$outside_dir"
+      ;;
+    *)
+      echo "::error::set SAFE_CHAINS_TEST_OUTSIDE_DIR for $(uname -s)"
+      exit 70
+      ;;
+  esac
+fi
+export SAFE_CHAINS_REQUIRE_OUTSIDE=1
+
 # An explicit --output outranks CARGO_MUTANTS_OUTPUT, the config's `output`, --dir and
 # --manifest-path, any of which would otherwise leave this script reading an empty folder and
 # passing what was missed.
