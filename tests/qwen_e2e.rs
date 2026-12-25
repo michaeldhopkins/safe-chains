@@ -28,10 +28,13 @@ fn qwen_bin() -> Option<PathBuf> {
         Some(path) => Some(PathBuf::from(path)),
         None => {
             // Written to the handle, which the test harness does not capture, so a passing run says it.
-            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
-                "SKIP (loud): tests/qwen_e2e.rs did not run — set QWEN_BIN=/path/to/qwen (v0.31.0) to drive \
+            let _ = std::io::Write::write_fmt(
+                &mut std::io::stderr(),
+                format_args!(
+                    "SKIP (loud): tests/qwen_e2e.rs did not run — set QWEN_BIN=/path/to/qwen (v0.31.0) to drive \
                  the real Qwen Code binary.\n"
-            ));
+                ),
+            );
             None
         }
     }

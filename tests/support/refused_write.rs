@@ -14,8 +14,7 @@ pub fn refused_write_ran(home: &Path) -> bool {
 /// project for settings must not arrive at this repository or at the real home, which a home under
 /// the build folder would. The name is short because some tools put a socket under their home.
 pub fn fake_home() -> (tempfile::TempDir, PathBuf) {
-    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temporary folder");
-    let dir = tempfile::Builder::new().prefix("h").tempdir_in(base).expect("fake home");
-    let path = dir.path().to_path_buf();
+    let dir = tempfile::Builder::new().prefix("h").tempdir().expect("fake home");
+    let path = std::fs::canonicalize(dir.path()).expect("fake home");
     (dir, path)
 }

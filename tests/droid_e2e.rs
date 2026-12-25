@@ -28,10 +28,13 @@ fn droid_bin() -> Option<PathBuf> {
         Some(path) => Some(PathBuf::from(path)),
         None => {
             // Written to the handle, which the test harness does not capture, so a passing run says it.
-            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
-                "SKIP (loud): tests/droid_e2e.rs did not run — set DROID_BIN=/path/to/droid (v1.39.0) to \
+            let _ = std::io::Write::write_fmt(
+                &mut std::io::stderr(),
+                format_args!(
+                    "SKIP (loud): tests/droid_e2e.rs did not run — set DROID_BIN=/path/to/droid (v1.39.0) to \
                  drive the real Factory Droid binary.\n"
-            ));
+                ),
+            );
             None
         }
     }

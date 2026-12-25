@@ -28,10 +28,13 @@ fn copilot_bin() -> Option<PathBuf> {
         Some(path) => Some(PathBuf::from(path)),
         None => {
             // Written to the handle, which the test harness does not capture, so a passing run says it.
-            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
-                "SKIP (loud): tests/copilot_e2e.rs did not run — set COPILOT_BIN=/path/to/copilot (v1.0.129) to \
+            let _ = std::io::Write::write_fmt(
+                &mut std::io::stderr(),
+                format_args!(
+                    "SKIP (loud): tests/copilot_e2e.rs did not run — set COPILOT_BIN=/path/to/copilot (v1.0.129) to \
                  drive the real Copilot CLI binary.\n"
-            ));
+                ),
+            );
             None
         }
     }
