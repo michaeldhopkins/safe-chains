@@ -2804,7 +2804,7 @@ Aliases: `capacitor`
 - **criterion**: Flags: --all, --all-features, --all-targets, --benches, --bins, --debug, --examples, --frozen, --help, --lib, --locked, --no-default-features, --no-fail-fast, --no-run, --offline, --tests, --verbose, --version, --workspace, -V, -h, -v. Valued: --bench, --bin, --color, --criterion-manifest-path, --example, --exclude, --features, --history-description, --history-id, --jobs, --manifest-path, --message-format, --output-format, --package, --plotting-backend, --target, --target-dir, --test, -Z, -j, -p
 - **cyclonedx**: Flags: --all, --all-features, --help, --license-strict, --no-default-features, --quiet, --target-in-filename, --top-level, --verbose, --version, -V, -a, -h, -q, -v. Valued: --describe, --features, --format, --license-accept-named, --manifest-path, --override-filename, --spec-version, --target, -F, -f
 - **deny**: Flags: --workspace, --all-features, --help, --version, --no-default-features, -h, --quiet, -q, -v. Valued: --color, --exclude, --features, --format, --manifest-path, --target
-- **doc**: Flags: --all, --all-features, --bins, --document-private-items, --examples, --frozen, --future-incompat-report, --help, --ignore-rust-version, --keep-going, --locked, --no-default-features, --no-deps, --offline, --open, --release, --timings, --unit-graph, --workspace, -h, --quiet, -q, -v. Valued: --bin, --color, --example, --features, --jobs, --manifest-path, --message-format, --package, --profile, --target, --target-dir, -Z, -j, -p
+- **doc**: Flags: --all, --all-features, --bins, --document-private-items, --examples, --frozen, --future-incompat-report, --help, --ignore-rust-version, --keep-going, --locked, --no-default-features, --no-deps, --offline, --open, --release, --timings, --unit-graph, --workspace, -h, --quiet, -q, -v. Valued: --bin, --color, --config, --example, --features, --jobs, --manifest-path, --message-format, --package, --profile, --target, --target-dir, -Z, -j, -p
 - **expand**: Flags: --all-features, --help, --lib, --no-default-features, --release, --tests, --ugly, -h. Valued: --bin, --color, --example, --features, --manifest-path, --package, --target, --theme, -p
 - **fetch**: Flags: --frozen, --help, --locked, --offline, -h, --quiet, -q, -v. Valued: --color, --lockfile-path, --manifest-path, --target, -Z
 - **fmt**: Flags: --all, --check, --help, --version, -h, --quiet, -q, -v. Valued: --manifest-path, --message-format, --package, -p
@@ -13876,13 +13876,6 @@ Aliases: `grealpath`
 
 **Examples:**
 
-- `rg -n foo src/`
-- `rg -G '*.lock' --max-bytes=1024 foo Cargo.toml`
-- `rg -d 2 -. -0 foo src/`
-- `rg --generate=man`
-
-**Examples:**
-
 - `rg foo ./src`
 - `rg --files ./src`
 - `rg token src/lib.rs`
@@ -13891,6 +13884,10 @@ Aliases: `grealpath`
 - `rg --ignore-file ./custom.ignore foo ./src`
 - `rg -f ./patterns.txt ./src`
 - `rg --version`
+- `rg -n foo src/`
+- `rg -G '*.lock' --max-bytes=1024 foo Cargo.toml`
+- `rg -d 2 -. -0 foo src/`
+- `rg --generate=man`
 
 ### `rgb2ycbcr`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html">https://libtiff.gitlab.io/libtiff/tools/rgb2ycbcr.html</a></p>
@@ -15853,9 +15850,11 @@ Aliases: `gsum`
 - Requires --help, --version, -help, -parse, -typecheck, -version.
 - Allowed standalone flags: --color-diagnostics, --help, --no-color-diagnostics, --version, -application-extension, -application-extension-library, -color-diagnostics, -continue-building-after-errors, -enable-bare-slash-regex, -help, -no-color-diagnostics, -no-warnings-as-errors, -no-whole-module-optimization, -nostdimport, -nostdlibimport, -parse, -parse-as-library, -parseable-output, -strict-memory-safety, -suppress-notes, -suppress-remarks, -suppress-warnings, -typecheck, -version, -warn-concurrency, -warn-implicit-overrides, -warnings-as-errors, -whole-module-optimization
 - Allowed valued flags: -D, -F, -Fsystem, -I, -Isystem, -default-isolation, -diagnostic-style, -disable-experimental-feature, -disable-upcoming-feature, -enable-experimental-feature, -enable-upcoming-feature, -j, -language-mode, -module-name, -package-name, -sdk, -strict-concurrency, -swift-version, -target
+- Bare invocation allowed
 
 **Examples:**
 
+- `swiftc`
 - `swiftc --version`
 - `swiftc -parse Sources/App.swift`
 - `swiftc -typecheck -swift-version 6 Sources/App.swift`

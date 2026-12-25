@@ -16,6 +16,9 @@ pub(crate) struct SedScan {
     pub script_file: bool,
     /// A script word whose text is only known when the line runs.
     pub opaque: bool,
+    /// BSD's reading took a word holding `/` for the backup suffix, which is GNU's script as a
+    /// person writes one.
+    pub slashed_suffix: bool,
     pub writes: Vec<String>,
     pub reads: Vec<String>,
 }
@@ -34,7 +37,9 @@ pub(crate) struct SedScan {
 pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
     let mut gnu = walk_scripts(tokens, false);
     let bsd = walk_scripts(tokens, true);
-    gnu.unknown = gnu.opaque || bsd.opaque || (gnu.unknown && (bsd.unknown || bsd.exec));
+    // After `-i s/a/b/` the word BSD would run is the file a person means to edit, so its text
+    // being decided later (`"$f"`) says nothing about the script.
+    gnu.unknown = gnu.opaque || (bsd.opaque && !bsd.slashed_suffix) || (gnu.unknown && (bsd.unknown || bsd.exec));
     gnu.script_file |= bsd.script_file;
     for (found, more) in [(&mut gnu.writes, bsd.writes), (&mut gnu.reads, bsd.reads)] {
         let new: Vec<String> = more.into_iter().filter(|file| !found.contains(file)).collect();
@@ -118,6 +123,7 @@ fn walk_scripts(tokens: &[Token], bsd: bool) -> SedScan {
                     }
                     b'i' => {
                         consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| bsd || w.as_str().is_empty());
+                        scan.slashed_suffix |= consumes_next && tokens[i + 1].as_str().contains('/');
                         break;
                     }
                     _ => k += 1, // a bool short flag (or one the flag parser will reject)

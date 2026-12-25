@@ -99,13 +99,6 @@ Aliases: `pcretest`
 
 **Examples:**
 
-- `rg -n foo src/`
-- `rg -G '*.lock' --max-bytes=1024 foo Cargo.toml`
-- `rg -d 2 -. -0 foo src/`
-- `rg --generate=man`
-
-**Examples:**
-
 - `rg foo ./src`
 - `rg --files ./src`
 - `rg token src/lib.rs`
@@ -114,6 +107,10 @@ Aliases: `pcretest`
 - `rg --ignore-file ./custom.ignore foo ./src`
 - `rg -f ./patterns.txt ./src`
 - `rg --version`
+- `rg -n foo src/`
+- `rg -G '*.lock' --max-bytes=1024 foo Cargo.toml`
+- `rg -d 2 -. -0 foo src/`
+- `rg --generate=man`
 
 ### `zgrep`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/zgrep.1.html">https://man7.org/linux/man-pages/man1/zgrep.1.html</a></p>

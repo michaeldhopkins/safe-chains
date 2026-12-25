@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc d4c485699079f4ff12173c2eb6a2eece04ee40d59aa8b787073cf9f04a04baf8 # shrinks to depth = [], frozen = 0, command = 7
+cc cfa7d6b0271a5db13c3ba5ba656a6394f05ffbefa012bf5c0ae7335d8d130c7f # shrinks to depth = [], frozen = 0, command = 4
