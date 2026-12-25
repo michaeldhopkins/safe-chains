@@ -348,14 +348,8 @@ fn parse_cursor_answer(stdout: &str, stderr: &str, code: i32, label: &str) -> (S
     )
 }
 
-fn assert_no_boundary_sentence(text: &str, label: &str) {
-    assert!(!text.contains("Nothing you can rewrite"), "{label}: {text}");
-    assert!(!text.contains("Stop and tell the user"), "{label}: {text}");
-    assert!(!text.contains("This boundary is deliberate"), "{label}: {text}");
-}
-
 #[test]
-fn boundary_reads_with_no_folder_show_hint_without_boundary_sentence() {
+fn boundary_reads_with_no_folder_give_no_hint() {
     let fixture = Fixture::new();
     for command in ["cat .env", "cat .git/config"] {
         let mut with_root = fixture.envelope(command);
@@ -376,10 +370,10 @@ fn boundary_reads_with_no_folder_show_hint_without_boundary_sentence() {
                 hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(&fixture.project), Some(fixture.home.path()));
             let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
             assert_eq!(permission, "deny", "`{command}` must stay denied");
-            assert!(agent.contains("working_directory"), "`{command}` missing hint: {agent}");
-            assert!(user.contains("working_directory"), "`{command}` user_message missing hint: {user}");
-            assert_no_boundary_sentence(&agent, command);
-            assert_no_boundary_sentence(&user, command);
+            assert!(!agent.contains("working_directory"), "`{command}` must not show hint: {agent}");
+            assert!(!user.contains("working_directory"), "`{command}` user_message must not show hint: {user}");
+            assert!(agent.contains("This boundary is deliberate."), "`{command}` missing boundary sentence: {agent}");
+            assert!(user.contains("This boundary is deliberate."), "`{command}` user_message missing boundary sentence: {user}");
         }
     }
 }
@@ -563,7 +557,7 @@ proptest::proptest! {
         let (permission, agent, user) = parse_cursor_answer(&stdout, &stderr, code, command);
 
         let (short_stdout, short_stderr, short_code) = run_cursor_with_deadline(&envelope, &fx.clean, fx.home.path(), Some("1500"));
-        let (short_permission, _, _) = parse_cursor_answer(&short_stdout, &short_stderr, short_code, command);
+        let (short_permission, short_agent, _) = parse_cursor_answer(&short_stdout, &short_stderr, short_code, command);
         proptest::prop_assert_eq!(&permission, &short_permission, "hint changed verdict for `{}`", command);
         proptest::prop_assert_eq!(code, short_code);
 
@@ -572,7 +566,9 @@ proptest::proptest! {
             return Ok(());
         }
 
-        let expected_hint = unnamed
+        let boundary = short_agent.contains("This boundary is deliberate.");
+        let expected_hint = !boundary
+            && unnamed
             && !roots.is_empty()
             && roots.iter().all(|root| {
                 let retry = json!({
@@ -589,26 +585,28 @@ proptest::proptest! {
         proptest::prop_assert_eq!(
             agent.contains("working_directory"),
             expected_hint,
-            "cmd=`{}` roots={:?} unnamed={} agent={}",
+            "cmd=`{}` roots={:?} unnamed={} boundary={} agent={}",
             command,
             roots,
             unnamed,
+            boundary,
             agent
         );
         proptest::prop_assert_eq!(
             user.contains("working_directory"),
             expected_hint,
-            "cmd=`{}` roots={:?} unnamed={} user={}",
+            "cmd=`{}` roots={:?} unnamed={} boundary={} user={}",
             command,
             roots,
             unnamed,
+            boundary,
             user
         );
-        if expected_hint {
-            proptest::prop_assert!(!agent.contains("Nothing you can rewrite"), "{}", agent);
-            proptest::prop_assert!(!agent.contains("Stop and tell the user"), "{}", agent);
-            proptest::prop_assert!(!agent.contains("This boundary is deliberate"), "{}", agent);
-            proptest::prop_assert!(!user.contains("Nothing you can rewrite"), "{}", user);
+        if boundary {
+            proptest::prop_assert!(agent.contains("This boundary is deliberate."), "{}", agent);
+            proptest::prop_assert!(user.contains("This boundary is deliberate."), "{}", user);
+            proptest::prop_assert!(!agent.contains("working_directory"), "{}", agent);
+            proptest::prop_assert!(!user.contains("working_directory"), "{}", user);
         }
     }
 }

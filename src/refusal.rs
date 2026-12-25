@@ -483,9 +483,9 @@ mod tests {
         let hint = "Run it again with `working_directory` set.";
         let known_hint =
             Refusal { outcome: Outcome::Boundary, cause: Cause::KnownCommand { command: "cat".into() } }.render_with_remedy(Some(hint));
-        assert_eq!(known_hint, format!("safe-chains stopped this use of `cat`, and the command did not run. {hint}"));
+        assert_eq!(known_hint, format!("safe-chains stopped this use of `cat`, and the command did not run. {stopped}"));
         let many_hint = render_many_with_remedy(Outcome::Boundary, "unused\n", Some(hint));
-        assert_eq!(many_hint, format!("safe-chains stopped this command, and it did not run. {hint}"));
+        assert_eq!(many_hint, format!("safe-chains stopped this command, and it did not run. {stopped}"));
     }
 
     const TAIL: &str = "Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` on the command to see which part was refused.";
