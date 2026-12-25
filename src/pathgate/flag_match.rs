@@ -30,8 +30,12 @@ impl<'a> FlagValues<'a> {
     }
 }
 
+pub(super) fn strip_value_delimiter(glued: &str) -> Option<&str> {
+    glued.strip_prefix('=').or_else(|| glued.strip_prefix(':'))
+}
+
 fn short_attached(glued: &str) -> FlagValues<'_> {
-    match glued.strip_prefix('=') {
+    match strip_value_delimiter(glued) {
         Some(stripped) => FlagValues::both(glued, stripped),
         None => FlagValues::one(glued),
     }
@@ -104,7 +108,7 @@ pub(super) fn match_flag<'a>(
         if t == flag {
             return Some(separate_value(role, flag, tokens, i, lookup));
         }
-        if let Some(v) = t.strip_prefix(flag.as_str()).and_then(|r| r.strip_prefix('=')) {
+        if let Some(v) = t.strip_prefix(flag.as_str()).and_then(strip_value_delimiter) {
             let values = if flag.len() == 2 && flag.starts_with('-') { FlagValues::both(&t[2..], v) } else { FlagValues::one(v) };
             return Some((role, values, Consumed::Fixed(1)));
         }

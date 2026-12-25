@@ -132,6 +132,7 @@ impl<'a> WalkCtx<'a> {
             let tail = &t[1..];
             let vstart = tail.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(tail.len());
             let rest = &tail[vstart..];
+            let rest = super::flag_match::strip_value_delimiter(rest).unwrap_or(rest);
             if vstart > 1 && rest.starts_with('/') { Some(crate::engine::resolve::locus::UNKNOWABLE_ITEM) } else { Some(rest) }
         } else {
             None
