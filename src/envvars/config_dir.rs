@@ -22,19 +22,23 @@ pub(super) fn config_file_verdict(value: &str) -> Verdict {
 }
 
 /// A settings file or folder that may also be named relative to where the command runs: the executor
-/// rule, and a value written from `/` or `~` must be written plainly too. A leading `name=` is
-/// dropped first, as the executor rule drops it.
+/// rule, and each blank-separated word written from `/` or `~` must be written plainly too (after
+/// dropping any leading `name=`, as the executor rule does).
 pub(super) fn settings_path_verdict(value: &str) -> Verdict {
-    let mut file = value;
+    if !value.split_whitespace().all(settings_word_plain) {
+        return Verdict::Denied;
+    }
+    crate::engine::resolve::execute_file_verdict(value)
+}
+
+fn settings_word_plain(word: &str) -> bool {
+    let mut file = word;
     while let Some((name, rest)) = file.split_once('=')
         && !name.contains('/')
     {
         file = rest;
     }
-    if file.starts_with(['/', '~']) && !written_plainly(file) {
-        return Verdict::Denied;
-    }
-    crate::engine::resolve::execute_file_verdict(value)
+    !file.starts_with(['/', '~']) || written_plainly(file)
 }
 
 /// Whether a value names a place as written plainly below the home or the project. Another spelling
