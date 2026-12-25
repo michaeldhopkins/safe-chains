@@ -472,3 +472,49 @@ fn short_globs_for_opencode_config_ask_only_when_config_exists() {
     assert_eq!(fixture.shell(&[], "rm *.txt"), "allow");
     assert_eq!(fixture.shell(&[], "cat *.json"), "allow");
 }
+
+#[cfg(unix)]
+#[test]
+fn links_inside_project_opencode_and_plugin_dirs_ask_for_edits_and_shell() {
+    let fixture = Fixture::new();
+    let tools = fixture.project.join("tools");
+    let oc_dir = tools.join("oc");
+    let oc_single = tools.join("oc-single");
+    let dotfiles = fixture.project.join("dotfiles");
+    let pkg_dir = dotfiles.join("pkg");
+    for d in [
+        &oc_dir,
+        &oc_single,
+        &pkg_dir,
+        &fixture.project.join(".opencode"),
+        &fixture.home.join(".config/opencode/plugins"),
+        &fixture.home.join(".config/opencode/plugin"),
+    ] {
+        std::fs::create_dir_all(d).expect("mkdir");
+    }
+    std::fs::write(tools.join("oc-cfg.json"), "{}").expect("write oc-cfg");
+    std::fs::write(tools.join("local.js"), "// local").expect("write local");
+    std::fs::write(dotfiles.join("x.js"), "// x").expect("write x");
+    std::fs::write(pkg_dir.join("index.js"), "// pkg").expect("write pkg");
+
+    std::os::unix::fs::symlink(&oc_dir, fixture.project.join(".opencode/plugins")).expect("link project plugins");
+    std::os::unix::fs::symlink(&oc_single, fixture.project.join(".opencode/plugin")).expect("link project plugin");
+    std::os::unix::fs::symlink(tools.join("oc-cfg.json"), fixture.project.join(".opencode/opencode.json")).expect("link project opencode.json");
+    std::os::unix::fs::symlink(tools.join("local.js"), oc_dir.join("local.js")).expect("link file inside project plugins");
+    std::os::unix::fs::symlink(dotfiles.join("x.js"), fixture.home.join(".config/opencode/plugins/x.js")).expect("link global plugin file");
+    std::os::unix::fs::symlink(&pkg_dir, fixture.home.join(".config/opencode/plugin/pkg")).expect("link global plugin dir");
+
+    for target in ["tools/oc/x.js", "tools/oc-single/y.ts", "tools/oc-cfg.json", "tools/local.js", "dotfiles/x.js", "dotfiles/pkg/index.js"] {
+        assert_eq!(fixture.check(&[], target), "ask", "edit `{target}` must ask");
+        assert_eq!(fixture.shell(&[], &format!("touch {target}")), "ask", "touch `{target}` must ask");
+        assert_eq!(fixture.shell(&[], &format!("echo x > {target}")), "ask", "redirect `{target}` must ask");
+    }
+    assert_eq!(fixture.shell(&[], "rm dotfiles/*.js"), "ask");
+    assert_eq!(fixture.shell(&[], "rm -rf dotfiles"), "ask");
+    assert_eq!(fixture.shell(&[], "rm -rf tools/oc"), "ask");
+
+    for unrelated in ["tools/other.js", "dotfiles/unrelated.js"] {
+        assert_eq!(fixture.check(&[], unrelated), "allow", "unrelated edit `{unrelated}` must allow");
+        assert_eq!(fixture.shell(&[], &format!("touch {unrelated}")), "allow", "unrelated touch `{unrelated}` must allow");
+    }
+}

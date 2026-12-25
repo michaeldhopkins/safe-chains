@@ -131,6 +131,21 @@ fn push_unique(list: &mut Vec<Anchor>, new: Anchor) {
     }
 }
 
+fn anchor_plugin_links(plugin_dir: &Path, places: &mut OpenCodePlaces) {
+    let Ok(entries) = std::fs::read_dir(plugin_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !entry.file_type().is_ok_and(|ft| ft.is_symlink()) {
+            continue;
+        }
+        let path = entry.path();
+        let is_dir = std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir());
+        let list = if is_dir { &mut places.dirs } else { &mut places.files };
+        push_unique(list, anchor(&path, false));
+    }
+}
+
 impl OpenCodePlaces {
     pub(crate) fn gather(folders: &[PathBuf]) -> Self {
         let mut bases = folders.to_vec();
@@ -158,6 +173,13 @@ impl OpenCodePlaces {
             }
         }
 
+        for folder in folders.iter().flat_map(|f| f.ancestors()) {
+            for name in ["opencode.json", "opencode.jsonc"] {
+                push_unique(&mut places.files, anchor(&folder.join(name), false));
+            }
+            push_unique(&mut places.dirs, anchor(&folder.join(".opencode"), false));
+        }
+
         // A linked file is written through its target, whose own name says nothing.
         let config_dirs: Vec<PathBuf> = places.dirs.iter().map(|a| a.lexical.clone()).collect();
         for dir in config_dirs {
@@ -165,14 +187,14 @@ impl OpenCodePlaces {
                 push_unique(&mut places.files, anchor(&dir.join(name), false));
             }
             for name in ["plugin", "plugins"] {
-                push_unique(&mut places.dirs, anchor(&dir.join(name), false));
+                let plugin_dir = dir.join(name);
+                let plugin_anchor = anchor(&plugin_dir, false);
+                let dir_exists = plugin_anchor.exists;
+                push_unique(&mut places.dirs, plugin_anchor);
+                if dir_exists && !pathctx::target_is_remote() {
+                    anchor_plugin_links(&plugin_dir, &mut places);
+                }
             }
-        }
-        for folder in folders.iter().flat_map(|f| f.ancestors()) {
-            for name in ["opencode.json", "opencode.jsonc"] {
-                push_unique(&mut places.files, anchor(&folder.join(name), false));
-            }
-            push_unique(&mut places.dirs, anchor(&folder.join(".opencode"), false));
         }
         places
     }
