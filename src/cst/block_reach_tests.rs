@@ -142,16 +142,42 @@ fn a_blocked_subcommand_is_reached_only_by_its_word_or_by_a_word_nobody_can_read
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+/// The verdict and everything `--explain` prints about it.
+fn answer(rules: &str, line: &str) -> (bool, String) {
+    with_test_commands(rules, || {
+        let explanation = crate::explain_with_coverage_at_level(line, None);
+        let fixes = crate::explain_fix::fixes_for(line, &explanation, None);
+        (explanation.is_allowed(), explanation.render_for_person() + &fixes)
+    })
+}
+
 #[test]
 fn a_block_leaves_the_lines_that_cannot_reach_it_as_they_were() {
-    for rules in [PUSH.to_string(), entries() + PUSH] {
-        for line in ["git --version", "git --help", "git -C push status", "git log"] {
-            assert!(approved(&rules, line), "{line}");
+    let flags = [
+        "", "--no-pager", "--made-up", "--made-up=1", "-p", "--help", "--version", "--", "-C there", "-c user.name=x", "--git-dir=.git",
+        "--made-up value",
+    ];
+    let subcommands = ["", "log", "status", "stash list", "diff main", "commit -m 'a b'", "remote -v", "frobnicate"];
+    for unblocked in [String::new(), entries()] {
+        let blocked = unblocked.clone() + PUSH;
+        for flag in flags {
+            for subcommand in subcommands {
+                let line = format!("git {flag} {subcommand}");
+                assert_eq!(answer(&blocked, &line), answer(&unblocked, &line), "{line}");
+            }
         }
+        for line in ["sudo ls", "sudo git status"] {
+            assert_eq!(answer(&blocked, line), answer(&unblocked, line), "{line}");
+        }
+        assert!(approved(&blocked, "git log"));
         for line in ["git push", "git --help push", "git $UNKNOWN", "git --version $UNKNOWN", "echo push | xargs git", "git $(cat f)"] {
-            assert!(!approved(&rules, line), "{line}");
+            assert!(!approved(&blocked, line), "{line}");
         }
     }
+    // The value of a listed flag is not a subcommand.
+    assert_eq!(answer(PUSH, "git -C push status"), answer("", "git -C push status"));
+    assert!(approved(&(entries() + PUSH), "git --no-pager log"));
+    assert_ne!(answer(&(entries() + PUSH), "git push"), answer(&entries(), "git push"), "the block is in force");
 }
 
 /// A command that cannot start another is not read for blocked names.
