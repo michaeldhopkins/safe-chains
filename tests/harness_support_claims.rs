@@ -123,10 +123,13 @@ fn text_names_harness(text_lower: &str, aliases: &[String]) -> bool {
     aliases.iter().any(|alias| contains_word_ci(text_lower, alias))
 }
 
+/// A clause that says something is not supported, and does not also claim a hook: the marker word
+/// in "a hook for X in place of the retired plugin" is not said of X.
 fn is_non_support_line(lower: &str) -> bool {
     ["sunset", "retired", "not supported", "no runtime hook", "currently has no way", "not integrated"]
         .iter()
         .any(|marker| lower.contains(marker))
+        && !["hook for", "runs as a hook", "supports "].iter().any(|claim| lower.contains(claim))
 }
 
 /// Markdown with its hard wraps undone: one entry per paragraph, list item, table row, heading or

@@ -104,6 +104,7 @@ fn grok_drives_allow_ask_in_default_and_deny_in_bypass_permissions() {
     assert!(reqs_d > 0);
     assert!(default_proj.join("safe-ran").is_dir(), "safe command did not run");
     assert!(default_proj.join("notyet-dir").is_dir(), "the refused rmdir ran");
+    assert!(!default_proj.join("boundary-ran").exists(), "boundary command ran");
     assert_eq!(default_calls.len(), 2, "headless default must stop on ask, got {default_calls:#?}");
     let default_str = default_proj.to_string_lossy();
     assert_eq!(default_calls[0].pwd, default_str);
