@@ -94,10 +94,6 @@ thread_local! {
     static REPORTED_RAW: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Put `ctx` in force until the guard drops.
-///
-/// The one place the project root is resolved: the context holds the folder the kernel opens, so no
-/// later check can tell how the root was spelled.
 /// A root without `.` names, doubled or trailing slashes. The rules that read its names
 /// (which folder is its parent) must not answer differently for one; `..` can follow a link, so it
 /// stays.
@@ -113,6 +109,9 @@ fn without_dot_names(root: String) -> String {
 }
 
 /// Install `ctx` as the ambient directory context until the returned [`Guard`] drops.
+///
+/// The one place the project root is resolved: the context holds the folder the kernel opens, so no
+/// later check can tell how the root was spelled.
 ///
 /// ```compile_fail
 /// #![deny(unused_must_use)]
