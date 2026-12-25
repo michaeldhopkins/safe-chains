@@ -68,3 +68,7 @@ fn spelled_as_the_projects_parent(abs: &str) -> Option<String> {
 #[cfg(test)]
 #[path = "config_dir_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "config_dir_spelling_tests.rs"]
+mod spelling_tests;
