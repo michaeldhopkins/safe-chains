@@ -137,7 +137,7 @@ pub(super) fn match_flag<'a>(
     {
         return Some((vec![(role, short_attached(glued))], Consumed::Fixed(1)));
     }
-    let prefix_end = cluster.find(['/', '.', '=', ':']).unwrap_or(cluster.len());
+    let prefix_end = cluster.find(|c: char| !c.is_ascii_alphanumeric() && c != '#' && c != '?').unwrap_or(cluster.len());
     let prefix = &cluster[..prefix_end];
     let mut matches: Vec<(usize, &str, Role)> = flags
         .iter()

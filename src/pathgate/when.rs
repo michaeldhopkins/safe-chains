@@ -38,18 +38,18 @@ fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn Fl
         return if clause.value.is_empty() { ClauseMatch::Present } else { ClauseMatch::Separate };
     }
     for f in &clause.flag {
-        let rest = if lowering { t.strip_prefix(f.as_str()).and_then(|r| r.strip_prefix('=')) } else { t.strip_prefix(f.as_str()).and_then(strip_value_delimiter) };
+        let rest = if lowering {
+            t.strip_prefix(f.as_str()).and_then(|r| r.strip_prefix('='))
+        } else {
+            t.strip_prefix(f.as_str()).and_then(strip_value_delimiter)
+        };
         if let Some(v) = rest {
             return ClauseMatch::Glued(v);
         }
     }
-    if !t.starts_with("--")
-        && t.starts_with('-')
-        && t.len() > 2
-        && !lookup.is_declared_whole_option(t)
-    {
+    if !t.starts_with("--") && t.starts_with('-') && t.len() > 2 && !lookup.is_declared_whole_option(t) {
         let cluster = &t[1..];
-        let prefix_end = cluster.find(['/', '.', '=', ':']).unwrap_or(cluster.len());
+        let prefix_end = cluster.find(|c: char| !c.is_ascii_alphanumeric() && c != '#' && c != '?').unwrap_or(cluster.len());
         let prefix = &cluster[..prefix_end];
         for f in &clause.flag {
             if f.len() != 2 || !f.starts_with('-') {
