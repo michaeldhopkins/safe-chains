@@ -53,4 +53,22 @@ mod tests {
         assert!(file_follows(dir.path()));
         assert!(!says_follow("-f") && !says_follow("--f") && !says_follow("--follows"));
     }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_file_that_would_hang_or_fill_memory_is_not_read() {
+        let dir = tempfile::tempdir().expect("scratch");
+        let pipe = dir.path().join("pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().expect("mkfifo").success());
+        let (sent, got) = std::sync::mpsc::channel();
+        std::thread::spawn(move || sent.send(file_follows(&pipe)));
+        assert_eq!(got.recv_timeout(std::time::Duration::from_secs(5)), Ok(true), "reading a pipe waits for a writer");
+
+        let big = dir.path().join("big");
+        let limit = 1 << 20;
+        std::fs::write(&big, "x\n".repeat(limit)).expect("big");
+        assert!(file_follows(&big));
+        std::fs::write(&big, "x\n".repeat(limit / 2)).expect("at the limit");
+        assert!(!file_follows(&big));
+    }
 }
