@@ -14,6 +14,8 @@ pub(crate) struct SedScan {
     /// A `-f`/`--file` script came from a file we can't read — its `e`/`w`/`r` commands are invisible,
     /// so the whole invocation is not auto-approved (like `awk -f`, `bash script.sh`, mlr `--load`).
     pub script_file: bool,
+    /// A script word whose text is only known when the line runs.
+    pub opaque: bool,
     pub writes: Vec<String>,
     pub reads: Vec<String>,
 }
@@ -24,7 +26,25 @@ pub(crate) struct SedScan {
 /// engine's flag parser does, so it neither misses a script nor mistakes an input FILE for one (a
 /// file scanned as a script trips the unknown-command deny — the `sed -eS file` regression this
 /// replaced). `-f FILE` scripts live in a file we can't see; the caller reads it as an operand.
+///
+/// A word after a bare `-i` is read both ways: GNU sed takes it as the script (or a file), BSD sed
+/// as the backup suffix, which makes a later word the script. What either reading would write or
+/// read counts. GNU's reading alone can run a command, BSD sed having no `e`. A reading that does not
+/// compile runs nothing, so the line is unmodeled only when neither reading compiles.
 pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
+    let mut gnu = walk_scripts(tokens, false);
+    let bsd = walk_scripts(tokens, true);
+    gnu.unknown = gnu.opaque || bsd.opaque || (gnu.unknown && (bsd.unknown || bsd.exec));
+    gnu.script_file |= bsd.script_file;
+    for (found, more) in [(&mut gnu.writes, bsd.writes), (&mut gnu.reads, bsd.reads)] {
+        let new: Vec<String> = more.into_iter().filter(|file| !found.contains(file)).collect();
+        found.extend(new);
+    }
+    gnu
+}
+
+/// One reading of the command line. An empty word after a bare `-i` is BSD's "no backup" in both.
+fn walk_scripts(tokens: &[Token], bsd: bool) -> SedScan {
     let mut scan = SedScan::default();
     let mut have_script = false; // a script came from -e/-f → positionals are input files
     let mut i = 1;
@@ -97,12 +117,7 @@ pub(crate) fn scan_sed(tokens: &[Token]) -> SedScan {
                         break;
                     }
                     b'i' => {
-                        // BSD always takes the next word as a suffix, even empty; GNU never does
-                        // (only glued, `-i.bak`). A word holding `/` is read as the script instead
-                        // — sed's own delimiter convention almost always uses one, and a suffix
-                        // naming nothing to write makes little sense with one (the same rule
-                        // `backup::in_place_backups` already applies to the identical ambiguity).
-                        consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| !w.as_str().contains('/'));
+                        consumes_next = k + 1 == bytes.len() && tokens.get(i + 1).is_some_and(|w| bsd || w.as_str().is_empty());
                         break;
                     }
                     _ => k += 1, // a bool short flag (or one the flag parser will reject)
@@ -142,6 +157,7 @@ fn scan_reading(b: &[u8], brackets: bool, scan: &mut SedScan) {
     if b.windows(crate::parse::UNKNOWN_CONTENT.len())
         .any(|w| w == crate::parse::UNKNOWN_CONTENT.as_bytes())
     {
+        scan.opaque = true;
         scan.unknown = true;
         return;
     }
@@ -462,6 +478,11 @@ mod tests {
         // The suffix reading BSD gives `-i` must not turn an ordinary file name into a command.
         sed_inplace_file_named_like_a_command: "sed -i 's/a/b/' example.txt",
         sed_inplace_file_named_like_a_write: "sed -i 's/a/b/' web.txt",
+        // One sed edits the file and the other fails to compile `src/a.txt`, writing nothing.
+        sed_inplace_script_without_a_slash: "sed -i s#a#b# src/a.txt",
+        sed_inplace_bsd_suffix: "sed -i .bak 's/a/b/' file.txt",
+        sed_inplace_bsd_suffix_comment_script: "sed -i .bak 's|x|// gone|' file.txt",
+        sed_inplace_bsd_no_backup_comment_script: "sed -i '' 's|x|// gone|' file.txt",
     }
 
     denied! {
@@ -505,5 +526,11 @@ mod tests {
         sed_bsd_line_buffered_write_denied: "sed -l 's/a/b/w /etc/passwd' p",
         sed_bsd_suffix_write_denied: "sed -i bak 'w /etc/passwd' input.txt",
         sed_bsd_capital_suffix_write_denied: "sed -I bak 's/a/b/w /etc/passwd' input.txt",
+        // GNU sed reads the word after a bare `-i` as the script, whatever BSD makes of it.
+        sed_gnu_script_after_bare_i_exec_denied: "sed -i 's#a#id#e' src/a.txt x.txt",
+        sed_gnu_script_after_bare_i_cluster_exec_denied: "sed -ni 's#a#id#e' src/a.txt x.txt",
+        sed_gnu_file_after_bare_i_script_denied: "sed -i s#a#b# /etc/passwd x.txt",
+        sed_gnu_script_after_bare_i_write_denied: "sed -i 's#a#b#w /etc/passwd' src/a.txt x.txt",
+        sed_bsd_write_after_a_suffix_with_a_slash_denied: "sed -i s/a 'w/etc/passwd' input.txt",
     }
 }

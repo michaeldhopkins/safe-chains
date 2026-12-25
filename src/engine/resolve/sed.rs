@@ -118,22 +118,12 @@ fn sed_cluster<'a>(cluster: &'a str, next: Option<&'a str>, boolset: &[u8]) -> S
         let glued = &cluster[k + 1..]; // safe: bytes[k] is ASCII → k+1 is a char boundary
         let has = !glued.is_empty();
         match bytes[k] {
-            // `-i[SUFFIX]` glued is the GNU spelling. BSD (macOS) requires the suffix as a SEPARATE
-            // word, empty for "no backup", so `sed -i '' 's/a/b/' f` is the standard macOS form.
-            //
-            // Modelled GNU-only, `-i` consumed nothing, so `''` landed in the first positional —
-            // which for sed is the SCRIPT. Everything shifted one: the real script became a FILE
-            // operand, and since operands are word-split, any absolute-looking token inside it
-            // decided the locus. A JS comment did it in practice — the `//` in
-            // `s|…|// TEMP: no-op|` read as the filesystem root and the edit denied at `machine`.
-            //
-            // Consuming EVERY non-empty next word would mistake a real GNU script with no `/`
-            // (`sed -i y,a,b, f`, rare but legal) for a suffix — but leaving every non-empty word
-            // UNCONSUMED mistook BSD's suffix for the script, so `sed -i bak 'w FILE' f` ran `bak`
-            // (harmless) as the script and never scanned the real one. A word holding `/` is read
-            // as the script instead: sed's own delimiter convention almost always uses one, and
-            // `backup::in_place_backups` already applies the identical rule to this ambiguity.
-            b'i' => return SedShort::InPlace { consumes_next: !has && next.is_some_and(|w| !w.contains('/')) },
+            // `-i[SUFFIX]` glued is the GNU spelling; BSD (macOS) takes the suffix as a separate
+            // word, empty for "no backup". An empty word is consumed: read as the script it would
+            // make the real script a file operand. Any other word stays an operand, as GNU reads it:
+            // under GNU sed it is the script, or a file that gets edited. `scan_sed` covers BSD's
+            // reading of the word after it, and `backup::in_place_backups` the backup it names.
+            b'i' => return SedShort::InPlace { consumes_next: !has && next.is_some_and(str::is_empty) },
             b'e' => return SedShort::Script { consumes_next: !has },
             b'f' => {
                 let file = if has { Some(glued) } else { next };
