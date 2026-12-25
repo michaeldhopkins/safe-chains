@@ -205,8 +205,8 @@ Aliases: `7zz`, `7za`
 ### `ab`
 <p class="cmd-url"><a href="https://httpd.apache.org/docs/current/programs/ab.html">https://httpd.apache.org/docs/current/programs/ab.html</a></p>
 
-- Allowed standalone flags: --help, -?, -S, -V, -d, -e, -h, -i, -k, -q, -r, -v, -w
-- Allowed valued flags: -A, -B, -C, -E, -H, -P, -T, -X, -Z, -b, -c, -f, -g, -l, -m, -n, -p, -s, -t, -u, -z
+- Allowed standalone flags: --help, -?, -S, -V, -d, -e, -h, -i, -k, -l, -q, -r, -v, -w
+- Allowed valued flags: -A, -B, -C, -E, -H, -P, -T, -X, -Z, -b, -c, -f, -g, -m, -n, -p, -s, -t, -u, -z
 
 ### `ack`
 <p class="cmd-url"><a href="https://beyondgrep.com/documentation/">https://beyondgrep.com/documentation/</a></p>
@@ -1114,7 +1114,7 @@ Aliases: `gas`
 ### `autoconf`
 <p class="cmd-url"><a href="https://www.gnu.org/software/autoconf/">https://www.gnu.org/software/autoconf/</a></p>
 
-- Allowed standalone flags: --debug, --force, --help, --trace, --verbose, --version, --warnings, -V, -d, -f, -h, -o, -t, -v
+- Allowed standalone flags: --debug, --force, --help, --trace, --verbose, --version, --warnings, -V, -d, -f, -h, -t, -v
 - Allowed valued flags: --include, --output, --prepend-include, --trace, -B, -I, -W, -o, -t
 - Bare invocation allowed
 
@@ -1142,7 +1142,7 @@ Aliases: `gas`
 ### `automake`
 <p class="cmd-url"><a href="https://www.gnu.org/software/automake/">https://www.gnu.org/software/automake/</a></p>
 
-- Allowed standalone flags: --add-missing, --copy, --cygnus, --force-missing, --foreign, --gnits, --gnu, --help, --include-deps, --no-force, --verbose, --version, --warnings, -W, -a, -c, -f, -h, -i, -o, -v
+- Allowed standalone flags: --add-missing, --copy, --cygnus, --force-missing, --foreign, --gnits, --gnu, --help, --include-deps, --no-force, --verbose, --version, --warnings, -W, -a, -c, -f, -h, -i, -v
 - Allowed valued flags: --libdir, --output-dir, -W, -o
 - Bare invocation allowed
 
@@ -2210,8 +2210,8 @@ Aliases: `gawk`, `mawk`, `nawk`
 ### `bandit`
 <p class="cmd-url"><a href="https://bandit.readthedocs.io/">https://bandit.readthedocs.io/</a></p>
 
-- Allowed standalone flags: --help, --ignore-nosec, --number, --one-line, --quiet, --recursive, --verbose, --version, -h, -i, -n, -q, -r, -v
-- Allowed valued flags: --aggregate, --baseline, --config, --configfile, --exclude, --format, --output, --profile, --severity-level, --skip, --tests, -b, -c, -f, -l, -o, -p, -s, -t
+- Allowed standalone flags: --help, --ignore-nosec, --number, --one-line, --quiet, --recursive, --verbose, --version, -h, -i, -l, -n, -q, -r, -v
+- Allowed valued flags: --aggregate, --baseline, --config, --configfile, --exclude, --format, --output, --profile, --severity-level, --skip, --tests, -b, -c, -f, -o, -p, -s, -t
 
 ### `base32`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#base32-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#base32-invocation</a></p>
@@ -2383,8 +2383,8 @@ Aliases: `@biomejs/biome`
 ### `bombardier`
 <p class="cmd-url"><a href="https://github.com/codesenberg/bombardier">https://github.com/codesenberg/bombardier</a></p>
 
-- Allowed standalone flags: --help, --no-print, --version, -h, -v
-- Allowed valued flags: --body, --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --method, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -k, -l, -m, -n, -o, -p, -q, -r, -t
+- Allowed standalone flags: --help, --no-print, --version, -h, -k, -l, -q, -v
+- Allowed valued flags: --body, --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --method, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -m, -n, -o, -p, -r, -t
 - Hyphen-prefixed positional arguments accepted
 
 ### `borg`
@@ -7543,7 +7543,7 @@ Aliases: `hf`
 - **list expired**: Flags: --help, -h. Valued: --source, -s
 - **list future**: Flags: --help, -h. Valued: --source, -s
 - **list published**: Flags: --help, -h. Valued: --source, -s
-- **new**: Flags: --force, --help, --quiet, -h. Valued: --baseURL, --contentDir, --environment, --kind, --source, -b, -c, -e, -k, -s
+- **new**: Flags: --force, --help, --quiet, -f, -h. Valued: --baseURL, --contentDir, --environment, --kind, --source, -b, -c, -e, -k, -s
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
 
@@ -7563,7 +7563,7 @@ Aliases: `hf`
 ### `hurl`
 <p class="cmd-url"><a href="https://hurl.dev/docs/manual.html">https://hurl.dev/docs/manual.html</a></p>
 
-- Allowed standalone flags: --color, --compressed, --connect-to, --continue-on-error, --cookie-jar, --curl, --debug, --digest, --error-format, --file-root, --from-entry, --glob, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --max-filesize, --max-redirs, --max-time, --negotiate, --netrc, --netrc-file, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --output, --parallel, --path-as-is, --pretty, --progress-bar, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --report-html-history, --resolve, --retry, --retry-interval, --ssl-no-revoke, --summary, --test, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbose, --very-verbose, --version, -0, -?, -4, -6, -A, -H, -L, -M, -V, -X, -b, -c, -d, -h, -i, -k, -l, -m, -n, -o, -q, -r, -s, -u, -v, -vv
+- Allowed standalone flags: --color, --compressed, --connect-to, --continue-on-error, --cookie-jar, --curl, --debug, --digest, --error-format, --file-root, --from-entry, --glob, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --max-filesize, --max-redirs, --max-time, --negotiate, --netrc, --netrc-file, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --output, --parallel, --path-as-is, --pretty, --progress-bar, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --report-html-history, --resolve, --retry, --retry-interval, --ssl-no-revoke, --summary, --test, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbose, --very-verbose, --version, -0, -?, -4, -6, -A, -H, -L, -M, -V, -X, -b, -c, -d, -h, -i, -k, -l, -m, -n, -q, -r, -s, -u, -v, -vv
 - Allowed valued flags: --aws-sigv4, --cacert, --cert, --connect-timeout, --connect-to, --cookie, --cookie-jar, --delay, --error-format, --file-root, --from-entry, --glob, --jobs, --key, --limit-rate, --max-filesize, --max-redirs, --max-time, --netrc-file, --no-proxy, --output, --parallel, --pinnedpubkey, --proxy, --report-html, --report-junit, --report-tap, --repeat, --resolve, --retry, --retry-interval, --secret, --secrets-file, --socks5, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbosity, --workers, -A, -E, -H, -X, -b, -c, -d, -m, -o, -r, -u, -x
 - Hyphen-prefixed positional arguments accepted
 
@@ -8954,7 +8954,6 @@ Aliases: `nbconvert`
 - Allowed standalone flags: --help, --version
 - Allowed valued flags: -o
 - Hyphen-prefixed positional arguments accepted
-- Single-dash words accepted as one option
 
 ### `ldapcompare`
 <p class="cmd-url"><a href="https://www.openldap.org/software/man.cgi?query=ldapcompare">https://www.openldap.org/software/man.cgi?query=ldapcompare</a></p>
@@ -9560,8 +9559,8 @@ Aliases: `mlocate`, `plocate`
 ### `lockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/lockstat.1m.html">https://keith.github.io/xcode-man-pages/lockstat.1m.html</a></p>
 
-- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -c, -g, -k, -p, -w
-- Allowed valued flags: -D, -b, -d, -e, -f, -h, -i, -l, -n, -o, -s, -t, -x
+- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -b, -c, -g, -k, -p, -w
+- Allowed valued flags: -D, -d, -e, -f, -h, -i, -l, -n, -o, -s, -t, -x
 - Bare invocation allowed
 
 ### `locust`
@@ -9918,7 +9917,7 @@ Aliases: `lunzip`, `plzip`
 ### `marp`
 <p class="cmd-url"><a href="https://github.com/marp-team/marp-cli">https://github.com/marp-team/marp-cli</a></p>
 
-- Allowed standalone flags: --bespoke.osc, --bespoke.progress, --bespoke.transition, --browser-protocol, --config-file, --description, --engine, --help, --html, --image, --images, --input-dir, --no-config-file, --no-stdin, --ogImage, --output, --pdf, --pdf-notes, --pdf-outlines, --pdf-outlines.headings, --pdf-outlines.pages, --pptx, --pptx-editable, --preview, --quiet, --server, --stdin, --template, --theme, --themeSet, --title, --toc, --url, --version, --watch, -c, -h, -o, -p, -q, -s, -t, -v, -w
+- Allowed standalone flags: --bespoke.osc, --bespoke.progress, --bespoke.transition, --browser-protocol, --config-file, --description, --engine, --help, --html, --image, --images, --input-dir, --no-config-file, --no-stdin, --ogImage, --output, --pdf, --pdf-notes, --pdf-outlines, --pdf-outlines.headings, --pdf-outlines.pages, --pptx, --pptx-editable, --preview, --quiet, --server, --stdin, --template, --theme, --themeSet, --title, --toc, --url, --version, --watch, -h, -p, -q, -s, -t, -v, -w
 - Allowed valued flags: --allow-local-files, --browser, --browser-path, --browser-protocol, --browser-timeout, --config-file, --description, --engine, --input-dir, --ogImage, --output, --parallel, --pdf-notes, --theme, --themeSet, --title, --url, -c, -I, -o
 
 ### `masscan`
@@ -10313,13 +10312,13 @@ Aliases: `gmktemp`
 ### `mongodump`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/database-tools/mongodump/">https://www.mongodb.com/docs/database-tools/mongodump/</a></p>
 
-- Allowed standalone flags: --allowPartialResults, --archive, --assertExists, --authenticationDatabase, --authenticationMechanism, --collection, --db, --dryRun, --dumpDbUsersAndRoles, --excludeCollection, --excludeCollectionsWithPrefix, --forceTableScan, --gzip, --help, --ipv6, --noIndexRestore, --numParallelCollections, --objcheck, --oplog, --out, --password, --port, --quiet, --readPreference, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --sslCAFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsInsecure, --username, --verbose, --version, --writeConcern, -c, -d, -h, -j, -o, -p, -u, -v
+- Allowed standalone flags: --allowPartialResults, --archive, --assertExists, --authenticationDatabase, --authenticationMechanism, --collection, --db, --dryRun, --dumpDbUsersAndRoles, --excludeCollection, --excludeCollectionsWithPrefix, --forceTableScan, --gzip, --help, --ipv6, --noIndexRestore, --numParallelCollections, --objcheck, --oplog, --out, --password, --port, --quiet, --readPreference, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --sslCAFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsInsecure, --username, --verbose, --version, --writeConcern, -c, -d, -h, -j, -p, -u, -v
 - Allowed valued flags: --archive, --authenticationDatabase, --authenticationMechanism, --collection, --config, --db, --excludeCollection, --excludeCollectionsWithPrefix, --gssapiHostName, --gssapiServiceName, --host, --numParallelCollections, --out, --password, --port, --query, --queryFile, --readPreference, --sslCAFile, --sslCRLFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsCertificateKeyFile, --tlsCAFile, --uri, --username, --writeConcern, -c, -d, -h, -j, -o, -p, -u
 
 ### `mongoexport`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/database-tools/mongoexport/">https://www.mongodb.com/docs/database-tools/mongoexport/</a></p>
 
-- Allowed standalone flags: --assertExists, --authenticationDatabase, --authenticationMechanism, --collection, --db, --forceTableScan, --help, --ipv6, --jsonArray, --noHeaderLine, --objcheck, --password, --port, --quiet, --readPreference, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --type, --useArrayIndexFields, --username, --verbose, --version, -c, -d, -f, -h, -o, -p, -q, -u, -v
+- Allowed standalone flags: --assertExists, --authenticationDatabase, --authenticationMechanism, --collection, --db, --forceTableScan, --help, --ipv6, --jsonArray, --noHeaderLine, --objcheck, --password, --port, --quiet, --readPreference, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --type, --useArrayIndexFields, --username, --verbose, --version, -c, -d, -f, -h, -p, -q, -u, -v
 - Allowed valued flags: --authenticationDatabase, --authenticationMechanism, --collection, --config, --db, --fields, --fieldFile, --host, --jsonFormat, --limit, --out, --password, --port, --query, --queryFile, --readPreference, --skip, --sort, --sslCAFile, --sslCRLFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsCertificateKeyFile, --tlsCAFile, --type, --uri, --username, -c, -d, -f, -h, -o, -p, -q, -u
 
 ### `mongoimport`
@@ -13004,8 +13003,8 @@ Aliases: `upsun`
 ### `pp`
 <p class="cmd-url"><a href="https://metacpan.org/pod/pp">https://metacpan.org/pod/pp</a></p>
 
-- Allowed standalone flags: --addlist, --bundle, --clean, --compile, --compress, --dependent, --evalfeature, --execute, --force, --gui, --help, --lib, --multiarch, --noscan, --par, --perlscript, --reusable, --run, --save, --sign, --verbose, --version, --warning, -B, -C, -S, -T, -V, -X, -c, -d, -g, -h, -n, -p, -r, -s, -u, -v, -z
-- Allowed valued flags: --addfile, --cachedeps, --cipher, --eval, --filter, --icon, --info, --link, --log, --manifest, --modfilter, --module, --output, --tempcache, --xargs, -A, -E, -F, -I, -L, -M, -N, -a, -cd, -e, -f, -i, -l, -m, -o, -x
+- Allowed standalone flags: --addlist, --bundle, --clean, --compile, --compress, --dependent, --evalfeature, --execute, --force, --gui, --help, --lib, --multiarch, --noscan, --par, --perlscript, --reusable, --run, --save, --sign, --verbose, --version, --warning, -B, -C, -S, -T, -V, -X, -c, -d, -g, -h, -n, -p, -r, -s, -u, -v, -x, -z
+- Allowed valued flags: --addfile, --cachedeps, --cipher, --eval, --filter, --icon, --info, --link, --log, --manifest, --modfilter, --module, --output, --tempcache, --xargs, -A, -E, -F, -I, -L, -M, -N, -a, -cd, -e, -f, -i, -l, -m, -o
 - Hyphen-prefixed positional arguments accepted
 
 ### `ppm2tiff`
@@ -14179,14 +14178,14 @@ Aliases: `grmdir`
 ### `rsync`
 <p class="cmd-url"><a href="https://rsync.samba.org/">https://rsync.samba.org/</a></p>
 
-- Allowed standalone flags: --8-bit-output, --acls, --address, --append, --archive, --atimes, --backup, --blocking-io, --bwlimit, --checksum, --checksum-choice, --chmod, --chown, --compress, --compress-level, --contimeout, --copy-as, --copy-devices, --copy-dirlinks, --copy-links, --copy-unsafe-links, --cvs-exclude, --debug, --delete, --delete-after, --delete-before, --delete-during, --delete-excluded, --delete-missing-args, --devices, --dirs, --dry-run, --exclude, --exclude-from, --executability, --existing, --fake-super, --fileflags, --files-from, --filter, --force, --from0, --fsync, --full-help, --fuzzy, --group, --groupmap, --hard-links, --help, --human-readable, --ignore-errors, --ignore-existing, --ignore-missing-args, --ignore-times, --inc-recursive, --include, --include-from, --info, --inplace, --ipv4, --ipv6, --itemize-changes, --keep-dirlinks, --links, --list-only, --log-file, --log-file-format, --max-alloc, --max-delete, --max-size, --min-size, --mkpath, --modify-window, --msgs2stderr, --munge-links, --no-D, --no-OO, --no-W, --no-blocking-io, --no-detach, --no-implied-dirs, --no-iconv, --no-i-r, --no-incremental, --no-inc-recursive, --no-links, --no-motd, --no-o, --no-perms, --no-relative, --no-specials, --no-times, --no-times-h, --no-W, --no-whole-file, --no-xattrs, --numeric-ids, --old-args, --old-d, --omit-dir-times, --omit-link-times, --one-file-system, --owner, --partial, --partial-dir, --password-file, --perms, --port, --preallocate, --progress, --protect-args, --protocol, --prune-empty-dirs, --quiet, --random, --read-batch, --recursive, --relative, --remove-source-files, --rsync-path, --safe-links, --secluded-args, --secret, --secret-file, --server, --size-only, --skip-compress, --sockopts, --sparse, --specials, --stats, --stop-after, --stop-at, --stop-fmt, --super, --suffix, --temp-dir, --timeout, --times, --trust-sender, --update, --usermap, --use-qsort, --verbose, --version, --whole-file, -0, -4, -6, -8, -A, -B, -C, -D, -E, -F, -H, -I, -J, -K, -L, -N, -O, -P, -R, -S, -T, -U, -V, -W, -X, -Z, -a, -b, -c, -d, -f, -g, -h, -i, -k, -l, -m, -n, -o, -p, -q, -r, -s, -t, -u, -v, -x, -y, -z
+- Allowed standalone flags: --8-bit-output, --acls, --address, --append, --archive, --atimes, --backup, --blocking-io, --bwlimit, --checksum, --checksum-choice, --chmod, --chown, --compress, --compress-level, --contimeout, --copy-as, --copy-devices, --copy-dirlinks, --copy-links, --copy-unsafe-links, --cvs-exclude, --debug, --delete, --delete-after, --delete-before, --delete-during, --delete-excluded, --delete-missing-args, --devices, --dirs, --dry-run, --exclude, --exclude-from, --executability, --existing, --fake-super, --fileflags, --files-from, --filter, --force, --from0, --fsync, --full-help, --fuzzy, --group, --groupmap, --hard-links, --help, --human-readable, --ignore-errors, --ignore-existing, --ignore-missing-args, --ignore-times, --inc-recursive, --include, --include-from, --info, --inplace, --ipv4, --ipv6, --itemize-changes, --keep-dirlinks, --links, --list-only, --log-file, --log-file-format, --max-alloc, --max-delete, --max-size, --min-size, --mkpath, --modify-window, --msgs2stderr, --munge-links, --no-D, --no-OO, --no-W, --no-blocking-io, --no-detach, --no-implied-dirs, --no-iconv, --no-i-r, --no-incremental, --no-inc-recursive, --no-links, --no-motd, --no-o, --no-perms, --no-relative, --no-specials, --no-times, --no-times-h, --no-W, --no-whole-file, --no-xattrs, --numeric-ids, --old-args, --old-d, --omit-dir-times, --omit-link-times, --one-file-system, --owner, --partial, --partial-dir, --password-file, --perms, --port, --preallocate, --progress, --protect-args, --protocol, --prune-empty-dirs, --quiet, --random, --read-batch, --recursive, --relative, --remove-source-files, --rsync-path, --safe-links, --secluded-args, --secret, --secret-file, --server, --size-only, --skip-compress, --sockopts, --sparse, --specials, --stats, --stop-after, --stop-at, --stop-fmt, --super, --suffix, --temp-dir, --timeout, --times, --trust-sender, --update, --usermap, --use-qsort, --verbose, --version, --whole-file, -0, -4, -6, -8, -A, -B, -C, -D, -E, -F, -H, -I, -J, -K, -L, -N, -O, -P, -R, -S, -U, -V, -W, -X, -Z, -a, -b, -c, -d, -f, -g, -h, -i, -k, -l, -m, -n, -o, -p, -q, -r, -s, -t, -u, -v, -x, -y, -z
 - Allowed valued flags: --address, --bwlimit, --checksum-choice, --chmod, --chown, --compress-level, --contimeout, --copy-as, --debug, --exclude, --exclude-from, --files-from, --filter, --info, --log-file, --log-file-format, --max-alloc, --max-delete, --max-size, --min-size, --modify-window, --out-format, --partial-dir, --password-file, --port, --protocol, --read-batch, --remote-option, --rsh, --rsync-path, --secret-file, --skip-compress, --sockopts, --stop-after, --stop-at, --stop-fmt, --suffix, --temp-dir, --timeout, --write-batch, -M, -T, -e, -f
 
 ### `rubocop`
 <p class="cmd-url"><a href="https://docs.rubocop.org/rubocop/usage/basic_usage.html">https://docs.rubocop.org/rubocop/usage/basic_usage.html</a></p>
 
-- Allowed standalone flags: --disable-pending-cops, --enable-pending-cops, --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -V, -a, -d, -h, -l, -x
-- Allowed valued flags: --cache-root, --config, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -P, -c, -f, -o, -r
+- Allowed standalone flags: --disable-pending-cops, --enable-pending-cops, --auto-correct, --auto-correct-all, --autocorrect, --autocorrect-all, --color, --debug, --display-cop-names, --display-only-correctable, --display-only-safe-correctable, --display-style-guide, --extra-details, --fail-fast, --fix-layout, --help, --lint, --list-target-files, --no-color, --parallel, --safe-auto-correct, --safe-autocorrect, --show-cops, --show-docs-url, --version, -A, -L, -P, -V, -a, -d, -h, -l, -x
+- Allowed valued flags: --cache-root, --config, --except, --exclude-limit, --fail-level, --format, --only, --out, --require, --stdin, -c, -f, -o, -r
 - Bare invocation allowed
 
 **Examples:**
@@ -15627,7 +15626,7 @@ Aliases: `gsort`
 ### `ssh-keygen`
 <p class="cmd-url"><a href="https://man.openbsd.org/ssh-keygen">https://man.openbsd.org/ssh-keygen</a></p>
 
-- Allowed standalone flags: --help, -?, -A, -B, -D, -E, -F, -G, -H, -I, -K, -L, -M, -N, -O, -P, -Q, -R, -S, -T, -U, -V, -W, -Y, -a, -b, -c, -e, -f, -g, -h, -i, -k, -l, -m, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
+- Allowed standalone flags: --help, -?, -A, -B, -D, -E, -F, -G, -H, -I, -K, -L, -M, -N, -O, -P, -Q, -R, -S, -T, -U, -V, -W, -Y, -a, -b, -c, -e, -g, -h, -i, -k, -l, -m, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
 - Allowed valued flags: -A, -B, -D, -E, -F, -G, -I, -K, -M, -N, -O, -P, -Q, -R, -S, -T, -V, -W, -Y, -a, -b, -e, -f, -h, -i, -k, -m, -n, -o, -r, -s, -t, -u, -w, -z
 
 ### `ssh-keyscan`
@@ -16524,8 +16523,8 @@ Aliases: `[`
 ### `tiff2pdf`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html">https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html</a></p>
 
-- Allowed standalone flags: -h, -?, -d, -i, -n, -P, -q
-- Allowed valued flags: -a, -A, -b, -c, -e, -f, -F, -j, -k, -l, -L, -m, -M, -o, -p, -r, -s, -S, -t, -T, -u, -U, -w, -x, -y, -z
+- Allowed standalone flags: -h, -?, -d, -f, -i, -j, -n, -P, -q, -z
+- Allowed valued flags: -a, -A, -b, -c, -e, -F, -k, -l, -L, -m, -M, -o, -p, -r, -s, -S, -t, -T, -u, -U, -w, -x, -y
 
 ### `tiff2ps`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/tiff2ps.html">https://libtiff.gitlab.io/libtiff/tools/tiff2ps.html</a></p>
@@ -17014,7 +17013,7 @@ Aliases: `gtrue`
 ### `tshark`
 <p class="cmd-url"><a href="https://www.wireshark.org/docs/man-pages/tshark.html">https://www.wireshark.org/docs/man-pages/tshark.html</a></p>
 
-- Allowed standalone flags: --help, --version, --list-time-stamp-types, -?, -2, -A, -B, -D, -F, -K, -L, -M, -N, -O, -P, -Q, -S, -T, -U, -V, -W, -X, -Y, -Z, -a, -b, -c, -C, -d, -e, -E, -f, -h, -i, -j, -l, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
+- Allowed standalone flags: --help, --version, --list-time-stamp-types, -?, -2, -A, -B, -D, -F, -K, -L, -M, -N, -O, -P, -Q, -S, -T, -U, -V, -W, -Y, -Z, -a, -b, -c, -C, -d, -e, -E, -f, -h, -i, -j, -l, -n, -o, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y, -z
 - Allowed valued flags: -A, -B, -D, -F, -G, -N, -O, -P, -S, -T, -W, -X, -Y, -Z, -b, -c, -C, -d, -e, -E, -f, -i, -j, -l, -n, -o, -p, -r, -s, -t, -w, -y, -z
 - Hyphen-prefixed positional arguments accepted
 
@@ -17149,8 +17148,8 @@ Aliases: `gtty`
 ### `uconv`
 <p class="cmd-url"><a href="https://unicode-org.github.io/icu/userguide/icu/utilities.html#uconv">https://unicode-org.github.io/icu/userguide/icu/utilities.html#uconv</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h, -V, -i, -l, -L, -s, -v, --invalid-skip, --list-code, --show-cps, --silent, --verbose
-- Allowed valued flags: --add-signature, --callback, --copyright, --encoding, --from-callback, --from-code, --match, --name, --output, --to-callback, --to-code, --transliterate, -c, -f, -o, -t, -x
+- Allowed standalone flags: --help, --version, -?, -c, -h, -V, -i, -l, -L, -s, -v, --invalid-skip, --list-code, --show-cps, --silent, --verbose
+- Allowed valued flags: --add-signature, --callback, --copyright, --encoding, --from-callback, --from-code, --match, --name, --output, --to-callback, --to-code, --transliterate, -f, -o, -t, -x
 
 ### `ul`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/ul.1.html">https://man7.org/linux/man-pages/man1/ul.1.html</a></p>
@@ -17936,7 +17935,7 @@ Aliases: `vi`, `view`, `rvim`, `vimdiff`, `rview`, `ex`
 ### `wget`
 <p class="cmd-url"><a href="https://www.gnu.org/software/wget/">https://www.gnu.org/software/wget/</a></p>
 
-- Allowed standalone flags: --ask-password, --auth-no-challenge, --background, --backup-converted, --backups, --cache, --check-certificate, --content-disposition, --continue, --convert-file-only, --convert-links, --debug, --delete-after, --dns-cache, --dont-remove-listing, --follow-ftp, --force-directories, --force-html, --ftp-stmlf, --help, --hsts, --html-extension, --http-keep-alive, --ignore-case, --ignore-length, --inet4-only, --inet6-only, --keep-badhash, --keep-session-cookies, --metalink-over-http, --mirror, --no-check-certificate, --no-clobber, --no-config, --no-cookies, --no-directories, --no-dns-cache, --no-glob, --no-host-directories, --no-hsts, --no-http-keep-alive, --no-iri, --no-parent, --no-passive-ftp, --no-proxy, --no-remove-listing, --no-use-server-timestamps, --no-verbose, --no-warc-compression, --no-warc-digests, --no-warc-keep-log, --page-requisites, --passive-ftp, --preserve-permissions, --protocol-directories, --proxy, --quiet, --random-wait, --recursive, --relative, --report-speed, --retr-symlinks, --retry-connrefused, --save-headers, --server-response, --show-progress, --span-hosts, --spider, --strict-comments, --timestamping, --unlink, --use-server-timestamps, --verbose, --version, --warc-cdx, --xattr, -4, -6, -E, -F, -H, -K, -L, -N, -S, -V, -b, -c, -d, -h, -k, -m, -nc, -nd, -nh, -nv, -p, -q, -r, -s, -v, -x, -Z, --cookies, --restrict-file-names
+- Allowed standalone flags: --ask-password, --auth-no-challenge, --background, --backup-converted, --backups, --cache, --check-certificate, --content-disposition, --continue, --convert-file-only, --convert-links, --debug, --delete-after, --dns-cache, --dont-remove-listing, --follow-ftp, --force-directories, --force-html, --ftp-stmlf, --help, --hsts, --html-extension, --http-keep-alive, --ignore-case, --ignore-length, --inet4-only, --inet6-only, --keep-badhash, --keep-session-cookies, --metalink-over-http, --mirror, --no-check-certificate, --no-clobber, --no-config, --no-cookies, --no-directories, --no-dns-cache, --no-glob, --no-host-directories, --no-hsts, --no-http-keep-alive, --no-iri, --no-parent, --no-passive-ftp, --no-proxy, --no-remove-listing, --no-use-server-timestamps, --no-verbose, --no-warc-compression, --no-warc-digests, --no-warc-keep-log, --page-requisites, --passive-ftp, --preserve-permissions, --protocol-directories, --proxy, --quiet, --random-wait, --recursive, --relative, --report-speed, --retr-symlinks, --retry-connrefused, --save-headers, --server-response, --show-progress, --span-hosts, --spider, --strict-comments, --timestamping, --unlink, --use-server-timestamps, --verbose, --version, --warc-cdx, --xattr, -4, -6, -E, -F, -H, -K, -L, -N, -S, -V, -b, -c, -d, -h, -k, -m, -nH, -nc, -nd, -nh, -np, -nv, -p, -q, -r, -s, -v, -x, -Z, --cookies, --restrict-file-names
 - Allowed valued flags: --certificate, --certificate-type, --ciphers, --config, --connect-timeout, --crl-file, --cut-dirs, --directory-prefix, --dns-servers, --dns-timeout, --domains, --egd-file, --exclude-directories, --exclude-domains, --follow-tags, --ftp-password, --ftp-user, --header, --hsts-file, --http-password, --http-user, --ignore-tags, --include-directories, --input-file, --input-metalink, --level, --limit-rate, --load-cookies, --local-encoding, --max-redirect, --metalink-index, --output-document, --output-file, --password, --post-data, --post-file, --prefer-family, --preferred-location, --private-key, --private-key-type, --progress, --proxy-password, --proxy-user, --quota, --random-file, --read-timeout, --referer, --regex-type, --reject, --reject-regex, --rejected-log, --remote-encoding, --retry-on-http-error, --save-cookies, --secure-protocol, --start-pos, --timeout, --tries, --user, --user-agent, --wait, --waitretry, --warc-dedup, --warc-file, --warc-header, --warc-max-size, --warc-tempdir, -A, -B, -D, -I, -O, -P, -Q, -R, -T, -U, -X, -Y, -a, -i, -l, -o, -t, -w, --cookies, --restrict-file-names
 - Hyphen-prefixed positional arguments accepted
 

@@ -37,8 +37,8 @@
 ### `bandit`
 <p class="cmd-url"><a href="https://bandit.readthedocs.io/">https://bandit.readthedocs.io/</a></p>
 
-- Allowed standalone flags: --help, --ignore-nosec, --number, --one-line, --quiet, --recursive, --verbose, --version, -h, -i, -n, -q, -r, -v
-- Allowed valued flags: --aggregate, --baseline, --config, --configfile, --exclude, --format, --output, --profile, --severity-level, --skip, --tests, -b, -c, -f, -l, -o, -p, -s, -t
+- Allowed standalone flags: --help, --ignore-nosec, --number, --one-line, --quiet, --recursive, --verbose, --version, -h, -i, -l, -n, -q, -r, -v
+- Allowed valued flags: --aggregate, --baseline, --config, --configfile, --exclude, --format, --output, --profile, --severity-level, --skip, --tests, -b, -c, -f, -o, -p, -s, -t
 
 ### `conda`
 <p class="cmd-url"><a href="https://docs.conda.io/projects/conda/en/stable/commands/index.html">https://docs.conda.io/projects/conda/en/stable/commands/index.html</a></p>

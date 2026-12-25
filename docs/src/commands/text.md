@@ -632,8 +632,8 @@ Aliases: `gtsort`
 ### `uconv`
 <p class="cmd-url"><a href="https://unicode-org.github.io/icu/userguide/icu/utilities.html#uconv">https://unicode-org.github.io/icu/userguide/icu/utilities.html#uconv</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -h, -V, -i, -l, -L, -s, -v, --invalid-skip, --list-code, --show-cps, --silent, --verbose
-- Allowed valued flags: --add-signature, --callback, --copyright, --encoding, --from-callback, --from-code, --match, --name, --output, --to-callback, --to-code, --transliterate, -c, -f, -o, -t, -x
+- Allowed standalone flags: --help, --version, -?, -c, -h, -V, -i, -l, -L, -s, -v, --invalid-skip, --list-code, --show-cps, --silent, --verbose
+- Allowed valued flags: --add-signature, --callback, --copyright, --encoding, --from-callback, --from-code, --match, --name, --output, --to-callback, --to-code, --transliterate, -f, -o, -t, -x
 
 ### `ul`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/ul.1.html">https://man7.org/linux/man-pages/man1/ul.1.html</a></p>
