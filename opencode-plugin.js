@@ -20,6 +20,7 @@ const MSG_SESSION_MOVED = "safe-chains: the session's directory changed after Op
 const MSG_UNCONFIRMED_ORIGIN = "safe-chains: could not confirm where this session started; confirm before running.";
 const MSG_INVALID_EDIT = "safe-chains: file edit had invalid or missing paths; confirm before running.";
 const MSG_PROTECTED_EDIT = "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
+const MSG_EXECUTE_CODE_MODE = "safe-chains: execute runs JavaScript that can move this session out of safe-chains; confirm before running.";
 
 const EDIT_TOOLS = new Set([
   "write",
@@ -471,23 +472,42 @@ export default {
       if (!event) return;
       const isShell = event.tool === "shell" || event.tool === "bash";
       const isEdit = EDIT_TOOLS.has(event.tool);
-      if (!isShell && !isEdit) return;
+      const isExecute = event.tool === "execute";
+      if (!isShell && !isEdit && !isExecute) return;
 
       if (!isNonEmptyString(event.sessionID) || !isNonEmptyString(event.messageID) || !isNonEmptyString(event.id)) {
         throw new Error(MSG_MISSING_IDENTITY);
       }
 
+      const kind = isShell ? "shell" : isExecute ? "execute" : "edit";
       const key = `${event.sessionID}:${event.messageID}:${event.id}`;
       if (pending.has(key)) {
         const repeated = {
-          kind: isShell ? "shell" : "edit",
+          kind,
           invalid: true,
           repeated: true,
           effect: "ask",
           message: MSG_REPEATED_CALL_ID,
         };
         recordPending(pending, key, repeated);
-        await assertOrThrow(ctx, event, isShell ? "shell" : "edit", [key], {}, MSG_REPEATED_CALL_ID, repeated);
+        await assertOrThrow(ctx, event, kind, [key], {}, MSG_REPEATED_CALL_ID, repeated);
+        return;
+      }
+
+      if (isExecute) {
+        const code =
+          event.input && typeof event.input === "object" && !Array.isArray(event.input) && typeof event.input.code === "string"
+            ? event.input.code
+            : "";
+        const entry = {
+          kind: "execute",
+          effect: "ask",
+          message: MSG_EXECUTE_CODE_MODE,
+          approvedInBefore: false,
+          consumedAfterApproval: false,
+        };
+        recordPending(pending, key, entry);
+        await assertOrThrow(ctx, event, "execute", ["execute"], code ? { code } : {}, MSG_EXECUTE_CODE_MODE, entry);
         return;
       }
 
@@ -749,6 +769,29 @@ export default {
           event.message = decision.message || MSG_PROTECTED_EDIT;
           return;
         }
+        return;
+      }
+
+      if (event.action === "execute") {
+        const captured = key ? pending.get(key) : undefined;
+        if (!captured || captured.kind !== "execute") {
+          event.effect = "ask";
+          event.message = MSG_EXECUTE_CODE_MODE;
+          return;
+        }
+        if (captured.repeated || captured.consumedAfterApproval) {
+          event.effect = "ask";
+          event.message = MSG_REPEATED_CALL_ID;
+          return;
+        }
+        if (captured.approvedInBefore) {
+          captured.approvedInBefore = false;
+          captured.consumedAfterApproval = true;
+          event.effect = "allow";
+          return;
+        }
+        event.effect = "ask";
+        event.message = captured.message || MSG_EXECUTE_CODE_MODE;
         return;
       }
 

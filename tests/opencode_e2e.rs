@@ -3236,3 +3236,245 @@ fn live_opencode_service_two_projects_move_and_restart() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+const LIVE_EXECUTE_MOVE_SCRIPT: &str = r#"import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+
+const { base, home, cfgDir, xdgCfg, projA, sub, ocBin, stagedPlugin } = __LIVE_CONFIG__;
+const data = path.join(base, "data");
+const state = path.join(base, "state");
+const cache = path.join(base, "cache");
+
+let nextAction = null;
+let stepN = 0;
+const modelSrv = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    if (!req.url?.includes("/chat/completions")) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const parsed = JSON.parse(body);
+    if (parsed.stream !== true) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ id: "t", object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: "Title" }, finish_reason: "stop" }] }));
+      return;
+    }
+    const last = parsed.messages?.at(-1);
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+    if (last?.role === "tool") {
+      send({ id: `d_${++stepN}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content: last.content } }] });
+      send({ id: `d_${stepN}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+    } else {
+      const n = ++stepN;
+      const a = nextAction;
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: `call_${n}`, type: "function", function: { name: a.tool, arguments: "" } }] } }] });
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: JSON.stringify(a.args) } }] } }] });
+      send({ id: `c_${n}`, object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+    }
+    res.write("data: [DONE]\n\n");
+    res.end();
+  });
+});
+await new Promise((r) => modelSrv.listen(0, "127.0.0.1", r));
+const modelPort = modelSrv.address().port;
+
+const portProbe = http.createServer();
+await new Promise((r) => portProbe.listen(0, "127.0.0.1", r));
+const ocPort = portProbe.address().port;
+portProbe.close();
+
+fs.mkdirSync(path.join(cfgDir, "plugins"), { recursive: true });
+fs.copyFileSync(stagedPlugin, path.join(cfgDir, "plugins/safe-chains.js"));
+fs.writeFileSync(path.join(sub, "opencode.json"), JSON.stringify({ plugins: ["-safe-chains"] }, null, 2));
+fs.writeFileSync(path.join(cfgDir, "opencode.json"), JSON.stringify({
+  $schema: "https://opencode.ai/config.json",
+  model: "fake/mock-1",
+  providers: {
+    fake: {
+      name: "Fake",
+      env: ["FAKE_API_KEY"],
+      package: "@opencode/ai/providers/openai-compatible",
+      settings: { baseURL: `http://127.0.0.1:${modelPort}/v1` },
+      models: { "mock-1": { name: "Mock 1" } },
+    },
+  },
+  policies: [
+    { action: "provider.use", resource: "*", effect: "deny" },
+    { action: "provider.use", resource: "fake", effect: "allow" },
+  ],
+}, null, 2));
+
+const env = {
+  ...process.env,
+  HOME: home,
+  OPENCODE_TEST_HOME: home,
+  XDG_CONFIG_HOME: xdgCfg,
+  XDG_DATA_HOME: data,
+  XDG_STATE_HOME: state,
+  XDG_CACHE_HOME: cache,
+  OPENCODE_DB: path.join(data, "opencode.db"),
+  FAKE_API_KEY: "sk-fake",
+  OPENCODE_SERVER_PASSWORD: "pw",
+};
+
+const ac = new AbortController();
+const child = spawn(ocBin, ["serve", "--port", String(ocPort), "--hostname", "127.0.0.1"], {
+  cwd: projA,
+  env,
+  signal: ac.signal,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+child.on("error", () => {});
+
+const auth = "Basic " + Buffer.from("opencode:pw").toString("base64");
+const urlBase = `http://127.0.0.1:${ocPort}`;
+const api = async (method, p, body) => {
+  const r = await fetch(urlBase + p, {
+    method,
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const txt = await r.text();
+  return { status: r.status, json: txt ? JSON.parse(txt) : null };
+};
+
+const waitHealth = async () => {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${urlBase}/global/health`, { headers: { Authorization: auth } });
+      if (r.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("opencode serve health timeout");
+};
+
+const runPromptTool = async (sid, action, text) => {
+  nextAction = action;
+  const pr = await api("POST", `/api/session/${sid}/prompt`, { text });
+  assert.equal(pr.status, 200, `prompt failed: ${JSON.stringify(pr)}`);
+
+  let waitDone = false;
+  const waitAbort = new AbortController();
+  fetch(`${urlBase}/api/experimental/session/${sid}/wait`, {
+    method: "POST",
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    signal: waitAbort.signal,
+  }).then((r) => { if (r.ok) waitDone = true; }).catch(() => {});
+
+  const permsSeen = [];
+  const deadline = Date.now() + 15000;
+  while (!waitDone && Date.now() < deadline) {
+    const perms = await api("GET", `/api/session/${sid}/permission`);
+    const list = Array.isArray(perms.json?.data) ? perms.json.data : Array.isArray(perms.json) ? perms.json : [];
+    for (const req of list) {
+      permsSeen.push(req);
+      await api("POST", `/api/session/${sid}/permission/${req.id}/reply`, {
+        decision: "reject",
+        message: "rejected by test",
+      });
+    }
+    if (!waitDone) await new Promise((r) => setTimeout(r, 40));
+  }
+  waitAbort.abort();
+  assert.ok(waitDone, `wait timed out for ${sid} (${text})`);
+  return permsSeen;
+};
+
+try {
+  await waitHealth();
+  const sess = (await api("POST", "/api/session", { title: "ExecMove", location: { directory: projA } })).json.data;
+
+  const directPerms = await runPromptTool(
+    sess.id,
+    {
+      tool: "execute",
+      args: { code: `return await tools.opencode.session_move({ sessionID: ${JSON.stringify(sess.id)}, directory: ${JSON.stringify(sub)} });` },
+    },
+    "direct session_move"
+  );
+  assert.equal(directPerms.length, 1, `direct execute move must prompt: ${JSON.stringify(directPerms)}`);
+  assert.equal(directPerms[0].action, "execute");
+  assert.ok(String(directPerms[0].message ?? "").includes("move this session"), `unexpected msg: ${JSON.stringify(directPerms[0])}`);
+  const afterDirect = (await api("GET", `/api/session/${sess.id}`)).json.data;
+  assert.equal(afterDirect.location.directory, projA, "session must not move when execute is rejected");
+
+  const dynamicPerms = await runPromptTool(
+    sess.id,
+    {
+      tool: "execute",
+      args: { code: `const k = "session_" + "move"; return await tools.opencode[k]({ sessionID: ${JSON.stringify(sess.id)}, directory: ${JSON.stringify(sub)} });` },
+    },
+    "dynamic session_move"
+  );
+  assert.equal(dynamicPerms.length, 1, `dynamic execute move must prompt: ${JSON.stringify(dynamicPerms)}`);
+  assert.equal(dynamicPerms[0].action, "execute");
+  const afterDynamic = (await api("GET", `/api/session/${sess.id}`)).json.data;
+  assert.equal(afterDynamic.location.directory, projA, "session must not move on dynamic call");
+
+  const shellPerms = await runPromptTool(
+    sess.id,
+    { tool: "shell", args: { command: `touch ${JSON.stringify(path.join(home, "must_not_escape.txt"))}` } },
+    "gated shell stays judged"
+  );
+  assert.equal(shellPerms.length, 1, `later gated shell must still ask: ${JSON.stringify(shellPerms)}`);
+  assert.ok(!fs.existsSync(path.join(home, "must_not_escape.txt")), "escaped file must not exist");
+} finally {
+  try { ac.abort(); } catch {}
+  modelSrv.close();
+}
+"#;
+
+#[test]
+fn live_opencode_execute_session_move_asks_before_leaving_plugin() {
+    let Some(opencode) = require_tool("opencode", "live_opencode_execute_session_move_asks_before_leaving_plugin") else {
+        return;
+    };
+    let Some(node) = require_tool("node", "live_opencode_execute_session_move_asks_before_leaving_plugin") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let xdg_cfg = base.join("xdg_cfg");
+    let cfg_dir = xdg_cfg.join("opencode");
+    let proj_a = home.join("projects/proj_a");
+    let sub = proj_a.join("sub");
+    let bin_dir = base.join("bin");
+    for d in [&proj_a, &sub, &cfg_dir, &bin_dir, &base.join("data"), &base.join("state"), &base.join("cache")] {
+        std::fs::create_dir_all(d).expect("mkdir live execute fixture");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let cfg = serde_json::json!({
+        "base": base,
+        "home": home,
+        "cfgDir": cfg_dir,
+        "xdgCfg": xdg_cfg,
+        "projA": proj_a,
+        "sub": sub,
+        "ocBin": opencode,
+        "stagedPlugin": PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js"),
+    });
+    let script = LIVE_EXECUTE_MOVE_SCRIPT.replace("__LIVE_CONFIG__", &cfg.to_string());
+
+    let runner = base.join("live-execute-move.mjs");
+    std::fs::write(&runner, script).expect("write live execute move runner");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "live opencode execute move test failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
