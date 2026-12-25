@@ -47,16 +47,26 @@ fn written_plainly(value: &str) -> bool {
     plainly_in_the_home(value) || plainly_in_the_project(value)
 }
 
+fn usable_home() -> Option<String> {
+    crate::pathctx::home_dir().filter(|home| home.len() > 1)
+}
+
 fn plainly_in_the_home(value: &str) -> bool {
-    let home = crate::pathctx::home_dir().filter(|home| home.len() > 1);
-    value.strip_prefix('~').is_some_and(is_plain) || home.is_some_and(|home| plainly_below(value, &home))
+    value.strip_prefix('~').is_some_and(is_plain) || usable_home().is_some_and(|home| plainly_below(value, &home))
 }
 
 fn plainly_in_the_project(value: &str) -> bool {
     let crate::pathctx::Root::Known(root) = crate::pathctx::root() else {
         return false;
     };
-    !root.trim_end_matches('/').is_empty() && plainly_below(value, &root)
+    let root = root.trim_end_matches('/');
+    if root.is_empty() {
+        return false;
+    }
+    plainly_below(value, root)
+        || usable_home()
+            .and_then(|home| root.strip_prefix(home.trim_end_matches('/')).filter(|rest| rest.starts_with('/')))
+            .is_some_and(|rest| plainly_below(value, &format!("~{rest}")))
 }
 
 fn in_a_normal_folder(value: &str) -> bool {

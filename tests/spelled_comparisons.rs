@@ -30,7 +30,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
         0,
         "`peer_kind` admits on `~` forms, as written; `may_be_a_peer` only refuses, through `AnyCase`",
     ),
-    ("envvars/config_dir.rs", 1, 1, 0, "admits a value only as written below the home or the root, so another spelling is refused"),
+    ("envvars/config_dir.rs", 1, 2, 0, "admits a value only as written below the home or the root, so another spelling is refused"),
     ("engine/resolve/regions/folder_spelling.rs", 1, 0, 1, "the type itself"),
     ("engine/resolve/regions/home_spelling.rs", 1, 0, 0, "reads the user name out of the home"),
     ("engine/resolve/regions/metadata.rs", 0, 2, 0, "one folder name against another, not a path"),
