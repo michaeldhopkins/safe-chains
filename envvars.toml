@@ -1480,6 +1480,47 @@ single_value = true
 because = "LLVM lld (including rust-lld) writes a tar archive of linker inputs and response files to this path before exiting, including on --version"
 measured = false
 
+# ── just (casey/just v1.60.0 src/arguments.rs) ───────────────────────────────
+[env.JUST_JUSTFILE]
+shape = "exec-path"
+single_value = true
+twin_flag = "just -f {v} --list"
+twin_base = "just --list"
+because = "selects the justfile just parses and evaluates (including backticks); '-' reads from stdin (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_WORKING_DIRECTORY]
+shape = "exec-path"
+single_value = true
+because = "sets the working directory where just searches for a justfile and evaluates recipes (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_GLOBAL_FALLBACK_JUSTFILE]
+shape = "exec-path"
+single_value = true
+because = "selects a fallback justfile evaluated when no local justfile is found (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_JUSTFILE_NAME]
+shape = "opaque"
+because = "comma-separated justfile filenames searched by just; any entry can carry a path outside the project (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_DOTENV_COMMAND]
+shape = "opaque"
+because = "shell command just executes to populate its environment before evaluating recipes (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_CHOOSER]
+shape = "command"
+single_value = true
+because = "binary invoked by just --choose (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_CYGPATH]
+shape = "exec-path"
+single_value = true
+because = "binary invoked by just to convert between Unix and Windows paths (casey/just v1.60.0 src/arguments.rs)"
+measured = false
+[env.JUST_TEMPDIR]
+shape = "data-write"
+single_value = true
+because = "directory where just writes temporary files for shebang recipes and stdin/markdown justfiles (casey/just v1.60.0 src/arguments.rs)"
+measured = false
 [env.PYTEST_ADDOPTS]
 shape = "option-string"
 syntax = "pytest"

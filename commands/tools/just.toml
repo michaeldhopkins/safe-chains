@@ -1,7 +1,8 @@
 [[command]]
 name = "just"
-description = "A command runner that reads recipes from a justfile and runs them as shell commands. A recipe runs arbitrary code with the user's permissions. A backtick assignment is shell too, and just runs it when evaluating variables: --evaluate prints those values, so it runs the shell rather than only displaying the file. -f and --justfile name the justfile that is read, including one outside this directory and standard input. just does not use the network. Releases are frequent, roughly every one to two weeks and now at v1.49.x, with new flags added regularly."
+description = "A command runner that reads recipes from a justfile and runs them as shell commands. A recipe runs arbitrary code with the user's permissions. A backtick assignment is shell too, and just runs it when evaluating variables: --evaluate prints those values, so it runs the shell rather than only displaying the file. Per casey/just v1.60.0 src/positional.rs and src/arguments.rs, a positional equal to `.`, `..`, or containing `/` sets the search directory (everything up to and including the last `/`) where just looks for a justfile; -f/--justfile (and `-` for stdin) and -d/--working-directory also select the justfile or directory. The JUST_* environment variables from src/arguments.rs that select code, a folder, a binary, or a write directory are JUST_JUSTFILE, JUST_WORKING_DIRECTORY, JUST_GLOBAL_FALLBACK_JUSTFILE, JUST_JUSTFILE_NAME, JUST_DOTENV_COMMAND, JUST_CHOOSER, JUST_CYGPATH, and JUST_TEMPDIR (other JUST_* variables control formatting, verbosity, or cap upward search). just does not use the network. Releases are frequent, roughly every one to two weeks and now at v1.60.0, with new flags added regularly."
 url = "https://just.systems/man/en/"
+researched_version = "just v1.60.0 (casey/just src/arguments.rs, src/positional.rs)"
 level = "Inert"
 bare = false
 require_any = ["--dump", "--evaluate", "--list", "--summary", "--variables", "-l"]
@@ -19,7 +20,13 @@ examples_safe = [
     "just --list",
     "just -f ./justfile --evaluate",
 ]
+examples_denied = [
+    "just /tmp/evil/ --evaluate",
+    "just .. --evaluate",
+    "just -f /tmp/evil --evaluate",
+    "just -f - --evaluate",
+]
 
-# -f and --justfile select the justfile just evaluates, backticks included.
 [command.path_gate]
-flags = { "-f" = "exec", "--justfile" = "exec" }
+positional = "exec"
+flags = { "-f" = "exec", "--justfile" = "exec", "--color" = "ignore", "--dump-format" = "ignore", "--list-heading" = "ignore", "--list-prefix" = "ignore", "--list-submodules" = "ignore" }

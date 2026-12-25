@@ -241,7 +241,7 @@ pub(crate) fn is_packaged(name: &str) -> bool {
 pub(crate) fn runs_unreviewed_code(path: &str) -> bool {
     let placed = crate::pathctx::place(path, None).into_judged();
     let (dirs, last) = placed.rsplit_once('/').unwrap_or(("", &placed));
-    is_packaged(last) || dirs.split('/').any(|part| is_frozen(part) || is_packaged(part))
+    is_packaged(last) || (path.ends_with('/') && is_frozen(last)) || dirs.split('/').any(|part| is_frozen(part) || is_packaged(part))
 }
 
 /// Whether a tool that runs the code of the folder `path` names would run files from installed
