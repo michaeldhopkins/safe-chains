@@ -141,12 +141,19 @@ pub(super) fn curl_download(tokens: &[Token]) -> bool {
     check_curl_segment(&seg)
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum WgetDirs {
+    #[default]
+    Flat,
+    Force,
+}
+
 #[derive(Default)]
 struct WgetState<'a> {
     urls: Vec<&'a str>,
     explicit_output: Option<Option<&'a str>>,
     dir_prefix: Option<&'a str>,
-    force_dirs: bool,
+    dirs: WgetDirs,
     spider: bool,
     reads_urls_from_file: bool,
 }
@@ -167,7 +174,7 @@ fn scan_wget_short<'a>(cluster: &'a str, next: Option<&'a str>, valued: &[String
                 state.reads_urls_from_file = true;
                 return Ok(1 + usize::from(rest.is_empty()));
             }
-            b'x' => state.force_dirs = true,
+            b'x' => state.dirs = WgetDirs::Force,
             _ => {
                 let short = [b'-', b];
                 if let Ok(flag) = std::str::from_utf8(&short)
@@ -198,7 +205,7 @@ fn step_wget<'a>(
             state.dir_prefix = Some(next.ok_or(())?);
             return Ok(2);
         }
-        "-x" | "--force-directories" | "--protocol-directories" => state.force_dirs = true,
+        "-x" | "--force-directories" | "--protocol-directories" => state.dirs = WgetDirs::Force,
         "-i" | "--input-file" | "--input-metalink" => {
             state.reads_urls_from_file = true;
             return Ok(2);
@@ -240,10 +247,8 @@ pub(super) fn wget_download(tokens: &[Token]) -> bool {
     if state.reads_urls_from_file {
         return true;
     }
-    state
-        .urls
-        .iter()
-        .any(|url| url_target_denied(url, state.dir_prefix, UrlTool::Wget { force_dirs: state.force_dirs }))
+    let force_dirs = state.dirs == WgetDirs::Force;
+    state.urls.iter().any(|url| url_target_denied(url, state.dir_prefix, UrlTool::Wget { force_dirs }))
 }
 
 fn url_target_denied(url: &str, dir_prefix: Option<&str>, tool: UrlTool) -> bool {
