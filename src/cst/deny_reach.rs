@@ -62,7 +62,10 @@ pub(super) fn read_script(script: Option<&Script>) -> Option<Verdict> {
     if !reading() {
         return None;
     }
-    script.map_or_else(found_denied, in_script);
+    match script {
+        Some(script) => in_script(script),
+        None => found_denied(),
+    }
     Some(Verdict::Allowed(SafetyLevel::Inert))
 }
 
@@ -96,19 +99,25 @@ fn read(tokens: &[Token]) {
         }
         "sudo" | "doas" => match crate::engine::resolve::privileged_command(tokens) {
             Ok(inner) => {
-                inner.map_or((), |(words, _)| run(words));
+                if let Some((words, _)) = inner {
+                    run(words);
+                }
                 true
             }
             Err(_) => false,
         },
         _ if SHELLS.contains(&name) => {
-            command_string(tokens).map_or((), text);
+            if let Some(source) = command_string(tokens) {
+                text(source);
+            }
             true
         }
         _ => {
             crate::registry::read_entry(tokens);
             crate::handlers::runs_unreviewed_after_a_separator(name, tokens);
-            crate::handlers::perl::alarm_exec_inner(tokens).map_or((), run);
+            if let Some(inner) = crate::handlers::perl::alarm_exec_inner(tokens) {
+                run(inner);
+            }
             let word = crate::engine::resolve::dispatch_name(first);
             crate::handlers::builtin_verdict(word, tokens).is_some_and(|verdict| verdict.is_allowed())
         }
@@ -243,7 +252,10 @@ fn in_word(word: &Word) {
     for part in &word.0 {
         match part {
             WordPart::CmdSub(script) | WordPart::ProcSub(script) => in_script(script),
-            WordPart::Backtick(raw) => super::escape::parse_backtick(raw).map_or_else(found_denied, |script| in_script(&script)),
+            WordPart::Backtick(raw) => match super::escape::parse_backtick(raw) {
+                Some(script) => in_script(&script),
+                None => found_denied(),
+            },
             WordPart::DQuote(inner) | WordPart::Arith(inner) => in_word(inner),
             WordPart::Lit(_) | WordPart::Escape(_) | WordPart::SQuote(_) | WordPart::AnsiC(_) => {}
         }
