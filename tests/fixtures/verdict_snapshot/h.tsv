@@ -4270,7 +4270,6 @@ hugo new --source x	safe-write
 hugo new -b x	safe-write
 hugo new -c x	safe-write
 hugo new -e x	safe-write
-hugo new -f	safe-write
 hugo new -h	safe-write
 hugo new -k x	safe-write
 hugo new -s x	safe-write

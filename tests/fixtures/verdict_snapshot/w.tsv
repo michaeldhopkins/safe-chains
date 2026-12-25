@@ -1140,7 +1140,7 @@ webpack -d	safe-write
 webpack -h	safe-write
 webpack -j	safe-write
 webpack -o x	safe-write
-webpack -t	safe-write
+webpack -t x	safe-write
 webpack -v	safe-write
 webpack -w	safe-write
 webpack x	safe-write
