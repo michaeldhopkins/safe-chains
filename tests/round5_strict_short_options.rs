@@ -182,10 +182,7 @@ fn no_front_letter_in_a_short_cluster_approves_a_gated_path_flag_that_bare_asks(
                 if front == *target || PROVED_PREFIX_EXEMPTIONS.iter().any(|&(c, f, t, _)| c == cmd && f == front && t == *target) {
                     continue;
                 }
-                for clustered in [
-                    format!("{cmd} -{front}{target} {witness}{suffix}"),
-                    format!("{cmd} -{front}{target}{witness}{suffix}"),
-                ] {
+                for clustered in [format!("{cmd} -{front}{target} {witness}{suffix}"), format!("{cmd} -{front}{target}{witness}{suffix}")] {
                     if is_safe_command(&clustered) {
                         breaches.push(format!("  ({cmd}, -{front}{target}, role={role}): `{clustered}` approved while `{bare}` asked"));
                     }

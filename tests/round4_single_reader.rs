@@ -81,14 +81,9 @@ fn short_clusters_stop_at_the_first_valued_letter_and_refuse_unknown_letters() {
         assert!(!is_safe_command(line), "`{line}` was approved");
     }
     for safe in [
-        "wget -O./index.html https://example.com/a",
-        "wget -O index.html https://example.com/a",
-        "wget -a./wget.log https://example.com/a",
-        "wget -qO./install.sh https://example.com/a",
-        "wget -P ./cache.d https://example.com/a",
-        "wget -U wget/1.21 https://example.com/a",
-        "yt-dlp -o ./media.mp4 https://example.com/v",
-        "aria2c -o ./file.iso https://example.com/a",
+        "wget -O./index.html https://example.com/a", "wget -O index.html https://example.com/a", "wget -a./wget.log https://example.com/a",
+        "wget -qO./install.sh https://example.com/a", "wget -P ./cache.d https://example.com/a", "wget -U wget/1.21 https://example.com/a",
+        "yt-dlp -o ./media.mp4 https://example.com/v", "aria2c -o ./file.iso https://example.com/a",
         "aria2c -d ./files.d https://example.com/a",
     ] {
         assert!(is_safe_command(safe), "`{safe}` was refused");

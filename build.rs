@@ -177,9 +177,7 @@ fn check_scope_overlap(
     }
     for &flag in standalone {
         if is_short_flag(flag) && valued.contains(&flag) && path_flags.contains(flag) {
-            errors.push(format!(
-                "{file}: scope `{scope}` declares path-role short option `{flag}` in both `standalone` and `valued`"
-            ));
+            errors.push(format!("{file}: scope `{scope}` declares path-role short option `{flag}` in both `standalone` and `valued`"));
         }
     }
 }
@@ -215,12 +213,7 @@ fn check_sub_overlaps(
     }
 }
 
-fn check_path_role_short_overlaps(
-    doc: &toml::Value,
-    file: &str,
-    central: &HashMap<String, HashSet<String>>,
-    errors: &mut Vec<String>,
-) {
+fn check_path_role_short_overlaps(doc: &toml::Value, file: &str, central: &HashMap<String, HashSet<String>>, errors: &mut Vec<String>) {
     let Some(cmds) = doc.get("command").and_then(toml::Value::as_array) else { return };
     for cmd in cmds {
         let Some(table) = cmd.as_table() else { continue };
@@ -246,16 +239,37 @@ fn check_path_role_short_overlaps(
         check_scope_overlap(&format!("{name} [first_arg]"), file, &str_list(table, "first_arg_standalone"), &fa_valued, &flags, errors);
         for key in ["fallback", "behavior", "wrapper"] {
             if let Some(sub_tbl) = table.get(key).and_then(toml::Value::as_table) {
-                check_scope_overlap(&format!("{name} [{key}]"), file, &str_list(sub_tbl, "standalone"), &str_list(sub_tbl, "valued"), &flags, errors);
+                check_scope_overlap(
+                    &format!("{name} [{key}]"),
+                    file,
+                    &str_list(sub_tbl, "standalone"),
+                    &str_list(sub_tbl, "valued"),
+                    &flags,
+                    errors,
+                );
             }
         }
         if let Some(vc) = table.get("verb_chain").and_then(toml::Value::as_table) {
-            check_scope_overlap(&format!("{name} [verb_chain]"), file, &str_list(vc, "main_standalone"), &str_list(vc, "main_valued"), &flags, errors);
+            check_scope_overlap(
+                &format!("{name} [verb_chain]"),
+                file,
+                &str_list(vc, "main_standalone"),
+                &str_list(vc, "main_valued"),
+                &flags,
+                errors,
+            );
         }
         if let Some(hp) = table.get("handler_policy").and_then(toml::Value::as_table) {
             for (k, v) in hp {
                 if let Some(sub_tbl) = v.as_table() {
-                    check_scope_overlap(&format!("{name} [policy {k}]"), file, &str_list(sub_tbl, "standalone"), &str_list(sub_tbl, "valued"), &flags, errors);
+                    check_scope_overlap(
+                        &format!("{name} [policy {k}]"),
+                        file,
+                        &str_list(sub_tbl, "standalone"),
+                        &str_list(sub_tbl, "valued"),
+                        &flags,
+                        errors,
+                    );
                 }
             }
         }

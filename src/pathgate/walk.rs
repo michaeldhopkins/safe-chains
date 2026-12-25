@@ -34,7 +34,10 @@ impl<'a> WalkCtx<'a> {
         }
         if let Some((matches, consumed)) = match_flag(self.flags, self.tokens, i, self.flag_lookup) {
             let fpos = WordPosition::Flag { verb: self.verb, flag: t.split_once('=').map_or(t, |(f, _)| f) };
-            if matches.into_iter().any(|(role, values)| values.any(|value| role::flag_value_denied(fpos, t, role, value))) {
+            if matches
+                .into_iter()
+                .any(|(role, values)| values.any(|value| role::flag_value_denied(fpos, t, role, value)))
+            {
                 return WalkStep::Deny;
             }
             return match consumed {
