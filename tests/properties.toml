@@ -733,7 +733,10 @@ owed = [
 "src/pathgate/handlers/ncu.rs" = ["manifest_role_follows_upgrade_flag_in_every_position"]
 "src/pathgate/handlers/plist.rs" = ["plist_readers_are_never_laxer_than_cat", "a_non_option_dash_o_never_relaxes_a_rewrite"]
 "src/pathgate/handlers/xattr.rs" = ["bare_and_name_only_xattr_never_deny_while_writes_to_protected_paths_always_deny"]
-"src/policy.rs" = ["src/handler_property_tests.rs::flag_forms_classify_identically"]
+"src/policy.rs" = [
+  "src/handler_property_tests.rs::flag_forms_classify_identically",
+  "src/policy/spelling_tests.rs::however_the_same_flags_are_spelled_the_operands_counted_are_the_same",
+]
 "src/value_rules.rs" = ["a_number_followed_by_an_option_is_never_accepted", "nothing_may_follow_a_dollar"]
 "src/policy/package.rs" = ["a_package_name_matches_and_a_path_spelling_does_not"]
 "src/policy/shape.rs" = ["a_repository_address_is_never_a_local_path"]
@@ -919,6 +922,7 @@ owed = [
 "src/userconfig/project.rs" = "writes a project .safe-chains.toml entry and its pin"
 
 [test_only]
+"src/policy/spelling_tests.rs" = "the property that every spelling of the same flags counts the same operands (#[cfg(test)] mod in policy.rs)"
 "src/cst/known_word_tests.rs" = "the one-known-word property against real shells (#[cfg(test)] mod in cst/mod.rs)"
 "src/registry/harness.rs" = "the in-process config harness (#[cfg(test)] mod in registry/custom.rs)"
 "src/cst/funsub_tests.rs" = "the function substitution suite (#[cfg(test)] mod in cst/mod.rs)"

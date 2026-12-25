@@ -341,6 +341,9 @@ fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
 }
 
 #[cfg(test)]
+mod spelling_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
