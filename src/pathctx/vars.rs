@@ -72,6 +72,44 @@ thread_local! {
     static ASKED: RefCell<Option<Vec<&'static str>>> = const { RefCell::new(None) };
 }
 
+fn zsh_open_paren_uncertain(mut rest: &[u8]) -> bool {
+    loop {
+        match rest.first().copied() {
+            Some(b'#' | b'$' | b'`') => return true,
+            Some(b'\\') if rest.get(1) == Some(&b'\n') => rest = &rest[2..],
+            Some(b'\\') => return rest.get(1).is_none(),
+            Some(b'\'') if rest.get(1) == Some(&b'\'') => rest = &rest[2..],
+            Some(b'"') => {
+                if rest.get(1) == Some(&b'"') {
+                    rest = &rest[2..];
+                    continue;
+                }
+                let mut k = 1;
+                while k < rest.len() {
+                    if rest[k] == b'\\' {
+                        k += 2;
+                        continue;
+                    }
+                    if matches!(rest[k], b'$' | b'`') {
+                        return true;
+                    }
+                    if rest[k] == b'"' {
+                        return false;
+                    }
+                    k += 1;
+                }
+                return true;
+            }
+            Some(b) => {
+                let certain_literal = b.is_ascii_alphanumeric()
+                    || matches!(b, b'/' | b'.' | b'_' | b'-' | b':' | b',' | b'+' | b'@' | b'%' | b'=' | b' ' | b'\t' | b'\n' | b')');
+                return !certain_literal && rest.contains(&b'#');
+            }
+            None => return false,
+        }
+    }
+}
+
 fn has_zsh_pattern_flag(line: &str) -> bool {
     let bytes = line.as_bytes();
     let mut i = 0;
@@ -80,22 +118,8 @@ fn has_zsh_pattern_flag(line: &str) -> bool {
             i += 2;
             continue;
         }
-        if bytes[i] == b'(' {
-            let next = bytes.get(i + 1).copied();
-            if next == Some(b'#') {
-                return true;
-            }
-            let certain_literal = match next {
-                Some(b'\\') => bytes.get(i + 2).is_some_and(|&b| b != b'\n'),
-                Some(b) => {
-                    b.is_ascii_alphanumeric()
-                        || matches!(b, b'/' | b'.' | b'_' | b'-' | b':' | b',' | b'+' | b'@' | b'%' | b'=' | b' ' | b'\t' | b'\n' | b')')
-                }
-                None => true,
-            };
-            if !certain_literal && bytes[i + 1..].contains(&b'#') {
-                return true;
-            }
+        if bytes[i] == b'(' && zsh_open_paren_uncertain(&bytes[i + 1..]) {
+            return true;
         }
         i += 1;
     }
