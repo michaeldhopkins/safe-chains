@@ -13,6 +13,8 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 use crate::engine::facet::{FacetTerm, LocalLocus};
+mod folder_spelling;
+pub(crate) use folder_spelling::{Spelled, home as spelled_home};
 mod grant_faces;
 mod home_spelling;
 pub(crate) use home_spelling::absolute_other_home;
@@ -446,14 +448,13 @@ fn claude_settings_read_grants(home: &std::path::Path) -> Vec<Grant> {
 /// The matcher(s) for a grant path: the path as written, PLUS the other spelling of a home path
 /// so a `~/` grant and a `/Users/you/` grant both cover a home file however the agent spells it.
 fn grant_matchers(path: &str) -> Vec<Matcher> {
-    let home = || crate::process_home::var_os().and_then(|h| h.into_string().ok());
     let mut out = vec![Matcher::from_path(&as_subtree(path))];
     if let Some(rest) = path.strip_prefix('~') {
-        if let Some(h) = home() {
-            out.push(Matcher::from_path(&as_subtree(&format!("{h}{rest}"))));
+        if let Some(home) = spelled_home() {
+            out.push(Matcher::from_path(&as_subtree(&format!("{}{rest}", home.as_str()))));
         }
-    } else if let Some(h) = home()
-        && let Some(rest) = path.strip_prefix(h.as_str())
+    } else if let Some(home) = spelled_home()
+        && let Some(rest) = Spelled::of(path).after(&home)
     {
         out.push(Matcher::from_path(&as_subtree(&format!("~{rest}"))));
     }
@@ -895,9 +896,8 @@ fn peer_kind(path: &str) -> PeerKind {
     let crate::pathctx::Root::Known(root_raw) = crate::pathctx::root() else {
         return PeerKind::NotPeer;
     };
-    let root = if root_raw == home {
-        "~".to_string()
-    } else if let Some(rest) = root_raw.strip_prefix(&home).filter(|r| r.starts_with('/')) {
+    let home = Spelled::of(&home);
+    let root = if let Some(rest) = Spelled::of(&root_raw).after(&home) {
         format!("~{rest}")
     } else if root_raw.starts_with('~') {
         root_raw

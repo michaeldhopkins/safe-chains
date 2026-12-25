@@ -8,6 +8,9 @@ use std::cell::RefCell;
 #[cfg(not(test))]
 use std::sync::LazyLock;
 
+use super::super::folder_spelling::Spelled;
+
+
 #[cfg(test)]
 thread_local! {
     static TEST_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -17,7 +20,7 @@ thread_local! {
 /// The longest listed root that covers `path`, and the remainder below it.
 /// An empty remainder means `path` is the root itself.
 fn best_cover(path: &str, home: Option<&str>, roots: &[String]) -> Option<(String, String)> {
-    let path = crate::pathctx::macos_links::fold(path.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink);
+    let path = Spelled::of(path.trim_end_matches('/')).as_str().to_string();
     let mut best: Option<(String, String)> = None;
     for root in roots {
         let Some(root) = expand(root, home) else { continue };
@@ -52,14 +55,9 @@ fn disqualified(path: &str, home: Option<&str>, roots: &[String]) -> Option<bool
 /// A dot in the listed root disqualifies the root itself. A dot above it, such as a temporary
 /// directory the home sits in, does not: that dot is not part of the root.
 fn root_has_dot(root_abs: &str, home: Option<&str>) -> bool {
-    let rel =
-        match home.map(|h| crate::pathctx::macos_links::fold(h.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink)) {
-            Some(home) if root_abs == home.as_ref() || root_abs.starts_with(&format!("{home}/")) => {
-                root_abs.strip_prefix(home.as_ref()).and_then(|r| r.strip_prefix('/')).unwrap_or("")
-            }
-            _ => root_abs.trim_start_matches('/'),
-        };
-    has_dot(rel)
+    let root = Spelled::of(root_abs);
+    let rel = home.and_then(|h| root.after(&Spelled::of(h))).unwrap_or(root_abs);
+    has_dot(rel.trim_start_matches('/'))
 }
 
 pub(super) fn listed(path: &str, home: Option<&str>) -> bool {
@@ -144,13 +142,14 @@ fn expand(root: &str, home: Option<&str>) -> Option<String> {
     } else {
         return None;
     };
-    let abs = crate::pathctx::macos_links::fold(abs.trim_end_matches('/'), crate::pathctx::macos_links::FoldKind::Firmlink).into_owned();
+    let abs = Spelled::of(abs.trim_end_matches('/')).as_str().to_string();
     (!too_broad(&abs, home)).then_some(abs)
 }
 
 fn too_broad(abs: &str, home: Option<&str>) -> bool {
     super::holds_a_home(&super::comparable(abs), home)
 }
+
 
 #[cfg(not(test))]
 fn load() -> (Vec<String>, Vec<String>) {

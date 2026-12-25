@@ -152,7 +152,6 @@ fn a_folder_outside_the_project_and_home_is_refused_since_it_may_alias_a_scratch
         "HOME=/.vol/16777231/1234 git log".to_string(),
         "HOME=/opt/x git log".to_string(),
         "XDG_CONFIG_HOME=/etc jj log".to_string(),
-        format!("HOME=/System/Volumes/Data{home}/projects/sibling git log"),
         format!("HOME={} git log", home.to_uppercase()),
         format!("HOME={home}/../../tmp/x git log"),
         format!("HOME={home}/./../../private/tmp/x git log"),
@@ -275,5 +274,16 @@ proptest! {
         let spelled: String = root.chars().zip(mask.iter().cycle()).map(|(c, up)| if *up { c.to_ascii_uppercase() } else { c }).collect();
         let cmd = format!("HOME={spelled}/{a} git log");
         prop_assert!(!in_project(&cmd), "should be refused: {}", cmd);
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_data_volume_spelling_of_a_folder_in_the_home_is_answered_as_the_plain_one() {
+    let home = crate::process_home::var().expect("the alias cases need HOME");
+    for folder in ["projects/sibling", ".ssh", ".cache/x"] {
+        let plain = in_project(&format!("HOME={home}/{folder} git log"));
+        let data = in_project(&format!("HOME=/System/Volumes/Data{home}/{folder} git log"));
+        assert_eq!(data, plain, "{folder}");
     }
 }

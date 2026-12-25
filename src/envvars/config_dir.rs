@@ -25,11 +25,8 @@ fn in_a_normal_folder(value: &str) -> bool {
     let Some(abs) = crate::pathctx::join_cwd(None, value) else {
         return false;
     };
-    if crate::process_home::var()
-        .ok()
-        .filter(|h| h.starts_with('/') && h.len() > 1)
-        .is_some_and(|h| abs == h || abs.starts_with(&format!("{}/", h.trim_end_matches('/'))))
-    {
+    let spelled = crate::engine::resolve::regions::Spelled::of(&abs);
+    if crate::engine::resolve::regions::spelled_home().is_some_and(|home| spelled.after(&home).is_some()) {
         return true;
     }
     [abs.clone(), format!("{}/x", abs.trim_end_matches('/'))]

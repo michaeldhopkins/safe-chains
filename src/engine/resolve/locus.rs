@@ -243,19 +243,13 @@ pub(crate) fn firmlink_fold_case_insensitive(path: &str) -> Option<String> {
 }
 
 fn fold_spellings(path: &str) -> Cow<'_, str> {
-    let home = crate::pathctx::home_dir();
-    let home_abs = home
-        .as_deref()
-        .filter(|h| !h.is_empty() && path.strip_prefix(*h).is_some_and(|r| r.is_empty() || r.starts_with('/')));
+    let spelled = super::regions::Spelled::of(path);
+    let under_home = super::regions::spelled_home().and_then(|home| spelled.after(&home).map(|rest| format!("~{rest}")));
     let dotty = path.contains("//") || path.contains("/./") || path.ends_with("/.");
-    if home_abs.is_none() && !dotty {
+    if under_home.is_none() && !dotty {
         return Cow::Borrowed(path);
     }
-    let tilded = match home_abs {
-        Some(h) if path.len() == h.len() => "~".to_string(),
-        Some(h) => format!("~{}", &path[h.len()..]),
-        None => path.to_string(),
-    };
+    let tilded = under_home.unwrap_or_else(|| path.to_string());
     if !(tilded.contains("//") || tilded.contains("/./") || tilded.ends_with("/.")) {
         return Cow::Owned(tilded);
     }

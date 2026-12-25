@@ -64,8 +64,8 @@ fn home_fold_case_insensitive(path: &str) -> Option<String> {
     if current_os() != "macos" {
         return None;
     }
-    let home = crate::pathctx::home_dir().filter(|h| h.len() > 1)?;
-    let rest = strip_prefix_could_be(path, home.trim_end_matches('/'))?;
+    let home = super::folder_spelling::home()?;
+    let rest = strip_prefix_could_be(path, home.as_str().trim_end_matches('/'))?;
     Some(format!("~{rest}"))
 }
 

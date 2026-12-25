@@ -7,7 +7,7 @@
 
 use super::EditError;
 use crate::engine::facet::LocalLocus;
-use crate::engine::resolve::regions::Frozen;
+use crate::engine::resolve::regions::{Frozen, Spelled};
 use crate::engine::resolve::regions::hypothetical::ungranted_role;
 
 /// Why a path cannot be granted from a command.
@@ -87,10 +87,9 @@ pub(super) fn normalize_path(raw: &str) -> Result<String, EditError> {
         }
     }
     let joined = format!("/{}", parts.join("/"));
-    Ok(match joined.strip_prefix(home) {
-        Some("") => "~".to_string(),
-        Some(rest) if rest.starts_with('/') => format!("~{rest}"),
-        _ => joined,
+    Ok(match Spelled::of(&joined).after(&Spelled::of(home)) {
+        Some(rest) => format!("~{rest}"),
+        None => joined,
     })
 }
 
@@ -99,8 +98,8 @@ pub(super) fn check_grant_path(path: &str) -> Result<(), EditError> {
     if path.contains(['*', '?', '[']) {
         return Err(EditError::Glob(path.to_string()));
     }
-    let home = crate::process_home::var().unwrap_or_default();
-    if path == "/" || path == "~" || home.starts_with(&format!("{path}/")) {
+    let home = Spelled::of(&crate::process_home::var().unwrap_or_default());
+    if path == "/" || path == "~" || home.as_str().starts_with(&format!("{}/", Spelled::of(path).as_str())) {
         return Err(EditError::TooBroad(path.to_string()));
     }
     let role = ungranted_role(path);
@@ -143,10 +142,10 @@ const SYSTEM_RUNS_LATER: &[&str] = &[
 /// one, sits inside one, or is a folder above one that a grant would sweep in (a grant does not
 /// reach through a dot directory, so `~/` does not sweep in `~/.zshrc`).
 fn runs_later(path: &str) -> bool {
-    let home = crate::process_home::var().unwrap_or_default();
+    let home = Spelled::of(&crate::process_home::var().unwrap_or_default()).as_str().to_string();
     let absolute = |p: &str| match p.strip_prefix('~') {
         Some(rest) => format!("{}{rest}", home.trim_end_matches('/')),
-        None => p.to_string(),
+        None => Spelled::of(p).as_str().to_string(),
     };
     let granted = absolute(path).to_ascii_lowercase();
     let on_path = std::env::var("PATH").unwrap_or_default();

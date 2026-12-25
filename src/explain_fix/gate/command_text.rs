@@ -321,7 +321,8 @@ pub(super) fn names_a_protected_place(word: &str) -> bool {
     };
     let home = crate::pathctx::home_dir().unwrap_or_default();
     let trimmed = path.trim_end_matches('/');
-    if trimmed.is_empty() || trimmed == "~" || (!home.is_empty() && trimmed == home.trim_end_matches('/')) {
+    let spelled = crate::engine::resolve::regions::Spelled::of;
+    if trimmed.is_empty() || trimmed == "~" || (!home.is_empty() && spelled(trimmed) == spelled(home.trim_end_matches('/'))) {
         return true;
     }
     matches!(crate::userconfig::grantable_path(&path), Err(crate::userconfig::EditError::Protected(_, _)))

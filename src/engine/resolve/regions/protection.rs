@@ -3,6 +3,7 @@
 
 use std::sync::LazyLock;
 
+use super::folder_spelling::{self as spelling, Spelled};
 use super::{Frozen, Matcher, REGIONS, Role, absolute_other_home, current_os, secret_node};
 use crate::engine::facet::LocalLocus;
 use crate::pathctx::macos_links::{FoldKind, fold, fold_for_protection};
@@ -46,7 +47,7 @@ pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
     let (abs, root) = (under_home_as_named(abs, home.as_deref()), under_home_as_named(root, home.as_deref()));
     let (abs, root) = (abs.as_str(), root.as_str());
     let root_cmp = comparable(root);
-    if holds_a_home(&root_cmp, home.as_deref()) || protection_or_ancestor_covers(root) {
+    if holds_a_home(&root_cmp, home.as_deref()) || protection_or_ancestor_covers(Spelled::of(root).as_str()) {
         return true;
     }
     let path = comparable(&literal_dir(abs));
@@ -125,26 +126,25 @@ fn protection_or_ancestor_covers(path: &str) -> bool {
     }
 }
 
-pub(super) fn dot_disqualified_rel(rel: &str, home: &str) -> bool {
-    has_disallowed_dot_component(&format!("{home}/{rel}"), Some(home))
+pub(super) fn dot_disqualified_rel(rel: &str, home: &Spelled) -> bool {
+    has_disallowed_dot_component(&Spelled::of(&format!("{}/{rel}", home.as_str())), Some(home))
 }
 
-fn has_disallowed_dot_component(path: &str, home: Option<&str>) -> bool {
-    let Some(norm) = crate::pathctx::join_cwd(None, path).filter(|p| p.starts_with('/')) else {
+fn has_disallowed_dot_component(folder: &Spelled, home: Option<&Spelled>) -> bool {
+    let Some(norm) = crate::pathctx::join_cwd(None, folder.as_str()).filter(|p| p.starts_with('/')) else {
         return true;
     };
-    if let Some(disqualified) = workspace_roots::dot_disqualifies(&norm, home) {
+    if let Some(disqualified) = workspace_roots::dot_disqualifies(&norm, home.map(Spelled::as_str)) {
         return disqualified;
     }
-    if let Some(h) = home.map(|h| h.trim_end_matches('/')).filter(|h| !h.is_empty())
-        && let Some(rel) = norm.strip_prefix(h).and_then(|r| r.strip_prefix('/'))
-    {
+    let norm = Spelled::of(&norm);
+    if let Some(rel) = home.and_then(|h| norm.below(h)) {
         if let Some(wt_rel) = rel.strip_prefix(".worktrees/") {
             return wt_rel.is_empty() || wt_rel.split('/').any(|c| c.starts_with('.'));
         }
         return rel.split('/').any(|c| c.starts_with('.'));
     }
-    norm.rsplit('/').next().unwrap_or("").starts_with('.')
+    norm.as_str().rsplit('/').next().unwrap_or("").starts_with('.')
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,42 +187,29 @@ fn check_workspace_root_dir(dir: &str, explicit: bool) -> WorkspaceRoot {
     if lex_phys == crate::pathctx::UNRESOLVED_CWD || comparable(&lex_phys) != comparable(&phys) {
         return WorkspaceRoot::LinkClimbed;
     }
-    let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
-    let lex_home = home.as_deref().map(|h| crate::pathctx::system_spelling(h.to_string()));
-    let lex_spelled = crate::pathctx::system_spelling(lex);
-    let phys_spelled = crate::pathctx::system_spelling(phys);
-    let phys_home = home.as_deref().map(|h| crate::pathctx::system_spelling(crate::pathctx::physical_directory(h)));
-    let clean = |p: &str, h: Option<&str>| {
-        !holds_a_home(&comparable(p), h)
-            && !protection_or_ancestor_covers(p)
-            && (explicit || (!has_disallowed_dot_component(p, h) && in_known_workspace(p, h)))
+    // Every check below takes these, so none of them can see a spelling another one does not.
+    let home = spelling::home();
+    let phys_home = home.as_ref().map(|h| Spelled::of(&crate::pathctx::physical_directory(h.as_str())));
+    let clean = |folder: &Spelled, h: Option<&Spelled>| {
+        !holds_a_home(&comparable(folder.as_str()), h.map(Spelled::as_str))
+            && !protection_or_ancestor_covers(folder.as_str())
+            && (explicit || (!has_disallowed_dot_component(folder, h) && in_known_workspace(folder, h)))
     };
-    if clean(&lex_spelled, lex_home.as_deref()) && clean(&phys_spelled, phys_home.as_deref().or(lex_home.as_deref())) {
+    if clean(&Spelled::of(&lex), home.as_ref()) && clean(&Spelled::of(&phys), phys_home.as_ref().or(home.as_ref())) {
         WorkspaceRoot::Accepted
     } else {
         WorkspaceRoot::Rejected
     }
 }
 
-fn in_known_workspace(path: &str, home: Option<&str>) -> bool {
-    // On macOS `/var/x` and `/private/var/x` are one folder. A hook may hand over either while
-    // `HOME` carries the other, so both sides are read in the same spelling.
-    let spelled = |p: &str| if current_os() == "macos" { crate::pathctx::system_spelling(p.to_string()) } else { p.to_string() };
-    let placed = spelled(path);
-    if let Some(h) = home.map(|h| spelled(h.trim_end_matches('/'))).filter(|h| !h.is_empty())
-        && let Some(rel) = placed.strip_prefix(&h).and_then(|r| r.strip_prefix('/'))
+fn in_known_workspace(folder: &Spelled, home: Option<&Spelled>) -> bool {
+    if let Some(rel) = home.and_then(|h| folder.below(h))
         && (rel == "projects" || rel.starts_with("projects/") || (rel.starts_with(".worktrees/") && !rel[".worktrees/".len()..].is_empty()))
     {
         return true;
     }
-    if workspace_roots::listed(path, home) {
-        return true;
-    }
-    (granted_in_user_config(path) && granted_for_writing(path))
-        || matches!(
-            fold(path, FoldKind::Firmlink),
-            std::borrow::Cow::Owned(rest) if granted_in_user_config(&rest) && granted_for_writing(&rest)
-        )
+    let path = folder.as_str();
+    workspace_roots::listed(path, home.map(Spelled::as_str)) || (granted_in_user_config(path) && granted_for_writing(path))
 }
 
 fn granted_in_user_config(path: &str) -> bool {
@@ -410,10 +397,11 @@ pub(crate) fn names_a_secret_text(path: &str) -> bool {
 /// Whether the owner's `repository_roots` let a read-only repository tool open the placed folder
 /// `path`. A protected place or a secret never qualifies, whatever the list says.
 pub(crate) fn opens_for_reads(path: &str) -> bool {
-    let home = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1);
+    let folder = Spelled::of(path);
+    let path = folder.as_str();
     path.starts_with('/')
         && !path.contains("__SAFE_CHAINS_")
-        && workspace_roots::opens_for_reads(path, home.as_deref())
+        && workspace_roots::opens_for_reads(path, spelling::home().as_ref().map(Spelled::as_str))
         && !protection_or_ancestor_covers(path)
         && !names_a_secret_text(path)
 }
