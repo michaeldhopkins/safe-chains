@@ -56,7 +56,6 @@ ar x
 archiveutil extractXcodeAEA
 arduino-cli compile
 aria2c
-aria2c x
 artillery report
 artisan cache:clear
 artisan config:clear
@@ -239,7 +238,6 @@ dbt init
 debinhex.pl
 debinhex.pl x
 degit
-degit x
 depcruise
 dependency-cruise
 desdp x
@@ -1149,7 +1147,6 @@ tiffutil x
 tificc
 tificc x
 tiged
-tiged x
 tmux a
 tmux attach
 tmux attach-session
@@ -1322,9 +1319,7 @@ yardoc x
 yasm
 yasm x
 youtube-dl
-youtube-dl x
 yt-dlp
-yt-dlp x
 ytt
 zforce
 zforce x

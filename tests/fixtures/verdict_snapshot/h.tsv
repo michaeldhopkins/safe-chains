@@ -3816,7 +3816,7 @@ http --continue	safe-read
 http --debug	safe-read
 http --default-scheme	safe-read
 http --default-scheme x	safe-read
-http --download	safe-write
+http --download	denied
 http --follow	safe-read
 http --form	safe-read
 http --format-options x	safe-read
@@ -3831,7 +3831,7 @@ http --meta	safe-read
 http --multipart	safe-read
 http --no-stream	safe-read
 http --offline	safe-read
-http --output	safe-write
+http --output	denied
 http --output x	safe-write
 http --overwrite	safe-read
 http --path-as-is x	safe-read
@@ -3858,12 +3858,12 @@ http -S	safe-read
 http -a x	safe-read
 http -b	safe-read
 http -c	safe-read
-http -d	safe-write
+http -d	denied
 http -f	safe-read
 http -h	safe-read
 http -j	safe-read
 http -m	safe-read
-http -o	safe-write
+http -o	denied
 http -p	safe-read
 http -q	safe-read
 http -s	safe-read
@@ -3897,7 +3897,7 @@ https --continue	safe-read
 https --debug	safe-read
 https --default-scheme	safe-read
 https --default-scheme x	safe-read
-https --download	safe-write
+https --download	denied
 https --follow	safe-read
 https --form	safe-read
 https --format-options x	safe-read
@@ -3912,7 +3912,7 @@ https --meta	safe-read
 https --multipart	safe-read
 https --no-stream	safe-read
 https --offline	safe-read
-https --output	safe-write
+https --output	denied
 https --output x	safe-write
 https --overwrite	safe-read
 https --path-as-is x	safe-read
@@ -3939,12 +3939,12 @@ https -S	safe-read
 https -a x	safe-read
 https -b	safe-read
 https -c	safe-read
-https -d	safe-write
+https -d	denied
 https -f	safe-read
 https -h	safe-read
 https -j	safe-read
 https -m	safe-read
-https -o	safe-write
+https -o	denied
 https -p	safe-read
 https -q	safe-read
 https -s	safe-read

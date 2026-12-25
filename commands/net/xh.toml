@@ -4,6 +4,7 @@ description = "Httpie alternative in Rust — fast, friendly HTTP client. Bare i
 url = "https://github.com/ducaale/xh"
 researched_version = "xh 0.x"
 level = "SafeRead"
+writes_cwd = "named"
 bare = false
 tolerate_unknown_short = true
 standalone = [

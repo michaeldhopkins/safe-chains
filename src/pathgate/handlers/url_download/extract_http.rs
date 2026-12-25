@@ -140,21 +140,19 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         }
         i += 1;
     }
-    if let Some(Some(out)) = explicit_out
-        && !out.is_empty()
-    {
-        return DownloadPlan::Check { explicit_writes: vec![out.to_string()], batches: Vec::new() };
+    if let Some(out) = explicit_out {
+        return match out.filter(|p| !p.is_empty()) {
+            Some(path) => DownloadPlan::Check { explicit_writes: vec![path.to_string()], batches: Vec::new() },
+            None => DownloadPlan::Deny,
+        };
     }
     if !download {
         return DownloadPlan::none();
     }
-    if explicit_out.is_some() && !positionals.is_empty() {
-        return DownloadPlan::Deny;
-    }
     let url = match positionals.as_slice() {
-        [] => return DownloadPlan::none(),
         [first, second, ..] if is_http_method(first) => *second,
-        [first, ..] => *first,
+        [first, ..] if !is_http_method(first) => *first,
+        _ => return DownloadPlan::Deny,
     };
     let kind = SourceKind::Url(UrlOptions::HTTPIE);
     DownloadPlan::Check {
