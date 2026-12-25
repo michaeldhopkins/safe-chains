@@ -114,6 +114,9 @@ pub(super) fn expand_home(target: &str) -> Option<Cow<'_, str>> {
 /// matching root `/proj` by bare string prefix. A path at, inside or above a protected
 /// place the root contains stays absolute (`regions::keeps_absolute`), as from any workspace.
 pub(super) fn express_relative_to_root(abs: &str, root: &str) -> String {
+    if names_data_volume_dotdot(abs) || names_data_volume_dotdot(root) {
+        return super::UNRESOLVED_CWD.to_string();
+    }
     if abs == super::UNRESOLVED_CWD || root == super::UNRESOLVED_CWD {
         return abs.to_string();
     }
@@ -133,6 +136,9 @@ pub(super) fn express_relative_to_root(abs: &str, root: &str) -> String {
 /// `..` that would climb above `/` is clamped there. A `..` that would climb out of a substitution
 /// placeholder is unresolved, since nobody knows what the placeholder stood for.
 pub(super) fn lexical_join(base: &str, rel: &str) -> String {
+    if names_data_volume_dotdot_joined(base, rel) {
+        return super::UNRESOLVED_CWD.to_string();
+    }
     let mut parts: Vec<&str> = base.split('/').filter(|s| !s.is_empty()).collect();
     for seg in rel.split('/') {
         match seg {
@@ -156,5 +162,73 @@ pub(super) fn lexical_join(base: &str, rel: &str) -> String {
 /// lies above it.
 pub(super) fn names_no_known_directory(expanded: &str) -> bool {
     let climbs_out_of_a_substitution = expanded.contains(crate::cst::eval::TAGGED_PREFIX) && expanded.split('/').any(|part| part == "..");
-    expanded.starts_with('~') || expanded.contains('$') || crate::cst::check::is_opaque_value(expanded) || climbs_out_of_a_substitution
+    expanded.starts_with('~')
+        || expanded.contains('$')
+        || crate::cst::check::is_opaque_value(expanded)
+        || climbs_out_of_a_substitution
+        || names_data_volume_dotdot(expanded)
+}
+
+/// Whether `segments` begins with the macOS data-volume prefix (`/System/Volumes/Data`), ignoring
+/// any leading `/private` or macOS lookup prefixes (`/.nofollow`, `/.resolve/<flags>`) and
+/// matching each component under Unicode case/compatibility foldings.
+pub(crate) fn is_data_volume_prefix<S: AsRef<str>>(segments: &[S]) -> bool {
+    use crate::engine::resolve::regions::unicode_spelling::may_be_one_name;
+    let mut i = 0;
+    while i < segments.len() {
+        let seg = segments[i].as_ref();
+        if may_be_one_name(seg, ".nofollow") || may_be_one_name(seg, "private") {
+            i += 1;
+        } else if may_be_one_name(seg, ".resolve") {
+            i = (i + 2).min(segments.len());
+        } else {
+            break;
+        }
+    }
+    segments.len().saturating_sub(i) >= 3
+        && may_be_one_name(segments[i].as_ref(), "System")
+        && may_be_one_name(segments[i + 1].as_ref(), "Volumes")
+        && may_be_one_name(segments[i + 2].as_ref(), "Data")
+}
+
+/// Whether `path` has or reaches the macOS data-volume prefix AND contains a `..` component.
+///
+/// On macOS, firmlinks under `/System/Volumes/Data` make `..` climb to `/`, not to the text
+/// parent `/System/Volumes/Data`, so folding `..` as text names a different folder than the kernel
+/// opens. Every `..`-folding entry point shares this rule and treats such a path as unknown.
+pub(crate) fn names_data_volume_dotdot(path: &str) -> bool {
+    let path = crate::engine::resolve::locus::url::file_url_local(path).unwrap_or(path);
+    names_data_volume_dotdot_segments(path.split('/'))
+}
+
+/// Like [`names_data_volume_dotdot`] for `rel` joined onto `base` before any `..` folding.
+pub(crate) fn names_data_volume_dotdot_joined(base: &str, rel: &str) -> bool {
+    let base = crate::engine::resolve::locus::url::file_url_local(base).unwrap_or(base);
+    let rel = crate::engine::resolve::locus::url::file_url_local(rel).unwrap_or(rel);
+    names_data_volume_dotdot_segments(base.split('/').chain(rel.split('/')))
+}
+
+fn names_data_volume_dotdot_segments<'a>(segments: impl Iterator<Item = &'a str> + Clone) -> bool {
+    if !segments.clone().any(|seg| seg == "..") {
+        return false;
+    }
+    let mut stack: Vec<&'a str> = Vec::new();
+    for seg in segments {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if is_data_volume_prefix(&stack) {
+                    return true;
+                }
+                stack.pop();
+            }
+            other => {
+                stack.push(other);
+                if is_data_volume_prefix(&stack) {
+                    return true;
+                }
+            }
+        }
+    }
+    is_data_volume_prefix(&stack)
 }

@@ -76,6 +76,9 @@ pub(super) fn normalize_path(raw: &str) -> Result<String, EditError> {
         let cwd = std::env::current_dir().map_err(|e| EditError::Unreadable(e.to_string()))?;
         format!("{}/{raw}", cwd.to_string_lossy())
     };
+    if crate::pathctx::names_data_volume_dotdot(&absolute) {
+        return Err(EditError::NotAbsolute(raw.to_string()));
+    }
     let mut parts: Vec<&str> = Vec::new();
     for part in absolute.split('/') {
         match part {
@@ -102,6 +105,9 @@ pub(super) fn holds_the_home(path: &str, home: &str) -> bool {
 
 /// Refuse a grant that a built-in rule forbids, or that is too wide to mean anything.
 pub(super) fn check_grant_path(path: &str) -> Result<(), EditError> {
+    if crate::pathctx::names_data_volume_dotdot(path) {
+        return Err(EditError::NotAbsolute(path.to_string()));
+    }
     if path.contains(['*', '?', '[']) {
         return Err(EditError::Glob(path.to_string()));
     }

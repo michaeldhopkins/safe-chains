@@ -224,6 +224,9 @@ fn parent(path: &str) -> &str {
 }
 
 fn join(base: &str, rel: &str) -> String {
+    if crate::pathctx::names_data_volume_dotdot_joined(base, rel) {
+        return crate::pathctx::UNRESOLVED_CWD.to_string();
+    }
     let unknown = |p: &str| p.contains('$') || p.contains(crate::cst::eval::TAGGED_PREFIX);
     if unknown(base) || unknown(rel) {
         return format!("{base}/{rel}");

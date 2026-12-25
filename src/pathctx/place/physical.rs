@@ -127,6 +127,9 @@ pub(in crate::pathctx) fn resolve_chdir(raw: &str) -> Option<String> {
 }
 
 fn resolve_with(raw: &str, follow_last: bool, chdir: bool) -> Option<String> {
+    if crate::pathctx::names_data_volume_dotdot(raw) {
+        return Some(crate::pathctx::UNRESOLVED_CWD.to_string());
+    }
     if crate::pathctx::target_is_remote() || !raw.starts_with('/') {
         return None;
     }
@@ -188,10 +191,16 @@ fn is_system_link(candidate: &str, target: &str) -> bool {
 }
 
 pub(crate) fn system_spelling(path: String) -> String {
+    if crate::pathctx::names_data_volume_dotdot(&path) {
+        return path;
+    }
     crate::pathctx::macos_links::fold(&path, crate::pathctx::macos_links::FoldKind::SystemLinks).into_owned()
 }
 
 fn step_parent(state: &mut WalkState) -> bool {
+    if crate::pathctx::is_data_volume_prefix(&state.done) {
+        return false;
+    }
     if state
         .done
         .pop()
@@ -258,6 +267,14 @@ fn walk_readings(mut state: WalkState, mut todo: VecDeque<(String, bool)>, follo
                     return None;
                 }
                 let target = target?;
+                if crate::pathctx::names_data_volume_dotdot(&target) {
+                    return None;
+                }
+                if candidate == "/home" && target.trim_start_matches('/').trim_end_matches('/') == "System/Volumes/Data/home" {
+                    state.done.push(part);
+                    state.respelled = true;
+                    continue;
+                }
                 if is_system_link(&candidate, &target) {
                     state.respelled = true;
                 } else {

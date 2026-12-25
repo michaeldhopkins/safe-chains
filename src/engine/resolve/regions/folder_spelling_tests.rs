@@ -144,6 +144,7 @@ proptest::proptest! {
         folder in "/(Users|private/tmp|private/var|opt)(/[a-z.]{1,6}){0,3}",
         below in "(/[a-z.]{1,6}){0,3}",
     ) {
+        proptest::prop_assume!(!folder.split('/').any(|s| s == "..") && !below.split('/').any(|s| s == ".."));
         with_os("macos", || {
             let path = format!("{folder}{below}");
             let data = |p: &str| format!("/System/Volumes/Data{p}");

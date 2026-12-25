@@ -25,6 +25,9 @@ pub(super) fn leads_out_through_a_link(word: &str) -> bool {
 }
 
 fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
+    if full.to_str().is_none_or(crate::pathctx::names_data_volume_dotdot) {
+        return true;
+    }
     // Walked as written, so a path that ends outside the workspace is left to the other checks,
     // which judge it as written; only links met inside the workspace count. The root is held as the
     // disk has it, so another spelling of it is read as it, and its own links are the workspace by

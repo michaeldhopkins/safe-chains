@@ -422,35 +422,35 @@ fn openssl_output_reaches_model(args: &[Token]) -> bool {
 /// -provider-path f.pem` leaves openssl with no `-out` → stdout), and our scan then misreads the next
 /// flag as the filename. The tell in every such bypass is a dash-leading `-out` value — reject it.
 fn out_value_is_plain_file(value: &str) -> bool {
-    if value.is_empty() || value.starts_with('-') {
+    let Some(norm) = (!value.is_empty() && !value.starts_with('-')).then(|| collapse_path(value)).flatten() else {
         return false;
-    }
-    let norm = collapse_path(value).to_ascii_lowercase();
-    let device_or_fd = norm == "/dev" || norm.starts_with("/dev/") || (norm.starts_with("/proc/") && norm.contains("/fd/"));
-    !device_or_fd
+    };
+    let norm = norm.to_ascii_lowercase();
+    !(norm == "/dev" || norm.starts_with("/dev/") || (norm.starts_with("/proc/") && norm.contains("/fd/")))
 }
 
 /// Collapse a path's redundant `/` / `.` / `..` segments (what the kernel does before opening it), so
 /// `//dev/stdout`, `/dev/./stdout`, `/dev/fd//1`, `/foo/../dev/stdout` all normalize to the device
 /// path. A leading `..` on a relative path is kept (can't resolve above an unknown cwd).
-fn collapse_path(p: &str) -> String {
+fn collapse_path(p: &str) -> Option<String> {
+    if crate::pathctx::names_data_volume_dotdot(p) {
+        return None;
+    }
     let absolute = p.starts_with('/');
     let mut stack: Vec<&str> = Vec::new();
     for seg in p.split('/') {
         match seg {
             "" | "." => {}
-            ".." => {
-                if matches!(stack.last(), Some(&s) if s != "..") {
-                    stack.pop();
-                } else if !absolute {
-                    stack.push("..");
-                }
+            ".." if matches!(stack.last(), Some(&s) if s != "..") => {
+                stack.pop();
             }
+            ".." if !absolute => stack.push(".."),
+            ".." => {}
             s => stack.push(s),
         }
     }
     let joined = stack.join("/");
-    if absolute { format!("/{joined}") } else { joined }
+    Some(if absolute { format!("/{joined}") } else { joined })
 }
 
 /// Every value of a valued openssl flag (`-out file` / `--out file` / `-out=file` / `--out=file`),
@@ -670,7 +670,7 @@ fn expand_tilde(arg0: &str) -> Option<String> {
 }
 
 fn lexical_absolute(path: &str) -> Option<String> {
-    if !path.starts_with('/') {
+    if !path.starts_with('/') || crate::pathctx::names_data_volume_dotdot(path) {
         return None;
     }
     let mut parts: Vec<&str> = Vec::new();

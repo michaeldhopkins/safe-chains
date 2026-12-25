@@ -214,6 +214,9 @@ const SUB_STANDIN: &str = "sc_substitution_value";
 /// all reduce to the canonical `~/.config/safe-chains.toml`. `..` is left in place on purpose —
 /// `is_unpinnable` rejects it (a normalized `..` would silently defeat that guard).
 pub(crate) fn canonicalize(path: &str) -> Cow<'_, str> {
+    if crate::pathctx::names_data_volume_dotdot(path) {
+        return Cow::Borrowed(crate::pathctx::UNRESOLVED_CWD);
+    }
     if let Some(stripped) = lookup_prefix::strip_lookup_prefixes(path) {
         return Cow::Owned(canonicalize(&stripped).into_owned());
     }
@@ -243,19 +246,17 @@ pub(crate) fn firmlink_fold_case_insensitive(path: &str) -> Option<String> {
 }
 
 fn fold_spellings(path: &str) -> Cow<'_, str> {
+    if crate::pathctx::names_data_volume_dotdot(path) {
+        return Cow::Borrowed(crate::pathctx::UNRESOLVED_CWD);
+    }
     let spelled = super::regions::Spelled::of(path);
-    let under_home = super::regions::spelled_home().and_then(|home| spelled.after(&home).map(|rest| format!("~{rest}")));
-    let dotty = path.contains("//") || path.contains("/./") || path.ends_with("/.");
-    if under_home.is_none() && !dotty {
-        return Cow::Borrowed(path);
+    let tilded = super::regions::spelled_home().and_then(|home| spelled.after(&home).map(|rest| format!("~{rest}")));
+    let src = tilded.as_deref().unwrap_or(path);
+    if !(src.contains("//") || src.contains("/./") || src.ends_with("/.")) {
+        return tilded.map_or(Cow::Borrowed(path), Cow::Owned);
     }
-    let tilded = under_home.unwrap_or_else(|| path.to_string());
-    if !(tilded.contains("//") || tilded.contains("/./") || tilded.ends_with("/.")) {
-        return Cow::Owned(tilded);
-    }
-    let absolute = tilded.starts_with('/');
-    let joined = tilded.split('/').filter(|seg| !seg.is_empty() && *seg != ".").collect::<Vec<_>>().join("/");
-    Cow::Owned(if absolute { format!("/{joined}") } else { joined })
+    let joined = src.split('/').filter(|seg| !seg.is_empty() && *seg != ".").collect::<Vec<_>>().join("/");
+    Cow::Owned(if src.starts_with('/') { format!("/{joined}") } else { joined })
 }
 
 /// The default (write) face — kept as `classify_locus` so every existing write-side call site

@@ -217,7 +217,7 @@ fn glob_matches(pattern: &str, name: &str) -> bool {
 /// The segments of `path` once `.` and empty segments are dropped and `..` folded, or `None` when
 /// it climbs above the folder or cannot be read off the command line.
 pub(crate) fn normalize(path: &str) -> Option<Vec<&str>> {
-    if path.is_empty() || unreadable(path) {
+    if path.is_empty() || unreadable(path) || super::names_data_volume_dotdot(path) {
         return None;
     }
     let mut out = Vec::new();

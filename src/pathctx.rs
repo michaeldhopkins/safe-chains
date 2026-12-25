@@ -32,9 +32,9 @@ mod place;
 pub(crate) mod rails_env;
 mod vars;
 pub use item_shape::{Binding, Facts, ItemShape, ItemShapeGuard, binding, enter_loop_shape, enter_stdin_shape, loop_shape, stdin_shape};
-pub(crate) use lexical::home_dir;
 #[cfg(test)]
 pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
+pub(crate) use lexical::{home_dir, is_data_volume_prefix, names_data_volume_dotdot, names_data_volume_dotdot_joined};
 use place::physical;
 pub(crate) use place::{
     Here, Placed, here, join_cwd_chdir, keeps_the_link, on_the_link,
@@ -65,8 +65,13 @@ impl PathCtx {
     /// sentinel so `folder_code` tools ask instead of trusting `cwd`.
     #[must_use]
     pub fn new(cwd: Option<String>, root: Root, session_id: Option<String>) -> Self {
+        let cwd = cwd.map(|c| if lexical::names_data_volume_dotdot(&c) { UNRESOLVED_CWD.to_string() } else { c });
         let root_str = match root {
-            Root::Known(r) if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") => without_dot_names(r),
+            Root::Known(r)
+                if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") && !lexical::names_data_volume_dotdot(&r) =>
+            {
+                without_dot_names(r)
+            }
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
         Self { cwd, root: Some(root_str), session_id }

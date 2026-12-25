@@ -10,6 +10,7 @@ impl CanonPath {
         if !raw.starts_with('/')
             || raw == UNKNOWN_WORKDIR
             || raw == crate::pathctx::UNRESOLVED_CWD
+            || crate::pathctx::names_data_volume_dotdot(raw)
             || raw.contains(['$', '\n', '\r', '\0'])
             || raw.contains("__SAFE_CHAINS_")
         {

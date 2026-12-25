@@ -9,7 +9,10 @@
 use std::cell::{Cell, RefCell};
 
 use super::home::home_path_inside_root;
-use super::lexical::{expand_home, express_relative_to_root, home_dir, lexical_join, names_no_known_directory};
+use super::lexical::{
+    expand_home, express_relative_to_root, home_dir, lexical_join, names_data_volume_dotdot, names_data_volume_dotdot_joined,
+    names_no_known_directory,
+};
 use super::{CURRENT, UNRESOLVED_CWD, anchor, folder};
 
 pub(in crate::pathctx) mod physical;
@@ -84,7 +87,12 @@ pub(crate) struct Here {
 pub(super) fn note_here(reported: Option<&str>, runs_there: bool) {
     let here = reported
         .filter(|c| {
-            c.starts_with('/') && !folder::is_unknown(c) && *c != super::UNRESOLVED_CWD && !c.contains('$') && !c.contains("__SAFE_CHAINS_")
+            c.starts_with('/')
+                && !folder::is_unknown(c)
+                && *c != super::UNRESOLVED_CWD
+                && !c.contains('$')
+                && !c.contains("__SAFE_CHAINS_")
+                && !names_data_volume_dotdot(c)
         })
         .map(|logical| Here {
             physical: physical::resolve_chdir(logical).unwrap_or_else(|| lexical_join("/", logical)),
@@ -214,6 +222,9 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
     }
     let root = CURRENT.with(|c| c.borrow().root.clone()).filter(|r| r.starts_with('/') && !folder::is_unknown(r));
     if path.starts_with('~') {
+        if names_data_volume_dotdot(path) || expand_home(path).as_deref().is_some_and(names_data_volume_dotdot) {
+            return Placed::unknown(UNRESOLVED_CWD);
+        }
         let spelled = home_path_inside_root(path).unwrap_or_else(|| path.to_string());
         let real = expand_home(path)
             .and_then(|abs| physical::resolve(&abs, follow_last))
@@ -224,6 +235,9 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
         let ctx = c.borrow();
         match (ctx.cwd.as_deref(), ctx.root.as_deref()) {
             (Some(cwd), Some(root)) if cwd.starts_with('/') && root.starts_with('/') => {
+                if !path.starts_with('/') && names_data_volume_dotdot_joined(cwd, path) {
+                    return Placed::unknown(UNRESOLVED_CWD);
+                }
                 if !path.starts_with('/')
                     && !use_.is_some_and(anchor::Use::mutates)
                     && let Some(real) = through_a_link_in_here(cwd, path, follow_last)
@@ -246,12 +260,16 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
                         |placed| format!("{}/{placed}", root.trim_end_matches('/')),
                     )
                 };
+                if names_data_volume_dotdot(&raw) {
+                    return Placed::unknown(UNRESOLVED_CWD);
+                }
                 let lexical = express_relative_to_root(&lexical_join("/", &raw), root);
                 match physical::resolve(&raw, follow_last) {
                     Some(real) => Placed::real(express_relative_to_root(&real, root), lexical),
                     None => Placed::real(lexical.clone(), lexical),
                 }
             }
+            _ if names_data_volume_dotdot(path) => Placed::unknown(UNRESOLVED_CWD),
             _ if ctx.cwd.as_deref() == Some(super::UNRESOLVED_CWD) && EXTENDED_GLOB_CWD.with(Cell::get) && !path.starts_with('/') => {
                 Placed::unknown(super::UNRESOLVED_CWD)
             }
@@ -312,7 +330,7 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         Some(t) => t,
         None => return Some(UNRESOLVED_CWD.to_string()),
     };
-    if names_no_known_directory(&expanded) {
+    if names_data_volume_dotdot(target) || names_no_known_directory(&expanded) {
         return Some(UNRESOLVED_CWD.to_string());
     }
     let raw = if let Some((base, rel)) = declared_substitution_directory(cur, &expanded) {
@@ -333,6 +351,9 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
         let c = cur.filter(|c| c.starts_with('/'))?;
         format!("{}/{expanded}", c.trim_end_matches('/'))
     };
+    if names_data_volume_dotdot(&raw) {
+        return Some(UNRESOLVED_CWD.to_string());
+    }
     let resolved = physical.then(|| physical::resolve_chdir(&raw)).flatten();
     Some(resolved.unwrap_or_else(|| lexical_join("/", &raw)))
 }

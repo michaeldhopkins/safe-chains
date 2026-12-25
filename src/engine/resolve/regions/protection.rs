@@ -39,7 +39,11 @@ pub(super) fn role_is_protective(role: &Role) -> bool {
 /// `/private/etc`), a leading `/System/Volumes/Data` removed, and, on macOS, Unicode composed to
 /// NFC and case folded. A folded comparison only ever finds more.
 pub(crate) fn keeps_absolute(abs: &str, root: &str) -> bool {
-    if crate::pathctx::target_is_remote() || crate::pathctx::folder::is_unknown(root) {
+    if crate::pathctx::target_is_remote()
+        || crate::pathctx::folder::is_unknown(root)
+        || crate::pathctx::names_data_volume_dotdot(abs)
+        || crate::pathctx::names_data_volume_dotdot(root)
+    {
         return true;
     }
     let home = crate::pathctx::home_dir();
@@ -263,6 +267,12 @@ pub(crate) fn granted_for_writing(path: &str) -> bool {
 /// say for a project that is itself a protected place (a session working in `~/.claude`). A root
 /// at or above a home directory contains nothing, as there.
 pub(crate) fn lies_in_root(placed: &crate::pathctx::Placed, root: &str) -> bool {
+    if placed.judged() == crate::pathctx::UNRESOLVED_CWD
+        || crate::pathctx::names_data_volume_dotdot(placed.judged())
+        || crate::pathctx::names_data_volume_dotdot(root)
+    {
+        return false;
+    }
     let root = comparable(root);
     let home = crate::pathctx::home_dir();
     root != "/" && !holds_a_home(&root, home.as_deref()) && under(&comparable(placed.judged()), &root)
@@ -277,6 +287,9 @@ fn literal_dir(path: &str) -> String {
 /// `/private/{etc,var,tmp}` firmlinks folded, a leading `/System/Volumes/Data` removed (any ASCII
 /// case on macOS), and on macOS Unicode in NFC and lowercased. No trailing slash but `/`.
 pub(super) fn comparable(path: &str) -> String {
+    if crate::pathctx::names_data_volume_dotdot(path) {
+        return crate::pathctx::UNRESOLVED_CWD.to_string();
+    }
     // Composition is a property of the default macOS volume. Off macOS the two forms are different
     // directories, and folding them would treat a path outside the project as inside it.
     let path = if current_os() == "macos" { super::unicode_spelling::nfc(path) } else { path.to_string() };

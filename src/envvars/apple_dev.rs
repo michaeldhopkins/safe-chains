@@ -65,7 +65,7 @@ fn stays_in_worktree(path: &str) -> bool {
 }
 
 fn lexical_xcode_or_clt(path: &str) -> bool {
-    if !path.starts_with('/') {
+    if !path.starts_with('/') || crate::pathctx::names_data_volume_dotdot(path) {
         return false;
     }
     let fold_case = crate::engine::resolve::regions::current_os() == "macos";

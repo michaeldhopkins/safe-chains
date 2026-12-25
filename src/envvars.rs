@@ -711,10 +711,11 @@ mod tests {
                 if lowercase && is_macos {
                     path = path.to_ascii_lowercase();
                 }
-                prop_assert!(crate::is_safe_command(&format!("SDKROOT='{path}' xcodebuild build")), "env SDKROOT={path}");
-                prop_assert!(crate::is_safe_command(&format!("xcodebuild build SDKROOT='{path}'")), "arg SDKROOT={path}");
-                prop_assert!(crate::is_safe_command(&format!("xcodebuild -sdk '{path}' build")), "-sdk {path}");
-                prop_assert!(crate::is_safe_command(&format!("xcrun --sdk '{path}' --find clang")), "xcrun --sdk {path}");
+                let expected = !(use_data_volume && is_macos && inner_hop);
+                prop_assert_eq!(crate::is_safe_command(&format!("SDKROOT='{path}' xcodebuild build")), expected, "env SDKROOT={}", path);
+                prop_assert_eq!(crate::is_safe_command(&format!("xcodebuild build SDKROOT='{path}'")), expected, "arg SDKROOT={}", path);
+                prop_assert_eq!(crate::is_safe_command(&format!("xcodebuild -sdk '{path}' build")), expected, "-sdk {}", path);
+                prop_assert_eq!(crate::is_safe_command(&format!("xcrun --sdk '{path}' --find clang")), expected, "xcrun --sdk {}", path);
             }
 
             #[test]

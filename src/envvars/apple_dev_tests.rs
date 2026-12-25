@@ -96,7 +96,8 @@ proptest! {
         if lowercase && is_macos {
             path = path.to_ascii_lowercase();
         }
-        prop_assert!(apple_dev_path_verdict(&path).is_allowed(), "{}", path);
+        let expected = !(use_data_volume && is_macos && inner_hop);
+        prop_assert_eq!(apple_dev_path_verdict(&path).is_allowed(), expected, "{}", path);
     }
 
     #[test]
