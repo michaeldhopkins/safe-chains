@@ -61,14 +61,14 @@ fn cursor_setup_writes_fail_closed_and_tells_about_an_entry_without_it() {
 }
 
 #[test]
-fn a_command_that_cannot_be_judged_in_time_is_refused_in_each_harness_dialect() {
+fn a_timeout_asks_or_steps_aside_where_the_harness_can_ask() {
+    use safe_chains::targets::GatedPolicy;
+
     let home = hooks::canonical_tempdir();
-    for target in safe_chains::targets::registry() {
-        let Some(format) = target.hook_format() else { continue };
-        let envelope = format.cwd_envelope("ls", Some(&json!(home.path())));
+    let run_timeout = |args: &[&str], envelope: &str| {
         let mut command = std::process::Command::new(hooks::binary());
         command
-            .args(["hook", target.name()])
+            .args(args)
             .env("HOME", home.path())
             .env_remove("XDG_CONFIG_HOME")
             .env("SAFE_CHAINS_TEST_HOOK_DEADLINE_MS", "0")
@@ -78,12 +78,50 @@ fn a_command_that_cannot_be_judged_in_time_is_refused_in_each_harness_dialect() 
         let mut child = command.spawn().expect("spawn");
         let _ = std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), envelope.as_bytes());
         let out = child.wait_with_output().expect("wait");
+        (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.code())
+    };
+
+    for target in safe_chains::targets::registry() {
+        let Some(format) = target.hook_format() else { continue };
+        let envelope = format.cwd_envelope("ls", Some(&json!(home.path())));
+        let (stdout, stderr, code) = run_timeout(&["hook", target.name()], &envelope);
         let expected = format.render_failure(safe_chains::targets::RefusalCause::TooSlow);
-        assert_eq!(
-            (String::from_utf8_lossy(&out.stdout).into_owned(), out.status.code()),
-            (expected.stdout, Some(expected.exit_code)),
-            "{}",
-            target.name()
-        );
+        assert_eq!((stdout.as_str(), code), (expected.stdout.as_str(), Some(expected.exit_code)), "{}", target.name());
+        match format.gated_policy() {
+            GatedPolicy::Defer => {
+                assert_eq!((stdout.as_str(), stderr.as_str(), code), ("", "", Some(0)), "{} should step aside on timeout", target.name());
+            }
+            GatedPolicy::Ask => {
+                assert_eq!(code, Some(0), "{} timeout exit", target.name());
+                let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{}: {e}: {stdout}", target.name()));
+                assert_eq!(body.pointer(format.decision_pointer()).and_then(Value::as_str), Some("force_ask"), "{}: {body}", target.name());
+                let reason = body["reason"].as_str().unwrap_or_default();
+                assert!(reason.contains("took too long"), "{}: {reason}", target.name());
+                assert!(!reason.contains("did not run"), "{}: ask must not claim command did not run: {reason}", target.name());
+            }
+            GatedPolicy::Deny => {
+                let want_code = if target.name() == "grok" { 2 } else { 0 };
+                assert_eq!(code, Some(want_code), "{} timeout exit", target.name());
+                let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{}: {e}: {stdout}", target.name()));
+                assert_eq!(body.pointer(format.decision_pointer()).and_then(Value::as_str), Some("deny"), "{}: {body}", target.name());
+            }
+        }
     }
+
+    let agy_env =
+        json!({"hookEventName": "PreToolUse", "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}, "cwd": home.path()})
+            .to_string();
+    let (stdout, _, code) = run_timeout(&["hook", "antigravity", "--deny-unapproved"], &agy_env);
+    assert_eq!(code, Some(0));
+    let body: Value = serde_json::from_str(stdout.trim()).expect("agy deny json");
+    assert_eq!(body.pointer("/decision").and_then(Value::as_str), Some("deny"), "{body}");
+
+    let codex = safe_chains::targets::find("codex").expect("codex");
+    let perm_fmt = codex
+        .hook_formats()
+        .into_iter()
+        .find(|f| f.gated_policy() == GatedPolicy::Defer)
+        .expect("codex PermissionRequest format");
+    let perm_resp = perm_fmt.render_failure(safe_chains::targets::RefusalCause::TooSlow);
+    assert_eq!((perm_resp.stdout.as_str(), perm_resp.exit_code), ("", 0), "codex PermissionRequest should step aside on timeout");
 }

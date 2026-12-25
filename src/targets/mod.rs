@@ -175,15 +175,17 @@ pub trait HookFormat: Send + Sync {
     /// Unreadable and unplaceable input is exit 2 and an empty body. The caller prints the sentence
     /// on stderr only when the body is empty. Antigravity and Grok override this.
     fn render_failure(&self, cause: RefusalCause) -> HookResponse {
+        let deny_or_exit2 = || {
+            let deny = self.render_deny(cause.sentence());
+            if deny.stdout.trim().is_empty() && deny.exit_code == 0 { HookResponse { stdout: String::new(), exit_code: 2 } } else { deny }
+        };
         match cause {
-            RefusalCause::Crashed | RefusalCause::TooSlow => {
-                let deny = self.render_deny(cause.sentence());
-                if deny.stdout.trim().is_empty() && deny.exit_code == 0 {
-                    HookResponse { stdout: String::new(), exit_code: 2 }
-                } else {
-                    deny
-                }
-            }
+            RefusalCause::Crashed => deny_or_exit2(),
+            RefusalCause::TooSlow => match self.gated_policy() {
+                GatedPolicy::Defer => HookResponse { stdout: String::new(), exit_code: 0 },
+                GatedPolicy::Ask => self.render_ask(cause.ask_sentence()),
+                GatedPolicy::Deny => deny_or_exit2(),
+            },
             RefusalCause::Unreadable | RefusalCause::Unplaceable => HookResponse { stdout: String::new(), exit_code: 2 },
         }
     }

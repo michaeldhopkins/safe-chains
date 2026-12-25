@@ -280,6 +280,9 @@ impl HookFormat for OpenCodeHookFormat {
     }
 
     fn render_failure(&self, cause: RefusalCause) -> HookResponse {
+        if cause == RefusalCause::TooSlow && !self.deny_unapproved {
+            return self.render_ask(cause.ask_sentence());
+        }
         HookResponse { stdout: json!({ "effect": "deny", "message": cause.sentence() }).to_string(), exit_code: 0 }
     }
 

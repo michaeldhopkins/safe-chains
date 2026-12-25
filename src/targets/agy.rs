@@ -193,8 +193,9 @@ impl HookFormat for AntigravityHookFormat {
     }
 
     fn render_failure(&self, cause: RefusalCause) -> HookResponse {
-        // Empty stdout and any non-zero exit are allow (v1.5.30 and v1.5.25). The refusal is a
-        // `deny` decision at exit 0, for an unreadable envelope, an unplaceable directory, and a crash.
+        if cause == RefusalCause::TooSlow && !self.deny_unapproved {
+            return self.render_ask(cause.ask_sentence());
+        }
         decision("deny", cause.sentence())
     }
 

@@ -66,4 +66,11 @@ impl RefusalCause {
             Self::TooSlow => "safe-chains did not approve this, and the command did not run. Checking the command took too long.",
         }
     }
+
+    pub fn ask_sentence(self) -> &'static str {
+        match self {
+            Self::TooSlow => "safe-chains did not auto-approve this, so please confirm. Checking the command took too long.",
+            _ => self.sentence(),
+        }
+    }
 }
