@@ -3578,7 +3578,7 @@ arduino-cli compile --libraries x	safe-write
 arduino-cli compile --library x	safe-write
 arduino-cli compile --log-file x	safe-write
 arduino-cli compile --log-level x	safe-write
-arduino-cli compile --no-color x	safe-write
+arduino-cli compile --no-color	safe-write
 arduino-cli compile --only-compilation-database	safe-write
 arduino-cli compile --optimize-for-debug x	safe-write
 arduino-cli compile --port x	safe-write

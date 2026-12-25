@@ -43,7 +43,7 @@ k6 convert --correlate --help	safe-read
 k6 convert --correlate x	safe-read
 k6 convert --enable-status-code-checks x	safe-read
 k6 convert --help	safe-read
-k6 convert --no-batch x	safe-read
+k6 convert --no-batch	safe-read
 k6 convert --only x	safe-read
 k6 convert --output ./script.js recording.har	safe-read
 k6 convert --output x	safe-read

@@ -4356,9 +4356,9 @@ dotnet-ef dbcontext info --context x	inert
 dotnet-ef dbcontext info --framework x	inert
 dotnet-ef dbcontext info --help	inert
 dotnet-ef dbcontext info --help --configuration x	inert
-dotnet-ef dbcontext info --help --no-build	inert
+dotnet-ef dbcontext info --help --json	inert
 dotnet-ef dbcontext info --help x	inert
-dotnet-ef dbcontext info --json x	inert
+dotnet-ef dbcontext info --json	inert
 dotnet-ef dbcontext info --no-build	inert
 dotnet-ef dbcontext info --prefix-output	inert
 dotnet-ef dbcontext info --project x	inert
@@ -4374,9 +4374,9 @@ dotnet-ef dbcontext list --configuration x	inert
 dotnet-ef dbcontext list --framework x	inert
 dotnet-ef dbcontext list --help	inert
 dotnet-ef dbcontext list --help --configuration x	inert
-dotnet-ef dbcontext list --help --no-build	inert
+dotnet-ef dbcontext list --help --json	inert
 dotnet-ef dbcontext list --help x	inert
-dotnet-ef dbcontext list --json x	inert
+dotnet-ef dbcontext list --json	inert
 dotnet-ef dbcontext list --no-build	inert
 dotnet-ef dbcontext list --prefix-output	inert
 dotnet-ef dbcontext list --project x	inert
@@ -4427,9 +4427,9 @@ dotnet-ef migrations list --context x	inert
 dotnet-ef migrations list --framework x	inert
 dotnet-ef migrations list --help	inert
 dotnet-ef migrations list --help --configuration x	inert
-dotnet-ef migrations list --help --no-build	inert
+dotnet-ef migrations list --help --json	inert
 dotnet-ef migrations list --help x	inert
-dotnet-ef migrations list --json x	inert
+dotnet-ef migrations list --json	inert
 dotnet-ef migrations list --msbuildprojectextensionspath x	inert
 dotnet-ef migrations list --no-build	inert
 dotnet-ef migrations list --no-color	inert

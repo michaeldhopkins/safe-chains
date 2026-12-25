@@ -13,7 +13,7 @@ standalone = [
     "--debug", "--devdoc", "--external-interface",
     "--help", "--hex-ir", "--interface",
     "--ir", "--metadata",
-    "--no-bytecode-metadata", "--opcodes",
+    "--no-bytecode-metadata", "--no-optimize", "--opcodes",
     "--opcodes-runtime", "--source-map",
     "--standard-json", "--storage-layout",
     "--traceback", "--userdoc", "--version",
@@ -21,7 +21,7 @@ standalone = [
 ]
 valued = [
     "--evm-version", "-f",
-    "--no-optimize", "--optimize",
+    "--optimize",
     "--output-dir", "--output-format",
     "--storage-layout", "-O", "-o",
     "-p", "--root-folder",

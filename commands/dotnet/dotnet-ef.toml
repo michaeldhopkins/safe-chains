@@ -12,8 +12,8 @@ standalone = ["--help", "-h", "--verbose"]
 
 [[command.sub.sub]]
 name = "list"
-standalone = ["--help", "--no-build", "--no-color", "--no-connect", "--prefix-output", "-h"]
-valued = ["--configuration", "--connection", "--context", "--framework", "--json", "--msbuildprojectextensionspath", "--project", "--runtime", "--startup-project", "-c", "-p", "-s"]
+standalone = ["--help", "--json", "--no-build", "--no-color", "--no-connect", "--prefix-output", "-h"]
+valued = ["--configuration", "--connection", "--context", "--framework", "--msbuildprojectextensionspath", "--project", "--runtime", "--startup-project", "-c", "-p", "-s"]
 
 [[command.sub.sub]]
 name = "has-pending-model-changes"
@@ -43,13 +43,13 @@ standalone = ["--help", "-h", "--verbose"]
 
 [[command.sub.sub]]
 name = "list"
-standalone = ["--help", "--no-build", "--prefix-output", "-h"]
-valued = ["--configuration", "--framework", "--json", "--project", "--startup-project", "-p", "-s"]
+standalone = ["--help", "--json", "--no-build", "--prefix-output", "-h"]
+valued = ["--configuration", "--framework", "--project", "--startup-project", "-p", "-s"]
 
 [[command.sub.sub]]
 name = "info"
-standalone = ["--help", "--no-build", "--prefix-output", "-h"]
-valued = ["--configuration", "--context", "--framework", "--json", "--project", "--runtime", "--startup-project", "-c", "-p", "-s"]
+standalone = ["--help", "--json", "--no-build", "--prefix-output", "-h"]
+valued = ["--configuration", "--context", "--framework", "--project", "--runtime", "--startup-project", "-c", "-p", "-s"]
 
 [[command.sub.sub]]
 name = "scaffold"

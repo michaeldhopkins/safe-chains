@@ -1623,11 +1623,11 @@ helmfile sync x	denied
 helmfile template	safe-read
 helmfile template --args x	safe-read
 helmfile template --concurrency x	safe-read
+helmfile template --debug	safe-read
+helmfile template --debug --args x	safe-read
+helmfile template --debug --help	safe-read
 helmfile template --debug x	safe-read
 helmfile template --help	safe-read
-helmfile template --help --args x	safe-read
-helmfile template --help --include-crds	safe-read
-helmfile template --help x	safe-read
 helmfile template --include-crds	safe-read
 helmfile template --include-needs	safe-read
 helmfile template --include-transitive-needs	safe-read

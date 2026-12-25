@@ -32,8 +32,8 @@ valued = ["--args", "--concurrency", "--selector", "--values", "-l"]
 name = "template"
 level = "SafeRead"
 bare = true
-standalone = ["--help", "--include-crds", "--include-needs", "--include-transitive-needs", "--no-hooks", "--skip-cleanup", "--skip-deps", "--skip-needs", "--skip-tests", "--validate", "-h"]
-valued = ["--args", "--concurrency", "--debug", "--output-dir", "--output-dir-template", "--selector", "--set", "--show-only", "--values", "-l"]
+standalone = ["--debug", "--help", "--include-crds", "--include-needs", "--include-transitive-needs", "--no-hooks", "--skip-cleanup", "--skip-deps", "--skip-needs", "--skip-tests", "--validate", "-h"]
+valued = ["--args", "--concurrency", "--output-dir", "--output-dir-template", "--selector", "--set", "--show-only", "--values", "-l"]
 
 [[command.sub]]
 name = "diff"

@@ -6,14 +6,14 @@ researched_version = "bombardier 1.x"
 level = "SafeRead"
 bare = false
 tolerate_unknown_short = true
-standalone = ["--help", "--version", "-h", "-v"]
+standalone = ["--help", "--no-print", "--version", "-h", "-v"]
 valued = [
     "--body", "--body-file", "--cert",
     "--connections", "--duration",
     "--fasthttp", "--format", "--header",
     "--http", "--insecure", "--key",
     "--latencies", "--method",
-    "--no-print", "--print",
+    "--print",
     "--rate", "--requests", "--timeout",
     "-H", "-T", "-c", "-d", "-f",
     "-i", "-k", "-l", "-m", "-n",

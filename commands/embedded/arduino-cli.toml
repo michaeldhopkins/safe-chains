@@ -148,8 +148,8 @@ name = "compile"
 level = "SafeWrite"
 bare = false
 tolerate_unknown_short = true
-standalone = ["--clean", "--export-binaries", "--help", "--only-compilation-database", "--quiet", "--show-properties", "--verbose", "--warnings", "-h", "-q", "-v"]
-valued = ["--build-cache-path", "--build-path", "--build-property", "--config-file", "--encrypt-key", "--export-dir", "--fqbn", "--input-dir", "--input-file", "--keys-keychain", "--libraries", "--library", "--log-file", "--log-level", "--no-color", "--optimize-for-debug", "--port", "--profile", "--programmer", "--protocol", "--show-properties", "--sign-key", "--vid-pid", "--warnings", "--upload"]
+standalone = ["--clean", "--export-binaries", "--help", "--no-color", "--only-compilation-database", "--quiet", "--show-properties", "--verbose", "--warnings", "-h", "-q", "-v"]
+valued = ["--build-cache-path", "--build-path", "--build-property", "--config-file", "--encrypt-key", "--export-dir", "--fqbn", "--input-dir", "--input-file", "--keys-keychain", "--libraries", "--library", "--log-file", "--log-level", "--optimize-for-debug", "--port", "--profile", "--programmer", "--protocol", "--show-properties", "--sign-key", "--vid-pid", "--warnings", "--upload"]
 
 [[command.sub]]
 name = "completion"

@@ -732,14 +732,14 @@ bombardier --format x	safe-read
 bombardier --header x	safe-read
 bombardier --help	safe-read
 bombardier --help --body x	safe-read
-bombardier --help --version	safe-read
+bombardier --help --no-print	safe-read
 bombardier --help x	safe-read
 bombardier --http x	safe-read
 bombardier --insecure x	safe-read
 bombardier --key x	safe-read
 bombardier --latencies x	safe-read
 bombardier --method x	safe-read
-bombardier --no-print x	safe-read
+bombardier --no-print	safe-read
 bombardier --print x	safe-read
 bombardier --rate x	safe-read
 bombardier --requests x	safe-read
@@ -1898,9 +1898,9 @@ buildah version	inert
 buildah version --format x	inert
 buildah version --help	inert
 buildah version --help --format x	inert
-buildah version --help -h	inert
+buildah version --help --json	inert
 buildah version --help x	inert
-buildah version --json x	inert
+buildah version --json	inert
 buildah version -h	inert
 buildah version x	inert
 buildah x	denied

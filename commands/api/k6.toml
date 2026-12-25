@@ -41,8 +41,8 @@ name = "convert"
 level = "SafeRead"
 bare = false
 tolerate_unknown_short = true
-standalone = ["--correlate", "--help", "-h"]
-valued = ["--enable-status-code-checks", "--no-batch", "--only", "--output", "--return-on-failed-check", "--skip", "-o"]
+standalone = ["--correlate", "--help", "--no-batch", "-h"]
+valued = ["--enable-status-code-checks", "--only", "--output", "--return-on-failed-check", "--skip", "-o"]
 
 [[command.sub]]
 name = "completion"

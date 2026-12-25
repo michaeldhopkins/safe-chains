@@ -7,8 +7,8 @@ bare_flags = ["--help", "--version", "-h", "-v"]
 
 [[command.sub]]
 name = "version"
-standalone = ["--help", "-h"]
-valued = ["--format", "--json"]
+standalone = ["--help", "--json", "-h"]
+valued = ["--format"]
 
 [[command.sub]]
 name = "info"

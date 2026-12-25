@@ -1394,7 +1394,7 @@ vyper --interface	safe-write
 vyper --ir	safe-write
 vyper --metadata	safe-write
 vyper --no-bytecode-metadata	safe-write
-vyper --no-optimize x	safe-write
+vyper --no-optimize	safe-write
 vyper --opcodes	safe-write
 vyper --opcodes-runtime	safe-write
 vyper --optimize x	safe-write
