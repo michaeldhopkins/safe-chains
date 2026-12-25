@@ -12,7 +12,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
         6,
         "a glob or unplaced operand is cut short; links are not trusted; nothing is placed in the project",
     ),
-    ("src/engine/resolve/regions.rs", 2, "not an adjacent peer, so no grant, and nothing more to refuse"),
+    ("src/engine/resolve/regions/peers.rs", 2, "not an adjacent peer, so no grant, and nothing more to refuse"),
     ("src/explain_fix/gate/command_text.rs", 1, "a link met in the folder counts as leading out"),
     ("src/handlers/ancestor_code.rs", 1, "a cargo or rails command is refused"),
     ("src/handlers/ruby/gemfile.rs", 1, "a bundle command is refused"),
