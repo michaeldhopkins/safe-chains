@@ -30,7 +30,7 @@ pub(crate) fn enter_pager_set(script: &Script) -> PagerSetGuard {
 }
 
 fn pager_from_the_environment() -> bool {
-    if cfg!(test) || cfg!(feature = "test-home") {
+    if !crate::process_home::reads_ambient_env() {
         return false;
     }
     another_pager(std::env::var("PAGER").ok().as_deref())
@@ -44,8 +44,16 @@ fn another_pager(value: Option<&str>) -> bool {
     let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
         return false;
     };
-    let program = value.split_whitespace().next().unwrap_or(value);
-    program.rsplit('/').next().unwrap_or(program) != "less"
+    let mut words = value.split_whitespace();
+    let Some(program) = words.next() else {
+        return false;
+    };
+    let base = program.rsplit('/').next().unwrap_or(program);
+    match base {
+        "less" => false,
+        "cat" => words.next().is_some(),
+        _ => true,
+    }
 }
 
 pub(crate) fn pager_may_be_set() -> bool {
@@ -102,11 +110,23 @@ mod tests {
     }
 
     #[test]
-    fn less_and_an_empty_pager_are_the_unset_pager_and_any_other_program_is_not() {
-        for value in [None, Some(""), Some("   "), Some("less"), Some("  less  "), Some("/usr/bin/less"), Some("less -R")] {
+    fn less_cat_and_an_empty_pager_are_harmless_and_any_other_program_is_not() {
+        for value in [
+            None,
+            Some(""),
+            Some("   "),
+            Some("less"),
+            Some("  less  "),
+            Some("/usr/bin/less"),
+            Some("less -R"),
+            Some("cat"),
+            Some("  cat  "),
+            Some("/bin/cat"),
+            Some("/usr/bin/cat"),
+        ] {
             assert!(!another_pager(value), "{value:?}");
         }
-        for value in [Some("more"), Some("/usr/bin/more"), Some("more -s"), Some("pax"), Some("bat")] {
+        for value in [Some("more"), Some("/usr/bin/more"), Some("more -s"), Some("pax"), Some("bat"), Some("cat /etc/passwd")] {
             assert!(another_pager(value), "{value:?}");
         }
     }

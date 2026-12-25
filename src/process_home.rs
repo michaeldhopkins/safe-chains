@@ -28,6 +28,20 @@ pub fn process_home_path() -> Option<PathBuf> {
     var_os().map(PathBuf::from)
 }
 
+/// Whether this process inspects ambient environment variables such as `PAGER` or `RAILS_ENV`.
+/// True in the real binary (including when spawned by integration tests) and false inside unit
+/// and in-process integration test runners so the caller's shell does not flake them.
+pub(crate) fn reads_ambient_env() -> bool {
+    if cfg!(test) {
+        return false;
+    }
+    #[cfg(feature = "test-home")]
+    if integration_test_binary() {
+        return false;
+    }
+    true
+}
+
 pub(crate) fn var() -> Result<String, std::env::VarError> {
     #[cfg(feature = "test-home")]
     if let Some(home) = overridden() {
