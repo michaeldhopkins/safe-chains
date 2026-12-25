@@ -309,13 +309,28 @@ fn expand_sub_steps(sub_path: &[DenySubStep], mut toml_subs: Option<&[SubSpec]>)
     out
 }
 
+fn expand_command_names(commands: &[String]) -> Vec<String> {
+    let mut names = commands.to_vec();
+    for cmd in commands {
+        let base = cmd.rsplit('/').next().unwrap_or(cmd);
+        let spec = super::lookup::spec_by_name(base).or_else(|| super::lookup::spec_by_name(&base.to_ascii_lowercase()));
+        if let Some(spec) = spec
+            && base.eq_ignore_ascii_case(&spec.name)
+            && let Some(canon) = super::lookup::spec_by_name(&spec.name)
+        {
+            push_unique(&mut names, &canon.aliases);
+        }
+    }
+    names
+}
+
 pub(crate) fn rule_steps(rule: &DenyRule) -> Vec<Vec<String>> {
     let toml_spec = rule
         .commands
         .iter()
         .find_map(|c| super::lookup::spec_by_name(c).or_else(|| super::lookup::spec_by_name(&c.to_ascii_lowercase())));
     let mut steps = Vec::with_capacity(1 + rule.sub_path.len());
-    steps.push(rule.commands.clone());
+    steps.push(expand_command_names(&rule.commands));
     steps.extend(expand_sub_steps(&rule.sub_path, toml_spec.and_then(|s| subs_of(&s.kind))));
     steps
 }

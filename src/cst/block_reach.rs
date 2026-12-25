@@ -1,13 +1,13 @@
-//! Whether a line an entry would approve could reach a blocked command. It reads the whole command
-//! line as text under each quote-and-escape reading and only ever refuses, so it needs to understand
-//! no command: a refused entry counts as absent, and the built-in rules judge the line or it asks.
+//! Whether a line an entry would approve could reach a blocked command. It scans the command line
+//! letter by letter and only ever refuses, so it needs to understand no command: a refused entry
+//! counts as absent, and the built-in rules judge the line or it asks.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use super::{Cmd, Pipeline, Script, Stmt, Word};
 use crate::parse::Token;
-use crate::registry::DenyRule;
 
 #[derive(serde::Deserialize)]
 struct StartsNothing {
@@ -20,8 +20,48 @@ static STARTS_NOTHING: LazyLock<HashSet<String>> = LazyLock::new(|| {
         .commands
 });
 
+struct StmtEntry {
+    text: String,
+    skippable: bool,
+}
+
+struct LineState {
+    raw: String,
+    stmts: Vec<StmtEntry>,
+    has_heredoc: bool,
+    current_stmt: Option<usize>,
+    walk_depth: usize,
+}
+
+impl LineState {
+    fn from_script(raw: String, script: &Script) -> Self {
+        let mut defined_funcs = HashSet::new();
+        collect_functions(script, &mut defined_funcs);
+        let stmts = script
+            .0
+            .iter()
+            .map(|stmt| StmtEntry { text: stmt.pipeline.to_string(), skippable: is_skippable_neighbor(stmt, &defined_funcs) })
+            .collect();
+        let has_heredoc = has_heredoc_op(&raw);
+        LineState { raw, stmts, has_heredoc, current_stmt: None, walk_depth: 0 }
+    }
+
+    fn is_unreadable(&self) -> bool {
+        let Some(current) = self.current_stmt else {
+            return unreadable(&self.raw);
+        };
+        if self.has_heredoc || !self.stmts.iter().enumerate().any(|(idx, stmt)| idx != current && stmt.skippable) {
+            return unreadable(&self.raw);
+        }
+        self.stmts
+            .iter()
+            .enumerate()
+            .any(|(idx, stmt)| (idx == current || !stmt.skippable) && unreadable(&stmt.text))
+    }
+}
+
 thread_local! {
-    static LINE: RefCell<Option<String>> = const { RefCell::new(None) };
+    static LINE: RefCell<Option<LineState>> = const { RefCell::new(None) };
 }
 
 #[must_use]
@@ -35,14 +75,67 @@ impl Drop for WholeLineGuard {
     }
 }
 
-pub(crate) fn enter_line(input: &str) -> WholeLineGuard {
+#[must_use]
+pub(super) struct WalkGuard(bool);
+
+impl Drop for WalkGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            LINE.with_borrow_mut(|line| {
+                if let Some(state) = line.as_mut() {
+                    state.walk_depth = state.walk_depth.saturating_sub(1);
+                    if state.walk_depth == 0 {
+                        state.current_stmt = None;
+                    }
+                }
+            });
+        }
+    }
+}
+
+#[must_use]
+pub(super) struct StmtGuard(Option<Option<usize>>);
+
+impl Drop for StmtGuard {
+    fn drop(&mut self) {
+        if let Some(prev) = self.0 {
+            LINE.with_borrow_mut(|line| {
+                if let Some(state) = line.as_mut() {
+                    state.current_stmt = prev;
+                }
+            });
+        }
+    }
+}
+
+pub(crate) fn enter_line(input: &str, script: &Script) -> WholeLineGuard {
     LINE.with_borrow_mut(|line| {
         let outermost = line.is_none();
         if outermost {
-            *line = Some(input.to_string());
+            *line = Some(LineState::from_script(input.to_string(), script));
         }
         WholeLineGuard(outermost)
     })
+}
+
+pub(crate) fn enter_pipeline(pipeline: &Pipeline) -> WholeLineGuard {
+    let script = Script(vec![Stmt { pipeline: pipeline.clone(), op: None }]);
+    enter_line(&pipeline.to_string(), &script)
+}
+
+pub(super) fn enter_walk() -> WalkGuard {
+    WalkGuard(LINE.with_borrow_mut(|line| {
+        let Some(state) = line.as_mut() else { return false };
+        state.walk_depth += 1;
+        true
+    }))
+}
+
+pub(super) fn enter_stmt(idx: usize) -> StmtGuard {
+    StmtGuard(LINE.with_borrow_mut(|line| {
+        let state = line.as_mut()?;
+        (state.walk_depth == 1).then(|| state.current_stmt.replace(idx))
+    }))
 }
 
 pub(crate) fn refuses(tokens: &[Token]) -> bool {
@@ -53,11 +146,11 @@ pub(crate) fn refuses(tokens: &[Token]) -> bool {
     if super::stdin_fed::external_input() {
         return true;
     }
-    LINE.with_borrow(|line| match line.as_deref() {
-        Some(text) => may_reach_a_block(text),
+    LINE.with_borrow(|line| match line.as_ref() {
+        Some(state) => may_reach_a_block(&state.raw, state.is_unreadable()),
         None => {
             let joined = tokens.iter().map(Token::as_str).collect::<Vec<_>>().join(" ");
-            may_reach_a_block(&joined)
+            may_reach_a_block(&joined, unreadable(&joined))
         }
     })
 }
@@ -67,59 +160,82 @@ fn starts_nothing(name: &Token) -> bool {
     (!word.contains('/') || crate::engine::resolve::trusted_command_path(word)) && STARTS_NOTHING.contains(crate::registry::name_of(name))
 }
 
-fn may_reach_a_block(text: &str) -> bool {
-    if unreadable(text) {
+fn may_reach_a_block(raw: &str, is_unreadable: bool) -> bool {
+    if is_unreadable {
         return true;
     }
-    let rules: Vec<_> = crate::registry::deny_rules().collect();
-    readings(text).any(|tokens| rules.iter().any(|rule| reaches(rule, &tokens)))
+    let chars: Vec<char> = raw.chars().collect();
+    crate::registry::deny_rules().any(|rule| steps_on_chars(&crate::registry::rule_steps(rule), &chars))
 }
 
-fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '/')
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '-' | '.')
 }
 
-fn split_word_chars(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split(|c: char| !is_word_char(c))
-        .filter(|piece| !piece.is_empty())
-        .map(str::to_ascii_lowercase)
-}
-
-fn pieces(text: &str, delete: &str, blank_bs: bool) -> Vec<String> {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            if blank_bs {
-                while chars.peek() == Some(&'\\') {
-                    chars.next();
+fn skip_glue(chars: &[char], mut idx: usize) -> usize {
+    while idx < chars.len() {
+        match chars[idx] {
+            '\'' | '"' | '(' | ')' | '[' | ']' => idx += 1,
+            '\\' => {
+                idx += 1;
+                if chars.get(idx) == Some(&'\n') {
+                    idx += 1;
                 }
-                let _ = chars.next();
-                out.push(' ');
-            } else if chars.peek() == Some(&'\n') {
-                chars.next();
             }
-        } else if delete.contains(c) {
-            continue;
-        } else if matches!(c, '"' | '\'') && chars.peek() == Some(&c) {
-            chars.next();
-        } else if is_word_char(c) {
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(' ');
+            _ => break,
         }
     }
-    out.split_whitespace().map(str::to_string).collect()
+    idx
 }
 
-fn readings(text: &str) -> impl Iterator<Item = Vec<String>> + '_ {
-    ["\"'[]()", "", "'[]()", "\"[]()"]
-        .into_iter()
-        .flat_map(move |delete| [false, true].into_iter().map(move |blank_bs| pieces(text, delete, blank_bs)))
+fn is_short_flag_prefix(chars: &[char], start: usize) -> bool {
+    let mut idx = start;
+    while idx > 0 && chars[idx - 1].is_alphanumeric() {
+        idx -= 1;
+    }
+    idx > 0 && chars[idx - 1] == '-' && (idx == 1 || !is_ident_char(chars[idx - 2]))
 }
 
-fn last_part(word: &str) -> &str {
-    word.rsplit('/').next().unwrap_or(word)
+fn is_start_boundary(chars: &[char], start: usize) -> bool {
+    start == 0 || !is_ident_char(chars[start - 1]) || (start >= 2 && chars[start - 2] == '\\') || is_short_flag_prefix(chars, start)
+}
+
+fn is_end_boundary(chars: &[char], end: usize) -> bool {
+    chars.get(end).is_none_or(|&next| !is_ident_char(next))
+}
+
+fn match_word_at(chars: &[char], start: usize, needle: &[char]) -> bool {
+    if !is_start_boundary(chars, start) {
+        return false;
+    }
+    let mut pos = start;
+    for (idx, &want) in needle.iter().enumerate() {
+        if idx > 0 {
+            pos = skip_glue(chars, pos);
+        }
+        let Some(&got) = chars.get(pos) else {
+            return false;
+        };
+        if got.to_ascii_lowercase() != want {
+            return false;
+        }
+        pos += 1;
+    }
+    is_end_boundary(chars, pos)
+}
+
+fn name_on_chars(chars: &[char], name: &str) -> bool {
+    let mut words = name.split_whitespace().peekable();
+    words.peek().is_some()
+        && words.all(|word| {
+            let base = word.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+            let needle: Vec<char> = base.chars().map(|c| c.to_ascii_lowercase()).collect();
+            !needle.is_empty() && (0..chars.len()).any(|start| match_word_at(chars, start, &needle))
+        })
+}
+
+fn steps_on_chars(steps: &[Vec<String>], chars: &[char]) -> bool {
+    !steps.is_empty() && steps.iter().all(|names| names.iter().any(|name| name_on_chars(chars, name)))
 }
 
 fn has_letter_escape(text: &str) -> bool {
@@ -128,10 +244,35 @@ fn has_letter_escape(text: &str) -> bool {
         .any(|w| w[0] == b'\\' && matches!(w[1], b'x' | b'u' | b'U' | b'0'..=b'9'))
 }
 
+fn has_paren_alternation(text: &str) -> bool {
+    let mut open_has_pipe = Vec::new();
+    for ch in text.chars() {
+        match ch {
+            '(' => open_has_pipe.push(false),
+            '|' => {
+                if let Some(top) = open_has_pipe.last_mut() {
+                    *top = true;
+                }
+            }
+            ')' if open_has_pipe.pop() == Some(true) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
 fn has_inline_glob(text: &str) -> bool {
-    text.as_bytes()
-        .windows(3)
-        .any(|w| matches!(w[1], b'^' | b'#' | b'~') && w[0].is_ascii_alphabetic() && w[2].is_ascii_alphabetic())
+    let bytes = text.as_bytes();
+    bytes
+        .windows(2)
+        .any(|w| (matches!(w[0], b'!' | b'@' | b'+' | b'?' | b'*') && w[1] == b'(') || (w[0] == b')' && w[1] == b'#'))
+        || bytes.windows(3).any(|w| {
+            (w[0] == b'(' && w[1] == b'#' && w[2].is_ascii_alphabetic())
+                || (matches!(w[1], b'^' | b'#' | b'~')
+                    && (w[0].is_ascii_alphabetic() || w[0] == b')')
+                    && (w[2].is_ascii_alphabetic() || w[2] == b'('))
+        })
+        || has_paren_alternation(text)
 }
 
 pub(crate) fn unreadable(text: &str) -> bool {
@@ -148,40 +289,98 @@ pub(crate) fn words_could_reach(steps: &[Vec<String>], words: &[Token]) -> bool 
         .map(|word| crate::pathctx::expand_vars(word.as_str(), false))
         .collect::<Vec<_>>()
         .join(" ");
-    unreadable(&text) || readings(&text).any(|tokens| in_order(steps, &tokens))
+    unreadable(&text) || steps_on_chars(steps, &text.chars().collect::<Vec<_>>())
 }
 
-fn reaches(rule: &DenyRule, tokens: &[String]) -> bool {
-    in_order(&crate::registry::rule_steps(rule), tokens)
-}
-
-fn in_order(steps: &[Vec<String>], tokens: &[String]) -> bool {
-    let mut rest = tokens;
-    for names in steps {
-        let Some(after) = names.iter().filter_map(|name| match_spelling(name, rest)).max_by_key(|s| s.len()) else {
-            return false;
-        };
-        rest = after;
+fn is_skippable_neighbor(stmt: &Stmt, defined_funcs: &HashSet<String>) -> bool {
+    let [Cmd::Simple(simple)] = stmt.pipeline.commands.as_slice() else {
+        return false;
+    };
+    if !simple.env.is_empty()
+        || !simple.redirs.is_empty()
+        || super::check::has_any_substitution(simple)
+        || simple.words.iter().any(|word| has_param_assignment(&word.to_string()))
+    {
+        return false;
     }
-    true
-}
-
-fn match_spelling<'a>(name: &str, mut rest: &'a [String]) -> Option<&'a [String]> {
-    let mut parts = split_word_chars(name).peekable();
-    parts.peek()?;
-    for part in parts {
-        let want = last_part(&part);
-        let pos = rest.iter().position(|token| names_it(token, want))?;
-        rest = &rest[pos + 1..];
+    let Some(first) = simple.words.first() else {
+        return false;
+    };
+    if unreadable(&first.to_string()) || first.expand().len() != 1 {
+        return false;
     }
-    Some(rest)
+    let cmd_word = first.eval();
+    let base = cmd_word.rsplit('/').next().unwrap_or(&cmd_word);
+    if [cmd_word.as_str(), base]
+        .into_iter()
+        .any(|n| defined_funcs.contains(n) || super::functions::ever_defined(n))
+    {
+        return false;
+    }
+    starts_nothing(&Token::from_raw(cmd_word.clone())) || (cmd_word == "cd" && cd_has_operand(&simple.words[1..]))
 }
 
-fn names_it(token: &str, name: &str) -> bool {
-    let word = last_part(token);
-    word == name
-        || crate::registry::builtin_name(word) == name
-        || (token.starts_with('-') && !token.starts_with("--") && token.ends_with(name))
+fn has_param_assignment(text: &str) -> bool {
+    let mut rest = text;
+    while let Some(pos) = rest.find("${") {
+        let after = &rest[pos + 2..];
+        let Some(end) = after.find('}') else { return true };
+        if after[..end].contains('=') {
+            return true;
+        }
+        rest = &after[end + 1..];
+    }
+    false
+}
+
+fn cd_has_operand(args: &[Word]) -> bool {
+    let mut after_end = false;
+    args.iter().any(|arg| {
+        let val = arg.eval();
+        if after_end {
+            !val.is_empty()
+        } else if val == "--" {
+            after_end = true;
+            false
+        } else {
+            (val == "-" || !val.starts_with('-')) && !val.is_empty()
+        }
+    })
+}
+
+fn has_heredoc_op(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    (0..bytes.len().saturating_sub(1))
+        .any(|i| bytes[i] == b'<' && bytes[i + 1] == b'<' && bytes.get(i + 2) != Some(&b'<') && (i == 0 || bytes[i - 1] != b'<'))
+}
+
+fn collect_functions(script: &Script, out: &mut HashSet<String>) {
+    for stmt in &script.0 {
+        for cmd in &stmt.pipeline.commands {
+            match cmd {
+                Cmd::FunctionDef { name, body } => {
+                    out.insert(name.clone());
+                    collect_functions(body, out);
+                }
+                Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => collect_functions(body, out),
+                Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => {
+                    collect_functions(cond, out);
+                    collect_functions(body, out);
+                }
+                Cmd::If { branches, else_body, .. } => {
+                    for b in branches {
+                        collect_functions(&b.cond, out);
+                        collect_functions(&b.body, out);
+                    }
+                    if let Some(body) = else_body {
+                        collect_functions(body, out);
+                    }
+                }
+                Cmd::Case { arms, .. } => arms.iter().for_each(|a| collect_functions(&a.body, out)),
+                Cmd::Simple(_) | Cmd::Subshell { .. } | Cmd::DoubleBracket { .. } => {}
+            }
+        }
+    }
 }
 
 #[cfg(test)]

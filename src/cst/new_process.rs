@@ -84,7 +84,7 @@ pub(super) fn enter_line(input: &str, script: &Script) -> LineGuard {
     if outermost {
         LONE_OPEN.set(Some(is_lone_open(script)));
     }
-    LineGuard { outermost, _whole_line: super::block_reach::enter_line(input) }
+    LineGuard { outermost, _whole_line: super::block_reach::enter_line(input, script) }
 }
 
 pub(crate) fn line_is_a_lone_open() -> bool {

@@ -30,7 +30,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let (_walk, _dot_names) = (ScopeWalk::enter(script), super::opaque::glob::enter_dot_names(script));
     let (_pager, _taint, _cdable_vars) =
         (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script), super::cd::enter_cdable_vars(script));
-    let _globs = super::opaque::glob::enter_dropped_patterns(script);
+    let (_globs, _reach_walk) = (super::opaque::glob::enter_dropped_patterns(script), super::block_reach::enter_walk());
     super::link_effects::eval_script_walk(script, || walk_statements(script, &mut per_stmt, &merge), &merge)
 }
 
@@ -41,7 +41,7 @@ fn walk_statements<T>(script: &Script, per_stmt: &mut impl FnMut(&Stmt) -> T, me
     let mut conditional = super::rebinding::Conditional::default();
     let mut out = Vec::with_capacity(script.0.len());
     for (at, stmt) in script.0.iter().enumerate() {
-        let starts = flow.start(previous, &ran_in);
+        let (_reach_stmt, starts) = (super::block_reach::enter_stmt(at), flow.start(previous, &ran_in));
         out.extend(super::link_effects::eval_across_starts(
             &starts,
             |cwd| {
@@ -354,7 +354,7 @@ fn find_roots<'a>(args: &[&'a str]) -> Vec<&'a str> {
 }
 
 pub fn is_safe_pipeline(pipeline: &Pipeline) -> bool {
-    let _line = super::block_reach::enter_line(&pipeline.to_string());
+    let _line = super::block_reach::enter_pipeline(pipeline);
     pipeline_verdict(pipeline).is_allowed()
 }
 
@@ -362,7 +362,7 @@ pub(crate) fn has_unsafe_syntax(cmd: &SimpleCmd) -> bool {
     !check_redirects(&cmd.redirs) || has_any_substitution(cmd)
 }
 
-fn has_any_substitution(cmd: &SimpleCmd) -> bool {
+pub(super) fn has_any_substitution(cmd: &SimpleCmd) -> bool {
     cmd.words.iter().any(has_substitution) || cmd.env.iter().any(|(_, v)| has_substitution(v))
 }
 
