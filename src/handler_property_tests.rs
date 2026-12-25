@@ -1183,7 +1183,6 @@ proptest! {
     }
 }
 
-use crate::Verdict;
 use crate::handlers::interpreter::check_interpreter;
 use crate::parse::Token;
 

@@ -700,6 +700,53 @@ proptest! {
     }
 }
 
+/// Walk `body` up to (but not including) position `end`, skipping quoted regions and escapes, and
+/// return the paren balance (opens minus closes).
+fn paren_balance(body: &str, end: usize) -> i64 {
+    let b = body.as_bytes();
+    let mut balance: i64 = 0;
+    let mut i = 0;
+    while i < end && i < b.len() {
+        match b[i] {
+            b'\\' => {
+                i += 2;
+                continue;
+            }
+            b'\'' => {
+                i += 1;
+                while i < end && b[i] != b'\'' {
+                    i += 1;
+                }
+                if i >= end {
+                    return balance;
+                }
+                i += 1;
+                continue;
+            }
+            quote @ (b'"' | b'`') => {
+                i += 1;
+                while i < end && b[i] != quote {
+                    if b[i] == b'\\' {
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                }
+                if i >= end {
+                    return balance;
+                }
+                i += 1;
+                continue;
+            }
+            b'(' => balance += 1,
+            b')' => balance -= 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    balance
+}
+
 // ── Function/variable resolution: concrete cases ────────────────────────────────────────────────
 #[cfg(test)]
 mod resolution {
@@ -938,51 +985,4 @@ mod resolution {
         assert!(allowed(&chain(10)), "a chain inside the depth cap resolves");
         assert!(!allowed(&chain(80)), "deep non-recursive chain past the depth cap denies, not overflows");
     }
-}
-
-/// Walk `body` up to (but not including) position `end`, skipping quoted regions and escapes, and
-/// return the paren balance (opens minus closes).
-fn paren_balance(body: &str, end: usize) -> i64 {
-    let b = body.as_bytes();
-    let mut balance: i64 = 0;
-    let mut i = 0;
-    while i < end && i < b.len() {
-        match b[i] {
-            b'\\' => {
-                i += 2;
-                continue;
-            }
-            b'\'' => {
-                i += 1;
-                while i < end && b[i] != b'\'' {
-                    i += 1;
-                }
-                if i >= end {
-                    return balance;
-                }
-                i += 1;
-                continue;
-            }
-            quote @ (b'"' | b'`') => {
-                i += 1;
-                while i < end && b[i] != quote {
-                    if b[i] == b'\\' {
-                        i += 2;
-                    } else {
-                        i += 1;
-                    }
-                }
-                if i >= end {
-                    return balance;
-                }
-                i += 1;
-                continue;
-            }
-            b'(' => balance += 1,
-            b')' => balance -= 1,
-            _ => {}
-        }
-        i += 1;
-    }
-    balance
 }
