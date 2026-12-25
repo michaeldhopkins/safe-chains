@@ -1,0 +1,106 @@
+//! What Cursor's envelope may and may not unlock.
+//!
+//! Cursor keeps a shell's `cd` between calls but sends `cwd: ""`, so after `cd ~/.ssh` the next
+//! command runs in `~/.ssh` while the envelope still names the project in `workspace_roots`. A
+//! request with no working folder, however it is spelled, is therefore not the project, and a
+//! relative write must never be approved there.
+//!
+//! Cursor also sends a `session_id`. No temporary folder of Cursor's is known to carry it, so it
+//! must not turn a folder under `/tmp` into a scratchpad whose files may be run.
+//!
+//! The project is `projects/app` under a fresh temporary home, a folder the hook accepts as a project
+//! on any machine, and the hook runs inside it, so the tests answer the same wherever the checkout
+//! lives, and a fallback to the hook's own folder would be caught too.
+
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
+#[path = "support/hooks.rs"]
+mod hooks;
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+const RELATIVE_WRITES: [&str; 3] = ["echo x > config", "touch config", "mkdir sub"];
+const SESSION_ID: &str = "0f9c2d1e-1111-2222-3333-444455556666";
+
+struct Fixture {
+    home: tempfile::TempDir,
+    project: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let home = hooks::canonical_tempdir();
+        let project = home.path().join("projects/app");
+        std::fs::create_dir_all(&project).expect("create project");
+        Self { home, project }
+    }
+
+    fn root(&self) -> &str {
+        self.project.to_str().expect("utf-8 project path")
+    }
+
+    fn envelope(&self, command: &str) -> Value {
+        json!({
+            "hook_event_name": "beforeShellExecution",
+            "command": command,
+            "workspace_roots": [self.root()],
+            "sandbox": false,
+        })
+    }
+
+    fn permission(&self, envelope: &Value) -> (Option<String>, String, i32) {
+        let project: &Path = &self.project;
+        let (stdout, stderr, code) =
+            hooks::run_hook_in(&["hook", "cursor"], &envelope.to_string(), Some(project), Some(self.home.path()));
+        let answer = serde_json::from_str::<Value>(stdout.trim())
+            .ok()
+            .and_then(|body| body.get("permission").and_then(Value::as_str).map(str::to_string));
+        (answer, format!("stdout={stdout} stderr={stderr}"), code)
+    }
+
+    fn assert_allowed(&self, envelope: &Value) {
+        let (answer, detail, code) = self.permission(envelope);
+        assert_eq!((answer.as_deref(), code), (Some("allow"), 0), "{envelope} should be allowed: {detail}");
+    }
+
+    fn assert_refused(&self, envelope: &Value) {
+        let (answer, detail, code) = self.permission(envelope);
+        assert_ne!(answer.as_deref(), Some("allow"), "{envelope} was approved: {detail}");
+        assert!(
+            answer.as_deref() == Some("deny") || code == 2,
+            "{envelope} must be refused, not left to Cursor (exit {code}): {detail}"
+        );
+    }
+}
+
+#[test]
+fn a_cursor_request_with_no_working_folder_never_approves_a_relative_write() {
+    let fixture = Fixture::new();
+    for command in RELATIVE_WRITES {
+        let mut envelope = fixture.envelope(command);
+        envelope["cwd"] = json!(fixture.root());
+        fixture.assert_allowed(&envelope);
+
+        fixture.assert_refused(&fixture.envelope(command));
+        for cwd in [json!(""), Value::Null] {
+            envelope["cwd"] = cwd;
+            fixture.assert_refused(&envelope);
+        }
+    }
+    assert!(!fixture.project.join("config").exists() && !fixture.project.join("sub").exists(), "the hook never runs the command");
+}
+
+#[test]
+fn a_cursor_session_id_does_not_make_a_temporary_folder_runnable() {
+    let fixture = Fixture::new();
+    for command in [format!("bash /tmp/{SESSION_ID}/run.sh"), format!("python3 /tmp/{SESSION_ID}/run.py")] {
+        let mut envelope = fixture.envelope(&command);
+        envelope["cwd"] = json!(fixture.root());
+        fixture.assert_refused(&envelope);
+        envelope["session_id"] = json!(SESSION_ID);
+        fixture.assert_refused(&envelope);
+    }
+}
