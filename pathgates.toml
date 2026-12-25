@@ -1515,3 +1515,8 @@ flags = { "-f" = "exec", "--file" = "exec", "-s" = "exec", "--log-file" = "write
 
 [roles.mvnw]
 flags = { "-f" = "exec", "--file" = "exec", "-s" = "exec", "--log-file" = "write", "-l" = "write" }
+
+# The words `--raw-command` turns into a program are judged as a command line. The paths are gated
+# by the command's own `[command.path_gate]`.
+[roles.gotestsum]
+handler = "gotestsum_raw_command"

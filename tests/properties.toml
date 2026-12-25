@@ -711,6 +711,7 @@ owed = [
 "src/pathgate/handlers/git_diff.rs" = ["revision_suffixes_are_recognised_before_paths_and_slashes"]
 "src/pathgate/handlers/xcodebuild.rs" = ["build_settings_for_apple_dev_paths_match_apple_dev_path_verdict"]
 "src/pathgate/handlers/git_mv.rs" = ["git_flags_never_change_where_the_operands_land", "fewer_than_two_operands_is_never_judged_as_a_move"]
+"src/pathgate/handlers/gotestsum.rs" = ["without_raw_command_the_words_are_left_to_the_path_gate"]
 "src/pathgate/handlers/jj.rs" = ["the_repository_is_read_only_with_the_flag_and_an_observing_sub"]
 "src/pathgate/handlers/jq.rs" = [
   "src/pathgate/handlers/jq_tests.rs::a_directive_at_any_directive_position_is_seen",
