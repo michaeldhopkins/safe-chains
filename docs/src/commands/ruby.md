@@ -291,45 +291,52 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 ### `rake`
 <p class="cmd-url"><a href="https://github.com/ruby/rake">https://github.com/ruby/rake</a></p>
 
-- **about**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **assets:clean**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **assets:clobber**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **assets:precompile**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **assets:reveal**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **assets:reveal:full**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **cache:clear**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **compile**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:create**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:fixtures:load**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:migrate**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:migrate:status**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:prepare**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:schema:dump**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:schema:load**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:seed**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:setup**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:structure:dump**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:structure:load**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **db:version**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **initializers**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **log:clear**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **middleware**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **notes**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **routes**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **runner:help**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **secret**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **stats**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **test**: Positional args accepted
-- **test:functionals**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **test:integration**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **test:system**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **test:units**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **time:zones:all**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **time:zones:local**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **tmp:cache:clear**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **tmp:clear**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- **tmp:create**: Flags: --help, --quiet, --silent, --trace, -h, -q, -s
-- Allowed standalone flags: --help, --version, -V, -h
+- Bare diagnostic flags: --help, --version, -V, -h
+- Task inspection: -T, --tasks, -W, --where (with an optional pattern), -P, --prereqs, -AT
+- Test tasks: test, test:<name>, spec, and db:test:prepare (when RAILS_ENV is unset or test)
+- Listed Rails and build tasks below
+
+
+- **about**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **assets:clean**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **assets:clobber**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **assets:precompile**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **assets:reveal**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **assets:reveal:full**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **cache:clear**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **compile**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:create**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:fixtures:load**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:migrate**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:migrate:status**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:prepare**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:schema:dump**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:schema:load**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:seed**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:setup**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:structure:dump**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:structure:load**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:test:prepare**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **db:version**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **initializers**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **log:clear**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **middleware**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **notes**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **routes**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **runner:help**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **secret**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **spec**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **stats**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **test**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **test:functionals**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **test:integration**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **test:system**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **test:units**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **time:zones:all**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **time:zones:local**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **tmp:cache:clear**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **tmp:clear**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
+- **tmp:create**: Flags: --help, --quiet, --silent, --trace, --verbose, -h, -q, -s, -v
 
 **Examples:**
 
@@ -337,6 +344,16 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 - `rake compile --trace`
 - `rake routes`
 - `rake db:migrate`
+- `rake -T`
+- `rake -T db`
+- `rake -P`
+- `rake -W db`
+- `rake --tasks db`
+- `rake --version`
+- `rake db:test:prepare`
+- `rake test`
+- `rake test:models`
+- `rake spec`
 
 ### `rbenv`
 <p class="cmd-url"><a href="https://github.com/rbenv/rbenv#readme">https://github.com/rbenv/rbenv#readme</a></p>
