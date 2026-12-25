@@ -118,22 +118,36 @@ impl<'a> CollectedFlags<'a> {
             | DispatchKind::RequireAny { policy, .. }
             | DispatchKind::WriteFlagged { policy, .. }
             | DispatchKind::Executor { policy, .. } => self.push_policy(policy),
-            DispatchKind::FirstArg { standalone, valued, .. } => {
+            DispatchKind::FirstArg { standalone, valued, loopback_valued, .. } => {
                 self.standalone.push(standalone.as_slice());
                 self.valued.push(valued.as_slice());
+                self.valued.push(loopback_valued.as_slice());
                 self.any_policy = true;
                 self.single_dash_words = false;
             }
             DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
                 self.standalone.push(standalone.as_slice());
-                self.standalone.push(bare_flags.as_slice());
+                self.whole.push(bare_flags.as_slice());
                 self.valued.push(valued.as_slice());
                 self.any_policy = true;
                 self.single_dash_words = false;
             }
-            DispatchKind::Branching { pre_standalone, pre_valued, subs, .. } => {
+            DispatchKind::Branching {
+                bare_flags,
+                pre_standalone,
+                pre_valued,
+                first_arg_standalone,
+                first_arg_valued,
+                first_arg_loopback_valued,
+                subs,
+                ..
+            } => {
+                self.whole.push(bare_flags.as_slice());
                 self.standalone.push(pre_standalone.as_slice());
                 self.valued.push(pre_valued.as_slice());
+                self.standalone.push(first_arg_standalone.as_slice());
+                self.valued.push(first_arg_valued.as_slice());
+                self.valued.push(first_arg_loopback_valued.as_slice());
                 for sub in subs {
                     self.push_sub(sub);
                 }
@@ -254,17 +268,34 @@ impl DispatchKind {
             | DispatchKind::Executor { policy, .. } => {
                 policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next)
             }
-            DispatchKind::FirstArg { standalone, valued, .. } => policy_flag_words(standalone, valued, None, flag, next),
+            DispatchKind::FirstArg { standalone, valued, loopback_valued, .. } => {
+                let normal = policy_flag_words(standalone, valued, None, flag, next);
+                let loopback = policy_flag_words(&[] as &[String], loopback_valued, None, flag, next);
+                merge_next_words(normal, loopback)
+            }
             DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
                 let normal = policy_flag_words(standalone, valued, None, flag, next);
                 let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
                 merge_next_words(normal, bare)
             }
-            DispatchKind::Branching { pre_standalone, pre_valued, bare_flags, subs, .. } => {
-                let pre = policy_flag_words(pre_standalone, pre_valued, None, flag, next);
+            DispatchKind::Branching {
+                bare_flags,
+                pre_standalone,
+                pre_valued,
+                first_arg_standalone,
+                first_arg_valued,
+                first_arg_loopback_valued,
+                subs,
+                ..
+            } => {
                 let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
-                let acc = merge_next_words(pre, bare);
-                subs.iter().fold(acc, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)))
+                let pre = merge_next_words(bare, policy_flag_words(pre_standalone, pre_valued, None, flag, next));
+                let fa = merge_next_words(
+                    policy_flag_words(first_arg_standalone, first_arg_valued, None, flag, next),
+                    policy_flag_words(&[] as &[String], first_arg_loopback_valued, None, flag, next),
+                );
+                let base = merge_next_words(pre, fa);
+                subs.iter().fold(base, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)))
             }
             DispatchKind::VerbChain(spec) => policy_flag_words(&spec.main_standalone, &spec.main_valued, None, flag, next),
             DispatchKind::Custom { subs, handler_policies, fallback, .. } => {
