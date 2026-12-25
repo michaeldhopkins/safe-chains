@@ -96,7 +96,6 @@ wget	-w	--warc-tempdir
 wget	-w	--warc-dedup
 wget	-c	--certificate
 wget	-c	--crl-file
-wget	-e	--egd-file
 wget	-h	--hsts-file
 wget	-l	--load-cookies
 wget	-p	--private-key

@@ -31,7 +31,7 @@ standalone = [
 valued = [
     "--certificate", "--certificate-type", "--ciphers", "--config", "--connect-timeout",
     "--crl-file", "--cut-dirs", "--directory-prefix", "--dns-servers", "--dns-timeout",
-    "--domains", "--egd-file", "--exclude-directories", "--exclude-domains", "--execute",
+    "--domains", "--egd-file", "--exclude-directories", "--exclude-domains",
     "--follow-tags", "--ftp-password", "--ftp-user", "--header", "--hsts-file",
     "--http-password", "--http-user", "--ignore-tags", "--include-directories", "--input-file",
     "--input-metalink", "--level", "--limit-rate", "--load-cookies", "--local-encoding",
@@ -43,7 +43,7 @@ valued = [
     "--secure-protocol", "--start-pos", "--timeout", "--tries", "--user", "--user-agent",
     "--wait", "--waitretry", "--warc-dedup", "--warc-file", "--warc-header", "--warc-max-size",
     "--warc-tempdir", "-A", "-B", "-D", "-I", "-O", "-P", "-Q", "-R", "-T", "-U", "-X", "-Y",
-    "-a", "-e", "-i", "-l", "-o", "-t", "-w"
+    "-a", "-i", "-l", "-o", "-t", "-w"
 ]
 optional_valued = ["--cookies", "--restrict-file-names"]
 examples_safe = [

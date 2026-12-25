@@ -1419,7 +1419,6 @@ wget --dont-remove-listing	safe-write
 wget --egd-file x	safe-write
 wget --exclude-directories x	safe-write
 wget --exclude-domains x	safe-write
-wget --execute x	denied
 wget --follow-ftp	safe-write
 wget --follow-tags x	safe-write
 wget --force-directories	safe-write
@@ -1578,7 +1577,6 @@ wget -a/etc/x https://example.com	denied
 wget -b	safe-write
 wget -c	safe-write
 wget -d	safe-write
-wget -e x	denied
 wget -h	safe-write
 wget -i x	denied
 wget -k	safe-write

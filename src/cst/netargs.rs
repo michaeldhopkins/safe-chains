@@ -285,8 +285,8 @@ fn flag_present(token: &str, flag: &str) -> bool {
     if token.starts_with(flag) {
         return true;
     }
-    let letter = &flag[1..];
-    token[1..].chars().all(|c| c.is_ascii_alphanumeric()) && token[1..].contains(letter)
+    let target = flag.as_bytes()[1];
+    token[1..].bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'#').any(|b| b == target)
 }
 
 /// `verdict`, combined with what a network leaf adds.

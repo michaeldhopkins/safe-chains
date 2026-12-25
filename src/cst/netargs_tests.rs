@@ -421,6 +421,17 @@ proptest! {
         let crate::cst::Cmd::Simple(cmd) = &script.0[0].pipeline.commands[0] else { panic!("not a simple command: {base}") };
         prop_assert!(!simple_carries(cmd), "a quoted or escaped dollar is literal: {} {}", base, quoted);
     }
+
+    #[test]
+    fn a_short_flag_cluster_finds_its_letter_whatever_value_follows(
+        prefix in "[a-zA-Z0-9]{0,3}",
+        letter in "[a-zA-Z]",
+        tail in "[./=_a-zA-Z0-9:-]{0,12}",
+    ) {
+        let flag = format!("-{letter}");
+        let token = format!("-{prefix}{letter}{tail}");
+        prop_assert!(flag_present(&token, &flag), "token `{token}` missed `{flag}`");
+    }
 }
 
 #[test]
