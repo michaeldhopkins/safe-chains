@@ -181,3 +181,51 @@ fn a_secret_name_on_a_link_into_the_project_is_still_refused() {
     assert!(verdict_from(&app, &app, "cat src/a.rs").is_allowed());
     assert!(!verdict_from(&app, &app, "cat ../.ssh/a.rs").is_allowed());
 }
+
+/// GNU `chmod -R` changes everything below a folder named through a link, `-h` or not, so the link
+/// is judged where it leads: the whole project, and a folder outside it.
+#[test]
+fn a_recursive_chmod_of_a_link_is_judged_where_the_link_leads() {
+    let (_dir, home) = listable_home();
+    let _home = enter_home(home.clone());
+    let project = format!("{home}/scfixture");
+    let app = format!("{project}/app");
+    std::fs::create_dir_all(format!("{app}/.git")).expect("repository");
+    let linked = format!("{project}/applink");
+    std::os::unix::fs::symlink("app", &linked).expect("link to the project");
+    std::os::unix::fs::symlink(&home, format!("{app}/away")).expect("link out of the project");
+    let mut approved = Vec::new();
+    for flags in ["-R", "-Rh", "-h -R", "--recursive", "--recursive --no-dereference"] {
+        for (folder, operand) in [(&app, "away"), (&linked, linked.as_str())] {
+            let command = format!("chmod {flags} 777 {operand}");
+            if verdict_from(folder, folder, &command).is_allowed() {
+                approved.push(command);
+            }
+        }
+    }
+    assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
+    for command in ["chmod -R -P 777 away", "chmod -RP 777 away", "chmod -h 777 away", "chmod -R 755 src", "chmod -Rh 755 src"] {
+        assert!(verdict_from(&app, &app, command).is_allowed(), "{command}");
+    }
+}
+
+/// The `cp -r` of macOS is `cp -RL`: it copies what a link leads to, a named one and those below
+/// it, until a `-P` after it. GNU copies the link itself.
+#[test]
+fn a_copy_with_a_small_r_is_judged_where_links_lead() {
+    let (_dir, home) = listable_home();
+    let _home = enter_home(home.clone());
+    let app = format!("{home}/scfixture/app");
+    std::os::unix::fs::symlink(&home, format!("{app}/away")).expect("link to the home");
+    std::os::unix::fs::symlink(format!("{home}/.ssh"), format!("{app}/src/keys")).expect("link below a folder");
+    let mut approved = Vec::new();
+    for command in ["cp -r away /tmp/x", "cp -pr away /tmp/x", "cp -P -r away /tmp/x", "cp -r src /tmp/x"] {
+        if verdict_from(&app, &app, command).is_allowed() {
+            approved.push(command);
+        }
+    }
+    assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
+    for command in ["cp -R away /tmp/x", "cp -r -P away /tmp/x", "cp -R src /tmp/x"] {
+        assert!(verdict_from(&app, &app, command).is_allowed(), "{command}");
+    }
+}

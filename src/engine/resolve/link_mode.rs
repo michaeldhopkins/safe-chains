@@ -6,8 +6,13 @@
 //! links (`cp -L`, `rsync -L`) is looked for anywhere in a flag word, and a long one by any prefix,
 //! so a misread flag can only make the command follow. A flag that makes them act on the link is
 //! read word by word, stopping at a flag that takes a value.
+//!
+//! A recursive command may still go into a folder named through a link: GNU `chmod -R` does unless a
+//! `-P` stops it, and macOS `cp -r` copies what links lead to. Another implementation of the same
+//! name acts on the link, so such a command is judged both ways and the stricter answer stands.
 
 struct Rule {
+    walk: Walk,
     by_default: bool,
     itself_short: &'static [u8],
     itself_long: &'static [&'static str],
@@ -17,7 +22,24 @@ struct Rule {
     valued_long: &'static [&'static str],
 }
 
+/// How a recursive command enters a folder named through a link, where an implementation does: the
+/// flags that make it recurse, the letters that send the walk into the link or keep it out, the
+/// last one winning, and which holds with neither.
+struct Walk {
+    recurse_short: &'static [u8],
+    recurse_long: &'static [&'static str],
+    into_short: &'static [u8],
+    out_short: &'static [u8],
+    into_by_default: bool,
+    /// The letters above also send the walk through the links it meets below the operand.
+    follows_tree: bool,
+}
+
+const NO_WALK: Walk =
+    Walk { recurse_short: b"", recurse_long: &[], into_short: b"", out_short: b"", into_by_default: false, follows_tree: false };
+
 const NONE: Rule = Rule {
+    walk: NO_WALK,
     by_default: false,
     itself_short: b"",
     itself_long: &[],
@@ -29,7 +51,16 @@ const NONE: Rule = Rule {
 
 fn rule(name: &str) -> Option<Rule> {
     Some(match name {
+        // macOS `cp -r` is `cp -RL`.
         "cp" => Rule {
+            walk: Walk {
+                recurse_short: b"Rr",
+                recurse_long: &["--recursive"],
+                into_short: b"r",
+                out_short: b"P",
+                follows_tree: true,
+                ..NO_WALK
+            },
             itself_short: b"Rra",
             itself_long: &["--recursive", "--archive"],
             follow_short: b"LH",
@@ -38,11 +69,21 @@ fn rule(name: &str) -> Option<Rule> {
             valued_long: &["--suffix", "--target-directory"],
             ..NONE
         },
+        // GNU's `-H` default holds beside `-h`, which changes only what is done to a link itself.
         "chmod" => Rule {
+            walk: Walk {
+                recurse_short: b"R",
+                recurse_long: &["--recursive"],
+                into_short: b"HL",
+                out_short: b"P",
+                into_by_default: true,
+                ..NO_WALK
+            },
             itself_short: b"hR",
             itself_long: &["--no-dereference", "--recursive"],
             follow_short: b"LH",
             follow_long: &["--dereference"],
+            valued_long: &["--reference"],
             ..NONE
         },
         "chflags" => Rule { itself_short: b"h", follow_short: b"LH", ..NONE },
@@ -53,20 +94,63 @@ fn rule(name: &str) -> Option<Rule> {
     })
 }
 
-/// Whether the command `words` (its name first) acts on a link named as a source operand.
-pub(crate) fn acts_on_link(words: &[&str]) -> bool {
-    let Some(rule) = words.first().and_then(|w| rule(w.rsplit('/').next().unwrap_or(w))) else {
-        return false;
-    };
-    !follows(&rule, &words[1..]) && (rule.by_default || sets_itself(&rule, &words[1..]))
+/// Whether a command given a link as a source operand acts on the link itself, on what it leads to,
+/// or on either, by implementation.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Reading {
+    Follow,
+    OnLink,
+    Either,
 }
 
-/// Whether the command `words` follows links while it walks a tree (`cp -RL`, `rsync -L`).
+/// How the command `words` (its name first) reads a link named as a source operand.
+pub(crate) fn reading(words: &[&str]) -> Reading {
+    let Some(rule) = words.first().and_then(|w| rule(w.rsplit('/').next().unwrap_or(w))) else {
+        return Reading::Follow;
+    };
+    if follows(&rule, &words[1..]) || !(rule.by_default || sets_itself(&rule, &words[1..])) {
+        Reading::Follow
+    } else if enters_a_named_link(&rule, &words[1..]) {
+        Reading::Either
+    } else {
+        Reading::OnLink
+    }
+}
+
+/// Whether the command `words` follows links while it walks a tree (`cp -RL`, `cp -r`, `rsync -L`).
 pub(crate) fn follows_links(words: &[&str]) -> bool {
     words
         .first()
         .and_then(|w| rule(w.rsplit('/').next().unwrap_or(w)))
-        .is_some_and(|rule| follows(&rule, &words[1..]))
+        .is_some_and(|rule| follows(&rule, &words[1..]) || (rule.walk.follows_tree && enters_a_named_link(&rule, &words[1..])))
+}
+
+/// Whether some implementation's recursive walk goes into a folder named through a link. A letter in
+/// a flag's value can send the walk in, never keep it out.
+fn enters_a_named_link(rule: &Rule, words: &[&str]) -> bool {
+    let walk = &rule.walk;
+    let (mut recurses, mut into) = (false, walk.into_by_default);
+    let mut next_is_value = false;
+    for word in words.iter().take_while(|w| **w != "--") {
+        let mut in_value = std::mem::take(&mut next_is_value);
+        if let Some(long) = word.strip_prefix("--") {
+            let (name, glued) = long.split_once('=').map_or((long, false), |(name, _)| (name, true));
+            recurses |= name.len() >= 3 && walk.recurse_long.iter().any(|f| f[2..].starts_with(name));
+            next_is_value = !glued && rule.valued_long.iter().any(|f| f[2..] == *name);
+            continue;
+        }
+        let Some(cluster) = word.strip_prefix('-') else { continue };
+        for (at, b) in cluster.bytes().enumerate() {
+            recurses |= walk.recurse_short.contains(&b);
+            into |= walk.into_short.contains(&b);
+            into &= in_value || !walk.out_short.contains(&b);
+            if rule.valued_short.contains(&b) {
+                next_is_value = at + 1 == cluster.len();
+                in_value = true;
+            }
+        }
+    }
+    recurses && into
 }
 
 /// Whether `rsync` writes through links to folders already in its destination (`-K`).
@@ -79,7 +163,7 @@ pub(crate) fn keeps_dest_links(words: &[&str]) -> bool {
 /// source, follows links while it walks, and writes through links to folders in its destination.
 #[derive(Clone, Copy)]
 pub(crate) struct Links {
-    pub on_link: bool,
+    pub reading: Reading,
     pub follow: bool,
     pub dest: DestLinks,
 }
@@ -104,19 +188,32 @@ impl Links {
     pub(crate) fn of(tokens: &[crate::parse::Token]) -> Links {
         let words: Vec<&str> = tokens.iter().map(crate::parse::Token::as_str).collect();
         Links {
-            on_link: acts_on_link(&words),
+            reading: reading(&words),
             follow: follows_links(&words),
             dest: if keeps_dest_links(&words) { DestLinks::WrittenThrough } else { DestLinks::Replaced },
         }
     }
 }
 
-/// Runs `judge` on the link itself when the command `tokens` acts on it, else as usual.
-pub(crate) fn judged<T>(tokens: &[crate::parse::Token], judge: impl FnOnce() -> T) -> T {
-    if acts_on_link(&tokens.iter().map(crate::parse::Token::as_str).collect::<Vec<_>>()) {
-        crate::pathctx::on_the_link(judge)
-    } else {
-        judge()
+/// Judges under each reading that applies. `listed` names the operands and what lies below them: a
+/// command read both ways lists the tree once, as followed, since through the link it reaches all
+/// that the link itself does, and judges the operands alone on the link.
+pub(crate) fn judged_walk<T>(
+    tokens: &[crate::parse::Token],
+    operands: &[&str],
+    listed: impl Fn() -> Vec<String>,
+    judge: impl Fn(&String) -> T,
+) -> Vec<T> {
+    let walked = || listed().iter().map(&judge).collect::<Vec<T>>();
+    let named = || operands.iter().map(|p| judge(&(*p).to_string())).collect::<Vec<T>>();
+    match reading(&tokens.iter().map(crate::parse::Token::as_str).collect::<Vec<_>>()) {
+        Reading::Follow => walked(),
+        Reading::OnLink => crate::pathctx::on_the_link(walked),
+        Reading::Either => {
+            let mut judged = walked();
+            judged.extend(crate::pathctx::on_the_link(named));
+            judged
+        }
     }
 }
 
@@ -164,7 +261,31 @@ fn sets_itself(rule: &Rule, words: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::acts_on_link;
+    use super::{Reading, follows_links, reading};
+
+    fn acts_on_link(words: &[&str]) -> bool {
+        reading(words) == Reading::OnLink
+    }
+
+    /// A recursive command one implementation takes into the folder a link names, and another does
+    /// not; then the forms no implementation takes into it.
+    #[test]
+    fn a_recursive_walk_some_implementation_takes_into_a_named_link_is_read_both_ways() {
+        let read = |line: &str| reading(&line.split_whitespace().collect::<Vec<_>>());
+        for line in [
+            "chmod -R 755 l", "chmod -Rh 755 l", "chmod -h -R 755 l", "chmod --recursive 755 l", "chmod --recurs -h 755 l",
+            "chmod 755 l -R -h", "chmod -R --reference -P l", "cp -r l x", "cp -pr l x", "cp -P -r l x", "/bin/cp -r l x",
+        ] {
+            assert_eq!(read(line), Reading::Either, "{line}");
+        }
+        for line in ["chmod -R -P 755 l", "chmod -RP 755 l", "chmod -h 755 l", "cp -R l x", "cp -r -P l x", "cp -a l x"] {
+            assert_eq!(read(line), Reading::OnLink, "{line}");
+        }
+        assert!(follows_links(&["cp", "-r", "l", "x"]));
+        assert!(!follows_links(&["cp", "-r", "-P", "l", "x"]));
+        assert!(!follows_links(&["cp", "-R", "l", "x"]));
+        assert!(!follows_links(&["chmod", "-R", "755", "l"]));
+    }
 
     fn on(line: &str) -> bool {
         acts_on_link(&line.split_whitespace().collect::<Vec<_>>())
@@ -172,10 +293,8 @@ mod tests {
 
     #[test]
     fn a_recursive_copy_acts_on_the_link() {
-        for line in [
-            "cp -R l x", "cp -a l x", "/bin/cp -pR l x", "cp --recursive l x", "chmod -h 644 l", "chmod -R 755 l",
-            "chmod --recursive 755 l", "chflags -h uchg l",
-        ] {
+        // A recursive `chmod` is not among these: GNU's goes into the folder the link names.
+        for line in ["cp -R l x", "cp -a l x", "/bin/cp -pR l x", "cp --recursive l x", "chmod -h 644 l", "chflags -h uchg l"] {
             assert!(on(line), "{line}");
         }
         assert!(on("rsync -a l x"));
@@ -194,7 +313,8 @@ mod tests {
         for line in ["chmod -R -L 755 l", "chmod -RH 755 l", "chmod -h --dereference 755 l"] {
             assert!(!on(line), "{line}");
         }
-        assert!(on("chmod -R 755 l"));
+        // `-P` keeps every implementation's walk out of the link.
+        assert!(on("chmod -R -P 755 l"));
     }
 
     /// `chflags -H` and `-L` act only beside `-R`, which `-h` refuses.
@@ -217,7 +337,8 @@ mod tests {
     }
 
     mod properties {
-        use super::super::{acts_on_link, follows_links};
+        use super::super::follows_links;
+        use super::acts_on_link;
         use proptest::prelude::*;
 
         const FLAGS: [&str; 14] = ["-R", "-a", "-r", "-p", "-t", "-S", "--suffix", "--recursive", "-h", "-v", "x", "l", "--", "-n"];

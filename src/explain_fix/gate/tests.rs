@@ -709,3 +709,30 @@ fn an_address_given_to_an_unknown_command_in_a_known_project_is_not_a_boundary()
         assert_eq!(gate_kind(cmd, &explanation, &|c| crate::is_safe_command(c), &|_| false), GateKind::NotYet, "{cmd}");
     }
 }
+
+/// The root is held as the disk has it, so a path spelled through a link to the project never
+/// starts under it as written.
+#[test]
+fn a_link_is_met_in_a_project_named_through_a_link() {
+    in_linked_workspace(|root| {
+        let holder = tempfile::tempdir().expect("tempdir");
+        let alias = holder.path().join("alias");
+        std::os::unix::fs::symlink(root, &alias).expect("link to the workspace");
+        let alias = alias.to_string_lossy().into_owned();
+        in_project(alias.clone(), || {
+            for word in ["key", "out/hosts"] {
+                assert!(leads_out_through_a_link(&format!("{alias}/{word}")), "{word} under the link");
+                assert!(leads_out_through_a_link(&format!("{root}/{word}")), "{word} under the folder");
+            }
+            assert!(!leads_out_through_a_link(&format!("{alias}/a.txt")));
+        });
+    });
+}
+
+#[test]
+fn a_working_folder_that_is_a_link_out_of_the_project_leads_out() {
+    in_linked_workspace(|root| {
+        let _ctx = enter(PathCtx::new(Some(format!("{root}/out")), crate::pathctx::Root::Known(root.to_string()), None));
+        assert!(leads_out_through_a_link("hosts"));
+    });
+}

@@ -98,7 +98,9 @@ fn an_unquoted_glob_whose_literal_is_a_symlink_is_the_match() {
             (&format!("rm {abs}/foo[bar]/hooks/pre-commit"), false),
             ("chmod 755 foo[bar]", false),
             ("rm foo[bar]/hooks/pre-commit", false),
-            (&format!("chmod -R 755 {abs}/foo[bar]"), true),
+            // The glob's match `foob` is a link into `.git`, which GNU `chmod -R` goes into.
+            (&format!("chmod -R 755 {abs}/foo[bar]"), false),
+            (&format!("chmod -R -P 755 {abs}/foo[bar]"), true),
             (&format!("rm -rf {abs}/foo[bar]"), true),
             ("rm -rf foo[bar]", true),
             (&format!("chmod 755 '{abs}/foo[bar]'"), false),
@@ -108,18 +110,21 @@ fn an_unquoted_glob_whose_literal_is_a_symlink_is_the_match() {
 }
 
 #[test]
-fn a_recursive_chmod_does_not_follow_the_operand_symlink() {
+fn a_recursive_chmod_follows_the_operand_symlink_unless_told_not_to() {
     let (_dir, root) = project();
     file(format!("{root}/repo/.git/hooks/pre-commit"));
     link("repo/.git", format!("{root}/link"));
     link("repo/.git", format!("{root}/only[ok]"));
+    // GNU `chmod -R` changes everything below the folder a named link leads to; `-P` stops it.
     expect(
         &root,
         &[
-            ("chmod -R 755 link", true),
-            ("chmod --recursive 755 link", true),
-            ("chmod -R 755 'only[ok]'", true),
-            ("chmod -R 755 only[ok]", true),
+            ("chmod -R 755 link", false),
+            ("chmod --recursive 755 link", false),
+            ("chmod -R 755 'only[ok]'", false),
+            ("chmod -R 755 only[ok]", false),
+            ("chmod -R -P 755 link", true),
+            ("chmod -R -P 755 'only[ok]'", true),
             ("chmod 755 link", false),
             ("chmod 755 'only[ok]'", false),
             ("chmod -R 755 link/", false),

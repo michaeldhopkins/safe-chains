@@ -161,6 +161,7 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
         i += 1;
     }
     let last_write = matches!(spec.shape, Shape::LastWrite | Shape::Remote);
+    use crate::engine::resolve::link_mode::Reading;
     let links = crate::engine::resolve::link_mode::Links::of(tokens);
     let skip = role::skip_first_adding_its_folder(spec, positional_role, tokens, &mut positionals);
     positionals.iter().enumerate().any(|(idx, &p)| {
@@ -183,7 +184,13 @@ pub(super) fn walk_for(spec: &RoleSpec, tokens: &[Token], standalone: &dyn Fn(&s
         let role = if last_write && idx + 1 == positionals.len() { Role::Write } else { positional_role };
         let judged =
             || gate_at(wpos, role, p) || copy_reaches(p, &positionals, links, (last_write && role == Role::ReadTree, role == Role::Write));
-        if links.on_link && role != Role::Write { crate::pathctx::on_the_link(judged) } else { judged() }
+        match links.reading {
+            _ if role == Role::Write => judged(),
+            Reading::Follow => judged(),
+            Reading::OnLink => crate::pathctx::on_the_link(judged),
+            // The tree is listed once, as followed; only the operand itself differs on the link.
+            Reading::Either => judged() || crate::pathctx::on_the_link(|| gate_at(wpos, role, p)),
+        }
     })
 }
 

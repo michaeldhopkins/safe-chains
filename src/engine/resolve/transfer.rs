@@ -44,7 +44,14 @@ pub(super) fn resolve_transfer(
     };
     let recursive = t.recursive_flags.iter().any(|f| behavior_flag_present(tokens, f));
     let words: Vec<&str> = tokens.iter().map(Token::as_str).collect();
-    let (on_link, follow) = (super::link_mode::acts_on_link(&words), super::link_mode::follows_links(&words));
+    let (reading, follow) = (super::link_mode::reading(&words), super::link_mode::follows_links(&words));
+    // Read both ways, the tree is listed once, as followed: that reaches all the link itself does.
+    let link_modes: &[bool] = match reading {
+        super::link_mode::Reading::Follow => &[false],
+        super::link_mode::Reading::OnLink => &[true],
+        super::link_mode::Reading::Either => &[false, true],
+    };
+    let walks_on_link = reading == super::link_mode::Reading::OnLink;
     let transfer_scale = breadth_scale(&sources, recursive);
     // A relocate REMOVES its source, so the source name stops referring to anything: that is a
     // REBIND, not merely a write, and it is what makes `mv ~/.config elsewhere` a relocation of the
@@ -66,25 +73,29 @@ pub(super) fn resolve_transfer(
     let replaced = t.rebinds_destination && !dest_is_container && !dest.ends_with('/') && replaces(dest, no_deref);
     let targets = if t.rebinds_destination { link_targets(t, &sources, dest, (dest_is_container, replaced), &set) } else { Vec::new() };
     let read_at: Vec<&str> = if t.rebinds_destination { targets.iter().map(String::as_str).collect() } else { sources.clone() };
-    let mut prof = transfer_profile(
-        &read_at,
-        dest,
-        transfer_scale,
-        Placing { face: source_face, on_link, dest_is_entry: replaced },
-        dest_face,
-        |loc, sc| match t.source {
-            TransferSource::Observe => observes(loc, sc, "transfer reads the source at its locus"),
-            TransferSource::Relocate => relocates(loc, sc),
-        },
-        |loc, sc| overwrites(loc, sc, no_clobber),
-    );
+    let mut prof = Profile::of(Vec::new());
+    for &on_link in link_modes {
+        let one = transfer_profile(
+            &read_at,
+            dest,
+            transfer_scale,
+            Placing { face: source_face, on_link, dest_is_entry: replaced },
+            dest_face,
+            |loc, sc| match t.source {
+                TransferSource::Observe => observes(loc, sc, "transfer reads the source at its locus"),
+                TransferSource::Relocate => relocates(loc, sc),
+            },
+            |loc, sc| overwrites(loc, sc, no_clobber),
+        );
+        prof.capabilities.extend(one.capabilities);
+    }
     prof.capabilities.extend(flag_caps);
     prof.capabilities.extend(targets.iter().map(String::as_str).map(reaches));
     if recursive && !t.rebinds_destination {
         let landed = |source: &&str| super::frozen_reach::landed(source, dest, follow);
         let landed = sources
             .iter()
-            .flat_map(|source| if on_link { crate::pathctx::on_the_link(|| landed(source)) } else { landed(source) });
+            .flat_map(|source| if walks_on_link { crate::pathctx::on_the_link(|| landed(source)) } else { landed(source) });
         prof.capabilities
             .extend(landed.map(|at| overwrites(locus::write_locus(&at), Scale::Single, no_clobber)));
         let through = sources.iter().filter(|_| follow).flat_map(|source| super::frozen_reach::read_through(source));

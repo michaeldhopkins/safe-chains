@@ -7,20 +7,28 @@
 pub(super) fn leads_out_through_a_link(word: &str) -> bool {
     // In the unknown folder the command still runs in the folder the harness reported, so that is
     // where its links are met.
-    let Some(cwd) = crate::pathctx::folder_on_disk().map(|cwd| crate::pathctx::physical_directory(&cwd)) else {
+    let Some(spelled) = crate::pathctx::folder_on_disk() else {
         return false;
     };
+    let physical = crate::pathctx::physical_directory(&spelled);
     // With no known root the working directory is the most that can be taken as the workspace, so a
     // link met in it that leads anywhere else counts as leading out.
     let root = match crate::pathctx::root() {
         crate::pathctx::Root::Known(root) => std::path::PathBuf::from(root),
-        crate::pathctx::Root::Unknown => std::path::PathBuf::from(&cwd),
+        crate::pathctx::Root::Unknown => std::path::PathBuf::from(&physical),
     };
     let expanded = expand_home(word);
-    let full = std::path::Path::new(&cwd).join(&expanded);
+    // A relative word is read under the folder as the disk has it, where `..` climbs from, and as
+    // spelled, which may itself go through a link; either form can meet a link leading out.
+    let leads_out = |cwd: &str| leads_out_from(&std::path::Path::new(cwd).join(&expanded), &root);
+    leads_out(&physical) || (spelled != physical && leads_out(&spelled))
+}
+
+fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
     // Walked as written, so a path that ends outside the workspace is left to the other checks,
-    // which judge it as written; only links met inside the workspace count. The root's own place
-    // on disk is the workspace by definition.
+    // which judge it as written; only links met inside the workspace count. The root is held as the
+    // disk has it, so another spelling of it is read as it, and its own links are the workspace by
+    // definition.
     let mut at = std::path::PathBuf::from("/");
     let mut crossed = false;
     for part in full.components() {
@@ -31,15 +39,22 @@ pub(super) fn leads_out_through_a_link(word: &str) -> bool {
             std::path::Component::Normal(name) => {
                 at.push(name);
                 crossed |=
-                    at.starts_with(&root) && at != root && std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink());
+                    at.starts_with(root) && at != root && std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink());
+                if at != root
+                    && at
+                        .to_str()
+                        .is_some_and(|text| std::path::Path::new(&crate::pathctx::physical_directory(text)) == root)
+                {
+                    at = root.to_path_buf();
+                }
             }
             _ => {}
         }
     }
-    if !crossed || !at.starts_with(&root) {
+    if !crossed || !at.starts_with(root) {
         return false;
     }
-    let (Ok(real), Ok(workspace)) = (std::fs::canonicalize(&full), std::fs::canonicalize(&root)) else {
+    let (Ok(real), Ok(workspace)) = (std::fs::canonicalize(full), std::fs::canonicalize(root)) else {
         return true;
     };
     let text = real.to_string_lossy();

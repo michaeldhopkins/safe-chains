@@ -659,8 +659,8 @@ fn resolve_behavior(spec: &crate::registry::types::BehaviorSpec, tokens: &[Token
                 Operation::Mutate => mutates(classify_locus(p), scale, "behavior: in-place mutate"),
                 _ => Capability::worst("behavior: unsupported write operation — worst-cased (§0)"),
             };
-            let mut caps: Vec<Capability> =
-                link_mode::judged(tokens, || frozen_reach::with_reached(spec, &operands, tokens).iter().map(judge).collect());
+            let listed = || frozen_reach::with_reached(spec, &operands, tokens);
+            let mut caps: Vec<Capability> = link_mode::judged_walk(tokens, &operands, listed, judge);
             caps.extend(flag_caps);
             Profile::of(caps)
         }
