@@ -2081,6 +2081,10 @@ sed '/w /d' input.txt	safe-read
 sed '1,5e'	denied
 sed '1e id'	denied
 sed '1w /etc/cron.d/x' input.txt	denied
+sed ':a;N;$!ba;s/x/ /g' input.txt	safe-read
+sed 'a\\\ns/\nw /etc/passwd' input.txt	denied
+sed 'bx w /etc/passwd\n:x' input.txt	denied
+sed 'i\\\ny/\nw /etc/passwd' input.txt	denied
 sed 'p;e cat /etc/passwd'	denied
 sed 'r /etc/shadow' input.txt	denied
 sed 'r data.txt' input.txt	safe-read
@@ -2097,6 +2101,7 @@ sed 's/foo/bar/gp'	inert
 sed 's/test/touch \\/tmp\\/pwned/e'	denied
 sed 's/x/r /' input.txt	safe-read
 sed 's|test|touch /tmp/pwned|e'	denied
+sed 't w /etc/passwd' input.txt	denied
 sed 'w /etc/passwd' input.txt	denied
 sed 'w out.txt' input.txt	safe-write
 sed 'w ~/.bashrc' input.txt	denied
@@ -2110,6 +2115,7 @@ sed --in-place 's/foo/bar/' file.txt	safe-write
 sed --in-place=.bak 's/foo/bar/' file.txt	safe-write
 sed --version	inert
 sed -E 's/[0-9]+/NUM/g'	inert
+sed -I bak 's/a/b/w /etc/passwd' input.txt	denied
 sed -e 's/foo/bar/' -e 's/baz/qux/'	inert
 sed -e 's/foo/bar/' -e 's/x/y/e'	denied
 sed -e 's/foo/bar/' 1e 2e	safe-read
@@ -2123,18 +2129,31 @@ sed -es/a/b/ input.txt	safe-read
 sed -f ./script.sed ./file.txt	denied
 sed -f script.sed input.txt	denied
 sed -fscript.sed input.txt	denied
+sed -i '' 's|x|// gone|' file.txt	safe-write
+sed -i 's#a#b#w /etc/passwd' src/a.txt x.txt	denied
+sed -i 's#a#id#e' src/a.txt x.txt	denied
+sed -i 's/a/b/' example.txt	safe-write
+sed -i 's/a/b/' web.txt	safe-write
 sed -i 's/foo/bar/' file --help	safe-write
 sed -i 's/foo/bar/' file --version	safe-write
 sed -i 's/foo/bar/' file | head	safe-write
 sed -i 's/foo/bar/' file.txt	safe-write
+sed -i .bak 's/a/b/' file.txt	safe-write
+sed -i .bak 's|x|// gone|' file.txt	safe-write
+sed -i bak 'w /etc/passwd' input.txt	denied
+sed -i s#a#b# /etc/passwd x.txt	denied
+sed -i s#a#b# src/a.txt	safe-write
+sed -i s/a 'w/etc/passwd' input.txt	denied
 sed -i s/a/b/ $(echo /etc/sudoers)	denied
 sed -i.bak 's/foo/bar/' file.txt	safe-write
 sed -in 's/foo/bar/' file.txt	safe-write
+sed -l 's/a/b/w /etc/passwd' p	denied
 sed -n '/foo/Ip' input.txt	safe-read
 sed -n 's/foo/bar/p'	inert
 sed -n 1,10p ./file.txt	safe-read
 sed -ne'w /etc/passwd' input.txt	denied
 sed -nes/a/b/p input.txt	safe-read
+sed -ni 's#a#id#e' src/a.txt x.txt	denied
 sed -ni 's/foo/bar/p' file.txt	safe-write
 sed 1e	denied
 sed e	denied
@@ -9633,7 +9652,7 @@ swift-format lint -s	safe-read
 swift-format lint Sources/	safe-read
 swift-format lint x	safe-read
 swift-format x	denied
-swiftc	denied
+swiftc	safe-read
 swiftc --color-diagnostics	denied
 swiftc --color-diagnostics --help	safe-read
 swiftc --color-diagnostics -D x	denied

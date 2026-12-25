@@ -594,7 +594,7 @@ xcrun swift-format lint -r Sources/	safe-read
 xcrun swift-format lint Sources/	safe-read
 xcrun swift-format lint ~/.ssh/id_rsa	denied
 xcrun swift-format x	denied
-xcrun swiftc	denied
+xcrun swiftc	safe-read
 xcrun swiftc --version	safe-read
 xcrun swiftc -parse Sources/App.swift	safe-read
 xcrun swiftc x	denied

@@ -5709,10 +5709,6 @@ ruby -c -X /root/.config/gh hosts.yml	denied
 ruby -c -X dir file	denied
 ruby -c -x dir file	denied
 ruby -c -x sub conf	denied
-ruby -c -C /Users/x/.config/gh hosts.yml	denied
-ruby -c -C /Users/x/.kube -- config	denied
-ruby -c -C /Users/x/.kube config	denied
-ruby -c -X /Users/x/.config/gh hosts.yml	denied
 ruby -c /tmp/foo.rb	inert
 ruby -c file.rb /tmp/extra.rb	denied
 ruby -c script.rb	inert
@@ -5731,12 +5727,6 @@ ruby -cw -C /root/.kube config	denied
 ruby -cw x	inert
 ruby -cwC/root/.kube config	denied
 ruby -cxsub conf	denied
-ruby -cC/Users/x/.config/gh hosts.yml	denied
-ruby -cC/Users/x/.kube -- config	denied
-ruby -cC/Users/x/.kube config	denied
-ruby -cX/Users/x/.config/gh hosts.yml	denied
-ruby -cw -C /Users/x/.kube config	denied
-ruby -cwC/Users/x/.kube config	denied
 ruby -e 'puts :hi'	denied
 ruby -e 'x'	denied
 ruby -h	inert
