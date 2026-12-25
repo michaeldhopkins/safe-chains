@@ -753,9 +753,22 @@ owed = [
 "src/pathgate/handlers/ncu.rs" = ["manifest_role_follows_upgrade_flag_in_every_position"]
 "src/pathgate/handlers/plist.rs" = ["plist_readers_are_never_laxer_than_cat", "a_non_option_dash_o_never_relaxes_a_rewrite"]
 "src/pathgate/handlers/url_download.rs" = [
-  "url_derived_filename_agrees_with_explicit_curl_output",
+  "every_downloader_entry_asks_for_any_url_naming_a_protected_file",
+  "ftp_typecode_is_stripped_and_query_or_wildcard_is_unknown",
   "ordinary_url_filenames_remain_allowed_for_curl_and_wget",
   "globbed_or_unreadable_urls_always_deny_when_deriving_filename",
+]
+"src/pathgate/handlers/url_download/extract.rs" = [
+  "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",
+  "src/pathgate/handlers/url_download.rs::ordinary_url_filenames_remain_allowed_for_curl_and_wget",
+]
+"src/pathgate/handlers/url_download/extract_http.rs" = [
+  "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",
+  "src/pathgate/handlers/url_download.rs::ordinary_url_filenames_remain_allowed_for_curl_and_wget",
+]
+"src/pathgate/handlers/url_download/extract_remote.rs" = [
+  "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",
+  "src/pathgate/handlers/url_download.rs::ordinary_url_filenames_remain_allowed_for_curl_and_wget",
 ]
 "src/pathgate/handlers/xattr.rs" = ["bare_and_name_only_xattr_never_deny_while_writes_to_protected_paths_always_deny"]
 "src/policy.rs" = [
@@ -897,6 +910,7 @@ owed = [
 "src/engine/resolve/regions/grant_faces.rs" = "reads HOME to place the grants it merges"
 "src/engine/resolve/regions/metadata.rs" = "reads the process-wide region table and the running OS"
 "src/engine/resolve/regions/opencode_places.rs" = "reads environment variables and filesystem links to find where OpenCode keeps its settings"
+"src/engine/resolve/regions/opencode_places/programs.rs" = "reads PATH and current_exe to locate safe-chains binaries and test whether a folder holds protected locations"
 "src/engine/resolve/regions/hypothetical.rs" = "holds the thread-local hypothetical grant and reads HOME"
 "src/engine/resolve/regions/glob_protection.rs" = "reads the process-wide region table and HOME"
 "src/engine/resolve/regions/protection.rs" = "reads the process-wide region table and HOME"

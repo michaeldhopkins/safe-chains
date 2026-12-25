@@ -24,6 +24,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ("src/pathctx/root.rs", 1, "an unknown root stays unknown"),
     ("src/pathgate/folder_code.rs", 2, "the folder is foreign"),
     ("src/pathgate/handlers/jj.rs", 1, "the working directory counts as moved from the root"),
+    ("src/pathgate/handlers/url_download.rs", 1, "an unknown downloaded filename asks when the project root is unknown"),
 ];
 
 /// The files that read the context's raw `root` field instead of [`super::root`], with how many

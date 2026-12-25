@@ -71,6 +71,21 @@ local = [
   "pg_test_timing", "pg_upgrade", "pg_verifybackup", "pg_waldump", "pg_walsummary",
 ]
 
+# Network commands that can write local files only via explicit gated flags or non-download tasks
+# (DB admin, cloud/platform CLIs, scaffolders, Nix store, explicit report/output flags). Every other
+# network command with write capability must declare `download = "..."` in its path gate;
+# `every_network_file_writer_declares_its_download_filename_source` fails on any unclassified writer.
+not_downloaders = [
+  "artillery", "bsqldb", "bsqlodbc", "cdk", "clever", "clusterdb", "codex",
+  "create-next-app", "create-react-app", "create-vite", "createdb", "createuser", "defncopy",
+  "dropdb", "dropuser", "hurl", "iperf3", "jira", "k6", "kgetcred", "kinit",
+  "koyeb", "masscan", "mc", "mongodump", "mongoexport", "mongoimport", "mongorestore", "mysqlcheck",
+  "nix-prefetch-url", "nomad", "northflank", "oras", "pg_basebackup",
+  "pg_receivewal", "pg_recvlogical", "pg_rewind", "pgbench", "railway",
+  "rclone", "reindexdb", "render", "safety", "scalingo", "sentry-cli",
+  "ssh-copy-id", "stapler", "supabase", "tailscale", "vacuumdb", "vegeta", "weasyprint", "wkhtmltopdf",
+]
+
 # HTTP clients whose request items read a file: `field@FILE` uploads it, `field=@FILE` and
 # `field:=@FILE` embed its text, `@FILE` sends it as the body. Each lists the flags whose value is
 # the next word and may hold an `@` (a user name), so that word is not read as an item.

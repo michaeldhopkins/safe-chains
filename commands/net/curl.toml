@@ -50,4 +50,4 @@ standalone = [
 ]
 
 [command.path_gate]
-handler = "curl_download"
+download = "curl"

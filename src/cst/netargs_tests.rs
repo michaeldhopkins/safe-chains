@@ -246,6 +246,7 @@ fn word_matching() {
 struct FullList {
     commands: HashSet<String>,
     local: HashSet<String>,
+    not_downloaders: HashSet<String>,
     request_item_files: HashMap<String, Vec<String>>,
     file_inputs: HashMap<String, Vec<String>>,
     subcommands: HashMap<String, Vec<String>>,
@@ -304,6 +305,82 @@ fn every_command_in_a_network_directory_is_classified() {
     assert!(orphan.is_empty(), "file_inputs for a command not in `commands`: {orphan:?}");
     let orphan_items: Vec<&String> = list.request_item_files.keys().filter(|n| !list.commands.contains(*n)).collect();
     assert!(orphan_items.is_empty(), "request_item_files for a command not in `commands`: {orphan_items:?}");
+}
+
+#[test]
+fn every_network_file_writer_declares_its_download_filename_source() {
+    let list: FullList = toml::from_str(include_str!("../../network.toml")).expect("network.toml is valid");
+    let mut writers: Vec<String> = Vec::new();
+    for doc in crate::docs::all_command_docs() {
+        let name = doc.name;
+        if !list.commands.contains(&name) {
+            continue;
+        }
+        let writes = crate::pathgate::positional_write_gate(&name) != crate::pathgate::PositionalWriteGate::None
+            || crate::pathgate::declares_write_flag(&name)
+            || crate::pathgate::command_download_source(&name).is_some()
+            || doc.description.contains("SafeWrite")
+            || command_toml_can_write(&name);
+        if writes {
+            writers.push(name);
+        }
+    }
+    writers.sort();
+    writers.dedup();
+    assert!(writers.len() >= 15, "expected at least 15 network file writers, found {}", writers.len());
+    let missing: Vec<&String> = writers
+        .iter()
+        .filter(|name| crate::pathgate::command_download_source(name).is_none() && !list.not_downloaders.contains(*name))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "every network-to-file command must declare `download = \"...\"` in its path gate (or be listed in `not_downloaders` in network.toml):\n{missing:?}"
+    );
+    let both: Vec<&String> = list
+        .not_downloaders
+        .iter()
+        .filter(|name| crate::pathgate::command_download_source(name).is_some())
+        .collect();
+    assert!(both.is_empty(), "listed in `not_downloaders` AND declares `download`: {both:?}");
+    let stale: Vec<&String> = list.not_downloaders.iter().filter(|name| !writers.contains(*name)).collect();
+    assert!(stale.is_empty(), "stale `not_downloaders` entries in network.toml: {stale:?}");
+}
+
+fn command_toml_can_write(target: &str) -> bool {
+    fn walk(dir: &std::path::Path, target: &str) -> bool {
+        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() && walk(&p, target) {
+                return true;
+            }
+            if p.extension().is_none_or(|e| e != "toml") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&p) else { continue };
+            let Ok(doc) = toml::from_str::<toml::Value>(&text) else { continue };
+            let Some(cmds) = doc.get("command").and_then(toml::Value::as_array) else { continue };
+            for cmd in cmds {
+                if cmd.get("name").and_then(toml::Value::as_str) != Some(target) {
+                    continue;
+                }
+                if cmd.get("level").and_then(toml::Value::as_str) == Some("SafeWrite") {
+                    return true;
+                }
+                if cmd.get("write_flags").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty()) {
+                    return true;
+                }
+                if cmd.get("sub").and_then(toml::Value::as_array).is_some_and(|subs| {
+                    subs.iter().any(|s| s.get("level").and_then(toml::Value::as_str) == Some("SafeWrite"))
+                }) {
+                    return true;
+                }
+                return false;
+            }
+        }
+        false
+    }
+    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands"), target)
 }
 
 /// Every approved invocation of a network command in the verdict snapshot, as the corpus the

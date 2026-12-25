@@ -1,305 +1,226 @@
-//! URL-derived download filenames for `curl` and `wget`.
+//! Unified filename decision for every command that writes a downloaded file.
 //!
-//! `curl -O` / `--remote-name` / `--remote-name-all` and `wget` without `-O` derive the local
-//! output filename from the URL rather than from an explicit path flag. Each derived name is
-//! judged through the same write gate as `curl -o <name>`; server-chosen names (`-J`,
-//! `--remote-header-name`, `--content-disposition`, `--trust-server-names`), URLs with globs, and
-//! URLs whose filename cannot be read fail closed.
+//! Every downloader entry declares `download = "<source>"` in its path gate. Its tokens are parsed
+//! into a destination folder and sources (`extract`), and every source passes through one function
+//! (`resolve_written_name` + `judge_download`):
+//! - `WrittenName::Exact(names)` is judged identically to `curl -o <folder>/<name>`.
+//! - `WrittenName::Unknown` asks if anything protected could be written in that folder (project
+//!   root, a folder holding a harness's config or hooks, a folder on `PATH`, `.git`/frozen). In an
+//!   ordinary subfolder (`vendor/`, `downloads/`, `backup/`) it answers as the write gate does now.
+
+use serde::Deserialize;
 
 use super::{Role, gate};
 use crate::parse::Token;
 
-#[derive(Clone, Copy)]
-enum UrlTool {
+mod extract;
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DownloadSource {
     Curl,
-    Wget { force_dirs: bool },
+    Wget,
+    Aria2c,
+    Httpie,
+    Scp,
+    Rsync,
+    YtDlp,
+    Degit,
 }
 
-enum CurlOutput<'a> {
-    RemoteName,
-    Explicit(Option<&'a str>),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SourceKind {
+    HttpUrl,
+    Url { allow_ftp: bool, allow_bare_host: bool, index_on_dir: bool, force_dirs: bool },
+    RemotePath,
+    Unknown,
 }
 
-#[derive(Default)]
-struct CurlSegment<'a> {
-    urls: Vec<&'a str>,
-    outputs: Vec<CurlOutput<'a>>,
-    remote_name_all: bool,
-    output_dir: Option<&'a str>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum WrittenName {
+    Exact(Vec<String>),
+    Unknown,
 }
 
-fn check_curl_segment(seg: &CurlSegment<'_>) -> bool {
-    if let Some(dir) = seg.output_dir
-        && seg.outputs.iter().any(|out| match out {
-            CurlOutput::Explicit(opt) => match opt.filter(|p| !p.is_empty()) {
-                None => true,
-                Some(path) if path != "-" && !path.starts_with(['/', '~']) => {
-                    gate(Role::Write, &format!("{}/{path}", dir.trim_end_matches('/')))
-                }
-                Some(_) => false,
-            },
-            CurlOutput::RemoteName => false,
-        })
-    {
-        return true;
+pub(crate) fn check_download(source: DownloadSource, tokens: &[Token]) -> bool {
+    match extract::extract(source, tokens) {
+        extract::DownloadPlan::Deny => true,
+        extract::DownloadPlan::Check { explicit_writes, batches } => {
+            explicit_writes.iter().any(|path| gate(Role::Write, path))
+                || batches.iter().any(|batch| judge_download(batch.dest_dir, &batch.sources))
+        }
     }
-    let has_remote = seg.remote_name_all || seg.outputs.iter().any(|o| matches!(o, CurlOutput::RemoteName));
-    if !has_remote {
+}
+
+pub(crate) fn judge_download(dest_dir: Option<&str>, sources: &[(&str, SourceKind)]) -> bool {
+    if sources.is_empty() {
         return false;
     }
-    let dangling = seg
-        .outputs
-        .get(seg.urls.len()..)
-        .is_some_and(|rest| rest.iter().any(|o| matches!(o, CurlOutput::RemoteName)));
-    if seg.urls.is_empty() || dangling {
+    if dest_dir == Some("") {
         return true;
     }
-    seg.urls.iter().enumerate().any(|(slot, &url)| {
-        let writes_remote = match seg.outputs.get(slot) {
-            Some(CurlOutput::RemoteName) => true,
-            Some(CurlOutput::Explicit(_)) => false,
-            None => seg.remote_name_all,
-        };
-        writes_remote && url_target_denied(url, seg.output_dir, UrlTool::Curl)
+    sources.iter().any(|&(source, kind)| match resolve_written_name(source, kind) {
+        WrittenName::Exact(names) if !names.is_empty() => names.iter().any(|name| gate(Role::Write, &join_dir(dest_dir, name))),
+        WrittenName::Exact(_) | WrittenName::Unknown => unknown_in_folder_denies(dest_dir),
     })
 }
 
-fn is_curl_valued_flag(flag: &str) -> bool {
-    matches!(flag, "-H" | "--header" | "-w" | "--write-out" | "-A" | "--user-agent" | "-X" | "--request" | "-x" | "--proxy")
-        || crate::registry::handler_policy_flag_sets("curl", "options").is_some_and(|(_, valued)| valued.iter().any(|f| f == flag))
-}
-
-fn scan_curl_short<'a>(cluster: &'a str, next: Option<&'a str>, seg: &mut CurlSegment<'a>) -> Result<usize, ()> {
-    for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-        let rest = &cluster[idx + 1..];
-        match b {
-            b'J' => return Err(()),
-            b'O' => seg.outputs.push(CurlOutput::RemoteName),
-            b'o' => {
-                seg.outputs.push(CurlOutput::Explicit(if rest.is_empty() { next } else { Some(rest) }));
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'w' | b'A' | b'H' | b'X' | b'm' | b'x' => return Ok(1 + usize::from(rest.is_empty())),
-            _ => {}
+pub(crate) fn resolve_written_name(source: &str, kind: SourceKind) -> WrittenName {
+    if matches!(kind, SourceKind::Unknown)
+        || source.is_empty()
+        || source.contains(['\0', '$', '`', '{', '}', '[', ']', '*'])
+        || source.contains("__SAFE_CHAINS_")
+        || source.contains(crate::cst::eval::PATH_STANDIN)
+    {
+        return WrittenName::Unknown;
+    }
+    match kind {
+        SourceKind::Unknown => WrittenName::Unknown,
+        SourceKind::RemotePath => resolve_remote_path(source),
+        SourceKind::HttpUrl => resolve_url(source, false, false, false, false),
+        SourceKind::Url { allow_ftp, allow_bare_host, index_on_dir, force_dirs } => {
+            resolve_url(source, allow_ftp, allow_bare_host, index_on_dir, force_dirs)
         }
     }
-    Ok(1)
 }
 
-fn step_curl<'a>(t: &'a str, next: Option<&'a str>, seg: &mut CurlSegment<'a>) -> Result<usize, ()> {
-    match t {
-        "-J" | "--remote-header-name" => return Err(()),
-        "--remote-name-all" => seg.remote_name_all = true,
-        "-O" | "--remote-name" => seg.outputs.push(CurlOutput::RemoteName),
-        "-o" | "--output" => {
-            seg.outputs.push(CurlOutput::Explicit(next));
-            return Ok(2);
-        }
-        "--output-dir" => {
-            seg.output_dir = Some(next.ok_or(())?);
-            return Ok(2);
-        }
-        "--url" => {
-            seg.urls.push(next.ok_or(())?);
-            return Ok(2);
-        }
-        _ if t.starts_with("--output=") => seg.outputs.push(CurlOutput::Explicit(t.strip_prefix("--output="))),
-        _ if t.starts_with("--output-dir=") => seg.output_dir = t.strip_prefix("--output-dir="),
-        _ if t.starts_with("--url=") => seg.urls.push(&t["--url=".len()..]),
-        _ if is_curl_valued_flag(t) => return Ok(2),
-        _ if t.starts_with("--") => {}
-        _ => match t.strip_prefix('-').filter(|c| !c.is_empty()) {
-            Some(cluster) => return scan_curl_short(cluster, next, seg),
-            None => seg.urls.push(t),
-        },
+fn join_dir(dir: Option<&str>, name: &str) -> String {
+    match dir {
+        Some(d) if !d.is_empty() => format!("{}/{name}", d.trim_end_matches('/')),
+        _ => name.to_string(),
     }
-    Ok(1)
 }
 
-pub(super) fn curl_download(tokens: &[Token]) -> bool {
-    let mut seg = CurlSegment::default();
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            seg.urls.extend(tokens[i + 1..].iter().map(Token::as_str));
-            break;
-        }
-        if t == "--next" || t == "-:" {
-            if check_curl_segment(&seg) {
-                return true;
-            }
-            seg = CurlSegment::default();
-            i += 1;
-            continue;
-        }
-        let Ok(step) = step_curl(t, tokens.get(i + 1).map(Token::as_str), &mut seg) else {
-            return true;
-        };
-        i += step;
-    }
-    check_curl_segment(&seg)
-}
-
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-enum WgetDirs {
-    #[default]
-    Flat,
-    Force,
-}
-
-#[derive(Default)]
-struct WgetState<'a> {
-    urls: Vec<&'a str>,
-    explicit_output: Option<Option<&'a str>>,
-    dir_prefix: Option<&'a str>,
-    dirs: WgetDirs,
-    spider: bool,
-    reads_urls_from_file: bool,
-}
-
-fn scan_wget_short<'a>(cluster: &'a str, next: Option<&'a str>, valued: &[String], state: &mut WgetState<'a>) -> Result<usize, ()> {
-    for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-        let rest = &cluster[idx + 1..];
-        match b {
-            b'O' => {
-                state.explicit_output = Some(if rest.is_empty() { next } else { Some(rest) });
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'P' => {
-                state.dir_prefix = Some(if rest.is_empty() { next.ok_or(())? } else { rest });
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'i' => {
-                state.reads_urls_from_file = true;
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'x' => state.dirs = WgetDirs::Force,
-            _ => {
-                let short = [b'-', b];
-                if let Ok(flag) = std::str::from_utf8(&short)
-                    && valued.iter().any(|v| v == flag)
-                {
-                    return Ok(1 + usize::from(rest.is_empty()));
-                }
-            }
-        }
-    }
-    Ok(1)
-}
-
-fn step_wget<'a>(
-    t: &'a str,
-    next: Option<&'a str>,
-    (standalone, valued): (&[String], &[String]),
-    state: &mut WgetState<'a>,
-) -> Result<usize, ()> {
-    match t {
-        "--content-disposition" | "--trust-server-names" => return Err(()),
-        "--spider" => state.spider = true,
-        "-O" | "--output-document" => {
-            state.explicit_output = Some(next);
-            return Ok(2);
-        }
-        "-P" | "--directory-prefix" => {
-            state.dir_prefix = Some(next.ok_or(())?);
-            return Ok(2);
-        }
-        "-x" | "--force-directories" | "--protocol-directories" => state.dirs = WgetDirs::Force,
-        "-i" | "--input-file" | "--input-metalink" => {
-            state.reads_urls_from_file = true;
-            return Ok(2);
-        }
-        _ if t.starts_with("--output-document=") => state.explicit_output = Some(t.strip_prefix("--output-document=")),
-        _ if t.starts_with("--directory-prefix=") => state.dir_prefix = t.strip_prefix("--directory-prefix="),
-        _ if t.starts_with("--input-file=") || t.starts_with("--input-metalink=") => state.reads_urls_from_file = true,
-        _ if standalone.iter().any(|s| s == t) => {}
-        _ if t.starts_with("--") => return Ok(1 + usize::from(!t.contains('=') && valued.iter().any(|v| v == t))),
-        _ => match t.strip_prefix('-').filter(|c| !c.is_empty()) {
-            Some(cluster) => return scan_wget_short(cluster, next, valued, state),
-            None => state.urls.push(t),
-        },
-    }
-    Ok(1)
-}
-
-pub(super) fn wget_download(tokens: &[Token]) -> bool {
-    let sets = crate::registry::command_flag_sets("wget").unwrap_or((&[], &[]));
-    let mut state = WgetState::default();
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            state.urls.extend(tokens[i + 1..].iter().map(Token::as_str));
-            break;
-        }
-        let Ok(step) = step_wget(t, tokens.get(i + 1).map(Token::as_str), sets, &mut state) else {
-            return true;
-        };
-        i += step;
-    }
-    if state.spider {
-        return false;
-    }
-    if let Some(out) = state.explicit_output {
-        return out.is_none_or(str::is_empty);
-    }
-    if state.reads_urls_from_file {
-        return true;
-    }
-    let force_dirs = state.dirs == WgetDirs::Force;
-    state.urls.iter().any(|url| url_target_denied(url, state.dir_prefix, UrlTool::Wget { force_dirs }))
-}
-
-fn url_target_denied(url: &str, dir_prefix: Option<&str>, tool: UrlTool) -> bool {
-    let Some(names) = url_write_names(url, tool) else {
-        return true;
+fn unknown_in_folder_denies(dest_dir: Option<&str>) -> bool {
+    let folder = match dest_dir {
+        None => ".",
+        Some("") => return true,
+        Some(d) => d,
     };
-    names.iter().any(|name| {
-        let target = match dir_prefix {
-            Some(dir) if !dir.is_empty() => format!("{}/{name}", dir.trim_end_matches('/')),
-            _ => name.clone(),
-        };
-        gate(Role::Write, &target)
-    })
+    if matches!(crate::pathctx::root(), crate::pathctx::Root::Unknown) {
+        return true;
+    }
+    for probe in ["safe-chains-unknown-name", "hooks.json", "settings.json", "safe-chains.toml"] {
+        if gate(Role::Write, &join_dir(Some(folder), probe)) {
+            return true;
+        }
+    }
+    let placed = crate::pathctx::place(folder, None);
+    let is_root = |p: &str| matches!(p.trim_end_matches('/'), "" | ".");
+    if is_root(placed.spelled()) || is_root(placed.judged()) {
+        return true;
+    }
+    crate::engine::resolve::regions::opencode_places::folder_holds_protected(folder)
+        || crate::engine::resolve::frozen_reach::frozen_below(folder, true).is_some()
 }
 
-fn url_write_names(url: &str, tool: UrlTool) -> Option<Vec<String>> {
-    if url.is_empty()
-        || url.contains(['\0', '$', '`', '{', '}', '[', ']', '*'])
-        || url.contains("__SAFE_CHAINS_")
-        || url.contains(crate::cst::eval::PATH_STANDIN)
-    {
-        return None;
+fn resolve_remote_path(source: &str) -> WrittenName {
+    if source.contains('?') {
+        return WrittenName::Unknown;
     }
-    let after_scheme = strip_url_scheme(url, tool)?;
-    let before_query = after_scheme.split('#').next()?.split('?').next()?;
+    let remote_path = if source.len() >= 8 && source.as_bytes()[..8].eq_ignore_ascii_case(b"rsync://") {
+        let rest = &source[8..];
+        let Some((_, after_host)) = rest.split_once('/') else {
+            return WrittenName::Unknown;
+        };
+        let Some((_, path)) = after_host.split_once('/') else {
+            return WrittenName::Unknown;
+        };
+        path
+    } else if let Some((head, after)) = source.split_once("::")
+        && !head.contains('/')
+    {
+        let Some((_, path)) = after.split_once('/') else {
+            return WrittenName::Unknown;
+        };
+        path
+    } else if let Some((head, path)) = source.split_once(':')
+        && !head.contains('/')
+    {
+        path
+    } else {
+        return WrittenName::Unknown;
+    };
+    if remote_path.is_empty() || remote_path.ends_with('/') {
+        return WrittenName::Unknown;
+    }
+    let Some(name) = remote_path.rsplit('/').next() else {
+        return WrittenName::Unknown;
+    };
+    if name.is_empty() || name == "." || name == ".." || name.contains('\\') {
+        return WrittenName::Unknown;
+    }
+    WrittenName::Exact(vec![name.to_string()])
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UrlScheme {
+    Http,
+    Ftp,
+}
+
+fn resolve_url(url: &str, allow_ftp: bool, allow_bare_host: bool, index_on_dir: bool, force_dirs: bool) -> WrittenName {
+    let Some((scheme, after_scheme)) = strip_url_scheme(url, allow_ftp, allow_bare_host) else {
+        return WrittenName::Unknown;
+    };
+    if scheme == UrlScheme::Ftp && after_scheme.contains('?') {
+        return WrittenName::Unknown;
+    }
+    let Some(before_hash) = after_scheme.split('#').next() else {
+        return WrittenName::Unknown;
+    };
+    let before_query = match scheme {
+        UrlScheme::Http => match before_hash.split('?').next() {
+            Some(head) => head,
+            None => return WrittenName::Unknown,
+        },
+        UrlScheme::Ftp => before_hash,
+    };
     let (authority, path_after_slash) = match before_query.split_once('/') {
         Some((auth, path)) => (auth, Some(path)),
         None => (before_query, None),
     };
     if authority.is_empty() || authority == "." || authority == ".." {
-        return None;
+        return WrittenName::Unknown;
     }
-    let Some(path) = path_after_slash.filter(|p| !p.is_empty() && !p.ends_with('/')) else {
-        return match tool {
-            UrlTool::Curl => None,
-            UrlTool::Wget { force_dirs } => {
-                let mut out = vec!["index.html".to_string()];
-                if force_dirs && let Some(trimmed) = path_after_slash.map(|p| p.trim_end_matches('/')).filter(|p| !p.is_empty()) {
-                    out.push(format!("{trimmed}/index.html"));
-                }
-                Some(out)
-            }
-        };
+    let Some(raw_path) = path_after_slash.filter(|p| !p.is_empty() && !p.ends_with('/')) else {
+        if !index_on_dir {
+            return WrittenName::Unknown;
+        }
+        let mut out = vec!["index.html".to_string()];
+        if force_dirs && let Some(trimmed) = path_after_slash.map(|p| p.trim_end_matches('/')).filter(|p| !p.is_empty()) {
+            out.push(format!("{trimmed}/index.html"));
+        }
+        return WrittenName::Exact(out);
     };
-    let raw_name = path.rsplit('/').next()?;
-    let decoded = decode_filename(raw_name)?;
+    let path = match scheme {
+        UrlScheme::Ftp => match strip_ftp_typecode(raw_path) {
+            Some(clean) => clean,
+            None => return WrittenName::Unknown,
+        },
+        UrlScheme::Http => raw_path,
+    };
+    if path.is_empty() || path.ends_with('/') {
+        return WrittenName::Unknown;
+    }
+    let Some(raw_name) = path.rsplit('/').next() else {
+        return WrittenName::Unknown;
+    };
+    let Some(decoded) = decode_filename(raw_name) else {
+        return WrittenName::Unknown;
+    };
     let mut out = vec![raw_name.to_string()];
     if decoded != raw_name {
-        out.push(decoded);
+        out.push(decoded.clone());
     }
-    if let UrlTool::Wget { force_dirs: true } = tool {
+    if scheme == UrlScheme::Ftp
+        && let Some((head, _)) = decoded.split_once(';')
+        && !head.is_empty()
+        && !out.iter().any(|n| n == head)
+    {
+        out.push(head.to_string());
+    }
+    if force_dirs {
         out.push(path.to_string());
         if let Some(decoded_path) = percent_decode_utf8(path)
             && decoded_path != path
@@ -307,37 +228,45 @@ fn url_write_names(url: &str, tool: UrlTool) -> Option<Vec<String>> {
             out.push(decoded_path);
         }
     }
-    Some(out)
+    WrittenName::Exact(out)
 }
 
-fn strip_url_scheme(url: &str, tool: UrlTool) -> Option<&str> {
-    if let Some((scheme, rest)) = url.split_once("://") {
-        let allowed = match tool {
-            UrlTool::Curl => scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"),
-            UrlTool::Wget { .. } => {
-                scheme.eq_ignore_ascii_case("http")
-                    || scheme.eq_ignore_ascii_case("https")
-                    || scheme.eq_ignore_ascii_case("ftp")
-                    || scheme.eq_ignore_ascii_case("ftps")
-            }
-        };
-        return allowed.then_some(rest);
+/// Strip RFC 1738 FTP `;type=x` parameters (which wget drops before naming the local file).
+/// Returns `None` if a `;` appears in an earlier path segment, where client parsing diverges.
+fn strip_ftp_typecode(path: &str) -> Option<&str> {
+    let Some((before_semi, _)) = path.split_once(';') else {
+        return Some(path);
+    };
+    let last_slash = path.rfind('/');
+    if last_slash.is_some_and(|slash| slash > before_semi.len()) {
+        return None;
     }
-    match tool {
-        UrlTool::Curl => None,
-        UrlTool::Wget { .. } => {
-            if url.len() >= 5 && url.as_bytes()[..5].eq_ignore_ascii_case(b"file:") {
-                return None;
-            }
-            if let Some((head, tail)) = url.split_once(':') {
-                let port = tail.split(['/', '?', '#']).next().unwrap_or("");
-                if head.contains('/') || port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
-                    return None;
-                }
-            }
-            Some(url)
+    Some(before_semi)
+}
+
+fn strip_url_scheme(url: &str, allow_ftp: bool, allow_bare_host: bool) -> Option<(UrlScheme, &str)> {
+    if let Some((scheme, rest)) = url.split_once("://") {
+        if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
+            return Some((UrlScheme::Http, rest));
+        }
+        if allow_ftp && (scheme.eq_ignore_ascii_case("ftp") || scheme.eq_ignore_ascii_case("ftps")) {
+            return Some((UrlScheme::Ftp, rest));
+        }
+        return None;
+    }
+    if !allow_bare_host {
+        return None;
+    }
+    if url.len() >= 5 && url.as_bytes()[..5].eq_ignore_ascii_case(b"file:") {
+        return None;
+    }
+    if let Some((head, tail)) = url.split_once(':') {
+        let port = tail.split(['/', '?', '#']).next().unwrap_or("");
+        if head.contains('/') || port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
         }
     }
+    Some((UrlScheme::Http, url))
 }
 
 fn decode_filename(raw: &str) -> Option<String> {
@@ -390,9 +319,9 @@ fn hex_digit(b: u8) -> Option<u8> {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{curl_download, wget_download};
+    use super::{DownloadSource, SourceKind, WrittenName, check_download, resolve_written_name};
     use crate::parse::Token;
-    use crate::pathgate::should_deny;
+    use crate::pathgate::{all_downloader_entries, should_deny};
 
     fn toks(words: &[&str]) -> Vec<Token> {
         words.iter().map(|w| Token::from_test(w)).collect()
@@ -401,26 +330,56 @@ mod tests {
     const PROTECTED: &[&str] =
         &["opencode.json", "opencode.jsonc", ".envrc", ".safe-chains.toml", ".git", ".jj", ".hg", ".sl", ".opencode"];
 
+    fn invocation_for(cmd: &str, source: DownloadSource, url: &str, remote: &str) -> Vec<Token> {
+        match source {
+            DownloadSource::Curl => toks(&[cmd, "-O", url]),
+            DownloadSource::Wget => toks(&[cmd, url]),
+            DownloadSource::Aria2c => toks(&[cmd, url]),
+            DownloadSource::Httpie => toks(&[cmd, "--download", url]),
+            DownloadSource::Scp => toks(&[cmd, remote, "."]),
+            DownloadSource::Rsync => toks(&[cmd, remote, "."]),
+            DownloadSource::YtDlp => toks(&[cmd, url]),
+            DownloadSource::Degit => toks(&[cmd, "evil/repo"]),
+        }
+    }
+
     proptest! {
         #[test]
-        fn url_derived_filename_agrees_with_explicit_curl_output(
+        fn every_downloader_entry_asks_for_any_url_naming_a_protected_file(
             which in 0..PROTECTED.len(),
             host in "[a-z]{3,10}\\.[a-z]{2,4}",
             prefix in prop_oneof![Just(String::new()), "[a-z0-9_-]{1,8}/"],
             suffix in prop_oneof![Just(String::new()), Just("?v=1".to_string()), Just("#top".to_string())],
         ) {
+            let entries = all_downloader_entries();
+            prop_assert!(entries.len() >= 8, "expected at least 8 downloader entries, found {}", entries.len());
             let name = PROTECTED[which];
             let url = format!("https://{host}/{prefix}{name}{suffix}");
+            let remote = format!("{host}:/{prefix}{name}");
             let explicit = should_deny("curl", &toks(&["curl", "-o", name, "https://example.com"]));
-            let curl_o = should_deny("curl", &toks(&["curl", "-O", &url]));
-            let curl_long = should_deny("curl", &toks(&["curl", "--remote-name", &url]));
-            let curl_all = should_deny("curl", &toks(&["curl", "--remote-name-all", &url]));
-            let wget_plain = should_deny("wget", &toks(&["wget", &url]));
             prop_assert!(explicit, "baseline curl -o {} must deny", name);
-            prop_assert_eq!(curl_o, explicit, "curl -O {}", url);
-            prop_assert_eq!(curl_long, explicit, "curl --remote-name {}", url);
-            prop_assert_eq!(curl_all, explicit, "curl --remote-name-all {}", url);
-            prop_assert_eq!(wget_plain, explicit, "wget {}", url);
+            for (cmd, source) in &entries {
+                let tokens = invocation_for(cmd, *source, &url, &remote);
+                prop_assert!(should_deny(cmd, &tokens), "downloader `{cmd}` ({source:?}) allowed {:?}", tokens);
+            }
+        }
+
+        #[test]
+        fn ftp_typecode_is_stripped_and_query_or_wildcard_is_unknown(
+            which in 0..PROTECTED.len(),
+            host in "[a-z]{3,10}\\.[a-z]{2,4}",
+            scheme in prop_oneof![Just("ftp"), Just("ftps")],
+            typecode in prop_oneof![Just("a"), Just("i"), Just("d"), Just("A"), Just("I")],
+        ) {
+            let name = PROTECTED[which];
+            let kind = SourceKind::Url { allow_ftp: true, allow_bare_host: true, index_on_dir: true, force_dirs: false };
+            let typed = format!("{scheme}://{host}/{name};type={typecode}");
+            prop_assert_eq!(resolve_written_name(&typed, kind), WrittenName::Exact(vec![name.to_string()]));
+            prop_assert!(should_deny("wget", &toks(&["wget", &typed])), "wget {} must deny", typed);
+
+            let wild = format!("{scheme}://{host}/{name}?x");
+            prop_assert_eq!(resolve_written_name(&wild, kind), WrittenName::Unknown);
+            prop_assert!(should_deny("wget", &toks(&["wget", &wild])), "wget {} must deny", wild);
         }
 
         #[test]
@@ -430,8 +389,11 @@ mod tests {
             ext in prop_oneof![Just("tar.gz"), Just("zip"), Just("txt"), Just("csv")],
         ) {
             let url = format!("https://{host}/releases/{stem}.{ext}");
-            prop_assert!(!curl_download(&toks(&["curl", "-O", &url])), "curl -O {}", url);
-            prop_assert!(!wget_download(&toks(&["wget", &url])), "wget {}", url);
+            prop_assert!(!check_download(DownloadSource::Curl, &toks(&["curl", "-O", &url])), "curl -O {}", url);
+            prop_assert!(!check_download(DownloadSource::Wget, &toks(&["wget", &url])), "wget {}", url);
+            let remote = format!("{host}:releases/{stem}.{ext}");
+            prop_assert!(!check_download(DownloadSource::Scp, &toks(&["scp", &remote, "."])), "scp {}", remote);
+            prop_assert!(!check_download(DownloadSource::Rsync, &toks(&["rsync", &remote, "."])), "rsync {}", remote);
         }
 
         #[test]
@@ -440,9 +402,9 @@ mod tests {
             glob in prop_oneof![Just("{a,b}"), Just("[1-3]"), Just("file*"), Just("%ZZ"), Just("")],
         ) {
             let url = format!("https://{host}/{glob}");
-            prop_assert!(curl_download(&toks(&["curl", "-O", &url])), "curl -O {}", url);
+            prop_assert!(check_download(DownloadSource::Curl, &toks(&["curl", "-O", &url])), "curl -O {}", url);
             if !glob.is_empty() {
-                prop_assert!(wget_download(&toks(&["wget", &url])), "wget {}", url);
+                prop_assert!(check_download(DownloadSource::Wget, &toks(&["wget", &url])), "wget {}", url);
             }
         }
     }

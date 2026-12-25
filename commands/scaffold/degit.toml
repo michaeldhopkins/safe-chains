@@ -13,3 +13,6 @@ standalone = [
     "-c", "-D", "-f", "-h", "-v",
 ]
 valued = ["--mode", "-m"]
+
+[command.path_gate]
+download = "degit"

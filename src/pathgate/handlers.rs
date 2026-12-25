@@ -19,21 +19,21 @@ mod ncu;
 mod pax;
 mod plist;
 mod url_download;
+pub(crate) use url_download::{DownloadSource, check_download};
 mod xattr;
 mod xcodebuild;
 
 /// Names known to `dispatch` — the test guard checks the TOML uses exactly these.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
-    "ar_archive", "curl_download", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "gotestsum_raw_command",
-    "jj_destination", "jj_repository", "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode",
-    "syntax_read", "textutil_mode", "tsc_response_file", "wget_download", "xattr_mode", "xcodebuild_settings", "yq_program",
+    "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "gotestsum_raw_command", "jj_destination",
+    "jj_repository", "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read",
+    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program",
 ];
 
 pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
     match name {
         "ar_archive" => ar_archive(tokens),
-        "curl_download" => url_download::curl_download(tokens),
         "defaults_domain" => plist::defaults_domain(tokens),
         "deno_check" => deno::check(tokens),
         "exiftool_mode" => exiftool_mode(tokens),
@@ -52,7 +52,6 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "syntax_read" => deno::syntax_read(tokens) || crate::handlers::interpreter::syntax_check_operand(tokens),
         "textutil_mode" => textutil_mode(tokens),
         "tsc_response_file" => tsc_response_file(tokens),
-        "wget_download" => url_download::wget_download(tokens),
         "xattr_mode" => xattr::mode(tokens),
         "xcodebuild_settings" => xcodebuild_settings(tokens),
         "yq_program" => jq::yq_program(tokens),

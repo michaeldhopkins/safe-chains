@@ -4,6 +4,9 @@ use std::path::{Component, Path, PathBuf};
 use super::metadata::{could_be_the_component, glob_names_protected};
 use crate::pathctx;
 
+mod programs;
+pub(crate) use programs::{SafeChainsPrograms, folder_holds_protected};
+
 #[derive(PartialEq)]
 struct Anchor {
     lexical: PathBuf,
@@ -221,20 +224,29 @@ impl OpenCodePlaces {
     }
 
     pub(crate) fn below<'a>(&'a self, candidate: &'a Path, fold: bool, globs: bool) -> impl Iterator<Item = (&'a Path, PathBuf)> {
-        let depth = candidate.components().count();
-        self.dirs.iter().chain(&self.files).filter(|a| a.pointed_at).flat_map(move |a| {
-            [&a.lexical, &a.physical].into_iter().filter_map(move |place| {
-                let mut parts = place.components();
-                for part in candidate.components() {
-                    if !same_component(part, parts.next()?, fold, globs) {
-                        return None;
-                    }
-                }
-                let rest: PathBuf = place.components().skip(depth).collect();
-                (!rest.as_os_str().is_empty()).then_some((place.as_path(), rest))
-            })
-        })
+        anchors_below(self.dirs.iter().chain(&self.files).filter(|a| a.pointed_at), candidate, fold, globs)
     }
+}
+
+fn anchors_below<'a>(
+    anchors: impl Iterator<Item = &'a Anchor> + 'a,
+    candidate: &'a Path,
+    fold: bool,
+    globs: bool,
+) -> impl Iterator<Item = (&'a Path, PathBuf)> {
+    let depth = candidate.components().count();
+    anchors.flat_map(move |a| {
+        [&a.lexical, &a.physical].into_iter().filter_map(move |place| {
+            let mut parts = place.components();
+            for part in candidate.components() {
+                if !same_component(part, parts.next()?, fold, globs) {
+                    return None;
+                }
+            }
+            let rest: PathBuf = place.components().skip(depth).collect();
+            (!rest.as_os_str().is_empty()).then_some((place.as_path(), rest))
+        })
+    })
 }
 
 fn same_component(spelled: Component<'_>, expected: Component<'_>, fold: bool, globs: bool) -> bool {
@@ -294,48 +306,6 @@ fn absolute(form: &str, folders: &[PathBuf]) -> Option<PathBuf> {
     folders.first().map(|base| base.join(form))
 }
 
-#[derive(Default)]
-pub(crate) struct SafeChainsPrograms {
-    files: Vec<Anchor>,
-}
-
-impl SafeChainsPrograms {
-    pub(crate) fn gather(folders: &[PathBuf]) -> Self {
-        let mut bases = folders.to_vec();
-        bases.extend(std::env::current_dir().ok());
-        bases.dedup();
-        let mut files = Vec::new();
-        if let Ok(exe) = std::env::current_exe() {
-            push_unique(&mut files, anchor(&exe, false));
-        }
-        if let Some(path_var) = std::env::var_os("PATH") {
-            for dir in std::env::split_paths(&path_var) {
-                if dir.is_absolute() {
-                    push_unique(&mut files, anchor(&dir.join("safe-chains"), false));
-                } else {
-                    for base in &bases {
-                        push_unique(&mut files, anchor(&base.join(&dir).join("safe-chains"), false));
-                    }
-                }
-            }
-        }
-        Self { files }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn of(files: &[&Path]) -> Self {
-        Self { files: files.iter().map(|f| anchor(f, false)).collect() }
-    }
-
-    pub(crate) fn covers(&self, candidate: &Path, fold: bool, asked: Asked) -> bool {
-        self.files.iter().any(|a| {
-            let globs = asked.shell && (a.pointed_at || a.exists);
-            let how = Comparison { fold, extent: Extent::Itself, globs };
-            [&a.lexical, &a.physical].iter().any(|place| could_land(candidate, place, how))
-        })
-    }
-}
-
 pub(crate) fn shell_write_reaches(placed: &pathctx::Placed, moves: bool) -> bool {
     let folders = session_folders();
     let places = OpenCodePlaces::gather(&folders);
@@ -354,16 +324,22 @@ pub(crate) fn shell_write_reaches(placed: &pathctx::Placed, moves: bool) -> bool
         })
 }
 
+fn placed_folder_pair(base: &str, folders: &[PathBuf]) -> Option<(PathBuf, PathBuf)> {
+    let placed = pathctx::place(if base.is_empty() { "." } else { base }, None);
+    let raw = absolute(placed.judged(), folders).or_else(|| absolute(placed.spelled(), folders))?;
+    let lexical = normalize_lexical(&raw);
+    let physical = resolve_physical(&lexical);
+    Some((lexical, physical))
+}
+
 pub(crate) fn reached_below(base: &str) -> Vec<String> {
     let folders = session_folders();
-    let Some(folder) = absolute(if base.is_empty() { "." } else { base }, &folders) else {
+    let Some((folder, physical)) = placed_folder_pair(base, &folders) else {
         return Vec::new();
     };
-    let folder = normalize_lexical(&folder);
     let places = OpenCodePlaces::gather(&folders);
     let fold = super::current_os() == "macos";
     let globbed = base.contains(['*', '?', '[']);
-    let physical = resolve_physical(&folder);
     [&folder, &physical]
         .into_iter()
         .flat_map(|candidate| places.below(candidate, fold, true))

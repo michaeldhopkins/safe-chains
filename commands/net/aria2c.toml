@@ -128,3 +128,4 @@ valued = [
 
 [command.path_gate]
 flags = { "--input-file" = "read" }
+download = "aria2c"

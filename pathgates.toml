@@ -185,7 +185,7 @@ positional = "read"
 flags = { "-o" = "write", "--output" = "write", "--output-dir" = "write" }
 
 [roles.wget]
-handler = "wget_download"
+download = "wget"
 flags = { "-o" = "write", "-O" = "write", "--output-document" = "write", "-P" = "write", "--directory-prefix" = "write", "--save-cookies" = "write", "--warc-file" = "write", "--warc-tempdir" = "write", "--post-file" = "read", "-i" = "read", "--input-file" = "read", "-a" = "write", "--rejected-log" = "write", "--hsts-file" = "write", "--load-cookies" = "read", "--input-metalink" = "read", "--certificate" = "read", "--private-key" = "read", "--crl-file" = "read", "--random-file" = "read", "--warc-dedup" = "read", "--egd-file" = "read" }
 
 # Remote copy/sync: a LOCAL source is a disclosing read (exfil), the destination is a write, a
@@ -194,6 +194,7 @@ flags = { "-o" = "write", "-O" = "write", "--output-document" = "write", "-P" = 
 [roles.scp]
 positional = "read"
 shape = "remote"
+download = "scp"
 flags = { "-i" = "ignore", "-F" = "ignore", "-o" = "ignore", "-J" = "ignore", "-S" = "ignore" }
 
 [roles.sftp]
@@ -207,6 +208,7 @@ flags = { "-i" = "ignore", "-F" = "ignore", "-o" = "ignore", "-J" = "ignore", "-
 # worktree.
 positional = "read_tree"
 shape = "remote"
+download = "rsync"
 flags = { "-e" = "ignore", "--rsh" = "ignore", "-M" = "ignore", "--remote-option" = "ignore" }
 
 # Converters whose OUTPUT is the last positional: the input is a non-disclosing transcode

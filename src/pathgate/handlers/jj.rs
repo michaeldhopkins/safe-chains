@@ -47,7 +47,15 @@ pub(super) fn jj_repository(tokens: &[Token]) -> bool {
         .into_iter()
         .map(|(f, r)| (f.to_string(), r))
         .collect();
-    let spec = RoleSpec { positional: Role::Ignore, shape: Shape::Plain, flags, handler: None, write_when: Vec::new(), when: Vec::new() };
+    let spec = RoleSpec {
+        positional: Role::Ignore,
+        shape: Shape::Plain,
+        flags,
+        handler: None,
+        write_when: Vec::new(),
+        when: Vec::new(),
+        download: None,
+    };
     let moved = moved_from_root();
     let lookup = RegistryLookup::for_tokens("jj", tokens);
     walk_for(&spec, tokens, &lookup)
@@ -76,6 +84,7 @@ pub(super) fn jj_destination(tokens: &[Token]) -> bool {
         handler: None,
         write_when: Vec::new(),
         when: Vec::new(),
+        download: None,
     };
     let lookup = RegistryLookup::command("jj");
     tokens

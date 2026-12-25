@@ -152,15 +152,15 @@ valued = [
     "-p", "-r", "-t", "-u",
 ]
 examples_safe = [
-    "yt-dlp https://example.com/v",
-    "yt-dlp -f best https://example.com/v",
-    "yt-dlp -x --audio-format mp3 https://example.com/v",
-    "yt-dlp --write-subs --sub-langs en https://example.com/v",
-    "yt-dlp -o 'out.%(ext)s' https://example.com/v",
-    "yt-dlp --download-archive done.txt https://example.com/p",
+    "yt-dlp -P downloads https://example.com/v",
+    "yt-dlp -P downloads -f best https://example.com/v",
+    "yt-dlp -P downloads -x --audio-format mp3 https://example.com/v",
+    "yt-dlp -P downloads --write-subs --sub-langs en https://example.com/v",
+    "yt-dlp -P downloads -o 'out.%(ext)s' https://example.com/v",
+    "yt-dlp -P downloads --download-archive done.txt https://example.com/p",
     "yt-dlp -F https://example.com/v",
-    "yt-dlp --proxy http://proxy:8080 https://example.com/v",
-    "youtube-dl https://example.com/v",
+    "yt-dlp -P downloads --proxy http://proxy:8080 https://example.com/v",
+    "youtube-dl -P downloads https://example.com/v",
 ]
 examples_denied = [
     "yt-dlp --exec 'rm -rf /' https://example.com/v",
@@ -173,4 +173,7 @@ examples_denied = [
     "yt-dlp --update",
     "yt-dlp --update-to nightly@latest https://example.com/v",
 ]
+
+[command.path_gate]
+download = "yt_dlp"
 

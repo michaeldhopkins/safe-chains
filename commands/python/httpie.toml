@@ -35,3 +35,6 @@ valued = [
     "-A", "-a", "-x",
 ]
 write_flags = ["--download", "--output", "-d", "-o"]
+
+[command.path_gate]
+download = "httpie"

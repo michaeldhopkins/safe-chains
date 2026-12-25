@@ -100,11 +100,15 @@ pub(crate) struct RoleSpec {
     /// fails safe instead of depending on declaration order.
     #[serde(default)]
     when: Vec<role::WhenClause>,
+    /// Where a network-to-file downloader gets its local filename(s), judged through the unified
+    /// download filename gate alongside the normal flag/positional walk.
+    #[serde(default)]
+    download: Option<handlers::DownloadSource>,
 }
 
 impl RoleSpec {
     fn simple(positional: Role, shape: Shape) -> Self {
-        RoleSpec { positional, shape, flags: HashMap::new(), handler: None, write_when: Vec::new(), when: Vec::new() }
+        RoleSpec { positional, shape, flags: HashMap::new(), handler: None, write_when: Vec::new(), when: Vec::new(), download: None }
     }
 
     /// The operation-aware handler name this gate delegates to, if any.
@@ -187,6 +191,26 @@ pub(crate) fn central_role_exists(cmd: &str) -> bool {
 
 /// Whether `pathgates.toml`'s central `[roles.<cmd>]` declares a role for `flag`. The other half
 /// of the conservation check (a command's gate may live centrally rather than in its own TOML).
+#[cfg(test)]
+pub(crate) fn command_download_source(cmd: &str) -> Option<handlers::DownloadSource> {
+    GATES.roles.get(cmd).and_then(|s| s.download).or_else(|| crate::registry::command_path_gate(cmd).and_then(|s| s.download))
+}
+
+#[cfg(test)]
+pub(crate) fn all_downloader_entries() -> Vec<(String, handlers::DownloadSource)> {
+    let mut entries: std::collections::BTreeMap<String, handlers::DownloadSource> = GATES
+        .roles
+        .iter()
+        .filter_map(|(cmd, spec)| spec.download.map(|src| (cmd.clone(), src)))
+        .collect();
+    for doc in crate::docs::all_command_docs() {
+        if let Some(src) = command_download_source(&doc.name) {
+            entries.insert(doc.name, src);
+        }
+    }
+    entries.into_iter().collect()
+}
+
 #[cfg(test)]
 pub(crate) fn central_role_declares_flag(cmd: &str, flag: &str) -> bool {
     GATES.roles.get(cmd).is_some_and(|r| r.flags.contains_key(flag))
@@ -365,7 +389,11 @@ fn apply(spec: &RoleSpec, tokens: &[Token]) -> bool {
     apply_for(spec, tokens, &RegistryLookup::for_tokens(cmd, tokens))
 }
 
-fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool {
+pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool {
+    let download_denied = spec.download.is_some_and(|src| handlers::check_download(src, tokens));
+    if download_denied {
+        return true;
+    }
     match &spec.handler {
         Some(name) => handlers::dispatch(name, tokens) || (!spec.flags.is_empty() && walk_for(spec, tokens, lookup)),
         None => walk_for(spec, tokens, lookup),
@@ -433,9 +461,17 @@ mod both_gates {
             handler: Some("ar_archive".to_string()),
             write_when: Vec::new(),
             when: Vec::new(),
+            download: None,
         };
-        let flags_only =
-            RoleSpec { positional: Role::Ignore, shape: Shape::default(), flags, handler: None, write_when: Vec::new(), when: Vec::new() };
+        let flags_only = RoleSpec {
+            positional: Role::Ignore,
+            shape: Shape::default(),
+            flags,
+            handler: None,
+            write_when: Vec::new(),
+            when: Vec::new(),
+            download: None,
+        };
 
         // The FLAG half fires with a handler present, exactly as it does without one.
         let sensitive = toks(&["ar", "t", "./lib.a", "--out", "/etc/x"]);
@@ -772,6 +808,7 @@ mod tests {
             handler: None,
             write_when: Vec::new(),
             when: Vec::new(),
+            download: None,
         };
         // The sub as the second token — the shape the first implementation handled.
         assert!(apply(&spec, &toks(&["list", "~/.ssh/authorized_keys"])));
@@ -820,6 +857,7 @@ mod tests {
             handler: None,
             write_when: vec!["--fix".to_string()],
             when: Vec::new(),
+            download: None,
         };
         // `read` and `write` both deny a sensitive locus, so the observable difference lives at an
         // in-workspace protected path: readable, write-denied.
