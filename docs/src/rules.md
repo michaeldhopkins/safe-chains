@@ -128,4 +128,4 @@ A grant on a credential store can still be written into `~/.config/safe-chains.t
 
 ## Nobody approves themselves
 
-safe-chains never auto-approves `config add`, `config remove`, `config grant` or `mcp`. An agent that runs one gets your harness's normal approval prompt, or a refusal on a harness that blocks. `config list` and `trust` write nothing, so both are approved like other reads.
+safe-chains does not auto-approve `config add`, `config remove`, `config grant` or `mcp` (unless you wrote a broad entry for a runner such as `sudo` that lets it run anything). An agent that runs one gets your harness's normal approval prompt, or a refusal on a harness that blocks. `config list` and `trust` write nothing, so both are approved like other reads.

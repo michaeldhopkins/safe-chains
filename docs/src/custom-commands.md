@@ -159,7 +159,7 @@ $ safe-chains trust .
 safe-chains trust: project config may not set `level`; only `[[command]]` entries are allowed
 ```
 
-Neither file can lift these limits. An entry for `safe-chains` or for a coding agent such as `claude` or `codex` is ignored, and no entry approves a write to safe-chains' config or to a coding agent's settings. `handler` and `handler_policy` are only for built-in definitions.
+Neither file can lift these limits directly. An entry for `safe-chains` or for a coding agent such as `claude` or `codex` is ignored, and an entry for a writing command does not approve a write to safe-chains' config or to a coding agent's settings (a broad entry for a runner such as `sudo` still approves whatever you let it run). `handler` and `handler_policy` are only for built-in definitions.
 
 ## An entry does what it says
 
@@ -169,7 +169,7 @@ An entry for a command that runs others, such as `sudo`, `env` or `xargs`, cover
 
 Three things still apply:
 
-- **A `deny` wins.** With `deny = true` on `rm`, no entry approves a line that could reach `rm`. This applies to an entry for a command that can start another, such as `sudo`, `env`, `xargs` or a tool safe-chains does not know. safe-chains reads such a line as text and does not work out what each command would do with it, so `sudo git rm x` asks too, as does a line holding a glob, a substitution, a variable the line does not set, or input from a pipe, a file or a quoted here-document. `sudo ls` is still approved. A `deny` does not reach everything. safe-chains does not read script files, and it does not see a name that a script builds while it runs: `sh -c` text that decodes a command and pipes it to a shell can run `rm` without the line ever saying `rm`.
+- **A `deny` wins.** With `deny = true` on `rm`, no entry approves a line that could reach `rm`. This applies to an entry for a command that can start another, such as `sudo`, `env`, `xargs` or a tool safe-chains does not know. safe-chains reads the whole command line as text and does not work out what each command would do with it, so `sudo git rm x` asks too, as does a line holding a glob, a substitution, a variable, a letter-spelling escape, or input from a pipe or a file. `sudo ls` is still approved. A block has limits that stay: it does not read script files, a name a program builds itself, a copy of the program under another name, or GNU sed's `1erm`. An entry for such a program is your trust in it.
 - **A secret file still asks.** An entry for a command does not let that command open a sensitive path: with an entry for `cat`, yours or a project's, `cat ~/.ssh/id_rsa` still asks, and so does `head ~/.aws/credentials` with an entry for `head`. An entry's own `path_gate` applies as well.
 - **The rest of the line is judged as before**: a second command, a redirect, a variable set in front, a `$(...)`.
 
