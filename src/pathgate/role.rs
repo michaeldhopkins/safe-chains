@@ -149,6 +149,9 @@ pub(crate) fn dotnet_logger_verdict(value: &str) -> Verdict {
 }
 
 fn dotnet_logger_verdict_at(pos: crate::engine::resolve::locus::WordPosition<'_>, value: &str) -> Verdict {
+    if value.contains(['"', '\'', '%']) || value.bytes().filter(|&b| b == b';').count() > 1 {
+        return Verdict::Denied;
+    }
     value
         .split(';')
         .filter_map(|part| part.split_once('='))
@@ -156,15 +159,7 @@ fn dotnet_logger_verdict_at(pos: crate::engine::resolve::locus::WordPosition<'_>
             let key = key.trim();
             key.eq_ignore_ascii_case("logfilename") || key.eq_ignore_ascii_case("logfilepath") || key.eq_ignore_ascii_case("logfileprefix")
         })
-        .map(|(_, target)| {
-            let target = target.trim();
-            let target = target
-                .strip_prefix('"')
-                .and_then(|s| s.strip_suffix('"'))
-                .or_else(|| target.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
-                .unwrap_or(target);
-            crate::engine::resolve::write_target_verdict_at(pos, target)
-        })
+        .map(|(_, target)| crate::engine::resolve::write_target_verdict_at(pos, target.trim()))
         .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine)
 }
 
