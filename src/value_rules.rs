@@ -109,7 +109,7 @@ pub(crate) fn value_words<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
         return NextWords::None;
     };
     if is_standalone && is_valued {
-        return if *word == "--" { NextWords::None } else { NextWords::Either };
+        return NextWords::Either;
     }
     if !is_valued {
         return NextWords::Either;

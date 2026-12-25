@@ -114,15 +114,48 @@ impl<'a> WalkCtx<'a> {
             if self.spec.flags.is_empty() && self.glued_unmapped_denied(t) {
                 return WalkStep::Deny;
             }
-            if let Some(next) = self.tokens.get(i + 1)
-                && crate::cst::opaque::is_flag_probe(next.as_str())
-                && self.flag_lookup.next_words(t, Some(next)) == Some(crate::value_rules::NextWords::One)
-            {
-                return WalkStep::Next(2);
+            if let Some(next) = self.tokens.get(i + 1) {
+                let words = self.unmapped_next_words(t, next);
+                if crate::cst::opaque::is_flag_probe(next.as_str()) && words == Some(crate::value_rules::NextWords::One) {
+                    return WalkStep::Next(2);
+                }
+                if next.as_str() == "--"
+                    && matches!(
+                        words,
+                        Some(
+                            crate::value_rules::NextWords::One
+                                | crate::value_rules::NextWords::Either
+                                | crate::value_rules::NextWords::Refused
+                        )
+                    )
+                {
+                    return WalkStep::Either;
+                }
             }
             return WalkStep::Next(1);
         }
         WalkStep::Positional
+    }
+
+    fn unmapped_next_words(&self, t: &str, next: &Token) -> Option<crate::value_rules::NextWords> {
+        if let Some(words) = self.flag_lookup.next_words(t, Some(next)) {
+            return Some(words);
+        }
+        if t.starts_with("--") || t.len() < 2 {
+            return None;
+        }
+        if let Some(crate::registry::policy::ShortToken::Cluster(walk)) = self.flag_lookup.short_token(t) {
+            let trailing = match walk.end {
+                crate::policy::ClusterEnd::TrailingGluedNumber { letter, .. } => Some(letter),
+                crate::policy::ClusterEnd::Valued { letter, rest: "", .. } => Some(letter),
+                _ => None,
+            };
+            if let Some(letter) = trailing {
+                let flag = format!("-{}", char::from(letter));
+                return self.flag_lookup.next_words(&flag, Some(next));
+            }
+        }
+        None
     }
 
     fn glued_unmapped_denied(&self, t: &str) -> bool {

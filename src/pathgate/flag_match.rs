@@ -174,9 +174,9 @@ fn separate_value<'a>(
         .next_words(flag, Some(next))
         .unwrap_or_else(|| value_words(&[] as &[String], &[flag.to_string()][..], None, flag, Some(next)));
     match words {
-        NextWords::None | NextWords::Refused => (role, FlagValues::none(), Consumed::Fixed(1)),
+        NextWords::None => (role, FlagValues::none(), Consumed::Fixed(1)),
         NextWords::One => (role, FlagValues::one(next.as_str()), Consumed::Fixed(2)),
-        NextWords::Either => (role, FlagValues::one(next.as_str()), Consumed::Either),
+        NextWords::Either | NextWords::Refused => (role, FlagValues::one(next.as_str()), Consumed::Either),
     }
 }
 
