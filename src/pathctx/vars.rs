@@ -60,7 +60,7 @@ const SET_BY_THE_SHELL: &[&str] = &[
 type Asked = (&'static [&'static str], &'static [&'static str], &'static [&'static str]);
 
 const SET_WHEN_ASKED: &[Asked] = &[
-    (&["match", "MATCH"], &["=~", "-regex-match", "-pcre-match", "pcre_match", "zregexparse", "regexp-replace"], &["(#m)", "(#b)", "=~"]),
+    (&["match", "MATCH"], &["=~", "-regex-match", "-pcre-match", "pcre_match", "zregexparse", "regexp-replace"], &["(#", "=~"]),
     (&["reply", "REPLY"], &["read", "select", "vared", "getln", "zselect", "ztcp", "zsocket", "zparseopts"], &[]),
     (&["argv"], &["set", "shift", "read", "vared", "zparseopts", "function"], &["()"]),
 ];
