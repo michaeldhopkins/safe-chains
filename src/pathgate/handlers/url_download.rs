@@ -47,7 +47,10 @@ fn check_curl_segment(seg: &CurlSegment<'_>) -> bool {
     if !has_remote {
         return false;
     }
-    let dangling = seg.outputs.get(seg.urls.len()..).is_some_and(|rest| rest.iter().any(|o| matches!(o, CurlOutput::RemoteName)));
+    let dangling = seg
+        .outputs
+        .get(seg.urls.len()..)
+        .is_some_and(|rest| rest.iter().any(|o| matches!(o, CurlOutput::RemoteName)));
     if seg.urls.is_empty() || dangling {
         return true;
     }

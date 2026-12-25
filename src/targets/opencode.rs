@@ -213,8 +213,9 @@ fn env_dirs(cwd: Option<String>, root: Option<String>, workdir: Option<&str>) ->
     let cwd_unplaced = top_level.is_none();
     let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
     let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, workdir);
+    let root_unplaced = root.as_deref().is_none_or(|dir| !dir.starts_with('/'));
     // A missing, empty, or relative folder is unknown, never the project.
-    cwd_declared |= cwd_unplaced || workdir.is_some_and(|dir| !dir.starts_with('/'));
+    cwd_declared |= cwd_unplaced || workdir.is_some_and(|dir| !dir.starts_with('/')) || root_unplaced;
     if let (Some(root_dir), Some(folder)) = (root.as_deref(), top_level.as_deref())
         && root_dir.starts_with('/')
         && !super::codex::is_the_root(root_dir, folder)
@@ -290,7 +291,14 @@ impl HookFormat for OpenCodeHookFormat {
 
     #[cfg(any(test, feature = "test-home"))]
     fn cwd_envelope(&self, command: &str, cwd: Option<&serde_json::Value>) -> String {
-        super::with_cwd_field(json!({"tool": "shell", "action": "shell", "command": command}), cwd)
+        let mut base = json!({"tool": "shell", "action": "shell", "command": command});
+        if let Some(val) = cwd
+            && val.as_str().is_some_and(|s| s.starts_with('/'))
+            && let Some(obj) = base.as_object_mut()
+        {
+            obj.insert("root".to_string(), val.clone());
+        }
+        super::with_cwd_field(base, cwd)
     }
 }
 
@@ -419,10 +427,14 @@ mod tests {
             let dirs = if use_workdir {
                 env_dirs(Some("/tmp/proj".to_string()), root, Some(&bad))
             } else {
-                env_dirs(Some(bad), root, None)
+                env_dirs(Some(bad.clone()), root, None)
             };
             proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
             proptest::prop_assert!(dirs.cwd_declared);
+            let no_root = env_dirs(Some("/tmp/proj".to_string()), None, None);
+            proptest::prop_assert!(no_root.cwd_declared);
+            let bad_root = env_dirs(Some("/tmp/proj".to_string()), Some(bad), None);
+            proptest::prop_assert!(bad_root.cwd_declared);
         }
     }
 

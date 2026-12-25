@@ -294,19 +294,63 @@ fn absolute(form: &str, folders: &[PathBuf]) -> Option<PathBuf> {
     folders.first().map(|base| base.join(form))
 }
 
+#[derive(Default)]
+pub(crate) struct SafeChainsPrograms {
+    files: Vec<Anchor>,
+}
+
+impl SafeChainsPrograms {
+    pub(crate) fn gather(folders: &[PathBuf]) -> Self {
+        let mut bases = folders.to_vec();
+        bases.extend(std::env::current_dir().ok());
+        bases.dedup();
+        let mut files = Vec::new();
+        if let Ok(exe) = std::env::current_exe() {
+            push_unique(&mut files, anchor(&exe, false));
+        }
+        if let Some(path_var) = std::env::var_os("PATH") {
+            for dir in std::env::split_paths(&path_var) {
+                if dir.is_absolute() {
+                    push_unique(&mut files, anchor(&dir.join("safe-chains"), false));
+                } else {
+                    for base in &bases {
+                        push_unique(&mut files, anchor(&base.join(&dir).join("safe-chains"), false));
+                    }
+                }
+            }
+        }
+        Self { files }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn of(files: &[&Path]) -> Self {
+        Self { files: files.iter().map(|f| anchor(f, false)).collect() }
+    }
+
+    pub(crate) fn covers(&self, candidate: &Path, fold: bool, asked: Asked) -> bool {
+        self.files.iter().any(|a| {
+            let globs = asked.shell && (a.pointed_at || a.exists);
+            let how = Comparison { fold, extent: Extent::Itself, globs };
+            [&a.lexical, &a.physical].iter().any(|place| could_land(candidate, place, how))
+        })
+    }
+}
+
 pub(crate) fn shell_write_reaches(placed: &pathctx::Placed, moves: bool) -> bool {
     let folders = session_folders();
     let places = OpenCodePlaces::gather(&folders);
     if places.unplaceable {
         return true;
     }
+    let programs = SafeChainsPrograms::gather(&folders);
     let fold = super::current_os() == "macos";
+    let asked = Asked { shell: true, moves };
     [placed.spelled(), placed.judged()]
         .into_iter()
         .filter_map(|form| absolute(form, &folders))
         .any(|path| {
             let lexical = normalize_lexical(&path);
-            places.covers(&lexical, fold, Asked { shell: true, moves })
+            places.covers(&lexical, fold, asked) || programs.covers(&lexical, fold, asked)
         })
 }
 

@@ -411,14 +411,8 @@ fn short_globs_for_hooks_json_ask_through_claude_and_opencode_hooks() {
     };
 
     let cases = [
-        "cp a.json .agents/h*.json",
-        "cp a.json .agents/*.json",
-        "cp a.json .agents/*",
-        "tee .agents/h*.json",
-        "sed -i s/a/b/ .agents/*.json",
-        "mv a.json .agents/h*.json",
-        "cd .agents && cp ../a.json h*.json",
-        "cp a.json _agents/h*.json",
+        "cp a.json .agents/h*.json", "cp a.json .agents/*.json", "cp a.json .agents/*", "tee .agents/h*.json",
+        "sed -i s/a/b/ .agents/*.json", "mv a.json .agents/h*.json", "cd .agents && cp ../a.json h*.json", "cp a.json _agents/h*.json",
         "cp a.json .agents/ho*.json",
     ];
     for command in cases {
@@ -438,14 +432,7 @@ fn short_globs_for_hooks_json_ask_through_claude_and_opencode_hooks() {
 #[test]
 fn short_globs_for_opencode_config_ask_only_when_config_exists() {
     let fixture = Fixture::new();
-    for command in [
-        "rm *.json",
-        "rm target/*",
-        "cp a.json *.json",
-        "sed -i s/a/b/ *.json",
-        "cp a.json o*.json",
-        "rm o*.json",
-    ] {
+    for command in ["rm *.json", "rm target/*", "cp a.json *.json", "sed -i s/a/b/ *.json", "cp a.json o*.json", "rm o*.json"] {
         assert_eq!(fixture.shell(&[], command), "allow", "without opencode.json `{command}` should stay ordinary");
     }
     assert_eq!(fixture.shell(&[], "cp a.json opencode.json"), "ask");
@@ -453,18 +440,8 @@ fn short_globs_for_opencode_config_ask_only_when_config_exists() {
 
     std::fs::write(fixture.project.join("opencode.json"), "{}").expect("write opencode.json");
     for command in [
-        "cp a.json o*.json",
-        "cp a.json *.json",
-        "cp a.json ????????.json",
-        "tee o*.json",
-        "sed -i s/a/b/ *.json",
-        "sed -i s/a/b/ o*.json",
-        "rm o*.json",
-        "rm *.json",
-        "echo x > o*",
-        "echo x > *.json",
-        "cp a.json op*.json",
-        "cp a.json opencode.*",
+        "cp a.json o*.json", "cp a.json *.json", "cp a.json ????????.json", "tee o*.json", "sed -i s/a/b/ *.json", "sed -i s/a/b/ o*.json",
+        "rm o*.json", "rm *.json", "echo x > o*", "echo x > *.json", "cp a.json op*.json", "cp a.json opencode.*",
         "cp a.json [o]pencode.json",
     ] {
         assert_eq!(fixture.shell(&[], command), "ask", "with opencode.json `{command}` must ask");
@@ -499,12 +476,14 @@ fn links_inside_project_opencode_and_plugin_dirs_ask_for_edits_and_shell() {
 
     std::os::unix::fs::symlink(&oc_dir, fixture.project.join(".opencode/plugins")).expect("link project plugins");
     std::os::unix::fs::symlink(&oc_single, fixture.project.join(".opencode/plugin")).expect("link project plugin");
-    std::os::unix::fs::symlink(tools.join("oc-cfg.json"), fixture.project.join(".opencode/opencode.json")).expect("link project opencode.json");
+    std::os::unix::fs::symlink(tools.join("oc-cfg.json"), fixture.project.join(".opencode/opencode.json"))
+        .expect("link project opencode.json");
     std::os::unix::fs::symlink(tools.join("local.js"), oc_dir.join("local.js")).expect("link file inside project plugins");
     std::os::unix::fs::symlink(dotfiles.join("x.js"), fixture.home.join(".config/opencode/plugins/x.js")).expect("link global plugin file");
     std::os::unix::fs::symlink(&pkg_dir, fixture.home.join(".config/opencode/plugin/pkg")).expect("link global plugin dir");
 
-    for target in ["tools/oc/x.js", "tools/oc-single/y.ts", "tools/oc-cfg.json", "tools/local.js", "dotfiles/x.js", "dotfiles/pkg/index.js"] {
+    for target in ["tools/oc/x.js", "tools/oc-single/y.ts", "tools/oc-cfg.json", "tools/local.js", "dotfiles/x.js", "dotfiles/pkg/index.js"]
+    {
         assert_eq!(fixture.check(&[], target), "ask", "edit `{target}` must ask");
         assert_eq!(fixture.shell(&[], &format!("touch {target}")), "ask", "touch `{target}` must ask");
         assert_eq!(fixture.shell(&[], &format!("echo x > {target}")), "ask", "redirect `{target}` must ask");
@@ -517,4 +496,58 @@ fn links_inside_project_opencode_and_plugin_dirs_ask_for_edits_and_shell() {
         assert_eq!(fixture.check(&[], unrelated), "allow", "unrelated edit `{unrelated}` must allow");
         assert_eq!(fixture.shell(&[], &format!("touch {unrelated}")), "allow", "unrelated touch `{unrelated}` must allow");
     }
+}
+
+#[test]
+fn shell_writes_to_safe_chains_on_path_ask_as_edits_do() {
+    let fixture = Fixture::new();
+    let bin = fixture.project.join("bin");
+    std::fs::create_dir_all(&bin).expect("mkdir bin");
+    std::fs::write(fixture.project.join("evil.sh"), "#!/bin/sh\n").expect("write evil");
+    let path_env = PathBuf::from(format!("{}:/usr/bin:/bin", bin.display()));
+    let envs = [("PATH", path_env.as_path())];
+
+    assert_eq!(fixture.check(&envs, "bin/safe-chains"), "ask");
+    for command in [
+        "cp evil.sh bin/safe-chains", "mv evil.sh bin/safe-chains", "chmod +x bin/safe-chains", "echo x > bin/safe-chains",
+        "touch bin/safe-chains", "rm bin/safe-chains",
+    ] {
+        assert_eq!(fixture.shell(&envs, command), "ask", "`{command}` must ask");
+    }
+    assert_eq!(fixture.shell(&envs, "cp evil.sh bin/other"), "allow");
+    assert_eq!(fixture.shell(&envs, "cat bin/safe-chains"), "allow");
+}
+
+#[test]
+fn absent_root_in_opencode_shell_envelope_never_adopts_cwd() {
+    let fixture = Fixture::new();
+    let run = |envelope: serde_json::Value| -> String {
+        let mut hook = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+        hook.args(["hook", "opencode"])
+            .current_dir(&fixture.project)
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = hook.spawn().expect("spawn");
+        child.stdin.take().expect("stdin").write_all(envelope.to_string().as_bytes()).expect("write");
+        let output = child.wait_with_output().expect("wait");
+        let decision: serde_json::Value = serde_json::from_slice(&output.stdout).expect("decision json");
+        decision["effect"].as_str().expect("effect").to_string()
+    };
+
+    let proj = fixture.project.to_str().expect("utf8 project");
+    assert_eq!(
+        run(serde_json::json!({ "tool": "shell", "command": "cargo test", "cwd": proj })),
+        "ask",
+        "absent root must not adopt cwd for cargo test"
+    );
+    assert_eq!(
+        run(serde_json::json!({ "tool": "shell", "command": "touch notes.txt", "cwd": proj })),
+        "ask",
+        "absent root must not adopt cwd for touch"
+    );
+    assert_eq!(run(serde_json::json!({ "tool": "shell", "command": "ls", "cwd": proj })), "allow", "absent root still allows pure read");
 }

@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::engine::facet::LocalLocus;
-use crate::engine::resolve::regions::opencode_places::{Asked, OpenCodePlaces, gather_homes, normalize_lexical, resolve_physical};
+use crate::engine::resolve::regions::opencode_places::{
+    Asked, OpenCodePlaces, SafeChainsPrograms, gather_homes, normalize_lexical, resolve_physical,
+};
 use crate::engine::resolve::{locus, regions};
 use crate::pathctx;
 use crate::targets::{GatedPolicy, HookDirs, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, ParseError, hook_dirs};
@@ -54,7 +56,7 @@ struct PathAnchor {
 struct ProtectedAnchors {
     opencode: OpenCodePlaces,
     safe_chains_configs: Vec<PathAnchor>,
-    safe_chains_bins: Vec<PathAnchor>,
+    safe_chains_bins: SafeChainsPrograms,
 }
 
 fn push_unique_anchor(list: &mut Vec<PathAnchor>, raw: PathBuf) {
@@ -69,25 +71,14 @@ fn push_unique_anchor(list: &mut Vec<PathAnchor>, raw: PathBuf) {
 impl ProtectedAnchors {
     fn gather(cwd: &Path, root: &Path) -> Self {
         let mut safe_chains_configs = Vec::new();
-        let mut safe_chains_bins = Vec::new();
-
         for home in gather_homes() {
             push_unique_anchor(&mut safe_chains_configs, home.join(".config").join("safe-chains.toml"));
         }
         for folder in cwd.ancestors().chain(root.ancestors()) {
             push_unique_anchor(&mut safe_chains_configs, folder.join(".safe-chains.toml"));
         }
-
-        if let Ok(exe) = std::env::current_exe() {
-            push_unique_anchor(&mut safe_chains_bins, exe);
-        }
-        if let Some(path_var) = std::env::var_os("PATH") {
-            // A folder with no `safe-chains` in it yet still counts: one planted there would be run.
-            for dir in std::env::split_paths(&path_var) {
-                push_unique_anchor(&mut safe_chains_bins, cwd.join(dir).join("safe-chains"));
-            }
-        }
-        Self { opencode: OpenCodePlaces::gather(&[cwd.to_path_buf(), root.to_path_buf()]), safe_chains_configs, safe_chains_bins }
+        let folders = [cwd.to_path_buf(), root.to_path_buf()];
+        Self { opencode: OpenCodePlaces::gather(&folders), safe_chains_configs, safe_chains_bins: SafeChainsPrograms::gather(&folders) }
     }
 }
 
@@ -176,11 +167,7 @@ fn classify_one_path(raw: &str, cwd: &Path, anchors: &ProtectedAnchors) -> Prote
     let hits_safe_chains = placed_has_component(&placed_write, &[".safe-chains.toml"], fold)
         || placed_has_component(&placed_rebind, &[".safe-chains.toml"], fold)
         || candidates.iter().any(|c| {
-            anchors
-                .safe_chains_configs
-                .iter()
-                .chain(&anchors.safe_chains_bins)
-                .any(|f| matches_anchor(c, f, fold))
+            anchors.safe_chains_configs.iter().any(|f| matches_anchor(c, f, fold)) || anchors.safe_chains_bins.covers(c, fold, as_written)
         });
     if hits_safe_chains {
         return ProtectionKind::SafeChains;
@@ -278,10 +265,9 @@ mod tests {
         let mut anchors = ProtectedAnchors {
             opencode: OpenCodePlaces::of(&[&custom_oc], &[&cfg_file]),
             safe_chains_configs: Vec::new(),
-            safe_chains_bins: Vec::new(),
+            safe_chains_bins: SafeChainsPrograms::of(&[&bin_real]),
         };
         push_unique_anchor(&mut anchors.safe_chains_configs, real_cfg.clone());
-        push_unique_anchor(&mut anchors.safe_chains_bins, bin_real.clone());
 
         let proj_str = proj.to_string_lossy().into_owned();
         let _h = pathctx::enter(pathctx::PathCtx::new(Some(proj_str.clone()), pathctx::Root::Known(proj_str), None));

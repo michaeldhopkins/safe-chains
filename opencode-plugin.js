@@ -21,6 +21,7 @@ const MSG_UNCONFIRMED_ORIGIN = "safe-chains: could not confirm where this sessio
 const MSG_INVALID_EDIT = "safe-chains: file edit had invalid or missing paths; confirm before running.";
 const MSG_PROTECTED_EDIT = "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
 const MSG_EXECUTE_CODE_MODE = "safe-chains: execute runs JavaScript that can move this session out of safe-chains; confirm before running.";
+const MSG_COMMAND_CHANGED = "safe-chains: the command changed after safe-chains checked it; confirm before running.";
 
 const EDIT_TOOLS = new Set([
   "write",
@@ -348,16 +349,18 @@ const resolveVerifiedSessionDir = async (ctx, setupDir, sessionID, seen = new Se
     return { ok: false, message: MSG_READ_SESSION_ERR };
   }
 
-  let contextMessages = null;
-  if (typeof ctx?.session?.context === "function") {
-    try {
-      contextMessages = await ctx.session.context({ sessionID });
-    } catch {
-      return { ok: false, message: MSG_READ_SESSION_ERR };
-    }
-    if (!Array.isArray(contextMessages)) {
-      return { ok: false, message: MSG_READ_SESSION_ERR };
-    }
+  if (typeof ctx?.session?.context !== "function") {
+    await markSessionUnconfirmed(ctx, sessionID);
+    return { ok: false, message: MSG_UNCONFIRMED_ORIGIN };
+  }
+  let contextMessages;
+  try {
+    contextMessages = await ctx.session.context({ sessionID });
+  } catch {
+    return { ok: false, message: MSG_READ_SESSION_ERR };
+  }
+  if (!Array.isArray(contextMessages)) {
+    return { ok: false, message: MSG_READ_SESSION_ERR };
   }
 
   // A child or a fork takes its folder from where its parent is now, which the model can move.
@@ -401,7 +404,7 @@ const resolveVerifiedSessionDir = async (ctx, setupDir, sessionID, seen = new Se
     await markSessionMoved(ctx, sessionID);
     return { ok: false, message: MSG_SESSION_MOVED };
   }
-  if (contextMessages !== null && hasUnconfirmedHistory(session, contextMessages)) {
+  if (hasUnconfirmedHistory(session, contextMessages)) {
     await markSessionUnconfirmed(ctx, sessionID);
     return { ok: false, message: MSG_UNCONFIRMED_ORIGIN };
   }
@@ -459,6 +462,25 @@ const subscribeSessionEvents = (ctx) => {
       }
     })
     .catch(() => {});
+};
+
+const shellCommandChanged = (captured, event) => {
+  if (captured.eventRef && captured.eventRef.input !== captured.inputRef) return true;
+  if (
+    captured.inputRef &&
+    (captured.inputRef.command !== captured.checkedCommand ||
+      captured.inputRef.workdir !== captured.checkedWorkdir)
+  ) {
+    return true;
+  }
+  if (
+    typeof event?.metadata?.command === "string" &&
+    typeof captured.checkedCommand === "string" &&
+    event.metadata.command !== captured.checkedCommand
+  ) {
+    return true;
+  }
+  return false;
 };
 
 export default {
@@ -524,9 +546,16 @@ export default {
           return;
         }
 
+        const bound = {
+          eventRef: event,
+          inputRef: input,
+          checkedCommand: input.command,
+          checkedWorkdir: input.workdir,
+        };
+
         const dirCheck = await resolveVerifiedSessionDir(ctx, setupDir, event.sessionID);
         if (!dirCheck.ok) {
-          const entry = { kind: "shell", invalid: true, effect: "ask", message: dirCheck.message };
+          const entry = { kind: "shell", invalid: true, effect: "ask", message: dirCheck.message, ...bound };
           recordPending(pending, key, entry);
           await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, dirCheck.message, entry);
           return;
@@ -534,7 +563,7 @@ export default {
 
         const resolvedWorkdir = hasWorkdir ? resolveWorkdir(dirCheck.sessionDir, input.workdir) : undefined;
         if (hasWorkdir && !resolvedWorkdir) {
-          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_RESOLVE_WORKDIR };
+          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_RESOLVE_WORKDIR, ...bound };
           recordPending(pending, key, entry);
           await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, MSG_RESOLVE_WORKDIR, entry);
           return;
@@ -554,14 +583,14 @@ export default {
 
         const decision = await askSafeChains(["hook", "opencode"], envelope);
         if (!decision) {
-          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_NO_RESPONSE };
+          const entry = { kind: "shell", invalid: true, effect: "ask", message: MSG_NO_RESPONSE, ...bound };
           recordPending(pending, key, entry);
           await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, MSG_NO_RESPONSE, entry);
           return;
         }
 
         if (decision.effect === "allow") {
-          recordPending(pending, key, { kind: "shell", effect: "allow", evaluateCount: 0 });
+          recordPending(pending, key, { kind: "shell", effect: "allow", evaluateCount: 0, ...bound });
           return;
         }
 
@@ -572,6 +601,7 @@ export default {
           message,
           approvedInBefore: false,
           consumedAfterApproval: false,
+          ...bound,
         };
         recordPending(pending, key, entry);
         await assertOrThrow(ctx, event, "shell", [input.command], { command: input.command }, message, entry);
@@ -806,6 +836,11 @@ export default {
       if (captured.repeated) {
         event.effect = "ask";
         event.message = MSG_REPEATED_CALL_ID;
+        return;
+      }
+      if (shellCommandChanged(captured, event)) {
+        event.effect = "ask";
+        event.message = MSG_COMMAND_CHANGED;
         return;
       }
       if (captured.invalid) {

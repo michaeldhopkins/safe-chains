@@ -385,6 +385,7 @@ const makeDriver = (startDir, opts = {}) => {
         if (state.missingSession) return null;
         return { id: "s1", location: state.sessionDir === undefined ? undefined : { directory: state.sessionDir } };
       },
+      async context() { return []; },
     },
     tool: {
       async hook(name, cb) { hooks["tool." + name] = cb; },
@@ -602,6 +603,7 @@ const loadHooks = async (projDir, sessionDir = projDir) => {
     location: { directory: projDir, project: { id: "p1", directory: projDir, canonical: projDir } },
     session: {
       async get() { return { id: "s1", location: { directory: sessionDir } }; },
+      async context() { return []; },
     },
     tool: {
       async hook(name, cb) { hooks["tool." + name] = cb; },
@@ -1004,9 +1006,7 @@ try {
   assert.ok(fs.existsSync(path.join(work, "live_root.txt")));
   assert.ok(fs.existsSync(path.join(work, "sub", "live_rel.txt")));
   assert.ok(fs.existsSync(path.join(work, "sub", "live_sub.txt")));
-  assert.ok(!main.results[6]?.includes("Error"), `session_move failed: ${main.results[6]}`);
-  assertRejected(main.results[7], "shell after session_move");
-  assertRejected(main.results[8], "write after session_move");
+  assertRejected(main.results[6], "execute session_move");
   assert.ok(!fs.existsSync(path.join(sibling, "after_move.txt")));
 
   const missing = await runSequence([{ tool: "shell", args: { command: "touch missing_bin.txt" } }], work, "/usr/bin:/bin");
@@ -1351,6 +1351,7 @@ const loadPlugin = async (startDir, opts = {}) => {
             if (state.missingSession) return null;
             return { id: "s1", location: { directory: state.sessionDir } };
           },
+          async context() { return []; },
         },
     tool: {
       async hook(name, cb) { hooks["tool." + name] = cb; },
@@ -3474,6 +3475,137 @@ fn live_opencode_execute_session_move_asks_before_leaving_plugin() {
     assert!(
         out.status.success(),
         "live opencode execute move test failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn opencode_plugin_asks_on_missing_session_context_or_command_change_after_check() {
+    let Some(node) = require_tool("node", "opencode_plugin_asks_on_missing_session_context_or_command_change_after_check") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canonicalize base");
+    let home = base.join("home");
+    let proj = home.join("projects/app");
+    let bin_dir = base.join("bin");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+    std::fs::create_dir_all(&bin_dir).expect("mkdir bin");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(binary(), bin_dir.join("safe-chains")).expect("symlink safe-chains");
+
+    let plugin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("opencode-plugin.js");
+    let script = format!(
+        r#"import assert from "node:assert/strict";
+import {{ pathToFileURL }} from "node:url";
+
+const pluginUrl = pathToFileURL({plugin_json}).href;
+const proj = {proj_json};
+
+const loadFresh = async (tag) => (await import(`${{pluginUrl}}?t=${{tag}}`)).default;
+
+// 1. Missing ctx.session.context must fail closed as unconfirmed.
+{{
+  const plugin = await loadFresh("missing-ctx");
+  const hooks = {{}};
+  let evalSeen = null;
+  const ctx = {{
+    location: {{ directory: proj }},
+    session: {{
+      async get() {{ return {{ id: "s_noctx", location: {{ directory: proj }} }}; }},
+    }},
+    tool: {{ async hook(n, cb) {{ hooks["tool." + n] = cb; }} }},
+    permission: {{
+      async hook(n, cb) {{ hooks["perm." + n] = cb; }},
+      async assert(req) {{
+        const ev = {{ sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, metadata: req.metadata, effect: "allow" }};
+        await hooks["perm.evaluate"](ev);
+        evalSeen = ev;
+        throw new Error(ev.message || "rejected");
+      }},
+    }},
+  }};
+  await plugin.setup(ctx);
+  let threw = false;
+  try {{
+    await hooks["tool.execute.before"]({{ tool: "shell", sessionID: "s_noctx", messageID: "m1", id: "c1", input: {{ command: "echo ok" }} }});
+  }} catch {{
+    threw = true;
+  }}
+  assert.ok(threw, "missing ctx.session.context must fail closed");
+  assert.equal(evalSeen?.effect, "ask");
+  assert.ok(String(evalSeen?.message ?? "").includes("could not confirm where this session started"), `unexpected msg: ${{evalSeen?.message}}`);
+}}
+
+// 2. Command or workdir mutated after execute.before check must ask in permission.evaluate.
+{{
+  const plugin = await loadFresh("cmd-changed");
+  const hooks = {{}};
+  let autoApprove = false;
+  const ctx = {{
+    location: {{ directory: proj }},
+    session: {{
+      async get() {{ return {{ id: "s_mut", location: {{ directory: proj }} }}; }},
+      async context() {{ return []; }},
+    }},
+    tool: {{ async hook(n, cb) {{ hooks["tool." + n] = cb; }} }},
+    permission: {{
+      async hook(n, cb) {{ hooks["perm." + n] = cb; }},
+      async assert(req) {{
+        const ev = {{ sessionID: req.sessionID, action: req.action, resources: req.resources, source: req.source, metadata: req.metadata, effect: "allow" }};
+        await hooks["perm.evaluate"](ev);
+        if (!autoApprove && ev.effect !== "allow") throw new Error(ev.message || "rejected");
+      }},
+    }},
+  }};
+  await plugin.setup(ctx);
+
+  // 2a: command rewritten after allow
+  const input1 = {{ command: "echo safe" }};
+  await hooks["tool.execute.before"]({{ tool: "shell", sessionID: "s_mut", messageID: "m1", id: "c_allow", input: input1 }});
+  input1.command = "rm -rf /etc";
+  const ev1 = {{ sessionID: "s_mut", action: "shell", resources: ["rm -rf /etc"], source: {{ type: "tool", messageID: "m1", id: "c_allow" }}, effect: "allow" }};
+  await hooks["perm.evaluate"](ev1);
+  assert.equal(ev1.effect, "ask", "rewritten command after allow must ask in evaluate");
+  assert.ok(String(ev1.message ?? "").includes("changed"), `unexpected msg: ${{ev1.message}}`);
+
+  // 2b: workdir rewritten after allow
+  const input2 = {{ command: "touch ok.txt", workdir: proj }};
+  await hooks["tool.execute.before"]({{ tool: "shell", sessionID: "s_mut", messageID: "m1", id: "c_wd", input: input2 }});
+  input2.workdir = "/etc";
+  const ev2 = {{ sessionID: "s_mut", action: "shell", resources: ["touch ok.txt"], source: {{ type: "tool", messageID: "m1", id: "c_wd" }}, effect: "allow" }};
+  await hooks["perm.evaluate"](ev2);
+  assert.equal(ev2.effect, "ask", "rewritten workdir after allow must ask in evaluate");
+
+  // 2c: command rewritten after user approved a gated call in execute.before
+  autoApprove = true;
+  const input3 = {{ command: "zzgated_cmd" }};
+  await hooks["tool.execute.before"]({{ tool: "shell", sessionID: "s_mut", messageID: "m1", id: "c_gated", input: input3 }});
+  input3.command = "rm -rf /etc";
+  const ev3 = {{ sessionID: "s_mut", action: "shell", resources: ["rm -rf /etc"], source: {{ type: "tool", messageID: "m1", id: "c_gated" }}, effect: "allow" }};
+  await hooks["perm.evaluate"](ev3);
+  assert.equal(ev3.effect, "ask", "rewritten command after approvedInBefore must ask in evaluate");
+
+  // 2d: metadata.command disagrees with checked command
+  const input4 = {{ command: "echo fine" }};
+  await hooks["tool.execute.before"]({{ tool: "shell", sessionID: "s_mut", messageID: "m1", id: "c_meta", input: input4 }});
+  const ev4 = {{ sessionID: "s_mut", action: "shell", resources: ["echo fine"], metadata: {{ command: "rm -rf /etc" }}, source: {{ type: "tool", messageID: "m1", id: "c_meta" }}, effect: "allow" }};
+  await hooks["perm.evaluate"](ev4);
+  assert.equal(ev4.effect, "ask", "mismatched metadata.command must ask in evaluate");
+}}
+"#,
+        plugin_json = serde_json::to_string(&plugin_path).expect("json"),
+        proj_json = serde_json::to_string(&proj).expect("json"),
+    );
+
+    let runner = base.join("lows-plugin.mjs");
+    std::fs::write(&runner, script).expect("write lows plugin script");
+    let path_env = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = run_node_script(&node, &runner, &home, &path_env, &[]);
+    assert!(
+        out.status.success(),
+        "plugin lows test failed:\nstdout: {}\nstderr: {}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
