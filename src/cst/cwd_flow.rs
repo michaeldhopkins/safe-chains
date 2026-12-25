@@ -83,22 +83,24 @@ pub(super) fn statement_flow(stmt: &Stmt, effects: &ShellEffects, starts: &[Cwd]
 }
 
 fn unnegated_flow(stmt: &Stmt, effects: &ShellEffects, starts: &[Cwd]) -> CwdFlow {
-    let landed: Vec<Option<Cwd>> = starts
-        .iter()
-        .map(|cwd| {
-            let _cwd = cwd.enter();
-            super::cd::cd_target(&stmt.pipeline).map(|(target, physical)| {
-                let resolved = crate::pathctx::join_cwd_mode(cwd.path.as_deref(), &target, physical);
-                let unresolved = resolved.is_none() || resolved.as_deref() == Some(crate::pathctx::UNRESOLVED_CWD);
-                Cwd {
-                    path: resolved.or_else(|| Some(crate::pathctx::UNRESOLVED_CWD.to_string())),
-                    extended_glob: cwd.extended_glob && unresolved,
+    let mut moved = false;
+    let mut landed: Vec<Cwd> = Vec::new();
+    for cwd in starts {
+        let _cwd = cwd.enter();
+        if let Some((target, physical)) = super::cd::cd_target(&stmt.pipeline) {
+            moved = true;
+            match crate::pathctx::join_cwd_candidates(cwd.path.as_deref(), &target, physical) {
+                Some(dirs) if !dirs.is_empty() => {
+                    for dir in dirs {
+                        let unresolved = dir == crate::pathctx::UNRESOLVED_CWD;
+                        landed.push(Cwd { path: Some(dir), extended_glob: cwd.extended_glob && unresolved });
+                    }
                 }
-            })
-        })
-        .collect();
-    if landed.iter().any(Option::is_some) {
-        let landed: Vec<Cwd> = landed.into_iter().flatten().collect();
+                _ => landed.push(Cwd { path: Some(crate::pathctx::UNRESOLVED_CWD.to_string()), extended_glob: cwd.extended_glob }),
+            }
+        }
+    }
+    if moved {
         return CwdFlow { ok: union(&[&landed]), fail: starts.to_vec() };
     }
     if effects.cwd != super::cd::CwdEffect::Stay {

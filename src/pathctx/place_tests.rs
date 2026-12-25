@@ -648,6 +648,11 @@ fn plain_cd_checks_physical_only_when_dotdot_follows_a_component() {
 
     assert_eq!(super::join_cwd(Some(&root), "out_link/..").as_deref(), Some(super::UNRESOLVED_CWD));
     assert_eq!(super::join_cwd(Some(&format!("{root}/out_link")), "..").as_deref(), Some(super::UNRESOLVED_CWD));
+    assert_eq!(
+        super::join_cwd_candidates(Some(&root), "out_link/..", false),
+        Some(vec![root.clone(), base.clone()]),
+        "CwdFlow receives both spelled and followed landing folders"
+    );
 
     let (res, calls) = super::place::physical::count_chdir_resolutions(|| super::join_cwd(Some(&root), "loop_a/.."));
     assert_eq!(res.as_deref(), Some(super::UNRESOLVED_CWD));

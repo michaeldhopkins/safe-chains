@@ -66,6 +66,7 @@ impl ScopeWalk {
             super::check::forget_poisoned_functions();
             super::arith::forget_numeric_names();
             pathctx::read_shell_setters(script);
+            crate::pathctx::line_links::clear();
         }
         ScopeWalk
     }
@@ -73,9 +74,14 @@ impl ScopeWalk {
 
 impl Drop for ScopeWalk {
     fn drop(&mut self) {
-        SCOPE_WALKS.with(|d| d.set(d.get().saturating_sub(1)));
-        if walk_depth() == 0 {
+        let done = SCOPE_WALKS.with(|d| {
+            let next = d.get().saturating_sub(1);
+            d.set(next);
+            next == 0
+        });
+        if done {
             pathctx::forget_shell_setters();
+            crate::pathctx::line_links::clear();
         }
     }
 }

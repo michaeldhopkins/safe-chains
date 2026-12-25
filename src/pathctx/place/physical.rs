@@ -11,12 +11,12 @@
 //! rebind (`rm`, `mv`, `ln`), which acts on the link itself, unless the path ends in `/` or `/.`,
 //! which the kernel resolves through the link.
 //!
-//! The lookup happens when the hook decides, not when the shell runs the command. A link created
-//! or changed in between (by an earlier command in the same line, or by another process) is not
-//! seen. safe-chains refuses `ln -s` to a target outside the project, so a line cannot write a new
-//! escape, though it can copy or move a link that already exists under a new name. Another process
-//! racing the decision can do the same, and no check made before execution can close that window.
-//! Recorded in `docs/design/hard-problems.md`, HP-5.
+//! The lookup happens when the hook decides, not when the shell runs the command. Names an
+//! earlier part of the same line may have created, copied, moved, or unpacked as links are
+//! recorded in `pathctx::line_links` and checked during this walk, so later paths on that line
+//! cannot trust them. Another process racing the decision can still change the disk in between,
+//! and no check made before execution can close that window. Recorded in
+//! `docs/design/hard-problems.md`, HP-5.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -227,6 +227,35 @@ fn step_parent(state: &mut WalkState) -> bool {
     true
 }
 
+fn blocked_by_line_links(dir: &str, part: &str, expandable: bool) -> bool {
+    if !super::super::line_links::has_named_or_unpinned() {
+        return false;
+    }
+    super::super::line_links::is_unpinned()
+        || if expandable && part.contains(['*', '?', '[']) {
+            super::super::line_links::glob_hits_link(dir, part)
+        } else {
+            super::super::line_links::hits_named(&join_one(dir, part))
+        }
+}
+
+fn branch_names(
+    state: &WalkState,
+    todo: &VecDeque<(String, bool)>,
+    names: Vec<String>,
+    follow_last: bool,
+    chdir: bool,
+    budget: &mut Budget,
+) -> Option<Vec<Reading>> {
+    let mut out = Vec::new();
+    for name in names {
+        let mut next = todo.clone();
+        next.push_front((name, false));
+        out.extend(walk_readings(state.clone(), next, follow_last, chdir, budget)?);
+    }
+    Some(out)
+}
+
 fn walk_readings(
     mut state: WalkState,
     mut todo: VecDeque<(String, bool)>,
@@ -243,37 +272,47 @@ fn walk_readings(
             return None;
         }
         if part == ".." {
+            if !state.done.is_empty() && super::super::line_links::blocks_dotdot(&joined(&state.done)) {
+                return None;
+            }
             if !step_parent(&mut state) {
                 return None;
             }
             continue;
         }
+        let is_last = todo.is_empty();
+        if (!is_last || follow_last) && blocked_by_line_links(&joined(&state.done), &part, expandable) {
+            return None;
+        }
         if state.missing.is_some() {
             if expandable && part.contains(['*', '?', '[']) {
+                let extra = super::super::line_links::glob_ancestors(&joined(&state.done), &part);
+                if !extra.is_empty() {
+                    return branch_names(&state, &todo, extra, follow_last, chdir, budget);
+                }
                 state.unmatched_at = state.unmatched_at.or(Some(state.done.len()));
             }
             state.done.push(part);
             continue;
         }
-        if todo.is_empty() && !follow_last {
+        if is_last && !follow_last {
             state.done.push(part);
             continue;
         }
         if expandable && part.contains(['*', '?', '[']) {
-            let candidates = expand_candidates(&state, &part, budget)?;
+            let mut candidates = expand_candidates(&state, &part, budget)?;
+            for name in super::super::line_links::glob_ancestors(&joined(&state.done), &part) {
+                if !candidates.contains(&name) {
+                    candidates.push(name);
+                }
+            }
             if candidates.is_empty() {
                 state.unmatched_at = state.unmatched_at.or(Some(state.done.len()));
                 state.missing = Some(state.done.len());
                 state.done.push(part);
                 continue;
             }
-            let mut out = Vec::new();
-            for name in candidates {
-                let mut next = todo.clone();
-                next.push_front((name, false));
-                out.extend(walk_readings(state.clone(), next, follow_last, chdir, budget)?);
-            }
-            return Some(out);
+            return branch_names(&state, &todo, candidates, follow_last, chdir, budget);
         }
         let candidate = join_one(&joined(&state.done), &part);
         match lookup(&candidate) {

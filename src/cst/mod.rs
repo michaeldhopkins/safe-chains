@@ -35,6 +35,7 @@ mod known_word_tests;
 mod leaf;
 #[cfg(test)]
 mod leaf_tests;
+mod link_effects;
 mod loops;
 #[cfg(test)]
 mod loops_tests;

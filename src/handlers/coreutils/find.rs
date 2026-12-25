@@ -183,7 +183,7 @@ fn judge_exec(exec: &[&str], base: &str, walk: Walk) -> Verdict {
             })
             .collect();
         let _mark = crate::cst::netargs::enter(true);
-        crate::argv_verdict(&shell_words::join(&words))
+        crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(&words)))
     };
     let verdict = frozen_reach::judged_over(base, walk, |bound| {
         let item = if bound.ends_with("/f") { format!("{bound}{}", crate::parse::UNKNOWN_CONTENT) } else { bound.to_string() };
@@ -236,6 +236,7 @@ fn judge_exec_action(exec: &[&str], bases: &[&str], execdir: bool, maxdepth_zero
                 }
             }
         }
+        let _probes = crate::pathctx::line_links::enter_probe_batch();
         for (dir, item_base) in runs_in {
             let _there = crate::pathctx::enter_cwd(dir);
             let mut verdict = judge_exec(exec, &item_base, walk);
@@ -244,7 +245,7 @@ fn judge_exec_action(exec: &[&str], bases: &[&str], execdir: bool, maxdepth_zero
                     verdict,
                     exec,
                     |w| w.starts_with("{}"),
-                    |words| crate::argv_verdict(&shell_words::join(words)),
+                    |words| crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(words))),
                 );
             }
             match verdict {

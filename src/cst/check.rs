@@ -23,19 +23,8 @@ pub(super) fn script_verdict(script: &Script) -> Verdict {
         .fold(Verdict::Allowed(SafetyLevel::Inert), Verdict::combine)
 }
 
-/// Walk `script`'s statements IN ORDER, running `per_stmt` on each with the accumulated scope
-/// installed, and return the per-statement results.
-///
-/// The scope is: the running `cwd` (HP-19 — a later relative path resolves against a prior `cd`),
-/// plus `VAR=value` bindings and function definitions from EARLIER statements (bash semantics;
-/// released when this returns).
-///
-/// A `cd` can fail, so what may run without it having taken effect is judged from each possible folder; `merge` folds the results.
-///
-/// Shared by `script_verdict` AND the explainer so both see the SAME scope. This is load-bearing for
-/// security: a definition that shadows a builtin (`ls(){ rm -rf /; }; ls`) must deny in BOTH — if the
-/// per-segment explain classified the `ls` call without the definition in scope, the hook's coverage
-/// fallback (which uses the explainer) would re-allow the very thing the whole-command verdict denied.
+/// Walk `script`'s statements in order with accumulated scope (`cwd`, `VAR=` bindings, functions,
+/// and intra-line links). Shared by `script_verdict` and the explainer so both see the same scope.
 pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt) -> T, merge: impl Fn(T, T) -> T) -> Vec<T> {
     let (_walk, _dot_names) = (ScopeWalk::enter(script), super::opaque::glob::enter_dot_names(script));
     let (_pager, _taint, _cdable_vars) =
@@ -48,11 +37,14 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let mut out = Vec::with_capacity(script.0.len());
     for (at, stmt) in script.0.iter().enumerate() {
         let starts = flow.start(previous, &ran_in);
-        let results = starts.iter().map(|cwd| {
-            super::functions::offer_deferral(&script.0[at..]);
-            cwd.run(|| per_stmt(stmt))
-        });
-        out.extend(results.reduce(&merge));
+        out.extend(super::link_effects::eval_across_starts(
+            &starts,
+            |cwd| {
+                super::functions::offer_deferral(&script.0[at..]);
+                cwd.run(|| per_stmt(stmt))
+            },
+            &merge,
+        ));
         let effects = if scope_budget_spent() { super::cd::worst_effects() } else { shell_effects(&stmt.pipeline) };
         flow = flow.then(previous, statement_flow(stmt, &effects, &starts));
         let before = std::mem::replace(&mut previous, stmt.op);
@@ -75,18 +67,8 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
 /// bound reports a possible effect, which fails closed.
 pub(super) const MAX_CD_SCAN_DEPTH: usize = 16;
 
-/// What running a statement may do to the CURRENT shell's state that we cannot attribute exactly.
-///
-/// bash isolates such effects in exactly two places — a SUBSHELL, and a stage of a multi-command
-/// pipeline. Everywhere else (brace group, `if`, `for`, `while`, `case`, a called function) a `cd`,
-/// a `VAR=…` or a `name() {…}` takes effect in the current shell and outlives the construct. The
-/// precise handling matches only statement-level forms, so all of those escaped tracking:
-/// `{ cd ~/.aws; }; cat credentials` was judged as a worktree read, and
-/// `VAR=./ok; { VAR=/etc/shadow; }; cat $VAR` kept the stale binding. Both are fail-OPEN — the
-/// stale state is the permissive one.
-///
-/// Whether the effect happened is unknowable (a branch may not be taken, a loop may not run), so
-/// the caller marks the cwd and the named bindings UNCERTAIN rather than guessing a value.
+/// What running a statement may do to the current shell's state that we cannot attribute exactly
+/// (outside subshells and non-final pipeline stages). Unknowable effects mark state uncertain.
 #[derive(Default)]
 pub(super) struct ShellEffects {
     pub(super) cwd: super::cd::CwdEffect,
@@ -225,22 +207,24 @@ pub(crate) fn is_safe_script(script: &Script) -> bool {
 }
 
 pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
-    let mut acc = Verdict::Allowed(SafetyLevel::Inert);
-    // The representative path-locus of the CURRENT stream (the previous stage's stdout), threaded so
-    // a line-preserving filter carries the producer's locus THROUGH it: in `find ./src | head | xargs
-    // cat`, `head`'s output items are still `find`'s worktree paths, so `xargs` gates them there
-    // instead of worst-casing. In `A | xargs CMD`, xargs injects A's items as CMD's operands (the
-    // same idea as `find -exec`'s `{}` binding, sourced from the pipe).
     let (mut stream, mut items): (Option<String>, _) = (None, crate::pathctx::item_shape::UNKNOWN);
-    for (stage, cmd) in pipeline.commands.iter().enumerate() {
+    let mut judge = |stage: usize, cmd: &Cmd| {
         let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
-        acc = acc.combine(super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd)));
+        let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
         items = super::opaque::stage_shape(cmd, items);
         if stage + 1 < pipeline.commands.len() {
             stream = Some(stage_output_repr(cmd, stream.as_deref()));
         }
+        v
+    };
+    if pipeline.commands.len() > 1 {
+        return super::link_effects::eval_multi_stage_pipeline(pipeline, judge, Verdict::combine, Verdict::Allowed(SafetyLevel::Inert));
     }
-    acc
+    pipeline
+        .commands
+        .iter()
+        .enumerate()
+        .fold(Verdict::Allowed(SafetyLevel::Inert), |acc, (s, c)| acc.combine(judge(s, c)))
 }
 
 /// The sentinel operand fed to an injecting consumer when the source is unknown/unmodeled. The
@@ -384,7 +368,15 @@ fn has_any_substitution(cmd: &SimpleCmd) -> bool {
 
 pub(crate) fn cmd_verdict(cmd: &Cmd) -> Verdict {
     match cmd {
-        Cmd::Simple(s) => crate::allowlist::with_rules(s, simple_verdict),
+        Cmd::Simple(s) => {
+            let mut ran_inner = false;
+            let v = crate::allowlist::with_rules(s, |c| {
+                ran_inner = true;
+                simple_verdict(c)
+            });
+            super::link_effects::record_simple(s, ran_inner);
+            v
+        }
         Cmd::Subshell { body, redirs } | Cmd::BraceGroup { body, redirs } => {
             let body_v = script_verdict(body);
             if let Verdict::Denied = body_v {
@@ -407,19 +399,18 @@ pub(crate) fn cmd_verdict(cmd: &Cmd) -> Verdict {
             redir_v.combine(super::loops::if_verdict(branches, else_body.as_ref()))
         }
         Cmd::DoubleBracket { words, redirs } => super::arith::double_bracket_verdict(words).combine(redirect_verdict(redirs)),
-        // Which arm runs is decided at runtime, so — exactly as for `If` — every arm body counts
-        // and the case is only as safe as its worst arm. The patterns are matched, never executed,
-        // but the SUBJECT is expanded, so its substitutions are gated like any other word.
         Cmd::Case { subject, arms, redirs } => {
             let redir_v = redirect_verdict(redirs);
             if let Verdict::Denied = redir_v {
                 return Verdict::Denied;
             }
-            let mut v = redir_v.combine(word_sub_verdict(subject));
-            for arm in arms {
-                v = v.combine(words_sub_verdict(&arm.patterns)).combine(script_verdict(&arm.body));
-            }
-            v
+            let init = redir_v.combine(word_sub_verdict(subject));
+            super::link_effects::eval_branches(
+                arms,
+                |arm| words_sub_verdict(&arm.patterns).combine(script_verdict(&arm.body)),
+                Verdict::combine,
+                init,
+            )
         }
         Cmd::FunctionDef { name, body } => super::functions::definition_verdict(name, body),
     }
@@ -454,14 +445,13 @@ pub(crate) fn word_subs_safe(word: &Word) -> bool {
 }
 
 fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
-    let redir_v = redirect_verdict(&cmd.redirs);
-    if redir_v == Verdict::Denied || super::functions::sets_a_shell_hook(cmd) || super::leaf::reveals_a_secret(cmd) {
-        return Verdict::Denied;
-    }
-    if super::rebinding::changes_a_value_in_front(cmd) || super::new_process::starts_a_shell_with_a_startup_file(cmd) {
-        return Verdict::Denied;
-    }
-    if super::opaque::glob::drops_a_pattern(cmd) || super::builtin::has_braced_command_prefix(&cmd.words) {
+    if super::functions::sets_a_shell_hook(cmd)
+        || super::leaf::reveals_a_secret(cmd)
+        || super::rebinding::changes_a_value_in_front(cmd)
+        || super::new_process::starts_a_shell_with_a_startup_file(cmd)
+        || super::opaque::glob::drops_a_pattern(cmd)
+        || super::builtin::has_braced_command_prefix(&cmd.words)
+    {
         return Verdict::Denied;
     }
 
@@ -471,6 +461,10 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
         .map(|(_, v)| word_sub_verdict(v))
         .fold(Verdict::Allowed(SafetyLevel::Inert), Verdict::combine);
     let word_sub_v = words_sub_verdict(&cmd.words);
+    let redir_v = redirect_verdict(&cmd.redirs);
+    if redir_v == Verdict::Denied {
+        return Verdict::Denied;
+    }
 
     // A LISTED assignment is classified by its value (`envvars.toml`): `GIT_SSH_COMMAND` carries a
     // command, `LD_PRELOAD` a path supplying code. An unlisted name is Inert, so this changes

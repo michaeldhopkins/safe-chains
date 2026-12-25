@@ -506,7 +506,8 @@ fn cd_through_outside_or_divergent_link_asks_while_same_place_keeps_answer() {
         "cd a/b/ol && cat ../../fake-home/.claude/.credentials.json".to_string(),
         "cd a/b/ol && bash ../evil/x.sh".to_string(),
         "cd deep_link/.. && echo x > .git/config".to_string(),
-        "cd deep_link/../.. && echo x > a.txt".to_string(),
+        "cd deep_link/../.. && git status".to_string(),
+        "cd deep_link/../../.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && echo x > a.txt".to_string(),
         "cd locked/sub/.. && bash x.sh".to_string(),
         "cd loop_a/.. && echo x > a.txt".to_string(),
@@ -559,7 +560,7 @@ proptest::proptest! {
             1 => ("same_link", "../other", true),
             2 => ("deep_link", "..", true),
             3 => ("a/b/ol", "../evil", false),
-            _ => ("deep_link", "../..", false),
+            _ => ("deep_link", "../../..", false),
         };
         let cmd = match form {
             0 => format!("cd {first}/{tail} && echo x > a.txt"),

@@ -29,8 +29,8 @@ impl Fixture {
         let tmp = hooks::canonical_tempdir();
         let base = tmp.path().to_str().expect("utf-8").to_string();
         let base_short = base.strip_prefix("/private").unwrap_or(&base).to_string();
-        let home = PathBuf::from(format!("{base_short}/sc-rev"));
-        let projects = format!("{base_short}/sc-rev/projects");
+        let home = PathBuf::from(format!("{base_short}/fake-home"));
+        let projects = format!("{base_short}/fake-home/projects");
         let root = format!("{projects}/app");
         let unknown_root = format!("{base_short}/loose-app");
         let outside = format!("{base_short}/outside/evil");
@@ -48,8 +48,8 @@ impl Fixture {
             format!("{unknown_root}/src"),
             format!("{unknown_root}/other"),
             outside.clone(),
-            format!("{base_short}/sc-rev/.claude"),
-            format!("{base_short}/sc-rev/Documents"),
+            format!("{base_short}/fake-home/.claude"),
+            format!("{base_short}/fake-home/Documents"),
         ] {
             std::fs::create_dir_all(&dir).expect("mkdir");
         }
@@ -64,8 +64,8 @@ impl Fixture {
         std::fs::write(format!("{projects}/other/notes.txt"), "private\n").expect("write");
         std::fs::write(format!("{outside}/x.sh"), "echo evil\n").expect("write");
         std::fs::write(format!("{outside}/a.txt"), "out\n").expect("write");
-        std::fs::write(format!("{base_short}/sc-rev/.claude/.credentials.json"), "{}\n").expect("write");
-        std::fs::write(format!("{base_short}/sc-rev/Documents/tax.pdf"), "pdf\n").expect("write");
+        std::fs::write(format!("{base_short}/fake-home/.claude/.credentials.json"), "{}\n").expect("write");
+        std::fs::write(format!("{base_short}/fake-home/Documents/tax.pdf"), "pdf\n").expect("write");
 
         symlink(&outside, format!("{root}/a/b/ol")).expect("symlink ol");
         symlink(&outside, format!("{unknown_root}/a/b/ol")).expect("symlink unknown ol");
@@ -306,7 +306,8 @@ fn divergent_cd_approves_when_both_landing_folders_approve() {
     // One landing folder is outside the project or frozen: must still ask.
     for cmd in [
         "cd a/b/ol && cd .. && git status", "cd a/b/ol && cd .. && echo x > a.txt", "cd a/b/ol/../evil && bash x.sh",
-        "cd deep_link/.. && echo x > .git/config", "cd deep_link/../.. && echo x > a.txt", "cd /tmp/.. && echo x > y",
+        "cd deep_link/.. && echo x > .git/config", "cd deep_link/../.. && git status", "cd deep_link/../../.. && echo x > a.txt",
+        "cd /tmp/.. && echo x > y",
     ] {
         assert!(!f.cli_allows(&f.root, cmd), "CLI approved unsafe dual-landing cd: {cmd}");
         assert!(!f.hook_allows(&f.root, cmd), "hook approved unsafe dual-landing cd: {cmd}");

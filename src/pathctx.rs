@@ -28,6 +28,7 @@ pub use temp_root::{under_temp, under_temp_root};
 mod home;
 pub mod item_shape;
 mod lexical;
+pub(crate) mod line_links;
 mod place;
 pub(crate) mod rails_env;
 mod vars;
@@ -37,7 +38,7 @@ pub(crate) use lexical::{enter_home, guard_listing, walks_real_home};
 pub(crate) use lexical::{home_dir, is_data_volume_prefix, names_data_volume_dotdot, names_data_volume_dotdot_joined};
 use place::physical;
 pub(crate) use place::{
-    Here, Placed, here, join_cwd_chdir, keeps_the_link, on_the_link,
+    Here, Placed, here, join_cwd_candidates, join_cwd_chdir, keeps_the_link, on_the_link,
     physical::{DATA_VOLUME, system_spelling},
     physical_directory, place, place_at, placed_literal_directory,
 };

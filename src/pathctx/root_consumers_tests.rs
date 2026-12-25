@@ -20,6 +20,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ("src/handlers/vcs/git.rs", 1, "a directory counts as outside the project unless granted for writing"),
     ("src/pathctx.rs", 1, "nothing lies in the root"),
     ("src/pathctx/folder.rs", 3, "no workspace, so folder code is refused"),
+    ("src/pathctx/line_links.rs", 1, "an unknown project root falls back to cwd or the virtual base for opaque link tracking"),
     ("src/pathctx/root.rs", 1, "an unknown root stays unknown"),
     ("src/pathgate/folder_code.rs", 2, "the folder is foreign"),
     ("src/pathgate/handlers/jj.rs", 1, "the working directory counts as moved from the root"),

@@ -112,10 +112,11 @@ fn links_inside_the_workspace_are_still_approved() {
     let machine = Machine::with_grants(&[]);
     for command in [
         "ln -s ./target ./link", "ln -s target link", "ln -s target sub/link", "ln -s ../target sub/link", "ln -s ../target sub/",
-        "ln -sr sub/x link", "ln -s x y z sub", "ln -s -t sub ../x", "ln a b", "ln -s target link && echo hi > link",
+        "ln -sr sub/x link", "ln -s x y z sub", "ln -s -t sub ../x", "ln a b",
     ] {
         assert!(machine.approves(command), "refused {command}");
     }
+    assert!(!machine.approves("ln -s target link && echo hi > link"), "writing through a link made earlier on the same line asks");
 }
 
 #[test]

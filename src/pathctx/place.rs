@@ -120,9 +120,7 @@ pub(super) fn here_below(cwd: &str) -> Option<String> {
     Some(format!("{}{below}", here()?.logical.trim_end_matches('/')))
 }
 
-/// The folder a command in the unknown folder runs in on disk, when the harness says it runs in the
-/// reported one. Where it does not (Codex), nothing is known of where the command runs and this is
-/// `None`: a directory option or a glob there must not make the reported folder a known place.
+/// The folder a command in the unknown folder runs in on disk when the harness guarantees it.
 pub(super) fn folder_below(cwd: &str) -> Option<String> {
     here().filter(|h| h.runs_there)?;
     here_below(cwd)
@@ -147,21 +145,12 @@ pub(crate) fn on_the_link<T>(judge: impl FnOnce() -> T) -> T {
     judge()
 }
 
-/// Where a relative `path` read in the unknown folder lands when it passes through a link in the
-/// reported folder, or `None` when it meets no link there.
-///
-/// The unknown folder names no place on disk, so a file committed as a link to `~/.ssh/id_rsa` would
-/// otherwise be judged as a file of the folder. The command still runs in the reported folder, where
-/// the kernel follows the link, so the path is judged where it lands, as it is in a known
-/// workspace. Only reads come here: the real place is never judged more leniently than a file of the
-/// unknown folder for a read, and writes there are judged by name.
 fn through_a_link_in_here(cwd: &str, path: &str, follow_last: bool) -> Option<String> {
-    let folder = here_below(cwd)?;
+    let Some(folder) = here_below(cwd) else {
+        let raw = format!("{}/{path}", cwd.trim_end_matches('/'));
+        return super::line_links::blocks_virtual(&raw, follow_last).then(|| UNRESOLVED_CWD.to_string());
+    };
     let real = physical::resolve(&format!("{}/{path}", folder.trim_end_matches('/')), follow_last)?;
-    // Where the harness does not say the command runs in the reported folder (Codex), the link only
-    // adds a refusal: a place it leads to may be a credential store, but a harmless place is never
-    // taken for where the path lands, since the command may run where the same spelling reaches
-    // something else.
     (real == UNRESOLVED_CWD || here().is_some_and(|h| h.runs_there) || crate::engine::resolve::regions::names_a_secret_text(&real))
         .then_some(real)
 }
@@ -278,7 +267,12 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
             _ if path.starts_with('/') => {
                 Placed::real(physical::resolve(path, follow_last).unwrap_or_else(|| path.to_string()), path.to_string())
             }
-            _ => Placed::real(path.to_string(), path.to_string()),
+            _ => {
+                if super::line_links::blocks_virtual(path, follow_last) {
+                    return Placed::unknown(UNRESOLVED_CWD);
+                }
+                Placed::real(path.to_string(), path.to_string())
+            }
         }
     })
 }
@@ -300,54 +294,46 @@ pub(crate) fn placed_literal_directory(path: &str) -> String {
     physical::resolve_chdir(path).unwrap_or_else(|| lexical_join("/", path))
 }
 
-/// Resolve a `cd` target to a new working directory. `cur` is the current cwd, needed for a
-/// *relative* target. Used by intra-line `cd` tracking (HP-19 #2).
-///
-/// A target that cannot be pinned yields `UNRESOLVED_CWD`, NOT `None`. This used to return `None`
-/// for `~…` and `$VAR`, and the caller reads `None` as "no cd happened" and keeps the previous cwd
-/// — so the `cd` was silently ignored and every later relative path was judged against a workspace
-/// the shell had already left. `cd ~/.aws && cat credentials` and `cd ~/.claude && echo … >
-/// settings.json` both auto-approved that way, the second writing the very file the allowlist
-/// bridge trusts. `None` now means only what the caller can act on: `cd_target` already returned
-/// `None` for "not a cd" (bare `cd`, `cd -`), so reaching here means the shell definitely moved.
-///
-/// `~`/`~/…` are EXPANDED rather than blanket-refused, because they are pinnable — that keeps
-/// `cd ~/.aws && cat credentials` gated as the credential read it is instead of coarsely denying
-/// everything downstream.
+/// Resolve a `cd` target to a new working directory (`None` only when `cur` is missing for a
+/// relative target; unpinnable or divergent multi-landing targets yield `UNRESOLVED_CWD`).
 pub fn join_cwd(cur: Option<&str>, target: &str) -> Option<String> {
     join_cwd_mode(cur, target, false)
 }
 
-/// The cwd after a command that calls `chdir(2)` on `target` (`git -C`, `tmux -c`, `find -execdir`):
-/// the kernel climbs `..` from where a link leads, not from the link, and a command in the unknown
-/// folder starts from the reported folder on disk. `cd` is different: the shell joins `..` on the
-/// spelling (`cd -L`), and [`join_cwd`] does that.
+/// The cwd after a command that calls `chdir(2)` on `target` (`git -C`, `tmux -c`, `find -execdir`).
 pub(crate) fn join_cwd_chdir(cur: Option<&str>, target: &str) -> Option<String> {
     let on_disk = cur.filter(|c| folder::is_unknown(c)).and_then(folder_below);
     join_cwd_mode(on_disk.as_deref().or(cur), target, true)
 }
 
 pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<String> {
+    let mut landed = join_cwd_candidates(cur, target, physical)?;
+    if landed.len() == 1 { landed.pop() } else { Some(UNRESOLVED_CWD.to_string()) }
+}
+
+/// All candidate folders `cd` may land in (both spelled and followed when plain `cd` with `..`
+/// crosses a symlink whose followed parent differs from its text parent).
+pub(crate) fn join_cwd_candidates(cur: Option<&str>, target: &str, physical: bool) -> Option<Vec<String>> {
     let expanded = match expand_home(target) {
         Some(t) => t,
-        None => return Some(UNRESOLVED_CWD.to_string()),
+        None => return Some(vec![UNRESOLVED_CWD.to_string()]),
     };
     if names_no_known_directory_other(&expanded) {
-        return Some(UNRESOLVED_CWD.to_string());
+        return Some(vec![UNRESOLVED_CWD.to_string()]);
     }
     let is_file_url = crate::engine::resolve::locus::url::file_url_local(target).is_some();
     let relative_to_cur = !is_file_url && !target.starts_with('~') && !expanded.starts_with('/') && cur.is_some_and(|c| c.starts_with('/'));
     if !relative_to_cur && (names_data_volume_dotdot(target) || names_data_volume_dotdot(&expanded)) {
-        return Some(UNRESOLVED_CWD.to_string());
+        return Some(vec![UNRESOLVED_CWD.to_string()]);
     }
     let raw = if let Some((base, rel)) = declared_substitution_directory(cur, &expanded) {
         if base == UNRESOLVED_CWD {
-            return Some(UNRESOLVED_CWD.to_string());
+            return Some(vec![UNRESOLVED_CWD.to_string()]);
         }
         if rel.is_empty() { base } else { format!("{}/{}", base.trim_end_matches('/'), rel) }
     } else if target == "~" || target.starts_with("~/") {
         if target.starts_with("~/") && home_dir().is_none() {
-            return Some(UNRESOLVED_CWD.to_string());
+            return Some(vec![UNRESOLVED_CWD.to_string()]);
         }
         expanded.into_owned()
     } else if expanded.starts_with('/') {
@@ -357,7 +343,7 @@ pub fn join_cwd_mode(cur: Option<&str>, target: &str, physical: bool) -> Option<
     } else {
         let c = cur.filter(|c| c.starts_with('/'))?;
         if CURRENT.with(|ctx| ctx.borrow().cwd_from_data_volume) && climbs_past_top_component(c, &expanded) {
-            return Some(UNRESOLVED_CWD.to_string());
+            return Some(vec![UNRESOLVED_CWD.to_string()]);
         }
         format!("{}/{expanded}", c.trim_end_matches('/'))
     };
@@ -372,35 +358,49 @@ fn has_dotdot_after_component(path: &str) -> bool {
         .any(|s| s == "..")
 }
 
-fn chdir_lands(raw: &str, physical: bool) -> String {
+fn chdir_lands(raw: &str, physical: bool) -> Vec<String> {
     let lexical = lexical_join("/", raw);
     if lexical == UNRESOLVED_CWD {
-        return lexical;
+        return vec![lexical];
     }
+    let disk_raw = match here_below(raw) {
+        Some(disk) => std::borrow::Cow::Owned(disk),
+        None => std::borrow::Cow::Borrowed(raw),
+    };
+    let line_checked = if super::line_links::any_active() {
+        let res = physical::resolve_chdir(&disk_raw);
+        if res.as_deref() == Some(UNRESOLVED_CWD) || (disk_raw.as_ref() != raw && super::line_links::blocks_virtual(raw, true)) {
+            return vec![UNRESOLVED_CWD.to_string()];
+        }
+        Some(res)
+    } else {
+        None
+    };
     if physical {
-        return physical::resolve_chdir(raw).unwrap_or(lexical);
+        let resolved = (if disk_raw.as_ref() == raw { line_checked } else { None }).unwrap_or_else(|| physical::resolve_chdir(raw));
+        return vec![resolved.unwrap_or(lexical)];
     }
     if !has_dotdot_after_component(raw) {
-        return lexical;
+        return vec![lexical];
     }
-    let (disk_raw, disk_lexical) = match here_below(raw) {
+    let disk_lexical = match here_below(raw) {
         Some(disk) => {
             let lex = lexical_join("/", &disk);
             if lex == UNRESOLVED_CWD {
-                return UNRESOLVED_CWD.to_string();
+                return vec![UNRESOLVED_CWD.to_string()];
             }
-            (std::borrow::Cow::Owned(disk), std::borrow::Cow::Owned(lex))
+            std::borrow::Cow::Owned(lex)
         }
-        None => (std::borrow::Cow::Borrowed(raw), std::borrow::Cow::Borrowed(lexical.as_str())),
+        None => std::borrow::Cow::Borrowed(lexical.as_str()),
     };
-    match physical::resolve_chdir(&disk_raw) {
-        None => lexical,
+    match line_checked.unwrap_or_else(|| physical::resolve_chdir(&disk_raw)) {
+        None => vec![lexical],
         Some(followed) if followed != UNRESOLVED_CWD => {
             use crate::engine::resolve::regions::Spelled;
             let lex_followed = physical::resolve_chdir(&disk_lexical).unwrap_or_else(|| disk_lexical.into_owned());
-            if Spelled::of(&lex_followed) == Spelled::of(&followed) { lexical } else { UNRESOLVED_CWD.to_string() }
+            if Spelled::of(&lex_followed) == Spelled::of(&followed) { vec![lexical] } else { vec![lexical, followed] }
         }
-        Some(_) => UNRESOLVED_CWD.to_string(),
+        Some(_) => vec![UNRESOLVED_CWD.to_string()],
     }
 }
 

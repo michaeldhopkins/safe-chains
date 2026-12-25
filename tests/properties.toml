@@ -104,6 +104,12 @@ owed = [
 "src/cst/new_process.rs" = ["a_child_script_never_reads_an_unexported_value"]
 "src/cst/rebinding.rs" = ["a_name_keeps_only_the_value_the_line_gave_it"]
 "src/cst/known_word.rs" = ["src/cst/known_word_tests.rs::a_known_word_is_the_one_word_the_shells_pass"]
+"src/cst/link_effects/classify.rs" = [
+  "every_link_keeping_cp_flag_records_its_destination",
+  "plain_cp_with_non_link_flags_never_records_a_link",
+  "git_and_jj_safe_subs_never_record_links_while_tree_mutators_do",
+]
+"src/cst/link_effects/opaque_cmds.rs" = ["src/cst/link_effects/classify.rs::git_and_jj_safe_subs_never_record_links_while_tree_mutators_do"]
 "src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",
@@ -854,6 +860,7 @@ owed = [
 "src/handlers/ruby/gemfile.rs" = "reads the folders above the working directory for the Gemfile Bundler loads"
 "src/handlers/system/open.rs" = "looks for an http: or https: folder where open runs, which would make a web address a file path"
 "src/cst/opaque/glob.rs" = "lists directories on disk to learn what a glob expands to"
+"src/cst/link_effects.rs" = "records link-making command effects into pathctx::line_links during statement walks"
 "src/config_cli.rs" = "prints what a config change did and exits"
 "src/decisionlog.rs" = "appends to the decision log under HOME"
 "src/docs.rs" = "renders the command docs and writes the mdbook tree"
@@ -897,6 +904,7 @@ owed = [
 "src/pathctx/vars.rs" = "owns the thread-local bindings of loop variables, assignments and positionals"
 "src/pathctx/item_shape.rs" = "owns the thread-local shapes of loop variables and piped items"
 "src/pathctx/lexical.rs" = "reads HOME, and the process-wide region table to keep a protected place absolute"
+"src/pathctx/line_links.rs" = "owns the thread-local record of names earlier parts of the line may have made as links"
 "src/engine/resolve/frozen_reach.rs" = "lists the folders below a recursive operand on disk"
 "src/engine/resolve/frozen_walk.rs" = "walks the folders below a recursive operand on disk, following links when asked"
 "src/engine/resolve/frozen_walk/listing.rs" = "lists one directory of a walk on disk"

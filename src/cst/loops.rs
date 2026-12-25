@@ -38,6 +38,8 @@ pub(super) fn while_verdict(cond: &Script, body: &Script, redirs: &[super::Redir
         return Verdict::Denied;
     }
     let _carried = Carried::enter(&[cond, body], None);
+    super::link_effects::scan_script(cond);
+    super::link_effects::scan_script(body);
     let cond_v = script_verdict(cond);
     // `while read VAR; do … "$VAR" …` binds each read var to the piped stdin's item locus, as a
     // `for` binds its list var. Only when a modeled source set the stdin repr; otherwise the vars
@@ -59,12 +61,21 @@ pub(super) fn if_verdict(branches: &[Branch], else_body: Option<&Script>) -> Ver
         script_verdict(script)
     };
     let mut v = Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
+    let mut branch_union = crate::pathctx::line_links::snapshot();
     for (i, b) in branches.iter().enumerate() {
-        v = v.combine(after(&conds[..i], &b.cond)).combine(after(&conds[..=i], &b.body));
+        v = v.combine(after(&conds[..i], &b.cond));
+        let after_cond = crate::pathctx::line_links::snapshot();
+        v = v.combine(after(&conds[..=i], &b.body));
+        branch_union.merge(crate::pathctx::line_links::snapshot());
+        crate::pathctx::line_links::restore(after_cond);
     }
     if let Some(eb) = else_body {
         v = v.combine(after(&conds, eb));
+        branch_union.merge(crate::pathctx::line_links::snapshot());
+    } else {
+        branch_union.merge(crate::pathctx::line_links::snapshot());
     }
+    crate::pathctx::line_links::restore(branch_union);
     v
 }
 
@@ -88,6 +99,7 @@ fn each_value(var: &str, items: &[Word], body: &Script, values: &[String]) -> Ve
 fn opaque_items(var: &str, items: &[Word], body: &Script) -> Verdict {
     let ext: Vec<String> = items.iter().flat_map(super::opaque::glob::extended_glob_words).collect();
     let _ext = super::opaque::glob::enter_extended_globs(ext);
+    super::link_effects::scan_script(body);
     let item_strs: Vec<String> = items.iter().map(Word::eval).collect();
     match crate::engine::resolve::loop_reprs(&item_strs) {
         Some((read_repr, write_repr)) => {

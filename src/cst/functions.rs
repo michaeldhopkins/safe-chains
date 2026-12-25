@@ -254,14 +254,18 @@ pub(super) fn definition_verdict(name: &str, body: &Script) -> Verdict {
     if shell_runs_by_itself(name) {
         return Verdict::Denied;
     }
+    let saved_links = crate::pathctx::line_links::snapshot();
     let verdict = super::check::script_verdict(body);
-    if verdict.is_allowed() || !deferrable {
-        return verdict;
-    }
-    match positional::substituted(body, &Args::Placeholder) {
-        Some(filled) if super::check::script_verdict(&filled).is_allowed() => Verdict::Allowed(SafetyLevel::Inert),
-        _ => verdict,
-    }
+    let out = if verdict.is_allowed() || !deferrable {
+        verdict
+    } else {
+        match positional::substituted(body, &Args::Placeholder) {
+            Some(filled) if super::check::script_verdict(&filled).is_allowed() => Verdict::Allowed(SafetyLevel::Inert),
+            _ => verdict,
+        }
+    };
+    crate::pathctx::line_links::restore(saved_links);
+    out
 }
 
 /// Notes whether the statement starting `rest` defines a function whose parameters its calls can be
