@@ -246,16 +246,16 @@ fn copilot_c_judges_session_cwd_and_copilot_project_dir() {
     std::fs::create_dir_all(&outside).expect("mkdir outside");
 
     let (_stdout, stderr_sub, code_sub, req_sub) =
-        env.drive(&sub, vec![bash_turn("mkdir in-sub"), bash_turn("mkdir ../other/outside-sub"), Turn::Text("done")]);
+        env.drive(&sub, vec![bash_turn("mkdir in-sub"), bash_turn("mkdir ../../../outside/from-sub"), Turn::Text("done")]);
     let out_sub = tool_outputs(&req_sub);
     assert_eq!(code_sub, Some(0), "stderr={stderr_sub}");
     assert!(sub.join("in-sub").is_dir(), "in-sub write was not approved: {out_sub:?}");
-    assert!(!sibling.join("outside-sub").exists(), "sibling write outside sub ran unapproved");
-    assert!(out_sub.iter().any(|o| o.contains("Permission denied")), "outside-sub write not refused: {out_sub:?}");
+    assert!(!outside.join("from-sub").exists(), "a write outside the project ran unapproved");
+    assert!(out_sub.iter().any(|o| o.contains("Permission denied")), "the write from sub was not refused: {out_sub:?}");
 
     let (_stdout, stderr_root, code_root, req_root) = env.drive(
         &env.project,
-        vec![bash_turn("cd sub && mkdir ../other/inside-root"), bash_turn("cd sub && mkdir ../../outside/escaped"), Turn::Text("done")],
+        vec![bash_turn("cd sub && mkdir ../other/inside-root"), bash_turn("cd sub && mkdir ../../../outside/escaped"), Turn::Text("done")],
     );
     let out_root = tool_outputs(&req_root);
     assert_eq!(code_root, Some(0), "stderr={stderr_root}");

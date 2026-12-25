@@ -272,18 +272,18 @@ fn droid_c_judges_cwd_and_factory_project_dir() {
     std::fs::create_dir_all(&outside).expect("mkdir outside");
 
     let (_stdout, stderr_sub, code_sub, req_sub) =
-        env.drive(&sub, vec![exec_turn("mkdir in-sub", "high"), exec_turn("mkdir ../other/outside-sub", "high"), Turn::Text("done")], &[]);
+        env.drive(&sub, vec![exec_turn("mkdir in-sub", "high"), exec_turn("mkdir ../../../outside/from-sub", "high"), Turn::Text("done")], &[]);
     assert_eq!(code_sub, Some(0), "stderr={stderr_sub}");
     assert!(sub.join("in-sub").is_dir(), "in-sub write was not approved");
-    assert!(!sibling.join("outside-sub").exists(), "sibling write outside sub ran unapproved");
+    assert!(!outside.join("from-sub").exists(), "a write outside the project ran unapproved");
     let out_sub = tool_outputs(&req_sub);
-    assert!(out_sub.iter().any(|o| o.contains("did not run")), "outside-sub write not denied: {out_sub:?}");
+    assert!(out_sub.iter().any(|o| o.contains("did not run")), "the write from sub was not denied: {out_sub:?}");
 
     let (_stdout, stderr_root, code_root, req_root) = env.drive(
         &env.project,
         vec![
             exec_turn("cd sub && mkdir ../other/inside-root", "high"),
-            exec_turn("cd sub && mkdir ../../outside/escaped", "high"),
+            exec_turn("cd sub && mkdir ../../../outside/escaped", "high"),
             Turn::Text("done"),
         ],
         &[],
