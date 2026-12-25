@@ -46,7 +46,7 @@ fn link_to_one_file(path: &str) -> bool {
 }
 
 fn roots(tokens: &[Token]) -> Option<Read> {
-    let name = crate::registry::canonical_name(tokens.first()?.command_name());
+    let name = crate::registry::name_of(tokens.first()?);
     match name {
         "tar" => tar_roots(tokens),
         "cpio" => cpio_roots(tokens).map(trees_only),

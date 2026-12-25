@@ -39,11 +39,16 @@ pub fn check_safe_chains(tokens: &[Token]) -> Verdict {
         }
         i += 1;
     }
-    if !positionals.iter().all(|p| known_before_it_runs(p)) {
+    let known = match positionals.as_slice() {
+        ["trust", path] if first_positional_at == Some(1) => known_folder_path(path),
+        _ => positionals.iter().all(|p| known_before_it_runs(p)),
+    };
+    if !known {
         return Verdict::Denied;
     }
     match positionals.as_slice() {
         ["config", ..] if first_positional_at == Some(1) => registry::try_sub_dispatch("safe-chains", tokens).unwrap_or(Verdict::Denied),
+        ["trust", ..] if first_positional_at == Some(1) => registry::try_sub_dispatch("safe-chains", tokens).unwrap_or(Verdict::Denied),
         ["hook", tool] if crate::targets::find(tool).is_some() => fallback(tokens),
         ["help"] | ["help", "hook"] => fallback(tokens),
         [] => fallback(tokens),
@@ -103,7 +108,7 @@ fn could_change_at_run_time(word: &str) -> bool {
 }
 
 /// Every word clap reads as a subcommand.
-const SUBCOMMANDS: &[&str] = &["config", "help", "hook", "mcp"];
+const SUBCOMMANDS: &[&str] = &["config", "help", "hook", "mcp", "trust"];
 
 fn fallback(tokens: &[Token]) -> Verdict {
     registry::try_fallback_grammar("safe-chains", tokens).unwrap_or(Verdict::Denied)
@@ -124,6 +129,19 @@ fn known_before_it_runs(word: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | ':' | '@' | '=' | ',' | '-'))
 }
+fn known_folder_path(word: &str) -> bool {
+    if word.is_empty() || word.contains(['$', '`', '*', '?', '[', '{', '}']) || word.contains("__SAFE_CHAINS") || word.contains("sc_item") {
+        return false;
+    }
+    if word.starts_with('~') && word != "~" && !word.starts_with("~/") {
+        return false;
+    }
+    if word.chars().any(char::is_whitespace) {
+        return true;
+    }
+    word.chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '/' | '_' | '+' | ':' | '@' | '=' | ',' | '-' | '~'))
+}
 #[cfg(test)]
 mod tests {
     use crate::verdict::{SafetyLevel, Verdict};
@@ -135,6 +153,18 @@ mod tests {
     #[test]
     fn listing_the_rules_only_reads() {
         assert_eq!(verdict("safe-chains config list"), Verdict::Allowed(SafetyLevel::SafeRead));
+        assert_eq!(verdict("safe-chains trust ."), Verdict::Allowed(SafetyLevel::SafeRead));
+        assert_eq!(verdict("safe-chains trust ./packages/web"), Verdict::Allowed(SafetyLevel::SafeRead));
+    }
+
+    #[test]
+    fn unsafe_trust_targets_are_not_approved() {
+        for cmd in [
+            "safe-chains trust ~/.ssh", "safe-chains trust ~other/.ssh", "safe-chains trust *", "safe-chains trust $(pwd)",
+            "safe-chains trust `pwd`", "safe-chains --log trust .",
+        ] {
+            assert!(!verdict(cmd).is_allowed(), "{cmd} must not be approved");
+        }
     }
 
     /// The point of the handler: no change to the rules, and no server that makes one, runs unasked.

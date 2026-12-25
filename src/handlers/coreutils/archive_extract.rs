@@ -85,7 +85,7 @@ pub(crate) fn extracts(tokens: &[Token]) -> bool {
         }
         "xar" => given().anywhere.contains('x') || tokens[1..].iter().any(|t| t.as_str() == "--keep-setuid"),
         "xip" => tokens[1..].iter().any(|t| t.as_str() == "--expand" || t.as_str().starts_with("--expand=")),
-        _ => crate::registry::canonical_name(first.command_name()) == "7z" && seven_zip_extracts(&tokens[1..]),
+        _ => crate::registry::name_of(first) == "7z" && seven_zip_extracts(&tokens[1..]),
     }
 }
 

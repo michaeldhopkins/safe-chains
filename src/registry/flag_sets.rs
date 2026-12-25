@@ -1,7 +1,6 @@
 //! The flag sets a handler-dispatched command keeps in TOML, for handlers that walk their own
 //! grammar and only need the sets.
 
-use super::handler_spec;
 use super::types::DispatchKind;
 
 /// The flag vocabulary a handler-dispatched command keeps in `[command.fallback]`, for handlers
@@ -18,7 +17,7 @@ use super::types::DispatchKind;
 /// `WordSet` there is no sorted-order precondition to preserve. Ordering travels with the data
 /// structure, not the data.
 pub(crate) fn fallback_flag_sets(cmd_name: &str) -> Option<(&'static [String], &'static [String])> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = super::spec_by_name(cmd_name)?;
     let DispatchKind::Custom { fallback, .. } = &spec.kind else {
         return None;
     };
@@ -27,7 +26,7 @@ pub(crate) fn fallback_flag_sets(cmd_name: &str) -> Option<(&'static [String], &
 }
 
 pub(crate) fn handler_policy_flag_sets(cmd_name: &str, key: &str) -> Option<(&'static [String], &'static [String])> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = super::spec_by_name(cmd_name)?;
     let DispatchKind::Custom { handler_policies, .. } = &spec.kind else {
         return None;
     };
@@ -36,7 +35,7 @@ pub(crate) fn handler_policy_flag_sets(cmd_name: &str, key: &str) -> Option<(&'s
 }
 
 pub(crate) fn sub_flag_sets(cmd_name: &str, sub_name: &str) -> Option<(&'static [String], &'static [String])> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = super::spec_by_name(cmd_name)?;
     let (DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. }) = &spec.kind else {
         return None;
     };
@@ -54,7 +53,7 @@ pub(crate) fn sub_valued_flags(cmd_name: &str, sub_name: &str) -> Option<&'stati
 }
 
 pub(crate) fn command_policy(cmd_name: &str) -> Option<&'static super::types::OwnedPolicy> {
-    match &handler_spec(cmd_name)?.kind {
+    match &super::spec_by_name(cmd_name)?.kind {
         DispatchKind::Policy { policy, .. }
         | DispatchKind::RequireAny { policy, .. }
         | DispatchKind::WriteFlagged { policy, .. }

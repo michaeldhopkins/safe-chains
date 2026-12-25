@@ -165,17 +165,22 @@ fn filter_candidates(subs: Vec<TomlSub>) -> Result<impl Iterator<Item = TomlSub>
     // Checked in THIS function for the same reason the assert above is: candidates are filtered
     // out below, so a check placed after the filter could not see the very siblings that create
     // the ambiguity — `db:migrate:redo` and `db:migrate:reset` are both candidates.
+    let mut names: Vec<&str> = subs.iter().map(|s| s.name.as_str()).collect();
+    names.sort_unstable();
     for s in &subs {
         if !s.per_database {
             continue;
         }
-        let clash = subs.iter().find(|o| o.name.starts_with(&format!("{}:", s.name)));
+        let prefix = format!("{}:", s.name);
+        let clash = names
+            .get(names.partition_point(|name| *name < prefix.as_str()))
+            .filter(|name| name.starts_with(&prefix));
         ensure!(
             clash.is_none(),
             "sub `{}`: `per_database` is unsound on a task that prefixes another (`{}`) — a \
              suffix cannot be told from a subtask name. Enumerate the variants, or drop the flag",
             s.name,
-            clash.map(|c| c.name.as_str()).unwrap_or(""),
+            clash.copied().unwrap_or(""),
         );
     }
     Ok(subs.into_iter().filter(|s| !s.candidate.unwrap_or(false)))

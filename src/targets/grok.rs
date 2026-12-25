@@ -180,6 +180,16 @@ impl HookFormat for GrokHookFormat {
         "/decision" // top level, camelCase envelope in
     }
 
+    fn attach_warning(&self, response: HookResponse, warning: &str) -> HookResponse {
+        super::prepend_reason_when_decision(
+            response,
+            &["deny"],
+            Some("reason"),
+            Some(("hookSpecificOutput", "permissionDecisionReason")),
+            warning,
+        )
+    }
+
     fn render_response(&self, verdict: Verdict) -> HookResponse {
         // A safe command → `allow`. Grok treats a hook `allow` as "declines to deny", NOT a grant:
         // the command still runs grok's own permission gauntlet and may prompt (so safe-chains cannot

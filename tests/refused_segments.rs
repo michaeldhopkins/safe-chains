@@ -27,7 +27,7 @@ struct Target {
     name: &'static str,
     /// Renders the refusal prose into its hook body. The others stay silent on a refusal.
     renders: bool,
-    payload: fn(&str) -> String,
+    payload: fn(&str, &std::path::Path) -> String,
     lone: &'static str,
     one_in_a_chain: &'static str,
 }
@@ -46,27 +46,26 @@ fn targets() -> Vec<Target> {
     ]
 }
 
-fn claude_like(command: &str) -> String {
-    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/tmp/proj"}).to_string()
+fn claude_like(command: &str, root: &std::path::Path) -> String {
+    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
-fn codex_payload(command: &str) -> String {
-    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/tmp/proj"}).to_string()
+fn codex_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
-fn grok_payload(command: &str) -> String {
+fn grok_payload(command: &str, root: &std::path::Path) -> String {
     json!({
         "toolName": "run_terminal_command",
         "toolInput": {"command": command},
-        "cwd": "/tmp",
-        "workspaceRoot": "/tmp/proj",
+        "cwd": root,
+        "workspaceRoot": root,
         "permissionMode": "default",
     })
     .to_string()
 }
 
-fn agy_payload(command: &str) -> String {
-    let root = std::env::current_dir().expect("cwd");
+fn agy_payload(command: &str, root: &std::path::Path) -> String {
     json!({
         "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
         "workspacePaths": [root],
@@ -74,29 +73,29 @@ fn agy_payload(command: &str) -> String {
     .to_string()
 }
 
-fn cursor_payload(command: &str) -> String {
-    json!({"command": command, "cwd": "/tmp/proj", "workspace_roots": ["/tmp/proj"]}).to_string()
+fn cursor_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"command": command, "cwd": root, "workspace_roots": [root]}).to_string()
 }
 
-fn qwen_payload(command: &str) -> String {
-    json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": "/tmp/proj"}).to_string()
+fn qwen_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
-fn droid_payload(command: &str) -> String {
-    json!({"tool_name": "Execute", "tool_input": {"command": command}, "cwd": "/tmp/proj"}).to_string()
+fn droid_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"tool_name": "Execute", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
-fn copilot_payload(command: &str) -> String {
+fn copilot_payload(command: &str, root: &std::path::Path) -> String {
     json!({
         "toolName": "bash",
         "toolArgs": json!({"command": command}).to_string(),
-        "cwd": "/tmp/proj",
+        "cwd": root,
     })
     .to_string()
 }
 
-fn gemini_payload(command: &str) -> String {
-    json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": "/tmp/proj"}).to_string()
+fn gemini_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
 fn prose_of(stdout: &str) -> String {
@@ -122,7 +121,8 @@ fn prose_of(stdout: &str) -> String {
 }
 
 fn run(target: &Target, command: &str) -> (String, String, i32) {
-    hooks::run_hook_in(&["hook", target.name], &(target.payload)(command), None, None)
+    let workspace = hooks::canonical_tempdir();
+    hooks::run_hook_in(&["hook", target.name], &(target.payload)(command, workspace.path()), Some(workspace.path()), None)
 }
 
 fn rendering() -> Vec<Target> {

@@ -45,6 +45,9 @@ impl Drop for EvalLevelGuard {
 /// The engine's verdict for a command whose resolver exists, or `None` if it has none
 /// (the caller keeps the legacy verdict).
 pub fn engine_verdict(tokens: &[Token]) -> Option<Verdict> {
+    if crate::registry::custom_dispatch(tokens).is_some() {
+        return None;
+    }
     resolve::resolve(tokens).map(|p| project(&p))
 }
 
@@ -53,7 +56,7 @@ pub fn engine_verdict(tokens: &[Token]) -> Option<Verdict> {
 /// `git commit -F ~/.ssh/id_rsa` resolves to a worktree commit while it reads the key.
 pub fn gated_engine_verdict(tokens: &[Token]) -> Option<Verdict> {
     let verdict = engine_verdict(tokens)?;
-    let cmd = crate::registry::canonical_name(tokens.first()?.command_name());
+    let cmd = crate::registry::name_of(tokens.first()?);
     Some(
         if verdict.is_allowed() && (crate::pathgate::should_deny(cmd, tokens) || crate::handlers::refuses_its_arguments(tokens, verdict)) {
             Verdict::Denied

@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use super::deny::{self, DenyRule};
-use super::types::{CommandSpec, TomlCommand, TomlFile};
+use super::types::{CommandSpec, TomlCommand, TomlFile, TomlSub};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,6 +50,8 @@ pub(crate) struct LoadedCustomFile {
     pub specs: Vec<(CommandSpec, bool)>,
     pub denies: Vec<DenyRule>,
     pub trusted: Vec<TrustedEntry>,
+    /// Names of entries left out because they ask for a handler.
+    pub refused: Vec<String>,
 }
 
 pub(crate) fn parse_user_toml(source: &str) -> Result<UserTomlFile, String> {
@@ -87,14 +89,27 @@ pub(crate) fn load_custom_entries(source: &str, category: &str) -> Result<Loaded
     };
     let mut specs = Vec::new();
     let mut denies = Vec::new();
+    let mut refused = Vec::new();
     for cmd in commands.into_iter().filter(|c| !c.candidate.unwrap_or(false)) {
         let deny_only = deny::is_deny_only(&cmd);
-        let cmd_denies = deny::extract_deny_rules(&cmd);
-        let spec = super::build::build_command(cmd, category)?;
-        denies.extend(cmd_denies);
-        specs.push((spec, deny_only));
+        denies.extend(deny::extract_deny_rules(&cmd));
+        // The entry is left out and the rest of the file stands, so its `deny` rules still do.
+        if asks_for_a_handler(&cmd) {
+            refused.push(cmd.name);
+            continue;
+        }
+        specs.push((super::build::build_command(cmd, category)?, deny_only));
     }
-    Ok(LoadedCustomFile { specs, denies, trusted })
+    Ok(LoadedCustomFile { specs, denies, trusted, refused })
+}
+
+pub(crate) const HANDLER_REFUSAL: &str = "`handler` and `handler_policy` are only for built-in definitions";
+
+fn asks_for_a_handler(cmd: &TomlCommand) -> bool {
+    fn sub_asks(sub: &TomlSub) -> bool {
+        sub.handler.is_some() || sub.sub.iter().any(sub_asks)
+    }
+    cmd.handler.is_some() || !cmd.handler_policy.is_empty() || cmd.sub.iter().any(sub_asks)
 }
 
 pub fn compact_toml_error(raw: &str) -> String {

@@ -263,12 +263,12 @@ fn path_gate_denies(cmd: &SimpleCmd) -> bool {
     let Some(first) = tokens.first() else {
         return false;
     };
-    let basename = crate::registry::canonical_name(first.command_name());
+    let basename = crate::registry::name_of(first);
     if crate::pathgate::should_deny(basename, &tokens) {
         return true;
     }
     let spelled = crate::engine::resolve::invocation_name(first);
-    spelled != first.command_name() && crate::pathgate::should_deny(crate::registry::canonical_name(spelled), &tokens)
+    spelled != first.command_name() && crate::pathgate::should_deny(spelled, &tokens)
 }
 
 /// A command rendered for comparison against the user's own `Bash(...)` allow-rules.

@@ -42,7 +42,7 @@ Once safe-chains is active, most of your existing `Bash(...)` approved commands 
 
 More importantly, broad patterns can weaken your security. A pattern like `Bash(bash *)` will approve `bash -c "rm -rf /"`, because Claude Code matches the pattern before safe-chains gets a chance to recursively validate the inner command.
 
-For project-specific scripts or in-house CLIs safe-chains doesn't ship a definition for, [Custom Commands](custom-commands.md) are an alternative to broad `Bash(...)` approvals: same flag-level validation as built-ins.
+For in-house CLIs and other commands safe-chains doesn't ship a definition for, [Custom Commands](custom-commands.md) are an alternative to broad `Bash(...)` approvals: same flag-level validation as built-ins.
 
 Review your approved commands and remove any that safe-chains covers. A good prompt for this:
 
@@ -276,7 +276,7 @@ Copilot's hook config lives in `~/.copilot/hooks/*.json` (user-global, files mer
 }
 ```
 
-As of v1.0.71, Copilot honors both `permissionDecision: "allow"` and `"deny"`.
+As of v1.0.71, Copilot honors both `permissionDecision: "allow"` and `"deny"`. Copilot's hook names no project root, so a [pinned](custom-commands.md#project-files-must-be-trusted) `.safe-chains.toml` applies only when the hook command passes `--root`.
 
 ## OpenCode
 

@@ -99,6 +99,10 @@ impl HookFormat for CursorHookFormat {
         "/permission" // not permissionDecision
     }
 
+    fn attach_warning(&self, response: HookResponse, warning: &str) -> HookResponse {
+        super::attach_json_user_message(response, warning)
+    }
+
     fn render_response(&self, verdict: Verdict) -> HookResponse {
         if verdict.is_allowed() {
             let reason = allow_reason(verdict);

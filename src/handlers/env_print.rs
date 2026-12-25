@@ -12,7 +12,7 @@ pub(crate) fn prints_the_environment(tokens: &[Token]) -> bool {
     let Some(first) = tokens.first() else {
         return false;
     };
-    match crate::registry::canonical_name(first.command_name()) {
+    match crate::registry::name_of(first) {
         "export" => lists_variables(&tokens[1..], false),
         "declare" => lists_variables(&tokens[1..], true),
         "ps" => ps_shows_the_environment(&tokens[1..]),

@@ -27,7 +27,7 @@ use crate::registry;
 use crate::verdict::{SafetyLevel, Verdict};
 
 pub fn check_interpreter(tokens: &[Token]) -> Verdict {
-    let cmd = registry::canonical_name(tokens[0].command_name());
+    let cmd = registry::name_of(&tokens[0]);
     if cmd == "ruby"
         && let Some(verdict) = ruby_syntax_verdict(tokens)
     {

@@ -134,15 +134,35 @@ pub(super) fn check_grant_path(path: &str) -> Result<(), EditError> {
     }
 }
 
-/// Places whose contents run later without anyone being asked: coding agents' settings (an agent
-/// that can write its own settings approves itself), shell and login startup, git's config (it
+/// Where coding agents keep their settings, relative to the home folder. An agent that can write
+/// its own settings approves itself.
+const AGENT_SETTINGS: &[&str] = &[
+    ".claude", ".claude.json", ".codex", ".gemini", ".cursor", ".qwen", ".factory", ".copilot", ".grok", ".aider.conf.yml", ".continue",
+    ".config/opencode", ".config/goose", ".kiro", ".aws/amazonq",
+];
+
+/// Whether `path` (canonical, `~/` for home) is a coding agent's settings or lies inside them.
+pub(crate) fn in_agent_settings(path: &str) -> bool {
+    let home = crate::process_home::var().unwrap_or_default();
+    let home = home.trim_end_matches('/').to_ascii_lowercase();
+    let path = path.to_ascii_lowercase();
+    let under_home = path
+        .strip_prefix('~')
+        .or_else(|| path.strip_prefix(home.as_str()))
+        .and_then(|rest| rest.strip_prefix('/'));
+    under_home.is_some_and(|rest| {
+        AGENT_SETTINGS
+            .iter()
+            .any(|dir| rest.strip_prefix(dir).is_some_and(|below| below.is_empty() || below.starts_with('/')))
+    })
+}
+
+/// Places whose contents run later without anyone being asked: agents' settings, shell and login startup, git's config (it
 /// can name programs git runs), launchd and autostart, and folders on PATH (a bare command name
 /// is trusted wherever PATH finds it). Home entries are relative to the home folder.
 const HOME_RUNS_LATER: &[&str] = &[
-    ".claude", ".claude.json", ".codex", ".gemini", ".cursor", ".qwen", ".factory", ".copilot", ".grok", ".aider.conf.yml", ".continue",
-    ".config/opencode", ".config/goose", ".kiro", ".aws/amazonq", ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile",
-    ".bash_login", ".profile", ".config/fish", ".gitconfig", ".config/git", ".npmrc", ".cargo", ".local/bin", "bin", ".config/systemd",
-    ".config/autostart", "Library/LaunchAgents",
+    ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".bash_login", ".profile", ".config/fish", ".gitconfig",
+    ".config/git", ".npmrc", ".cargo", ".local/bin", "bin", ".config/systemd", ".config/autostart", "Library/LaunchAgents",
 ];
 const SYSTEM_RUNS_LATER: &[&str] = &[
     "/Library/LaunchAgents", "/Library/LaunchDaemons", "/usr/local/bin", "/usr/local/sbin", "/opt/homebrew", "/usr/bin", "/bin",
@@ -153,7 +173,7 @@ const SYSTEM_RUNS_LATER: &[&str] = &[
 /// Whether a grant on `path` (normalized, `~/` for home) would reach a place that runs later: it is
 /// one, sits inside one, or is a folder above one that a grant would sweep in (a grant does not
 /// reach through a dot directory, so `~/` does not sweep in `~/.zshrc`).
-fn runs_later(path: &str) -> bool {
+pub(crate) fn runs_later(path: &str) -> bool {
     let home = Spelled::of(&crate::process_home::var().unwrap_or_default()).as_str().to_string();
     let absolute = |p: &str| match p.strip_prefix('~') {
         Some(rest) => format!("{}{rest}", home.trim_end_matches('/')),
@@ -161,8 +181,9 @@ fn runs_later(path: &str) -> bool {
     };
     let granted = AnyCase::of(&absolute(path));
     let on_path = std::env::var("PATH").unwrap_or_default();
-    let places = HOME_RUNS_LATER
+    let places = AGENT_SETTINGS
         .iter()
+        .chain(HOME_RUNS_LATER)
         .map(|p| format!("{}/{p}", home.trim_end_matches('/')))
         .chain(SYSTEM_RUNS_LATER.iter().map(|p| (*p).to_string()))
         .chain(on_path.split(':').filter(|p| p.starts_with('/')).map(String::from));

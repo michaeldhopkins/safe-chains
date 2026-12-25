@@ -15,6 +15,7 @@ mod hook_fail;
 mod hook_stdin;
 mod mcp_cli;
 mod suggest_cli;
+mod trust_cli;
 
 /// The page that documents the path model and, with it, the `[[grant]]` that widens it. Every
 /// output whose remedy is "grant that path" links HERE — the hook nudge, `--explain` and
@@ -73,6 +74,9 @@ fn run_cli(
         &safe_chains::decisionlog::Context { command, cwd, root, session_id: None, harness: "cli", level: &level_name },
         Some(&explanation),
     );
+    if let Some(warning) = safe_chains::registry::project_warning_text() {
+        eprintln!("{warning}");
+    }
     process::exit(i32::from(!allowed));
 }
 
@@ -123,6 +127,9 @@ fn run_explain(
     }
     if !explanation.is_allowed() {
         print!("\n{}", safe_chains::explain_fix::fixes_for(command, &explanation, engine_level));
+    }
+    if let Some(warning) = safe_chains::registry::project_warning_text() {
+        eprintln!("{warning}");
     }
     let allowed = folder_cli::explain(folder_level, uncapped) && explanation.is_allowed();
     process::exit(i32::from(!allowed));
@@ -260,6 +267,13 @@ fn main() {
     match cli {
         Ok(cli) => {
             let log_mode = safe_chains::decisionlog::Mode::from_flags(cli.log, cli.log_everything);
+            if cli.subcommand.is_none() || matches!(cli.subcommand, Some(Subcommand::Config { .. })) {
+                if let Some(root) = cli.root.as_deref() {
+                    let _ = safe_chains::registry::install_project_search(Some(root));
+                } else if cli.unknown_folder.is_some() {
+                    let _ = safe_chains::registry::install_project_search(None);
+                }
+            }
             match cli.subcommand {
                 Some(Subcommand::Hook { tool, level, deny_unapproved, root, unknown_folder, sandboxed, print_cwd }) => {
                     hook_cli::run_hook_for(
@@ -276,6 +290,7 @@ fn main() {
                     )
                 }
                 Some(Subcommand::Config { action }) => config_cli::run_config(action),
+                Some(Subcommand::Trust { folder }) => trust_cli::run_trust(&folder),
                 Some(Subcommand::Mcp) => mcp_cli::run_mcp(),
                 None => {}
             }

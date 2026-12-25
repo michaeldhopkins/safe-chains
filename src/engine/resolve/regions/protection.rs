@@ -8,8 +8,16 @@ use super::{Frozen, Matcher, REGIONS, Role, absolute_other_home, current_os, sec
 use crate::engine::facet::LocalLocus;
 use crate::pathctx::macos_links::{FoldKind, fold, fold_for_protection};
 
+#[path = "glob_protection.rs"]
+mod glob_protection;
 #[path = "workspace_roots.rs"]
 mod workspace_roots;
+
+pub(crate) use glob_protection::glob_reaches_frozen;
+
+pub(crate) fn names_hooks_config(path: &str) -> bool {
+    super::metadata::matches_hooks_config(path, current_os() == "macos")
+}
 
 /// Whether a role is a PROTECTION (a credential/secret shield, the pinned config, or a
 /// write-freeze) rather than an admit — it makes some face stricter than an ordinary worktree.

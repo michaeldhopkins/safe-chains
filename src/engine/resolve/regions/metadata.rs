@@ -34,7 +34,7 @@ pub(crate) fn is_hooks_root_component(component: &str) -> bool {
     })
 }
 
-fn matches_hooks_config(path: &str, fold: bool) -> bool {
+pub(super) fn matches_hooks_config(path: &str, fold: bool) -> bool {
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
     parts
         .windows(2)
@@ -87,7 +87,7 @@ pub(crate) fn component_may_name(component: &str, name: &str, fold: bool) -> boo
     if fold { component.eq_ignore_ascii_case(name) } else { component == name }
 }
 
-pub(super) fn glob_may_match(pattern: &str, name: &str) -> bool {
+pub(crate) fn glob_may_match(pattern: &str, name: &str) -> bool {
     if name.starts_with('.') && !pattern.starts_with('.') {
         return false;
     }

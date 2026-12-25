@@ -8,7 +8,7 @@ use crate::pathctx::anchor::Anchor;
 use super::types::DispatchKind;
 #[cfg(test)]
 use super::{CUSTOM_REGISTRY, TOML_REGISTRY};
-use super::{canonical_name, lookup_spec};
+
 
 /// Lower a sub's `writes_cwd` / `output_dirs` / `executor` into its declaration, refusing a shape
 /// that says less than it seems to.
@@ -73,9 +73,9 @@ fn handler_writes(canonical: &str, tokens: &[Token]) -> Option<Anchor> {
 /// declares nothing does not inherit its parent's declaration: `git stash` writing source says
 /// nothing researched about `git stash drop`. `None` leaves the write unaccounted for.
 pub(crate) fn cwd_writes(tokens: &[Token]) -> Option<Anchor> {
-    let canonical = canonical_name(crate::engine::resolve::invocation_name(tokens.first()?));
-    let Some(spec) = lookup_spec(canonical) else {
-        return handler_writes(canonical, tokens);
+    let word = crate::engine::resolve::invocation_name(tokens.first()?);
+    let Some(spec) = super::entry_for(word).or_else(|| super::builtin_spec(word)) else {
+        return handler_writes(word, tokens);
     };
     let mut rest = &tokens[1..];
     if rest.first().is_some_and(|t| t.as_str().starts_with('+')) {
@@ -112,7 +112,8 @@ pub(crate) fn declared_writers() -> Vec<(String, Anchor)> {
         }
     }
     let mut out = Vec::new();
-    for (name, spec) in CUSTOM_REGISTRY.iter().chain(TOML_REGISTRY.iter()) {
+    let entries = CUSTOM_REGISTRY.iter().flatten().map(|(name, spec)| (name, *spec));
+    for (name, spec) in entries.chain(TOML_REGISTRY.iter()) {
         walk(name, &spec.kind, spec.writes_cwd, &mut out);
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));

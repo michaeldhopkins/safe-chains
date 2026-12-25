@@ -59,7 +59,7 @@ sha256 = "…"   # sha256 of <repo>/.safe-chains.toml; `shasum -a 256`
 2. **`registry/custom.rs`** — `find_repo_custom()` still locates `<repo>/.safe-chains.toml`, but `apply_custom` honors it only if its directory is pinned in the user config and the file's sha256 matches. User-level `~/.config/safe-chains.toml` is unchanged (trust root).
 3. **Trusted-dir loading** — parse `[[trusted]]` from `~/.config/safe-chains.toml`. Keep it separate from the command-definition parse so the trust list itself can never come from a project file. `TomlFile.command` is defaulted so a user config holding only `[[trusted]]` parses cleanly.
 
-An untrusted or hash-mismatched project file is **silently ignored** — no per-invocation notice. The hook runs on every command, so a notice would be noise; surfacing it belongs in a future status/doctor view, not the hot path.
+An untrusted or hash-mismatched project file is ignored, and the person is told: the hook attaches a warning where the harness has a field for one, and `config list` shows the file and why. A forgotten pin is the likely cause, and silence would be confusing. A pin names the real folder, so a link left at a pinned path does not carry the pin elsewhere.
 
 ## Scoped commits
 

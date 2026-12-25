@@ -168,6 +168,10 @@ impl HookFormat for AntigravityHookFormat {
         "/decision" // flat object; agy reads a top-level decision
     }
 
+    fn attach_warning(&self, response: HookResponse, warning: &str) -> HookResponse {
+        super::prepend_reason_when_decision(response, &["force_ask", "ask", "deny"], Some("reason"), None, warning)
+    }
+
     fn render_response(&self, verdict: Verdict) -> HookResponse {
         if verdict.is_allowed() {
             decision("auto_approve", "safe-chains: all commands in the chain are allowlisted")

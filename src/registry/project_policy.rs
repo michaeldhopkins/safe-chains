@@ -1,0 +1,312 @@
+use crate::registry::types::CommandSpec;
+use toml::Value;
+use toml::map::Map;
+
+const FORBIDDEN_GLOBAL_KEYS: &[&str] = &["level", "grant", "unknown_folder", "trusted", "workspace_roots", "repository_roots"];
+
+const FORBIDDEN_EVAL_KEYS: &[&str] = &["eval_safe", "eval_safe_flags", "eval_safe_flag_values", "eval_safe_required_flags"];
+
+const COMMAND_KEYS: &[&str] = &[
+    "name", "description", "candidate", "aliases", "url", "level", "bare", "max_positional", "env_assignment_positionals",
+    "flag_value_shapes", "ghc_rts", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
+    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "bare_flags", "allow_all", "sub", "doc_body",
+    "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag",
+    "flag_valued", "wrapper", "write_flags", "path_gate", "researched_version", "examples_safe", "examples_denied", "deny", "verb_chain",
+    "behavior", "writes_cwd", "output_dirs", "values",
+];
+
+const SUB_KEYS: &[&str] = &[
+    "name", "per_database", "candidate", "profile", "fact", "source", "judgment", "aliases", "level", "bare", "max_positional",
+    "min_positional", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash", "standalone", "valued",
+    "optional_valued", "guard", "guard_short", "allow_all", "sub", "flag", "network_destination", "destination_flag", "output_path_flags",
+    "writes_cwd", "output_dirs", "loopback_valued", "loopback_localizes", "nested_bare", "require_any", "first_arg",
+    "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued", "credential_first_arg", "flag_values", "ascii_letter_flags",
+    "refuse_operands", "write_flags", "delegate_after", "delegate_skip", "executor", "executor_redirect_flag", "positional_shape",
+    "passes_argv", "doc_body", "passthrough", "values",
+];
+
+const FLAG_KEYS: &[&str] = &["name", "classifies", "value_prefix", "when_absent", "fact", "source", "judgment"];
+
+const WRAPPER_KEYS: &[&str] = &["standalone", "valued", "positional_skip", "separator", "bare_ok", "toolchain_selector"];
+
+const PASSTHROUGH_KEYS: &[&str] = &[
+    "level", "bare", "max_positional", "guard", "guard_short", "require_any", "standalone", "valued", "optional_valued",
+    "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
+];
+
+const PATH_GATE_KEYS: &[&str] = &["positional", "shape", "flags", "handler", "write_when", "when"];
+
+const WHEN_CLAUSE_KEYS: &[&str] = &["flag", "value", "positional", "flags"];
+
+/// Validates a project `.safe-chains.toml` source and builds its commands without leaking file bytes.
+pub(crate) fn load_project_specs(source: &str) -> Result<Vec<CommandSpec>, String> {
+    load_project_entries(source).map(|entries| entries.specs)
+}
+
+/// What a pinned project file says: the entries that may approve, and its deny rules.
+pub(crate) struct ProjectEntries {
+    pub specs: Vec<CommandSpec>,
+    pub denies: Vec<crate::registry::deny::DenyRule>,
+}
+
+pub(crate) fn load_project_entries(source: &str) -> Result<ProjectEntries, String> {
+    let value: Value = toml::from_str(source).map_err(|_| "invalid TOML syntax".to_string())?;
+    validate_toml_value(&value)?;
+    let loaded = crate::registry::user_schema::load_custom_entries(source, "custom-project").map_err(|_| invalid_command_error())?;
+    let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
+    Ok(ProjectEntries { specs, denies: loaded.denies })
+}
+
+fn invalid_command_error() -> String {
+    "invalid `[[command]]` definition in project config".to_string()
+}
+
+/// Checks only the project-schema restrictions on parsed TOML (`command`-only root, closed fields, no `output` or `eval_safe*`).
+pub(crate) fn validate_toml_value(value: &Value) -> Result<(), String> {
+    let Some(root) = value.as_table() else {
+        return Err("project config must be a TOML table".to_string());
+    };
+    for key in root.keys() {
+        if key == "command" {
+            continue;
+        }
+        if FORBIDDEN_GLOBAL_KEYS.contains(&key.as_str()) {
+            return Err(format!("project config may not set `{key}`; only `[[command]]` entries are allowed"));
+        }
+        return Err("project config may only contain `[[command]]` entries".to_string());
+    }
+    let Some(commands) = root.get("command") else {
+        return Ok(());
+    };
+    let Some(entries) = commands.as_array() else {
+        return Err("project config `command` must be an array of `[[command]]` tables".to_string());
+    };
+    for entry in entries {
+        let Some(table) = entry.as_table() else {
+            return Err("each `[[command]]` entry in a project config must be a table".to_string());
+        };
+        validate_command_table(table, true)?;
+    }
+    Ok(())
+}
+
+fn check_allowed_keys(table: &Map<String, Value>, allowed: &[&str]) -> Result<(), String> {
+    if table.keys().all(|k| allowed.contains(&k.as_str())) { Ok(()) } else { Err(invalid_command_error()) }
+}
+
+fn check_table_array_keys(value: Option<&Value>, allowed: &[&str]) -> Result<(), String> {
+    let Some(val) = value else {
+        return Ok(());
+    };
+    let Some(items) = val.as_array() else {
+        return Err(invalid_command_error());
+    };
+    for item in items {
+        let Some(table) = item.as_table() else {
+            return Err(invalid_command_error());
+        };
+        check_allowed_keys(table, allowed)?;
+    }
+    Ok(())
+}
+
+fn check_optional_table_keys(value: Option<&Value>, allowed: &[&str]) -> Result<(), String> {
+    let Some(val) = value else {
+        return Ok(());
+    };
+    let Some(table) = val.as_table() else {
+        return Err(invalid_command_error());
+    };
+    check_allowed_keys(table, allowed)
+}
+
+fn validate_command_table(table: &Map<String, Value>, top: bool) -> Result<(), String> {
+    if table.contains_key("output") {
+        return Err("project config may not set `[command.output]` or `[command.sub.output]`".to_string());
+    }
+    for key in FORBIDDEN_EVAL_KEYS {
+        if table.contains_key(*key) {
+            return Err(format!("project config may not set `{key}`"));
+        }
+    }
+    if table.contains_key("handler") || table.contains_key("handler_policy") {
+        return Err(crate::registry::user_schema::HANDLER_REFUSAL.to_string());
+    }
+    check_allowed_keys(table, if top { COMMAND_KEYS } else { SUB_KEYS })?;
+    check_table_array_keys(table.get("flag"), FLAG_KEYS)?;
+    if top {
+        check_optional_table_keys(table.get("wrapper"), WRAPPER_KEYS)?;
+        if let Some(path_gate) = table.get("path_gate") {
+            let Some(gate_table) = path_gate.as_table() else {
+                return Err(invalid_command_error());
+            };
+            check_allowed_keys(gate_table, PATH_GATE_KEYS)?;
+            check_table_array_keys(gate_table.get("when"), WHEN_CLAUSE_KEYS)?;
+        }
+    } else {
+        check_optional_table_keys(table.get("passthrough"), PASSTHROUGH_KEYS)?;
+    }
+    if let Some(subs) = table.get("sub") {
+        let Some(items) = subs.as_array() else {
+            return Err(invalid_command_error());
+        };
+        for item in items {
+            let Some(sub_table) = item.as_table() else {
+                return Err(invalid_command_error());
+            };
+            validate_command_table(sub_table, false)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    #[test]
+    fn empty_and_command_only_project_configs_load() {
+        assert!(load_project_specs("").expect("empty").is_empty());
+        let specs = load_project_specs("[[command]]\nname = \"mytool\"\nlevel = \"SafeWrite\"\nallow_all = true\n").expect("valid command");
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].name, "mytool");
+    }
+
+    #[test]
+    fn error_messages_never_echo_arbitrary_toml_keys_or_values() {
+        let secret = "CANARY_SECRET_TOKEN_7721";
+        let sources = [
+            format!("{secret} = \"val\"\n[[command]]\nname = \"ok\"\n"),
+            format!("[[command]]\nname = \"ok\"\n{secret} = 1\n"),
+            format!("level = \"{secret}\"\n"),
+            format!("# {secret}\n[[[broken"),
+        ];
+        for src in sources {
+            let err = load_project_specs(&src).expect_err("must reject");
+            assert!(!err.contains(secret), "error leaked input: {err}");
+        }
+    }
+
+    #[test]
+    fn every_builtin_command_toml_matches_project_schema() {
+        fn strip_forbidden(val: &mut Value, top: bool) {
+            if let Some(table) = val.as_table_mut() {
+                for key in ["output", "handler", "handler_policy", "fallback", "matrix", "policy"] {
+                    table.remove(key);
+                }
+                for key in FORBIDDEN_EVAL_KEYS {
+                    table.remove(*key);
+                }
+                if !top {
+                    table.remove("description");
+                }
+                if let Some(Value::Array(subs)) = table.get_mut("sub") {
+                    for sub in subs {
+                        strip_forbidden(sub, false);
+                    }
+                }
+            }
+        }
+        fn walk_dir(dir: &std::path::Path, count: &mut usize) {
+            for entry in std::fs::read_dir(dir).expect("read commands dir") {
+                let path = entry.expect("dir entry").path();
+                if path.is_dir() {
+                    walk_dir(&path, count);
+                } else if path.extension().and_then(|e| e.to_str()) == Some("toml")
+                    && path.file_name().and_then(|n| n.to_str()) != Some("SAMPLE.toml")
+                {
+                    let raw = std::fs::read_to_string(&path).expect("read toml");
+                    let mut value: Value = toml::from_str(&raw).expect("parse toml");
+                    if let Some(Value::Array(cmds)) = value.get_mut("command") {
+                        for cmd in cmds {
+                            strip_forbidden(cmd, true);
+                            if path.ends_with("devicectl.toml")
+                                && let Some(table) = cmd.as_table_mut()
+                            {
+                                table.remove("examples");
+                            }
+                        }
+                    }
+                    validate_toml_value(&value).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                    *count += 1;
+                }
+            }
+        }
+        let mut count = 0usize;
+        walk_dir(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands"), &mut count);
+        assert!(count > 0);
+    }
+
+    proptest! {
+        #[test]
+        fn unknown_keys_at_any_depth_are_rejected_without_leaking(
+            extra in "[a-z][a-z0-9_]{2,12}",
+            place in prop::sample::select(&[0usize, 1, 2, 4, 5, 6, 8, 9]),
+        ) {
+            let key = format!("zz_{extra}");
+            let val = format!("CANARY_VAL_{extra}");
+            let body = match place {
+                0 => format!("[[command]]\nname = \"ok\"\n{key} = \"{val}\"\n"),
+                1 => format!("[[command]]\nname = \"ok\"\n[[command.sub]]\nname = \"s\"\n{key} = \"{val}\"\n"),
+                2 => format!("[[command]]\nname = \"ok\"\n[[command.sub]]\nname = \"s\"\n[[command.sub.sub]]\nname = \"d\"\n{key} = \"{val}\"\n"),
+                4 => format!("[[command]]\nname = \"ok\"\n[command.wrapper]\n{key} = \"{val}\"\n"),
+                5 => format!("[[command]]\nname = \"ok\"\n[[command.flag]]\nname = \"-f\"\nclassifies = \"observe\"\n{key} = \"{val}\"\n"),
+                6 => format!("[[command]]\nname = \"ok\"\n[[command.sub]]\nname = \"s\"\n[[command.sub.flag]]\nname = \"-f\"\nclassifies = \"observe\"\n{key} = \"{val}\"\n"),
+                8 => format!("[[command]]\nname = \"ok\"\n[[command.sub]]\nname = \"s\"\n[command.sub.passthrough]\n{key} = \"{val}\"\n"),
+                _ => format!("[[command]]\nname = \"ok\"\n[command.path_gate]\n{key} = \"{val}\"\n"),
+            };
+            let err = load_project_specs(&body).expect_err("must reject unknown key");
+            prop_assert!(!err.contains(&key), "leaked key: {err}");
+            prop_assert!(!err.contains(&val), "leaked value: {err}");
+        }
+
+        #[test]
+        fn any_forbidden_top_level_key_rejects_whole_project_file(
+            key in prop::sample::select(FORBIDDEN_GLOBAL_KEYS),
+            extra in "[a-z][a-z0-9_]{0,12}",
+        ) {
+            let val = match key {
+                "grant" => format!("[[grant]]\npath = \"/tmp/{extra}\"\nread = true\n"),
+                "unknown_folder" => "[unknown_folder]\nwrites = \"workspace\"\n".to_string(),
+                "trusted" => format!("[[trusted]]\npath = \"/tmp/{extra}\"\nsha256 = \"0\"\n"),
+                "workspace_roots" | "repository_roots" => format!("{key} = [\"/tmp/{extra}\"]\n"),
+                _ => format!("{key} = \"yolo\"\n"),
+            };
+            let source = format!("{val}\n[[command]]\nname = \"{extra}\"\nallow_all = true\n");
+            prop_assert!(load_project_specs(&source).is_err());
+
+            let unknown = format!("x_{extra} = \"1\"\n[[command]]\nname = \"{extra}\"\nallow_all = true\n");
+            prop_assert!(load_project_specs(&unknown).is_err());
+        }
+
+        #[test]
+        fn any_output_or_eval_safe_claim_at_any_depth_rejects_whole_project_file(
+            depth in 0usize..4,
+            kind in 0usize..5,
+            name in "[a-z][a-z0-9_-]{1,10}",
+        ) {
+            let snippet = match kind {
+                0 => "[PLACEHOLDER.output]\nlocus = \"worktree\"\n",
+                1 => "eval_safe = true\n",
+                2 => "eval_safe_flags = [\"-p\"]\n",
+                3 => "eval_safe_flag_values = { \"-f\" = [\"json\"] }\n",
+                _ => "eval_safe_required_flags = [\"-p\"]\n",
+            };
+            let mut body = String::from("[[command]]\nname = \"validcmd\"\nbare = true\n\n[[command]]\nname = \"");
+            body.push_str(&name);
+            body.push_str("\"\n");
+            let mut prefix = "command".to_string();
+            for i in 0..depth {
+                body.push_str(&format!("[[{prefix}.sub]]\nname = \"s{i}\"\n"));
+                prefix.push_str(".sub");
+            }
+            if depth == 0 && kind != 0 {
+                body.push_str("bare = true\n");
+            }
+            body.push_str(&snippet.replace("PLACEHOLDER", &prefix));
+            prop_assert!(load_project_specs(&body).is_err(), "failed to reject:\n{body}");
+        }
+    }
+}

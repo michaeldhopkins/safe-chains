@@ -4,28 +4,37 @@ mod cwd_writes;
 mod deny;
 pub mod folder_config;
 mod insert;
-mod lookup;
+mod deny_reach;
+mod entries;
 pub(crate) mod user_schema;
-pub use custom::{ProjectRoot, fuzz_load_config, install_project_search};
+pub(crate) use deny_reach::is_denied as is_custom_denied;
+pub(crate) use entries::{builtin_name, builtin_name as canonical_name, name_of, spec_for};
+use entries::{builtin_spec, entry_for};
+#[cfg(test)]
+pub(crate) use entries::{with_test_commands, with_test_custom, with_test_layers};
+
+/// The person's entries and a pinned project's, and the deny rules of both.
+static CUSTOM_STATE: LazyLock<([entries::Table; 2], Vec<deny::DenyRule>)> = LazyLock::new(custom::apply_custom);
+static CUSTOM_REGISTRY: LazyLock<&'static [entries::Table; 2]> = LazyLock::new(|| &CUSTOM_STATE.0);
+pub use custom::{
+    ProjectRoot, fuzz_load_config, install_project_search, project_warning_text, read_for_trust, read_project_file_to_extend,
+};
+pub(crate) use custom::inspect_project_config;
 pub(crate) use cwd_writes::cwd_writes;
 #[cfg(test)]
 pub(crate) use cwd_writes::declared_writers;
 mod docs;
 mod flag_sets;
-mod route;
+pub(in crate::registry) mod route;
 pub(crate) use flag_sets::*;
 mod glob_flags;
+mod lookup;
 mod operands;
 pub(crate) mod optional_word;
 mod passthrough_gate;
 pub(crate) mod policy;
 pub(crate) mod types;
 
-use custom::CUSTOM_REGISTRY;
-pub use custom::custom_dispatch;
-pub(crate) use custom::is_custom_denied;
-#[cfg(test)]
-pub(crate) use custom::{with_test_commands, with_test_custom};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 pub use user_schema::compact_toml_error;
@@ -59,20 +68,20 @@ pub fn toml_dispatch(tokens: &[Token]) -> Option<Verdict> {
     spec_by_name(cmd).map(|spec| dispatch_spec(tokens, spec))
 }
 
-/// The canonical command name `cmd` resolves to via the registry's alias map (`gcat` → `cat`,
-/// `glink` → `ln`). Returns `cmd` unchanged when it is already canonical or unknown, so callers
-/// can canonicalize unconditionally. This is what lets the engine's path-gate dispatch reach an
-/// aliased invocation: without it, `gcat /etc/shadow` misses every resolver and falls through to
-/// the (ungated) legacy classifier. Custom registry first (an override may rename), then TOML.
-pub fn canonical_name(cmd: &str) -> &str {
-    lookup_spec(cmd).map_or(cmd, |spec| spec.name.as_str())
+/// The command's own declared path-argument gate (`[command.path_gate]`), if any: an entry's for
+/// the line it names, else the built-in one.
+pub(crate) fn command_path_gate(token: &Token) -> Option<&'static crate::pathgate::RoleSpec> {
+    spec_for(token).and_then(|spec| spec.path_gate.as_ref())
 }
 
-/// The command's own declared path-argument gate (`[command.path_gate]`), if any — consulted by
-/// `pathgate::should_deny` when a command isn't in `pathgates.toml`, so a path-bearing flag gates
-/// from the command's own definition. `cmd` is already canonicalized by the caller.
-pub(crate) fn command_path_gate(cmd: &str) -> Option<&'static crate::pathgate::RoleSpec> {
-    lookup_spec(cmd).and_then(|spec| spec.path_gate.as_ref())
+/// The verdict of the entry that names this line, if one does.
+pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
+    if is_custom_denied(tokens) {
+        return Some(Verdict::Denied);
+    }
+    let first = tokens.first()?;
+    let cmd = crate::engine::resolve::invocation_name(first);
+    entries::entry_for_token(first).and_then(|spec| custom::hard_limits::evaluate_custom(tokens, spec, cmd))
 }
 
 /// The command's declarative facet behavior (`[command.behavior]`), if any — the engine's
@@ -80,13 +89,13 @@ pub(crate) fn command_path_gate(cmd: &str) -> Option<&'static crate::pathgate::R
 /// hardcoded `RESOLVERS` table is gone; every facet-classified command declares behavior).
 /// `cmd` is already canonicalized by the caller.
 pub(crate) fn command_behavior(cmd: &str) -> Option<&'static crate::registry::types::BehaviorSpec> {
-    lookup_spec(cmd).and_then(|spec| spec.behavior.as_ref())
+    spec_by_name(cmd).and_then(|spec| spec.behavior.as_ref())
 }
 
-/// What `cmd`'s stdout can name, when that has been researched and declared (`[command.output]`).
+/// What `word`'s stdout can name, when that has been researched and declared (`[command.output]`).
 /// `None` — the default for every command — keeps a `$(cmd …)` unpinnable.
-pub(crate) fn command_output_locus(cmd: &str) -> Option<&'static crate::registry::types::OutputSpec> {
-    lookup_spec(cmd).and_then(|spec| spec.output.as_ref())
+pub(crate) fn command_output_locus(word: &str) -> Option<&'static crate::registry::types::OutputSpec> {
+    lookup_spec(word).and_then(|spec| spec.output.as_ref())
 }
 
 /// What the SUBCOMMAND in `words` prints, when that sub has declared it
@@ -100,17 +109,11 @@ pub(crate) fn command_output_locus(cmd: &str) -> Option<&'static crate::registry
 /// Descends nested subs to the deepest declaring node, the same walk `is_eval_safe_invocation`
 /// does, so a claim can sit on `<resource> <action>`. `None` when no sub on the path declares one,
 /// which leaves the caller to fall back to the command-level claim (and then to unpinnable).
-/// `canonical` must be the CANONICALIZED command name (`registry::canonical_name` of the token's
-/// command name), the same key `command_output_locus` is given. Keying on the raw first word
-/// instead silently dropped the claim for a path-spelled or aliased command: `/usr/bin/git diff
-/// --name-only` is a trusted spelling of a trusted tool, and it lost the claim while bare `git` kept
-/// it — one operation, two spellings, two answers.
-pub(crate) fn sub_output_locus<'a>(
-    canonical: &str,
-    args: &'a [String],
-) -> Option<(&'static crate::registry::types::OutputSpec, &'a [String])> {
+/// `word` is the token's command name, the same key `command_output_locus` is given: a path
+/// spelling (`/usr/bin/git`) and an alias both reach their definition through it.
+pub(crate) fn sub_output_locus<'a>(word: &str, args: &'a [String]) -> Option<(&'static crate::registry::types::OutputSpec, &'a [String])> {
     let mut rest = args;
-    let spec = lookup_spec(canonical)?;
+    let spec = lookup_spec(word)?;
     let mut kind = &spec.kind;
     let mut found: Option<(&'static crate::registry::types::OutputSpec, &'a [String])> = None;
     loop {
@@ -140,7 +143,7 @@ pub(crate) fn sub_output_locus<'a>(
 /// matched sub declares a profile.
 pub(crate) fn sub_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = lookup_spec(cmd)?;
+    let spec = spec_by_name(cmd)?;
     let sub = walk_to_profiled_sub(&tokens[1..], &spec.kind)?;
     let mut out = vec![sub.profile.as_deref()?];
     for flag in &sub.flags {
@@ -230,7 +233,7 @@ fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
 /// bare/encrypt form of a bimodal tool). Uses the same `flag_escalates` predicate as the sub flags.
 pub(crate) fn command_flag_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = lookup_spec(cmd)?;
+    let spec = spec_by_name(cmd)?;
     let present: Vec<&'static str> = spec
         .archetype_flags
         .iter()
@@ -320,7 +323,7 @@ fn walk_to_profiled_sub_rest<'a>(remaining: &'a [Token], kind: &'static Dispatch
 /// target), never looser — so it can over-deny a rare form but never under-approve.
 pub(crate) fn sub_destination_token(tokens: &[Token]) -> Option<Option<&str>> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = lookup_spec(cmd)?;
+    let spec = spec_by_name(cmd)?;
     let (sub, rest) = walk_to_profiled_sub_rest(&tokens[1..], &spec.kind)?;
     if !sub.network_destination {
         return None;
@@ -399,7 +402,7 @@ pub(crate) fn sub_loopback_localizes(tokens: &[Token]) -> bool {
 
 pub(crate) fn sub_output_path_token(tokens: &[Token]) -> Option<&str> {
     let cmd = canonical_name(tokens.first()?.command_name());
-    let spec = lookup_spec(cmd)?;
+    let spec = spec_by_name(cmd)?;
     let (sub, _rest) = walk_to_profiled_sub_rest(&tokens[1..], &spec.kind)?;
     sub.output_path_flags.iter().find_map(|f| output_flag_value(tokens, f))
 }
@@ -487,7 +490,7 @@ pub(crate) fn corpus_examples() -> Vec<(&'static str, &'static [String], &'stati
 /// matches `tokens[1]`. Returns `None` if no sub matched, so the
 /// handler can fall through to its fallback grammar (or deny).
 pub fn try_sub_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = spec_by_name(cmd_name)?;
     let DispatchKind::Custom { subs, .. } = &spec.kind else {
         return None;
     };
@@ -499,7 +502,7 @@ pub fn try_sub_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> {
 /// Apply `cmd_name`'s TOML-declared `[command.fallback]` grammar.
 /// Returns `None` if no fallback is declared.
 pub fn try_fallback_grammar(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = spec_by_name(cmd_name)?;
     let DispatchKind::Custom { fallback, .. } = &spec.kind else {
         return None;
     };
@@ -516,7 +519,7 @@ pub fn try_fallback_grammar(cmd_name: &str, tokens: &[Token]) -> Option<Verdict>
 /// the handler can then fall through to its remaining special cases
 /// or deny.
 pub fn try_matrix_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> {
-    let spec = handler_spec(cmd_name)?;
+    let spec = spec_by_name(cmd_name)?;
     let DispatchKind::Custom { matrices, handler_policies, .. } = &spec.kind else {
         return None;
     };
@@ -549,7 +552,7 @@ pub fn try_matrix_dispatch(cmd_name: &str, tokens: &[Token]) -> Option<Verdict> 
 /// sub × action matrix) but whose per-policy WordSets should live
 /// in TOML rather than as Rust `WordSet` constants.
 pub fn check_handler_policy(cmd_name: &str, key: &str, tokens: &[Token]) -> bool {
-    let Some(spec) = handler_spec(cmd_name) else {
+    let Some(spec) = spec_by_name(cmd_name) else {
         return false;
     };
     let DispatchKind::Custom { handler_policies, .. } = &spec.kind else {
@@ -694,6 +697,10 @@ fn walk_to_eval_safe_leaf(
 
 #[cfg(test)]
 mod arity_tests;
+#[cfg(test)]
+mod entry_ruling_tests;
+#[cfg(test)]
+mod entry_scope_tests;
 #[cfg(test)]
 mod gate_consistency;
 #[cfg(test)]

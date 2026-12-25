@@ -81,12 +81,6 @@ fn pin_hits(dir: &Path, hash: &str, trusted: &[TrustedEntry]) -> (bool, bool) {
     (seen, current)
 }
 
-pub(super) fn repo_is_trusted(repo_file: &Path, bytes: &[u8], trusted: &[TrustedEntry]) -> bool {
-    let Some(dir) = repo_directory(repo_file) else {
-        return false;
-    };
-    pin_hits(&dir, &sha256_hex(bytes), trusted).1
-}
 
 /// How the user config's pins relate to this project file as it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

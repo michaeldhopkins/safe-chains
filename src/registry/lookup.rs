@@ -9,7 +9,6 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use super::CUSTOM_REGISTRY;
 use super::build::load_toml;
 use super::insert::SpecRegistry;
 use super::types::CommandSpec;
@@ -48,7 +47,7 @@ pub(crate) fn spec_by_name(name: &str) -> Option<&'static CommandSpec> {
 /// Custom wins for the key it defines and no other. A custom `git` leaves a built-in alias of
 /// `git` in place when the custom spec did not claim that alias.
 pub(crate) fn lookup_spec(name: &str) -> Option<&'static CommandSpec> {
-    CUSTOM_REGISTRY.get(name).or_else(|| spec_by_name(name))
+    super::entries::entry_for(name).or_else(|| spec_by_name(name))
 }
 
 pub(super) fn index_names() -> impl Iterator<Item = &'static str> {

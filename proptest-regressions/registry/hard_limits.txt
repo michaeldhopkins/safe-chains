@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a5f9df02b021228057ce426d8c14c41649f614c2939065ae5f2a9341758538b7 # shrinks to target = "/*"
+cc a1b479a8d80279180b8fa9a53d68607d4049abb25352b1c3f1997c50c7b88824 # shrinks to target = "/etc/*", write = false
+cc d3ea6b34517072dfa055eab312b32ecb58b163ac25637a5b98eb87d8f887e5a7 # shrinks to wrapper = "", writer = "rm", glued = "", target = "$HOME/.claude/settings.json"

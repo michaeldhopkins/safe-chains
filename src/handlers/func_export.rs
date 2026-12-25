@@ -5,7 +5,7 @@ pub(crate) fn exports_a_function(tokens: &[Token]) -> bool {
     let Some(first) = tokens.first() else {
         return false;
     };
-    let canonical = crate::registry::canonical_name(first.command_name());
+    let canonical = crate::registry::name_of(first);
     if canonical == "export" {
         return has_short_flag(option_words(&tokens[1..]), |c| c == 'f');
     }
@@ -24,7 +24,7 @@ pub(crate) fn defines_a_function_from_a_file(tokens: &[Token]) -> bool {
     let Some(first) = tokens.first() else {
         return false;
     };
-    if crate::registry::canonical_name(first.command_name()) != "declare" {
+    if crate::registry::name_of(first) != "declare" {
         return false;
     }
     let options = option_words(&tokens[1..]);

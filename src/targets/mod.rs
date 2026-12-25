@@ -11,7 +11,9 @@ pub(crate) use declared::declared_cwd;
 use declared::{CwdSource, envelope_dirs};
 pub use install::InstallOutcome;
 pub(crate) use install::{append_hook_entry, json_kind};
-pub use parse_error::{ParseError, ParseFault};
+pub use parse_error::{ParseError, ParseFault, RefusalCause};
+mod warnings;
+pub(in crate::targets) use warnings::{attach_json_user_message, attach_system_message, prepend_reason_when_decision};
 pub mod claude;
 pub mod codex;
 pub mod copilot;
@@ -202,6 +204,11 @@ pub trait HookFormat: Send + Sync {
     #[cfg(any(test, feature = "test-home"))]
     #[doc(hidden)]
     fn cwd_envelope(&self, command: &str, cwd: Option<&serde_json::Value>) -> String;
+
+    /// Attaches a user-visible warning without altering the decision or the exit code.
+    fn attach_warning(&self, response: HookResponse, _warning: &str) -> HookResponse {
+        response
+    }
 }
 
 /// The working directory nothing can be inside: a relative path resolved against it lands outside
@@ -221,23 +228,6 @@ pub enum GatedPolicy {
     Defer,
     Deny,
     Ask,
-}
-
-/// Why a hook refuses before it has a verdict. The same cause uses the same sentence on every target.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RefusalCause {
-    Unreadable,
-    Unplaceable,
-    Crashed,
-}
-
-impl RefusalCause {
-    pub fn sentence(self) -> &'static str {
-        match self {
-            Self::Unreadable | Self::Unplaceable => "safe-chains could not read the hook input",
-            Self::Crashed => "safe-chains did not approve this, and the command did not run. safe-chains could not classify the command.",
-        }
-    }
 }
 
 /// May a GRANT be emitted for this command?

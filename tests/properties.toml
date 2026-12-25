@@ -776,6 +776,16 @@ owed = [
 "src/registry/build_validate.rs" = ["mixing_flat_fields_with_subs_names_every_conflicting_field"]
 "src/registry/deny.rs" = ["subcommand_deny_matches_across_arbitrary_pre_flags_and_never_matches_other_subs"]
 "src/registry/user_schema.rs" = ["unknown_top_level_key_is_rejected_with_key_and_line", "unknown_section_key_is_rejected_with_key_and_line"]
+"src/registry/hard_limits.rs" = [
+  "blocks_custom_override_refuses_safe_chains_and_every_agent",
+  "a_write_to_the_rules_is_seen",
+  "other_paths_are_the_entrys",
+]
+"src/registry/project_policy.rs" = [
+  "unknown_keys_at_any_depth_are_rejected_without_leaking",
+  "any_forbidden_top_level_key_rejects_whole_project_file",
+  "any_output_or_eval_safe_claim_at_any_depth_rejects_whole_project_file",
+]
 "src/registry/route/wrapper.rs" = [
   "bare_flags_approve_only_when_every_arg_is_listed",
   "valued_equals_flags_advance_to_the_inner_command",
@@ -852,6 +862,7 @@ owed = [
   "combine_is_associative",
   "level_display_string_resolves_back_to_the_same_level",
 ]
+"src/targets/warnings.rs" = ["attach_warning_never_changes_any_targets_decision_or_exit_code"]
 
 [effectful]
 "src/allowlist.rs" = "reads Claude Code's settings files for permissions.allow patterns"
@@ -873,6 +884,7 @@ owed = [
 "src/engine/resolve/regions/grant_faces.rs" = "reads HOME to place the grants it merges"
 "src/engine/resolve/regions/metadata.rs" = "reads the process-wide region table and the running OS"
 "src/engine/resolve/regions/hypothetical.rs" = "holds the thread-local hypothetical grant and reads HOME"
+"src/engine/resolve/regions/glob_protection.rs" = "reads the process-wide region table and HOME"
 "src/engine/resolve/regions/protection.rs" = "reads the process-wide region table and HOME"
 "src/engine/resolve/regions/workspace_roots.rs" = "reads extra workspace roots from ~/.config/safe-chains.toml"
 "src/engine/resolve/regions/unicode_spelling.rs" = "reads the process-wide region table and HOME"
@@ -919,7 +931,12 @@ owed = [
 "src/registry/custom.rs" = "reads .safe-chains.toml and ~/.config/safe-chains.toml"
 "src/registry/custom_pins.rs" = "resolves project roots and verifies .safe-chains.toml SHA-256 trust pins"
 "src/registry/lookup.rs" = "owns the process-wide built-in command cache, filled from the compiled command index"
+"src/registry/project_scan.rs" = "walks parent folders on disk and checks symlinks, size cap, and UTF-8 for .safe-chains.toml"
+"src/trust_cli.rs" = "prints the [[trusted]] stanza to stdout for safe-chains trust"
 "src/registry/mod.rs" = "the process-wide registries, including the one loaded from the user's config"
+"src/cst/leaf.rs" = "judges a line against the process-wide registries"
+"src/registry/build_load.rs" = "reads command definitions; its refusals are tested through registry/entry_ruling_tests.rs"
+"src/registry/lookup.rs" = "reads the process-wide registries in registry/mod.rs"
 "src/registry/flag_sets.rs" = "reads the process-wide registries in registry/mod.rs"
 "src/registry/types.rs" = "type declarations and their serde shapes only"
 "src/registry/types_dispatch.rs" = "type declarations only"
@@ -950,6 +967,8 @@ owed = [
 "src/policy/spelling_tests.rs" = "the property that every spelling of the same flags counts the same operands (#[cfg(test)] mod in policy.rs)"
 "src/engine/resolve/regions/folder_spelling_tests.rs" = "folder spelling tests"
 "src/cst/known_word_tests.rs" = "the one-known-word property against real shells (#[cfg(test)] mod in cst/mod.rs)"
+"src/registry/entry_scope_tests.rs" = "what an entry changes (#[cfg(test)] mod in registry/mod.rs)"
+"src/registry/entry_ruling_tests.rs" = "what an entry decides and never reaches (#[cfg(test)] mod in registry/mod.rs)"
 "src/registry/harness.rs" = "the in-process config harness (#[cfg(test)] mod in registry/custom.rs)"
 "src/cst/funsub_tests.rs" = "the function substitution suite (#[cfg(test)] mod in cst/mod.rs)"
 "src/cst/search_quote_tests.rs" = "the kept-dollar search path suite (#[cfg(test)] mod in cst/search_quote.rs)"

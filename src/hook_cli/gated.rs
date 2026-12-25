@@ -1,26 +1,9 @@
 //! The deny, ask, or deferred answer for a gated command.
 
-use std::io::{self, Write};
-use std::process;
-
 use safe_chains::targets::{self, HookFormat};
 use safe_chains::verdict::Verdict;
 
 use crate::HOW_IT_WORKS_URL;
-
-pub(super) fn emit_gated_response(
-    format: &dyn HookFormat,
-    input: &targets::HookInput,
-    explanation: &safe_chains::cst::Explanation,
-    threshold: safe_chains::SafetyLevel,
-    engine_level: Option<&'static safe_chains::engine::level::Level>,
-    deny_unapproved: bool,
-    confined_unknown: bool,
-) -> ! {
-    let response = gated_response(format, input, explanation, threshold, engine_level, deny_unapproved, confined_unknown);
-    let _ = io::stdout().write_all(response.stdout.as_bytes());
-    process::exit(response.exit_code);
-}
 
 pub(super) fn gated_response(
     format: &dyn HookFormat,

@@ -1,11 +1,11 @@
 # Custom Commands
 
-safe-chains ships definitions for hundreds of tools. To add an in-house CLI or disallow a built-in command, write a TOML file in one of two places:
+safe-chains ships definitions for hundreds of tools. To add an in-house CLI or change how a command is judged, write `[[command]]` entries in either of two files:
 
-- **`~/.config/safe-chains.toml`**: applies everywhere, trusted automatically.
-- **`.safe-chains.toml`** in a repo (or any parent directory): applies to that project, once you trust the directory. The `safe-chains` command finds it by walking up from the current directory. The Antigravity hook walks up from the first `workspacePaths` entry in the hook envelope, not from the directory the hook process was started in, and not from the envelope's `cwd` or `args.Cwd`. When several workspace folders are named, only the first one's file counts. When none is named, no project file is read. A named root that is relative, missing, not a folder, or not listable is not used: the hook asks instead of approving the command. A file that is found still applies only when your user config pins that directory and the file's sha256.
+- **`~/.config/safe-chains.toml`** applies everywhere.
+- **`.safe-chains.toml`**, in a repository or a folder above it, applies to that project once you pin it.
 
-When a command is defined in both, a trusted project definition overrides the user-level one.
+A project's entries can add commands, replace a built-in command's rules (path checks included), or set `deny = true` so that safe-chains never auto-approves a command there. Where your own file and a project's name the same command, yours applies.
 
 ## An entry does what it says
 
@@ -59,16 +59,37 @@ standalone = ["--help", "--follow", "-f"]
 valued = ["--service", "--since", "--lines"]
 ```
 
-This allows `myco --help`, `myco deploy --dry-run staging`, `myco status --env prod`, and so on. Anything outside the listed flags or subcommands is denied.
+Once pinned, this approves commands such as `myco --help`, `myco deploy --dry-run staging` and `myco status --env prod`, and nothing outside the listed subcommands and flags:
 
-The schema mirrors the built-in TOMLs. Every field documented in [`commands/SAMPLE.toml`](https://github.com/michaeldhopkins/safe-chains/blob/main/commands/SAMPLE.toml) works in custom files.
+```console
+$ safe-chains --explain "myco deploy --dry-run staging"
+safe-chains: auto-approves.
+  ✓  myco deploy --dry-run staging
+```
+
+The command schema mirrors the built-in definitions in [`commands/SAMPLE.toml`](https://github.com/michaeldhopkins/safe-chains/blob/main/commands/SAMPLE.toml).
 
 ## Let safe-chains draft it: `--suggest`
 
-For a command safe-chains doesn't recognize, `--suggest` shows you the entry it would take. Pass the command you want to support as the argument:
+For a command safe-chains doesn't recognize, `--suggest` prints an entry and its pin, and writes neither:
 
-```sh
-safe-chains --suggest "acmedeploy --env prod ./service"
+```console
+$ safe-chains --suggest "acmedeploy --env prod ./service"
+Add this to /Users/you/work/acme/.safe-chains.toml:
+
+[[command]]
+name = "acmedeploy"
+standalone = ["--env"]
+max_positional = 2
+level = "SafeWrite"
+
+That file does nothing until you approve it. Add this to ~/.config/safe-chains.toml:
+
+[[trusted]]
+path = "/Users/you/work/acme"
+sha256 = "51b7f87bf2bcc327adc10baaffac99cdd0ecacedaa7ef686c923e70f34f0f029"
+
+The level defaults to "SafeWrite". Edit it to "SafeRead" (runs code, no artifacts) or "Inert" (read-only) if that fits the tool. The hash above is of /Users/you/work/acme/.safe-chains.toml with exactly the block above added; if you change either, recompute it with `shasum -a 256 /Users/you/work/acme/.safe-chains.toml` and update the pin.
 ```
 
 It prints three things: a scoped `[[command]]` block — allowing exactly the flags and positional count you ran, nothing more — the path the `.safe-chains.toml` belongs at, and the `[[trusted]]` pin to paste into `~/.config/safe-chains.toml`.
@@ -90,9 +111,7 @@ bare = true
 max_positional = 0
 ```
 
-A relative path is its own program. `./generate-docs.sh` matches an entry named `./generate-docs.sh`, and `bin/generate-docs.sh` matches an entry named `bin/generate-docs.sh`. A bare name matches the program the shell finds.
-
-An entry `config add` writes for a path inside the project matches that file by its canonical path, not every program of the same name.
+The entry matches the script run by name or from a system bin folder (`generate-docs.sh`, `/usr/local/bin/generate-docs.sh`). It does not match `./generate-docs.sh` or `bin/generate-docs.sh`.
 
 ## Disallow a built-in command for this project
 
@@ -102,7 +121,15 @@ name = "gh"
 deny = true
 ```
 
-Three lines and `gh` is denied in this project: bare invocation, subcommands, and every flag.
+Once pinned, no `gh` command is auto-approved in this project:
+
+```console
+$ safe-chains --explain "gh pr list"
+safe-chains: did not auto-approve this command. safe-chains approves commands it has researched and has no opinion about the rest.
+  ✗  gh pr list
+
+Fix: none from safe-chains config. `gh` is built in, and its rules don't approve this option or subcommand so it goes to the user for approval.
+```
 
 You can also set `deny = true` on a single `[[command.sub]]` (or nested `[[command.sub.sub]]`) to keep `mytool` or sibling subcommands approved while `mytool delete` always asks. It wins over approvals in either `~/.config/safe-chains.toml` or `.safe-chains.toml` and over built-in rules for that subcommand:
 
@@ -126,18 +153,16 @@ If you paste it into a repo's `.safe-chains.toml`, pin the directory afterward (
 
 ## Skipping custom files: `SAFE_CHAINS_NO_LOCAL`
 
-Set `SAFE_CHAINS_NO_LOCAL=1` to skip the project-local walk and the user-level lookup. Two reasons:
+Set `SAFE_CHAINS_NO_LOCAL=1` to use only the built-in rules, for example to check whether one of yours is changing a result:
 
-**Debugging.** If a custom definition might be interfering with a command, run with the bypass to compare against built-in behavior:
-
-```sh
-SAFE_CHAINS_NO_LOCAL=1 safe-chains "your command"
+```console
+$ SAFE_CHAINS_NO_LOCAL=1 safe-chains --explain "ls"
+safe-chains: auto-approves.
+  ✓  ls
 ```
 
-**Slow filesystems.** Each invocation makes a few `stat()` calls walking up from the current directory. The Antigravity hook starts that walk at the first workspace folder instead of the hook process's directory, and skips it when no folder is named. On a local SSD this is microseconds. On network mounts (NFS, corporate file shares), WSL1 with files on the Windows side, or under aggressive antivirus, each `stat()` can cost tens of milliseconds. If you don't use custom commands and you're on one of those filesystems, export the variable in your shell init:
+Looking for your files can add tens of milliseconds to each command on network mounts (NFS, corporate file shares), on WSL1 with files on the Windows side, or under aggressive antivirus. If you don't use custom rules there, export the variable in your shell init:
 
 ```sh
 export SAFE_CHAINS_NO_LOCAL=1
 ```
-
-Now safe-chains skips the lookup entirely.

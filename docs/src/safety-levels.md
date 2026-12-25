@@ -23,7 +23,7 @@ safe-chains --level reader "cargo build"     # exit 1 (developer > reader)
 
 Without `--level`, the default threshold is `developer` (all allowed commands pass).
 
-The hook takes its level from `~/.config/safe-chains.toml` (a project's `.safe-chains.toml` cannot set it):
+The hook takes its level from `~/.config/safe-chains.toml` (project `.safe-chains.toml` files cannot set `level` or other global options; see [What it can never allow](custom-commands.md#what-it-can-never-allow)):
 
 ```toml
 level = "reader"

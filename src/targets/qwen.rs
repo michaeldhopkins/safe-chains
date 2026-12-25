@@ -128,6 +128,10 @@ impl HookFormat for QwenHookFormat {
         "/hookSpecificOutput/permissionDecision" // mirrors Claude's nesting
     }
 
+    fn attach_warning(&self, response: HookResponse, warning: &str) -> HookResponse {
+        super::attach_system_message(response, warning, true)
+    }
+
     fn render_response(&self, verdict: Verdict) -> HookResponse {
         if verdict.is_allowed() {
             let reason = allow_reason(verdict);

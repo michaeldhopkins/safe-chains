@@ -512,15 +512,7 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
 }
 
 fn eval_verdict(cmd: &SimpleCmd) -> Verdict {
-    if cmd.words.len() < 2 {
-        return Verdict::Denied;
-    }
-    for arg in &cmd.words[1..] {
-        if !arg_is_eval_safe(arg) {
-            return Verdict::Denied;
-        }
-    }
-    Verdict::Allowed(SafetyLevel::Inert)
+    if cmd.words.len() >= 2 && cmd.words[1..].iter().all(arg_is_eval_safe) { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied }
 }
 
 fn arg_is_eval_safe(word: &Word) -> bool {

@@ -131,7 +131,7 @@ fn active_flags(tokens: &[Token]) -> Vec<String> {
         return Vec::new();
     };
     let name = crate::engine::resolve::invocation_name(first);
-    super::custom::spec_for(&super::CUSTOM_REGISTRY, name, first.as_str())
+    super::entries::entry_for_token(first)
         .or_else(|| super::spec_by_name(name))
         .map(|spec| flags_in(&spec.kind, tokens))
         .unwrap_or_default()

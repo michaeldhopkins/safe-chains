@@ -49,7 +49,8 @@ const REACHES: &[(&str, &str, bool)] = &[
 /// `~/.config/safe-chains.toml`, and a guard that inherited them would be measuring the config of
 /// whoever ran the suite rather than safe-chains.
 fn bare_home() -> tempfile::TempDir {
-    tempfile::tempdir().expect("tempdir")
+    let base = std::fs::canonicalize(std::env::var_os("TMPDIR").unwrap_or_else(|| "/tmp".into())).expect("temp dir");
+    tempfile::Builder::new().tempdir_in(base).expect("tempdir")
 }
 
 /// A hand-written grant on `~/.claude`: the repository there is then the user's own to open, and
@@ -59,15 +60,23 @@ fn grant_the_trust_root(home: &std::path::Path) {
     std::fs::write(home.join(".config/safe-chains.toml"), "[[grant]]\npath = \"~/.claude\"\nread = true\nwrite = true\n").expect("grant");
 }
 
+fn clean_workspace(home: &std::path::Path) -> std::path::PathBuf {
+    let workspace = home.join("projects/app");
+    std::fs::create_dir_all(&workspace).expect("workspace");
+    workspace
+}
+
 fn run(args: &[&str], home: &std::path::Path, stdin_payload: Option<&str>) -> String {
+    let workspace = clean_workspace(home);
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
     if stdin_payload.is_none() {
-        cmd.args(["--root", env!("CARGO_MANIFEST_DIR")]);
+        cmd.arg("--root").arg(&workspace);
     }
     let mut child = cmd
         .args(args)
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .current_dir(workspace)
         .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
         .stdin(if stdin_payload.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -90,11 +99,12 @@ fn run(args: &[&str], home: &std::path::Path, stdin_payload: Option<&str>) -> St
 #[test]
 fn every_why_surface_names_the_path_and_the_remedy() {
     let home = bare_home();
+    let workspace = clean_workspace(home.path());
     for (command, reached, grantable) in REACHES {
         let payload = serde_json::json!({
             "tool_name": "Bash",
             "tool_input": {"command": command},
-            "cwd": env!("CARGO_MANIFEST_DIR"),
+            "cwd": &workspace,
         })
         .to_string();
 

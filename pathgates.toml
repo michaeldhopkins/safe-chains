@@ -832,6 +832,9 @@ flags = { "-f" = "read" }
 [roles."smbutil smbstat"]
 flags = { "-f" = "read" }
 
+[roles."safe-chains trust"]
+positional = "read"
+
 # `hugo new` writes each path it is given (`hugo new site DIR`, `hugo new content FILE`). Its `-c`
 # (`--contentDir`), `--source` and `--kind` (an archetype, itself a template) name code
 # the build runs, so they are gated as executors; the other hugo subs only read their positionals.

@@ -200,6 +200,10 @@ impl HookFormat for CodexHookFormat {
         "/hookSpecificOutput/permissionDecision" // mirrors Claude's nesting
     }
 
+    fn attach_warning(&self, response: HookResponse, warning: &str) -> HookResponse {
+        super::prepend_reason_when_decision(response, &["deny"], None, Some(("hookSpecificOutput", "permissionDecisionReason")), warning)
+    }
+
     fn render_response(&self, _verdict: Verdict) -> HookResponse {
         // SAFE command → emit nothing. A PreToolUse `permissionDecision:"allow"` is still rejected
         // as unsupported (v0.144.3 through v0.160.1), and Codex "continues on unsupported output"

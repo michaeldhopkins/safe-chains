@@ -50,6 +50,10 @@ impl OwnedPolicy {
     }
 }
 
+fn spec_for_word(word: &str) -> Option<&'static CommandSpec> {
+    super::entry_for(word).or_else(|| super::builtin_spec(word))
+}
+
 fn policy_flag_words<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     standalone: &S,
     valued: &V,
@@ -121,7 +125,7 @@ pub(crate) fn is_declared_whole_option(cmd: &str, sub: Option<&str>, token: &str
     if token.len() <= 2 || !token.starts_with('-') || token.starts_with("--") {
         return false;
     }
-    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    let Some(spec) = spec_for_word(cmd) else { return false };
     if let Some(sub_name) = sub {
         match &spec.kind {
             DispatchKind::Branching { bare_flags, pre_standalone, pre_valued, subs, .. } => {
@@ -157,7 +161,7 @@ pub(crate) fn allows_glued_dash(cmd: &str, sub: Option<&str>, flag: &str) -> boo
     if flag.len() != 2 || !flag.starts_with('-') {
         return false;
     }
-    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    let Some(spec) = spec_for_word(cmd) else { return false };
     if let Some(sub_name) = sub {
         return match &spec.kind {
             DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => {
@@ -170,7 +174,7 @@ pub(crate) fn allows_glued_dash(cmd: &str, sub: Option<&str>, flag: &str) -> boo
 }
 
 pub(crate) fn has_named_sub(cmd: &str, sub: &str) -> bool {
-    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    let Some(spec) = spec_for_word(cmd) else { return false };
     match &spec.kind {
         DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => subs.iter().any(|s| s.name == sub),
         _ => false,
@@ -180,12 +184,12 @@ pub(crate) fn has_named_sub(cmd: &str, sub: &str) -> bool {
 /// How many following words `flag` (without `=value`) takes from `next` according to `cmd`'s own
 /// flag table, or `None` when `cmd`'s table does not mention `flag`.
 pub(crate) fn flag_next_words(cmd: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
-    super::lookup_spec(cmd).and_then(|spec| spec.kind.flag_next_words(flag, next))
+    spec_for_word(cmd).and_then(|spec| spec.kind.flag_next_words(flag, next))
 }
 
 /// [`flag_next_words`] scoped to subcommand `sub` when `cmd` defines one, falling back to `cmd`.
 pub(crate) fn sub_flag_next_words(cmd: &str, sub: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
-    super::lookup_spec(cmd)
+    spec_for_word(cmd)
         .and_then(|spec| spec.kind.sub_flag_next_words(sub, flag, next).or_else(|| spec.kind.flag_next_words(flag, next)))
 }
 

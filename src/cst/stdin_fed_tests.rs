@@ -49,7 +49,7 @@ fn unfed(command: &str) -> Vec<String> {
 fn every_listed_command_is_in_the_registry() {
     let names = crate::registry::toml_command_names();
     for command in PLUS_COMMANDS.iter().chain(STDIN_COMMANDS) {
-        assert!(names.contains(&crate::registry::canonical_name(command)), "{command} is not registered");
+        assert!(names.contains(&crate::registry::builtin_name(command)), "{command} is not registered");
         assert!(allowed(&format!("{command} ./notes.md")), "{command} must open a file: the guards below would pass vacuously");
     }
 }

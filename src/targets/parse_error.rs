@@ -48,3 +48,20 @@ impl std::fmt::Display for ParseError {
 }
 
 impl std::error::Error for ParseError {}
+
+/// Why a hook refuses before it has a verdict. The same cause uses the same sentence on every target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefusalCause {
+    Unreadable,
+    Unplaceable,
+    Crashed,
+}
+
+impl RefusalCause {
+    pub fn sentence(self) -> &'static str {
+        match self {
+            Self::Unreadable | Self::Unplaceable => "safe-chains could not read the hook input",
+            Self::Crashed => "safe-chains did not approve this, and the command did not run. safe-chains could not classify the command.",
+        }
+    }
+}

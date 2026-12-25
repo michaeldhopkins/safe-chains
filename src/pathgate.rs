@@ -224,7 +224,7 @@ pub(crate) fn positional_write_gate(cmd: &str) -> PositionalWriteGate {
         .roles
         .get(cmd)
         .into_iter()
-        .chain(crate::registry::command_path_gate(cmd))
+        .chain(crate::registry::command_path_gate(&Token::from_raw(cmd.to_string())))
         .chain(sub_scoped)
         .collect();
 
@@ -246,7 +246,8 @@ pub(crate) fn positional_write_gate(cmd: &str) -> PositionalWriteGate {
 #[cfg(test)]
 pub(crate) fn declares_write_flag(cmd: &str) -> bool {
     let has_write = |spec: &RoleSpec| spec.flags.values().any(|r| *r == Role::Write);
-    GATES.roles.get(cmd).is_some_and(has_write) || crate::registry::command_path_gate(cmd).is_some_and(has_write)
+    GATES.roles.get(cmd).is_some_and(has_write)
+        || crate::registry::command_path_gate(&Token::from_raw(cmd.to_string())).is_some_and(has_write)
 }
 
 #[derive(Deserialize)]
@@ -307,13 +308,16 @@ pub fn should_deny(cmd: &str, tokens: &[Token]) -> bool {
     })
 }
 
+pub(crate) fn spec_denies(spec: &RoleSpec, cmd: &str, tokens: &[Token]) -> bool {
+    let word = tokens.first().map_or(cmd, Token::command_name);
+    apply_for(spec, tokens, &RegistryLookup::for_tokens(word, tokens))
+}
+
 fn deny_in_place(cmd: &str, tokens: &[Token]) -> bool {
-    // A command's path-gate can live centrally in `pathgates.toml` (a `[roles.X]` block or the
-    // flat read/write lists) AND/OR co-located in its own `[command.path_gate]`. Consult BOTH and
-    // deny if EITHER fires — the gate only ever adds denials, and a command with a central
-    // `[roles.X]` (its positionals) plus a co-located flag gate must honor both, or the latter is
-    // silently shadowed (e.g. `qpdf`'s `last_write` positionals + its `--password-file` read).
-    let lookup = RegistryLookup::for_tokens(cmd, tokens);
+    // Check central gates (`pathgates.toml`) and co-located `[command.path_gate]` (`deny` if either fires).
+    // `cmd` picks the central gates; the command's own declarations follow the word as invoked.
+    let word = tokens.first().map_or(cmd, Token::command_name);
+    let lookup = RegistryLookup::for_tokens(word, tokens);
     let central = if let Some(spec) = GATES.roles.get(cmd) {
         apply_for(spec, tokens, &lookup)
     } else if GATES.read.contains(cmd) {
@@ -325,7 +329,10 @@ fn deny_in_place(cmd: &str, tokens: &[Token]) -> bool {
     } else {
         false
     };
-    let own = crate::registry::command_path_gate(cmd).is_some_and(|spec| apply_for(spec, tokens, &lookup));
+    let own = tokens
+        .first()
+        .and_then(crate::registry::command_path_gate)
+        .is_some_and(|spec| apply_for(spec, tokens, &lookup));
     let sub = SUB_SCOPED.contains(cmd)
         && tokens[..role::sub_scoped_end(tokens)].iter().enumerate().skip(1).any(|(i, t)| {
             let sub_name = t.as_str();

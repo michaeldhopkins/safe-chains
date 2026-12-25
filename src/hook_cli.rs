@@ -16,7 +16,7 @@ use safe_chains::verdict::Verdict;
 
 mod gated;
 
-use gated::emit_gated_response;
+use gated::gated_response;
 
 use crate::hook_stdin::{self, HookStdin};
 
@@ -147,11 +147,9 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     // Every other target gets safe-chains' own classification and nothing borrowed.
     let _claude =
         (target_name == "claude").then(|| (safe_chains::trust_claude_config(), safe_chains::pathctx::consumer::enter_claude_harness()));
-    // Antigravity installs the named workspace root only. None named reads no project file.
-    // A named root that cannot be used asks, and does not fall back to this process's directory.
-    if target_name == "antigravity"
-        && safe_chains::registry::install_project_search(input.named_root()) == safe_chains::registry::ProjectRoot::Unusable
-    {
+    // Install only the harness-named (or explicit `--root`) workspace root. Never fall back to process cwd.
+    let project_root = safe_chains::registry::install_project_search(input.named_root().or(opts.root.as_deref()));
+    if target_name == "antigravity" && project_root == safe_chains::registry::ProjectRoot::Unusable {
         antigravity_exit(safe_chains::targets::agy::unreadable_response(format));
     }
 
@@ -205,8 +203,7 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     // so the rule cannot be bypassed by reaching for `render_response` directly.
     if let Some(response) = targets::respond(format, &input.command, verdict) {
         log_decision(opts.log_mode, LogOutcome::Allowed, &log_ctx, None);
-        let _ = io::stdout().write_all(response.stdout.as_bytes());
-        process::exit(response.exit_code);
+        emit_response(format, response);
     }
     if verdict.is_allowed() {
         // Allowed but not GRANTABLE (a blank command, or a folder the hook cannot vouch for): it
@@ -238,8 +235,7 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
         // (Codex's PermissionRequest), this is one too.
         if let Some(response) = targets::respond(format, &input.command, Verdict::Allowed(level)) {
             log_decision(opts.log_mode, LogOutcome::Allowed, &log_ctx, Some(&explanation));
-            let _ = io::stdout().write_all(response.stdout.as_bytes());
-            process::exit(response.exit_code);
+            emit_response(format, response);
         }
     }
 
@@ -251,7 +247,16 @@ fn classify_hook(format: &dyn HookFormat, target_name: &str, input: targets::Hoo
     let outcome = if explanation.parsed { LogOutcome::Denied } else { LogOutcome::Unparseable };
     log_decision(opts.log_mode, outcome, &log_ctx, Some(&explanation));
 
-    emit_gated_response(format, &input, &explanation, threshold, engine_level, opts.deny_unapproved, confined_unknown)
+    emit_response(format, gated_response(format, &input, &explanation, threshold, engine_level, opts.deny_unapproved, confined_unknown))
+}
+
+fn emit_response(format: &dyn HookFormat, response: targets::HookResponse) -> ! {
+    let response = match safe_chains::registry::project_warning_text() {
+        Some(warning) => format.attach_warning(response, &warning),
+        None => response,
+    };
+    let _ = io::stdout().write_all(response.stdout.as_bytes());
+    process::exit(response.exit_code);
 }
 
 #[cfg(test)]
@@ -259,7 +264,7 @@ mod tests {
     use safe_chains::SafetyLevel;
     use safe_chains::targets::{GatedPolicy, HookFormat, HookInput, HookResponse, ParseError};
 
-    use super::gated::gated_response;
+    use super::gated_response;
 
     struct FixedPolicyFormat(GatedPolicy);
 

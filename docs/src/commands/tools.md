@@ -1596,9 +1596,10 @@ Aliases: `python`
 ### `safe-chains`
 <p class="cmd-url"><a href="https://github.com/michaeldhopkins/safe-chains">https://github.com/michaeldhopkins/safe-chains</a></p>
 
-- Checks a command given as an argument, or a hook envelope on stdin with `hook <TOOL>`. Subcommands: `config list`.
+- Checks a command given as an argument, or a hook envelope on stdin with `hook <TOOL>`. Subcommands: `config list`, `trust <FOLDER>`.
 
 - **config list**: Flags: --help, -h
+- **trust**: Flags: --help, -h. At least 1 positional argument
 
 - **Without a subcommand:**
 - Allowed standalone flags: --explain, --help, --list-commands, --list-tools, --log, --log-everything, --suggest, --version, -V, -h, -v
@@ -1631,6 +1632,7 @@ Aliases: `python`
 - `safe-chains --log-everything hook claude`
 - `safe-chains --log 'cat foo'`
 - `safe-chains config list`
+- `safe-chains trust .`
 - `safe-chains 'git config --get user.name'`
 
 ### `screen`

@@ -155,3 +155,23 @@ fn suggest_does_not_read_a_link_out_of_the_folder() {
     let out = suggest_in(&proj);
     assert!(printed(&out).contains("so safe-chains will not read it"), "{}", printed(&out));
 }
+
+const INVENTED: &str = "invented-token-5d1e";
+
+/// The error for a broken file names where and why, and never the text of the line.
+#[test]
+fn suggest_names_the_line_of_a_config_it_cannot_parse_without_quoting_it() {
+    for broken in [format!("token {INVENTED}\n"), format!("# ok\ntoken = {INVENTED}\n"), format!("a = 1\na = \"{INVENTED}\"\n")] {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let proj = tmp.path().join("proj");
+        std::fs::create_dir_all(proj.join(".git")).expect("mkdir .git");
+        std::fs::write(proj.join(".safe-chains.toml"), &broken).expect("write");
+
+        let out = suggest_in(&proj);
+
+        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(!out.status.success(), "{broken:?}: {said}");
+        assert!(!said.contains(INVENTED), "{broken:?} was quoted: {said}");
+        assert!(said.contains("isn't valid TOML (line "), "{broken:?}: {said}");
+    }
+}

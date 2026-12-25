@@ -120,6 +120,15 @@ fn load_failure(existing: &str) -> Option<String> {
     Some(format!("does not load ({})", safe_chains::sanitize_display(&place)))
 }
 
+/// Where and why a file failed to parse. The parser's own display quotes the line, and the line
+/// may hold a secret.
+fn parse_failure(source: &str, error: &toml::de::Error) -> String {
+    let start = error.span().map_or(0, |span| span.start);
+    let line = source.bytes().take(start).filter(|&b| b == b'\n').count() + 1;
+    let reason = error.message().lines().collect::<Vec<_>>().join("; ");
+    format!("line {line}: {}", safe_chains::sanitize_display(&reason))
+}
+
 /// Print the entry a command would need, where it goes, and the pin that activates it. Writes
 /// NOTHING.
 ///
@@ -140,7 +149,17 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
     use safe_chains::suggest;
 
     let target = repo_config_path();
+    let dir = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    let existing = safe_chains::registry::read_project_file_to_extend(dir).unwrap_or_else(|why| {
+        eprintln!("safe-chains: {why}");
+        process::exit(1);
+    });
+    let merged = suggest::merged_content(&existing, entries);
+    let hash = suggest::config_hash(merged.as_bytes());
     let block = suggest::render_toml(entries);
+
+    let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let pin = suggest::pin_block(&canonical.to_string_lossy(), &hash);
 
     // This path comes from the CWD, so a directory name chosen by whoever wrote the project picks
     // the bytes. `--suggest` is exactly what someone runs inside an unfamiliar checkout, and its

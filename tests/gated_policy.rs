@@ -120,13 +120,13 @@ fn session_dir() -> &'static str {
     DIR.get_or_init(|| tempfile::tempdir().expect("tempdir")).path().to_str().expect("utf-8 path")
 }
 
-fn grok_envelope(command: &str, mode: Option<&str>) -> String {
+fn grok_envelope_in(command: &str, mode: Option<&str>, root: &str) -> String {
     let mut envelope = serde_json::json!({
         "hookEventName": "pre_tool_use",
         "toolName": "run_terminal_command",
         "toolInput": { "command": command },
-        "cwd": session_dir(),
-        "workspaceRoot": session_dir(),
+        "cwd": root,
+        "workspaceRoot": root,
     });
     if let Some(mode) = mode {
         envelope["permissionMode"] = serde_json::Value::String(mode.to_string());
@@ -134,24 +134,31 @@ fn grok_envelope(command: &str, mode: Option<&str>) -> String {
     envelope.to_string()
 }
 
+fn grok_envelope(command: &str, mode: Option<&str>) -> String {
+    grok_envelope_in(command, mode, session_dir())
+}
+
 fn grok_hook(command: &str, mode: Option<&str>) -> (serde_json::Value, i32) {
     let (stdout, _stderr, code) = plain_hook::run_hook(&["hook", "grok"], &grok_envelope(command, mode));
     (serde_json::from_str(&stdout).unwrap_or_default(), code)
 }
 
-fn agy_reason(command: &str) -> String {
-    let root = std::env::current_dir().expect("cwd");
+fn agy_reason_in(command: &str, root: &std::path::Path) -> String {
     let envelope =
         serde_json::json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command } }, "workspacePaths": [root] });
-    let (stdout, _stderr, _code) = plain_hook::run_hook(&["hook", "antigravity"], &envelope.to_string());
+    let (stdout, _stderr, _code) = hooks::run_hook_in(&["hook", "antigravity"], &envelope.to_string(), Some(root), None);
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
     v.pointer("/reason").and_then(serde_json::Value::as_str).unwrap_or_default().to_string()
 }
 
 #[test]
 fn grok_asks_about_a_not_yet_command_with_agys_text_in_a_prompting_mode() {
+    let workspace = hooks::canonical_tempdir();
+    let root_str = workspace.path().to_str().expect("utf8 workspace");
     for mode in ["default", "auto", "plan"] {
-        let (v, code) = grok_hook("zzgatetool sync", Some(mode));
+        let (stdout, _stderr, code) =
+            hooks::run_hook_in(&["hook", "grok"], &grok_envelope_in("zzgatetool sync", Some(mode), root_str), Some(workspace.path()), None);
+        let v: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
         assert_eq!(code, 0, "{mode}: {v}");
         assert_eq!(v.pointer("/decision").and_then(serde_json::Value::as_str), Some("deny"), "{mode}: {v}");
         assert_eq!(v.pointer("/hookSpecificOutput/permissionDecision").and_then(serde_json::Value::as_str), Some("ask"), "{mode}: {v}");
@@ -161,7 +168,7 @@ fn grok_asks_about_a_not_yet_command_with_agys_text_in_a_prompting_mode() {
             .unwrap_or_default();
         assert!(!reason.is_empty(), "{mode}: {v}");
         assert_eq!(v.pointer("/reason").and_then(serde_json::Value::as_str), Some(reason));
-        assert_eq!(reason, agy_reason("zzgatetool sync"), "the ask reuses agy's text for the same case");
+        assert_eq!(reason, agy_reason_in("zzgatetool sync", workspace.path()), "the ask reuses agy's text for the same case");
     }
 }
 

@@ -4735,45 +4735,6 @@ deny = true
 }
 
 #[test]
-fn insert_spec_replaces_aliases() {
-    let original = load_toml(
-        r#"
-[[command]]
-name = "original-tool"
-aliases = ["o", "orig"]
-url = "x"
-description = "first"
-bare_flags = ["--help"]
-"#,
-        "test",
-    )
-    .expect("valid test definition");
-    let mut map = build_registry(original);
-    assert!(map.contains_key("o"));
-    assert!(map.contains_key("orig"));
-
-    let override_spec = load_toml(
-        r#"
-[[command]]
-name = "original-tool"
-deny = true
-"#,
-        "test",
-    )
-    .expect("valid test definition")
-    .into_iter()
-    .next()
-    .unwrap();
-    super::build::insert_spec(&mut map, override_spec);
-
-    assert!(!map.contains_key("o"), "stale alias 'o' must be removed");
-    assert!(!map.contains_key("orig"), "stale alias 'orig' must be removed");
-    let spec = &map["original-tool"];
-    let parsed = toks(&["original-tool", "--help"]);
-    assert_eq!(dispatch_spec(&parsed, spec), Verdict::Denied);
-}
-
-#[test]
 fn toml_hash_commands_work() {
     assert!(crate::is_safe_command("md5sum file.txt"));
     assert!(crate::is_safe_command("sha256sum file.txt"));

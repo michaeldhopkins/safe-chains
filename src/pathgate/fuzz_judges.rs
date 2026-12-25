@@ -16,7 +16,7 @@ pub fn judge_for_flag(cmd: &str, flag: &str, value: &str) -> Option<Verdict> {
         .roles
         .get(cmd)
         .and_then(|spec| spec.role_of(flag))
-        .or_else(|| crate::registry::command_path_gate(cmd)?.role_of(flag))?;
+        .or_else(|| crate::registry::command_path_gate(&crate::parse::Token::from_raw(cmd.to_string()))?.role_of(flag))?;
     let position = crate::engine::resolve::locus::WordPosition::Flag { verb: cmd, flag };
     (role != Role::Ignore).then(|| super::judge_at(position, role, value))
 }
@@ -33,7 +33,7 @@ pub fn judge_for_positional(cmd: &str, value: &str) -> Option<Verdict> {
         .roles
         .get(cmd)
         .map(|spec| spec.positional)
-        .or_else(|| crate::registry::command_path_gate(cmd).map(|spec| spec.positional))?;
+        .or_else(|| crate::registry::command_path_gate(&crate::parse::Token::from_raw(cmd.to_string())).map(|spec| spec.positional))?;
     let args = [cmd, value];
     let position = crate::engine::resolve::locus::WordPosition::CommandWord { verb: cmd, args: &args, index: 1 };
     (role != Role::Ignore).then(|| super::judge_at(position, role, value))

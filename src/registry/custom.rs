@@ -1,39 +1,48 @@
-use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
-use super::deny::DenyRule;
-use super::insert::SpecRegistry;
-use super::types::CommandSpec;
-use super::user_schema::{TrustedEntry, load_custom_entries, validate_user_config};
-
+#[path = "hard_limits.rs"]
+pub(crate) mod hard_limits;
+#[path = "project_policy.rs"]
+pub(crate) mod project_policy;
+#[path = "project_scan.rs"]
+pub(crate) mod project_scan;
 #[path = "custom_pins.rs"]
 mod pins;
 
-use pins::repo_is_trusted;
 #[cfg(test)]
-use pins::sha256_hex;
-pub(crate) use pins::{PinMatch, pin_match, project_file_from, project_root_from};
+use super::build::load_toml;
+use super::deny::DenyRule;
+use super::entries::{Table, table};
+use super::types::CommandSpec;
+use super::user_schema::{HANDLER_REFUSAL, TrustedEntry, load_custom_entries, validate_user_config};
 
-const REPO_FILENAME: &str = ".safe-chains.toml";
+#[cfg(test)]
+pub(crate) use pins::PinMatch;
+#[cfg(not(test))]
+pub(crate) use pins::PinMatch;
+pub(crate) use pins::{pin_match, project_file_from, project_root_from};
+use pins::sha256_hex;
+
 const USER_FILENAME: &str = "safe-chains.toml";
+const REPO_FILENAME: &str = project_scan::REPO_FILENAME;
+
+static PROJECT_WARNINGS: OnceLock<Vec<project_scan::ProjectNotice>> = OnceLock::new();
 
 /// Walk up from the search start looking for a project-level custom TOML.
 /// The binary starts at the process directory unless a hook installed another folder. An
 /// installed `None` finds nothing and does not fall back to the process directory. Tests start
 /// at the harness root and do not climb: a file above it belongs to the machine running the suite.
+#[cfg(test)]
 fn find_repo_custom() -> Option<PathBuf> {
-    let mut dir = search_start()?;
-    loop {
-        let candidate = dir.join(REPO_FILENAME);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-        if !climbs() || !dir.pop() {
-            return None;
-        }
-    }
+    let start = search_start()?;
+    let trusted = find_user_custom()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|s| parse_trusted(&s))
+        .unwrap_or_default();
+    project_scan::scan_from_with_climb(&start, &trusted, climbs()).active.map(|(p, _)| p)
 }
 
 /// The binary walks to the filesystem root. Tests stay in the harness root.
@@ -147,6 +156,210 @@ pub(crate) fn user_config_level() -> Option<String> {
     parse_level(&source)
 }
 
+/// A repo `.safe-chains.toml` is honored only when the user has pinned its
+/// directory in the user config and the file's hash matches the pin. The
+/// directory the agent works in is otherwise untrusted — it can write the file
+/// freely, so reading it on sight would let an agent approve any command by
+/// editing the file first. See `docs/design/trusted-customization.md`.
+#[cfg(test)]
+fn repo_is_trusted(repo_file: &Path, bytes: &[u8], trusted: &[TrustedEntry]) -> bool {
+    project_scan::is_pinned_regular(repo_file, bytes, trusted)
+}
+
+/// Fuzz/test seam validating a config source (`repo_scope = true` enforces project rules).
+#[doc(hidden)]
+pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
+    if repo_scope {
+        return project_policy::load_project_specs(source).map_or(0, |specs| specs.len());
+    }
+    let path = Path::new("<fuzz>");
+    load_custom_file(source, "custom-user", path).0.len()
+}
+
+/// The entries that may approve, the deny rules, and the pins.
+fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CommandSpec>, Vec<DenyRule>, Vec<TrustedEntry>) {
+    // Every way a definition can be invalid is reported, never a panic: a hook that aborts lets
+    // the harness proceed.
+    match load_custom_entries(source, category) {
+        Ok(loaded) => {
+            for name in &loaded.refused {
+                refuse_entry(path, &crate::sanitize_display(name));
+            }
+            let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
+            (specs, loaded.denies, loaded.trusted)
+        }
+        Err(why) => {
+            skip(path, &why);
+            Default::default()
+        }
+    }
+}
+
+/// One entry is left out and the rest of the file stands, so the person's `deny` rules still do.
+fn refuse_entry(path: &Path, name: &str) {
+    #[cfg(not(fuzzing))]
+    eprintln!("safe-chains: ignoring the `{name}` entry in {}: {HANDLER_REFUSAL}.", path.display());
+    #[cfg(fuzzing)]
+    let _ = (path, name);
+}
+
+fn skip(path: &Path, why: &str) {
+    // Silent under `cargo fuzz`. The message is for a person who mistyped their config, and the
+    // `config_load` target feeds mostly-invalid TOML at thousands of inputs a second — two lines of
+    // stderr each, twice per input. There is no human reading stderr in there.
+    //
+    // Measured locally: 9,488 exec/s with the message, 14,167 without. That 1.5x alone does not
+    // explain the nightly failure, and the failure was not a crash — the job has
+    // `timeout-minutes: 75` around 3600s of fuzzing, ran 80 minutes, and was killed. Its siblings
+    // finished in ~61. Log ingestion on a runner is far slower than the local pipe this was
+    // measured through, so the gap is consistent with the flooding without being proven by it.
+    // Silencing removes the one difference between this target and the ones that finish.
+    #[cfg(not(fuzzing))]
+    eprintln!(
+        "safe-chains: ignoring {} — {why}\n  Built-in commands are unaffected; fix the file to \
+         re-enable your custom ones.",
+        path.display()
+    );
+    #[cfg(fuzzing)]
+    let _ = (path, why);
+}
+
+pub fn read_for_trust(folder: &Path) -> Result<(String, String), String> {
+    project_scan::read_for_trust(folder)
+}
+
+pub fn read_project_file_to_extend(folder: &Path) -> Result<String, String> {
+    project_scan::read_to_extend(folder)
+}
+
+pub(crate) fn is_builtin_command(cmd: &str) -> bool {
+    super::spec_by_name(cmd).is_some()
+        || crate::handlers::is_built_in(cmd)
+        || crate::docs::all_command_docs().iter().any(|d| d.name == cmd)
+        || matches!(cmd, "sudo" | "doas")
+}
+
+pub fn project_warning_text() -> Option<String> {
+    let _ = &*super::CUSTOM_REGISTRY;
+    let warnings = active_project_warnings();
+    if warnings.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = warnings.iter().map(project_scan::ProjectNotice::format_warning).collect();
+    Some(lines.join("\n"))
+}
+
+pub(crate) fn active_project_warnings() -> &'static [project_scan::ProjectNotice] {
+    PROJECT_WARNINGS.get().map_or(&[], Vec::as_slice)
+}
+
+/// Every `.safe-chains.toml` inspected upward from the current search start, with status and errors.
+pub(crate) fn inspect_project_config() -> Vec<project_scan::InspectedProjectFile> {
+    let Some(start) = search_start() else {
+        return Vec::new();
+    };
+    let trusted = find_user_custom()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|s| parse_trusted(&s))
+        .unwrap_or_default();
+    project_scan::scan_from_with_climb(&start, &trusted, climbs()).inspected
+}
+
+/// Formats one loaded `CommandSpec` rule line for `safe-chains config list`.
+pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
+    use super::types::DispatchKind;
+    use crate::verdict::SafetyLevel;
+    let name = crate::sanitize_display(&spec.name);
+    if hard_limits::blocks_custom_override(&spec.name) {
+        return format!("  command {name}: ignored (protected command)");
+    }
+    let replaces = is_builtin_command(&spec.name) || spec.aliases.iter().any(|a| is_builtin_command(a));
+    let marker = if replaces { " (replaces built-in)" } else { "" };
+    let level_label = |lvl: SafetyLevel| match lvl {
+        SafetyLevel::Inert => "Inert",
+        SafetyLevel::SafeRead => "SafeRead",
+        SafetyLevel::SafeWrite => "SafeWrite",
+    };
+    let subs_names: Vec<String> = match &spec.kind {
+        DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => {
+            subs.iter().map(|s| crate::sanitize_display(&s.name)).collect()
+        }
+        _ => Vec::new(),
+    };
+    if !subs_names.is_empty() {
+        return format!("  command {name}{marker}: subcommands {}", subs_names.join(", "));
+    }
+    let level = match &spec.kind {
+        DispatchKind::Policy { level, .. }
+        | DispatchKind::FirstArg { level, .. }
+        | DispatchKind::RequireAny { level, .. }
+        | DispatchKind::Executor { level, .. } => level_label(*level),
+        DispatchKind::WriteFlagged { base_level, write_flags, .. } => {
+            if write_flags.is_empty() {
+                level_label(*base_level)
+            } else {
+                "SafeWrite"
+            }
+        }
+        DispatchKind::VerbChain(v) => level_label(v.level),
+        DispatchKind::Branching { first_arg_level, .. } => level_label(*first_arg_level),
+        DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } | DispatchKind::Wrapper { .. } => "SafeRead",
+        DispatchKind::Custom { fallback, .. } => fallback.as_ref().map_or("SafeRead", |f| level_label(f.level)),
+    };
+    format!("  command {name}{marker}: {level}")
+}
+
+/// The project `.safe-chains.toml` this directory would use, and whether the user config trusts it
+/// as it stands. For `safe-chains config list`, which has to say why a project's rules are ignored.
+#[cfg(test)]
+pub(crate) fn project_config() -> Option<(PathBuf, bool)> {
+    inspect_project_config()
+        .into_iter()
+        .next()
+        .map(|entry| (entry.file, matches!(entry.status, project_scan::InspectedStatus::Pinned { .. })))
+}
+
+/// The person's entries, then those of the pinned project file, and the deny rules of both.
+pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
+    // Filled once per process. A fixture on the thread that first loads it must not stick.
+    #[cfg(test)]
+    let _isolate = harness::ForceEmpty::install();
+    if env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
+        return Default::default();
+    }
+
+    let (mut person, mut project) = (Vec::new(), Vec::new());
+    let mut denies = Vec::new();
+    let mut trusted = Vec::new();
+    if let Some(path) = find_user_custom()
+        && let Ok(source) = fs::read_to_string(&path)
+    {
+        (person, denies, trusted) = load_custom_file(&source, "custom-user", &path);
+    }
+
+    let warnings = if let Some(start) = search_start() {
+        let scan = project_scan::scan_from_with_climb(&start, &trusted, climbs());
+        if let Some((_, entries)) = scan.active {
+            project = entries.specs;
+            denies.extend(entries.denies);
+        }
+        scan.warnings
+    } else {
+        Vec::new()
+    };
+    let _ = PROJECT_WARNINGS.set(warnings);
+    ([table(person), table(project)], denies)
+}
+
+/// Whether a `deny` rule of either file names exactly these words.
+pub(super) fn denied_as_spelled(tokens: &[crate::parse::Token]) -> bool {
+    #[cfg(test)]
+    if super::entries::test_denied(tokens) {
+        return true;
+    }
+    super::deny::is_custom_denied_in(&super::CUSTOM_STATE.1, tokens)
+}
+
 /// The file `spelled` names, once `.` and `..` are collapsed and links are followed.
 /// A bare name is not a path. The working directory is the one the command is judged in.
 pub(crate) fn canonical_program(spelled: &str) -> Option<PathBuf> {
@@ -172,237 +385,13 @@ pub(crate) fn canonical_program(spelled: &str) -> Option<PathBuf> {
     canon.is_file().then_some(canon)
 }
 
-/// The custom spec for this invocation. The name as written wins, so a project entry someone
-/// spelled as a relative path still matches that spelling. A path that names no such entry is
-/// then the canonical file, and only an entry stored under that exact path matches it.
-pub(crate) fn spec_for<'a>(map: &'a HashMap<String, CommandSpec>, invocation: &str, spelled: &str) -> Option<&'a CommandSpec> {
-    if let Some(spec) = map.get(invocation) {
-        return Some(spec);
-    }
-    let canon = canonical_program(spelled)?;
-    map.get(canon.to_str()?)
-}
-
-/// Load a USER-SUPPLIED custom TOML without letting a bad one take the process down.
-///
-/// `load_toml` panics on anything it cannot validate — an unparseable file, an unknown behavior
-/// hook, a bad enum value; there are ~40 such assertions. That is right for the built-in
-/// `commands/*.toml`, which are compiled in and validated at build time: a panic there is a broken
-/// build. It is wrong for a file a USER wrote. A single typo in `~/.config/safe-chains.toml` made
-/// EVERY invocation abort with exit 101 — including the hook, and a crashed PreToolUse hook means
-/// the harness proceeds, so an ordinary mistake silently disabled safe-chains altogether.
-///
-/// Skipping the file fails SAFE: the custom definitions do not load, so nothing is widened, and the
-/// built-in registry keeps deciding. The message goes to stderr rather than stdout so it cannot be
-/// mistaken for a hook decision.
-/// Fuzz/test seam onto [`load_custom_file`]: how many command definitions a config SOURCE yields,
-/// and whether a repo-scoped load stripped an output claim.
-///
-/// Exposed because a repo `.safe-chains.toml` is the one input an attacker can place in a
-/// repository, and this is the function that reads it. It has already aborted the process once —
-/// `load_toml` panicked on a wrong-typed key, and since the hook is a PreToolUse hook, an abort
-/// means the harness proceeds, so an ordinary typo silently disabled safe-chains altogether. The
-/// filesystem path cannot be fuzzed because `CUSTOM_REGISTRY` is a `LazyLock` read once per
-/// process, so the seam takes the source directly.
-fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<(CommandSpec, bool)>, Vec<DenyRule>, Vec<TrustedEntry>) {
-    match load_custom_entries(source, category) {
-        Ok(loaded) => (loaded.specs, loaded.denies, loaded.trusted),
-        Err(why) => {
-            skip(path, &why);
-            (Vec::new(), Vec::new(), Vec::new())
-        }
-    }
-}
-
-#[doc(hidden)]
-pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
-    let path = Path::new("<fuzz>");
-    let category = if repo_scope { "custom-project" } else { "custom-user" };
-    let (specs, _, _) = load_custom_file(source, category, path);
-    let specs: Vec<CommandSpec> = specs.into_iter().map(|(s, _)| s).collect();
-    if repo_scope {
-        return specs.into_iter().map(repo_scoped).filter(|s| s.output.is_none()).count();
-    }
-    specs.len()
-}
-
-fn skip(path: &Path, why: &str) {
-    #[cfg(not(fuzzing))]
-    eprintln!(
-        "safe-chains: ignoring {} — {why}\n  Built-in commands are unaffected; fix the file to \
-         re-enable your custom ones.",
-        path.display()
-    );
-    #[cfg(fuzzing)]
-    let _ = (path, why);
-}
-
-/// Strip the fields a REPO-level custom TOML may not carry.
-///
-/// `[command.output]` is dropped for the reason `level` is never read from a repo file. Every other
-/// per-command field widens the command it is written on, where a reader can see what it costs.
-/// This one is TRANSITIVE: it widens whatever CONSUMES the command's output, so
-/// `[command.output] locus_from = "cwd"` on `echo` is really a statement that
-/// `cat $(echo /etc/shadow)` may run — a consequence not visible at the place it is declared.
-///
-/// Repo files are hash-pinned, so this is not agent-reachable either way; the point is that
-/// vouching for a file should not require tracing an indirect grant. The user config, which is
-/// write-protected, keeps the field.
-fn repo_scoped(mut spec: CommandSpec) -> CommandSpec {
-    spec.output = None;
-    spec
-}
-
-/// The project `.safe-chains.toml` this directory would use, and whether the user config trusts it
-/// as it stands. For `safe-chains config list`, which has to say why a project's rules are ignored.
-pub(crate) fn project_config() -> Option<(PathBuf, bool)> {
-    let repo_file = find_repo_custom()?;
-    let bytes = fs::read(&repo_file).ok()?;
-    let trusted = find_user_custom()
-        .and_then(|p| fs::read_to_string(p).ok())
-        .map(|s| parse_trusted(&s))
-        .unwrap_or_default();
-    let is_trusted = repo_is_trusted(&repo_file, &bytes, &trusted);
-    Some((repo_file, is_trusted))
-}
-
-/// Apply user-level then repo-level custom TOMLs to the registry, in that order
-/// so a trusted repo-level definition wins on conflicts. The user file
-/// (`~/.config/safe-chains.toml`) is trusted as-is and also carries the
-/// `[[trusted]]` list that pins repo files.
-pub(super) static CUSTOM_STATE: std::sync::LazyLock<(HashMap<String, CommandSpec>, Vec<DenyRule>)> =
-    std::sync::LazyLock::new(load_custom_state);
-pub(super) static CUSTOM_REGISTRY: std::sync::LazyLock<&'static HashMap<String, CommandSpec>> =
-    std::sync::LazyLock::new(|| &CUSTOM_STATE.0);
-
-#[cfg(test)]
-thread_local! {
-    static TEST_COMMANDS: std::cell::RefCell<HashMap<String, CommandSpec>> = std::cell::RefCell::new(HashMap::new());
-    static TEST_DENIES: std::cell::RefCell<Vec<DenyRule>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-#[cfg(test)]
-pub(crate) fn with_test_commands<R>(source: &str, body: impl FnOnce() -> R) -> R {
-    with_test_custom(&[(source, "test")], body)
-}
-
-#[cfg(test)]
-pub(crate) fn with_test_custom<R>(sources: &[(&str, &str)], body: impl FnOnce() -> R) -> R {
-    let mut registry = SpecRegistry::default();
-    let mut denies = Vec::new();
-    for &(source, category) in sources {
-        let loaded = super::user_schema::load_custom_entries(source, category).unwrap_or_else(|e| panic!("test commands: {e}"));
-        for (spec, deny_only) in loaded.specs {
-            if !deny_only {
-                registry.insert(spec);
-            }
-        }
-        denies.extend(loaded.denies);
-    }
-    TEST_COMMANDS.with(|slot| *slot.borrow_mut() = registry.into_map());
-    TEST_DENIES.with(|slot| *slot.borrow_mut() = denies);
-    let _guard = TestCommandGuard;
-    body()
-}
-
-#[cfg(test)]
-struct TestCommandGuard;
-
-#[cfg(test)]
-impl Drop for TestCommandGuard {
-    fn drop(&mut self) {
-        TEST_COMMANDS.with(|slot| slot.borrow_mut().clear());
-        TEST_DENIES.with(|slot| slot.borrow_mut().clear());
-    }
-}
-
-#[cfg(test)]
-fn dispatch_test_command(tokens: &[crate::parse::Token], cmd: &str) -> Option<crate::verdict::Verdict> {
-    TEST_COMMANDS.with(|slot| {
-        let map = slot.borrow();
-        let spelled = tokens.first().map(crate::parse::Token::as_str).unwrap_or(cmd);
-        spec_for(&map, cmd, spelled).map(|spec| super::dispatch_spec(tokens, spec))
-    })
-}
-
-pub fn custom_dispatch(tokens: &[crate::parse::Token]) -> Option<crate::verdict::Verdict> {
-    if is_custom_denied(tokens) {
-        return Some(crate::verdict::Verdict::Denied);
-    }
-    let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
-    #[cfg(test)]
-    if let Some(verdict) = dispatch_test_command(tokens, cmd) {
-        return Some(verdict);
-    }
-    spec_for(&CUSTOM_REGISTRY, cmd, tokens[0].as_str()).map(|spec| super::dispatch_spec(tokens, spec))
-}
-
-pub(crate) fn is_custom_denied(tokens: &[crate::parse::Token]) -> bool {
-    #[cfg(test)]
-    if TEST_DENIES.with(|d| {
-        let denies = d.borrow();
-        !denies.is_empty() && TEST_COMMANDS.with(|c| super::deny::is_custom_denied_in(&denies, tokens, &c.borrow()))
-    }) {
-        return true;
-    }
-    super::deny::is_custom_denied_in(&CUSTOM_STATE.1, tokens, &CUSTOM_STATE.0)
-}
-
-pub(super) fn load_custom_state() -> (HashMap<String, CommandSpec>, Vec<DenyRule>) {
-    let mut map = HashMap::new();
-    let mut denies = Vec::new();
-    apply_custom(&mut map, &mut denies);
-    (map, denies)
-}
-
-pub(super) fn apply_custom(map: &mut HashMap<String, CommandSpec>, denies: &mut Vec<DenyRule>) {
-    #[cfg(test)]
-    let _isolate = harness::ForceEmpty::install();
-    if env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
-        return;
-    }
-
-    let mut registry = SpecRegistry::from_map(std::mem::take(map));
-    let mut trusted = Vec::new();
-    if let Some(path) = find_user_custom()
-        && let Ok(source) = fs::read_to_string(&path)
-    {
-        let (specs, user_denies, user_trusted) = load_custom_file(&source, "custom-user", &path);
-        for (spec, deny_only) in specs {
-            if !deny_only {
-                registry.insert(spec);
-            }
-        }
-        denies.extend(user_denies);
-        trusted = user_trusted;
-    }
-
-    if let Some(repo_file) = find_repo_custom()
-        && let Ok(bytes) = fs::read(&repo_file)
-        && repo_is_trusted(&repo_file, &bytes, &trusted)
-        && let Ok(source) = std::str::from_utf8(&bytes)
-    {
-        let (specs, proj_denies, _) = load_custom_file(source, "custom-project", &repo_file);
-        for (spec, deny_only) in specs {
-            if !deny_only {
-                registry.insert(repo_scoped(spec));
-            }
-        }
-        denies.extend(proj_denies);
-    }
-    *map = registry.into_map();
-}
-
 pub(crate) struct ListedCommand {
     pub name: String,
     pub entries: Vec<String>,
 }
 
 pub(crate) fn listed_command(name: &str) -> Option<ListedCommand> {
-    if let Some(found) = overlay_command(name) {
-        return Some(found);
-    }
-    super::CUSTOM_REGISTRY.get(name).map(listed_from)
+    super::entries::entry_for(name).map(listed_from)
 }
 
 fn listed_from(spec: &CommandSpec) -> ListedCommand {
@@ -432,21 +421,11 @@ fn push_leaves(prefix: &str, kind: &super::types::DispatchKind, out: &mut Vec<St
 }
 
 #[cfg(test)]
-fn overlay_command(name: &str) -> Option<ListedCommand> {
-    TEST_COMMANDS.with(|slot| slot.borrow().get(name).map(listed_from))
-}
-
-#[cfg(not(test))]
-fn overlay_command(_: &str) -> Option<ListedCommand> {
-    None
-}
-
-#[cfg(test)]
 #[path = "harness.rs"]
 mod harness;
 
 #[cfg(test)]
-pub(crate) use harness::{build_dir, config_home, with_root};
+pub(crate) use harness::{build_dir, config_home};
 
 #[cfg(test)]
 mod tests {
@@ -490,54 +469,25 @@ mod tests {
         assert!(super::fuzz_load_config(good, false) > 0, "a valid config must load; otherwise the fail-safe assertions prove nothing");
     }
 
-    /// `[[command]] level` takes the current level names that fit the three stored bands, and the
-    /// older spellings. A name above the band still fails the file closed.
-    #[test]
-    fn a_command_entry_accepts_the_current_level_names() {
-        use crate::verdict::{SafetyLevel, Verdict};
-        for (level, expect) in [
-            ("paranoid", SafetyLevel::Inert),
-            ("inert", SafetyLevel::Inert),
-            ("Inert", SafetyLevel::Inert),
-            ("reader", SafetyLevel::SafeRead),
-            ("safe-read", SafetyLevel::SafeRead),
-            ("SafeRead", SafetyLevel::SafeRead),
-            ("editor", SafetyLevel::SafeWrite),
-            ("developer", SafetyLevel::SafeWrite),
-            ("safe-write", SafetyLevel::SafeWrite),
-            ("SafeWrite", SafetyLevel::SafeWrite),
-        ] {
-            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
-            assert!(crate::registry::load_toml(&src, "probe").is_ok(), "{level} did not parse");
-            assert!(super::fuzz_load_config(&src, false) > 0, "{level} dropped the file");
-            crate::registry::with_test_commands(&src, || {
-                assert_eq!(crate::command_verdict("zzlevelprobe"), Verdict::Allowed(expect), "{level}");
-            });
-        }
-        for level in ["local-admin", "network-admin", "yolo", "not-a-level"] {
-            let src = format!("[[command]]\nname = \"zzlevelprobe\"\nmax_positional = 0\nlevel = \"{level}\"\n");
-            assert!(crate::registry::load_toml(&src, "probe").is_err(), "{level} parsed as an entry level");
-            assert_eq!(super::fuzz_load_config(&src, false), 0, "{level} loaded");
-        }
-    }
-
     #[test]
     fn an_invalid_custom_config_is_skipped_not_fatal() {
         let path = Path::new("/tmp/does-not-matter.toml");
         // Bad SYNTAX — caught before any panic, so the message carries line/column.
-        let (specs, _, _) = load_custom_file("this is not valid toml [[[", "custom-user", path);
+        let specs = load_custom_file("this is not valid toml [[[", "custom-user", path);
         assert!(specs.is_empty(), "an unparseable file must contribute no commands");
 
+        // Valid syntax, invalid CONTENT — reaches `load_toml`'s assertions and is caught there.
         let bogus = "[[command]]\nname = \"zz\"\nlevel = \"Inert\"\n\n\
                      [command.behavior]\noperation = \"observe\"\npositionals = \"read\"\n\
                      hook = \"bogus\"\n";
-        let (specs, _, _) = load_custom_file(bogus, "custom-user", path);
+        let specs = load_custom_file(bogus, "custom-user", path);
         assert!(specs.is_empty(), "an unvalidatable file must contribute no commands");
 
+        // Non-vacuity: a GOOD file still loads, so "always returns empty" cannot pass this.
         let good = "[[command]]\nname = \"frobnicate\"\nlevel = \"Inert\"\nbare = true\n";
-        let (specs, _, _) = load_custom_file(good, "custom-user", path);
+        let specs = load_custom_file(good, "custom-user", path);
         assert_eq!(specs.len(), 1, "a valid custom file must still load");
-        assert_eq!(specs[0].0.name, "frobnicate");
+        assert_eq!(specs[0].name, "frobnicate");
     }
 
     /// A repo file cannot carry `[command.output]`. The field is a TRANSITIVE grant — it widens
@@ -557,21 +507,18 @@ bare = true
 [command.output]
 locus_from = "cwd"
 "#;
-        let user: Vec<_> = super::super::load_toml(source, "custom-user").expect("valid test definition").into_iter().collect();
+        let user: Vec<_> = load_toml(source, "custom-user").expect("valid test definition").into_iter().collect();
         assert!(
             user.iter().any(|s| s.output.is_some()),
             "the user config must still be able to declare an output locus, or this guard is \
              testing the parser rather than the restriction",
         );
 
-        // Calls the REAL rule `apply_custom` applies, not a copy of it — a copy would pass even
-        // with the restriction deleted from the load path.
-        let stripped: Vec<_> = super::super::load_toml(source, "custom-project")
-            .expect("valid test definition")
-            .into_iter()
-            .map(repo_scoped)
-            .collect();
-        assert!(stripped.iter().all(|s| s.output.is_none()), "a repo-level custom TOML must not be able to declare `[command.output]`",);
+        // Calls the REAL project validator `apply_custom` uses, rejecting `[command.output]` wholesale.
+        assert!(
+            project_policy::load_project_specs(source).is_err(),
+            "a repo-level custom TOML must not be able to declare `[command.output]`",
+        );
     }
 
     #[test]
@@ -620,16 +567,13 @@ locus_from = "cwd"
         // A user config holding only [[trusted]] must parse to zero commands,
         // not panic on a missing `command` field.
         assert!(
-            super::super::load_toml("[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
+            load_toml("[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
                 .expect("a trusted-only config is valid, just empty")
                 .is_empty()
         );
         // command alongside trusted: command parsed, trusted ignored here.
-        let specs = super::super::load_toml(
-            "[[command]]\nname = \"myco\"\nbare = true\n\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n",
-            "custom-user",
-        )
-        .expect("valid test definition");
+        let specs = load_toml("[[command]]\nname = \"myco\"\nbare = true\n\n[[trusted]]\npath = \"/a\"\nsha256 = \"x\"\n", "custom-user")
+            .expect("valid test definition");
         assert_eq!(specs.len(), 1);
     }
 

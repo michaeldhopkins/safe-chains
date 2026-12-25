@@ -32,7 +32,7 @@ fn word_slot(tokens: &[Token], index: usize) -> Slot {
     if index == 0 {
         return Slot::Effect;
     }
-    let Some(name) = tokens.first().map(|token| crate::registry::canonical_name(token.command_name())) else {
+    let Some(name) = tokens.first().map(crate::registry::name_of) else {
         return Slot::Unknown;
     };
     match name {

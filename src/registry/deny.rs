@@ -272,16 +272,12 @@ fn step_matches(step: &DenySubStep, arg: &str) -> bool {
     plain && !crate::cst::check::is_opaque_value(dbname) && step.names.iter().any(|n| n == base)
 }
 
-pub(crate) fn is_custom_denied_in(
-    denies: &[DenyRule],
-    tokens: &[Token],
-    custom_specs: &std::collections::HashMap<String, CommandSpec>,
-) -> bool {
+pub(crate) fn is_custom_denied_in(denies: &[DenyRule], tokens: &[Token]) -> bool {
     let Some(first) = tokens.first() else {
         return false;
     };
     let cmd = crate::engine::resolve::invocation_name(first);
-    let custom_spec = super::custom::spec_for(custom_specs, cmd, first.as_str());
+    let custom_spec = super::entries::entry_for_token(first);
     let canon = custom_spec.or_else(|| super::lookup::spec_by_name(cmd)).map_or(cmd, |s| s.name.as_str());
     let toml_spec = super::lookup::spec_by_name(canon).or_else(|| super::lookup::spec_by_name(cmd));
     denies.iter().any(|rule| rule.matches(tokens, cmd, canon, custom_spec, toml_spec))

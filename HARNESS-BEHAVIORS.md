@@ -453,7 +453,8 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     hook reads is malformed when it appears twice, so neither copy is used and the command is
     not approved because one of them was well typed. A repeated key the hook does not read does
     not by itself make the envelope unreadable.
-  - A project `.safe-chains.toml` is sought from the first `workspacePaths` entry, not from the
+  - All hooks search for `.safe-chains.toml` only from the harness's declared workspace root (`input.named_root()` or explicit `hook --root`), never from model `cwd`/`args.Cwd` or process cwd. Unpinned, edited, symlink-escaping, unreadable, > 1 MiB, or rejected files are skipped upward and warn where the harness supports user-visible output without altering the decision.
+  - A project `.safe-chains.toml` on Antigravity is sought from the first `workspacePaths` entry, not from the
     hook process's `pwd`, top-level `cwd`, or `args.Cwd`. When several workspace folders are
     named, only the first one's file counts. When none is named, no project file is read. A named
     root that is relative, missing, not a folder, or not listable asks instead of approving the
@@ -845,6 +846,34 @@ Source of the verified Claude facts: Claude Code hooks documentation
 (`hookSpecificOutput.additionalContext`, `permissionDecision` values, and that
 `ask`/`deny` override the user's allowlist while `additionalContext` alone does
 not).
+
+## User-visible warnings (project config)
+
+When a skipped project `.safe-chains.toml` (unpinned, edited, symlink-outside,
+unreadable, > 1 MiB, or rejected) sits at or below the workspace root walk,
+`HookFormat::attach_warning` adds a one-line warning without altering `exit_code`
+or any decision pointer.
+
+Droid's hooks reference says `systemMessage` is "Shown to the user as a hook warning, and never
+sent to the model" (https://docs.factory.com/reference/hooks-reference, read 2026-12-24). Qwen
+Code's hooks page lists `systemMessage` without saying who sees it. In the published 0.31.0
+package (read, not driven live), `firePreToolUseHook` does not return it,
+`processCommonHookOutputFields` writes it to the debug log, and the one `hook-progress` listener
+(ACP) forwards the hook's lifecycle without it.
+
+| Target | Event | Where shown | Cannot show on |
+|---|---|---|---|
+| Claude | `PreToolUse` | top-level `systemMessage` (`allow` & `Defer`) | silent blank-command abstain |
+| Qwen | `PreToolUse` | not on screen: `systemMessage` is sent, and 0.31.0 writes it to its debug log | all calls |
+| Droid | `PreToolUse` | top-level `systemMessage` (`allow` & `Defer`) | silent blank-command abstain |
+| Cursor | `beforeShellExecution` | top-level `user_message` (`allow` & `deny`) | `Defer` (empty stdout; no safe non-decision JSON documented) |
+| Gemini | `BeforeTool` | top-level `systemMessage` (`allow`) | `Defer` (non-empty JSON without `decision` fails open as `allow`) |
+| agy | `PreToolUse` | prepended to `reason` (`force_ask` / `ask` / `deny`) | `auto_approve` (`allow`; no user prompt or `systemMessage`) |
+| Grok | `PreToolUse` | prepended to `reason` + `permissionDecisionReason` (`ask` & `deny`) | `allow` (no user prompt or `systemMessage`) |
+| Codex | `PreToolUse` | prepended to `permissionDecisionReason` (`deny`) | `allow` (empty stdout required; extra fields unsupported) |
+| Codex | `PermissionRequest` | none | all decisions (`allow` accepts only `decision.behavior`; `Defer` must stay empty) |
+| Copilot | `preToolUse` | none | all decisions (v1.0.101 has no `systemMessage`; `Defer` must stay empty) |
+| opencode | no hook installed | none | all calls (`hook_format()` is `None`) |
 
 ## Hook payload capabilities — what each harness can pass
 

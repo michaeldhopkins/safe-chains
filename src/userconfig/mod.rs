@@ -27,9 +27,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use edit::Access;
-pub(crate) use guard::AGENT_COMMANDS;
 pub use guard::Protected;
-pub use list::list;
+pub(crate) use guard::{AGENT_COMMANDS, in_agent_settings};
+pub use list::{list, list_with_errors};
 
 /// Where the user config lives, written the way every message shows it.
 pub const SHOWN_PATH: &str = "~/.config/safe-chains.toml";

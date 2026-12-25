@@ -111,7 +111,7 @@ fn resolve_command(tokens: &[Token]) -> Option<Profile> {
     // they'd miss every resolver and fall through to the ungated legacy classifier (a fail-open —
     // `gtee /etc/cron.d/job`, `gcat /etc/shadow`). The `tokens` are passed through unchanged; the
     // resolver gates operands by position, not by re-reading the command name.
-    let canonical = crate::registry::canonical_name(arg0.command_name());
+    let canonical = crate::registry::builtin_name(arg0.command_name());
     // `sudo`/`doas` ELEVATE the wrapped command's authority — they are a delegating wrapper, not a
     // command of their own. Resolve the inner command and lift its authority to root (or `other-user`
     // for `-u`), so the safety of `sudo X` is the safety of `X` run privileged: `sudo cat ./notes`
@@ -1183,12 +1183,12 @@ fn stage_output_locus(cmd: &crate::cst::Cmd) -> Option<StageOutput> {
         return None;
     }
     let token = Token::from_raw(name.clone());
-    let canonical = crate::registry::canonical_name(token.command_name());
+    let word = token.command_name();
     // A SUB's claim wins over the command's, and narrows `args` to what follows the sub path so the
     // sub name is not counted as a path operand (`git ls-files src/` must see `src/`, not `ls-files`).
-    let (rule, args) = match crate::registry::sub_output_locus(canonical, args) {
+    let (rule, args) = match crate::registry::sub_output_locus(word, args) {
         Some((rule, rest)) => (rule, rest),
-        None => (crate::registry::command_output_locus(canonical)?, args),
+        None => (crate::registry::command_output_locus(word)?, args),
     };
     // At least one required flag must be present, or the command prints something other than paths
     // entirely — `git diff` without `--name-only` prints a patch. Checked before `invalidated_by`

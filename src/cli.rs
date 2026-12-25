@@ -23,6 +23,10 @@ EXAMPLES:
   # Show the project .safe-chains.toml entry for a command safe-chains doesn't
   # recognize, and the pin that trusts it. Writes nothing:
   safe-chains --suggest \"mytool sync --dry-run\"
+
+  # Print the [[trusted]] lines to paste into ~/.config/safe-chains.toml for an
+  # existing project .safe-chains.toml. Writes nothing:
+  safe-chains trust .
 ";
 
 #[derive(Parser)]
@@ -160,6 +164,13 @@ pub enum Subcommand {
     Config {
         #[command(subcommand)]
         action: ConfigAction,
+    },
+    /// Print the `[[trusted]]` lines to paste into ~/.config/safe-chains.toml for a project's
+    /// `.safe-chains.toml`. Writes nothing.
+    Trust {
+        /// Project folder holding `.safe-chains.toml`.
+        #[arg(value_name = "FOLDER")]
+        folder: String,
     },
     /// Serve the same checks and config changes over MCP on stdin and stdout, for agents that call
     /// tools rather than run commands.

@@ -6,9 +6,11 @@ use std::path::Path;
 use super::SHOWN_PATH;
 
 /// The listing, ready to print. Reads the files afresh every call.
-pub fn list() -> String {
+/// Lists every rule safe-chains reads, returning `(formatted_output, project_refusal_errors)`.
+pub fn list_with_errors() -> (String, Vec<String>) {
     let home = listed_home();
     let mut out = String::new();
+    let mut errors = Vec::new();
     if std::env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
         out.push_str("SAFE_CHAINS_NO_LOCAL is set, so safe-chains is ignoring every file below and using only its built-in rules.\n\n");
     }
@@ -17,22 +19,7 @@ pub fn list() -> String {
     out.push('\n');
     out.push_str(&user_rules(&user));
 
-    if let Some((path, trusted)) = crate::registry::custom::project_config() {
-        let shown = crate::sanitize_display(&tilde(&path.to_string_lossy(), &home));
-        let proj_src = std::fs::read_to_string(&path).unwrap_or_default();
-        if trusted && let Err(why) = crate::registry::load_toml(&proj_src, "custom-project") {
-            let summary = crate::registry::user_schema::compact_toml_error(&why);
-            let _ = writeln!(out, "\n{shown} (does not load: {summary}, so safe-chains ignores every rule in it)");
-        } else {
-            let status = if trusted {
-                "trusted, so its rules apply here"
-            } else {
-                "not trusted, so safe-chains ignores it. A [[trusted]] pin in ~/.config/safe-chains.toml with its current hash would trust it"
-            };
-            let _ = writeln!(out, "\n{shown} ({status})");
-            out.push_str(&command_rules(&proj_src));
-        }
-    }
+    append_project_configs(&mut out, &mut errors, &home);
 
     let claude = std::fs::read_to_string(Path::new(&home).join(".claude/settings.json")).unwrap_or_default();
     let borrowed = claude_rules(&claude);
@@ -48,7 +35,62 @@ pub fn list() -> String {
         super::step(super::Step::RemoveCommand("NAME")),
         super::step(super::Step::RemoveGrant("PATH"))
     );
-    out
+    (out, errors)
+}
+
+pub fn list() -> String {
+    list_with_errors().0
+}
+
+fn append_project_configs(out: &mut String, errors: &mut Vec<String>, home: &str) {
+    use crate::registry::custom::project_scan::InspectedStatus;
+    for entry in crate::registry::inspect_project_config() {
+        let shown = crate::sanitize_display(&tilde(&entry.file.to_string_lossy(), home));
+        let dir_shown =
+            crate::registry::custom::project_scan::shell_folder(&crate::sanitize_display(&tilde(&entry.dir.to_string_lossy(), home)));
+        match entry.status {
+            InspectedStatus::Pinned { summaries, .. } => {
+                let _ = writeln!(out, "\n{shown} (pinned, so its rules apply here)");
+                for line in &summaries {
+                    let _ = writeln!(out, "{line}");
+                }
+            }
+            InspectedStatus::Skipped(kind) => {
+                let status = format_skipped_status(&kind, &dir_shown);
+                let _ = writeln!(out, "\n{shown} ({status})");
+                if let Some(err) = refusal_error(&kind) {
+                    errors.push(format!("{shown}: {err}"));
+                }
+            }
+        }
+    }
+}
+
+fn format_skipped_status(kind: &crate::registry::custom::project_scan::ProjectNoticeKind, dir_shown: &str) -> String {
+    use crate::registry::custom::project_scan::ProjectNoticeKind;
+    match kind {
+        ProjectNoticeKind::Unpinned => {
+            format!("unpinned, so safe-chains ignores it. Run `safe-chains trust {dir_shown}` to get its [[trusted]] pin")
+        }
+        ProjectNoticeKind::Edited => {
+            format!("edited since pinned, so safe-chains ignores it. Run `safe-chains trust {dir_shown}` to refresh its pin")
+        }
+        ProjectNoticeKind::LinkOutside => "refused: symlink points outside the pinned folder; ignored".to_string(),
+        ProjectNoticeKind::TooLarge => "refused: file exceeds the 1 MiB size limit; ignored".to_string(),
+        ProjectNoticeKind::Unreadable => "refused: unreadable or non-regular file; ignored".to_string(),
+        ProjectNoticeKind::Rejected { reason } => format!("refused: {reason}; ignored"),
+    }
+}
+
+fn refusal_error(kind: &crate::registry::custom::project_scan::ProjectNoticeKind) -> Option<String> {
+    use crate::registry::custom::project_scan::ProjectNoticeKind;
+    match kind {
+        ProjectNoticeKind::LinkOutside => Some("symlink points outside the pinned folder".to_string()),
+        ProjectNoticeKind::TooLarge => Some("file exceeds the 1 MiB size limit".to_string()),
+        ProjectNoticeKind::Unreadable => Some("unreadable or non-regular file".to_string()),
+        ProjectNoticeKind::Rejected { reason } => Some(reason.clone()),
+        ProjectNoticeKind::Unpinned | ProjectNoticeKind::Edited => None,
+    }
 }
 
 fn listed_home() -> String {
@@ -114,9 +156,20 @@ fn command_rules(source: &str) -> String {
     };
     let mut out = String::new();
     for command in tables(&doc, "command") {
-        let name = crate::sanitize_display(command.get("name").and_then(toml::Value::as_str).unwrap_or("(no name)"));
+        let raw_name = command.get("name").and_then(toml::Value::as_str).unwrap_or("");
+        let name = crate::sanitize_display(if raw_name.is_empty() { "(no name)" } else { raw_name });
+        if !raw_name.is_empty() && crate::registry::custom::hard_limits::blocks_custom_override(raw_name) {
+            let _ = writeln!(out, "  command {name}: ignored (protected command)");
+            continue;
+        }
+        let replaces = (!raw_name.is_empty() && crate::registry::custom::is_builtin_command(raw_name))
+            || command
+                .get("aliases")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|arr| arr.iter().filter_map(toml::Value::as_str).any(crate::registry::custom::is_builtin_command));
+        let marker = if replaces { " (replaces built-in)" } else { "" };
         if command.get("deny").and_then(toml::Value::as_bool) == Some(true) {
-            let _ = writeln!(out, "  command {name}: never approved (deny = true)");
+            let _ = writeln!(out, "  command {name}{marker}: never approved (deny = true)");
             continue;
         }
         let level = command.get("level").and_then(toml::Value::as_str).unwrap_or("SafeRead");
@@ -132,10 +185,10 @@ fn command_rules(source: &str) -> String {
             .collect();
         match subs.as_slice() {
             [] => {
-                let _ = writeln!(out, "  command {name}: {}", crate::sanitize_display(level));
+                let _ = writeln!(out, "  command {name}{marker}: {}", crate::sanitize_display(level));
             }
             subs => {
-                let _ = writeln!(out, "  command {name}: subcommands {}", subs.join(", "));
+                let _ = writeln!(out, "  command {name}{marker}: subcommands {}", subs.join(", "));
             }
         }
     }

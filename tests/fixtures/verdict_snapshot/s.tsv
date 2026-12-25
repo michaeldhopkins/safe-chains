@@ -94,6 +94,14 @@ safe-chains hook gemini	inert
 safe-chains hook opencode	inert
 safe-chains hook qwen	inert
 safe-chains mcp	denied
+safe-chains trust	denied
+safe-chains trust --help	denied
+safe-chains trust --help -h	denied
+safe-chains trust --help x	safe-read
+safe-chains trust -h	denied
+safe-chains trust .	safe-read
+safe-chains trust x	safe-read
+safe-chains trust ~/.ssh	denied
 safe-chains x	inert
 safety	denied
 safety --help	inert

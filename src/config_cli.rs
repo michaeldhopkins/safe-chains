@@ -7,7 +7,17 @@ use safe_chains::userconfig::{self, Access};
 
 pub fn run_config(action: ConfigAction) -> ! {
     let result = match action {
-        ConfigAction::List => Ok(userconfig::list()),
+        ConfigAction::List => {
+            let (output, errors) = userconfig::list_with_errors();
+            print!("{output}");
+            if !errors.is_empty() {
+                for err in &errors {
+                    eprintln!("safe-chains config list: {err}");
+                }
+                process::exit(1);
+            }
+            process::exit(0);
+        }
         ConfigAction::Add { command, level } => {
             let command = match command.as_slice() {
                 [one] => one.clone(),
