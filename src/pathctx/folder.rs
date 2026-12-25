@@ -244,10 +244,7 @@ fn within_root(cwd: &str) -> bool {
         return false;
     }
     match super::root() {
-        super::Root::Known(root) if !root.is_empty() => {
-            let root = root.trim_end_matches('/');
-            cwd.trim_end_matches('/') == root || cwd.starts_with(&format!("{root}/"))
-        }
+        super::Root::Known(root) if !root.is_empty() => crate::engine::resolve::regions::holds(&root, cwd),
         super::Root::Known(_) | super::Root::Unknown => false,
     }
 }

@@ -138,7 +138,7 @@ pub(super) fn is_the_root(root: &str, folder: &str) -> bool {
                 _ => parts.push(part),
             }
         }
-        parts.join("/")
+        crate::engine::resolve::regions::Spelled::of(&format!("/{}", parts.join("/")))
     };
     plain(root) == plain(folder) || plain(&crate::pathctx::physical_directory(root)) == plain(&crate::pathctx::physical_directory(folder))
 }

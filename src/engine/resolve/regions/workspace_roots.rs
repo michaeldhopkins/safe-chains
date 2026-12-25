@@ -150,7 +150,6 @@ fn too_broad(abs: &str, home: Option<&str>) -> bool {
     super::holds_a_home(&super::comparable(abs), home)
 }
 
-
 #[cfg(not(test))]
 fn load() -> (Vec<String>, Vec<String>) {
     if std::env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {

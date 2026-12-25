@@ -735,23 +735,15 @@ fn formula_bin(dirs: &[&str]) -> bool {
     })
 }
 
-fn home_dirs() -> Option<Vec<String>> {
-    let home = crate::process_home::var().ok()?;
-    let home = home.trim_end_matches('/');
-    if !home.starts_with('/') || home.contains('\0') {
-        return None;
-    }
-    Some(home.split('/').filter(|s| !s.is_empty()).map(str::to_string).collect())
+fn below_home(dirs: &[&str]) -> Option<String> {
+    regions::below_home(&format!("/{}", dirs.join("/")))
 }
 
 fn mise_install_bin(dirs: &[&str]) -> bool {
-    let Some(home) = home_dirs() else {
+    let Some(below) = below_home(dirs) else {
         return false;
     };
-    let home_ref: Vec<&str> = home.iter().map(String::as_str).collect();
-    let Some(rest) = dirs.strip_prefix(home_ref.as_slice()) else {
-        return false;
-    };
+    let rest: Vec<&str> = below.split('/').collect();
     rest.len() == 7
         && rest[0] == ".local"
         && rest[1] == "share"
@@ -766,13 +758,10 @@ fn rustup_toolchain_bin(dirs: &[&str]) -> bool {
     if dirs.len() == 6 && dirs[..4] == ["usr", "local", "rustup", "toolchains"] && dirs[5] == "bin" && plain_tool_name(dirs[4]) {
         return true;
     }
-    let Some(home) = home_dirs() else {
+    let Some(below) = below_home(dirs) else {
         return false;
     };
-    let home_ref: Vec<&str> = home.iter().map(String::as_str).collect();
-    let Some(rest) = dirs.strip_prefix(home_ref.as_slice()) else {
-        return false;
-    };
+    let rest: Vec<&str> = below.split('/').collect();
     rest == [".cargo", "bin"]
         || (rest.len() == 4 && rest[0] == ".rustup" && rest[1] == "toolchains" && rest[3] == "bin" && plain_tool_name(rest[2]))
 }

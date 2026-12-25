@@ -1,4 +1,5 @@
 use super::{HookFormat, UNKNOWN_WORKDIR};
+use crate::engine::resolve::regions::Spelled;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CanonPath(String);
@@ -20,7 +21,7 @@ impl CanonPath {
             return None;
         }
         let text = real.to_str()?;
-        Some(Self(crate::pathctx::system_spelling(text.to_string())))
+        Some(Self(Spelled::of(text).as_str().to_string()))
     }
 
     /// A directory named as plain text: absolute, no `.` or `..` component, and no link anywhere
@@ -35,7 +36,7 @@ impl CanonPath {
             return None;
         }
         let resolved = Self::resolve_dir(named)?;
-        (resolved.as_str() == crate::pathctx::system_spelling(named.to_string())).then_some(resolved)
+        (resolved.as_str() == Spelled::of(named).as_str()).then_some(resolved)
     }
 
     pub fn as_str(&self) -> &str {
@@ -218,10 +219,8 @@ fn explicit_hook_dirs(format: &dyn HookFormat, input: &HookInput, raw_root: &str
     HookDirs::Known { cwd: canon_cwd.clone(), root: Some(canon_root), reported: canon_cwd }
 }
 
-fn relative_tail<'a>(path: &'a str, root: &str) -> Option<&'a str> {
-    let root = root.trim_end_matches('/');
-    let path = path.trim_end_matches('/');
-    if path == root { Some("") } else { path.strip_prefix(root).and_then(|s| s.strip_prefix('/')) }
+fn relative_tail<'a>(path: &'a Spelled, root: &str) -> Option<&'a str> {
+    path.after(&Spelled::of(root)).map(|rest| rest.trim_matches('/'))
 }
 
 fn tail_has_protected_dir(tail: &str) -> bool {
@@ -231,13 +230,14 @@ fn tail_has_protected_dir(tail: &str) -> bool {
 }
 
 fn explicit_cwd_in_root(raw_cwd: &str, canon_cwd: &CanonPath, raw_root: &str, canon_root: &CanonPath, cwd_declared: bool) -> bool {
-    let Some(canon_tail) = relative_tail(canon_cwd.as_str(), canon_root.as_str()) else {
+    let cwd_named = Spelled::of(canon_cwd.as_str());
+    let Some(canon_tail) = relative_tail(&cwd_named, canon_root.as_str()) else {
         return false;
     };
-    let Some(lex_cwd) = crate::pathctx::join_cwd(None, raw_cwd).map(crate::pathctx::system_spelling) else {
+    let Some(lex_cwd) = crate::pathctx::join_cwd(None, raw_cwd).map(|dir| Spelled::of(&dir)) else {
         return false;
     };
-    let Some(lex_root) = crate::pathctx::join_cwd(None, raw_root).map(crate::pathctx::system_spelling) else {
+    let Some(lex_root) = crate::pathctx::join_cwd(None, raw_root) else {
         return false;
     };
     let Some(lex_tail) = relative_tail(&lex_cwd, canon_root.as_str()).or_else(|| relative_tail(&lex_cwd, &lex_root)) else {
@@ -247,7 +247,7 @@ fn explicit_cwd_in_root(raw_cwd: &str, canon_cwd: &CanonPath, raw_root: &str, ca
         return false;
     }
     if crate::engine::resolve::regions::protection_covers(canon_cwd.as_str())
-        || crate::engine::resolve::regions::protection_covers(&lex_cwd)
+        || crate::engine::resolve::regions::protection_covers(lex_cwd.as_str())
     {
         return false;
     }
@@ -398,9 +398,7 @@ pub(crate) fn project_root_beside(cwd_declared: bool, cwd: &str, project: Option
 }
 
 fn directory_holds(dir: &str, root: &str) -> bool {
-    let root = root.trim_end_matches('/');
-    let dir = dir.trim_end_matches('/');
-    !root.is_empty() && (dir == root || dir.starts_with(&format!("{root}/")))
+    !root.is_empty() && root != "/" && crate::engine::resolve::regions::holds(root, dir)
 }
 
 #[cfg(test)]

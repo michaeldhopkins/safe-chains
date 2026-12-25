@@ -121,12 +121,11 @@ pub(super) fn express_relative_to_root(abs: &str, root: &str) -> String {
     if crate::engine::resolve::regions::keeps_absolute(abs, root) {
         return abs.to_string();
     }
-    if abs == root {
-        return ".".to_string(); // the project root itself
-    }
-    match abs.strip_prefix(root) {
-        Some(inside) if inside.starts_with('/') => inside.trim_start_matches('/').to_string(),
-        _ => abs.to_string(),
+    use crate::engine::resolve::regions::Spelled;
+    match Spelled::of(abs).after(&Spelled::of(root)) {
+        Some("") => ".".to_string(), // the project root itself
+        Some(inside) => inside.trim_start_matches('/').to_string(),
+        None => abs.to_string(),
     }
 }
 

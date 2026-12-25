@@ -218,6 +218,7 @@ owed = [
 "src/registry/route/pre_flags.rs" = ["the_listed_flags_in_front_are_skipped_with_their_values", "a_valued_flag_does_not_consume_a_following_option"]
 "src/registry/route/delegate.rs" = ["only_listed_flags_pass_before_the_separator"]
 "src/engine/resolve/regions/role_merge.rs" = ["src/engine/resolve/locus.rs::a_temp_directory_is_not_lifted_into_the_worktree_by_a_substitution_tag"]
+"src/engine/resolve/regions/folder_spelling.rs" = ["src/engine/resolve/regions/folder_spelling_tests.rs::a_spelled_folder_holds_the_same_under_either_name"]
 "src/engine/resolve/regions/home_spelling.rs" = ["a_prefix_strips_in_any_case_only_at_a_component_boundary"]
 "src/engine/resolve/regions/path_text.rs" = ["a_path_is_below_a_root_only_past_a_component_boundary", "the_folded_prefix_agrees_with_lowercasing", "a_hidden_component_is_found_wherever_it_is"]
 "src/engine/archetype.rs" = []
@@ -937,6 +938,7 @@ owed = [
 
 [test_only]
 "src/policy/spelling_tests.rs" = "the property that every spelling of the same flags counts the same operands (#[cfg(test)] mod in policy.rs)"
+"src/engine/resolve/regions/folder_spelling_tests.rs" = "folder spelling tests"
 "src/cst/known_word_tests.rs" = "the one-known-word property against real shells (#[cfg(test)] mod in cst/mod.rs)"
 "src/registry/harness.rs" = "the in-process config harness (#[cfg(test)] mod in registry/custom.rs)"
 "src/cst/funsub_tests.rs" = "the function substitution suite (#[cfg(test)] mod in cst/mod.rs)"

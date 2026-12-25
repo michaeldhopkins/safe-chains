@@ -14,16 +14,16 @@ use serde::Deserialize;
 
 use crate::engine::facet::{FacetTerm, LocalLocus};
 mod folder_spelling;
-pub(crate) use folder_spelling::{Spelled, home as spelled_home};
+pub(crate) use folder_spelling::{Spelled, below_home, holds, home as spelled_home};
 mod grant_faces;
 mod home_spelling;
 pub(crate) use home_spelling::absolute_other_home;
+#[cfg(test)]
+mod folder_spelling_tests;
 pub(crate) mod hypothetical;
 pub(crate) mod metadata;
 mod path_text;
 mod protection;
-#[cfg(test)]
-mod folder_spelling_tests;
 mod role_merge;
 use path_text::{at_or_below, ci_starts_with, has_hidden_component};
 mod unicode_spelling;

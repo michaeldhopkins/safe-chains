@@ -6,24 +6,12 @@ use crate::engine::resolve::regions::{is_explicit_workspace_root, is_workspace_r
 /// Each group is one home folder under the names macOS gives it, the plain one first.
 const HOMES: &[&[&str]] = &[
     &["/Users/zz-review", "/System/Volumes/Data/Users/zz-review"],
-    &[
-        "/var/folders/zz/review/home",
-        "/private/var/folders/zz/review/home",
-        "/System/Volumes/Data/private/var/folders/zz/review/home",
-    ],
+    &["/var/folders/zz/review/home", "/private/var/folders/zz/review/home", "/System/Volumes/Data/private/var/folders/zz/review/home"],
 ];
 
 const FOLDERS: &[&str] = &[
-    "projects/app",
-    "projects",
-    "projects/.hidden/repo",
-    "projects/.repo",
-    ".worktrees/wt",
-    ".worktrees/.x/sub",
-    ".worktrees/wt/.hidden",
-    ".ssh",
-    "Library/LaunchAgents",
-    "elsewhere",
+    "projects/app", "projects", "projects/.hidden/repo", "projects/.repo", ".worktrees/wt", ".worktrees/.x/sub", ".worktrees/wt/.hidden",
+    ".ssh", "Library/LaunchAgents", "elsewhere",
 ];
 
 const FILES: &[&str] = &[".ssh/id_rsa", ".config/safe-chains.toml", "Library/LaunchAgents/x.plist", "projects/app/src/x.rs"];
@@ -77,4 +65,93 @@ fn the_plain_spelling_accepts_projects_and_refuses_hidden_and_protected_folders(
             assert_eq!(is_workspace_root(&format!("{home}/{folder}")), expected, "{folder}");
         }
     });
+}
+
+/// The home, the project and a path, each under every name, against all three plain.
+#[test]
+fn a_path_is_placed_against_the_root_alike_under_every_spelling() {
+    with_os("macos", || {
+        for group in HOMES {
+            let plain_home = group[0];
+            for below in ["projects/app", "projects/app/src/x.rs", "projects/app/.envrc", "projects/appx", ".ssh/id_rsa"] {
+                let ask = |home: &str, root_home: &str, path_home: &str| {
+                    let _home = crate::pathctx::enter_home(home.to_string());
+                    let root = format!("{root_home}/projects/app");
+                    let _ctx =
+                        crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root.clone()), crate::pathctx::Root::Known(root), None));
+                    crate::pathctx::place(&format!("{path_home}/{below}"), None).into_judged()
+                };
+                let plain = ask(plain_home, plain_home, plain_home);
+                for home in *group {
+                    for root_home in *group {
+                        for path_home in *group {
+                            let got = ask(home, root_home, path_home);
+                            let relative = |p: &str| !p.starts_with('/') && !p.starts_with('~');
+                            assert_eq!(relative(&got), relative(&plain), "HOME={home} root under {root_home}, {path_home}/{below}");
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn an_installed_tool_under_the_home_is_trusted_alike_under_every_spelling() {
+    with_os("macos", || {
+        let tools = [
+            (".cargo/bin/ls", true),
+            (".local/share/mise/installs/node/22/bin/ls", true),
+            (".rustup/toolchains/stable/bin/ls", true),
+            (".hidden/bin/ls", false),
+        ];
+        for group in HOMES {
+            for (tool, trusted) in tools {
+                for home in *group {
+                    let _home = crate::pathctx::enter_home((*home).to_string());
+                    for spelled in *group {
+                        let path = format!("{spelled}/{tool}");
+                        assert_eq!(crate::engine::resolve::trusted_command_path(&path), trusted, "HOME={home} {path}");
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// An allow rule in the user's settings is matched on the words as written: another spelling of
+/// the home can lose it and never gain one.
+#[test]
+fn an_allow_rule_covers_no_spelling_it_does_not_name() {
+    let Some(home) = crate::process_home::var().ok().filter(|h| h.starts_with('/') && h.len() > 1) else {
+        return;
+    };
+    let rules = crate::allowlist::Matcher::covering(&["~/bin/tool *"]);
+    let covered = |path: &str| {
+        let script = crate::cst::parse(&format!("{path}/bin/tool x")).expect("parses");
+        script.0.iter().flat_map(|stmt| &stmt.pipeline.commands).any(|cmd| rules.matches_cmd(cmd))
+    };
+    assert!(covered(&home) && covered("~"));
+    for other in [format!("/System/Volumes/Data{home}"), home.to_uppercase()] {
+        assert!(!covered(&other), "{other}");
+    }
+}
+
+proptest::proptest! {
+    /// A folder under its data volume name holds what the plain one holds, and nothing else does.
+    #[test]
+    fn a_spelled_folder_holds_the_same_under_either_name(
+        folder in "/(Users|private/tmp|private/var|opt)(/[a-z.]{1,6}){0,3}",
+        below in "(/[a-z.]{1,6}){0,3}",
+    ) {
+        with_os("macos", || {
+            let path = format!("{folder}{below}");
+            let data = |p: &str| format!("/System/Volumes/Data{p}");
+            for (f, p) in [(&folder, &path), (&folder, &data(&path)), (&data(&folder), &path)] {
+                proptest::prop_assert!(crate::engine::resolve::regions::holds(f, p), "{f} {p}");
+                proptest::prop_assert!(!crate::engine::resolve::regions::holds(f, &format!("{folder}x")), "{f}");
+            }
+            Ok(())
+        })?;
+    }
 }

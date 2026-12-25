@@ -99,9 +99,7 @@ fn is_foreign() -> bool {
 }
 
 fn inside(path: &str, root: &str) -> bool {
-    let root = root.trim_end_matches('/');
-    let path = path.trim_end_matches('/');
-    !root.is_empty() && (path == root || path.strip_prefix(root).is_some_and(|rest| rest.starts_with('/')))
+    !root.trim_end_matches('/').is_empty() && crate::engine::resolve::regions::holds(root, path.trim_end_matches('/'))
 }
 
 #[cfg(test)]

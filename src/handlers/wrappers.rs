@@ -169,18 +169,18 @@ fn trusted_inner_command(arg0: &str) -> bool {
     STD_BINS.iter().find_map(|p| arg0.strip_prefix(p)).is_some_and(is_plain_cmd_name)
 }
 
-fn strip_env_home(s: &str) -> Option<&str> {
-    let home = crate::process_home::var().ok()?;
-    let home = home.trim_end_matches('/');
-    if home.is_empty() || !home.starts_with('/') {
-        return None;
+/// What follows `~/` in `s`, whether `s` is written with the tilde or with the home itself, by
+/// its own name or the one its links lead to.
+fn below_env_home(s: &str) -> Option<String> {
+    if let Some(rel) = s.strip_prefix("~/") {
+        return Some(rel.to_string());
     }
-    if let Some(rel) = s.strip_prefix(home).and_then(|r| r.strip_prefix('/')) {
-        return Some(rel);
-    }
-    let canon = std::fs::canonicalize(home).ok()?;
-    let canon = canon.to_str()?.trim_end_matches('/');
-    (!canon.is_empty() && canon.starts_with('/')).then(|| s.strip_prefix(canon)?.strip_prefix('/'))?
+    crate::engine::resolve::regions::below_home(s).or_else(|| {
+        let home = crate::engine::resolve::regions::spelled_home()?;
+        let canon = std::fs::canonicalize(home.as_str()).ok()?;
+        let spelled = crate::engine::resolve::regions::Spelled::of(s);
+        spelled.below(&crate::engine::resolve::regions::Spelled::of(canon.to_str()?)).map(str::to_string)
+    })
 }
 
 const HOME_QUEUE_RUN_INSTALLS: &[&str] = &["bin/queue-run.sh", "tools/lib/queue-run.sh"];
@@ -193,31 +193,23 @@ fn trusted_queue_run_path(arg0: &str) -> bool {
     if !matches!(crate::pathctx::binding("HOME"), crate::pathctx::Binding::Unbound) {
         return false;
     }
+    let installed = |path: &str| below_env_home(path).is_some_and(|rel| valid_home_rel_queue_run(&rel));
     if trusted_inner_command(arg0) {
         if !arg0.contains('/') {
             return true;
         }
         let resolved = crate::pathctx::place(arg0, None).into_judged();
-        return trusted_inner_command(&resolved)
-            || resolved
-                .strip_prefix("~/")
-                .or_else(|| strip_env_home(&resolved))
-                .is_some_and(valid_home_rel_queue_run);
+        return trusted_inner_command(&resolved) || installed(&resolved);
     }
     let raw_rel = arg0
-        .strip_prefix("~/")
-        .or_else(|| arg0.strip_prefix("$HOME/"))
+        .strip_prefix("$HOME/")
         .or_else(|| arg0.strip_prefix("${HOME}/"))
-        .or_else(|| strip_env_home(arg0));
+        .map(str::to_string)
+        .or_else(|| below_env_home(arg0));
     let Some(rel) = raw_rel.filter(|r| valid_home_rel_queue_run(r)) else {
         return false;
     };
-    let tilde = format!("~/{rel}");
-    let resolved = crate::pathctx::place(&tilde, None).into_judged();
-    resolved
-        .strip_prefix("~/")
-        .or_else(|| strip_env_home(&resolved))
-        .is_some_and(valid_home_rel_queue_run)
+    installed(&crate::pathctx::place(&format!("~/{rel}"), None).into_judged())
 }
 
 fn valid_queue_run_label(val: &str) -> bool {

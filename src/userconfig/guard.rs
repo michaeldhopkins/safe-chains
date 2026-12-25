@@ -7,8 +7,8 @@
 
 use super::EditError;
 use crate::engine::facet::LocalLocus;
-use crate::engine::resolve::regions::{Frozen, Spelled};
 use crate::engine::resolve::regions::hypothetical::ungranted_role;
+use crate::engine::resolve::regions::{Frozen, Spelled};
 
 /// Why a path cannot be granted from a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

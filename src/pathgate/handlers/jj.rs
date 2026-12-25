@@ -89,7 +89,10 @@ fn moved_from_root() -> bool {
     let cwd = crate::pathctx::cwd();
     let Some(cwd) = cwd else { return false };
     match crate::pathctx::root() {
-        crate::pathctx::Root::Known(root) => cwd.trim_end_matches('/') != root.trim_end_matches('/'),
+        crate::pathctx::Root::Known(root) => {
+            let spelled = |dir: &str| crate::engine::resolve::regions::Spelled::of(dir.trim_end_matches('/'));
+            spelled(&cwd) != spelled(&root)
+        }
         crate::pathctx::Root::Unknown => true,
     }
 }
