@@ -27,10 +27,11 @@ fn droid_bin() -> Option<PathBuf> {
     match std::env::var_os("DROID_BIN") {
         Some(path) => Some(PathBuf::from(path)),
         None => {
-            eprintln!(
-                "SKIP (loud): tests/droid_e2e.rs — set DROID_BIN=/path/to/droid (v1.39.0) to \
-                 drive the real Factory Droid binary."
-            );
+            // Written to the handle, which the test harness does not capture, so a passing run says it.
+            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
+                "SKIP (loud): tests/droid_e2e.rs did not run — set DROID_BIN=/path/to/droid (v1.39.0) to \
+                 drive the real Factory Droid binary.\n"
+            ));
             None
         }
     }
@@ -153,8 +154,9 @@ impl DroidEnv {
     fn run_setup(&self) -> std::process::Output {
         Command::new(BINARY)
             .args(["--setup", "--tool", "droid"])
+            .env_clear()
+            .env("SHELL", "/bin/sh")
             .env("HOME", self.home.path())
-            .env_remove("XDG_CONFIG_HOME")
             .output()
             .expect("run setup")
     }
@@ -185,8 +187,9 @@ impl DroidEnv {
             .args(extra_args)
             .arg("run the command")
             .current_dir(cwd)
+            .env_clear()
+            .env("SHELL", "/bin/sh")
             .env("HOME", self.home.path())
-            .env_remove("XDG_CONFIG_HOME")
             .env("PATH", &path)
             .env("FACTORY_DISABLE_KEYRING", "1")
             .env("FACTORY_DROID_AUTO_UPDATE_ENABLED", "false")
@@ -393,8 +396,9 @@ fn droid_interactive_tui_asks_for_factory_account() {
     cmd.args(["--no-telemetry", "--no-cloud-sync", "--disable-builtin-skills", "--cwd"])
         .arg(&env.project)
         .current_dir(&env.project)
+        .env_clear()
+        .env("SHELL", "/bin/sh")
         .env("HOME", env.home.path())
-        .env_remove("XDG_CONFIG_HOME")
         .env("PATH", &path)
         .env("FACTORY_DISABLE_KEYRING", "1")
         .env("FACTORY_DROID_AUTO_UPDATE_ENABLED", "false")

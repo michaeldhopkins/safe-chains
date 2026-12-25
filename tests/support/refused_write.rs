@@ -10,16 +10,11 @@ pub fn refused_write_ran(home: &Path) -> bool {
     home.join("outside-ran").exists()
 }
 
-/// A fake home under the build folder. A home under a temporary folder would make the refused write
-/// a scratch write, which the hook approves. The name is short because some tools put a socket under
-/// their home.
+/// A fake home in the temporary folder, spelled as the kernel does. A tool that walks up from its
+/// project for settings must not arrive at this repository or at the real home, which a home under
+/// the build folder would. The name is short because some tools put a socket under their home.
 pub fn fake_home() -> (tempfile::TempDir, PathBuf) {
-    let base = std::fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).expect("build folder");
-    assert!(
-        ["/tmp", "/private", "/var"].iter().all(|temporary| !base.starts_with(temporary)),
-        "build outside the temporary folders to run this test, not in {}",
-        base.display()
-    );
+    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temporary folder");
     let dir = tempfile::Builder::new().prefix("h").tempdir_in(base).expect("fake home");
     let path = dir.path().to_path_buf();
     (dir, path)

@@ -101,10 +101,11 @@ pub fn find_binary_or_skip(env_override: &str, bin_name: &str, test_file: &str) 
     {
         return Some(found);
     }
-    eprintln!(
-        "SKIP (loud): {test_file} — `{bin_name}` not found in PATH and {env_override} is unset. \
-         Everything else still runs."
-    );
+    // Written to the handle, which the test harness does not capture, so a passing run says it.
+    let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
+        "SKIP (loud): {test_file} did not run — `{bin_name}` not found in PATH and {env_override} is unset. \
+         Everything else still runs.\n"
+    ));
     None
 }
 

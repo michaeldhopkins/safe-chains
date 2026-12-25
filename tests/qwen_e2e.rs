@@ -27,10 +27,11 @@ fn qwen_bin() -> Option<PathBuf> {
     match std::env::var_os("QWEN_BIN") {
         Some(path) => Some(PathBuf::from(path)),
         None => {
-            eprintln!(
-                "SKIP (loud): tests/qwen_e2e.rs — set QWEN_BIN=/path/to/qwen (v0.31.0) to drive \
-                 the real Qwen Code binary."
-            );
+            // Written to the handle, which the test harness does not capture, so a passing run says it.
+            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
+                "SKIP (loud): tests/qwen_e2e.rs did not run — set QWEN_BIN=/path/to/qwen (v0.31.0) to drive \
+                 the real Qwen Code binary.\n"
+            ));
             None
         }
     }
@@ -116,8 +117,9 @@ impl QwenEnv {
     fn run_setup(&self) -> std::process::Output {
         Command::new(BINARY)
             .args(["--setup", "--tool", "qwen"])
+            .env_clear()
+            .env("SHELL", "/bin/sh")
             .env("HOME", self.home.path())
-            .env_remove("XDG_CONFIG_HOME")
             .output()
             .expect("run setup")
     }
@@ -159,9 +161,10 @@ impl QwenEnv {
         ])
         .args(args)
         .current_dir(cwd)
+        .env_clear()
+        .env("SHELL", "/bin/sh")
         .env("HOME", self.home.path())
         .env("QWEN_HOME", self.home.path().join(".qwen"))
-        .env_remove("XDG_CONFIG_HOME")
         .env("PATH", &path)
         .env("QWEN_CODE_SKIP_UPDATE_CHECK_ONCE", "true")
         .env("QWEN_CODE_MODELS_DEV_REFRESH", "off")
@@ -480,6 +483,9 @@ fn qwen_does_not_run_the_refused_write() {
     assert_eq!(run.code, Some(0), "stderr={}", run.stderr);
     let trace = std::fs::read_to_string(&log_file).unwrap_or_default();
     assert!(trace.contains("=== QWEN HOOK ==="), "the hook did not see the write");
+    // A hook that crashed approves nothing either, so its exit and its own words are asked for.
+    assert!(trace.contains("RC=0 STDOUT={\"hookSpecificOutput\""), "the hook did not answer: {trace}");
+    assert!(trace.contains("safe-chains did not auto-approve this: it reaches `~/outside-ran`"), "not the refusal: {trace}");
     assert!(!trace.contains("\"permissionDecision\":\"allow\""), "the hook approved the write: {trace}");
     assert_eq!(run.prompted.len(), 1, "the write must reach the user: {:?}", run.prompted);
     assert!(!refused_write_ran(env.home.path()), "the declined write ran");

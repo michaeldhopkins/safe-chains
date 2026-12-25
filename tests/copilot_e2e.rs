@@ -27,10 +27,11 @@ fn copilot_bin() -> Option<PathBuf> {
     match std::env::var_os("COPILOT_BIN") {
         Some(path) => Some(PathBuf::from(path)),
         None => {
-            eprintln!(
-                "SKIP (loud): tests/copilot_e2e.rs — set COPILOT_BIN=/path/to/copilot (v1.0.129) to \
-                 drive the real Copilot CLI binary."
-            );
+            // Written to the handle, which the test harness does not capture, so a passing run says it.
+            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!(
+                "SKIP (loud): tests/copilot_e2e.rs did not run — set COPILOT_BIN=/path/to/copilot (v1.0.129) to \
+                 drive the real Copilot CLI binary.\n"
+            ));
             None
         }
     }
@@ -136,8 +137,9 @@ impl CopilotEnv {
     fn run_setup(&self) -> std::process::Output {
         Command::new(BINARY)
             .args(["--setup", "--tool", "copilot"])
+            .env_clear()
+            .env("SHELL", "/bin/sh")
             .env("HOME", self.home.path())
-            .env_remove("XDG_CONFIG_HOME")
             .output()
             .expect("run setup")
     }
@@ -162,9 +164,10 @@ impl CopilotEnv {
                 "--output-format", "json", "-p", "run the command",
             ])
             .current_dir(cwd)
+            .env_clear()
+            .env("SHELL", "/bin/sh")
             .env("HOME", self.home.path())
             .env("COPILOT_HOME", self.home.path().join(".copilot"))
-            .env_remove("XDG_CONFIG_HOME")
             .env("PATH", &path)
             .env("COPILOT_OFFLINE", "true")
             .env("COPILOT_TELEMETRY_DISABLED", "true")
