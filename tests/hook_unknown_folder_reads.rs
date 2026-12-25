@@ -253,6 +253,32 @@ fn missing_folder_default_is_none_only_for_cursor_and_flag_wins() {
     }
 }
 
+const SHARED_UNKNOWN_FOLDER_SENTENCE: &str =
+    "With no folder named, reading or writing files there is not approved, while listing names (`ls`, `find`) still is.";
+
+#[test]
+fn docs_and_refusal_share_the_same_truthful_unknown_folder_sentence() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for rel in ["docs/src/configuration.md", "docs/src/security.md", "docs/src/safety-levels.md"] {
+        let content = std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("read {rel}: {e}"));
+        assert!(content.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "{rel} missing shared sentence");
+        assert!(!content.contains("approves nothing that reads or writes"), "{rel} still overclaims");
+        assert!(!content.contains("nothing that reads or writes in an unnamed folder"), "{rel} still overclaims");
+        assert!(!content.contains("Nothing that reads or writes in the folder"), "{rel} still overclaims");
+    }
+    let cursor = safe_chains::targets::find("cursor").expect("cursor target");
+    let remedy = cursor.hook_format().expect("cursor format").folder_remedy().expect("cursor folder remedy");
+    assert!(remedy.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "cursor folder_remedy missing shared sentence: {remedy}");
+
+    let fixture = Fixture::new();
+    for command in ["ls", "ls -la", "find . -type f"] {
+        assert_eq!(fixture.permission(&fixture.envelope(command)), "allow", "listing `{command}` stays approved");
+    }
+    for command in ["cat config", "echo x > notes.md"] {
+        assert_eq!(fixture.permission(&fixture.envelope(command)), "deny", "`{command}` is not approved");
+    }
+}
+
 #[test]
 fn working_directory_remedy_appears_only_when_the_unnamed_folder_caused_the_refusal() {
     let fixture = Fixture::new();

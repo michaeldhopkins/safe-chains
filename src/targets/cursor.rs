@@ -134,7 +134,7 @@ impl HookFormat for CursorHookFormat {
 
     fn folder_remedy(&self) -> Option<&'static str> {
         Some(
-            "safe-chains was not told which folder this command runs in, so it approves nothing that reads or writes there. \
+            "With no folder named, reading or writing files there is not approved, while listing names (`ls`, `find`) still is. \
              Run it again with the Shell tool's `working_directory` set to the folder.",
         )
     }

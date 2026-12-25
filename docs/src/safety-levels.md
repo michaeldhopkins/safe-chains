@@ -66,7 +66,7 @@ tool:
 
 | Level | Approves | Examples |
 |-------|----------|----------|
-| `none` | Nothing that reads or writes in the folder (default for Cursor) | `echo hi`, `cat /etc/hosts` |
+| `none` | With no folder named, reading or writing files there is not approved, while listing names (`ls`, `find`) still is. Default for Cursor. | `echo hi`, `cat /etc/hosts` |
 | `reads` | Reads only; every write goes to your tool's prompt | `cat notes.md`, `grep -r foo src` |
 | `developer` | Also ordinary writes, a tool's own build output and edits, and running the project (default for every other tool) | `echo x > notes.md`, `cargo build`, `git commit -am x` |
 | `workspace` | Also deleting and writing into a neighboring project | `rm -rf build`, `cp a ../lib/` |
