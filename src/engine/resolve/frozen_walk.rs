@@ -10,7 +10,7 @@ use std::collections::{HashSet, VecDeque};
 
 pub(crate) use super::frozen_reach::is_frozen;
 use super::frozen_reach::{Reach, Sight, cut_short, fold_sight, reads_a_secret, sight_of, stops_before_matches};
-use listing::{Opened, link_dir, open_dir, same_place};
+use listing::{Opened, open_dir, same_place};
 
 mod listing;
 
@@ -174,7 +174,13 @@ fn walk_literal(base: &str, walk: Walk, seen: &mut usize) -> Vec<Reach> {
 
 /// `dir` is the directory already listed for the operand spelling `base`.
 fn walk_placed(base: &str, dir: &str, walk: Walk, seen: &mut usize) -> Vec<Reach> {
-    if walk.links != WalkLinks::Follow && !base.ends_with('/') && std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink()) {
+    // Only a command acting on the link itself stops at it. Any other has had `base` resolved, or
+    // spells it as a pattern or a name holding pattern characters, and reaches what the link leads to.
+    if walk.links != WalkLinks::Follow
+        && !base.ends_with('/')
+        && crate::pathctx::keeps_the_link()
+        && std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink())
+    {
         return Vec::new();
     }
     // A filter is matched against the path as find prints it, which a trailing `/` changes.
@@ -339,9 +345,8 @@ fn through_glob(base: &str, walk: Walk, seen: &mut usize, walked: Option<&str>) 
         if frozen {
             reached.push(Reach::Found(format!("{each}/f")));
         } else if each.contains(['*', '?', '[']) {
-            let dir = link_dir(&listed).or_else(|| listed.to_str().map(str::to_string));
-            let Some(dir) = dir else { return vec![unlisted(base)] };
-            reached.extend(walk_placed(&each, &dir, walk, seen));
+            let Some(dir) = listed.to_str() else { return vec![unlisted(base)] };
+            reached.extend(walk_placed(&each, dir, walk, seen));
         } else {
             reached.extend(walk_literal(&each, walk, seen));
         }

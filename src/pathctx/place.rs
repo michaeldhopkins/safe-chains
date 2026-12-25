@@ -115,6 +115,11 @@ pub(super) fn folder_below(cwd: &str) -> Option<String> {
     here_below(cwd)
 }
 
+/// Whether the path being judged is a link the command acts on, not one it goes through.
+pub(crate) fn keeps_the_link() -> bool {
+    ON_THE_LINK.get()
+}
+
 /// Runs `judge` with the last component of every path kept, not followed: the command acts on a link
 /// named there (`cp -R link x`, `chmod -h`), not on what it leads to. A path ending in `/` or `/.`
 /// is still followed, as the kernel follows it.

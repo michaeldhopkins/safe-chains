@@ -9,8 +9,8 @@
 //! the first operand (`flag_region`).
 //!
 //! A recursive command may still go into a folder named through a link: GNU `chmod -R` does unless a
-//! `-P` stops it, and macOS `cp -r` copies what links lead to. Another implementation of the same
-//! name acts on the link, so such a command is judged both ways and the stricter answer stands.
+//! `-P` stops it, and macOS `cp -r` (not GNU's) copies what links lead to. Another implementation of the
+//! same name acts on the link, so such a command is judged both ways and the stricter answer stands.
 
 pub(crate) mod flag_region;
 
@@ -57,12 +57,12 @@ const NONE: Rule = Rule {
 
 fn rule(name: &str) -> Option<Rule> {
     Some(match name {
-        // macOS `cp -r` is `cp -RL`.
+        // macOS `cp -r` is `cp -RL`; GNU's copies links as links.
         "cp" => Rule {
             walk: Walk {
                 recurse_short: b"Rr",
                 recurse_long: &["--recursive"],
-                into_short: b"r",
+                into_short: if cfg!(target_os = "macos") { b"r" } else { b"" },
                 out_short: b"P",
                 follows_tree: true,
                 ..NO_WALK
@@ -294,14 +294,19 @@ mod tests {
         let read = |line: &str| reading(&line.split_whitespace().collect::<Vec<_>>());
         for line in [
             "chmod -R 755 l", "chmod -Rh 755 l", "chmod -h -R 755 l", "chmod --recursive 755 l", "chmod --recurs -h 755 l",
-            "chmod 755 l -R -h", "chmod -R --reference -P l", "cp -r l x", "cp -pr l x", "cp -P -r l x", "/bin/cp -r l x",
+            "chmod 755 l -R -h", "chmod -R --reference -P l",
         ] {
             assert_eq!(read(line), Reading::Either, "{line}");
         }
         for line in ["chmod -R -P 755 l", "chmod -RP 755 l", "chmod -h 755 l", "cp -R l x", "cp -r -P l x", "cp -a l x"] {
             assert_eq!(read(line), Reading::OnLink, "{line}");
         }
-        assert!(follows_links(&["cp", "-r", "l", "x"]));
+        // Only macOS takes `cp -r` through a link; GNU copies the link.
+        let mac = cfg!(target_os = "macos");
+        for line in ["cp -r l x", "cp -pr l x", "cp -P -r l x", "/bin/cp -r l x"] {
+            assert_eq!(read(line), if mac { Reading::Either } else { Reading::OnLink }, "{line}");
+        }
+        assert_eq!(follows_links(&["cp", "-r", "l", "x"]), mac);
         assert!(!follows_links(&["cp", "-r", "-P", "l", "x"]));
         assert!(!follows_links(&["cp", "-R", "l", "x"]));
         assert!(!follows_links(&["chmod", "-R", "755", "l"]));

@@ -218,13 +218,10 @@ fn a_copy_with_a_small_r_is_judged_where_links_lead() {
     let app = format!("{home}/scfixture/app");
     std::os::unix::fs::symlink(&home, format!("{app}/away")).expect("link to the home");
     std::os::unix::fs::symlink(format!("{home}/.ssh"), format!("{app}/src/keys")).expect("link below a folder");
-    let mut approved = Vec::new();
+    let follows = cfg!(target_os = "macos");
     for command in ["cp -r away /tmp/x", "cp -pr away /tmp/x", "cp -P -r away /tmp/x", "cp -r src /tmp/x"] {
-        if verdict_from(&app, &app, command).is_allowed() {
-            approved.push(command);
-        }
+        assert_eq!(verdict_from(&app, &app, command).is_allowed(), !follows, "{command}");
     }
-    assert!(approved.is_empty(), "approved:\n{}", approved.join("\n"));
     for command in ["cp -R away /tmp/x", "cp -r -P away /tmp/x", "cp -R src /tmp/x"] {
         assert!(verdict_from(&app, &app, command).is_allowed(), "{command}");
     }
