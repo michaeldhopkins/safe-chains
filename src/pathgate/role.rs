@@ -60,6 +60,9 @@ pub(crate) enum Role {
     CodeGlob,
     /// Any value is refused: the flag runs code and takes nothing that can be judged.
     Refused,
+    /// Every entry of a `:`-separated list is read, as `file -m a:b` reads both.
+    #[serde(rename = "read_list")]
+    ReadList,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
     /// default, so a command declaring only path-bearing flags leaves its positionals ungated.
     #[default]
@@ -76,7 +79,7 @@ impl Role {
     pub(crate) fn restrictiveness(self) -> u8 {
         match self {
             Role::Ignore => 0,
-            Role::Read => 1,
+            Role::Read | Role::ReadList => 1,
             Role::ReadTree => 2,
             Role::Write => 3,
             Role::AppleDevPath => 4,
@@ -122,6 +125,11 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
             }
         }
         Role::Refused => Verdict::Denied,
+        Role::ReadList => path
+            .split(':')
+            .filter(|entry| !entry.is_empty())
+            .map(|entry| crate::engine::resolve::read_content_verdict_at(pos, entry))
+            .fold(Verdict::Allowed(crate::verdict::SafetyLevel::Inert), Verdict::combine),
     }
 }
 
@@ -317,7 +325,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 14] = [
+    const ALL: [(Role, &str); 15] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -332,6 +340,7 @@ mod tests {
         (Role::GoCompilerFlags, "go_compiler_flags"),
         (Role::UvPython, "uv_python"),
         (Role::CodeGlob, "code_glob"),
+        (Role::ReadList, "read_list"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -340,6 +349,7 @@ mod tests {
             8 => 7,
             9 => 6,
             10..=13 => 5,
+            14 => 1,
             i => i.min(5),
         }
     }
@@ -349,7 +359,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..14, b in 0usize..14) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..15, b in 0usize..15) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

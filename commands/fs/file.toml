@@ -20,3 +20,8 @@ valued = [
     "--magic-file", "--parameter", "--separator",
     "-F", "-P", "-e", "-f", "-m",
 ]
+
+# `-f` names a list of files to identify, and `file` prints each name it reads from it. `-m` names
+# magic files, separated by `:`, whose unparsable lines `file` quotes in its errors.
+[command.path_gate]
+flags = { "-f" = "read", "--files-from" = "read", "-m" = "read_list", "--magic-file" = "read_list" }

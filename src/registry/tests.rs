@@ -6980,7 +6980,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
     for (cmd, flag, role) in gates {
         let judge = match role {
             Role::Ignore => continue,
-            Role::Read => crate::engine::resolve::read_content_verdict,
+            Role::Read | Role::ReadList => crate::engine::resolve::read_content_verdict,
             Role::ReadTree => crate::engine::resolve::read_tree_verdict,
             Role::Write => crate::engine::resolve::write_target_verdict,
             Role::Exec => crate::engine::resolve::execute_file_verdict,
@@ -7056,7 +7056,7 @@ fn every_declared_path_flag_actually_gates() {
     for (cmd, flag, role) in gates {
         let hot = match role {
             Role::Write => "/etc/sc-probe-target",
-            Role::Read => "~/.ssh/id_rsa",
+            Role::Read | Role::ReadList => "~/.ssh/id_rsa",
             Role::ReadTree => "~/.ssh/id_rsa",
             // A /tmp executor is the discriminating hot path: `write` would ALLOW it
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
@@ -7220,7 +7220,7 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
             }
             let hot = match role {
                 Role::Write => "/etc/sc-probe-target",
-                Role::Read | Role::ReadTree => "~/.ssh/id_rsa",
+                Role::Read | Role::ReadList | Role::ReadTree => "~/.ssh/id_rsa",
                 Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob => {
                     "/tmp/sc-probe/Cargo.toml"
                 }

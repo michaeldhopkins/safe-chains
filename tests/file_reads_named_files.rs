@@ -17,7 +17,9 @@ fn the_list_and_magic_files_are_judged_as_reads() {
 
 #[test]
 fn files_in_the_project_stay_approved() {
-    for line in ["file -f ./names", "file -f -", "file -m ./local x", "file --magic-file=./a:./b x", "file -F : -P elf_phnum=2 -e compress x"] {
+    for line in
+        ["file -f ./names", "file -f -", "file -m ./local x", "file --magic-file=./a:./b x", "file -F : -P elf_phnum=2 -e compress x"]
+    {
         assert!(is_safe_command(line), "`{line}` was refused");
     }
 }
