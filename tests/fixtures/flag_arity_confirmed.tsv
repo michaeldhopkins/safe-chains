@@ -6,6 +6,8 @@
 # also on the worklist.
 #
 # FORMAT: <scope>\t<flag>\t<why the declaration is right>
+hurl	--include	hurl -i/--include takes no value: it includes HTTP response headers in the output (Hurl 8.0.1 manual)
 pgbench	--log	pgbench -l/--log takes no value: it turns on the per-transaction log, whose file name --log-prefix sets (PostgreSQL 18 pgbench reference)
 railway unlink	--service	railway unlink --help shows -s, --service "Unlink a service", a switch with no value
 rg	--ignore	ripgrep --ignore takes no value: it is the boolean negation of --no-ignore that re-enables ignore files; globs use -g/--glob or --ignore-file (ripgrep 16.0.0 rg.1 / defs.rs)
+xxd	--include	xxd -i/--include takes no value: it switches output to C include file style (xxd(1))

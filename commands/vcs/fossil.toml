@@ -37,7 +37,7 @@ name = "diff"
 level = "SafeRead"
 bare = true
 tolerate_unknown_short = true
-standalone = ["--brief", "--checkin", "--context", "--diff-binary", "--exclude", "--from", "--help", "--ignore-all-space", "--ignore-blank-lines", "--ignore-case", "--ignore-eol-ws", "--ignore-space-at-eol", "--ignore-trailing-cr", "--include", "--internal", "--invert", "--no-dir-prefix", "--numstat", "--quiet", "--repository", "--show-summary", "--side-by-side", "--strip-trailing-cr", "--strip-trailing-lf", "--strip-trailing-spaces", "--strip-trailing-whitespace", "--tk", "--to", "--unified", "--verbose", "--versions", "--web", "-N", "-R", "-W", "-Z", "-b", "-c", "-h", "-i", "-q", "-r", "-u", "-v", "-w", "-y", "-z"]
+standalone = ["--brief", "--checkin", "--context", "--diff-binary", "--exclude", "--from", "--help", "--ignore-all-space", "--ignore-blank-lines", "--ignore-case", "--ignore-eol-ws", "--ignore-space-at-eol", "--ignore-trailing-cr", "--internal", "--invert", "--no-dir-prefix", "--numstat", "--quiet", "--repository", "--show-summary", "--side-by-side", "--strip-trailing-cr", "--strip-trailing-lf", "--strip-trailing-spaces", "--strip-trailing-whitespace", "--tk", "--to", "--unified", "--verbose", "--versions", "--web", "-N", "-R", "-W", "-Z", "-b", "-c", "-h", "-i", "-q", "-r", "-u", "-v", "-w", "-y", "-z"]
 valued = ["--against", "--diff-binary", "--exec-abs-paths", "--exec-rel-paths", "--from", "--internal", "--repository", "--strip-trailing-spaces", "--strip-trailing-whitespace", "--to", "--unified", "-N", "-R", "-W", "-c", "-r", "-y"]
 
 [[command.sub]]

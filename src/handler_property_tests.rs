@@ -1186,7 +1186,6 @@ proptest! {
 /// Flags whose VALUE is a program the command runs, as `(with `{p}` for the path, …)`. A wrapper
 /// flag is consumed without inspecting its value, so each of these auto-approved any path.
 const EXECUTOR_FLAGS: &[(&str, &str)] = &[
-    ("borg --rsh {p} check repo", "borg runs it to reach the repository"),
     ("borg --remote-path {p} list repo", "the borg executable on the far side"),
     ("restic --password-command {p} snapshots", "run to obtain the repo password"),
     ("helmfile --helm-binary {p} list", "the helm executable helmfile shells out to"),
@@ -2377,10 +2376,11 @@ fn a_url_is_never_an_executor() {
         assert!(!crate::is_safe_command(line), "{line} runs a URL as its executor");
     }
     // The ordinary values these flags exist for must keep working, or this is a ban rather than a
-    // rule: a bare transport name and a worktree-relative script are both legitimate here.
-    for line in ["borg --rsh ssh check repo", "borg --rsh ./transport.sh check repo"] {
+    // rule: a bare ssh transport for `--rsh` and a worktree-relative script for `--remote-path`.
+    for line in ["borg --rsh ssh check repo", "borg --remote-path ./transport.sh check repo"] {
         assert!(crate::is_safe_command(line), "{line} must stay allowed");
     }
+    assert!(!crate::is_safe_command("borg --rsh ./transport.sh check repo"), "borg --rsh only admits plain ssh");
 }
 
 /// The flag spelling and the environment spelling of one executor value must agree.

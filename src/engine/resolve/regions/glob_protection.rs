@@ -1,4 +1,9 @@
 use super::super::{Frozen, Matcher, REGIONS, ci_starts_with, current_os, metadata};
+use crate::pathctx::macos_links::{FoldKind, fold_for_protection};
+
+pub(crate) fn names_hooks_config(path: &str) -> bool {
+    metadata::matches_hooks_config(path, current_os() == "macos")
+}
 
 /// Whether a glob may expand onto a write-frozen node or a hooks config.
 pub(crate) fn glob_reaches_frozen(path: &str) -> bool {
@@ -54,35 +59,8 @@ fn normalize_glob_forms(path: &str, home: Option<&str>, fold: bool) -> Vec<Strin
 
 fn collapse_glob_abs(path: &str, fold: bool) -> String {
     let collapsed = collapse_glob_segments(path, Some('/'));
-    let mut out = if fold {
-        let lowered = collapsed.to_ascii_lowercase();
-        if lowered == "/system/volumes/data" {
-            "/".to_string()
-        } else if let Some(rest) = lowered.strip_prefix("/system/volumes/data/") {
-            format!("/{rest}")
-        } else {
-            collapsed
-        }
-    } else if collapsed == "/System/Volumes/Data" {
-        "/".to_string()
-    } else if let Some(rest) = collapsed.strip_prefix("/System/Volumes/Data/") {
-        format!("/{rest}")
-    } else {
-        collapsed
-    };
-    for firm in ["/etc", "/var", "/tmp"] {
-        let private = format!("/private{firm}");
-        let matches = if fold {
-            out.eq_ignore_ascii_case(&private) || ci_starts_with(&out, &format!("{private}/"))
-        } else {
-            out == private || out.starts_with(&format!("{private}/"))
-        };
-        if matches {
-            out = out["/private".len()..].to_string();
-            break;
-        }
-    }
-    out
+    let kind = if fold { FoldKind::SystemLinksIgnoreCase } else { FoldKind::SystemLinks };
+    fold_for_protection(&collapsed, kind).into_owned()
 }
 
 fn collapse_glob_segments(path: &str, anchor: Option<char>) -> String {

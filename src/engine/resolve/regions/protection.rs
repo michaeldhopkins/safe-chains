@@ -13,11 +13,7 @@ mod glob_protection;
 #[path = "workspace_roots.rs"]
 mod workspace_roots;
 
-pub(crate) use glob_protection::glob_reaches_frozen;
-
-pub(crate) fn names_hooks_config(path: &str) -> bool {
-    super::metadata::matches_hooks_config(path, current_os() == "macos")
-}
+pub(crate) use glob_protection::{glob_reaches_frozen, names_hooks_config};
 
 /// Whether a role is a PROTECTION (a credential/secret shield, the pinned config, or a
 /// write-freeze) rather than an admit — it makes some face stricter than an ordinary worktree.

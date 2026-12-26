@@ -221,6 +221,9 @@ mod tests {
                 for key in FORBIDDEN_EVAL_KEYS {
                     table.remove(*key);
                 }
+                if let Some(Value::Table(gate)) = table.get_mut("path_gate") {
+                    gate.remove("download");
+                }
                 if !top {
                     table.remove("description");
                 }

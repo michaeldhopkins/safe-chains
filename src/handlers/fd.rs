@@ -378,7 +378,7 @@ mod tests {
         // fd reads on after the `;` that ends a command: a second command, or another search path
         second_exec: "fd . -x ls ';' -x rm /etc/hosts",
         second_exec_batch: "fd . -X ls ';' -X rm /etc/hosts",
-        search_path_after_exec: "fd . -x ls ';' /etc",
+        search_path_after_exec: "fd . -x cat {} ';' /etc",
     }
 
     use proptest::prelude::*;
@@ -396,9 +396,9 @@ mod tests {
                 "/etc",
             ]),
         ) {
-            let line = format!("fd src {first} ls ';' {second}");
+            let line = format!("fd src {first} cat {{}} ';' {second}");
             prop_assert!(!crate::is_safe_command(&line), "{}", line);
-            let alone = format!("fd src {first} ls ';'");
+            let alone = format!("fd src {first} cat {{}} ';'");
             prop_assert!(crate::is_safe_command(&alone), "{}", alone);
         }
 

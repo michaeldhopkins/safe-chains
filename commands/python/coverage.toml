@@ -10,20 +10,20 @@ flags = { "--directory" = "write", "-d" = "write", "-o" = "write" }
 
 [[command.sub]]
 name = "report"
-standalone = ["--help", "--ignore-errors", "--include", "--no-skip-covered", "--omit", "--show-missing", "--skip-covered", "--skip-empty", "-h", "-m"]
-valued = ["--data-file", "--fail-under", "--precision", "--sort"]
+standalone = ["--help", "--ignore-errors", "--no-skip-covered", "--omit", "--show-missing", "--skip-covered", "--skip-empty", "-h", "-m"]
+valued = ["--data-file", "--fail-under", "--include", "--precision", "--sort"]
 
 [[command.sub]]
 name = "json"
 level = "SafeWrite"
-standalone = ["--help", "--ignore-errors", "--include", "--omit", "--pretty-print", "-h"]
-valued = ["--data-file", "--fail-under", "-o"]
+standalone = ["--help", "--ignore-errors", "--omit", "--pretty-print", "-h"]
+valued = ["--data-file", "--fail-under", "--include", "-o"]
 
 [[command.sub]]
 name = "html"
 level = "SafeWrite"
-standalone = ["--help", "--ignore-errors", "--include", "--omit", "--show-contexts", "--skip-covered", "--skip-empty", "-h"]
-valued = ["--data-file", "--directory", "--fail-under", "--precision", "--title", "-d"]
+standalone = ["--help", "--ignore-errors", "--omit", "--show-contexts", "--skip-covered", "--skip-empty", "-h"]
+valued = ["--data-file", "--directory", "--fail-under", "--include", "--precision", "--title", "-d"]
 
 [[command.sub]]
 name = "run"

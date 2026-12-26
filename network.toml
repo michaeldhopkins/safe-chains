@@ -78,7 +78,7 @@ local = [
 not_downloaders = [
   "artillery", "bsqldb", "bsqlodbc", "cdk", "clever", "clusterdb", "codex",
   "create-next-app", "create-react-app", "create-vite", "createdb", "createuser", "defncopy",
-  "dropdb", "dropuser", "hurl", "iperf3", "jira", "k6", "kgetcred", "kinit",
+  "dropdb", "dropuser", "hurl", "iperf", "iperf3", "jira", "k6", "kgetcred", "kinit",
   "koyeb", "masscan", "mc", "mongodump", "mongoexport", "mongoimport", "mongorestore", "mysqlcheck",
   "nix-prefetch-url", "nomad", "northflank", "oras", "pg_basebackup",
   "pg_receivewal", "pg_recvlogical", "pg_rewind", "pgbench", "railway",

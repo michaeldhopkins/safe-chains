@@ -20,7 +20,7 @@ standalone = [
     "--display-usize", "--display-volume",
     "--encrypt", "--entry-comments", "--exclude", "--fifo", "--filesync",
     "--fix", "--fixfix", "--force-descriptors", "--force-zip64", "--freshen",
-    "--from-crlf", "--grow", "--help", "--include", "--junk-paths", "--junk-sfx",
+    "--from-crlf", "--grow", "--help", "--junk-paths", "--junk-sfx",
     "--latest-time", "--license", "--log-append", "--log-info", "--more-help",
     "--move", "--must-match", "--names-stdin", "--no-dir-entries", "--no-wild",
     "--paths", "--quiet", "--recurse-paths", "--recurse-patterns", "--regex",
@@ -41,7 +41,7 @@ standalone = [
 ]
 valued = [
     "--before-date", "--compression-method", "--dot-size", "--from-date",
-    "--logfile-path", "--out", "--output-file", "--password", "--split-size",
+    "--include", "--logfile-path", "--out", "--output-file", "--password", "--split-size",
     "--suffixes", "--temp-path",
     "-O", "-P", "-Z",
     "-b", "-ds", "-lf", "-n", "-s", "-t", "-tt",
