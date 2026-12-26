@@ -145,13 +145,13 @@ fn read_loop_vars(cond: &Script) -> Vec<String> {
     let [Cmd::Simple(s)] = stmt.pipeline.commands.as_slice() else {
         return Vec::new();
     };
-    let Some((first, args)) = crate::cst::real_command(&s.words) else {
+    let Some(first) = s.words.first().map(Word::eval) else {
         return Vec::new();
     };
     if first != "read" {
         return Vec::new();
     }
-    args.iter().map(Word::eval).filter(|w| !w.starts_with('-')).collect()
+    s.words[1..].iter().map(Word::eval).filter(|w| !w.starts_with('-')).collect()
 }
 
 /// What an earlier pass of a loop may have left in the shell, held uncertain while its body is

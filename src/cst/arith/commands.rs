@@ -67,7 +67,7 @@ pub(crate) fn command_verdict(cmd: &SimpleCmd) -> Verdict {
     let subscripts = cmd.env.iter().filter_map(|(name, _)| name.split_once('[')).map(|(_, s)| expression_verdict(s));
     let words: Vec<String> = cmd.words.iter().map(Word::eval).collect();
     let descriptor = descriptor_verdict(cmd);
-    let Some(start) = crate::cst::real_command_start(&cmd.words) else {
+    let Some(start) = crate::cst::command_stateless_target_start(&cmd.words) else {
         return subscripts.fold(numeric_verdict(cmd, "", &[]).combine(descriptor), Verdict::combine);
     };
     let name = command_name(&words[start]);

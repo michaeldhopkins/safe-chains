@@ -142,10 +142,11 @@ fn collect_simple(s: &SimpleCmd, out: &mut Vec<(String, Vec<Word>)>) {
         out.push((name.clone(), vec![value.clone()]));
     }
     out.push((LAST_ARGUMENT.into(), s.words.clone()));
-    let Some((first, args)) = super::real_command(&s.words) else { return };
+    let Some(first) = s.words.first().map(Word::eval) else { return };
     if !DECLARING_COMMANDS.contains(&first.as_str()) {
         return;
     }
+    let args = &s.words[1..];
     for word in args {
         if let Some((name, value)) = split_declaration(word) {
             out.push((name, vec![value]));

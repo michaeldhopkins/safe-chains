@@ -143,15 +143,6 @@ pub(crate) fn command_stateless_target_start(words: &[Word]) -> Option<usize> {
     if STATELESS_BUILTINS.contains(&name.as_str()) { Some(i) } else { Some(0) }
 }
 
-pub(crate) fn real_command_start(words: &[Word]) -> Option<usize> {
-    command_stateless_target_start(words)
-}
-
-pub(crate) fn real_command(words: &[Word]) -> Option<(String, &[Word])> {
-    let start = real_command_start(words)?;
-    Some((words[start].eval(), &words[start + 1..]))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

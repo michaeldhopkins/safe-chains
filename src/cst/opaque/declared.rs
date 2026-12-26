@@ -31,12 +31,12 @@ pub(crate) fn named(cmd: &SimpleCmd) -> Option<Vec<String>> {
     if cmd.words.iter().any(assigns_in_arithmetic) {
         return any();
     }
-    let Some(start) = crate::cst::real_command_start(&cmd.words) else {
+    let Some(first) = cmd.words.first() else {
         return Some(Vec::new());
     };
-    let token = Token::from_raw(cmd.words[start].eval());
+    let token = Token::from_raw(first.eval());
     let name = crate::engine::resolve::invocation_name(&token).to_string();
-    let args = &cmd.words[start + 1..];
+    let args = &cmd.words[1..];
     match name.as_str() {
         "source" | "." | "let" => any(),
         "printf" if args.iter().any(|w| w.eval().starts_with("-v")) => any(),

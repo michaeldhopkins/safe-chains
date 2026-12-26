@@ -116,8 +116,8 @@ fn is_allexport(name: &str) -> bool {
 }
 
 fn allexport_change(simple: &SimpleCmd) -> Option<bool> {
-    let (first, args) = crate::cst::real_command(&simple.words)?;
-    let mut it = args.iter().map(Word::eval);
+    let first = simple.words.first().map(Word::eval)?;
+    let mut it = simple.words[1..].iter().map(Word::eval);
     match first.as_str() {
         "setopt" => it.any(|w| is_allexport(&w)).then_some(true),
         "unsetopt" => it.any(|w| is_allexport(&w)).then_some(false),
@@ -139,10 +139,10 @@ fn allexport_change(simple: &SimpleCmd) -> Option<bool> {
 
 fn simple_exports(simple: &SimpleCmd) -> bool {
     allexport_change(simple) == Some(true)
-        || crate::cst::real_command(&simple.words).is_some_and(|(f, args)| {
+        || simple.words.first().map(Word::eval).as_deref().is_some_and(|f| {
             f == "export"
-                || (matches!(f.as_str(), "declare" | "typeset")
-                    && args.iter().map(Word::eval).any(|w| w.starts_with('-') && w[1..].contains('x')))
+                || (matches!(f, "declare" | "typeset")
+                    && simple.words[1..].iter().map(Word::eval).any(|w| w.starts_with('-') && w[1..].contains('x')))
         })
 }
 
@@ -247,10 +247,10 @@ pub(crate) fn enter_statement(
                 {
                     next.allexport = change;
                 }
-                match crate::cst::real_command(&simple.words) {
-                    Some((ref f, _)) if f == "unset" => is_unset = true,
-                    Some((ref f, args)) if matches!(f.as_str(), "export" | "declare" | "typeset") && !uncertain => {
-                        record_declare_like(args, f, next, &mut handled);
+                match simple.words.first().map(Word::eval).as_deref() {
+                    Some("unset") => is_unset = true,
+                    Some(f @ ("export" | "declare" | "typeset")) if !uncertain => {
+                        record_declare_like(&simple.words[1..], f, next, &mut handled);
                     }
                     _ if uncertain && simple_exports(simple) => compound_exports = true,
                     _ => {}
