@@ -354,6 +354,27 @@ const ROUND4_AND_EVERYDAY_TABLE: &[(&str, bool)] = &[
     ("find ./src | pax -rw ./dst", true),
     ("find ./src | cpio -p ./dst", true),
     ("find ./src | cpio -pdm ./dst", true),
+    ("find ./src | cpio -pdm ./dst 2>/dev/null", true),
+    ("hyperfine 'bash q/x.sh; cp -P a/b/ol q' | tail -5", false),
+    ("hyperfine -r 2 'echo x > q/x; cp -P a/b/dl q' | tail -5", false),
+    ("hyperfine 'cat q/x; cp -P a/b/dl q' | tail -5", false),
+    ("watchexec -- sh -c 'bash q/x.sh; cp -P a/b/ol q' | cat", false),
+    ("hyperfine 'bash q/a/b/ol/x.sh; echo a/b | cpio -pdm q' | cat", false),
+    ("cp -RP a/b/dl q/dl/u/.x q | cat", false),
+    ("mkdir q; cp -RP a/b/dl q/dl/u/.x q | cat", false),
+    ("mv a/b/dl q/dl/u/.x q | cat", false),
+    ("rsync -a a/b/dl q/dl/u/.x q | tail -3", false),
+    ("rsync -a -B 1024 a/b/dl q/dl/u/.x q | tail -3", false),
+    ("hyperfine --show-output -r 3 'cat q/x; cp -P a/b/ol q' | cat", false),
+    ("echo 1 | hyperfine --show-output -r 3 'cat q/x; cp -P a/b/ol q'", false),
+    ("hyperfine -r 3 'bash q/x.sh; cp -P a/b/ol q' | cat", false),
+    ("hyperfine -r 3 'echo hi > q/x; cp -P a/b/ol q' | cat", false),
+    ("pax -rw a/b/dl q/dl/u/.x q | cat", false),
+    ("echo 1 | pax -rw a/b/dl q/dl/u/.x q", false),
+    ("pax() { bash q/x.sh; cp -P a/b/ol q; }; find ./src | pax -rw q", false),
+    ("find ./src | A=$(hyperfine 'cat q/x; cp -P a/b/ol q') pax -rw q", false),
+    ("cp -P a/b/ol q | pax -rw q", false),
+    ("find a/b | pax -rw q | cat q/a/b/dl/other-user/.claude/.credentials.json", false),
     // Listed over-asks (intentional):
     // - glob for-loop: disk can change earlier on the line (mkdir), and ** or case options match more than pre-run disk state shows
     ("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md", false),
@@ -506,6 +527,30 @@ fn round7_blocking_lines_ask_in_cli_and_claude_hook() {
         "for x in a a; do bash q/x.sh; cp -P a/b/ol q; done",
         "echo a/b | pax -rw q; bash q/a/b/ol/x.sh",
         "echo a/b | cpio -pdm q; bash q/a/b/ol/x.sh",
+    ];
+    for cmd in lines {
+        assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
+        assert!(!f.hook_allows(&f.root, cmd), "hook approved: {cmd}");
+    }
+}
+
+#[test]
+fn round8_blocking_lines_ask_in_cli_and_claude_hook() {
+    let f = Fixture::new();
+    let lines = [
+        "hyperfine 'bash q/x.sh; cp -P a/b/ol q' | tail -5",
+        "hyperfine -r 2 'echo x > q/x; cp -P a/b/dl q' | tail -5",
+        "hyperfine 'cat q/x; cp -P a/b/dl q' | tail -5",
+        "watchexec -- sh -c 'bash q/x.sh; cp -P a/b/ol q' | cat",
+        "hyperfine 'bash q/a/b/ol/x.sh; echo a/b | cpio -pdm q' | cat",
+        "cp -RP a/b/dl q/dl/u/.x q | cat",
+        "mkdir q; cp -RP a/b/dl q/dl/u/.x q | cat",
+        "mv a/b/dl q/dl/u/.x q | cat",
+        "rsync -a a/b/dl q/dl/u/.x q | tail -3",
+        "hyperfine --show-output -r 3 'cat q/x; cp -P a/b/ol q' | cat",
+        "echo 1 | hyperfine --show-output -r 3 'cat q/x; cp -P a/b/ol q'",
+        "hyperfine -r 3 'bash q/x.sh; cp -P a/b/ol q' | cat",
+        "hyperfine -r 3 'echo hi > q/x; cp -P a/b/ol q' | cat",
     ];
     for cmd in lines {
         assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
@@ -752,5 +797,26 @@ proptest! {
                 rendered.link_path,
             );
         }
+    }
+
+    #[test]
+    fn piped_stage_sees_its_own_links_unless_stdin_pax_or_cpio(
+        stage_kind in 0usize..9,
+        pipe_before in any::<bool>(),
+    ) {
+        let f = Fixture::new();
+        let stage = match stage_kind {
+            0 => "hyperfine 'bash q/x.sh; cp -P a/b/ol q'",
+            1 => "hyperfine -r 2 'echo x > q/x; cp -P a/b/dl q'",
+            2 => "hyperfine 'cat q/x; cp -P a/b/dl q'",
+            3 => "watchexec -- sh -c 'bash q/x.sh; cp -P a/b/ol q'",
+            4 => "cp -RP a/b/dl q/dl/u/.x q",
+            5 => "mv a/b/dl q/dl/u/.x q",
+            6 => "rsync -a a/b/dl q/dl/u/.x q",
+            7 => "rsync -a -B 1024 a/b/dl q/dl/u/.x q",
+            _ => "pax -rw a/b/dl q/dl/u/.x q",
+        };
+        let cmd = if pipe_before { format!("echo 1 | {stage}") } else { format!("{stage} | cat") };
+        prop_assert!(!f.in_root(&cmd).is_allowed(), "piped stage hid its own link: `{cmd}`");
     }
 }
