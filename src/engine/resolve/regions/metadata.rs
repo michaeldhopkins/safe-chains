@@ -496,4 +496,22 @@ mod tests {
             assert_eq!(classify_text("_agent\u{17F}/hooks.json").write_locus, LocalLocus::WorktreeTrusted);
         });
     }
+
+    #[test]
+    fn yt_dlp_conf_is_write_frozen_everywhere_while_other_conf_stays_ordinary() {
+        for path in ["yt-dlp.conf", "downloads/yt-dlp.conf", "a/b/yt-dlp.conf", "/tmp/r/yt-dlp.conf"] {
+            let role = classify_text(path);
+            assert_eq!(role.write_locus, LocalLocus::WorktreeTrusted, "{path}");
+            assert_eq!(role.rebind_locus, LocalLocus::WorktreeTrusted, "{path}");
+            assert!(role.read_locus <= LocalLocus::WorktreeTrusted, "{path} stays readable");
+        }
+        super::super::with_os("macos", || {
+            for path in ["YT-DLP.CONF", "Yt-Dlp.Conf", "downloads/YT-DLP.CONF", "yt-dlp.c\u{FF4F}nf"] {
+                assert_eq!(classify_text(path).write_locus, LocalLocus::WorktreeTrusted, "macos: {path}");
+            }
+        });
+        for ordinary in ["app.conf", "downloads/app.conf", "*.conf", "yt-dlp.txt"] {
+            assert_eq!(classify_text(ordinary).write_locus, LocalLocus::Worktree, "{ordinary}");
+        }
+    }
 }

@@ -348,8 +348,9 @@ mod tests {
         words.iter().map(|w| Token::from_test(w)).collect()
     }
 
-    const PROTECTED: &[&str] =
-        &["opencode.json", "opencode.jsonc", ".envrc", ".safe-chains.toml", ".git", ".jj", ".hg", ".sl", ".opencode"];
+    const PROTECTED: &[&str] = &[
+        "opencode.json", "opencode.jsonc", "yt-dlp.conf", ".envrc", ".safe-chains.toml", ".git", ".jj", ".hg", ".sl", ".opencode",
+    ];
 
     fn invocation_for(cmd: &str, source: DownloadSource, url: &str, remote: &str) -> Vec<Token> {
         match source {
@@ -472,6 +473,63 @@ mod tests {
             words.extend(base[1..].iter().map(|s| (*s).to_string()));
             let built: Vec<Token> = words.iter().map(|w| Token::from_test(w)).collect();
             prop_assert!(check_download(source, &built), "unlisted flag `{flag}` was not denied on `{cmd}`: {:?}", words);
+        }
+
+        #[test]
+        fn curl_output_holding_hash_digit_always_denies(
+            flag in prop_oneof![Just("-o"), Just("--output"), Just("-sSo")],
+            prefix in prop_oneof![Just(""), Just("sub/"), Just("opencode")],
+            digit in 0u8..=9,
+            suffix in prop_oneof![Just(""), Just(".json"), Just("/out")],
+            globoff in any::<bool>(),
+        ) {
+            let out = format!("{prefix}#{digit}{suffix}");
+            let mut words = vec!["curl"];
+            if globoff {
+                words.push("-g");
+            }
+            words.push(flag);
+            words.push(&out);
+            words.push("https://example.com/{a}");
+            prop_assert!(check_download(DownloadSource::Curl, &toks(&words)), "curl output `{out}` was not denied");
+        }
+
+        #[test]
+        fn scp_mixing_local_and_remote_sources_denies_in_either_order(
+            local in prop_oneof![Just("a.txt"), Just("downloads/opencode.json"), Just("sub/file")],
+            remote in prop_oneof![Just("h:b"), Just("user@host:dir/file.tgz")],
+            dest in prop_oneof![Just("."), Just("downloads/")],
+            remote_first in any::<bool>(),
+        ) {
+            let words = if remote_first {
+                vec!["scp", remote, local, dest]
+            } else {
+                vec!["scp", local, remote, dest]
+            };
+            prop_assert!(check_download(DownloadSource::Scp, &toks(&words)), "mixed scp `{:?}` was not denied", words);
+        }
+
+        #[test]
+        fn remote_path_with_any_shell_metacharacter_or_quote_denies_scp_and_rsync(
+            ch in prop::sample::select(vec![';', '|', '&', '(', ')', '<', '>', '`', '$', '\'', '"']),
+            prefix in prop_oneof![Just("h:"), Just("user@h:dir/"), Just("scp://h/"), Just("rsync://h/mod/"), Just("h::mod/")],
+            dest in prop_oneof![Just("."), Just("downloads/")],
+            dry_run in any::<bool>(),
+        ) {
+            let remote = format!("{prefix}a{ch}b");
+            prop_assert!(
+                check_download(DownloadSource::Scp, &toks(&["scp", &remote, dest])),
+                "scp allowed remote `{remote}`"
+            );
+            let rsync_words = if dry_run {
+                vec!["rsync", "-n", &remote, dest]
+            } else {
+                vec!["rsync", &remote, dest]
+            };
+            prop_assert!(
+                check_download(DownloadSource::Rsync, &toks(&rsync_words)),
+                "rsync allowed remote `{remote}` (dry_run={dry_run})"
+            );
         }
     }
 
