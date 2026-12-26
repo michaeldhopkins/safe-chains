@@ -12,7 +12,7 @@ fn verdict_in_project(command: &str) -> Verdict {
 }
 
 #[test]
-fn command_prefix_braces_and_small_holes_all_ask() {
+fn command_prefix_and_brace_holes_all_ask() {
     let must_ask = [
         "if command export SPEC_OPTS=-r/tmp/x.rb; then bundle exec rspec; fi",
         "if command -p export SPEC_OPTS=-r/tmp/x.rb; then bundle exec rspec; fi",
@@ -66,6 +66,14 @@ fn command_prefix_braces_and_small_holes_all_ask() {
         "{export,X=/etc/x}; rm $X",
         "{export,SPEC_OPTS=-r/tmp/x.rb}; bundle exec rspec",
         "X=./a; {export,X=/etc/x}; rm $X",
+    ];
+    let approved: Vec<&str> = must_ask.into_iter().filter(|cmd| verdict_in_project(cmd) != Verdict::Denied).collect();
+    assert!(approved.is_empty(), "lines unexpectedly approved ({}):\n  {}", approved.len(), approved.join("\n  "));
+}
+
+#[test]
+fn loop_ruby_and_compiler_holes_all_ask() {
+    let must_ask = [
         "if export SPEC_OPTS=-r/tmp/x.rb; then bundle exec rspec; fi",
         "while export SPEC_OPTS=-r/tmp/x.rb; do bundle exec rspec; done",
         "if false; then :; elif export SPEC_OPTS=-r/tmp/x.rb; then bundle exec rspec; fi",

@@ -290,10 +290,8 @@ pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: 
                     return Verdict::Denied;
                 }
             }
-            WalkItem::Positional { start } => {
-                if crate::pathgate::judge_operand(crate::pathgate::Role::Exec, tokens[start + 1].as_str()) {
-                    return Verdict::Denied;
-                }
+            WalkItem::Positional { start } if crate::pathgate::judge_operand(crate::pathgate::Role::Exec, tokens[start + 1].as_str()) => {
+                return Verdict::Denied;
             }
             _ => {}
         }

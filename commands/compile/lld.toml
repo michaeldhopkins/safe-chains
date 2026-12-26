@@ -13,7 +13,7 @@ standalone = [
     "--no-demangle", "--no-entry", "--no-gc-sections", "--no-threads",
     "--no-undefined", "--no-whole-archive", "--start-group", "--strip-all",
     "--strip-debug", "--threads", "--version", "--whole-archive",
-    "-(", "-)", "-?", "-Bdynamic", "-Bstatic", "-Bsymbolic", "-S",
+    "-?", "-Bdynamic", "-Bstatic", "-Bsymbolic", "-S",
     "-dead_strip", "-h", "-no_compact_unwind", "-nostdlib", "-pie", "-r",
     "-s", "-shared", "-static", "-v",
 ]

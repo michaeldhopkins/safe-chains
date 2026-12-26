@@ -9,3 +9,4 @@ cc c3ac94cf9f663610e6b60a8396c2fbbddb452677ec0f74fde0e99bcb14c150e1 # shrinks to
 cc 5ec372bb5ecb4372c3bdbbdb39f9a4e2754b7f5f33f1cf812239249a569c0c2f # shrinks to entry_idx = 279, opt = "-D-", path = "/tmp/evil"
 cc c73cf7a6b091d7a4be26bcad7839f4b147ca3a51db69fcfb4c5fb8dcd3ef303e # shrinks to entry_idx = 749, opt = "/OUT:", path = "/tmp/evil"
 cc c293fa36a5593eaa128b4d849c959d01205f2c22052b681b8b4110112950f746 # shrinks to entry_idx = 289, opt = "-MF", path = "../outside/x"
+cc a9991a607edd0e66c0996cc14965392fc5f6e2d1278c4bbfbd2cf97ae32f6e54 # shrinks to entry_idx = 349, opt = "-Da", path = "../../outside/x"

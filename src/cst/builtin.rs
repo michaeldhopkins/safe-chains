@@ -157,7 +157,8 @@ mod tests {
             let expected = STATELESS_BUILTINS.contains(&builtin);
             prop_assert_eq!(allowed_behind_command(builtin), expected, "{}", builtin);
             prop_assert!(allowed_behind_command(&external), "{}", external);
-            prop_assert!(allowed_behind_command(&format!("/usr/bin/{builtin}")));
+            let abs = format!("/usr/bin/{builtin}");
+            prop_assert!(allowed_behind_command(&abs));
         }
 
         #[test]

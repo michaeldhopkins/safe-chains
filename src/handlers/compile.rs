@@ -150,7 +150,10 @@ fn wl_passthrough_ok(parts: &[&str], has_outside_operand: bool) -> bool {
     let Some(policy) = crate::registry::command_policy("lld") else {
         return false;
     };
-    let tokens: Vec<Token> = std::iter::once("ld.lld").chain(parts.iter().copied()).map(|w| Token::from_raw(w.to_string())).collect();
+    let tokens: Vec<Token> = std::iter::once("ld.lld")
+        .chain(parts.iter().copied())
+        .map(|w| Token::from_raw(w.to_string()))
+        .collect();
     dispatch_inner("lld", &tokens, policy, SafetyLevel::SafeWrite, &[], true, has_outside_operand).is_allowed()
 }
 
@@ -250,7 +253,7 @@ fn consume_option(
     let bad = rest.strip_prefix('=').map_or_else(
         || {
             rest.starts_with('-')
-                || (flag.len() == 2 && !rest.starts_with(['.', '/']) && rest.contains('~'))
+                || (flag.len() == 2 && !rest.starts_with(['.', '/']) && (rest.contains('~') || rest.contains("..")))
                 || (rest.contains('=') && !(matches!(flag, "-D" | "-d") && cmd != "gnatmake"))
                 || value_is_refused(cmd, flag, rest, None)
                 || (rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) && outside_next())
