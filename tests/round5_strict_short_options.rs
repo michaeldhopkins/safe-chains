@@ -150,12 +150,15 @@ fn all_short_path_role_flags() -> BTreeSet<(String, char, String)> {
 }
 
 /// Named, proved exemptions where `-{front}{target}` is NOT a cluster hiding `-{target}`:
-/// currently empty under the strict short-option rule.
-const PROVED_PREFIX_EXEMPTIONS: &[(&str, char, char, &str)] = &[];
+/// Apple's `Rez(1)` declares `-ro` as an exact standalone whole-word option (`mapReadOnly`);
+/// `Rez` does not cluster short flags, and `-o` is its separate output-file option.
+const PROVED_PREFIX_EXEMPTIONS: &[(&str, char, char, &str)] =
+    &[("Rez", 'r', 'o', "Rez declares -ro as an exact standalone whole-word option (mapReadOnly)")];
 
 fn outside_witness_for(role: &str) -> &'static str {
     match role {
         "dotnet_logger" => "trx;LogFileName=/Users/x/.zshrc",
+        "write" => "~/notes.txt",
         "exec" | "plugin" | "apple_dev_path" | "command_line" | "remote_shell" | "uv_config_file" | "uv_python" => "/tmp/evil",
         "go_ldflags" => "-linkmode=external -extld=/tmp/evil",
         "go_compiler_flags" => "-B/tmp/evil",
