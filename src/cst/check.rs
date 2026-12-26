@@ -210,21 +210,20 @@ pub(crate) fn is_safe_script(script: &Script) -> bool {
 }
 
 pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
-    let run_stages = || {
-        let (mut stream, mut items): (Option<String>, _) = (None, crate::pathctx::item_shape::UNKNOWN);
-        pipeline
-            .commands
-            .iter()
-            .enumerate()
-            .fold(Verdict::Allowed(SafetyLevel::Inert), |acc, (stage, cmd)| {
+    let run = |wrap: &mut dyn FnMut(usize, &mut dyn FnMut() -> Verdict) -> Verdict| {
+        let (mut stream, mut items, mut acc) = (None::<String>, crate::pathctx::item_shape::UNKNOWN, Verdict::Allowed(SafetyLevel::Inert));
+        for (stage, cmd) in pipeline.commands.iter().enumerate() {
+            acc = acc.combine(wrap(stage, &mut || {
                 let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
                 let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
                 items = super::opaque::stage_shape(cmd, items);
                 stream = (stage + 1 < pipeline.commands.len()).then(|| stage_output_repr(cmd, stream.as_deref()));
-                acc.combine(v)
-            })
+                v
+            }));
+        }
+        acc
     };
-    if pipeline.commands.len() > 1 { super::link_effects::eval_pipeline_verdict(pipeline, run_stages) } else { run_stages() }
+    if pipeline.commands.len() > 1 { super::link_effects::eval_pipeline_verdict(pipeline, run) } else { run(&mut |_, f| f()) }
 }
 
 /// The sentinel operand fed to an injecting consumer when the source is unknown/unmodeled. The

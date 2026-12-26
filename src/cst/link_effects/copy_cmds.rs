@@ -1,4 +1,4 @@
-//! Pure classification of `rsync`, `ditto`, and `pax -rw` into [`LinkEffect`].
+//! Pure classification of `rsync`, `ditto`, `pax -rw`, and `cpio -p` into [`LinkEffect`].
 
 use super::{LinkEffect, TransferKind, has_dynamic_word, step_short};
 
@@ -78,7 +78,7 @@ pub(super) fn classify_pax(args: &[String]) -> LinkEffect {
         return LinkEffect::Unpinned { moved: false };
     }
     match operands {
-        [dest] if !has_dynamic_word(dest) => LinkEffect::None,
+        [dest] if !has_dynamic_word(dest) => LinkEffect::Transfer { dest: dest.clone(), sources: Vec::new(), kind: TransferKind::Link },
         [sources @ .., dest] if !sources.is_empty() && !has_dynamic_word(dest) => LinkEffect::Transfer {
             dest: dest.clone(),
             sources: sources.to_vec(),
@@ -86,6 +86,29 @@ pub(super) fn classify_pax(args: &[String]) -> LinkEffect {
         },
         _ => LinkEffect::Unpinned { moved: false },
     }
+}
+
+pub(super) fn classify_cpio(args: &[String]) -> LinkEffect {
+    let mut dest = None;
+    for valued in [&b"CDEFHIMORW"[..], b"CDEFHIMORWf"] {
+        let (mut has_p, mut bad) = (false, false);
+        let parsed =
+            super::parse_operands(args, valued, &["--file", "--format", "--owner", "--passphrase", "--directory"], false, |l, s| {
+                let name = l.map(|(n, _)| n);
+                has_p |= name == Some("pass-through") || matches!(s, Some(b'p' | b'W'));
+                bad |= name == Some("directory") || matches!(s, Some(b'D' | b'W'));
+                true
+            });
+        let Some((_, ops)) = parsed else { return LinkEffect::Unpinned { moved: false } };
+        if !has_p {
+            continue;
+        }
+        match ops.as_slice() {
+            [d] if !bad && !has_dynamic_word(d) && dest.as_ref().is_none_or(|prev| prev == d) => dest = Some(d.clone()),
+            _ => return LinkEffect::Unpinned { moved: false },
+        }
+    }
+    dest.map_or(LinkEffect::None, |dest| LinkEffect::Transfer { dest, sources: Vec::new(), kind: TransferKind::Link })
 }
 
 fn classify_last_operand(args: &[String], is_rsync: bool) -> LinkEffect {

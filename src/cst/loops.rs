@@ -18,30 +18,21 @@ use super::check::{
 use super::{Branch, Cmd, Script, Word, WordPart};
 use crate::verdict::Verdict;
 
-const MAX_FOR_GLOB_NAMES: usize = 200;
-
 pub(super) fn for_verdict(var: &str, items: &[Word], body: &Script, redirs: &[super::Redir]) -> Verdict {
     let redir_v = redirect_verdict(redirs).combine(crate::envvars::loop_var_verdict(var, items));
     if let Verdict::Denied = redir_v {
         return Verdict::Denied;
     }
     let items_v = words_sub_verdict(items);
-    let carried = Carried::enter(&[body], Some(var));
+    let _carried = Carried::enter(&[body], Some(var));
     let body_v = match literal_values(items) {
-        Some(values) if values.len() <= 1 => each_value(var, items, body, &values),
-        Some(values) => run_for_loop(|| each_value(var, items, body, &values)),
-        None => match (!carried.cwd_changed && !carried.var_reassigned).then(|| glob_values(items)).flatten() {
-            Some(values) => {
-                let _glob = super::link_effects::enter_for_glob(var.to_string(), values);
-                run_for_loop(|| opaque_items(var, items, body))
-            }
-            None => {
-                let _conc = crate::pathctx::line_links::enter_concurrent();
-                super::link_effects::judge_twice(|| opaque_items(var, items, body), Verdict::combine, || Verdict::Denied)
-            }
-        },
+        Some((values, count)) if count <= 1 => each_value(var, items, body, &values),
+        Some((values, _)) => run_for_loop(|| each_value(var, items, body, &values)),
+        None => {
+            let _conc = crate::pathctx::line_links::enter_concurrent();
+            super::link_effects::judge_twice(|| opaque_items(var, items, body), Verdict::combine, || Verdict::Denied)
+        }
     };
-    drop(carried);
     items_v.combine(body_v).combine(redir_v)
 }
 
@@ -81,37 +72,6 @@ fn rerun_loop_concurrent(prev: Verdict, run: impl FnMut() -> Verdict) -> Verdict
         return Verdict::Denied;
     }
     prev.combine(super::link_effects::judge_twice(run, Verdict::combine, || Verdict::Denied))
-}
-
-fn glob_values(items: &[Word]) -> Option<Vec<String>> {
-    if items.is_empty() || crate::pathctx::line_links::any_active() || crate::pathctx::line_links::is_concurrent() {
-        return None;
-    }
-    let mut values = Vec::new();
-    for item in items {
-        let words = if literal_word(item) {
-            item.expand()
-        } else if let Some(known) = super::opaque::known_words(item) {
-            known
-        } else {
-            let pat = item.eval();
-            if pat.starts_with(['/', '~']) || pat.contains("..") || !crate::engine::resolve::read_tree_verdict(&pat).is_allowed() {
-                return None;
-            }
-            super::opaque::glob::shell_word(item)?
-        };
-        if words
-            .iter()
-            .any(|w| w.is_empty() || w.starts_with('-') || w.contains(['*', '?', '[', '$', '~', '\n']))
-        {
-            return None;
-        }
-        values.extend(words);
-        if values.len() > MAX_FOR_GLOB_NAMES {
-            return None;
-        }
-    }
-    (!values.is_empty()).then_some(values)
 }
 
 pub(super) fn while_verdict(cond: &Script, body: &Script, redirs: &[super::Redir]) -> Verdict {
@@ -191,23 +151,24 @@ fn opaque_items(var: &str, items: &[Word], body: &Script) -> Verdict {
 /// `None` when any word holds an unknown expansion, a substitution, a glob character (quoted or
 /// not, since an unquoted `$f` is globbed) or a `~`, or when the
 /// list is empty (`for x; do` walks the positional parameters).
-pub(super) fn literal_values(items: &[Word]) -> Option<Vec<String>> {
+pub(super) fn literal_values(items: &[Word]) -> Option<(Vec<String>, usize)> {
     if items.is_empty() {
         return None;
     }
-    let mut values: Vec<String> = Vec::new();
+    let (mut values, mut count) = (Vec::new(), 0usize);
     for item in items {
         let words = if literal_word(item) { item.expand() } else { super::opaque::known_words(item)? };
         if words.iter().any(|w| w.contains(['*', '?', '['])) || super::opaque::glob::word_has_extended_glob(item) {
             return None;
         }
+        count += words.len();
         for value in words {
             if !values.contains(&value) {
                 values.push(value);
             }
         }
     }
-    Some(values)
+    Some((values, count))
 }
 
 fn literal_word(word: &Word) -> bool {
@@ -249,8 +210,6 @@ struct Carried {
     _vars: Vec<crate::pathctx::VarGuard>,
     _cwd: Option<crate::pathctx::Guard>,
     _rails: crate::pathctx::rails_env::RailsDbEnvGuard,
-    cwd_changed: bool,
-    var_reassigned: bool,
 }
 
 impl Carried {
@@ -268,21 +227,19 @@ impl Carried {
         for name in effects.funcs {
             poison_function(name);
         }
-        let var_reassigned = loop_var.is_some_and(|v| effects.vars.iter().any(|n| n == v));
-        let cwd_changed = effects.cwd != super::cd::CwdEffect::Stay;
         let mut carried_scripts: Vec<&Script> = scripts.to_vec();
         carried_scripts.extend(defined);
         let carried_vars: Vec<String> = effects.vars.into_iter().filter(|n| Some(n.as_str()) != loop_var).collect();
         let rails = crate::pathctx::rails_env::enter_carried(&carried_scripts, &carried_vars);
         let mut vars = Vec::new();
         super::scope_budget::rebind_uncertain(carried_vars, &mut vars);
-        let cwd = cwd_changed.then(|| {
+        let cwd = (effects.cwd != super::cd::CwdEffect::Stay).then(|| {
             crate::pathctx::enter_cwd_with_glob(
                 Some(crate::pathctx::UNRESOLVED_CWD.to_string()),
                 effects.cwd == super::cd::CwdEffect::ExtendedGlob,
             )
         });
-        Carried { _vars: vars, _cwd: cwd, _rails: rails, cwd_changed, var_reassigned }
+        Carried { _vars: vars, _cwd: cwd, _rails: rails }
     }
 }
 
