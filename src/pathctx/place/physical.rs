@@ -12,7 +12,7 @@
 //! which the kernel resolves through the link.
 //!
 //! The lookup happens when the hook decides, not when the shell runs the command. Names an
-//! earlier part of the same line may have created, copied, moved, or unpacked as links are
+//! earlier part of the same line may have created, copied, or moved as links are
 //! recorded in `pathctx::line_links` and checked during this walk, so later paths on that line
 //! cannot trust them. Another process racing the decision can still change the disk in between,
 //! and no check made before execution can close that window. Recorded in

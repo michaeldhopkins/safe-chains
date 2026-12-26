@@ -113,6 +113,22 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
     let words: Vec<&str> = tokens[1..].iter().map(Token::as_str).collect();
     let skip = crate::handlers::coreutils::find_skip::skip_of(&words);
     let walk = Walk { skip: &skip, ..Walk::items(true, frozen_reach::find_follows(&words)) };
+    let run_once = || walk_find_expr(tokens, &bases, safe_standalone, safe_valued, maxdepth_zero, walk);
+    if words.iter().any(|w| matches!(*w, "-exec" | "-execdir")) {
+        let _conc = crate::pathctx::line_links::enter_concurrent();
+        return crate::cst::link_effects::judge_twice(run_once, Verdict::combine, || Verdict::Denied);
+    }
+    run_once()
+}
+
+fn walk_find_expr(
+    tokens: &[Token],
+    bases: &[&str],
+    safe_standalone: &[String],
+    safe_valued: &[String],
+    maxdepth_zero: bool,
+    walk: Walk,
+) -> Verdict {
     let mut level = SafetyLevel::Inert;
     let mut i = 1;
     while i < tokens.len() {
@@ -121,24 +137,15 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         if s == "-exec" || s == "-execdir" {
             let cmd_start = i + 1;
             let rest: Vec<&str> = tokens[cmd_start..].iter().map(Token::as_str).collect();
-            let Some((group_level, consumed)) = judge_exec_group(s, &rest, &bases, maxdepth_zero, walk) else {
+            let Some((group_level, consumed)) = judge_exec_group(s, &rest, bases, maxdepth_zero, walk) else {
                 return Verdict::Denied;
             };
             level = level.max(group_level);
             i = cmd_start + consumed;
             continue;
         }
-        // `-delete` removes every match, so it is a DESTROY bound to the traversal bases exactly
-        // as `-exec rm {}` is. It deliberately does NOT live in the read-only standalone list:
-        // membership there costs nothing, so it would be admitted with no locus reasoning at all.
-        // Routing it through the same delegation is what makes the two spellings of one operation
-        // agree STRUCTURALLY — one code path, the same bases — instead of by a test that can
-        // drift, and `find / -delete` inherits its refusal the way `find / -exec rm {}` already
-        // has one. Modelled as `rm -r`, not `rm`: `-delete` implies `-depth` and removes
-        // directories bottom-up, so the recursive spelling is both the accurate analogue and the
-        // more conservative one.
         if s == "-delete" {
-            for base in &bases {
+            for base in bases {
                 let judge = |bound: &str| crate::argv_verdict(&shell_words::join(["rm", "-r", bound]));
                 match frozen_reach::judged_over(base, walk, judge) {
                     Verdict::Denied => return Verdict::Denied,
@@ -148,17 +155,14 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
             i += 1;
             continue;
         }
-        // A path operand, a primary's value, or an operator (`(` `)` `!` `,`).
         if !s.starts_with('-') {
             i += 1;
             continue;
         }
-        // Global query-optimisation level `-O2`/`-Ofind` (glued).
         if s.starts_with("-O") {
             i += 1;
             continue;
         }
-        // A read-only VALUED primary consumes its value; `-newer`/`-newerXY` take a reference.
         if crate::policy::takes_next_word(safe_standalone, safe_valued, s) || s.starts_with("-newer") {
             i += 2;
             continue;
@@ -167,7 +171,6 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
             i += 1;
             continue;
         }
-        // Anything else — `-ok*`, `-fprint*`/`-fls`, or an unknown/newer primary — denies.
         return Verdict::Denied;
     }
     Verdict::Allowed(level)
@@ -183,7 +186,7 @@ fn judge_exec(exec: &[&str], base: &str, walk: Walk) -> Verdict {
             })
             .collect();
         let _mark = crate::cst::netargs::enter(true);
-        crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(&words)))
+        crate::argv_verdict(&shell_words::join(&words))
     };
     let verdict = frozen_reach::judged_over(base, walk, |bound| {
         let item = if bound.ends_with("/f") { format!("{bound}{}", crate::parse::UNKNOWN_CONTENT) } else { bound.to_string() };
@@ -236,7 +239,6 @@ fn judge_exec_action(exec: &[&str], bases: &[&str], execdir: bool, maxdepth_zero
                 }
             }
         }
-        let _probes = crate::pathctx::line_links::enter_probe_batch();
         for (dir, item_base) in runs_in {
             let _there = crate::pathctx::enter_cwd(dir);
             let mut verdict = judge_exec(exec, &item_base, walk);
@@ -245,7 +247,7 @@ fn judge_exec_action(exec: &[&str], bases: &[&str], execdir: bool, maxdepth_zero
                     verdict,
                     exec,
                     |w| w.starts_with("{}"),
-                    |words| crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(words))),
+                    |words| crate::argv_verdict(&shell_words::join(words)),
                 );
             }
             match verdict {

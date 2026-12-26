@@ -107,9 +107,8 @@ owed = [
 "src/cst/link_effects/classify.rs" = [
   "every_link_keeping_cp_flag_records_its_destination",
   "plain_cp_with_non_link_flags_never_records_a_link",
-  "git_and_jj_safe_subs_never_record_links_while_tree_mutators_do",
+  "rsync_last_operand_or_unpinned_never_misrecords_a_trailing_flag_value",
 ]
-"src/cst/link_effects/opaque_cmds.rs" = ["src/cst/link_effects/classify.rs::git_and_jj_safe_subs_never_record_links_while_tree_mutators_do"]
 "src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",

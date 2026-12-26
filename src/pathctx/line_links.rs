@@ -1,18 +1,11 @@
-//! Names earlier parts of the same command line may have created, copied, moved, or unpacked as
-//! links.
-//!
-//! safe-chains inspects the disk before the shell runs the line, so a symlink made by an earlier
-//! command on the line is not on disk yet. Every path checked later on that line goes through
-//! `place/physical.rs` and `chdir_lands`, which consult this record under two rules:
-//! 1. a path at or below a name the line may have made as a link asks;
-//! 2. a path with `..` after a component asks once anything on the line may have made a link
-//!    anywhere it could cross.
+//! Names earlier parts of the same command line may have created, copied, or moved as links,
+//! moved directories whose `..` can no longer be trusted, and plain files made by `>` redirects.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use super::lexical::{expand_home, lexical_join, names_data_volume_dotdot};
-use super::place::{here_below, physical};
-use super::{UNRESOLVED_CWD, cwd, folder, root};
+use super::place::{folder_below, here_below, physical};
+use super::{UNRESOLVED_CWD, cwd, folder};
 use crate::engine::resolve::regions::AnyCase;
 
 const MAX_RECORDED: usize = 128;
@@ -21,99 +14,105 @@ const NO_CWD_BASE: &str = "/__SAFE_CHAINS_REL__";
 #[derive(Clone, Default, Debug)]
 pub(crate) struct LineLinks {
     named: Vec<AnyCase>,
-    opaque_dirs: Vec<AnyCase>,
-    opaque_anywhere: bool,
+    moved_sources: Vec<AnyCase>,
+    plain_files: Vec<AnyCase>,
     unpinned_link: bool,
+    moved_any: bool,
+    effect_version: u64,
 }
 
 impl LineLinks {
     pub(crate) fn is_empty(&self) -> bool {
-        self.named.is_empty() && self.opaque_dirs.is_empty() && !self.opaque_anywhere && !self.unpinned_link
+        self.named.is_empty() && self.moved_sources.is_empty() && !self.unpinned_link && !self.moved_any
     }
 
     pub(crate) fn merge(&mut self, other: LineLinks) {
-        self.opaque_anywhere |= other.opaque_anywhere;
-        self.unpinned_link |= other.unpinned_link;
-        for path in other.named {
-            self.push_named(path);
+        if other.unpinned_link {
+            self.mark_flag(true);
         }
-        for dir in other.opaque_dirs {
-            self.push_opaque_dir(dir);
+        if other.moved_any {
+            self.mark_flag(false);
+        }
+        other.named.into_iter().for_each(|p| self.push_entry(p, true));
+        other.moved_sources.into_iter().for_each(|p| self.push_entry(p, false));
+        for file in other.plain_files {
+            if !self.named.iter().any(|n| at_or_below(&file, n)) && !self.moved_sources.iter().any(|m| at_or_below(&file, m)) {
+                self.push_plain_file(file);
+            }
         }
     }
 
-    fn push_named(&mut self, path: AnyCase) {
-        if self.unpinned_link || self.named.iter().any(|p| p.after(&path).is_some() && path.after(p).is_some()) {
-            return;
+    fn mark_flag(&mut self, unpinned: bool) {
+        let slot = if unpinned { &mut self.unpinned_link } else { &mut self.moved_any };
+        if !*slot {
+            *slot = true;
+            self.effect_version += 1;
         }
-        if self.named.len() >= MAX_RECORDED {
-            self.unpinned_link = true;
-            self.opaque_anywhere = true;
-            return;
-        }
-        self.named.push(path);
+        self.plain_files.clear();
     }
 
-    fn push_opaque_dir(&mut self, dir: AnyCase) {
-        if self.opaque_anywhere || self.opaque_dirs.iter().any(|p| p.after(&dir).is_some() && dir.after(p).is_some()) {
+    fn push_entry(&mut self, path: AnyCase, is_named: bool) {
+        let (flag, list) = if is_named { (self.unpinned_link, &mut self.named) } else { (self.moved_any, &mut self.moved_sources) };
+        if flag || list.iter().any(|p| same_path(p, &path)) {
             return;
         }
-        if self.opaque_dirs.len() >= MAX_RECORDED {
-            self.opaque_anywhere = true;
+        if list.len() >= MAX_RECORDED {
+            self.mark_flag(is_named);
             return;
         }
-        self.opaque_dirs.push(dir);
+        self.plain_files.retain(|f| !at_or_below(f, &path));
+        list.push(path);
+        self.effect_version += 1;
+    }
+
+    fn push_plain_file(&mut self, path: AnyCase) {
+        if !self.unpinned_link
+            && !self.moved_any
+            && self.plain_files.len() < MAX_RECORDED
+            && !self.plain_files.iter().any(|p| same_path(p, &path))
+        {
+            self.plain_files.push(path);
+        }
     }
 }
 
 thread_local! {
     static LINE_LINKS: RefCell<LineLinks> = const { RefCell::new(LineLinks {
         named: Vec::new(),
-        opaque_dirs: Vec::new(),
-        opaque_anywhere: false,
+        moved_sources: Vec::new(),
+        plain_files: Vec::new(),
         unpinned_link: false,
+        moved_any: false,
+        effect_version: 0,
     }) };
-    static PROBE_BATCHES: RefCell<Vec<(LineLinks, LineLinks)>> = const { RefCell::new(Vec::new()) };
+    static CONCURRENT_DEPTH: Cell<u32> = const { Cell::new(0) };
+    static SAW_ASYNC: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(crate) struct ProbeBatchGuard;
-
-impl Drop for ProbeBatchGuard {
+pub(crate) struct ConcurrentGuard;
+impl Drop for ConcurrentGuard {
     fn drop(&mut self) {
-        if let Some((_, merged)) = PROBE_BATCHES.with(|s| s.borrow_mut().pop()) {
-            restore(merged);
-        }
+        CONCURRENT_DEPTH.set(CONCURRENT_DEPTH.get().saturating_sub(1));
     }
 }
 
-/// Group synthetic probes of one delegated invocation (`find -exec`, `fd -x`, `xargs`) so probes
-/// start from the same pre-command state and merge their effects once the command finishes.
-pub(crate) fn enter_probe_batch() -> ProbeBatchGuard {
-    let base = snapshot();
-    PROBE_BATCHES.with(|s| s.borrow_mut().push((base.clone(), base)));
-    ProbeBatchGuard
+pub(crate) fn enter_concurrent() -> ConcurrentGuard {
+    CONCURRENT_DEPTH.set(CONCURRENT_DEPTH.get().saturating_add(1));
+    ConcurrentGuard
 }
-
-pub(crate) fn run_probe<T>(probe: impl FnOnce() -> T) -> T {
-    let base = PROBE_BATCHES.with(|s| s.borrow().last().map(|(b, _)| b.clone()));
-    if let Some(b) = base {
-        restore(b);
-        let out = probe();
-        let after = snapshot();
-        PROBE_BATCHES.with(|s| {
-            if let Some((_, merged)) = s.borrow_mut().last_mut() {
-                merged.merge(after);
-            }
-        });
-        out
-    } else {
-        probe()
-    }
+pub(crate) fn mark_saw_async() {
+    SAW_ASYNC.set(true);
 }
-
+pub(crate) fn saw_async() -> bool {
+    SAW_ASYNC.get()
+}
+pub(crate) fn is_concurrent() -> bool {
+    CONCURRENT_DEPTH.get() > 0 || SAW_ASYNC.get()
+}
 pub(crate) fn clear() {
     LINE_LINKS.with(|slot| *slot.borrow_mut() = LineLinks::default());
-    PROBE_BATCHES.with(|s| s.borrow_mut().clear());
+    CONCURRENT_DEPTH.set(0);
+    SAW_ASYNC.set(false);
 }
 pub(crate) fn snapshot() -> LineLinks {
     LINE_LINKS.with(|slot| slot.borrow().clone())
@@ -121,22 +120,32 @@ pub(crate) fn snapshot() -> LineLinks {
 pub(crate) fn restore(state: LineLinks) {
     LINE_LINKS.with(|slot| *slot.borrow_mut() = state);
 }
+pub(crate) fn effect_version() -> u64 {
+    LINE_LINKS.with(|slot| slot.borrow().effect_version)
+}
 pub(crate) fn any_active() -> bool {
     LINE_LINKS.with(|slot| !slot.borrow().is_empty())
 }
 pub(crate) fn has_named_or_unpinned() -> bool {
-    LINE_LINKS.with(|slot| {
-        let s = slot.borrow();
-        s.unpinned_link || !s.named.is_empty()
-    })
+    LINE_LINKS.with(|slot| slot.borrow().unpinned_link || !slot.borrow().named.is_empty())
 }
 pub(crate) fn is_unpinned() -> bool {
     LINE_LINKS.with(|slot| slot.borrow().unpinned_link)
+}
+pub(crate) fn record_unpinned() {
+    LINE_LINKS.with(|slot| slot.borrow_mut().mark_flag(true));
+}
+pub(crate) fn record_moved_any() {
+    LINE_LINKS.with(|slot| slot.borrow_mut().mark_flag(false));
 }
 
 fn canon(path: &str) -> AnyCase {
     let trimmed = path.trim_end_matches('/');
     AnyCase::of(if trimmed.is_empty() { "/" } else { trimmed })
+}
+
+fn same_path(a: &AnyCase, b: &AnyCase) -> bool {
+    a.after(b).is_some() && b.after(a).is_some()
 }
 
 fn has_unpinnable(path: &str) -> bool {
@@ -149,22 +158,6 @@ fn has_unpinnable(path: &str) -> bool {
 
 fn at_or_below(candidate: &AnyCase, prefix: &AnyCase) -> bool {
     candidate.after(prefix).is_some()
-}
-
-fn strictly_below(candidate: &AnyCase, prefix: &AnyCase) -> bool {
-    candidate.after(prefix).and_then(|rest| rest.strip_prefix('/')).is_some_and(|rest| !rest.is_empty())
-}
-
-pub(crate) fn record_unpinned() {
-    LINE_LINKS.with(|slot| {
-        let mut s = slot.borrow_mut();
-        s.unpinned_link = true;
-        s.opaque_anywhere = true;
-    });
-}
-
-pub(crate) fn record_opaque_anywhere() {
-    LINE_LINKS.with(|slot| slot.borrow_mut().opaque_anywhere = true);
 }
 
 fn resolve_input_raw(path: &str, fallback_no_cwd: bool) -> Option<String> {
@@ -185,100 +178,126 @@ fn resolve_input_raw(path: &str, fallback_no_cwd: bool) -> Option<String> {
     fallback_no_cwd.then(|| format!("{NO_CWD_BASE}/{resolved}"))
 }
 
-pub(crate) fn record_named(dest: &str) {
-    let Some(raw) = resolve_input_raw(dest, true) else {
-        record_unpinned();
-        return;
-    };
-    record_resolved_named(&raw);
+fn collect_forms(raw: &str, follow_last: bool) -> Option<Vec<AnyCase>> {
+    let lex = lexical_join("/", raw);
+    if lex == UNRESOLVED_CWD {
+        return None;
+    }
+    let mut forms = vec![canon(&lex)];
+    if !raw.starts_with(NO_CWD_BASE) && !folder::is_unknown(raw) {
+        match physical::resolve(raw, follow_last) {
+            Some(ref real) if real == UNRESOLVED_CWD => return None,
+            Some(real) => forms.push(canon(&real)),
+            None => {}
+        }
+    }
+    Some(forms)
+}
+
+fn all_forms(path: &str, fallback_no_cwd: bool, follow_last: bool) -> Option<Vec<AnyCase>> {
+    let raw = resolve_input_raw(path, fallback_no_cwd)?;
+    let mut forms = collect_forms(&raw, follow_last)?;
     if let Some(disk) = here_below(&raw) {
-        record_resolved_named(&disk);
+        forms.extend(collect_forms(&disk, follow_last)?);
+    }
+    Some(forms)
+}
+
+fn record_path(path: &str, is_named: bool) {
+    match all_forms(path, true, false) {
+        Some(forms) => LINE_LINKS.with(|slot| {
+            let mut s = slot.borrow_mut();
+            forms.into_iter().for_each(|f| s.push_entry(f, is_named));
+        }),
+        None => LINE_LINKS.with(|slot| slot.borrow_mut().mark_flag(is_named)),
     }
 }
 
-fn record_resolved_named(raw: &str) {
-    let lex = lexical_join("/", raw);
+pub(crate) fn record_named(dest: &str) {
+    record_path(dest, true);
+}
+pub(crate) fn record_moved_source(src: &str) {
+    record_path(src, false);
+}
+
+pub(crate) fn disk_path_for_exemption(path: &str, allow_trailing_slash: bool) -> Option<String> {
+    if path.is_empty() || (!allow_trailing_slash && path.ends_with('/')) || has_unpinnable(path) {
+        return None;
+    }
+    let trimmed = path.trim_end_matches('/');
+    let resolved = (!trimmed.is_empty()).then(|| expand_home(trimmed)).flatten()?;
+    if resolved.starts_with('~') || has_unpinnable(&resolved) {
+        return None;
+    }
+    let raw = if resolved.starts_with('/') {
+        (!folder::is_unknown(&resolved)).then(|| resolved.into_owned())?
+    } else {
+        let c = cwd().filter(|c| c.starts_with('/') && c != UNRESOLVED_CWD)?;
+        let base = if folder::is_unknown(&c) { folder_below(&c)? } else { c };
+        format!("{}/{resolved}", base.trim_end_matches('/'))
+    };
+    let lex = lexical_join("/", &raw);
     if lex == UNRESOLVED_CWD {
-        record_unpinned();
-        return;
+        return None;
     }
-    if !raw.starts_with(NO_CWD_BASE) && !folder::is_unknown(raw) {
-        match physical::resolve(raw, false) {
-            Some(ref real) if real == UNRESOLVED_CWD => {
-                record_unpinned();
-                return;
-            }
-            Some(real) => LINE_LINKS.with(|slot| slot.borrow_mut().push_named(canon(&real))),
-            None => {}
-        }
-    }
-    LINE_LINKS.with(|slot| slot.borrow_mut().push_named(canon(&lex)));
-}
-
-pub(crate) fn record_opaque_in(dir: Option<&str>) {
-    if let Some(d) = dir {
-        let Some(raw) = resolve_input_raw(d, false) else {
-            record_opaque_anywhere();
-            return;
-        };
-        push_opaque_path(&raw);
-        if let Some(disk) = here_below(&raw) {
-            push_opaque_path(&disk);
-        }
-        return;
-    }
-    let mut added = false;
-    if let super::Root::Known(r) = root()
-        && r.starts_with('/')
-        && !folder::is_unknown(&r)
-        && r != UNRESOLVED_CWD
-    {
-        push_opaque_path(&r);
-        added = true;
-    }
-    if let Some(c) = cwd().filter(|c| c.starts_with('/') && c != UNRESOLVED_CWD) {
-        push_opaque_path(&c);
-        if let Some(disk) = here_below(&c) {
-            push_opaque_path(&disk);
-        }
-        added = true;
-    }
-    if !added {
-        push_opaque_path(NO_CWD_BASE);
+    match physical::resolve(&raw, false) {
+        Some(ref real) if real == UNRESOLVED_CWD => None,
+        Some(real) => Some(real),
+        None => Some(lex),
     }
 }
 
-fn push_opaque_path(raw: &str) {
-    let lex = lexical_join("/", raw);
-    if lex == UNRESOLVED_CWD {
-        record_opaque_anywhere();
+pub(crate) fn is_untouched(path: &str, check_below: bool) -> bool {
+    let Some(forms) = all_forms(path, false, false) else { return false };
+    LINE_LINKS.with(|slot| {
+        let s = slot.borrow();
+        !s.unpinned_link
+            && !s.moved_any
+            && forms.iter().all(|c| {
+                !s.named.iter().any(|n| at_or_below(c, n) || (check_below && at_or_below(n, c)))
+                    && !s.moved_sources.iter().any(|m| at_or_below(c, m))
+            })
+    })
+}
+
+pub(crate) fn record_plain_file(target: &str) {
+    if is_concurrent() || !is_untouched(target, false) {
         return;
     }
-    if !raw.starts_with(NO_CWD_BASE) && !folder::is_unknown(raw) {
-        match physical::resolve(raw, true) {
-            Some(ref real) if real == UNRESOLVED_CWD => {
-                record_opaque_anywhere();
-                return;
-            }
-            Some(real) => LINE_LINKS.with(|slot| slot.borrow_mut().push_opaque_dir(canon(&real))),
-            None => {}
-        }
+    let Some(disk) = disk_path_for_exemption(target, false) else { return };
+    let ok = match std::fs::symlink_metadata(&disk) {
+        Ok(meta) => meta.file_type().is_file(),
+        Err(err) => err.kind() == std::io::ErrorKind::NotFound,
+    };
+    if ok && let Some(forms) = all_forms(target, false, false) {
+        LINE_LINKS.with(|slot| {
+            let mut s = slot.borrow_mut();
+            forms.into_iter().for_each(|f| s.push_plain_file(f));
+        });
     }
-    LINE_LINKS.with(|slot| slot.borrow_mut().push_opaque_dir(canon(&lex)));
+}
+
+pub(crate) fn is_plain_file_on_line(src: &str) -> bool {
+    if is_concurrent() || !is_untouched(src, false) {
+        return false;
+    }
+    let Some(forms) = all_forms(src, false, false) else { return false };
+    LINE_LINKS.with(|slot| forms.iter().any(|c| slot.borrow().plain_files.iter().any(|p| same_path(c, p))))
+}
+
+pub(crate) fn any_named_under_operand(base: &str) -> bool {
+    if !has_named_or_unpinned() || is_unpinned() {
+        return is_unpinned();
+    }
+    let Some(dirs) = all_forms(base, true, true) else { return true };
+    LINE_LINKS.with(|slot| {
+        dirs.iter()
+            .any(|dir| slot.borrow().named.iter().any(|l| at_or_below(l, dir) || at_or_below(dir, l)))
+    })
 }
 
 pub(crate) fn hits_named(candidate: &str) -> bool {
-    LINE_LINKS.with(|slot| {
-        let s = slot.borrow();
-        if s.unpinned_link {
-            return true;
-        }
-        if s.named.is_empty() {
-            return false;
-        }
-        let c = canon(candidate);
-        s.named.iter().any(|link| at_or_below(&c, link))
-    })
+    LINE_LINKS.with(|slot| slot.borrow().unpinned_link || slot.borrow().named.iter().any(|l| at_or_below(&canon(candidate), l)))
 }
 
 fn fold_for_glob(text: &str) -> String {
@@ -288,19 +307,14 @@ fn fold_for_glob(text: &str) -> String {
 pub(crate) fn glob_hits_link(dir: &str, pattern: &str) -> bool {
     LINE_LINKS.with(|slot| {
         let s = slot.borrow();
-        if s.unpinned_link {
-            return true;
+        if s.unpinned_link || s.named.is_empty() {
+            return s.unpinned_link;
         }
-        if s.named.is_empty() {
-            return false;
-        }
-        let dir_c = canon(dir);
-        let pat = fold_for_glob(pattern);
+        let (dir_c, pat) = (canon(dir), fold_for_glob(pattern));
         s.named.iter().any(|link| {
-            let Some(rest) = strip_dir_prefix(link, &dir_c) else {
-                return false;
-            };
-            !rest.contains('/') && crate::cst::opaque::glob::matches(pat.as_bytes(), fold_for_glob(rest).as_bytes()) != Some(false)
+            strip_dir_prefix(link, &dir_c).is_some_and(|rest| {
+                !rest.contains('/') && crate::cst::opaque::glob::matches(pat.as_bytes(), fold_for_glob(rest).as_bytes()) != Some(false)
+            })
         })
     })
 }
@@ -311,17 +325,11 @@ pub(crate) fn glob_ancestors(dir: &str, pattern: &str) -> Vec<String> {
         if s.named.is_empty() {
             return Vec::new();
         }
-        let dir_c = canon(dir);
-        let pat = fold_for_glob(pattern);
+        let (dir_c, pat) = (canon(dir), fold_for_glob(pattern));
         let mut out = Vec::new();
         for link in &s.named {
-            let Some(rest) = strip_dir_prefix(link, &dir_c) else {
-                continue;
-            };
-            let Some((first, _)) = rest.split_once('/') else {
-                continue;
-            };
-            if crate::cst::opaque::glob::matches(pat.as_bytes(), fold_for_glob(first).as_bytes()) != Some(false)
+            if let Some((first, _)) = strip_dir_prefix(link, &dir_c).and_then(|rest| rest.split_once('/'))
+                && crate::cst::opaque::glob::matches(pat.as_bytes(), fold_for_glob(first).as_bytes()) != Some(false)
                 && !out.iter().any(|existing| existing == first)
             {
                 out.push(first.to_string());
@@ -338,25 +346,17 @@ fn strip_dir_prefix<'a>(path: &'a AnyCase, dir: &AnyCase) -> Option<&'a str> {
 pub(crate) fn blocks_dotdot(dir_before_dotdot: &str) -> bool {
     LINE_LINKS.with(|slot| {
         let s = slot.borrow();
-        if s.unpinned_link || s.opaque_anywhere {
+        if s.unpinned_link || s.moved_any {
             return true;
         }
-        if s.opaque_dirs.is_empty() && s.named.is_empty() {
-            return false;
-        }
         let c = canon(dir_before_dotdot);
-        s.opaque_dirs.iter().any(|dir| strictly_below(&c, dir)) || s.named.iter().any(|link| at_or_below(&c, link))
+        s.named.iter().any(|link| at_or_below(&c, link)) || s.moved_sources.iter().any(|src| at_or_below(&c, src))
     })
 }
 
-/// Virtual walk for paths without a real filesystem folder (`cwd == None` relative paths or
-/// `UNKNOWN_WORKDIR` with no reported folder).
 pub(crate) fn blocks_virtual(raw: &str, follow_last: bool) -> bool {
-    if !any_active() {
-        return false;
-    }
-    if is_unpinned() {
-        return true;
+    if !any_active() || is_unpinned() {
+        return is_unpinned();
     }
     let full = if raw.starts_with('/') { raw.to_string() } else { format!("{NO_CWD_BASE}/{raw}") };
     let follow_last = follow_last || full.ends_with('/') || full.ends_with("/.");
@@ -364,29 +364,25 @@ pub(crate) fn blocks_virtual(raw: &str, follow_last: bool) -> bool {
     let mut done: Vec<&str> = Vec::new();
     for (idx, part) in parts.iter().enumerate() {
         if *part == ".." {
-            let at_virtual_base = done.as_slice() == ["__SAFE_CHAINS_REL__"] || done.as_slice() == ["safe-chains-unknown-workdir"];
-            if !done.is_empty() && !at_virtual_base && blocks_dotdot(&format!("/{}", done.join("/"))) {
+            let at_base = done.as_slice() == ["__SAFE_CHAINS_REL__"] || done.as_slice() == ["safe-chains-unknown-workdir"];
+            if !done.is_empty() && !at_base && blocks_dotdot(&format!("/{}", done.join("/"))) {
                 return true;
             }
-            if at_virtual_base {
+            if at_base {
                 return false;
             }
             done.pop();
             continue;
         }
-        let is_last = idx + 1 == parts.len();
-        let follow_this = !is_last || follow_last;
-        if follow_this && has_named_or_unpinned() {
+        if (idx + 1 < parts.len() || follow_last) && has_named_or_unpinned() {
             let dir = format!("/{}", done.join("/"));
-            if part.contains(['*', '?', '[']) {
-                if glob_hits_link(&dir, part) {
-                    return true;
-                }
+            let hit = if part.contains(['*', '?', '[']) {
+                glob_hits_link(&dir, part)
             } else {
-                let candidate = if done.is_empty() { format!("/{part}") } else { format!("{dir}/{part}") };
-                if hits_named(&candidate) {
-                    return true;
-                }
+                hits_named(&if done.is_empty() { format!("/{part}") } else { format!("{dir}/{part}") })
+            };
+            if hit {
+                return true;
             }
         }
         done.push(part);

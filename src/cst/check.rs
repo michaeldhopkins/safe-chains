@@ -18,9 +18,10 @@ pub fn is_safe_command(input: &str) -> bool {
 }
 
 pub(super) fn script_verdict(script: &Script) -> Verdict {
-    walk_with_scope(script, |stmt| pipeline_verdict(&stmt.pipeline), Verdict::combine)
+    let v = walk_with_scope(script, |stmt| pipeline_verdict(&stmt.pipeline), Verdict::combine)
         .into_iter()
-        .fold(Verdict::Allowed(SafetyLevel::Inert), Verdict::combine)
+        .fold(Verdict::Allowed(SafetyLevel::Inert), Verdict::combine);
+    if scope_budget_spent() { Verdict::Denied } else { v }
 }
 
 /// Walk `script`'s statements in order with accumulated scope (`cwd`, `VAR=` bindings, functions,
@@ -30,6 +31,10 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
     let (_pager, _taint, _cdable_vars) =
         (super::pager_set::enter_pager_set(script), super::secret_vars::enter_taint(script), super::cd::enter_cdable_vars(script));
     let _globs = super::opaque::glob::enter_dropped_patterns(script);
+    super::link_effects::eval_script_walk(script, || walk_statements(script, &mut per_stmt, &merge), &merge)
+}
+
+fn walk_statements<T>(script: &Script, per_stmt: &mut impl FnMut(&Stmt) -> T, merge: &impl Fn(T, T) -> T) -> Vec<T> {
     let mut flow = CwdFlow::begin(crate::pathctx::cwd());
     let (mut previous, mut ran_in, mut chained): (Option<ListOp>, Vec<Cwd>, Vec<String>) = (None, Vec::new(), Vec::new());
     let (mut _vars, mut _funcs): (Vec<crate::pathctx::VarGuard>, Vec<FuncScope>) = (Vec::new(), Vec::new());
@@ -43,7 +48,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
                 super::functions::offer_deferral(&script.0[at..]);
                 cwd.run(|| per_stmt(stmt))
             },
-            &merge,
+            merge,
         ));
         let effects = if scope_budget_spent() { super::cd::worst_effects() } else { shell_effects(&stmt.pipeline) };
         flow = flow.then(previous, statement_flow(stmt, &effects, &starts));
@@ -55,9 +60,7 @@ pub(crate) fn walk_with_scope<T>(script: &Script, mut per_stmt: impl FnMut(&Stmt
         // compound or a called function. Pushed AFTER the precise bindings above so the uncertain
         // value wins for that name; a statement handled precisely contributes nothing here.
         rebind_uncertain(effects.vars, &mut _vars);
-        for name in effects.funcs {
-            poison_function(name);
-        }
+        effects.funcs.into_iter().for_each(poison_function);
         bind_definition(before, &script.0[at..], &mut _funcs, &mut chained);
     }
     out
@@ -207,24 +210,21 @@ pub(crate) fn is_safe_script(script: &Script) -> bool {
 }
 
 pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
-    let (mut stream, mut items): (Option<String>, _) = (None, crate::pathctx::item_shape::UNKNOWN);
-    let mut judge = |stage: usize, cmd: &Cmd| {
-        let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
-        let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
-        items = super::opaque::stage_shape(cmd, items);
-        if stage + 1 < pipeline.commands.len() {
-            stream = Some(stage_output_repr(cmd, stream.as_deref()));
-        }
-        v
+    let run_stages = || {
+        let (mut stream, mut items): (Option<String>, _) = (None, crate::pathctx::item_shape::UNKNOWN);
+        pipeline
+            .commands
+            .iter()
+            .enumerate()
+            .fold(Verdict::Allowed(SafetyLevel::Inert), |acc, (stage, cmd)| {
+                let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
+                let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
+                items = super::opaque::stage_shape(cmd, items);
+                stream = (stage + 1 < pipeline.commands.len()).then(|| stage_output_repr(cmd, stream.as_deref()));
+                acc.combine(v)
+            })
     };
-    if pipeline.commands.len() > 1 {
-        return super::link_effects::eval_multi_stage_pipeline(pipeline, judge, Verdict::combine, Verdict::Allowed(SafetyLevel::Inert));
-    }
-    pipeline
-        .commands
-        .iter()
-        .enumerate()
-        .fold(Verdict::Allowed(SafetyLevel::Inert), |acc, (s, c)| acc.combine(judge(s, c)))
+    if pipeline.commands.len() > 1 { super::link_effects::eval_concurrent_verdict(run_stages) } else { run_stages() }
 }
 
 /// The sentinel operand fed to an injecting consumer when the source is unknown/unmodeled. The
@@ -378,15 +378,9 @@ pub(crate) fn cmd_verdict(cmd: &Cmd) -> Verdict {
             v
         }
         Cmd::Subshell { body, redirs } | Cmd::BraceGroup { body, redirs } => {
+            super::link_effects::record_plain_redirects(redirs);
             let body_v = script_verdict(body);
-            if let Verdict::Denied = body_v {
-                return Verdict::Denied;
-            }
-            let redir_v = redirect_verdict(redirs);
-            if let Verdict::Denied = redir_v {
-                return Verdict::Denied;
-            }
-            body_v.combine(redir_v)
+            if body_v == Verdict::Denied { Verdict::Denied } else { body_v.combine(redirect_verdict(redirs)) }
         }
         Cmd::For { var, .. } if super::functions::variable_the_shell_runs(var) => Verdict::Denied,
         Cmd::For { var, items, body, redirs } => super::loops::for_verdict(var, items, body, redirs),
@@ -405,12 +399,11 @@ pub(crate) fn cmd_verdict(cmd: &Cmd) -> Verdict {
                 return Verdict::Denied;
             }
             let init = redir_v.combine(word_sub_verdict(subject));
-            super::link_effects::eval_branches(
-                arms,
-                |arm| words_sub_verdict(&arm.patterns).combine(script_verdict(&arm.body)),
-                Verdict::combine,
-                init,
-            )
+            init.combine(super::link_effects::eval_concurrent_verdict(|| {
+                arms.iter().fold(Verdict::Allowed(SafetyLevel::Inert), |acc, arm| {
+                    acc.combine(words_sub_verdict(&arm.patterns)).combine(script_verdict(&arm.body))
+                })
+            }))
         }
         Cmd::FunctionDef { name, body } => super::functions::definition_verdict(name, body),
     }

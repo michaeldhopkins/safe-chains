@@ -270,43 +270,38 @@ pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
             }
         };
         let _mark = crate::cst::netargs::enter(true);
-        let _probes = crate::pathctx::line_links::enter_probe_batch();
-        let verdict = crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&render(&repr)));
-        if !verdict.is_allowed() {
-            return verdict;
-        }
-        let verdict =
-            verdict.combine(crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&render(crate::parse::UNKNOWN_CONTENT))));
-        // The representative says where an item points, not whether it is a flag: `echo -delete |
-        // xargs find /` hands find `-delete`. Unless every item is known to begin with something
-        // else (find's root), the inner command must also stand an item that is an unknown flag.
-        // Without `-0`, `-d` or `-I`, xargs also splits items at blanks, and any piece can lead.
-        // Nor what an item says: unless it is text known in full (`echo` of one plain word), the
-        // inner command must also stand an item that is program text, for `xargs awk`.
+        let _conc = crate::pathctx::line_links::enter_concurrent();
         let items = crate::pathctx::stdin_shape();
-        let probe = |text: &str| crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&render(text)));
-        let mut verdict = verdict;
-        if pieces || items.has(TEXT) {
-            let embedded = replstr
-                .as_ref()
-                .is_some_and(|r| tokens[i + 1..].iter().any(|t| t.as_str().contains(r.as_str()) && t.as_str() != r));
-            verdict = crate::cst::opaque::refused_as_any_content(verdict, embedded, probe);
-        }
-        if pieces || items.has(LEAD) || (items.has(SPLIT) && !whole_items && replstr.is_none()) {
-            verdict = verdict
-                .combine(probe(crate::cst::opaque::FLAG_PROBE))
-                .combine(probe(crate::cst::opaque::SHORT_PROBE));
-        }
-        if crate::cst::opaque::has_group_words(&tokens[i..]) {
-            let probe = crate::cst::opaque::TERM_PROBE;
-            let term = if replstr.is_some() {
-                render(probe)
-            } else {
-                format!("{} {probe} {probe}", shell_words::join(tokens[i..].iter().map(Token::as_str)))
-            };
-            verdict = verdict.combine(crate::argv_verdict(&term));
-        }
-        return verdict;
+        let run_once = || {
+            let verdict = crate::argv_verdict(&render(&repr));
+            if !verdict.is_allowed() {
+                return verdict;
+            }
+            let mut verdict = verdict.combine(crate::argv_verdict(&render(crate::parse::UNKNOWN_CONTENT)));
+            let probe = |text: &str| crate::argv_verdict(&render(text));
+            if pieces || items.has(TEXT) {
+                let embedded = replstr
+                    .as_ref()
+                    .is_some_and(|r| tokens[i + 1..].iter().any(|t| t.as_str().contains(r.as_str()) && t.as_str() != r));
+                verdict = crate::cst::opaque::refused_as_any_content(verdict, embedded, probe);
+            }
+            if pieces || items.has(LEAD) || (items.has(SPLIT) && !whole_items && replstr.is_none()) {
+                verdict = verdict
+                    .combine(probe(crate::cst::opaque::FLAG_PROBE))
+                    .combine(probe(crate::cst::opaque::SHORT_PROBE));
+            }
+            if crate::cst::opaque::has_group_words(&tokens[i..]) {
+                let probe = crate::cst::opaque::TERM_PROBE;
+                let term = if replstr.is_some() {
+                    render(probe)
+                } else {
+                    format!("{} {probe} {probe}", shell_words::join(tokens[i..].iter().map(Token::as_str)))
+                };
+                verdict = verdict.combine(crate::argv_verdict(&term));
+            }
+            verdict
+        };
+        return crate::cst::link_effects::judge_twice(run_once, Verdict::combine, || Verdict::Denied);
     }
     Verdict::Allowed(SafetyLevel::Inert)
 }

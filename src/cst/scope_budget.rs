@@ -129,6 +129,10 @@ pub(super) fn scope_budget_spent() -> bool {
     SCOPE_SPENT.with(std::cell::Cell::get)
 }
 
+pub(super) fn mark_spent() {
+    SCOPE_SPENT.with(|s| s.set(true));
+}
+
 /// What the finished walk could not vouch for: the budget above was spent, or a name read as a
 /// number took something else later in the line.
 pub(super) fn walk_untrusted() -> bool {

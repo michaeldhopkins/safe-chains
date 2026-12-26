@@ -194,26 +194,29 @@ fn judge_group(exec: &[&str], bases: &[&str], walk: crate::engine::resolve::froz
             words.push(bound.to_string());
         }
         let _mark = crate::cst::netargs::enter(true);
-        crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(&words)))
+        crate::argv_verdict(&shell_words::join(&words))
     };
-    let _probes = crate::pathctx::line_links::enter_probe_batch();
-    let mut level = SafetyLevel::Inert;
-    for base in bases {
-        match crate::engine::resolve::frozen_reach::judged_over(base, walk, |bound| judge(bound, true)) {
-            Verdict::Denied => return Verdict::Denied,
-            Verdict::Allowed(l) => level = level.max(l),
+    let _conc = crate::pathctx::line_links::enter_concurrent();
+    let run_once = || {
+        let mut level = SafetyLevel::Inert;
+        for base in bases {
+            match crate::engine::resolve::frozen_reach::judged_over(base, walk, |bound| judge(bound, true)) {
+                Verdict::Denied => return Verdict::Denied,
+                Verdict::Allowed(l) => level = level.max(l),
+            }
         }
-    }
-    let option_words: Vec<&str> =
-        if !has_placeholder && strip_cwd_prefix { exec.iter().copied().chain(["{}"]).collect() } else { exec.to_vec() };
-    let level = refused_as_an_option(
-        Verdict::Allowed(level),
-        &option_words,
-        |word| expand_fd_word(word, "").leading.is_some_and(|p| p == "{/}" || p == "{/.}" || strip_cwd_prefix),
-        |words| crate::pathctx::line_links::run_probe(|| crate::argv_verdict(&shell_words::join(words))),
-    );
-    let embedded = scanned.iter().any(|w| w.embedded);
-    crate::cst::opaque::refused_as_any_content(level, embedded, |probe| judge(probe, false))
+        let option_words: Vec<&str> =
+            if !has_placeholder && strip_cwd_prefix { exec.iter().copied().chain(["{}"]).collect() } else { exec.to_vec() };
+        let level = refused_as_an_option(
+            Verdict::Allowed(level),
+            &option_words,
+            |word| expand_fd_word(word, "").leading.is_some_and(|p| p == "{/}" || p == "{/.}" || strip_cwd_prefix),
+            |words| crate::argv_verdict(&shell_words::join(words)),
+        );
+        let embedded = scanned.iter().any(|w| w.embedded);
+        crate::cst::opaque::refused_as_any_content(level, embedded, |probe| judge(probe, false))
+    };
+    crate::cst::link_effects::judge_twice(run_once, Verdict::combine, || Verdict::Denied)
 }
 
 pub fn check_fd(tokens: &[Token]) -> Verdict {

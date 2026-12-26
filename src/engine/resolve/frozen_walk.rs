@@ -110,6 +110,9 @@ pub(crate) fn unlisted(base: &str) -> Reach {
 /// outside the readable and writable sandbox. Without `follow` the walk stops at the first frozen
 /// name. A spelling that contains `*`, `?` or `[` is the literal path, when it exists, and every match.
 pub(crate) fn reach_below(base: &str, walk: Walk) -> Vec<Reach> {
+    if walk.links != WalkLinks::Ignore && crate::pathctx::line_links::any_named_under_operand(base) {
+        return vec![Reach::Unlisted(super::locus::UNKNOWABLE_ITEM.to_string())];
+    }
     let mut seen = 0;
     reach_below_with(base, walk, &mut seen)
 }

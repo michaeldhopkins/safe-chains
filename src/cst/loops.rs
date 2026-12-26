@@ -26,8 +26,15 @@ pub(super) fn for_verdict(var: &str, items: &[Word], body: &Script, redirs: &[su
     let items_v = words_sub_verdict(items);
     let _carried = Carried::enter(&[body], Some(var));
     let body_v = match literal_values(items) {
-        Some(values) => each_value(var, items, body, &values),
-        None => opaque_items(var, items, body),
+        Some(values) if values.len() <= 1 => each_value(var, items, body, &values),
+        Some(values) => {
+            let _conc = crate::pathctx::line_links::enter_concurrent();
+            super::link_effects::judge_twice(|| each_value(var, items, body, &values), Verdict::combine, || Verdict::Denied)
+        }
+        None => {
+            let _conc = crate::pathctx::line_links::enter_concurrent();
+            super::link_effects::judge_twice(|| opaque_items(var, items, body), Verdict::combine, || Verdict::Denied)
+        }
     };
     items_v.combine(body_v).combine(redir_v)
 }
@@ -38,17 +45,20 @@ pub(super) fn while_verdict(cond: &Script, body: &Script, redirs: &[super::Redir
         return Verdict::Denied;
     }
     let _carried = Carried::enter(&[cond, body], None);
-    super::link_effects::scan_script(cond);
-    super::link_effects::scan_script(body);
-    let cond_v = script_verdict(cond);
-    // `while read VAR; do … "$VAR" …` binds each read var to the piped stdin's item locus, as a
-    // `for` binds its list var. Only when a modeled source set the stdin repr; otherwise the vars
-    // stay unbound (fail-closed).
-    let _binds: Vec<_> = match crate::pathctx::stdin_item_repr() {
-        Some(repr) => read_loop_vars(cond).into_iter().map(|v| super::opaque::enter_read_var(v, &repr)).collect(),
-        None => Vec::new(),
-    };
-    cond_v.combine(script_verdict(body)).combine(redir_v)
+    let _conc = crate::pathctx::line_links::enter_concurrent();
+    let loop_v = super::link_effects::judge_twice(
+        || {
+            let cond_v = script_verdict(cond);
+            let _binds: Vec<_> = match crate::pathctx::stdin_item_repr() {
+                Some(repr) => read_loop_vars(cond).into_iter().map(|v| super::opaque::enter_read_var(v, &repr)).collect(),
+                None => Vec::new(),
+            };
+            cond_v.combine(script_verdict(body))
+        },
+        Verdict::combine,
+        || Verdict::Denied,
+    );
+    loop_v.combine(redir_v)
 }
 
 /// An `if`: each condition runs after the ones before it, and a branch after its own condition and
@@ -61,21 +71,13 @@ pub(super) fn if_verdict(branches: &[Branch], else_body: Option<&Script>) -> Ver
         script_verdict(script)
     };
     let mut v = Verdict::Allowed(crate::verdict::SafetyLevel::Inert);
-    let mut branch_union = crate::pathctx::line_links::snapshot();
     for (i, b) in branches.iter().enumerate() {
         v = v.combine(after(&conds[..i], &b.cond));
-        let after_cond = crate::pathctx::line_links::snapshot();
         v = v.combine(after(&conds[..=i], &b.body));
-        branch_union.merge(crate::pathctx::line_links::snapshot());
-        crate::pathctx::line_links::restore(after_cond);
     }
     if let Some(eb) = else_body {
         v = v.combine(after(&conds, eb));
-        branch_union.merge(crate::pathctx::line_links::snapshot());
-    } else {
-        branch_union.merge(crate::pathctx::line_links::snapshot());
     }
-    crate::pathctx::line_links::restore(branch_union);
     v
 }
 
@@ -99,7 +101,6 @@ fn each_value(var: &str, items: &[Word], body: &Script, values: &[String]) -> Ve
 fn opaque_items(var: &str, items: &[Word], body: &Script) -> Verdict {
     let ext: Vec<String> = items.iter().flat_map(super::opaque::glob::extended_glob_words).collect();
     let _ext = super::opaque::glob::enter_extended_globs(ext);
-    super::link_effects::scan_script(body);
     let item_strs: Vec<String> = items.iter().map(Word::eval).collect();
     match crate::engine::resolve::loop_reprs(&item_strs) {
         Some((read_repr, write_repr)) => {
