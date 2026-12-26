@@ -1,6 +1,7 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
 
+use proptest::prelude::*;
 use safe_chains::is_safe_command;
 
 const REVIEW_TABLE: &[(&str, bool)] = &[
@@ -84,5 +85,26 @@ fn relative_script_arguments_deny_dashed_words_and_follow_links_for_plain_words(
             .status()
             .expect("run safe-chains");
         assert_eq!(status.success(), want_allow, "want_allow={want_allow}: {line}");
+    }
+}
+
+proptest! {
+    #[test]
+    fn any_dashed_word_after_a_relative_script_asks(
+        before in prop::option::of("[a-z0-9_]{1,6}"),
+        dashed in "-[a-zA-Z0-9./_:=,@%+-]{0,12}",
+        after in prop::option::of("[a-z0-9_]{1,6}"),
+    ) {
+        let mut parts = vec!["./scripts/pw.sh".to_string()];
+        if let Some(b) = before {
+            parts.push(b);
+        }
+        parts.push(dashed);
+        if let Some(a) = after {
+            parts.push(a);
+        }
+        let val = parts.join(" ");
+        prop_assert!(!is_safe_command(&format!("restic --password-command '{val}' snapshots")), "approved: {val}");
+        prop_assert!(!is_safe_command(&format!("gotestsum --post-run-command '{val}'")), "approved: {val}");
     }
 }

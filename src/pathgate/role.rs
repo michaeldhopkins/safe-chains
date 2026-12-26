@@ -202,6 +202,9 @@ fn relative_script_command_verdict(words: &[&str]) -> Verdict {
         }
     }
     for &arg in &words[1..] {
+        if arg.starts_with('-') {
+            return Verdict::Denied;
+        }
         verdict = verdict.combine(crate::engine::resolve::execute_file_verdict(arg));
         if !verdict.is_allowed() {
             return Verdict::Denied;
