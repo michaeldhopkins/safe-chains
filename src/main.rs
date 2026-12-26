@@ -254,6 +254,47 @@ fn has_stray_option(args: impl Iterator<Item = std::ffi::OsString>) -> bool {
     false
 }
 
+fn run_command_mode(cli: Cli, log_mode: safe_chains::decisionlog::Mode) {
+    let command = cli.command.expect("checked Some");
+    let current_dir = std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned());
+    let resolve_dir = |raw: String, base: Option<&str>| {
+        if raw.starts_with('/') {
+            raw
+        } else {
+            safe_chains::pathctx::join_cwd(base, &raw)
+                .filter(|p| p.starts_with('/'))
+                .unwrap_or_else(|| targets::UNKNOWN_WORKDIR.to_string())
+        }
+    };
+    let explicit_root = cli.root.map(|r| resolve_dir(r, current_dir.as_deref()));
+    let effective_cwd = cli.cwd.map(|c| resolve_dir(c, explicit_root.as_deref().or(current_dir.as_deref()))).or(current_dir);
+    let folder_level = cli.unknown_folder.as_deref().and_then(FolderLevel::parse);
+    let (ctx_root, log_root) = match explicit_root {
+        Some(root) => (safe_chains::pathctx::Root::Known(root.clone()), Some(root)),
+        None => match effective_cwd.as_deref().filter(|cwd| targets::is_workspace_root(cwd)) {
+            Some(root) => (safe_chains::pathctx::Root::Known(root.to_string()), Some(root.to_string())),
+            None => (safe_chains::pathctx::Root::Unknown, None),
+        },
+    };
+    let log_cwd = effective_cwd.clone();
+    let ctx_cwd = if folder_level.is_some() { Some(targets::UNKNOWN_WORKDIR.to_string()) } else { effective_cwd };
+    let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(ctx_cwd, ctx_root, cli.session_id));
+    let _claude = folder_level.is_none().then(safe_chains::pathctx::consumer::enter_claude_harness);
+    if folder_level.is_none() {
+        safe_chains::trust_claude_config();
+    }
+    let (threshold, engine_level) = cli.level.as_deref().map_or((SafetyLevel::SafeWrite, None), resolve_level);
+    let _folder = folder_level.map(safe_chains::pathctx::folder::enter);
+    let (threshold, engine_level) = folder_cli::ceiling(folder_level, threshold, engine_level);
+    if cli.explain {
+        run_explain(&command, engine_level, threshold, folder_level);
+    }
+    if cli.suggest {
+        suggest_cli::run_suggest(&command, threshold, engine_level);
+    }
+    run_cli(&command, threshold, engine_level, log_mode, log_cwd.as_deref(), log_root.as_deref())
+}
+
 fn main() {
     if has_stray_option(std::env::args_os().skip(1)) {
         eprintln!(
@@ -311,52 +352,8 @@ fn main() {
             } else if cli.generate_book {
                 let docs = safe_chains::docs::all_command_docs();
                 safe_chains::docs::render_book(&docs, std::path::Path::new("docs"));
-            } else if let Some(command) = cli.command {
-                // Default the cwd to the directory the CLI was RUN from, then the root to that cwd
-                // exactly as the hook arm above does. Both defaults exist for one reason: a
-                // debugging tool that disagrees with the thing it debugs is worse than no tool.
-                //
-                // The root default alone was not enough. `pathctx::resolve` joins a relative path
-                // Use kernel `current_dir()` (not untrusted `$PWD`) so the CLI matches hook
-                // boundaries without inventing a root when unavailable.
-                let current_dir = std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned());
-                let resolve_dir = |raw: String, base: Option<&str>| {
-                    if raw.starts_with('/') {
-                        raw
-                    } else {
-                        safe_chains::pathctx::join_cwd(base, &raw)
-                            .filter(|p| p.starts_with('/'))
-                            .unwrap_or_else(|| targets::UNKNOWN_WORKDIR.to_string())
-                    }
-                };
-                let explicit_root = cli.root.map(|r| resolve_dir(r, current_dir.as_deref()));
-                let effective_cwd = cli.cwd.map(|c| resolve_dir(c, explicit_root.as_deref().or(current_dir.as_deref()))).or(current_dir);
-                let folder_level = cli.unknown_folder.as_deref().and_then(FolderLevel::parse);
-                let (ctx_root, log_root) = match explicit_root {
-                    Some(root) => (safe_chains::pathctx::Root::Known(root.clone()), Some(root)),
-                    None => match effective_cwd.as_deref().filter(|cwd| targets::is_workspace_root(cwd)) {
-                        Some(root) => (safe_chains::pathctx::Root::Known(root.to_string()), Some(root.to_string())),
-                        None => (safe_chains::pathctx::Root::Unknown, None),
-                    },
-                };
-                let log_cwd = effective_cwd.clone();
-                let ctx_cwd = if folder_level.is_some() { Some(targets::UNKNOWN_WORKDIR.to_string()) } else { effective_cwd };
-                let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(ctx_cwd, ctx_root, cli.session_id));
-                // CLI defaults to Claude's persona (same as bare stdin hook mode).
-                let _claude = folder_level.is_none().then(safe_chains::pathctx::consumer::enter_claude_harness);
-                if folder_level.is_none() {
-                    safe_chains::trust_claude_config();
-                }
-                let (threshold, engine_level) = cli.level.as_deref().map_or((SafetyLevel::SafeWrite, None), resolve_level);
-                let _folder = folder_level.map(safe_chains::pathctx::folder::enter);
-                let (threshold, engine_level) = folder_cli::ceiling(folder_level, threshold, engine_level);
-                if cli.explain {
-                    run_explain(&command, engine_level, threshold, folder_level);
-                }
-                if cli.suggest {
-                    suggest_cli::run_suggest(&command, threshold, engine_level);
-                }
-                run_cli(&command, threshold, engine_level, log_mode, log_cwd.as_deref(), log_root.as_deref());
+            } else if cli.command.is_some() {
+                run_command_mode(cli, log_mode);
             } else if io::stdin().is_terminal() {
                 Cli::command().print_help().ok();
                 println!();

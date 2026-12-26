@@ -11,7 +11,7 @@ mod config;
 #[path = "opencode_edit.rs"]
 mod edit;
 
-use super::{GatedPolicy, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
+use super::{GatedPolicy, HookFormat, HookInput, HookResponse, InstallOutcome, ParseError, RefusalCause, Target};
 use crate::verdict::Verdict;
 use config::{ConfigDirDecision, find_disabling_config, jsonc_disables_safe_chains, resolve_config_dir, resolve_explicit_config_file};
 
@@ -208,21 +208,11 @@ struct OpenCodeDirsEnvelope {
     session_id: Option<String>,
 }
 
-fn env_dirs(cwd: Option<String>, root: Option<String>, workdir: Option<&str>) -> HookEnvelopeDirs {
-    let top_level = cwd.filter(|c| c.starts_with('/'));
-    let cwd_unplaced = top_level.is_none();
-    let reported_cwd = top_level.clone().or_else(|| Some(super::UNKNOWN_WORKDIR.to_string()));
-    let (cwd, mut cwd_declared) = super::declared_cwd(reported_cwd, workdir);
+fn parse_dirs_fields(cwd: Option<String>, root: Option<String>) -> (Option<String>, bool, bool) {
+    let cwd_unplaced = cwd.as_deref().is_none_or(|c| !c.starts_with('/'));
     let root_unplaced = root.as_deref().is_none_or(|dir| !dir.starts_with('/'));
-    // A missing, empty, or relative folder is unknown, never the project.
-    cwd_declared |= cwd_unplaced || workdir.is_some_and(|dir| !dir.starts_with('/')) || root_unplaced;
-    if let (Some(root_dir), Some(folder)) = (root.as_deref(), top_level.as_deref())
-        && root_dir.starts_with('/')
-        && !super::codex::is_the_root(root_dir, folder)
-    {
-        cwd_declared = true;
-    }
-    HookEnvelopeDirs { cwd, cwd_declared, root }
+    let reported = if cwd_unplaced { Some(String::new()) } else { cwd };
+    (reported, cwd_unplaced, root_unplaced)
 }
 
 impl HookFormat for OpenCodeHookFormat {
@@ -241,7 +231,9 @@ impl HookFormat for OpenCodeHookFormat {
         let Some(command) = env.command else {
             return Err(ParseError::unparseable("missing field `command`"));
         };
-        let dirs = env_dirs(env.cwd, env.root, env.workdir.as_deref());
+        let (reported, cwd_unplaced, root_unplaced) = parse_dirs_fields(env.cwd, env.root.clone());
+        let mut dirs = super::envelope_dirs(env.root, reported, super::CwdSource::Model, env.workdir.as_deref());
+        dirs.cwd_declared |= cwd_unplaced || root_unplaced;
         Ok(HookInput::new(command, dirs, env.session_id, None))
     }
 
@@ -249,7 +241,9 @@ impl HookFormat for OpenCodeHookFormat {
         let env: OpenCodeDirsEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
         let is_shell = env.tool.as_deref().is_none_or(|t| t == "shell") && env.action.as_deref().is_none_or(|a| a == "shell");
         let workdir = if is_shell { env.workdir.as_deref() } else { None };
-        let dirs = env_dirs(env.cwd, env.root, workdir);
+        let (reported, cwd_unplaced, root_unplaced) = parse_dirs_fields(env.cwd, env.root.clone());
+        let mut dirs = super::envelope_dirs(env.root, reported, super::CwdSource::Model, workdir);
+        dirs.cwd_declared |= cwd_unplaced || root_unplaced;
         Ok(HookInput::new(String::new(), dirs, env.session_id, None))
     }
 
@@ -417,6 +411,13 @@ mod tests {
         assert!(rel.raw_cwd_declared());
     }
 
+    fn test_env_dirs(cwd: Option<String>, root: Option<String>, workdir: Option<&str>) -> crate::targets::declared::HookEnvelopeDirs {
+        let (reported, cwd_unplaced, root_unplaced) = parse_dirs_fields(cwd, root.clone());
+        let mut dirs = super::super::envelope_dirs(root, reported, super::super::CwdSource::Model, workdir);
+        dirs.cwd_declared |= cwd_unplaced || root_unplaced;
+        dirs
+    }
+
     proptest::proptest! {
         #[test]
         fn missing_empty_or_relative_folders_stay_unknown_never_the_project(
@@ -425,15 +426,15 @@ mod tests {
         ) {
             let root = Some("/tmp/proj".to_string());
             let dirs = if use_workdir {
-                env_dirs(Some("/tmp/proj".to_string()), root, Some(&bad))
+                test_env_dirs(Some("/tmp/proj".to_string()), root, Some(&bad))
             } else {
-                env_dirs(Some(bad.clone()), root, None)
+                test_env_dirs(Some(bad.clone()), root, None)
             };
             proptest::prop_assert_eq!(dirs.cwd.as_deref(), Some(super::super::UNKNOWN_WORKDIR));
             proptest::prop_assert!(dirs.cwd_declared);
-            let no_root = env_dirs(Some("/tmp/proj".to_string()), None, None);
+            let no_root = test_env_dirs(Some("/tmp/proj".to_string()), None, None);
             proptest::prop_assert!(no_root.cwd_declared);
-            let bad_root = env_dirs(Some("/tmp/proj".to_string()), Some(bad), None);
+            let bad_root = test_env_dirs(Some("/tmp/proj".to_string()), Some(bad), None);
             proptest::prop_assert!(bad_root.cwd_declared);
         }
     }

@@ -8,7 +8,7 @@ use crate::engine::resolve::regions::opencode_places::{
 };
 use crate::engine::resolve::{locus, regions};
 use crate::pathctx;
-use crate::targets::{GatedPolicy, HookDirs, HookEnvelopeDirs, HookFormat, HookInput, HookResponse, ParseError, hook_dirs};
+use crate::targets::{GatedPolicy, HookDirs, HookFormat, HookInput, HookResponse, ParseError, hook_dirs};
 
 pub(crate) const MSG_INVALID_EDIT: &str = "safe-chains: file edit had invalid or missing paths; confirm before running.";
 pub(crate) const MSG_PROTECTED_OPENCODE_EDIT: &str =
@@ -206,13 +206,11 @@ pub(crate) fn check_edit_paths(
     let Some(root_str) = explicit_root.or(env.root.as_deref()).filter(|r| !r.is_empty() && Path::new(r).is_absolute()) else {
         return Ok(None);
     };
-    let cwd_declared = !crate::targets::codex::is_the_root(root_str, cwd_str);
-    let dirs_input = HookInput::new(
-        String::new(),
-        HookEnvelopeDirs { cwd: Some(cwd_str.to_string()), cwd_declared, root: env.root.clone() },
-        None,
-        None,
-    );
+    let mut dirs = super::super::envelope_dirs(env.root.clone(), Some(cwd_str.to_string()), super::super::CwdSource::Model, None);
+    if !crate::targets::codex::is_the_root(root_str, cwd_str) {
+        dirs.cwd_declared = true;
+    }
+    let dirs_input = HookInput::new(String::new(), dirs, None, None);
     let dirs = hook_dirs(format, &dirs_input, explicit_root);
     if matches!(dirs, HookDirs::Unknown) {
         return Ok(None);
