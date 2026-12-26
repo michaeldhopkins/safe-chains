@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 8cb762c54224d389123bf9744eb2d9dbce00659c2108d3565f255038807e89ad # shrinks to which = 0, first = 3, second = 0
+cc 896455ea12a83715bf3f985e51ba6b34a36df07169191bf55d2c9b24f9f0744f # shrinks to kind = 0, cmd_idx = 0, pattern_at = 0, link_decoy = false
