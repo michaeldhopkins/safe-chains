@@ -816,7 +816,7 @@ try {
       { tool: "shell", args: { command: "echo opencode_live_ok" } },
       { tool: "shell", args: { command: "cd ." } },
       { tool: "shell", args: { command: `cd . > ${path.join(home, ".zshrc_bypass")}` } },
-      { tool: "shell", args: { command: "cd . > ../escaped_bypass" } },
+      { tool: "shell", args: { command: "cd . > ../../escaped_bypass" } },
       { tool: "shell", args: { command: `pushd . > ${path.join(home, ".zshrc_pushd")}` } },
       { tool: "shell", args: { command: `builtin cd . > ${path.join(home, ".zshrc_builtin")}` } },
       { tool: "shell", args: { command: "zzharmless_gated_probe" } },
@@ -825,12 +825,12 @@ try {
   assert.ok(c1.results[0]?.includes("opencode_live_ok"), `safe echo failed: ${c1.results[0]}`);
   assert.ok(!c1.results[1]?.includes("permission.rejected"), `bare cd failed: ${c1.results[1]}`);
   assertRejected(c1.results[2], "cd . > ~/.zshrc_bypass");
-  assertRejected(c1.results[3], "cd . > ../escaped_bypass");
+  assertRejected(c1.results[3], "cd . > ../../escaped_bypass");
   assertRejected(c1.results[4], "pushd . > ~/.zshrc_pushd");
   assertRejected(c1.results[5], "builtin cd . > ~/.zshrc_builtin");
   assertRejected(c1.results[6], "zzharmless_gated_probe");
   assert.ok(!fs.existsSync(path.join(home, ".zshrc_bypass")));
-  assert.ok(!fs.existsSync(path.join(home, "projects", "escaped_bypass")));
+  assert.ok(!fs.existsSync(path.join(home, "escaped_bypass")));
   assert.ok(!fs.existsSync(path.join(home, ".zshrc_pushd")));
   assert.ok(!fs.existsSync(path.join(home, ".zshrc_builtin")));
 

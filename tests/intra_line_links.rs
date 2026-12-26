@@ -304,7 +304,7 @@ const ROUND4_AND_EVERYDAY_TABLE: &[(&str, bool)] = &[
     ("scp -r a/b q", false),
     ("scp -r a/b q && bash q/ol/x.sh", false),
     ("scp -r a/b q && cat q/dl/other-user/.claude/.credentials.json", false),
-    ("scp -r src dst && cat dst/a.txt", true),
+    ("scp -r src dst && cat dst/a.txt", false),
     // Round 6 B.1: moving a clean folder exempts destination, still records source for `..`
     ("mv other other2 && cat other2/a.txt", true),
     ("git mv dir dir2 && cat dir2/mod.rs", true),

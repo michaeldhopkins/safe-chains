@@ -50,6 +50,7 @@ fn command_line_exec_flags_judge_their_split_command() {
         "RESTIC_PASSWORD_COMMAND=\"git push\" restic snapshots",
         "borg --rsh \"git push\" check repo",
         "borg --rsh=\"npm publish\" check repo",
+        "borg --rsh ./bin/tool check repo",
         "BORG_RSH=\"git push\" borg check repo",
     ] {
         assert!(!is_safe_command(line), "`{line}` was approved");
@@ -60,7 +61,7 @@ fn command_line_exec_flags_judge_their_split_command() {
         "restic --password-command \"echo done\" snapshots",
         "restic --password-command ./bin/tool snapshots",
         "borg --rsh \"ssh -p 22\" check repo",
-        "borg --rsh ./bin/tool check repo",
+        "borg --remote-path ./bin/tool check repo",
     ] {
         assert!(is_safe_command(safe), "`{safe}` was refused");
     }

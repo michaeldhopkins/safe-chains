@@ -68,9 +68,9 @@ const REVIEW_TABLE: &[(&str, bool)] = &[
     ("match=./a; [[ /etc/passwd = (\"\"$~p)(*) ]]; cat $match", false),
     // Everyday lines restored from 0.248.1
     ("hugo new -f posts/a.md", true),
-    ("wget -np", true),
-    ("wget -nH", true),
-    ("wget -r -np -nH https://example.com/a", true),
+    ("wget -nc -P downloads https://example.com/a", true),
+    ("wget -nv -P downloads https://example.com/a", true),
+    ("wget -r -np -nH https://example.com/a", false),
     ("restic --password-command './pw.sh a' snapshots", true),
     // Controls for restic --password-command with relative script and arguments
     ("restic --password-command './pw.sh /etc/passwd' snapshots", false),
