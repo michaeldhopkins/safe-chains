@@ -618,3 +618,16 @@ fn zip_glob_only_reads_opencode_json_unless_moving_inputs() {
         assert_eq!(fixture.shell(&[], asked), "ask", "`{asked}` must ask");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn plugin_link_walk_cap_asks_when_stopped_early() {
+    let fixture = Fixture::new();
+    let big = fixture.project.join(".opencode/plugins/big");
+    std::fs::create_dir_all(&big).expect("mkdir big");
+    for i in 0..2055 {
+        std::fs::write(big.join(format!("f{i}.txt")), "").expect("write filler");
+    }
+    assert_eq!(fixture.check(&[], "notes.txt"), "ask", "edit check must ask when plugin walk hits cap");
+    assert_eq!(fixture.shell(&[], "echo x > notes.txt"), "ask", "shell write must ask when plugin walk hits cap");
+}
