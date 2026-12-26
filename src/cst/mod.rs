@@ -239,7 +239,7 @@ pub enum Redir {
     },
 }
 
-pub(crate) use builtin::{real_command, real_command_start};
+pub(crate) use builtin::{command_builtin_verdict, command_stateless_target_start, real_command, real_command_start};
 pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
 pub use explain::{Explanation, SegmentReport, explain, explain_with_coverage};
 pub(crate) use explain::{denied_inner_words, first_denied_stage, first_refused_command};

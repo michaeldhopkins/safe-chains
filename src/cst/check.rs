@@ -461,7 +461,7 @@ fn simple_verdict(cmd: &SimpleCmd) -> Verdict {
     if super::rebinding::changes_a_value_in_front(cmd) || super::new_process::starts_a_shell_with_a_startup_file(cmd) {
         return Verdict::Denied;
     }
-    if super::opaque::glob::drops_a_pattern(cmd) {
+    if super::opaque::glob::drops_a_pattern(cmd) || super::builtin::has_braced_command_prefix(&cmd.words) {
         return Verdict::Denied;
     }
 

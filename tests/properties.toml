@@ -37,8 +37,8 @@ owed = [
 ]
 "src/targets/install.rs" = ["append_hook_entry_preserves_existing_hooks_and_rejects_wrong_types"]
 "src/cst/builtin.rs" = [
-  "repeated_command_and_builtin_prefixes_unwrap_to_the_inner_builtin",
-  "command_lookup_flags_stop_unwrapping_at_command",
+  "only_stateless_builtins_and_non_builtins_pass_behind_command",
+  "braced_word_before_or_at_command_name_is_always_flagged",
 ]
 "src/cst/cd.rs" = [
   "cdpath_redirects_only_an_unanchored_name",

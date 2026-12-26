@@ -287,37 +287,9 @@ pub fn is_safe_queue_run(tokens: &[Token]) -> Verdict {
     crate::argv_verdict(&inner)
 }
 
-fn is_safe_command_builtin(tokens: &[Token]) -> Verdict {
-    let mut i = 1;
-    let mut lookup = false;
-    let mut help = false;
-    while i < tokens.len() {
-        match tokens[i].as_str() {
-            "-p" => i += 1,
-            "-v" | "-V" => {
-                lookup = true;
-                i += 1;
-            }
-            "--help" | "-h" | "--version" => {
-                help = true;
-                i += 1;
-            }
-            _ => break,
-        }
-    }
-    if lookup {
-        return Verdict::Allowed(SafetyLevel::Inert);
-    }
-    if i >= tokens.len() {
-        return if help { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
-    }
-    let inner = shell_words::join(tokens[i..].iter().map(Token::as_str));
-    crate::command_verdict(&inner)
-}
-
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
     match cmd {
-        "command" => Some(is_safe_command_builtin(tokens)),
+        "command" => Some(crate::cst::command_builtin_verdict(tokens)),
         "env" => Some(is_safe_env(tokens)),
         "queue-run.sh" => Some(is_safe_queue_run(tokens)),
         "hyperfine" => Some(is_safe_hyperfine(tokens)),

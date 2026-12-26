@@ -1,53 +1,150 @@
 use super::Word;
 use crate::parse::Token;
+use crate::verdict::{SafetyLevel, Verdict};
 
-pub(crate) fn real_command_start(words: &[Word]) -> Option<usize> {
+const STATELESS_BUILTINS: &[&str] = &["echo", "printf", "test", "[", "pwd", "true", "false"];
+
+const SHELL_BUILTINS: &[&str] = &[
+    ":", ".", "-", "[", "alias", "autoload", "bg", "bind", "bindkey", "break", "builtin", "bye", "caller", "cd", "chdir", "command",
+    "compadd", "comparguments", "compcall", "compctl", "compdescribe", "compfiles", "compgen", "compgroups", "complete", "compopt",
+    "compquote", "compset", "comptags", "comptry", "compvalues", "continue", "declare", "dirs", "disable", "disown", "echo", "echotc",
+    "echoti", "emulate", "enable", "eval", "exec", "exit", "export", "false", "fc", "fg", "float", "functions", "getln", "getopts", "hash",
+    "help", "history", "integer", "jobs", "kill", "let", "limit", "local", "log", "logout", "mapfile", "nocorrect", "noglob", "popd",
+    "print", "printf", "private", "pushd", "pushln", "pwd", "r", "read", "readarray", "readonly", "rehash", "return", "sched", "set",
+    "setopt", "shift", "shopt", "source", "suspend", "test", "times", "trap", "true", "ttyctl", "type", "typeset", "ulimit", "umask",
+    "unalias", "unfunction", "unhash", "unlimit", "unset", "unsetopt", "vared", "wait", "whence", "where", "which", "zcompile", "zformat",
+    "zle", "zmodload", "zparseopts", "zregexparse", "zstyle",
+];
+
+const SHELL_KEYWORDS: &[&str] = &[
+    "!", "[[", "]]", "{", "}", "case", "coproc", "do", "done", "elif", "else", "end", "esac", "fi", "for", "foreach", "function", "if",
+    "in", "repeat", "select", "then", "time", "until", "while",
+];
+
+pub(crate) fn allowed_behind_command(target: &str) -> bool {
+    if target.is_empty() || target.contains('=') || SHELL_KEYWORDS.contains(&target) {
+        return false;
+    }
+    if target.contains('/') || STATELESS_BUILTINS.contains(&target) {
+        return true;
+    }
+    !SHELL_BUILTINS.contains(&target)
+}
+
+pub(crate) fn command_builtin_verdict(tokens: &[Token]) -> Verdict {
+    let mut i = 1;
+    let mut lookup = false;
+    let mut help = false;
+    while i < tokens.len() {
+        let tok = tokens[i].as_str();
+        if tok == "--" {
+            i += 1;
+            break;
+        }
+        if matches!(tok, "--help" | "--version" | "-h") {
+            help = true;
+            i += 1;
+            continue;
+        }
+        if tok.len() > 1 && tok.starts_with('-') && !tok.starts_with("--") {
+            if tok[1..].bytes().all(|b| matches!(b, b'p' | b'v' | b'V')) {
+                lookup |= tok[1..].contains(['v', 'V']);
+                i += 1;
+                continue;
+            }
+            return Verdict::Denied;
+        }
+        if tok.starts_with("--") {
+            return Verdict::Denied;
+        }
+        break;
+    }
+    if lookup {
+        return Verdict::Allowed(SafetyLevel::Inert);
+    }
+    if i >= tokens.len() {
+        return if help { Verdict::Allowed(SafetyLevel::Inert) } else { Verdict::Denied };
+    }
+    if help || !allowed_behind_command(tokens[i].as_str()) {
+        return Verdict::Denied;
+    }
+    let inner = shell_words::join(tokens[i..].iter().map(Token::as_str));
+    crate::argv_verdict(&inner)
+}
+
+fn has_unquoted_brace(word: &Word) -> bool {
+    word.expand().as_slice() != [word.eval().as_str()]
+}
+
+pub(crate) fn has_braced_command_prefix(words: &[Word]) -> bool {
     let mut i = 0;
     while i < words.len() {
+        if has_unquoted_brace(&words[i]) {
+            return true;
+        }
         let name = Token::from_raw(words[i].eval()).command_name().to_string();
         match name.as_str() {
-            "builtin" => {
-                let mut next = i + 1;
-                if words.get(next).is_some_and(|w| w.eval() == "--") {
-                    next += 1;
-                }
-                if next >= words.len() {
-                    return Some(i);
-                }
-                i = next;
-            }
-            "command" => {
-                let mut next = i + 1;
-                let mut lookup = false;
-                while let Some(w) = words.get(next) {
-                    let text = w.eval();
+            "command" | "time" | "noglob" | "nocorrect" | "exec" => {
+                i += 1;
+                while i < words.len() {
+                    if has_unquoted_brace(&words[i]) {
+                        return true;
+                    }
+                    let text = words[i].eval();
                     if text == "--" {
-                        next += 1;
+                        i += 1;
                         break;
                     }
-                    if text.len() > 1 && text.starts_with('-') && !text.starts_with("--") {
-                        if text[1..].bytes().all(|b| b == b'p') {
-                            next += 1;
-                            continue;
-                        }
-                        lookup = true;
-                        break;
-                    }
-                    if text.starts_with("--") {
-                        lookup = true;
-                        break;
+                    if text.len() > 1 && text.starts_with('-') {
+                        i += 1;
+                        continue;
                     }
                     break;
                 }
-                if lookup || next >= words.len() {
-                    return Some(i);
-                }
-                i = next;
             }
-            _ => return Some(i),
+            "builtin" => {
+                i += 1;
+                if words.get(i).is_some_and(has_unquoted_brace) {
+                    return true;
+                }
+                if words.get(i).is_some_and(|w| w.eval() == "--") {
+                    i += 1;
+                }
+            }
+            _ => return false,
         }
     }
-    None
+    false
+}
+
+pub(crate) fn command_stateless_target_start(words: &[Word]) -> Option<usize> {
+    let first = words.first()?;
+    if Token::from_raw(first.eval()).command_name() != "command" {
+        return Some(0);
+    }
+    let mut i = 1;
+    while let Some(w) = words.get(i) {
+        let text = w.eval();
+        if text == "--" {
+            i += 1;
+            break;
+        }
+        if text.len() > 1 && text.starts_with('-') && !text.starts_with("--") && text[1..].bytes().all(|b| b == b'p') {
+            i += 1;
+            continue;
+        }
+        if text.starts_with('-') {
+            return Some(0);
+        }
+        break;
+    }
+    let target = words.get(i)?;
+    let name = target.eval();
+    if STATELESS_BUILTINS.contains(&name.as_str()) { Some(i) } else { Some(0) }
+}
+
+pub(crate) fn real_command_start(words: &[Word]) -> Option<usize> {
+    command_stateless_target_start(words)
 }
 
 pub(crate) fn real_command(words: &[Word]) -> Option<(String, &[Word])> {
@@ -62,42 +159,34 @@ mod tests {
 
     proptest! {
         #[test]
-        fn repeated_command_and_builtin_prefixes_unwrap_to_the_inner_builtin(
-            prefixes in prop::collection::vec(
-                prop::sample::select(vec![
-                    vec!["command"],
-                    vec!["command", "-p"],
-                    vec!["command", "--"],
-                    vec!["command", "-p", "--"],
-                    vec!["builtin"],
-                    vec!["builtin", "--"],
-                ]),
-                0..4,
-            ),
-            target in prop::sample::select(vec!["export", "declare", "typeset", "local", "readonly", "read", "unset"]),
-            arg in "[A-Z]{1,6}=1",
+        fn only_stateless_builtins_and_non_builtins_pass_behind_command(
+            builtin in prop::sample::select(SHELL_BUILTINS),
+            external in "[a-z]{3,10}_tool",
         ) {
-            let mut words: Vec<Word> = prefixes.into_iter().flatten().map(Word::literal).collect();
-            let expected_start = words.len();
-            words.push(Word::literal(target));
-            words.push(Word::literal(&arg));
-            prop_assert_eq!(real_command_start(&words), Some(expected_start));
-            let (name, args) = real_command(&words).expect("command");
-            prop_assert_eq!(name, target);
-            prop_assert_eq!(args.len(), 1);
-            prop_assert_eq!(args[0].eval(), arg);
+            let expected = STATELESS_BUILTINS.contains(&builtin);
+            prop_assert_eq!(allowed_behind_command(builtin), expected, "{}", builtin);
+            prop_assert!(allowed_behind_command(&external), "{}", external);
+            prop_assert!(allowed_behind_command(&format!("/usr/bin/{builtin}")));
         }
 
         #[test]
-        fn command_lookup_flags_stop_unwrapping_at_command(
-            flag in prop::sample::select(vec!["-v", "-V", "-pv", "-pV", "--help"]),
-            target in prop::sample::select(vec!["export", "declare", "read", "unset"]),
+        fn braced_word_before_or_at_command_name_is_always_flagged(
+            prefix in prop::sample::select(vec![
+                vec![],
+                vec!["command"],
+                vec!["command", "-p"],
+                vec!["command", "--"],
+                vec!["builtin"],
+                vec!["time"],
+            ]),
+            braced in prop::sample::select(vec!["{export,X=1}", "{-p,echo}", "{l..l}s", "ech{o,o}"]),
         ) {
-            let words = vec![Word::literal("command"), Word::literal(flag), Word::literal(target)];
-            prop_assert_eq!(real_command_start(&words), Some(0));
-            let (name, args) = real_command(&words).expect("command");
-            prop_assert_eq!(name, "command");
-            prop_assert_eq!(args.len(), 2);
+            let mut words: Vec<Word> = prefix.into_iter().map(Word::literal).collect();
+            words.push(Word::literal(braced));
+            prop_assert!(has_braced_command_prefix(&words));
+
+            let plain_with_braced_arg = vec![Word::literal("echo"), Word::literal("{a,b}")];
+            prop_assert!(!has_braced_command_prefix(&plain_with_braced_arg));
         }
     }
 }
