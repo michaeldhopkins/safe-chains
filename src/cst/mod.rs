@@ -239,8 +239,8 @@ pub enum Redir {
     },
 }
 
-pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
 pub(crate) use builtin::{real_command, real_command_start};
+pub use check::{command_verdict, is_safe_command, is_safe_pipeline};
 pub use explain::{Explanation, SegmentReport, explain, explain_with_coverage};
 pub(crate) use explain::{denied_inner_words, first_denied_stage, first_refused_command};
 pub(crate) use leaf::approved_by_an_entry;

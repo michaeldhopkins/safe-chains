@@ -66,7 +66,11 @@ pub(crate) fn ar_archive(tokens: &[Token]) -> bool {
     };
     let has_pos = saw_pos || kb.iter().any(|b| matches!(b, b'a' | b'b' | b'i'));
     let has_count = saw_count || kb.contains(&b'N');
-    if has_count && !positionals.get(usize::from(has_pos)).is_some_and(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit())) {
+    if has_count
+        && !positionals
+            .get(usize::from(has_pos))
+            .is_some_and(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()))
+    {
         return true;
     }
     let archive_idx = usize::from(has_pos) + usize::from(has_count);

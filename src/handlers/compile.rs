@@ -10,8 +10,8 @@ const LLD_COLON_OPTS: &[&str] = &[
     "nodefaultlib", "export", "merge", "section",
 ];
 const LLD_BARE_SLASH: &[&str] = &[
-    "nologo", "debug", "release", "dll", "fixed", "largeaddressaware", "nxcompat", "dynamicbase", "highentropyva", "tsaware",
-    "verbose", "force", "profile", "time", "map",
+    "nologo", "debug", "release", "dll", "fixed", "largeaddressaware", "nxcompat", "dynamicbase", "highentropyva", "tsaware", "verbose",
+    "force", "profile", "time", "map",
 ];
 
 fn has_path_markers(text: &str) -> bool {

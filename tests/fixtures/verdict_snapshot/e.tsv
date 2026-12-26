@@ -652,6 +652,7 @@ emcc -v	safe-write
 emcc -w	safe-write
 emcc -x x	safe-write
 emcc a.c -o ~/.zshrc	denied
+emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap	safe-write
 emcc x	safe-write
 emconfigure	denied
 emconfigure --help	inert

@@ -2876,6 +2876,7 @@ gfortran -D x	safe-write
 gfortran -E	safe-write
 gfortran -I x	safe-write
 gfortran -J x	safe-write
+gfortran -Jbuild/mod a.f90	safe-write
 gfortran -L x	safe-write
 gfortran -M	safe-write
 gfortran -MD	safe-write
@@ -2888,6 +2889,7 @@ gfortran -MT x	safe-write
 gfortran -S	safe-write
 gfortran -U x	safe-write
 gfortran -V	safe-write
+gfortran -Wl,-rpath,/opt/homebrew/lib a.f90	safe-write
 gfortran -c	safe-write
 gfortran -coverage	safe-write
 gfortran -cpp	safe-write
@@ -11554,6 +11556,7 @@ gnatmake -q	safe-write
 gnatmake -s	safe-write
 gnatmake -v	safe-write
 gnatmake -z	safe-write
+gnatmake a.adb -cargs -O2	safe-write
 gnatmake a.adb -o ~/.zshrc	denied
 gnatmake x	safe-write
 gnatpp	denied

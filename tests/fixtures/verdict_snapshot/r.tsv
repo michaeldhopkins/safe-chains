@@ -467,6 +467,37 @@ rails stats --help x	inert
 rails stats -h	inert
 rails stats x	inert
 rails test	safe-read
+rails test --backtrace	safe-read
+rails test --backtrace --color	safe-read
+rails test --backtrace --environment x	denied
+rails test --backtrace x	safe-read
+rails test --color	safe-read
+rails test --defer-output	safe-read
+rails test --environment x	denied
+rails test --exclude x	safe-read
+rails test --fail-fast	safe-read
+rails test --help	safe-read
+rails test --name x	safe-read
+rails test --no-color	safe-read
+rails test --no-warnings	safe-read
+rails test --pride	safe-read
+rails test --profile	safe-read
+rails test --seed x	denied
+rails test --show-skips	safe-read
+rails test --verbose	safe-read
+rails test --warnings	safe-read
+rails test -S	safe-read
+rails test -b	safe-read
+rails test -c	safe-read
+rails test -d	safe-read
+rails test -e x	denied
+rails test -f	safe-read
+rails test -h	safe-read
+rails test -n x	safe-read
+rails test -p	safe-read
+rails test -s x	denied
+rails test -v	safe-read
+rails test -w	safe-read
 rails test test/models/user_test.rb	safe-read
 rails test x	safe-read
 rails test:functionals	safe-read

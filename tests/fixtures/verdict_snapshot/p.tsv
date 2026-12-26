@@ -789,6 +789,7 @@ parallel_test -q	safe-read
 parallel_test -r x	safe-read
 parallel_test -s x	safe-read
 parallel_test -t x	denied
+parallel_test test -o '--verbose'	safe-read
 parallel_test x	safe-read
 parcel	denied
 parcel --help	inert

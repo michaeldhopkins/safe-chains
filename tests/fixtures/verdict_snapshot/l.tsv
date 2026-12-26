@@ -613,6 +613,7 @@ ld.lld -plugin /tmp/evil.so a.o	denied
 ld.lld -plugin x	safe-write
 ld.lld -r	safe-write
 ld.lld -reproduce x	safe-write
+ld.lld -rpath /opt/lib a.o	safe-write
 ld.lld -rpath x	safe-write
 ld.lld -s	safe-write
 ld.lld -shared	safe-write

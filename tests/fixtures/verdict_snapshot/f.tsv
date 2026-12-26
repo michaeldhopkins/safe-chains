@@ -1009,6 +1009,9 @@ flang -h	safe-write
 flang -l x	safe-write
 flang -march x	safe-write
 flang -mcpu x	safe-write
+flang -module-dir ./mod a.f90	safe-write
+flang -module-dir /etc a.f90	denied
+flang -module-dir x	safe-write
 flang -mtune x	safe-write
 flang -o ./out.o a.f90	safe-write
 flang -o x	safe-write
@@ -1048,6 +1051,7 @@ flang-new -h	safe-write
 flang-new -l x	safe-write
 flang-new -march x	safe-write
 flang-new -mcpu x	safe-write
+flang-new -module-dir x	safe-write
 flang-new -mtune x	safe-write
 flang-new -o x	safe-write
 flang-new -pedantic	safe-write
