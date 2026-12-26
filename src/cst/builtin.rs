@@ -118,11 +118,25 @@ pub(crate) fn has_braced_command_prefix(words: &[Word]) -> bool {
 }
 
 pub(crate) fn command_stateless_target_start(words: &[Word]) -> Option<usize> {
-    let first = words.first()?;
-    if Token::from_raw(first.eval()).command_name() != "command" {
-        return Some(0);
+    let mut start = 0;
+    while let Some(w) = words.get(start) {
+        if Token::from_raw(w.eval()).command_name() == "time" {
+            start += 1;
+            while words.get(start).is_some_and(|flag| flag.eval() == "-p") {
+                start += 1;
+            }
+            if words.get(start).is_some_and(|flag| flag.eval() == "--") {
+                start += 1;
+            }
+            continue;
+        }
+        break;
     }
-    let mut i = 1;
+    let first = words.get(start)?;
+    if Token::from_raw(first.eval()).command_name() != "command" {
+        return Some(start);
+    }
+    let mut i = start + 1;
     while let Some(w) = words.get(i) {
         let text = w.eval();
         if text == "--" {
@@ -134,13 +148,13 @@ pub(crate) fn command_stateless_target_start(words: &[Word]) -> Option<usize> {
             continue;
         }
         if text.starts_with('-') {
-            return Some(0);
+            return Some(start);
         }
         break;
     }
     let target = words.get(i)?;
     let name = target.eval();
-    if STATELESS_BUILTINS.contains(&name.as_str()) { Some(i) } else { Some(0) }
+    if STATELESS_BUILTINS.contains(&name.as_str()) { Some(i) } else { Some(start) }
 }
 
 #[cfg(test)]

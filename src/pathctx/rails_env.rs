@@ -222,28 +222,6 @@ fn record_declare_like(args: &[Word], first: &str, next: &mut RailsDbEnv, handle
     }
 }
 
-fn record_unset(args: &[Word], next: &mut RailsDbEnv) {
-    let mut after_sep = false;
-    for word in args {
-        if !crate::cst::opaque::glob::is_literal(word) {
-            return;
-        }
-        let text = word.eval();
-        if !after_sep && text == "--" {
-            after_sep = true;
-            continue;
-        }
-        if !after_sep && text.starts_with('-') {
-            if text[1..].contains('f') {
-                return;
-            }
-            continue;
-        }
-        next.settings.retain(|(n, _)| n.trim_end_matches('+') != text);
-        next.exported.retain(|e| e != &text);
-    }
-}
-
 #[must_use]
 pub(crate) fn enter_statement(
     previous: Option<ListOp>,
@@ -254,7 +232,6 @@ pub(crate) fn enter_statement(
     with_next(|next| {
         let backgrounded = rest.iter().map(|s| s.op).find(|op| !matches!(op, Some(ListOp::And | ListOp::Or))) == Some(Some(ListOp::Amp));
         let uncertain = previous == Some(ListOp::Or) || backgrounded;
-        let unconditional = matches!(previous, None | Some(ListOp::Semi)) && !backgrounded;
         let raw_env = rest.first().and_then(|s| match s.pipeline.commands.as_slice() {
             [Cmd::Simple(simple)] if simple.words.is_empty() => Some(simple.env.as_slice()),
             _ => None,
@@ -286,9 +263,6 @@ pub(crate) fn enter_statement(
                 match simple.words.first().map(Word::eval).as_deref() {
                     Some("unset") => {
                         is_unset = true;
-                        if unconditional {
-                            record_unset(&simple.words[1..], next);
-                        }
                     }
                     Some(f @ ("export" | "declare" | "typeset")) if !uncertain => {
                         record_declare_like(&simple.words[1..], f, next, &mut handled);

@@ -182,7 +182,6 @@ fn everyday_lines_from_reports_all_approve() {
         "parallel_test -o='--color' test",
         "lld-link /lldmap a.obj",
         "lld-link -nologo a.obj",
-        "export RAILS_ENV=production; unset RAILS_ENV; rails test",
         "command -v git",
         "command -V git",
         "command echo hi",
