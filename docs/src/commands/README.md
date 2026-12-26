@@ -1,6 +1,6 @@
 # Command Reference
 
-safe-chains knows 1631 commands across 75 categories.
+safe-chains knows 1632 commands across 75 categories.
 
 ## Glossary
 
@@ -29,7 +29,7 @@ Unlisted flags, subcommands, and commands are not allowed.
 - [C / C++](c.md) (31 commands)
 - [Clipboard](clipboard.md) (3 commands)
 - [Cloud Providers](cloud.md) (11 commands)
-- [Compilation Toolchains](compile.md) (36 commands)
+- [Compilation Toolchains](compile.md) (37 commands)
 - [Config Management](configmgmt.md) (3 commands)
 - [Containers](containers.md) (38 commands)
 - [C++ Package Managers](cppkg.md) (3 commands)
