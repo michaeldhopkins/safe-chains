@@ -156,6 +156,7 @@ wasm-ld --demangle	safe-write
 wasm-ld --dependency-file x	safe-write
 wasm-ld --dynamic-linker x	safe-write
 wasm-ld --eh-frame-hdr	safe-write
+wasm-ld --end-group	safe-write
 wasm-ld --export x	safe-write
 wasm-ld --export-all	safe-write
 wasm-ld --gc-sections	safe-write
@@ -166,15 +167,18 @@ wasm-ld --no-entry	safe-write
 wasm-ld --no-gc-sections	safe-write
 wasm-ld --no-threads	safe-write
 wasm-ld --no-undefined	safe-write
+wasm-ld --no-whole-archive	safe-write
 wasm-ld --plugin x	safe-write
 wasm-ld --reproduce x	safe-write
 wasm-ld --rpath x	safe-write
 wasm-ld --script x	safe-write
 wasm-ld --soname x	safe-write
+wasm-ld --start-group	safe-write
 wasm-ld --strip-all	safe-write
 wasm-ld --strip-debug	safe-write
 wasm-ld --threads	safe-write
 wasm-ld --version	safe-write
+wasm-ld --whole-archive	safe-write
 wasm-ld -?	safe-write
 wasm-ld -Bdynamic	safe-write
 wasm-ld -Bstatic	safe-write
@@ -184,13 +188,16 @@ wasm-ld -Map x	safe-write
 wasm-ld -S	safe-write
 wasm-ld -T x	safe-write
 wasm-ld -arch x	safe-write
+wasm-ld -dead_strip	safe-write
 wasm-ld -dependency-file x	safe-write
 wasm-ld -dynamic-linker x	safe-write
 wasm-ld -e x	safe-write
+wasm-ld -force_load x	safe-write
 wasm-ld -framework x	safe-write
 wasm-ld -h	safe-write
 wasm-ld -l x	safe-write
 wasm-ld -m x	safe-write
+wasm-ld -no_compact_unwind	safe-write
 wasm-ld -nostdlib	safe-write
 wasm-ld -o x	safe-write
 wasm-ld -pie	safe-write
@@ -202,9 +209,11 @@ wasm-ld -rpath x	safe-write
 wasm-ld -s	safe-write
 wasm-ld -shared	safe-write
 wasm-ld -soname x	safe-write
+wasm-ld -stack_size x	safe-write
 wasm-ld -static	safe-write
 wasm-ld -syslibroot x	safe-write
 wasm-ld -u x	safe-write
+wasm-ld -undefined x	safe-write
 wasm-ld -v	safe-write
 wasm-ld -z x	safe-write
 wasm-ld x	safe-write

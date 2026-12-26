@@ -629,7 +629,7 @@ parallel_cucumber --help	safe-read
 parallel_cucumber --ignore-tags x	safe-read
 parallel_cucumber --isolate	safe-read
 parallel_cucumber --isolate-n x	safe-read
-parallel_cucumber --multiply-processes	safe-read
+parallel_cucumber --multiply-processes x	denied
 parallel_cucumber --nice x	safe-read
 parallel_cucumber --non-parallel	safe-read
 parallel_cucumber --only-group x	safe-read
@@ -652,6 +652,7 @@ parallel_cucumber --verbose-rerun-command	safe-read
 parallel_cucumber --version	denied
 parallel_cucumber -h	safe-read
 parallel_cucumber -i	safe-read
+parallel_cucumber -m x	denied
 parallel_cucumber -n x	safe-read
 parallel_cucumber -o x	safe-read
 parallel_cucumber -p x	safe-read
@@ -671,7 +672,7 @@ parallel_rspec --help	safe-read
 parallel_rspec --ignore-tags x	safe-read
 parallel_rspec --isolate	safe-read
 parallel_rspec --isolate-n x	safe-read
-parallel_rspec --multiply-processes	safe-read
+parallel_rspec --multiply-processes x	denied
 parallel_rspec --nice x	safe-read
 parallel_rspec --non-parallel	safe-read
 parallel_rspec --only-group x	safe-read
@@ -694,6 +695,7 @@ parallel_rspec --verbose-rerun-command	safe-read
 parallel_rspec --version	denied
 parallel_rspec -h	safe-read
 parallel_rspec -i	safe-read
+parallel_rspec -m x	denied
 parallel_rspec -n x	safe-read
 parallel_rspec -o -r/tmp/x.rb spec	denied
 parallel_rspec -o x	safe-read
@@ -716,7 +718,7 @@ parallel_spinach --help	safe-read
 parallel_spinach --ignore-tags x	safe-read
 parallel_spinach --isolate	safe-read
 parallel_spinach --isolate-n x	safe-read
-parallel_spinach --multiply-processes	safe-read
+parallel_spinach --multiply-processes x	denied
 parallel_spinach --nice x	safe-read
 parallel_spinach --non-parallel	safe-read
 parallel_spinach --only-group x	safe-read
@@ -739,6 +741,7 @@ parallel_spinach --verbose-rerun-command	safe-read
 parallel_spinach --version	denied
 parallel_spinach -h	safe-read
 parallel_spinach -i	safe-read
+parallel_spinach -m x	denied
 parallel_spinach -n x	safe-read
 parallel_spinach -o x	safe-read
 parallel_spinach -p x	safe-read
@@ -758,7 +761,7 @@ parallel_test --help	safe-read
 parallel_test --ignore-tags x	safe-read
 parallel_test --isolate	safe-read
 parallel_test --isolate-n x	safe-read
-parallel_test --multiply-processes	safe-read
+parallel_test --multiply-processes x	denied
 parallel_test --nice x	safe-read
 parallel_test --non-parallel	safe-read
 parallel_test --only-group x	safe-read
@@ -781,6 +784,7 @@ parallel_test --verbose-rerun-command	safe-read
 parallel_test --version	denied
 parallel_test -h	safe-read
 parallel_test -i	safe-read
+parallel_test -m x	denied
 parallel_test -n 4 test	safe-read
 parallel_test -n x	safe-read
 parallel_test -o x	safe-read

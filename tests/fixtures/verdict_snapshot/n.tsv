@@ -75,6 +75,7 @@ nasm -E	safe-write
 nasm -F x	safe-write
 nasm -I x	safe-write
 nasm -M	safe-write
+nasm -MD	safe-write
 nasm -MD ./deps.d a.asm	safe-write
 nasm -MD x	safe-write
 nasm -MD ~/.zshrc a.asm	denied

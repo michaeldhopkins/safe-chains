@@ -463,6 +463,8 @@ yasm -E x	safe-write
 yasm -I x	safe-write
 yasm -L x	safe-write
 yasm -M	safe-write
+yasm -MD	safe-write
+yasm -MD x	safe-write
 yasm -U x	safe-write
 yasm -X x	safe-write
 yasm -a x	safe-write

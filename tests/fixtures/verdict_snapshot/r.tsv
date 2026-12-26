@@ -477,27 +477,41 @@ rails test --environment x	denied
 rails test --exclude x	safe-read
 rails test --fail-fast	safe-read
 rails test --help	safe-read
+rails test --include x	safe-read
+rails test --jobs x	denied
+rails test --junit	safe-read
 rails test --name x	safe-read
 rails test --no-color	safe-read
+rails test --no-plugins	safe-read
 rails test --no-warnings	safe-read
 rails test --pride	safe-read
 rails test --profile	safe-read
+rails test --quiet	safe-read
 rails test --seed x	denied
 rails test --show-skips	safe-read
+rails test --trace	safe-read
 rails test --verbose	safe-read
 rails test --warnings	safe-read
 rails test -S	safe-read
+rails test -W	safe-read
+rails test -W0	safe-read
+rails test -W1	safe-read
+rails test -W2	safe-read
 rails test -b	safe-read
 rails test -c	safe-read
 rails test -d	safe-read
 rails test -e x	denied
 rails test -f	safe-read
 rails test -h	safe-read
+rails test -i x	safe-read
+rails test -j x	denied
 rails test -n x	safe-read
 rails test -p	safe-read
+rails test -q	safe-read
 rails test -s x	denied
 rails test -v	safe-read
 rails test -w	safe-read
+rails test -x x	safe-read
 rails test test/models/user_test.rb	safe-read
 rails test x	safe-read
 rails test:functionals	safe-read
@@ -5393,6 +5407,8 @@ rspec --backtrace --bisect x	safe-read
 rspec --backtrace x	safe-read
 rspec --bisect	safe-read
 rspec --bisect x	safe-read
+rspec --color	safe-read
+rspec --colour	safe-read
 rspec --default-path x	safe-read
 rspec --deprecation-out	safe-write
 rspec --deprecation-out x	safe-write
@@ -5436,6 +5452,7 @@ rspec -O x	safe-read
 rspec -P x	safe-read
 rspec -X	safe-read
 rspec -b	safe-read
+rspec -c	safe-read
 rspec -e x	safe-read
 rspec -f x	safe-read
 rspec -h	safe-read

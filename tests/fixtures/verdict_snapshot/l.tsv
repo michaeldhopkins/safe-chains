@@ -569,6 +569,7 @@ ld.lld --demangle	safe-write
 ld.lld --dependency-file x	safe-write
 ld.lld --dynamic-linker x	safe-write
 ld.lld --eh-frame-hdr	safe-write
+ld.lld --end-group	safe-write
 ld.lld --export x	safe-write
 ld.lld --export-all	safe-write
 ld.lld --gc-sections	safe-write
@@ -579,15 +580,18 @@ ld.lld --no-entry	safe-write
 ld.lld --no-gc-sections	safe-write
 ld.lld --no-threads	safe-write
 ld.lld --no-undefined	safe-write
+ld.lld --no-whole-archive	safe-write
 ld.lld --plugin x	safe-write
 ld.lld --reproduce x	safe-write
 ld.lld --rpath x	safe-write
 ld.lld --script x	safe-write
 ld.lld --soname x	safe-write
+ld.lld --start-group	safe-write
 ld.lld --strip-all	safe-write
 ld.lld --strip-debug	safe-write
 ld.lld --threads	safe-write
 ld.lld --version	safe-write
+ld.lld --whole-archive	safe-write
 ld.lld -?	safe-write
 ld.lld -Bdynamic	safe-write
 ld.lld -Bstatic	safe-write
@@ -597,13 +601,16 @@ ld.lld -Map x	safe-write
 ld.lld -S	safe-write
 ld.lld -T x	safe-write
 ld.lld -arch x	safe-write
+ld.lld -dead_strip	safe-write
 ld.lld -dependency-file x	safe-write
 ld.lld -dynamic-linker x	safe-write
 ld.lld -e x	safe-write
+ld.lld -force_load x	safe-write
 ld.lld -framework x	safe-write
 ld.lld -h	safe-write
 ld.lld -l x	safe-write
 ld.lld -m x	safe-write
+ld.lld -no_compact_unwind	safe-write
 ld.lld -nostdlib	safe-write
 ld.lld -o ./out a.o	safe-write
 ld.lld -o x	safe-write
@@ -618,9 +625,11 @@ ld.lld -rpath x	safe-write
 ld.lld -s	safe-write
 ld.lld -shared	safe-write
 ld.lld -soname x	safe-write
+ld.lld -stack_size x	safe-write
 ld.lld -static	safe-write
 ld.lld -syslibroot x	safe-write
 ld.lld -u x	safe-write
+ld.lld -undefined x	safe-write
 ld.lld -v	safe-write
 ld.lld -z x	safe-write
 ld.lld a.o -o ~/.zshrc	denied
@@ -638,6 +647,7 @@ ld64.lld --demangle	safe-write
 ld64.lld --dependency-file x	safe-write
 ld64.lld --dynamic-linker x	safe-write
 ld64.lld --eh-frame-hdr	safe-write
+ld64.lld --end-group	safe-write
 ld64.lld --export x	safe-write
 ld64.lld --export-all	safe-write
 ld64.lld --gc-sections	safe-write
@@ -648,15 +658,18 @@ ld64.lld --no-entry	safe-write
 ld64.lld --no-gc-sections	safe-write
 ld64.lld --no-threads	safe-write
 ld64.lld --no-undefined	safe-write
+ld64.lld --no-whole-archive	safe-write
 ld64.lld --plugin x	safe-write
 ld64.lld --reproduce x	safe-write
 ld64.lld --rpath x	safe-write
 ld64.lld --script x	safe-write
 ld64.lld --soname x	safe-write
+ld64.lld --start-group	safe-write
 ld64.lld --strip-all	safe-write
 ld64.lld --strip-debug	safe-write
 ld64.lld --threads	safe-write
 ld64.lld --version	safe-write
+ld64.lld --whole-archive	safe-write
 ld64.lld -?	safe-write
 ld64.lld -Bdynamic	safe-write
 ld64.lld -Bstatic	safe-write
@@ -666,13 +679,16 @@ ld64.lld -Map x	safe-write
 ld64.lld -S	safe-write
 ld64.lld -T x	safe-write
 ld64.lld -arch x	safe-write
+ld64.lld -dead_strip	safe-write
 ld64.lld -dependency-file x	safe-write
 ld64.lld -dynamic-linker x	safe-write
 ld64.lld -e x	safe-write
+ld64.lld -force_load x	safe-write
 ld64.lld -framework x	safe-write
 ld64.lld -h	safe-write
 ld64.lld -l x	safe-write
 ld64.lld -m x	safe-write
+ld64.lld -no_compact_unwind	safe-write
 ld64.lld -nostdlib	safe-write
 ld64.lld -o x	safe-write
 ld64.lld -pie	safe-write
@@ -684,9 +700,11 @@ ld64.lld -rpath x	safe-write
 ld64.lld -s	safe-write
 ld64.lld -shared	safe-write
 ld64.lld -soname x	safe-write
+ld64.lld -stack_size x	safe-write
 ld64.lld -static	safe-write
 ld64.lld -syslibroot x	safe-write
 ld64.lld -u x	safe-write
+ld64.lld -undefined x	safe-write
 ld64.lld -v	safe-write
 ld64.lld -z x	safe-write
 ld64.lld x	safe-write
@@ -1776,6 +1794,7 @@ lld --demangle	safe-write
 lld --dependency-file x	safe-write
 lld --dynamic-linker x	safe-write
 lld --eh-frame-hdr	safe-write
+lld --end-group	safe-write
 lld --export x	safe-write
 lld --export-all	safe-write
 lld --gc-sections	safe-write
@@ -1786,15 +1805,18 @@ lld --no-entry	safe-write
 lld --no-gc-sections	safe-write
 lld --no-threads	safe-write
 lld --no-undefined	safe-write
+lld --no-whole-archive	safe-write
 lld --plugin x	safe-write
 lld --reproduce x	safe-write
 lld --rpath x	safe-write
 lld --script x	safe-write
 lld --soname x	safe-write
+lld --start-group	safe-write
 lld --strip-all	safe-write
 lld --strip-debug	safe-write
 lld --threads	safe-write
 lld --version	safe-write
+lld --whole-archive	safe-write
 lld -?	safe-write
 lld -Bdynamic	safe-write
 lld -Bstatic	safe-write
@@ -1804,13 +1826,16 @@ lld -Map x	safe-write
 lld -S	safe-write
 lld -T x	safe-write
 lld -arch x	safe-write
+lld -dead_strip	safe-write
 lld -dependency-file x	safe-write
 lld -dynamic-linker x	safe-write
 lld -e x	safe-write
+lld -force_load x	safe-write
 lld -framework x	safe-write
 lld -h	safe-write
 lld -l x	safe-write
 lld -m x	safe-write
+lld -no_compact_unwind	safe-write
 lld -nostdlib	safe-write
 lld -o x	safe-write
 lld -pie	safe-write
@@ -1822,9 +1847,11 @@ lld -rpath x	safe-write
 lld -s	safe-write
 lld -shared	safe-write
 lld -soname x	safe-write
+lld -stack_size x	safe-write
 lld -static	safe-write
 lld -syslibroot x	safe-write
 lld -u x	safe-write
+lld -undefined x	safe-write
 lld -v	safe-write
 lld -z x	safe-write
 lld x	safe-write
@@ -1841,6 +1868,7 @@ lld-link --demangle	safe-write
 lld-link --dependency-file x	safe-write
 lld-link --dynamic-linker x	safe-write
 lld-link --eh-frame-hdr	safe-write
+lld-link --end-group	safe-write
 lld-link --export x	safe-write
 lld-link --export-all	safe-write
 lld-link --gc-sections	safe-write
@@ -1851,15 +1879,18 @@ lld-link --no-entry	safe-write
 lld-link --no-gc-sections	safe-write
 lld-link --no-threads	safe-write
 lld-link --no-undefined	safe-write
+lld-link --no-whole-archive	safe-write
 lld-link --plugin x	safe-write
 lld-link --reproduce x	safe-write
 lld-link --rpath x	safe-write
 lld-link --script x	safe-write
 lld-link --soname x	safe-write
+lld-link --start-group	safe-write
 lld-link --strip-all	safe-write
 lld-link --strip-debug	safe-write
 lld-link --threads	safe-write
 lld-link --version	safe-write
+lld-link --whole-archive	safe-write
 lld-link -?	safe-write
 lld-link -Bdynamic	safe-write
 lld-link -Bstatic	safe-write
@@ -1869,13 +1900,16 @@ lld-link -Map x	safe-write
 lld-link -S	safe-write
 lld-link -T x	safe-write
 lld-link -arch x	safe-write
+lld-link -dead_strip	safe-write
 lld-link -dependency-file x	safe-write
 lld-link -dynamic-linker x	safe-write
 lld-link -e x	safe-write
+lld-link -force_load x	safe-write
 lld-link -framework x	safe-write
 lld-link -h	safe-write
 lld-link -l x	safe-write
 lld-link -m x	safe-write
+lld-link -no_compact_unwind	safe-write
 lld-link -nostdlib	safe-write
 lld-link -o x	safe-write
 lld-link -pie	safe-write
@@ -1887,9 +1921,11 @@ lld-link -rpath x	safe-write
 lld-link -s	safe-write
 lld-link -shared	safe-write
 lld-link -soname x	safe-write
+lld-link -stack_size x	safe-write
 lld-link -static	safe-write
 lld-link -syslibroot x	safe-write
 lld-link -u x	safe-write
+lld-link -undefined x	safe-write
 lld-link -v	safe-write
 lld-link -z x	safe-write
 lld-link x	safe-write
