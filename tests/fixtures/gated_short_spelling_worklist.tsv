@@ -99,6 +99,7 @@ rsync	-r	--rsh
 rsync	-t	--temp-dir
 say	-i	--input-file
 wget	-d	--directory-prefix
+wget	-p	--post-file
 wget	-w	--warc-file
 wget	-w	--warc-tempdir
 wget	-w	--warc-dedup
