@@ -55,6 +55,7 @@ fn roots(tokens: &[Token]) -> Option<Read> {
         "ag" => search::ag(tokens).map(trees_only),
         "ack" => search::ack(tokens).map(trees_only),
         "pax" => archive::pax(tokens),
+        "scp" => archive::scp(tokens),
         "7z" => archive::seven_zip(tokens),
         "diff" => archive::diff(tokens),
         _ => None,

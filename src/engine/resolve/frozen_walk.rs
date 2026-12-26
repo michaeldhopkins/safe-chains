@@ -255,7 +255,10 @@ impl Walker<'_> {
                     if self.walk.links == WalkLinks::Items
                         && !self.walk.skip.files_only
                         && !self.walk.skip.excluded(&shown, &name, false)
-                        && !std::fs::canonicalize(entry.path()).is_ok_and(|t| clean_in_root(&t, root.as_deref()))
+                        && !std::fs::canonicalize(entry.path()).is_ok_and(|t| {
+                            clean_in_root(&t, root.as_deref())
+                                && !t.to_str().is_none_or(crate::pathctx::line_links::any_named_under_operand)
+                        })
                         && !self.push_link(shown)
                     {
                         return vec![Reach::Unlisted(super::locus::UNKNOWABLE_ITEM.to_string())];
@@ -264,6 +267,9 @@ impl Walker<'_> {
                 }
                 match std::fs::canonicalize(entry.path()) {
                     Ok(target) if is_dir && clean_in_root(&target, root.as_deref()) => {
+                        if target.to_str().is_none_or(crate::pathctx::line_links::any_named_under_operand) {
+                            return vec![Reach::Unlisted(super::locus::UNKNOWABLE_ITEM.to_string())];
+                        }
                         if entered.insert(target) {
                             queue.push_back(below);
                         }

@@ -10,6 +10,47 @@ use crate::policy::consumes_next_value;
 use super::Read;
 
 const PAX_VALUED: &[char] = &['B', 'E', 'G', 'T', 'U', 'b', 'f', 'o', 'p', 's', 'x'];
+const SCP_VALUED: &[char] = &['c', 'D', 'F', 'i', 'J', 'l', 'o', 'P', 'S'];
+
+pub(super) fn scp(tokens: &[Token]) -> Option<Read> {
+    let mut recursive = false;
+    let mut operands = Vec::new();
+    let mut i = 1;
+    while i < tokens.len() {
+        let word = tokens[i].as_str();
+        if word == "--" {
+            operands.extend(tokens[i + 1..].iter().map(|t| t.as_str().to_string()));
+            break;
+        }
+        if let Some(cluster) = word.strip_prefix('-').filter(|c| !c.is_empty() && !c.starts_with('-')) {
+            let mut takes_next = false;
+            for (idx, ch) in cluster.char_indices() {
+                recursive |= ch == 'r';
+                if SCP_VALUED.contains(&ch) {
+                    takes_next = cluster[idx + ch.len_utf8()..].is_empty();
+                    break;
+                }
+            }
+            i += if takes_next && consumes_next_value(tokens.get(i + 1)) { 2 } else { 1 };
+            continue;
+        }
+        if word.starts_with("--") {
+            i += 1;
+            continue;
+        }
+        operands.push(word.to_string());
+        i += 1;
+    }
+    if !recursive || operands.len() < 2 {
+        return None;
+    }
+    let trees: Vec<String> = operands[..operands.len() - 1]
+        .iter()
+        .filter(|op| !op.contains("://") && !op.find(':').is_some_and(|c| !op[..c].contains('/')))
+        .cloned()
+        .collect();
+    (!trees.is_empty()).then_some(Read { trees, places: Vec::new(), unresolved: false })
+}
 
 pub(super) fn pax(tokens: &[Token]) -> Option<Read> {
     let mut follow = None;

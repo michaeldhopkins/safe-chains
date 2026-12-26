@@ -3,47 +3,115 @@
 
 mod classify;
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
-use super::{Cmd, ListOp, Redir, Script, SimpleCmd, Word, WordPart, WriteMode};
+use super::{Cmd, ListOp, Pipeline, Redir, Script, SimpleCmd, Word, WordPart, WriteMode};
 use crate::pathctx::line_links;
-use classify::{LinkEffect, TransferKind, classify_words};
+use classify::{LinkEffect, TransferKind, classify_words, has_dynamic_word};
 
 const MAX_COPY_WALK_ENTRIES: usize = 2_000;
+
+thread_local! {
+    static FOR_GLOB: RefCell<Option<(String, Vec<String>)>> = const { RefCell::new(None) };
+}
+
+pub(super) struct ForGlobGuard(Option<(String, Vec<String>)>);
+
+impl Drop for ForGlobGuard {
+    fn drop(&mut self) {
+        FOR_GLOB.with(|slot| *slot.borrow_mut() = self.0.take());
+    }
+}
+
+pub(super) fn enter_for_glob(var: String, values: Vec<String>) -> ForGlobGuard {
+    FOR_GLOB.with(|slot| ForGlobGuard(slot.borrow_mut().replace((var, values))))
+}
 
 pub(super) fn record_simple(cmd: &SimpleCmd, ran_inner: bool) {
     record_plain_redirects(&cmd.redirs);
     if cmd.words.is_empty() || (ran_inner && super::functions::calls_defined_function(cmd)) {
         return;
     }
-    let all_literal = cmd.words.iter().all(word_is_literal_path);
-    for words in expanded_invocations(&cmd.words) {
-        match classify_words(&words, !ran_inner) {
-            LinkEffect::None => {}
-            LinkEffect::Unpinned { moved } => {
-                line_links::record_unpinned();
-                if moved {
-                    line_links::record_moved_any();
+    let (words, all_literal) = resolve_words(&cmd.words);
+    let effect = classify_words(&words, !ran_inner);
+    if !all_literal && !line_links::is_concurrent() && !matches!(effect, LinkEffect::None) && try_record_for_glob(&cmd.words, !ran_inner) {
+        return;
+    }
+    match effect {
+        LinkEffect::None => {}
+        LinkEffect::PlainFiles(files) => {
+            if all_literal && !line_links::is_concurrent() {
+                for file in files {
+                    line_links::record_plain_file(&file);
                 }
             }
-            LinkEffect::Transfer { dest, sources, kind } => {
-                if all_literal && !line_links::is_concurrent() && is_exempt(&sources, kind) {
-                    continue;
-                }
+        }
+        LinkEffect::Unpinned { moved } => {
+            line_links::record_unpinned();
+            if moved {
+                line_links::record_moved_any();
+            }
+        }
+        LinkEffect::Transfer { dest, sources, kind } => {
+            if !(all_literal && !line_links::is_concurrent() && is_exempt(&sources, kind)) {
                 line_links::record_named(&dest);
-                if kind == TransferKind::Move {
-                    if sources.is_empty() {
-                        line_links::record_moved_any();
-                    } else {
-                        for src in sources {
-                            line_links::record_moved_source(&src);
-                        }
+            }
+            if kind == TransferKind::Move {
+                if sources.is_empty() {
+                    line_links::record_moved_any();
+                } else {
+                    for src in sources {
+                        line_links::record_moved_source(&src);
                     }
                 }
             }
         }
     }
+}
+
+fn try_record_for_glob(cmd_words: &[Word], strip_env: bool) -> bool {
+    let Some((var, values)) = FOR_GLOB.with(|slot| slot.borrow().clone()) else {
+        return false;
+    };
+    let mut moved_sources = Vec::new();
+    for value in values {
+        let _bound = crate::pathctx::enter_var(var.clone(), value);
+        let (words, all_literal) = resolve_words(cmd_words);
+        match classify_words(&words, strip_env) {
+            LinkEffect::None => {}
+            LinkEffect::Transfer { sources, kind, .. }
+                if all_literal && kind != TransferKind::Link && !sources.is_empty() && sources.iter().all(|src| is_plain_file(src)) =>
+            {
+                if kind == TransferKind::Move {
+                    moved_sources.extend(sources);
+                }
+            }
+            _ => return false,
+        }
+    }
+    for src in moved_sources {
+        line_links::record_moved_source(&src);
+    }
+    true
+}
+
+fn resolve_words(cmd_words: &[Word]) -> (Vec<String>, bool) {
+    let mut all_literal = true;
+    let mut words = Vec::with_capacity(cmd_words.len());
+    for word in cmd_words {
+        if let Some(known) = super::opaque::known_words(word)
+            && known.len() == 1
+            && !has_dynamic_word(&known[0])
+        {
+            words.push(known.into_iter().next().unwrap_or_default());
+        } else {
+            all_literal = false;
+            words.extend(word.expand());
+        }
+    }
+    (words, all_literal)
 }
 
 pub(super) fn record_plain_redirects(redirs: &[Redir]) {
@@ -52,11 +120,38 @@ pub(super) fn record_plain_redirects(redirs: &[Redir]) {
     }
     for r in redirs {
         if let Redir::Write { target, mode: WriteMode::Truncate | WriteMode::Clobber | WriteMode::TruncateBoth, .. } = r
-            && word_is_literal_path(target)
+            && let Some(known) = super::opaque::known_words(target)
+            && known.len() == 1
+            && !has_dynamic_word(&known[0])
         {
-            line_links::record_plain_file(&target.eval());
+            line_links::record_plain_file(&known[0]);
         }
     }
+}
+
+pub(super) fn eval_pipeline_verdict(pipeline: &Pipeline, run: impl FnMut() -> crate::verdict::Verdict) -> crate::verdict::Verdict {
+    let before = line_links::effect_version();
+    let verdict = eval_concurrent_verdict(run);
+    if !line_links::is_concurrent() && line_links::effect_version() == before {
+        for cmd in &pipeline.commands {
+            let redirs = match cmd {
+                Cmd::Simple(s) => Some(s.redirs.as_slice()),
+                Cmd::Subshell { redirs, .. }
+                | Cmd::BraceGroup { redirs, .. }
+                | Cmd::For { redirs, .. }
+                | Cmd::While { redirs, .. }
+                | Cmd::Until { redirs, .. }
+                | Cmd::If { redirs, .. }
+                | Cmd::Case { redirs, .. }
+                | Cmd::DoubleBracket { redirs, .. } => Some(redirs.as_slice()),
+                Cmd::FunctionDef { .. } => None,
+            };
+            if let Some(redirs) = redirs {
+                record_plain_redirects(redirs);
+            }
+        }
+    }
+    verdict
 }
 
 pub(crate) fn judge_twice<T>(mut judge: impl FnMut() -> T, combine: impl FnOnce(T, T) -> T, on_over_budget: impl FnOnce() -> T) -> T {
@@ -167,43 +262,20 @@ fn word_has_procsub(word: &Word) -> bool {
     })
 }
 
-fn word_is_literal_path(word: &Word) -> bool {
-    !word.0.is_empty() && word.0.iter().all(part_is_literal) && word.expand().len() == 1 && !word.eval().contains(['$', '*', '?', '['])
-}
-
-fn part_is_literal(part: &WordPart) -> bool {
-    match part {
-        WordPart::Lit(s) => !s.contains(['$', '*', '?', '[']),
-        WordPart::SQuote(_) | WordPart::Escape(_) | WordPart::AnsiC(_) => true,
-        WordPart::DQuote(inner) => inner.0.iter().all(|p| match p {
-            WordPart::Lit(s) => !s.contains('$'),
-            WordPart::Escape(_) => true,
-            _ => false,
-        }),
-        WordPart::CmdSub(_) | WordPart::ProcSub(_) | WordPart::Backtick(_) | WordPart::Arith(_) => false,
-    }
-}
-
 fn is_exempt(sources: &[String], kind: TransferKind) -> bool {
-    if sources.is_empty() {
+    if sources.is_empty() || kind == TransferKind::Link {
         return false;
     }
-    match kind {
-        TransferKind::Link => false,
-        TransferKind::Move => sources.iter().all(|src| is_plain_file(src)),
-        TransferKind::Copy => {
-            let mut budget = MAX_COPY_WALK_ENTRIES;
-            sources.iter().all(|src| is_plain_file(src) || is_link_free_folder(src, &mut budget))
-        }
-    }
+    let mut budget = MAX_COPY_WALK_ENTRIES;
+    sources.iter().all(|src| is_plain_file(src) || is_link_free_folder(src, &mut budget))
 }
 
 fn is_plain_file(src: &str) -> bool {
+    if !line_links::is_untouched(src) {
+        return false;
+    }
     if line_links::is_plain_file_on_line(src) {
         return true;
-    }
-    if !line_links::is_untouched(src, false) {
-        return false;
     }
     let Some(disk) = line_links::disk_path_for_exemption(src, false) else {
         return false;
@@ -212,7 +284,7 @@ fn is_plain_file(src: &str) -> bool {
 }
 
 fn is_link_free_folder(src: &str, remaining: &mut usize) -> bool {
-    if !line_links::is_untouched(src, true) {
+    if !line_links::is_untouched(src) {
         return false;
     }
     let Some(disk) = line_links::disk_path_for_exemption(src, true) else {
@@ -251,27 +323,4 @@ fn is_link_free_folder(src: &str, remaining: &mut usize) -> bool {
         }
     }
     true
-}
-
-fn expanded_invocations(words: &[Word]) -> Vec<Vec<String>> {
-    let per_word: Vec<Vec<String>> = words.iter().map(Word::expand).collect();
-    if !per_word.iter().any(|alts| alts.len() > 1) {
-        return vec![per_word.into_iter().filter_map(|mut v| v.pop()).collect()];
-    }
-    let mut out = vec![Vec::new()];
-    for alts in per_word {
-        let mut next = Vec::new();
-        for prefix in &out {
-            for alt in &alts {
-                let mut copy = prefix.clone();
-                copy.push(alt.clone());
-                next.push(copy);
-                if next.len() >= 16 {
-                    return vec![words.iter().map(Word::eval).collect()];
-                }
-            }
-        }
-        out = next;
-    }
-    out
 }

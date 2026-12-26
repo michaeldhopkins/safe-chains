@@ -109,6 +109,9 @@ owed = [
   "plain_cp_with_non_link_flags_never_records_a_link",
   "rsync_last_operand_or_unpinned_never_misrecords_a_trailing_flag_value",
 ]
+"src/cst/link_effects/copy_cmds.rs" = [
+  "src/cst/link_effects/classify.rs::rsync_last_operand_or_unpinned_never_misrecords_a_trailing_flag_value",
+]
 "src/cst/positional.rs" = ["a_quoted_parameter_becomes_the_argument_written_there", "a_body_that_renumbers_its_parameters_is_left_alone"]
 "src/cst/functions.rs" = [
   "src/cst/proptests.rs::a_redefinition_in_one_command_does_not_reach_the_next",

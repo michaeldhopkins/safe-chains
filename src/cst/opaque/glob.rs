@@ -107,7 +107,7 @@ pub(super) fn expand(word: &Word) -> Option<Vec<String>> {
 }
 
 /// The words an unquoted glob word becomes, when every match can be listed.
-pub(super) fn shell_word(word: &Word) -> Option<Vec<String>> {
+pub(in crate::cst) fn shell_word(word: &Word) -> Option<Vec<String>> {
     unquoted_glob(word).then(|| expand(&Word::literal(&word.eval())))?
 }
 

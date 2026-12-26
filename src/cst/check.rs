@@ -224,7 +224,7 @@ pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
                 acc.combine(v)
             })
     };
-    if pipeline.commands.len() > 1 { super::link_effects::eval_concurrent_verdict(run_stages) } else { run_stages() }
+    if pipeline.commands.len() > 1 { super::link_effects::eval_pipeline_verdict(pipeline, run_stages) } else { run_stages() }
 }
 
 /// The sentinel operand fed to an injecting consumer when the source is unknown/unmodeled. The

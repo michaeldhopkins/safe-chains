@@ -8,7 +8,7 @@ use super::place::{folder_below, here_below, physical};
 use super::{UNRESOLVED_CWD, cwd, folder};
 use crate::engine::resolve::regions::AnyCase;
 
-const MAX_RECORDED: usize = 128;
+const MAX_RECORDED: usize = 256;
 const NO_CWD_BASE: &str = "/__SAFE_CHAINS_REL__";
 
 #[derive(Clone, Default, Debug)]
@@ -18,7 +18,8 @@ pub(crate) struct LineLinks {
     plain_files: Vec<AnyCase>,
     unpinned_link: bool,
     moved_any: bool,
-    effect_version: u64,
+    link_version: u64,
+    moved_version: u64,
 }
 
 impl LineLinks {
@@ -36,23 +37,28 @@ impl LineLinks {
         other.named.into_iter().for_each(|p| self.push_entry(p, true));
         other.moved_sources.into_iter().for_each(|p| self.push_entry(p, false));
         for file in other.plain_files {
-            if !self.named.iter().any(|n| at_or_below(&file, n)) && !self.moved_sources.iter().any(|m| at_or_below(&file, m)) {
+            if !self.named.iter().any(|n| at_or_below(&file, n) || at_or_below(n, &file)) {
                 self.push_plain_file(file);
             }
         }
     }
 
     fn mark_flag(&mut self, unpinned: bool) {
-        let slot = if unpinned { &mut self.unpinned_link } else { &mut self.moved_any };
+        let (slot, ver) =
+            if unpinned { (&mut self.unpinned_link, &mut self.link_version) } else { (&mut self.moved_any, &mut self.moved_version) };
         if !*slot {
             *slot = true;
-            self.effect_version += 1;
+            *ver += 1;
         }
         self.plain_files.clear();
     }
 
     fn push_entry(&mut self, path: AnyCase, is_named: bool) {
-        let (flag, list) = if is_named { (self.unpinned_link, &mut self.named) } else { (self.moved_any, &mut self.moved_sources) };
+        let (flag, list, ver) = if is_named {
+            (self.unpinned_link, &mut self.named, &mut self.link_version)
+        } else {
+            (self.moved_any, &mut self.moved_sources, &mut self.moved_version)
+        };
         if flag || list.iter().any(|p| same_path(p, &path)) {
             return;
         }
@@ -60,17 +66,13 @@ impl LineLinks {
             self.mark_flag(is_named);
             return;
         }
-        self.plain_files.retain(|f| !at_or_below(f, &path));
+        self.plain_files.retain(|f| !at_or_below(f, &path) && !at_or_below(&path, f));
         list.push(path);
-        self.effect_version += 1;
+        *ver += 1;
     }
 
     fn push_plain_file(&mut self, path: AnyCase) {
-        if !self.unpinned_link
-            && !self.moved_any
-            && self.plain_files.len() < MAX_RECORDED
-            && !self.plain_files.iter().any(|p| same_path(p, &path))
-        {
+        if !self.unpinned_link && self.plain_files.len() < MAX_RECORDED && !self.plain_files.iter().any(|p| same_path(p, &path)) {
             self.plain_files.push(path);
         }
     }
@@ -83,7 +85,8 @@ thread_local! {
         plain_files: Vec::new(),
         unpinned_link: false,
         moved_any: false,
-        effect_version: 0,
+        link_version: 0,
+        moved_version: 0,
     }) };
     static CONCURRENT_DEPTH: Cell<u32> = const { Cell::new(0) };
     static SAW_ASYNC: Cell<bool> = const { Cell::new(false) };
@@ -121,7 +124,16 @@ pub(crate) fn restore(state: LineLinks) {
     LINE_LINKS.with(|slot| *slot.borrow_mut() = state);
 }
 pub(crate) fn effect_version() -> u64 {
-    LINE_LINKS.with(|slot| slot.borrow().effect_version)
+    LINE_LINKS.with(|slot| {
+        let s = slot.borrow();
+        s.link_version + s.moved_version
+    })
+}
+pub(crate) fn link_version() -> u64 {
+    LINE_LINKS.with(|slot| slot.borrow().link_version)
+}
+pub(crate) fn moved_version() -> u64 {
+    LINE_LINKS.with(|slot| slot.borrow().moved_version)
 }
 pub(crate) fn any_active() -> bool {
     LINE_LINKS.with(|slot| !slot.borrow().is_empty())
@@ -247,21 +259,16 @@ pub(crate) fn disk_path_for_exemption(path: &str, allow_trailing_slash: bool) ->
     }
 }
 
-pub(crate) fn is_untouched(path: &str, check_below: bool) -> bool {
+pub(crate) fn is_untouched(path: &str) -> bool {
     let Some(forms) = all_forms(path, false, false) else { return false };
     LINE_LINKS.with(|slot| {
         let s = slot.borrow();
-        !s.unpinned_link
-            && !s.moved_any
-            && forms.iter().all(|c| {
-                !s.named.iter().any(|n| at_or_below(c, n) || (check_below && at_or_below(n, c)))
-                    && !s.moved_sources.iter().any(|m| at_or_below(c, m))
-            })
+        !s.unpinned_link && forms.iter().all(|c| !s.named.iter().any(|n| at_or_below(c, n) || at_or_below(n, c)))
     })
 }
 
 pub(crate) fn record_plain_file(target: &str) {
-    if is_concurrent() || !is_untouched(target, false) {
+    if is_concurrent() || !is_untouched(target) {
         return;
     }
     let Some(disk) = disk_path_for_exemption(target, false) else { return };
@@ -278,7 +285,7 @@ pub(crate) fn record_plain_file(target: &str) {
 }
 
 pub(crate) fn is_plain_file_on_line(src: &str) -> bool {
-    if is_concurrent() || !is_untouched(src, false) {
+    if is_concurrent() || !is_untouched(src) {
         return false;
     }
     let Some(forms) = all_forms(src, false, false) else { return false };

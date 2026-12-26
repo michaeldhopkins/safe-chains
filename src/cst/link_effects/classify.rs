@@ -1,5 +1,10 @@
 //! Pure classification of one simple command's words into its [`LinkEffect`].
 
+#[path = "copy_cmds.rs"]
+mod copy_cmds;
+
+use copy_cmds::{classify_ditto, classify_pax, classify_rsync};
+
 const STANDARD_BIN_PREFIXES: &[&str] = &["/bin/", "/usr/bin/", "/usr/local/bin/", "/opt/homebrew/bin/", "/sbin/", "/usr/sbin/"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +17,7 @@ pub(crate) enum TransferKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LinkEffect {
     None,
+    PlainFiles(Vec<String>),
     Transfer { dest: String, sources: Vec<String>, kind: TransferKind },
     Unpinned { moved: bool },
 }
@@ -29,9 +35,19 @@ pub(crate) fn classify_words(words: &[String], strip_env: bool) -> LinkEffect {
         "ln" => classify_transfer(args, b"St", &["--suffix", "--target-directory"], true, TransferKind::Link),
         "mv" => classify_transfer(args, b"St", &["--suffix", "--target-directory"], false, TransferKind::Move),
         "cp" => classify_cp(args),
-        "rsync" => classify_last_operand(args, true),
+        "rsync" => classify_rsync(args),
         "ditto" => classify_ditto(args),
-        "install" => classify_install(args),
+        "pax" => classify_pax(args),
+        "scp" => classify_flagged(args, b'r', None, b"cDFiJloPS", &[], TransferKind::Copy),
+        "install" => classify_flagged(
+            args,
+            b'l',
+            Some("--link"),
+            b"glmoStZ",
+            &["--group", "--mode", "--owner", "--suffix", "--target-directory", "--context"],
+            TransferKind::Link,
+        ),
+        "touch" => classify_touch(args),
         "git" => classify_git_mv(args),
         _ => LinkEffect::None,
     }
@@ -43,6 +59,7 @@ fn canonical_cmd(base: &str) -> &str {
         "gmv" => "mv",
         "gln" | "link" | "glink" => "ln",
         "ginstall" => "install",
+        "gtouch" => "touch",
         other => crate::registry::canonical_name(other),
     }
 }
@@ -56,7 +73,7 @@ fn standard_base(word: &str) -> Option<&str> {
         .find_map(|prefix| word.strip_prefix(prefix).filter(|rest| !rest.is_empty() && !rest.contains('/')))
 }
 
-fn has_dynamic_word(word: &str) -> bool {
+pub(super) fn has_dynamic_word(word: &str) -> bool {
     word.contains(['$', '*', '?', '[']) || word.contains("__SAFE_CHAINS_")
 }
 
@@ -91,6 +108,23 @@ fn strip_wrappers(words: &[String], strip_env: bool) -> &[String] {
     &words[i..]
 }
 
+const CP_PLAIN_LONG: &[&str] = &[
+    "force", "interactive", "no-clobber", "preserve", "verbose", "update", "one-file-system", "no-target-directory", "remove-destination",
+    "parents", "backup", "reflink", "sparse", "suffix", "target-directory", "help", "version", "strip-trailing-slashes", "attributes-only",
+    "copy-contents", "dereference",
+];
+
+fn step_short(cluster: &str, valued: &[u8], mut on_letter: impl FnMut(u8, &str)) -> usize {
+    for (at, b) in cluster.bytes().enumerate() {
+        let rest = &cluster[at + 1..];
+        on_letter(b, rest);
+        if valued.contains(&b) {
+            return if rest.is_empty() { 2 } else { 1 };
+        }
+    }
+    1
+}
+
 fn classify_cp(args: &[String]) -> LinkEffect {
     let (mut makes_link, mut synthesizes_link, mut i) = (false, false, 0);
     while let Some(w) = args.get(i) {
@@ -102,48 +136,19 @@ fn classify_cp(args: &[String]) -> LinkEffect {
         }
         if let Some(long) = w.strip_prefix("--") {
             let (name, val) = long.split_once('=').map_or((long, None), |(n, v)| (n, Some(v)));
-            let known_plain = matches!(
-                name,
-                "force"
-                    | "interactive"
-                    | "no-clobber"
-                    | "preserve"
-                    | "verbose"
-                    | "update"
-                    | "one-file-system"
-                    | "no-target-directory"
-                    | "remove-destination"
-                    | "parents"
-                    | "backup"
-                    | "reflink"
-                    | "sparse"
-                    | "suffix"
-                    | "target-directory"
-                    | "help"
-                    | "version"
-                    | "strip-trailing-slashes"
-                    | "attributes-only"
-                    | "copy-contents"
-                    | "dereference"
-            );
+            let known_plain = CP_PLAIN_LONG.contains(&name);
             let preserves = matches!(name, "recursive" | "archive" | "no-dereference")
                 || (name == "preserve" && val.is_some_and(|v| v.contains("all") || v.contains("link")));
             makes_link |= !known_plain || preserves;
             synthesizes_link |= !known_plain && !preserves;
             i += if val.is_none() && matches!(name, "suffix" | "target-directory") { 2 } else { 1 };
         } else if let Some(cluster) = w.strip_prefix('-').filter(|c| !c.is_empty()) {
-            let mut consume_next = false;
-            for (at, b) in cluster.bytes().enumerate() {
+            i += step_short(cluster, b"St", |b, _| {
                 if !b"finpvcuxHLNTXhStb".contains(&b) {
                     makes_link = true;
                     synthesizes_link |= !b"RraPd".contains(&b);
                 }
-                if matches!(b, b'S' | b't') {
-                    consume_next = at + 1 == cluster.len();
-                    break;
-                }
-            }
-            i += if consume_next { 2 } else { 1 };
+            });
         } else {
             i += 1;
         }
@@ -155,8 +160,13 @@ fn classify_cp(args: &[String]) -> LinkEffect {
     classify_transfer(args, b"St", &["--suffix", "--target-directory"], false, kind)
 }
 
-fn classify_transfer(args: &[String], valued_short: &[u8], valued_long: &[&str], is_ln: bool, kind: TransferKind) -> LinkEffect {
-    let moved = kind == TransferKind::Move;
+fn parse_operands(
+    args: &[String],
+    valued_short: &[u8],
+    valued_long: &[&str],
+    read_target_dir: bool,
+    stop_short: Option<u8>,
+) -> Option<(Option<String>, Vec<String>)> {
     let (mut target_dir, mut operands, mut i) = (None, Vec::new(), 0);
     while let Some(w) = args.get(i) {
         if w == "--" {
@@ -164,35 +174,41 @@ fn classify_transfer(args: &[String], valued_short: &[u8], valued_long: &[&str],
             break;
         }
         if has_dynamic_word(w) && w.starts_with('-') {
-            return LinkEffect::Unpinned { moved };
+            return None;
         }
         if let Some(long) = w.strip_prefix("--") {
             let (name, val) = long.split_once('=').map_or((long, None), |(n, v)| (n, Some(v)));
-            if name == "target-directory" {
+            if read_target_dir && name == "target-directory" {
                 target_dir = val.map(str::to_string).or_else(|| args.get(i + 1).cloned());
                 i += if val.is_none() { 2 } else { 1 };
             } else {
                 let full = format!("--{name}");
                 i += if val.is_none() && valued_long.contains(&full.as_str()) { 2 } else { 1 };
             }
-        } else if let Some(cluster) = w.strip_prefix('-').filter(|c| !c.is_empty()) {
-            let mut consume_next = false;
-            for (at, b) in cluster.bytes().enumerate() {
-                if valued_short.contains(&b) {
-                    let rest = &cluster[at + 1..];
-                    if b == b't' {
-                        target_dir = if rest.is_empty() { args.get(i + 1).cloned() } else { Some(rest.to_string()) };
-                    }
-                    consume_next = rest.is_empty();
-                    break;
+        } else if let Some(c) = w.strip_prefix('-').filter(|c| !c.is_empty()) {
+            let mut stopped = false;
+            i += step_short(c, valued_short, |b, rest| {
+                stopped |= stop_short == Some(b);
+                if read_target_dir && b == b't' && valued_short.contains(&b't') {
+                    target_dir = if rest.is_empty() { args.get(i + 1).cloned() } else { Some(rest.to_string()) };
                 }
+            });
+            if stopped {
+                return None;
             }
-            i += if consume_next { 2 } else { 1 };
         } else {
             operands.push(w.clone());
             i += 1;
         }
     }
+    Some((target_dir, operands))
+}
+
+fn classify_transfer(args: &[String], valued_short: &[u8], valued_long: &[&str], is_ln: bool, kind: TransferKind) -> LinkEffect {
+    let moved = kind == TransferKind::Move;
+    let Some((target_dir, operands)) = parse_operands(args, valued_short, valued_long, true, None) else {
+        return LinkEffect::Unpinned { moved };
+    };
     if let Some(dest) = target_dir {
         return if has_dynamic_word(&dest) {
             LinkEffect::Unpinned { moved }
@@ -201,118 +217,47 @@ fn classify_transfer(args: &[String], valued_short: &[u8], valued_long: &[&str],
         };
     }
     match operands.as_slice() {
-        [] => LinkEffect::Unpinned { moved },
         [_] if is_ln => LinkEffect::Transfer { dest: ".".to_string(), sources: operands, kind },
-        [_] => LinkEffect::Unpinned { moved },
-        [sources @ .., dest] if !has_dynamic_word(dest) => LinkEffect::Transfer { dest: dest.clone(), sources: sources.to_vec(), kind },
+        [sources @ .., dest] if !sources.is_empty() && !has_dynamic_word(dest) => {
+            LinkEffect::Transfer { dest: dest.clone(), sources: sources.to_vec(), kind }
+        }
         _ => LinkEffect::Unpinned { moved },
     }
 }
 
-fn classify_last_operand(args: &[String], is_rsync: bool) -> LinkEffect {
-    let Some(dest) = last_operand_without_table(args).filter(|d| !has_dynamic_word(d)) else {
-        return LinkEffect::Unpinned { moved: false };
-    };
-    match simple_copy_sources(args, is_rsync) {
-        Some(sources) => LinkEffect::Transfer { dest: dest.to_string(), sources, kind: TransferKind::Copy },
-        None => LinkEffect::Transfer { dest: dest.to_string(), sources: Vec::new(), kind: TransferKind::Link },
-    }
-}
-
-fn last_operand_without_table(args: &[String]) -> Option<&str> {
-    if let Some(pos) = args.iter().position(|w| w == "--") {
-        return args[pos + 1..].last().map(String::as_str).or_else(|| trailing_positional(&args[..pos]));
-    }
-    trailing_positional(args)
-}
-
-fn trailing_positional(words: &[String]) -> Option<&str> {
-    if words.len() < 2 {
-        return None;
-    }
-    let (last, prev) = (words.last()?, &words[words.len() - 2]);
-    if last.starts_with('-') || (prev.starts_with('-') && !prev.contains('=')) { None } else { Some(last.as_str()) }
-}
-
-fn simple_copy_sources(args: &[String], is_rsync: bool) -> Option<Vec<String>> {
-    let mut i = 0;
-    while let Some(w) = args.get(i) {
-        if w == "--" {
-            i += 1;
-            break;
-        }
-        if !w.starts_with('-') || w == "-" {
-            break;
-        }
-        if !(if is_rsync { is_simple_rsync_bool(w) } else { is_simple_ditto_bool(w) }) {
-            return None;
-        }
-        i += 1;
-    }
-    let rest = &args[i..];
-    (rest.len() >= 2 && !rest.iter().any(|w| w.starts_with('-') || has_dynamic_word(w))).then(|| rest[..rest.len() - 1].to_vec())
-}
-
-fn is_simple_rsync_bool(w: &str) -> bool {
-    if let Some(long) = w.strip_prefix("--") {
-        return matches!(
-            long,
-            "archive"
-                | "recursive"
-                | "verbose"
-                | "compress"
-                | "delete"
-                | "progress"
-                | "human-readable"
-                | "times"
-                | "perms"
-                | "links"
-                | "update"
-                | "checksum"
-                | "quiet"
-                | "stats"
-                | "dry-run"
-        );
-    }
-    w.strip_prefix('-')
-        .filter(|c| !c.is_empty())
-        .is_some_and(|c| c.bytes().all(|b| b"avrzhqtpgolucPn".contains(&b)))
-}
-
-fn is_simple_ditto_bool(w: &str) -> bool {
-    matches!(w, "-v" | "-V" | "-rsrc" | "--rsrc" | "--norsrc" | "--sequesterRsrc" | "--keepParent")
-}
-
-fn classify_ditto(args: &[String]) -> LinkEffect {
-    let archive_mode = args.iter().take_while(|w| w.as_str() != "--").any(|w| {
-        w.strip_prefix('-')
-            .filter(|c| !c.is_empty() && !c.starts_with('-'))
-            .is_some_and(|c| c.contains('c') || c.contains('x'))
-    });
-    if archive_mode { LinkEffect::None } else { classify_last_operand(args, false) }
-}
-
-fn classify_install(args: &[String]) -> LinkEffect {
-    let mut makes_link = false;
-    for w in args.iter().take_while(|w| w.as_str() != "--") {
+fn classify_flagged(
+    args: &[String],
+    short: u8,
+    long: Option<&str>,
+    valued_short: &[u8],
+    valued_long: &[&str],
+    kind: TransferKind,
+) -> LinkEffect {
+    let (mut found, mut i) = (false, 0);
+    while let Some(w) = args.get(i).filter(|w| w.as_str() != "--") {
         if has_dynamic_word(w) && w.starts_with('-') {
             return LinkEffect::Unpinned { moved: false };
         }
-        makes_link |= w == "--link"
-            || w.strip_prefix('-')
-                .filter(|c| !c.is_empty() && !c.starts_with('-'))
-                .is_some_and(|c| c.contains('l'));
+        if long == Some(w.as_str()) {
+            found = true;
+            i += 1;
+        } else if let Some(c) = w.strip_prefix('-').filter(|c| !c.is_empty() && !c.starts_with('-')) {
+            i += step_short(c, valued_short, |b, _| found |= b == short);
+        } else {
+            i += 1;
+        }
     }
-    if !makes_link {
+    if found { classify_transfer(args, valued_short, valued_long, false, kind) } else { LinkEffect::None }
+}
+
+fn classify_touch(args: &[String]) -> LinkEffect {
+    if args.iter().take_while(|w| w.as_str() != "--").any(|w| w == "--no-create") {
         return LinkEffect::None;
     }
-    classify_transfer(
-        args,
-        b"glmoStZ",
-        &["--group", "--mode", "--owner", "--suffix", "--target-directory", "--context"],
-        false,
-        TransferKind::Link,
-    )
+    match parse_operands(args, b"Adrt", &["--date", "--reference", "--time"], false, Some(b'c')) {
+        Some((_, operands)) if !operands.is_empty() => LinkEffect::PlainFiles(operands),
+        _ => LinkEffect::None,
+    }
 }
 
 fn classify_git_mv(args: &[String]) -> LinkEffect {
@@ -418,6 +363,31 @@ mod tests {
             classify("install -l s a/b/dl q"),
             LinkEffect::Transfer { dest: "q".into(), sources: vec!["a/b/dl".into()], kind: TransferKind::Link }
         );
+        assert_eq!(
+            classify("pax -rw a/b q"),
+            LinkEffect::Transfer { dest: "q".into(), sources: vec!["a/b".into()], kind: TransferKind::Copy }
+        );
+        assert_eq!(classify("pax -f archive.tar"), LinkEffect::None);
+        assert_eq!(
+            classify("ditto -rsrc a/b q"),
+            LinkEffect::Transfer { dest: "q".into(), sources: vec!["a/b".into()], kind: TransferKind::Copy }
+        );
+        assert_eq!(classify("ditto -c -k src out.zip"), LinkEffect::None);
+        assert_eq!(
+            classify("scp -r a/b q"),
+            LinkEffect::Transfer { dest: "q".into(), sources: vec!["a/b".into()], kind: TransferKind::Copy }
+        );
+        assert_eq!(classify("scp a.txt b.txt"), LinkEffect::None);
+        assert_eq!(classify("touch t"), LinkEffect::PlainFiles(vec!["t".into()]));
+        assert_eq!(classify("touch -c t"), LinkEffect::None);
+        assert_eq!(
+            classify("rsync -av --exclude=target src/ dst/"),
+            LinkEffect::Transfer { dest: "dst/".into(), sources: vec!["src/".into()], kind: TransferKind::Copy }
+        );
+        assert_eq!(
+            classify("rsync -av src/ dst/ --exclude target"),
+            LinkEffect::Transfer { dest: "dst/".into(), sources: vec!["src/".into()], kind: TransferKind::Copy }
+        );
     }
 
     proptest! {
@@ -460,7 +430,7 @@ mod tests {
                 vec!["rsync".into(), "-a".into(), flag.into(), val, "src".into(), dest.clone()]
             };
             let fx = classify_words(&words, true);
-            if trailing {
+            if trailing && flag != "--exclude" {
                 prop_assert_eq!(fx, LinkEffect::Unpinned { moved: false });
             } else {
                 match fx {
