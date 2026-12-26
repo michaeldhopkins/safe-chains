@@ -11,6 +11,8 @@ use crate::pathctx::{Root, target_is_remote};
 use listing::{Opened, open_dir, same_place};
 
 mod listing;
+mod sandbox;
+use sandbox::{clean_in_root, outside_sandbox};
 
 pub(crate) const MAX_ENTRIES: usize = 20_000;
 const MAX_LINKS: usize = 64;
@@ -367,22 +369,6 @@ fn through_glob(base: &str, walk: Walk, seen: &mut usize, walked: Option<&str>) 
         }
     }
     reached
-}
-
-fn outside_sandbox(base: &str) -> bool {
-    let placed = crate::pathctx::on_the_link(|| crate::pathctx::place(&format!("{}/f", base.trim_end_matches('/')), None));
-    let judged = placed.judged();
-    let canonical = super::locus::canonicalize(judged);
-    (judged.starts_with('/') || judged.starts_with('~'))
-        && (super::locus::is_unpinnable(&canonical) || {
-            let role = super::regions::classify_text(&canonical);
-            role.read_locus >= crate::engine::facet::LocalLocus::User && role.write_locus >= crate::engine::facet::LocalLocus::User
-        })
-}
-
-fn clean_in_root(target: &std::path::Path, root: Option<&std::path::Path>) -> bool {
-    root.and_then(|r| target.strip_prefix(r).ok())
-        .is_some_and(|rel| rel.components().all(|c| c.as_os_str().to_str().is_some_and(|s| !is_frozen(s))))
 }
 
 pub(crate) fn on_disk(base: &str) -> Option<String> {

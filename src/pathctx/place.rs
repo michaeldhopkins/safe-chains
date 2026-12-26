@@ -11,13 +11,15 @@ use std::cell::{Cell, RefCell};
 use super::home::home_path_inside_root;
 use super::lexical::{
     climbs_past_top_component, declared_substitution_directory, expand_home, express_relative_to_root, has_dotdot_after_component,
-    home_dir, lexical_join, names_data_volume_dotdot, names_data_volume_dotdot_joined, names_no_known_directory,
-    names_no_known_directory_other, plain_data_volume_session_dir,
+    home_dir, lexical_join, names_data_volume_dotdot, names_data_volume_dotdot_joined, names_no_known_directory_other,
+    plain_data_volume_session_dir,
 };
 use super::{CURRENT, UNRESOLVED_CWD, anchor, folder};
 
 pub(in crate::pathctx) mod boot_volume;
+mod directory;
 pub(in crate::pathctx) mod physical;
+pub(crate) use directory::{physical_directory, placed_literal_directory};
 
 thread_local! {
     static ON_THE_LINK: Cell<bool> = const { Cell::new(false) };
@@ -280,23 +282,6 @@ fn place_local(path: &str, use_: Option<anchor::Use>) -> Placed {
             }
         }
     })
-}
-
-/// The directory the kernel would open for absolute `path`, or `path` when nothing on it is a link.
-pub(crate) fn physical_directory(path: &str) -> String {
-    if !path.starts_with('/') {
-        return path.to_string();
-    }
-    physical::resolve_chdir(path).unwrap_or_else(|| path.to_string())
-}
-
-/// The directory the kernel would open for `path`, normalized when no link or unresolvable pattern
-/// lies along it.
-pub(crate) fn placed_literal_directory(path: &str) -> String {
-    if !path.starts_with('/') || names_no_known_directory(path) {
-        return UNRESOLVED_CWD.to_string();
-    }
-    physical::resolve_chdir(path).unwrap_or_else(|| lexical_join("/", path))
 }
 
 /// Resolve a `cd` target to a new working directory (`None` only when `cur` is missing for a

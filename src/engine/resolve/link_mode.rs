@@ -14,6 +14,8 @@
 //! same name acts on the link, so such a command is judged both ways and the stricter answer stands.
 
 pub(crate) mod flag_region;
+mod judged;
+pub(crate) use judged::{denies, judged_walk};
 
 struct Rule {
     /// Where the flags end for a program that stops at the first operand, for a command whose
@@ -283,52 +285,6 @@ impl Links {
             dest: if keeps_dest_links(&words) { DestLinks::WrittenThrough } else { DestLinks::Replaced },
         }
     }
-}
-
-/// Judges under each reading that applies. `listed` names the operands and what lies below them: a
-/// command read both ways lists the tree once, as followed, since through the link it reaches all
-/// that the link itself does, and judges the operands alone on the link.
-pub(crate) fn judged_walk<T>(
-    tokens: &[crate::parse::Token],
-    operands: &[&str],
-    listed: impl Fn() -> Vec<String>,
-    judge: impl Fn(&String) -> T,
-) -> Vec<T> {
-    let walked = || listed().iter().map(&judge).collect::<Vec<T>>();
-    let named = || operands.iter().map(|p| judge(&(*p).to_string())).collect::<Vec<T>>();
-    match reading(&tokens.iter().map(crate::parse::Token::as_str).collect::<Vec<_>>()) {
-        Reading::Follow => walked(),
-        Reading::OnLink => crate::pathctx::on_the_link(walked),
-        Reading::Either => {
-            let mut judged = walked();
-            judged.extend(crate::pathctx::on_the_link(named));
-            judged
-        }
-    }
-}
-
-/// Evaluates `judge` under each applicable `reading`, combining results when BSD and GNU differ.
-pub(crate) fn judged_reading<T>(reading: Reading, mut judge: impl FnMut() -> T, combine: impl FnOnce(T, T) -> T) -> T {
-    match reading {
-        Reading::Follow => judge(),
-        Reading::OnLink => crate::pathctx::on_the_link(judge),
-        Reading::Either => {
-            let followed = judge();
-            let linked = crate::pathctx::on_the_link(judge);
-            combine(followed, linked)
-        }
-    }
-}
-
-/// Evaluates `judge` under each applicable link reading, combining results when BSD and GNU differ.
-pub(crate) fn judged_each<T>(tokens: &[crate::parse::Token], judge: impl FnMut() -> T, combine: impl FnOnce(T, T) -> T) -> T {
-    let words: Vec<&str> = tokens.iter().map(crate::parse::Token::as_str).collect();
-    judged_reading(reading(&words), judge, combine)
-}
-
-/// Returns whether `denies` holds under the applicable link reading (or either when ambiguous).
-pub(crate) fn denies(tokens: &[crate::parse::Token], denies: impl FnMut() -> bool) -> bool {
-    judged_each(tokens, denies, |a, b| a || b)
 }
 
 fn follows(rule: &Rule, words: &[&str]) -> bool {

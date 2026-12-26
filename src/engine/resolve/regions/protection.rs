@@ -1,8 +1,6 @@
 //! Which region nodes protect something, whether a workspace root sits above one of them, and what
 //! the table can say about a name with no folder to place it in.
 
-use std::sync::LazyLock;
-
 use super::folder_spelling::{self as spelling, Spelled};
 use super::{Frozen, Matcher, REGIONS, Role, absolute_other_home, current_os, secret_node};
 use crate::engine::facet::LocalLocus;
@@ -10,8 +8,11 @@ use crate::pathctx::macos_links::{FoldKind, fold, fold_for_protection};
 
 #[path = "glob_protection.rs"]
 mod glob_protection;
+#[path = "home_nodes.rs"]
+mod home_nodes;
 #[path = "workspace_roots.rs"]
 mod workspace_roots;
+pub(crate) use home_nodes::home_nodes;
 
 pub(crate) use glob_protection::{glob_reaches_frozen, names_hooks_config};
 
@@ -377,39 +378,6 @@ pub(crate) fn names_a_region(path: &str) -> bool {
             .nodes
             .iter()
             .any(|n| n.applies_here() && n.matcher.specificity(path, n.fold && fold).is_some())
-}
-
-/// A node under `~`, for the unknown-folder classifier, which has a relative path and no folder to
-/// put it in: its segments, whether it pins one file, and whether it shields a secret.
-pub(crate) struct HomeNode {
-    pub segments: Vec<String>,
-    pub exact: bool,
-    pub secret: bool,
-}
-
-/// Every node under `~`. A relative path that starts with the end of one (`LaunchAgents/x` for
-/// `~/Library/LaunchAgents/`, `git/config` for `~/.config/git/`) can be that place whichever folder
-/// under home the command runs in, and an exact node's file name (`credentials` from
-/// `~/.cargo/credentials`) can be that file.
-pub(crate) fn home_nodes() -> &'static [HomeNode] {
-    static NODES: LazyLock<Vec<HomeNode>> = LazyLock::new(|| {
-        REGIONS
-            .nodes
-            .iter()
-            .filter_map(|n| match &n.matcher {
-                Matcher::Exact(p) => p.strip_prefix("~/").map(|p| (p, true, n.role.reads_secret)),
-                Matcher::Prefix(p) => p.strip_prefix("~/").map(|p| (p, false, n.role.reads_secret)),
-                _ => None,
-            })
-            .map(|(p, exact, secret)| HomeNode {
-                segments: p.split('/').filter(|s| !s.is_empty()).map(str::to_string).collect(),
-                exact,
-                secret,
-            })
-            .filter(|n| !n.segments.is_empty())
-            .collect()
-    });
-    &NODES
 }
 
 /// Whether `path` falls under a node that shields a secret (`.ssh`, `~/.aws/`).
