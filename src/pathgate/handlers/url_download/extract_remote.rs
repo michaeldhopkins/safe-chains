@@ -9,6 +9,10 @@ use super::{
 use crate::parse::Token;
 use crate::pathgate::handlers::url_download::SourceKind;
 
+fn remote_path_has_shell_meta(operand: &str) -> bool {
+    is_remote_endpoint(operand) && operand.contains([';', '|', '&', '(', ')', '<', '>', '`', '$', '\'', '"'])
+}
+
 pub(super) fn extract_scp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if !flags_allowed(&flags::SCP, tokens) {
         return DownloadPlan::Deny;
@@ -38,6 +42,9 @@ pub(super) fn extract_scp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         i += advance;
     }
     if positionals.len() < 2 || !positionals.iter().any(|p| is_remote_endpoint(p)) {
+        return DownloadPlan::Deny;
+    }
+    if positionals.iter().any(|p| remote_path_has_shell_meta(p)) {
         return DownloadPlan::Deny;
     }
     if positionals
@@ -89,6 +96,9 @@ pub(super) fn extract_rsync<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         i += 1;
     }
     if positionals.is_empty() || (!dry_run && positionals.len() < 2) {
+        return DownloadPlan::Deny;
+    }
+    if positionals.iter().any(|p| remote_path_has_shell_meta(p)) {
         return DownloadPlan::Deny;
     }
     if dry_run {
