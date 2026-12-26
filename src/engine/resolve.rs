@@ -243,11 +243,8 @@ fn resolve_command(tokens: &[Token]) -> Option<Profile> {
     Some(resolve_behavior(spec, tokens))
 }
 
-/// `sudo`/`doas`: resolve the wrapped command and ELEVATE its authority. Authority is the axis every
-/// level below `local-admin` pins to `user`, so a root capability lands at `local-admin` (or `yolo`)
-/// — the projection does the rest. Fail-closed: an unknown sudo option, a root shell/editor
-/// (`-i`/`-s`/`-e`), or an inner command from a non-standard path worst-cases; an unresolved inner
-/// returns `None` so the caller's legacy fallback denies it (never *looser* than the bare command).
+/// `sudo`/`doas`: resolve the wrapped command and elevate its authority. Fail-closed on unknown
+/// options, `-i`/`-s`/`-e`, or a non-standard binary path; an unresolved inner returns `None`.
 fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> {
     if !trusted_command_path(arg0.as_str()) {
         return Some(worst("sudo/doas invoked from a non-standard path — possible spoof (§0)"));
@@ -257,22 +254,16 @@ fn resolve_privilege_wrapper(arg0: &Token, tokens: &[Token]) -> Option<Profile> 
         Err(why) => return Some(worst(why)),
     };
     let elevated = if run_as_other { facet::Authority::OtherUser } else { facet::Authority::Root };
-    let caps = resolve(inner)?
-        .capabilities
-        .into_iter()
-        .map(|mut c| {
-            c.authority = c.authority.max(elevated);
-            c
-        })
-        .collect();
+    let mut caps = resolve(inner)?.capabilities;
+    for cap in &mut caps {
+        cap.authority = cap.authority.max(elevated);
+    }
     Some(Profile::of(caps))
 }
 
-/// The words `sudo`/`doas` runs, and whether as a user other than root. `None` when the line names
-/// no command, `Err` when it asks for a shell or editor or holds an option nobody listed.
+/// The words `sudo`/`doas` runs, and whether as a user other than root.
 pub(crate) fn privileged_command(tokens: &[Token]) -> Result<Option<(&[Token], bool)>, &'static str> {
-    let mut i = 1;
-    let mut run_as_other = false;
+    let (mut i, mut run_as_other) = (1, false);
     'scan: while let Some(tok) = tokens.get(i) {
         let t = tok.as_str();
         if t == "--" {
@@ -280,48 +271,32 @@ pub(crate) fn privileged_command(tokens: &[Token]) -> Result<Option<(&[Token], b
             break;
         }
         if !t.starts_with('-') || t == "-" {
-            break; // the inner command starts here
+            break;
         }
         if let Some(long) = t.strip_prefix("--") {
-            let (name, glued_val) = match long.split_once('=') {
-                Some((n, _)) => (n, true),
-                None => (long, false),
-            };
+            let (name, glued_val) = long.split_once('=').map_or((long, false), |(n, _)| (n, true));
             match name {
                 "login" | "shell" | "edit" => return Err(ROOT_SHELL),
                 "user" | "other-user" => {
                     run_as_other = true;
-                    if !glued_val {
-                        i += 1;
-                    }
+                    i += usize::from(!glued_val);
                 }
                 "group" | "prompt" | "close-from" | "host" | "role" | "type" | "command-timeout" | "chroot" | "chdir" | "preserve-env" => {
-                    // `--preserve-env` is boolean OR `--preserve-env=list`; only the space form of the
-                    // others consumes a value. A bare `--preserve-env` just falls through (no skip).
-                    if !glued_val && name != "preserve-env" {
-                        i += 1;
-                    }
+                    i += usize::from(!glued_val && name != "preserve-env");
                 }
                 "background" | "stdin" | "non-interactive" | "reset-timestamp" | "remove-timestamp" | "set-home" | "askpass" | "help"
                 | "version" | "validate" | "list" | "bell" => {}
                 _ => return Err(UNLISTED_OPTION),
             }
         } else {
-            // A short cluster (`-EH`, `-u root`, `-uroot`). Consume char by char; a valued flag eats
-            // the rest of the token as its value, or the next token if the rest is empty.
             let rest = &t[1..];
             for (idx, c) in rest.char_indices() {
                 match c {
                     'i' | 's' | 'e' => return Err(ROOT_SHELL),
                     'u' | 'U' | 'g' | 'p' | 'C' | 'h' | 'r' | 't' | 'T' | 'R' | 'D' => {
-                        if c == 'u' || c == 'U' {
-                            run_as_other = true;
-                        }
-                        if idx + c.len_utf8() == rest.len() {
-                            i += 1;
-                        } // value is the next token
-                        i += 1;
-                        continue 'scan; // rest of the token was this flag's value
+                        run_as_other |= matches!(c, 'u' | 'U');
+                        i += 1 + usize::from(idx + c.len_utf8() == rest.len());
+                        continue 'scan;
                     }
                     'E' | 'H' | 'k' | 'K' | 'n' | 'b' | 'A' | 'S' | 'P' | 'B' | 'v' | 'l' => {}
                     _ => return Err(UNLISTED_OPTION),
@@ -330,11 +305,7 @@ pub(crate) fn privileged_command(tokens: &[Token]) -> Result<Option<(&[Token], b
         }
         i += 1;
     }
-    // A valued short flag at end-of-input (`sudo -u`, `doas -r`) consumes a "next token" that isn't
-    // there, pushing `i` one past the end — clamp so the slice can't panic (fail-OPEN crash of the
-    // hook). An overshoot means no command was left to elevate, same as the empty case below.
     let inner = &tokens[i.min(tokens.len())..];
-    // `sudo` / `sudo -v` / `sudo -l` name no command to elevate; legacy decides.
     Ok((!inner.is_empty()).then_some((inner, run_as_other)))
 }
 

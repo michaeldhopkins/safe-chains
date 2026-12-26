@@ -325,7 +325,7 @@ fn target_module_files(root: &Path) -> Vec<String> {
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
             continue;
         };
-        if !matches!(stem, "mod" | "declared" | "parse_error" | "install") {
+        if !matches!(stem, "mod" | "declared" | "parse_error" | "install" | "opencode_config" | "opencode_edit" | "warnings") {
             out.push(stem.to_string());
         }
     }

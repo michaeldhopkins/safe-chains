@@ -39,10 +39,7 @@ pub(crate) use protection::{
 #[cfg(test)]
 pub(crate) use protection::{anchored_protected_paths_here, with_repository_roots};
 
-/// Which faces a user grant may NOT widen. Two distinct needs, and collapsing them was a real
-/// over-deny. safe-chains' own config must not be WRITTEN at all, because any write to it decides
-/// what gets approved next. Its parent directory is different: writing a file into `~/.config` is
-/// ordinary, and what must not happen is the directory being replaced by something pointing elsewhere.
+/// Which faces a user grant may NOT widen (write-protected config vs rebind-frozen parent dir).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Frozen {
     /// A grant widens every face. The default.

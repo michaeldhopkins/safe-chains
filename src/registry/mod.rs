@@ -53,7 +53,7 @@ pub use types::{CommandSpec, OwnedPolicy};
 
 #[cfg(test)]
 use lookup::TOML_REGISTRY;
-pub(crate) use lookup::{lookup_spec, spec_by_name};
+pub(crate) use lookup::{builtin_path_gate, lookup_spec, spec_by_name};
 use types::DispatchKind;
 
 type HandlerFn = fn(&[Token]) -> Verdict;
@@ -75,10 +75,6 @@ pub fn toml_dispatch(tokens: &[Token]) -> Option<Verdict> {
 /// the line it names, else the built-in one.
 pub(crate) fn command_path_gate(token: &Token) -> Option<&'static crate::pathgate::RoleSpec> {
     spec_for(token).and_then(|spec| spec.path_gate.as_ref())
-}
-
-pub(crate) fn builtin_path_gate(cmd: &str) -> Option<&'static crate::pathgate::RoleSpec> {
-    spec_by_name(cmd).and_then(|spec| spec.path_gate.as_ref())
 }
 
 /// The verdict of the entry that names this line, if one does.

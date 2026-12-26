@@ -317,22 +317,8 @@ fn main() {
                 // debugging tool that disagrees with the thing it debugs is worse than no tool.
                 //
                 // The root default alone was not enough. `pathctx::resolve` joins a relative path
-                // only when BOTH are known, so with no `--cwd` there was no workspace boundary at
-                // all — a `cd` out of the project was invisible and every relative path behind it
-                // classified worktree-local. `safe-chains 'cd ~/Library/… && unzip -l x.zip'`
-                // answered ALLOW while the hook, which always receives a cwd, abstained on the same
-                // command in the same directory. Nobody passes `--cwd` by hand; the `--help`
-                // examples don't either, so the lenient path was the one everyone measured with.
-                //
-                // `current_dir()` and NOT `$PWD`, deliberately. `$PWD` is what a shell would use and
-                // is the only thing that preserves a symlinked spelling, but it is an ordinary
-                // environment variable — an agent that can set it could name any directory as the
-                // workspace. `current_dir()` asks the kernel. The cost is that a cwd reached
-                // through a symlink resolves to its physical path here while a harness may report
-                // the logical one; both are then classified consistently, just not identically.
-                //
-                // A process cwd is always available in practice; if it somehow isn't, fall back to
-                // the old boundary-less behaviour rather than inventing a root.
+                // Use kernel `current_dir()` (not untrusted `$PWD`) so the CLI matches hook
+                // boundaries without inventing a root when unavailable.
                 let current_dir = std::env::current_dir().ok().map(|p| p.to_string_lossy().into_owned());
                 let resolve_dir = |raw: String, base: Option<&str>| {
                     if raw.starts_with('/') {
@@ -346,8 +332,6 @@ fn main() {
                 let explicit_root = cli.root.map(|r| resolve_dir(r, current_dir.as_deref()));
                 let effective_cwd = cli.cwd.map(|c| resolve_dir(c, explicit_root.as_deref().or(current_dir.as_deref()))).or(current_dir);
                 let folder_level = cli.unknown_folder.as_deref().and_then(FolderLevel::parse);
-                // Captured before PathCtx::new normalizes `Unknown` into UNKNOWN_WORKDIR, so the log
-                // records only a genuine known root (`None` when the root is unknown).
                 let (ctx_root, log_root) = match explicit_root {
                     Some(root) => (safe_chains::pathctx::Root::Known(root.clone()), Some(root)),
                     None => match effective_cwd.as_deref().filter(|cwd| targets::is_workspace_root(cwd)) {
@@ -358,25 +342,12 @@ fn main() {
                 let log_cwd = effective_cwd.clone();
                 let ctx_cwd = if folder_level.is_some() { Some(targets::UNKNOWN_WORKDIR.to_string()) } else { effective_cwd };
                 let _ctx = safe_chains::pathctx::enter(safe_chains::pathctx::PathCtx::new(ctx_cwd, ctx_root, cli.session_id));
-                // Same reason as the root default above: this is the tool people run to ask why the
-                // HOOK decided something, so it has to decide it the same way. Scoping Claude's
-                // permission files to the Claude target left the CLI ignoring them, which meant
-                // `safe-chains "curl … | sh"` said denied while the Claude hook said allow, for the
-                // same command and the same config. The bare stdin mode IS the Claude hook (see the
-                // CLI docs), so Claude is this binary's default persona; `hook <tool>` is how you
-                // ask about a different harness.
+                // CLI defaults to Claude's persona (same as bare stdin hook mode).
                 let _claude = folder_level.is_none().then(safe_chains::pathctx::consumer::enter_claude_harness);
                 if folder_level.is_none() {
                     safe_chains::trust_claude_config();
                 }
-                // The level is resolved BEFORE `--explain`, which used to run first and so
-                // explained at the default band whatever `--level` said. The hook explains under
-                // its configured level; asking why something was refused under `reader` should
-                // answer about `reader`.
                 let (threshold, engine_level) = cli.level.as_deref().map_or((SafetyLevel::SafeWrite, None), resolve_level);
-                // `--explain` still wins over `--suggest` when both are passed, as it did before the
-                // level resolution moved above them. Swapping that precedence would have been a
-                // silent side effect of an unrelated change.
                 let _folder = folder_level.map(safe_chains::pathctx::folder::enter);
                 let (threshold, engine_level) = folder_cli::ceiling(folder_level, threshold, engine_level);
                 if cli.explain {

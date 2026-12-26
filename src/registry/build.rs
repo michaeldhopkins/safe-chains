@@ -157,28 +157,16 @@ fn filter_candidates(subs: Vec<TomlSub>) -> Result<impl Iterator<Item = TomlSub>
     // indistinguishable by shape and the suffix rule swallows the sibling.
     //
     // Rails makes this concrete: `db:migrate:primary` names a database and `db:migrate:redo` names
-    // a different task, and nothing in the string says which. Marking `db:migrate` therefore read
-    // `redo` as a database name and admitted a destructive task that is deliberately `candidate`.
-    // The existing `examples_denied` entry caught it, which is why the check belongs here rather
-    // than in a test.
-    //
-    // Checked in THIS function for the same reason the assert above is: candidates are filtered
-    // out below, so a check placed after the filter could not see the very siblings that create
-    // the ambiguity — `db:migrate:redo` and `db:migrate:reset` are both candidates.
+    // Checked before filtering candidates so `per_database` cannot prefix a candidate subtask
+    // (`db:migrate` vs `db:migrate:redo`).
     let mut names: Vec<&str> = subs.iter().map(|s| s.name.as_str()).collect();
     names.sort_unstable();
-    for s in &subs {
-        if !s.per_database {
-            continue;
-        }
+    for s in subs.iter().filter(|s| s.per_database) {
         let prefix = format!("{}:", s.name);
-        let clash = names
-            .get(names.partition_point(|name| *name < prefix.as_str()))
-            .filter(|name| name.starts_with(&prefix));
+        let clash = names.get(names.partition_point(|n| *n < prefix.as_str())).filter(|n| n.starts_with(&prefix));
         ensure!(
             clash.is_none(),
-            "sub `{}`: `per_database` is unsound on a task that prefixes another (`{}`) — a \
-             suffix cannot be told from a subtask name. Enumerate the variants, or drop the flag",
+            "sub `{}`: `per_database` is unsound on a task that prefixes another (`{}`) — a suffix cannot be told from a subtask name. Enumerate the variants, or drop the flag",
             s.name,
             clash.copied().unwrap_or(""),
         );

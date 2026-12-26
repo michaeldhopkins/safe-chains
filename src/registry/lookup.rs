@@ -50,6 +50,10 @@ pub(crate) fn lookup_spec(name: &str) -> Option<&'static CommandSpec> {
     super::entries::entry_for(name).or_else(|| spec_by_name(name))
 }
 
+pub(crate) fn builtin_path_gate(cmd: &str) -> Option<&'static crate::pathgate::RoleSpec> {
+    spec_by_name(cmd).and_then(|spec| spec.path_gate.as_ref())
+}
+
 pub(super) fn index_names() -> impl Iterator<Item = &'static str> {
     generated::COMMAND_INDEX.iter().map(|entry| entry.name)
 }
