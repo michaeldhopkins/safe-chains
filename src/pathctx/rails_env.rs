@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 
 use crate::cst::{Cmd, ListOp, Pipeline, Script, SimpleCmd, Stmt, Word};
+use crate::handlers::ruby::runner;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RubySettingsMode {
@@ -8,80 +9,24 @@ pub(crate) enum RubySettingsMode {
     TestOrTestDb,
 }
 
-fn plain_word_is_safe(value: &str) -> bool {
-    if value.is_empty() {
-        return true;
-    }
-    !value.starts_with('-')
-        && !value.contains("..")
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b',' | b'+' | b'@' | b'-'))
-}
-
-fn test_file_list_is_safe(value: &str) -> bool {
-    if value.is_empty() {
-        return true;
-    }
-    value.split(',').all(|part| {
-        !part.is_empty()
-            && !part.starts_with('-')
-            && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'/' | b'*' | b'-'))
-            && crate::engine::resolve::execute_file_verdict(part).is_allowed()
-    })
-}
-
-fn is_digits(value: &str) -> bool {
-    !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
-}
-
-fn is_valid_test_name_filter(value: &str) -> bool {
-    let inner = value.strip_prefix('/').and_then(|s| s.strip_suffix('/')).unwrap_or(value);
-    !inner.is_empty() && inner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-}
-
-fn testopts_is_safe(value: &str) -> bool {
-    if !value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'-' | b'_' | b'=' | b'/')) {
-        return false;
-    }
-    let words: Vec<&str> = value.split(' ').filter(|w| !w.is_empty()).collect();
-    let mut i = 0;
-    while i < words.len() {
-        match words[i] {
-            "-v" | "--verbose" => i += 1,
-            "-s" | "--seed" if words.get(i + 1).is_some_and(|v| is_digits(v)) => i += 2,
-            "-n" | "--name" if words.get(i + 1).is_some_and(|v| is_valid_test_name_filter(v)) => i += 2,
-            word if word.strip_prefix("--seed=").is_some_and(is_digits) => i += 1,
-            word if word.strip_prefix("--name=").is_some_and(is_valid_test_name_filter) => i += 1,
-            _ => return false,
-        }
-    }
-    true
-}
-
 pub(crate) fn setting_is_safe(name: &str, value: &str, mode: RubySettingsMode) -> bool {
-    let (base, appends) = name.strip_suffix('+').map_or((name, false), |stripped| (stripped, true));
+    let (base, appends) = name.strip_suffix('+').map_or((name, false), |s| (s, true));
+    let opaque = crate::cst::check::is_opaque_value(value) || value.contains("__SAFE_CHAINS_");
     if matches!(base, "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL") {
-        return match mode {
-            RubySettingsMode::General => true,
-            RubySettingsMode::TestOrTestDb => {
-                if appends || crate::cst::check::is_opaque_value(value) || value.contains("__SAFE_CHAINS_") {
-                    return false;
-                }
-                base != "DATABASE_URL" && value == "test"
-            }
-        };
+        return mode == RubySettingsMode::General || (!appends && !opaque && base != "DATABASE_URL" && value == "test");
     }
     if crate::envvars::shape_of(base).is_some() {
         return crate::envvars::assignment_verdict(name, value).is_allowed();
     }
-    if appends || crate::cst::check::is_opaque_value(value) || value.contains("__SAFE_CHAINS_") {
+    if appends || opaque {
         return false;
     }
     match base {
-        "TEST" | "SPEC" => test_file_list_is_safe(value),
-        "TESTOPTS" => testopts_is_safe(value),
-        _ => plain_word_is_safe(value),
+        "TEST" | "SPEC" => value.is_empty() || runner::code_glob_is_safe(value),
+        "TESTOPTS" => runner::testopts_is_safe(value),
+        "SPEC_OPTS" => runner::rspec_options_str_is_safe(value),
+        "N" => runner::plain_word_is_safe(value) || runner::is_valid_test_name_filter(value),
+        _ => runner::ordinary_setting_value(value),
     }
 }
 
@@ -98,12 +43,8 @@ impl RailsDbEnv {
         self.settings.push((name.to_string(), value.to_string()));
     }
 
-    pub(crate) fn mark_opaque(&mut self) {
-        self.opaque = true;
-    }
-
     fn mark_exported(&mut self, name: &str) {
-        if !self.exported.iter().any(|existing| existing == name) {
+        if !self.exported.iter().any(|e| e == name) {
             self.exported.push(name.to_string());
         }
     }
@@ -111,20 +52,19 @@ impl RailsDbEnv {
     fn reaches_child(&self, name: &str) -> bool {
         let base = name.strip_suffix('+').unwrap_or(name);
         self.allexport
-            || self.exported.iter().any(|existing| existing == base)
-            || base.bytes().any(|b| b.is_ascii_uppercase())
+            || self.exported.iter().any(|e| e == base)
+            || runner::is_ruby_tool_var(base)
             || crate::envvars::shape_of(base).is_some()
     }
 
     pub(crate) fn is_safe_for(&self, extra: &[(&str, &str)], mode: RubySettingsMode) -> bool {
-        if self.opaque {
-            return false;
-        }
-        self.settings
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str()))
-            .chain(extra.iter().copied())
-            .all(|(name, value)| setting_is_safe(name, value, mode))
+        !self.opaque
+            && self
+                .settings
+                .iter()
+                .map(|(n, v)| (n.as_str(), v.as_str()))
+                .chain(extra.iter().copied())
+                .all(|(n, v)| setting_is_safe(n, v, mode))
     }
 }
 
@@ -136,126 +76,90 @@ pub(crate) struct RailsDbEnvGuard;
 
 impl Drop for RailsDbEnvGuard {
     fn drop(&mut self) {
-        STACK.with(|stack| {
-            stack.borrow_mut().pop();
+        STACK.with(|s| {
+            s.borrow_mut().pop();
         });
     }
 }
 
-fn stacked() -> RailsDbEnv {
-    STACK.with(|stack| stack.borrow().last().cloned().unwrap_or_default())
-}
-
 #[must_use]
-fn push(env: RailsDbEnv) -> RailsDbEnvGuard {
-    STACK.with(|stack| stack.borrow_mut().push(env));
+fn with_next(f: impl FnOnce(&mut RailsDbEnv)) -> RailsDbEnvGuard {
+    let mut next = STACK.with(|s| s.borrow().last().cloned().unwrap_or_default());
+    f(&mut next);
+    STACK.with(|s| s.borrow_mut().push(next));
     RailsDbEnvGuard
 }
 
 #[must_use]
 pub(crate) fn enter_assignments<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> RailsDbEnvGuard {
-    let mut next = stacked();
-    for (name, value) in pairs {
-        next.apply(name, value);
-    }
-    push(next)
+    with_next(|next| pairs.into_iter().for_each(|(n, v)| next.apply(n, v)))
 }
 
 #[must_use]
 pub(crate) fn enter_cmd_env(env: &[(String, Word)]) -> RailsDbEnvGuard {
-    let mut next = stacked();
-    for (name, value) in env {
-        let base = name.strip_suffix('+').unwrap_or(name);
-        let evaluated = if crate::envvars::shape_of(base).is_some() { value.eval() } else { crate::cst::check::certain_value(value) };
-        next.apply(name, &evaluated);
-    }
-    push(next)
+    with_next(|next| {
+        for (name, value) in env {
+            let base = name.strip_suffix('+').unwrap_or(name);
+            let eval = if crate::envvars::shape_of(base).is_some() { value.eval() } else { crate::cst::check::certain_value(value) };
+            next.apply(name, &eval);
+        }
+    })
 }
 
 #[must_use]
 pub(crate) fn enter_opaque() -> RailsDbEnvGuard {
-    let mut next = stacked();
-    next.mark_opaque();
-    push(next)
+    with_next(|next| next.opaque = true)
 }
 
-fn is_allexport_option(name: &str) -> bool {
-    let folded: String = name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect();
-    folded == "allexport"
+fn is_allexport(name: &str) -> bool {
+    name.bytes().filter(|&b| b != b'_').map(|b| b.to_ascii_lowercase()).eq(*b"allexport")
 }
 
 fn allexport_change(simple: &SimpleCmd) -> Option<bool> {
     let first = simple.words.first().map(Word::eval)?;
-    let words: Vec<String> = simple.words[1..].iter().map(Word::eval).collect();
+    let mut it = simple.words[1..].iter().map(Word::eval);
     match first.as_str() {
+        "setopt" => it.any(|w| is_allexport(&w)).then_some(true),
+        "unsetopt" => it.any(|w| is_allexport(&w)).then_some(false),
         "set" => {
-            let (mut change, mut i) = (None, 0);
-            while let Some(word) = words.get(i).map(String::as_str) {
-                if matches!(word, "--" | "-" | "+") {
-                    break;
-                }
-                if word.len() > 1 && word.starts_with(['-', '+']) && !word.starts_with("--") {
-                    let enabling = word.starts_with('-');
-                    if word[1..].contains('a') {
-                        change = Some(enabling);
-                    }
-                    if word[1..].ends_with('o') {
-                        if words.get(i + 1).is_some_and(|opt| is_allexport_option(opt)) {
-                            change = Some(enabling);
-                        }
-                        i += 2;
-                        continue;
+            let mut change = None;
+            while let Some(w) = it.next().filter(|w| !matches!(w.as_str(), "--" | "-" | "+")) {
+                if w.len() > 1 && w.starts_with(['-', '+']) && !w.starts_with("--") {
+                    let on = w.starts_with('-');
+                    if w[1..].contains('a') || (w[1..].ends_with('o') && it.next().is_some_and(|o| is_allexport(&o))) {
+                        change = Some(on);
                     }
                 }
-                i += 1;
             }
             change
         }
-        "setopt" => words.iter().any(|w| is_allexport_option(w)).then_some(true),
-        "unsetopt" => words.iter().any(|w| is_allexport_option(w)).then_some(false),
         _ => None,
     }
 }
 
-fn simple_exports_vars(simple: &SimpleCmd) -> bool {
-    let Some(first) = simple.words.first().map(Word::eval) else {
-        return false;
-    };
-    if allexport_change(simple) == Some(true) {
-        return true;
-    }
-    match first.as_str() {
-        "export" => true,
-        "declare" | "typeset" => simple.words[1..].iter().map(Word::eval).any(|w| w.starts_with('-') && w[1..].contains('x')),
-        _ => false,
-    }
+fn simple_exports(simple: &SimpleCmd) -> bool {
+    allexport_change(simple) == Some(true)
+        || simple.words.first().map(Word::eval).as_deref().is_some_and(|f| {
+            f == "export"
+                || (matches!(f, "declare" | "typeset")
+                    && simple.words[1..].iter().map(Word::eval).any(|w| w.starts_with('-') && w[1..].contains('x')))
+        })
 }
 
-fn pipeline_exports_vars(pipeline: &Pipeline) -> bool {
-    pipeline.commands.iter().any(cmd_exports_vars)
-}
-
-fn script_exports_vars(script: &Script) -> bool {
-    script.0.iter().any(|stmt| pipeline_exports_vars(&stmt.pipeline))
-}
-
-fn cmd_exports_vars(cmd: &Cmd) -> bool {
-    match cmd {
-        Cmd::Simple(simple) => simple_exports_vars(simple),
-        Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => script_exports_vars(body),
-        Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => script_exports_vars(cond) || script_exports_vars(body),
-        Cmd::If { branches, else_body, .. } => {
-            branches.iter().any(|b| script_exports_vars(&b.cond) || script_exports_vars(&b.body))
-                || else_body.as_ref().is_some_and(script_exports_vars)
-        }
-        Cmd::Case { arms, .. } => arms.iter().any(|a| script_exports_vars(&a.body)),
+fn pipeline_exports(pipeline: &Pipeline) -> bool {
+    let se = |s: &Script| s.0.iter().any(|st| pipeline_exports(&st.pipeline));
+    pipeline.commands.iter().any(|cmd| match cmd {
+        Cmd::Simple(s) => simple_exports(s),
+        Cmd::BraceGroup { body, .. } | Cmd::For { body, .. } => se(body),
+        Cmd::While { cond, body, .. } | Cmd::Until { cond, body, .. } => se(cond) || se(body),
+        Cmd::If { branches, else_body, .. } => branches.iter().any(|b| se(&b.cond) || se(&b.body)) || else_body.as_ref().is_some_and(se),
+        Cmd::Case { arms, .. } => arms.iter().any(|a| se(&a.body)),
         Cmd::Subshell { .. } | Cmd::DoubleBracket { .. } | Cmd::FunctionDef { .. } => false,
-    }
+    })
 }
 
 fn record_declare_like(simple: &SimpleCmd, first: &str, next: &mut RailsDbEnv, handled: &mut Vec<String>) {
-    let mut after_sep = false;
-    let mut exporting = first == "export";
+    let (mut after_sep, mut exporting) = (false, first == "export");
     for word in &simple.words[1..] {
         let text = word.eval();
         if !after_sep && matches!(text.as_str(), "--" | "-" | "+") {
@@ -265,17 +169,13 @@ fn record_declare_like(simple: &SimpleCmd, first: &str, next: &mut RailsDbEnv, h
         if !after_sep && text.len() > 1 && text.starts_with(['-', '+']) {
             if first == "export" && text.starts_with('-') && text[1..].contains('n') {
                 exporting = false;
-            } else if first != "export" {
-                if text.starts_with('-') && text[1..].contains('x') {
-                    exporting = true;
-                } else if text.starts_with('+') && text[1..].contains('x') {
-                    exporting = false;
-                }
+            } else if first != "export" && text[1..].contains('x') {
+                exporting = text.starts_with('-');
             }
             continue;
         }
         if word.expand().len() != 1 {
-            next.mark_opaque();
+            next.opaque = true;
             continue;
         }
         if let Some((raw_name, raw_val)) = text.split_once('=') {
@@ -284,15 +184,15 @@ fn record_declare_like(simple: &SimpleCmd, first: &str, next: &mut RailsDbEnv, h
                 next.mark_exported(base);
             }
             if exporting || next.reaches_child(base) {
-                let resolved = if crate::envvars::shape_of(base).is_some() {
+                let val = if crate::envvars::shape_of(base).is_some() {
                     raw_val.to_string()
                 } else if crate::pathctx::names_a_loop_var(raw_val) {
                     "__SAFE_CHAINS_CMDSUB__".to_string()
                 } else {
-                    let expanded = crate::pathctx::expand_vars(raw_val, false).into_owned();
-                    if expanded.contains('$') { "__SAFE_CHAINS_CMDSUB__".to_string() } else { expanded }
+                    let exp = crate::pathctx::expand_vars(raw_val, false).into_owned();
+                    if exp.contains('$') { "__SAFE_CHAINS_CMDSUB__".to_string() } else { exp }
                 };
-                next.apply(raw_name, &resolved);
+                next.apply(raw_name, &val);
             }
             handled.push(base.to_string());
         } else {
@@ -300,7 +200,7 @@ fn record_declare_like(simple: &SimpleCmd, first: &str, next: &mut RailsDbEnv, h
                 next.mark_exported(&text);
                 let bound = match crate::pathctx::binding(&text) {
                     crate::pathctx::Binding::Value(val) => val,
-                    crate::pathctx::Binding::Unbound | crate::pathctx::Binding::Loop => "__SAFE_CHAINS_CMDSUB__".to_string(),
+                    _ => "__SAFE_CHAINS_CMDSUB__".to_string(),
                 };
                 next.apply(&text, &bound);
             }
@@ -316,84 +216,69 @@ pub(crate) fn enter_statement(
     assigned: &[(String, String)],
     effect_vars: &[String],
 ) -> RailsDbEnvGuard {
-    let mut next = stacked();
-    let conditional = |op: &Option<ListOp>| matches!(op, Some(ListOp::And | ListOp::Or));
-    let list_end = rest.iter().map(|stmt| stmt.op).find(|op| !conditional(op));
-    let uncertain_branch = previous == Some(ListOp::Or) || list_end == Some(Some(ListOp::Amp));
-
-    let raw_env: Option<&[(String, Word)]> = rest.first().and_then(|stmt| match stmt.pipeline.commands.as_slice() {
-        [Cmd::Simple(simple)] if simple.words.is_empty() => Some(simple.env.as_slice()),
-        _ => None,
-    });
-    for (idx, (name, value)) in assigned.iter().enumerate() {
-        if !next.reaches_child(name) {
-            continue;
+    with_next(|next| {
+        let uncertain = previous == Some(ListOp::Or)
+            || rest.iter().map(|s| s.op).find(|op| !matches!(op, Some(ListOp::And | ListOp::Or))) == Some(Some(ListOp::Amp));
+        let raw_env = rest.first().and_then(|s| match s.pipeline.commands.as_slice() {
+            [Cmd::Simple(simple)] if simple.words.is_empty() => Some(simple.env.as_slice()),
+            _ => None,
+        });
+        for (idx, (name, value)) in assigned.iter().enumerate() {
+            if !next.reaches_child(name) {
+                continue;
+            }
+            let base = name.strip_suffix('+').unwrap_or(name);
+            let val = if uncertain {
+                "__SAFE_CHAINS_CMDSUB__".to_string()
+            } else if crate::envvars::shape_of(base).is_some()
+                && let Some((_, w)) = raw_env.and_then(|env| env.get(idx))
+            {
+                w.eval()
+            } else {
+                value.clone()
+            };
+            next.apply(name, &val);
         }
-        let base = name.strip_suffix('+').unwrap_or(name);
-        if uncertain_branch {
-            next.apply(name, "__SAFE_CHAINS_CMDSUB__");
-        } else if crate::envvars::shape_of(base).is_some()
-            && let Some((_, raw_word)) = raw_env.and_then(|env| env.get(idx))
-        {
-            next.apply(name, &raw_word.eval());
-        } else {
-            next.apply(name, value);
-        }
-    }
-
-    let mut handled: Vec<String> = Vec::new();
-    let mut is_unset_cmd = false;
-    let mut compound_exports = false;
-    if let Some(stmt) = rest.first() {
-        if let [Cmd::Simple(simple)] = stmt.pipeline.commands.as_slice() {
-            if let Some(change) = allexport_change(simple) {
-                if change {
-                    next.allexport = true;
-                } else if !uncertain_branch {
-                    next.allexport = false;
+        let (mut handled, mut is_unset, mut compound_exports) = (Vec::new(), false, false);
+        match rest.first().map(|s| s.pipeline.commands.as_slice()) {
+            Some([Cmd::Simple(simple)]) => {
+                if let Some(change) = allexport_change(simple)
+                    && (change || !uncertain)
+                {
+                    next.allexport = change;
+                }
+                match simple.words.first().map(Word::eval).as_deref() {
+                    Some("unset") => is_unset = true,
+                    Some(f @ ("export" | "declare" | "typeset")) if !uncertain => record_declare_like(simple, f, next, &mut handled),
+                    _ if uncertain && simple_exports(simple) => compound_exports = true,
+                    _ => {}
                 }
             }
-            if let Some(first) = simple.words.first().map(Word::eval) {
-                if first == "unset" {
-                    is_unset_cmd = true;
-                } else if !uncertain_branch && matches!(first.as_str(), "export" | "declare" | "typeset") {
-                    record_declare_like(simple, &first, &mut next, &mut handled);
-                } else if uncertain_branch && simple_exports_vars(simple) {
-                    compound_exports = true;
+            Some(_) if rest.first().is_some_and(|s| pipeline_exports(&s.pipeline)) => compound_exports = true,
+            _ => {}
+        }
+        if !is_unset {
+            for name in effect_vars {
+                if !handled.iter().any(|h| h == name) && (compound_exports || next.reaches_child(name)) {
+                    next.apply(name, "__SAFE_CHAINS_CMDSUB__");
                 }
             }
-        } else if pipeline_exports_vars(&stmt.pipeline) {
-            compound_exports = true;
         }
-    }
-
-    if !is_unset_cmd {
-        for name in effect_vars {
-            if !handled.iter().any(|h| h == name) && (compound_exports || next.reaches_child(name)) {
-                next.apply(name, "__SAFE_CHAINS_CMDSUB__");
-            }
-        }
-    }
-
-    push(next)
+    })
 }
 
 fn inherited_env_is_dangerous(mode: RubySettingsMode, mut get: impl FnMut(&str) -> Option<String>) -> bool {
-    if get("RAKEOPT").as_deref().is_some_and(|v| !v.is_empty()) {
-        return true;
-    }
-    mode == RubySettingsMode::TestOrTestDb
-        && (["RAILS_ENV", "RACK_ENV"]
-            .into_iter()
-            .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && v != "test"))
-            || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty()))
+    get("RAKEOPT").as_deref().is_some_and(|v| !v.is_empty())
+        || (mode == RubySettingsMode::TestOrTestDb
+            && (["RAILS_ENV", "RACK_ENV"]
+                .into_iter()
+                .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && v != "test"))
+                || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty())))
 }
 
 pub(crate) fn settings_are_safe(extra: &[(&str, &str)], mode: RubySettingsMode) -> bool {
-    if crate::process_home::reads_ambient_env() && inherited_env_is_dangerous(mode, |name| std::env::var(name).ok()) {
-        return false;
-    }
-    stacked().is_safe_for(extra, mode)
+    !(crate::process_home::reads_ambient_env() && inherited_env_is_dangerous(mode, |n| std::env::var(n).ok()))
+        && STACK.with(|s| s.borrow().last().cloned().unwrap_or_default()).is_safe_for(extra, mode)
 }
 
 #[cfg(test)]

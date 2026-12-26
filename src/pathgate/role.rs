@@ -54,6 +54,10 @@ pub(crate) enum Role {
     /// The interpreter uv runs, judged as `UV_PYTHON` is.
     #[serde(rename = "uv_python")]
     UvPython,
+    /// A comma- and brace-expanded Ruby glob pattern (`rspec -P`/`--pattern`, `TEST=`, `SPEC=`),
+    /// each part's fixed prefix judged as code.
+    #[serde(rename = "code_glob")]
+    CodeGlob,
     /// Any value is refused: the flag runs code and takes nothing that can be judged.
     Refused,
     /// Never gate — a URL, an `-i` identity, a converter's non-disclosing transcode input. The
@@ -76,7 +80,13 @@ impl Role {
             Role::ReadTree => 2,
             Role::Write => 3,
             Role::AppleDevPath => 4,
-            Role::Exec | Role::RemoteShell | Role::GoLdflags | Role::GoCompilerFlags | Role::UvConfigFile | Role::UvPython => 5,
+            Role::Exec
+            | Role::RemoteShell
+            | Role::GoLdflags
+            | Role::GoCompilerFlags
+            | Role::UvConfigFile
+            | Role::UvPython
+            | Role::CodeGlob => 5,
             Role::Plugin => 6,
             Role::Refused => 7,
         }
@@ -104,6 +114,13 @@ pub(super) fn judge_at(pos: crate::engine::resolve::locus::WordPosition<'_>, rol
         Role::UvConfigFile => crate::envvars::uv_config_file_verdict(path),
         Role::GoCompilerFlags => go_compiler_flags_verdict(path),
         Role::UvPython => crate::envvars::assignment_verdict("UV_PYTHON", path),
+        Role::CodeGlob => {
+            if crate::handlers::ruby::runner::code_glob_is_safe(path) {
+                Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
+            } else {
+                Verdict::Denied
+            }
+        }
         Role::Refused => Verdict::Denied,
     }
 }
@@ -300,7 +317,7 @@ mod tests {
     use super::Role;
     use proptest::prelude::*;
 
-    const ALL: [(Role, &str); 13] = [
+    const ALL: [(Role, &str); 14] = [
         (Role::Ignore, "ignore"),
         (Role::Read, "read"),
         (Role::ReadTree, "read_tree"),
@@ -314,6 +331,7 @@ mod tests {
         (Role::UvConfigFile, "uv_config_file"),
         (Role::GoCompilerFlags, "go_compiler_flags"),
         (Role::UvPython, "uv_python"),
+        (Role::CodeGlob, "code_glob"),
     ];
 
     /// The rung of each entry of `ALL`: the two executor roles share one, and plugin sits above them.
@@ -321,7 +339,7 @@ mod tests {
         match index {
             8 => 7,
             9 => 6,
-            10 => 5,
+            10..=13 => 5,
             i => i.min(5),
         }
     }
@@ -331,7 +349,7 @@ mod tests {
         /// read, read_tree, write, apple_dev_path, the executor roles, plugin, then refused never
         /// withholds less.
         #[test]
-        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..13, b in 0usize..13) {
+        fn roles_parse_by_name_and_rank_along_the_ladder(a in 0usize..14, b in 0usize..14) {
             let ((role_a, name_a), (role_b, _)) = (ALL[a], ALL[b]);
             #[derive(serde::Deserialize)]
             struct Holder {

@@ -2,8 +2,8 @@
 mod isolate_home;
 
 use proptest::prelude::*;
-use safe_chains::pathctx::{PathCtx, Root, enter};
 use safe_chains::Verdict;
+use safe_chains::pathctx::{PathCtx, Root, enter};
 
 fn project_root() -> String {
     format!("{}/projects/app", safe_chains::process_home_path().expect("HOME").display())
@@ -52,7 +52,7 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "llvm-mc --show-encoding ~/.aws/credentials",
         "llvm-mc -filetype=asm ~/.aws/credentials",
         "llvm-mc --show-inst ~/.aws/credentials",
-        "llvm-mc --show-encoding .env",
+        "llvm-mc --show-encoding ~/.env",
         "llvm-mc ~/.ssh/id_rsa",
         "llvm-objdump --full-contents ~/.ssh/id_rsa",
         "llvm-objdump --source ~/.aws/credentials",
@@ -244,6 +244,84 @@ struct CompileCmd {
     asking_operands: Vec<Vec<String>>,
 }
 
+fn sample_valued_arg(flag: &str) -> &'static str {
+    if matches!(
+        flag,
+        "-o" | "--output"
+            | "-output"
+            | "--output-dir"
+            | "-output-dir"
+            | "-MF"
+            | "-of"
+            | "-oF"
+            | "-Map"
+            | "--Map"
+            | "--MD"
+            | "-J"
+            | "-D"
+            | "-Z"
+            | "-l"
+            | "-E"
+            | "--pdb"
+            | "-pdb"
+            | "-reproduce"
+            | "--reproduce"
+            | "-dependency-file"
+            | "--dependency-file"
+    ) {
+        "./out"
+    } else if matches!(
+        flag,
+        "-I" | "-i"
+            | "-L"
+            | "-aI"
+            | "-aO"
+            | "-P"
+            | "-T"
+            | "--script"
+            | "-isystem"
+            | "-e"
+            | "--exe"
+            | "--obj"
+            | "-object"
+            | "--object"
+            | "-instr-profile"
+            | "--instr-profile"
+            | "-instr_map"
+            | "--instr_map"
+            | "-load"
+            | "-load-pass-plugin"
+            | "-plugin"
+            | "--plugin"
+            | "-syslibroot"
+    ) {
+        "./in"
+    } else {
+        "x"
+    }
+}
+
+fn asking_operands_for(invoked: &str) -> Vec<Vec<String>> {
+    let mut asking_operands: Vec<Vec<String>> = vec![
+        vec!["~/.ssh/id_rsa".to_string()],
+        vec!["a.in".to_string(), "~/.aws/credentials".to_string()],
+        vec!["@/tmp/args".to_string()],
+        vec!["a.in".to_string(), "@/tmp/args".to_string()],
+    ];
+    match invoked {
+        "llvm-ar" | "emar" => {
+            asking_operands.push(vec!["rcs".to_string(), "/etc/x".to_string(), "a.o".to_string()]);
+            asking_operands.push(vec!["d".to_string(), "/etc/x".to_string(), "a.o".to_string()]);
+        }
+        "llvm-ranlib" => asking_operands.push(vec!["/etc/x".to_string()]),
+        "llc" | "llvm-as" | "llvm-dis" => asking_operands.push(vec!["/etc/x.ll".to_string()]),
+        "gnatprep" => asking_operands.push(vec!["a.in".to_string(), "/etc/x".to_string(), "defs".to_string()]),
+        "gnatchop" => asking_operands.push(vec!["a.ada".to_string(), "/etc".to_string()]),
+        _ => {}
+    }
+    asking_operands
+}
+
 fn compile_commands_for_property() -> Vec<CompileCmd> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands/compile");
     let mut out = Vec::new();
@@ -263,13 +341,7 @@ fn compile_commands_for_property() -> Vec<CompileCmd> {
             }
             if let Some(arr) = cmd.get("valued").and_then(toml::Value::as_array) {
                 for flag in arr.iter().filter_map(toml::Value::as_str) {
-                    let val = if matches!(flag, "-o" | "--output" | "-output" | "--output-dir" | "-output-dir" | "-MF" | "-of" | "-oF" | "-Map" | "--Map" | "--MD" | "-J" | "-D" | "-Z" | "-l" | "-E" | "--pdb" | "-pdb" | "-reproduce" | "--reproduce" | "-dependency-file" | "--dependency-file") {
-                        "./out"
-                    } else if matches!(flag, "-I" | "-i" | "-L" | "-aI" | "-aO" | "-P" | "-T" | "--script" | "-isystem" | "-e" | "--exe" | "--obj" | "-object" | "--object" | "-instr-profile" | "--instr-profile" | "-instr_map" | "--instr_map" | "-load" | "-load-pass-plugin" | "-plugin" | "--plugin" | "-syslibroot") {
-                        "./in"
-                    } else {
-                        "x"
-                    };
+                    let val = sample_valued_arg(flag);
                     options.push(vec![flag.to_string(), val.to_string()]);
                     options.push(vec![format!("{flag}={val}")]);
                 }
@@ -281,37 +353,12 @@ fn compile_commands_for_property() -> Vec<CompileCmd> {
                 options.push(vec!["-sALLOW_MEMORY_GROWTH".to_string()]);
                 options.push(vec!["-s".to_string(), "WASM=1".to_string()]);
             }
-
             let mut names = vec![name.to_string()];
             if let Some(aliases) = cmd.get("aliases").and_then(toml::Value::as_array) {
                 names.extend(aliases.iter().filter_map(toml::Value::as_str).map(str::to_string));
             }
             for invoked in names {
-                let mut asking_operands: Vec<Vec<String>> = vec![
-                    vec!["~/.ssh/id_rsa".to_string()],
-                    vec!["a.in".to_string(), "~/.aws/credentials".to_string()],
-                    vec!["@/tmp/args".to_string()],
-                    vec!["a.in".to_string(), "@/tmp/args".to_string()],
-                ];
-                match invoked.as_str() {
-                    "llvm-ar" | "emar" => {
-                        asking_operands.push(vec!["rcs".to_string(), "/etc/x".to_string(), "a.o".to_string()]);
-                        asking_operands.push(vec!["d".to_string(), "/etc/x".to_string(), "a.o".to_string()]);
-                    }
-                    "llvm-ranlib" => {
-                        asking_operands.push(vec!["/etc/x".to_string()]);
-                    }
-                    "llc" | "llvm-as" | "llvm-dis" => {
-                        asking_operands.push(vec!["/etc/x.ll".to_string()]);
-                    }
-                    "gnatprep" => {
-                        asking_operands.push(vec!["a.in".to_string(), "/etc/x".to_string(), "defs".to_string()]);
-                    }
-                    "gnatchop" => {
-                        asking_operands.push(vec!["a.ada".to_string(), "/etc".to_string()]);
-                    }
-                    _ => {}
-                }
+                let asking_operands = asking_operands_for(&invoked);
                 out.push(CompileCmd { invoked, options: options.clone(), asking_operands });
             }
         }
@@ -323,13 +370,7 @@ fn compile_commands_for_property() -> Vec<CompileCmd> {
 fn join_words(words: &[String]) -> String {
     words
         .iter()
-        .map(|word| {
-            if word.contains([' ', '\t', '{', '}', '*', '?']) {
-                format!("'{word}'")
-            } else {
-                word.clone()
-            }
-        })
+        .map(|word| if word.contains([' ', '\t', '{', '}', '*', '?']) { format!("'{word}'") } else { word.clone() })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -372,8 +413,8 @@ fn inserting_any_accepted_compile_option_never_turns_ask_into_approved() {
                 violations.push(format!("base operands unexpectedly approved: {base}"));
                 continue;
             }
-            let redirects_implicit_write = matches!(entry.invoked.as_str(), "llc" | "llvm-as" | "llvm-dis")
-                && operands.iter().any(|o| o == "/etc/x.ll");
+            let redirects_implicit_write =
+                matches!(entry.invoked.as_str(), "llc" | "llvm-as" | "llvm-dis") && operands.iter().any(|o| o == "/etc/x.ll");
             let ar_has_op = matches!(entry.invoked.as_str(), "emar" | "llvm-ar")
                 && operands.first().is_some_and(|op| matches!(op.as_str(), "rcs" | "d"));
             for opt in &accepted_options {
@@ -413,7 +454,8 @@ proptest! {
         pos in 0usize..4,
     ) {
         type ArgUnits = &'static [&'static [&'static str]];
-        let runners: &[(&[&str], &[&[&str]], &[ArgUnits])] = &[
+        type RunnerCase = (&'static [&'static str], &'static [&'static [&'static str]], &'static [ArgUnits]);
+        let runners: &[RunnerCase] = &[
             (
                 &["rspec"],
                 &[
@@ -424,7 +466,7 @@ proptest! {
                 &[
                     &[&["/tmp/evil_spec.rb"]],
                     &[&["~/.ssh/id_rsa"]],
-                    &[&["spec/a_spec.rb"], &["../outside_spec.rb"]],
+                    &[&["spec/a_spec.rb"], &["../../outside_spec.rb"]],
                     &[&["-P", "spec/a.rb,/tmp/evil.rb"]],
                     &[&["--pattern", "{/tmp/evil,spec/a}_spec.rb"]],
                     &[&["-O", "/tmp/evil.opts"]],

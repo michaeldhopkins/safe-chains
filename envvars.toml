@@ -545,6 +545,14 @@ because = "ruby load path, so a planted file satisfies a later require"
 shape = "opaque"
 because = "rake parses RAKEOPT as command-line options before every invocation, including -f/--rakefile, -r/--require, and -e/--execute (rake 13.4.2 application.rb:683)"
 measured = false
+[env.RUBY]
+shape = "opaque"
+because = "Ruby interpreter executable launched by rake test/spec tasks and build scripts"
+measured = false
+[env.PARALLEL_TESTS_EXECUTABLE]
+shape = "opaque"
+because = "executable parallel_tests runs in place of the test runner"
+measured = false
 [env.PERL5LIB]
 shape = "exec-path"
 because = "perl @INC, the lever that makes -M load attacker code"

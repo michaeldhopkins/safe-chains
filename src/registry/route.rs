@@ -196,28 +196,17 @@ pub fn dispatch_spec(tokens: &[Token], spec: &CommandSpec) -> Verdict {
     }
     let tokens = dpkg::rewritten(&spec.name, tokens);
     crate::handlers::dotnet::dispatch_prepared(&spec.name, &tokens, |tokens| {
-        spec.line_checks.judge(tokens, || {
-            let verdict = if spec.category == "compile" {
-                dispatch_compile(spec, tokens)
-            } else {
-                dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)
-            };
-            spec.hooks.classify_exports(tokens, verdict)
+        crate::handlers::ruby::runner::parallel_dispatch_prepared(&spec.name, tokens, |tokens| {
+            spec.line_checks.judge(tokens, || {
+                let verdict = if spec.category == "compile" {
+                    pre_flags::dispatch_compile(spec, tokens, || dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS))
+                } else {
+                    dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS)
+                };
+                spec.hooks.classify_exports(tokens, verdict)
+            })
         })
     })
-}
-
-fn dispatch_compile(spec: &CommandSpec, tokens: &[Token]) -> Verdict {
-    if tokens[1..].iter().any(|t| t.as_str().starts_with('@')) {
-        return Verdict::Denied;
-    }
-    match &spec.kind {
-        DispatchKind::Policy { policy, level, .. } => crate::handlers::compile::dispatch(&spec.name, tokens, policy, *level, &[]),
-        DispatchKind::WriteFlagged { policy, base_level, write_flags } => {
-            crate::handlers::compile::dispatch(&spec.name, tokens, policy, *base_level, write_flags)
-        }
-        _ => dispatch_kind(tokens, &spec.kind, &CMD_HANDLERS),
-    }
 }
 
 /// A sub, dispatched for `registry::try_sub_dispatch` (a handler consulting its TOML subs) and for a branching command.
@@ -359,33 +348,12 @@ pub(super) fn dispatch_executor(
             if !check_owned(tokens, policy) {
                 return Verdict::Denied;
             }
-            match redirect_flag.and_then(|f| flag_value(tokens, f)) {
+            match redirect_flag.and_then(|f| pre_flags::flag_value(tokens, f)) {
                 Some(redirected) => crate::engine::resolve::execute_file_verdict(redirected),
                 None => crate::engine::resolve::execute_project_verdict(),
             }
         }
     }
-}
-
-/// The value of valued flag `flag` in `tokens` — the space form (`--manifest-path P`) or the
-/// glued `=` form (`--manifest-path=P`). Scans only up to a `--` terminator, so a program
-/// argument after `--` can't be mistaken for the flag's value. `None` if the flag is absent.
-fn flag_value<'a>(tokens: &'a [Token], flag: &str) -> Option<&'a str> {
-    let mut i = 1;
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            return None;
-        }
-        if t == flag {
-            return tokens.get(i + 1).map(Token::as_str);
-        }
-        if let Some(rest) = t.strip_prefix(flag).and_then(|r| r.strip_prefix('=')) {
-            return Some(rest);
-        }
-        i += 1;
-    }
-    None
 }
 
 /// Applies a TOML-declared fallback grammar, for `registry::try_fallback_grammar()`.

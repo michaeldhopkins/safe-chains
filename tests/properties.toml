@@ -536,6 +536,9 @@ owed = [
   "code_loading_flags_and_joined_spellings_always_deny",
   "db_test_prepare_only_approves_with_test_or_unset_env_and_no_database_url",
 ]
+"src/handlers/ruby/runner.rs" = [
+  "code_glob_refuses_outside_alternative_in_comma_or_braces",
+]
 "src/pathctx/rails_env.rs" = [
   "src/pathctx/rails_env_tests.rs::database_url_denies_test_mode_and_allows_general_mode",
   "src/pathctx/rails_env_tests.rs::rails_env_approves_test_mode_only_when_exact_test",
@@ -699,6 +702,7 @@ owed = [
   "an_operand_is_judged_wherever_it_sits_among_unmapped_words",
   "a_flag_that_stands_alone_never_takes_the_next_word_out_of_judgment",
 ]
+"src/pathgate/handlers/ar.rs" = ["modifier_and_valued_flags_never_hide_an_outside_archive_write"]
 "src/pathgate/handlers/deno.rs" = ["deno_check_always_denies_what_syntax_read_or_deno_test_denies"]
 "src/pathgate/handlers/git_diff.rs" = ["revision_suffixes_are_recognised_before_paths_and_slashes"]
 "src/pathgate/handlers/xcodebuild.rs" = ["build_settings_for_apple_dev_paths_match_apple_dev_path_verdict"]

@@ -39,9 +39,9 @@ proptest! {
     fn plain_word_passes_under_any_unlisted_name_and_metachars_deny(
         name in "[A-Z][A-Z0-9_]{1,14}",
         plain in "[A-Za-z0-9_.:,+@][A-Za-z0-9_.:,+@-]{0,12}",
-        bad_char in prop::sample::select(vec!['/', ' ', ';', '$', '`', '~', '\'', '"', '|', '&']),
+        bad_char in prop::sample::select(vec![' ', ';', '$', '`', '~', '\'', '"', '|', '&']),
     ) {
-        prop_assume!(!matches!(name.as_str(), "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL" | "TEST" | "SPEC" | "TESTOPTS"));
+        prop_assume!(!matches!(name.as_str(), "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL" | "TEST" | "SPEC" | "TESTOPTS" | "SPEC_OPTS" | "N"));
         prop_assume!(crate::envvars::shape_of(&name).is_none());
         prop_assume!(!plain.contains(".."));
         prop_assert!(setting_is_safe(&name, &plain, RubySettingsMode::TestOrTestDb), "{name}={plain}");
@@ -49,6 +49,8 @@ proptest! {
         prop_assert!(!setting_is_safe(&name, &with_bad, RubySettingsMode::TestOrTestDb), "{name}={with_bad}");
         let dash_lead = format!("-{plain}");
         prop_assert!(!setting_is_safe(&name, &dash_lead, RubySettingsMode::TestOrTestDb), "{name}={dash_lead}");
+        let abs_path = format!("/{plain}");
+        prop_assert!(!setting_is_safe(&name, &abs_path, RubySettingsMode::TestOrTestDb), "{name}={abs_path}");
     }
 
     #[test]

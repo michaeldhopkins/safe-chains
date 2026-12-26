@@ -6970,6 +6970,13 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
     fn uv_python(value: &str) -> crate::verdict::Verdict {
         crate::envvars::assignment_verdict("UV_PYTHON", value)
     }
+    fn code_glob(value: &str) -> crate::verdict::Verdict {
+        if crate::handlers::ruby::runner::code_glob_is_safe(value) {
+            crate::verdict::Verdict::Allowed(crate::verdict::SafetyLevel::Inert)
+        } else {
+            crate::verdict::Verdict::Denied
+        }
+    }
     for (cmd, flag, role) in gates {
         let judge = match role {
             Role::Ignore => continue,
@@ -6984,6 +6991,7 @@ fn the_pre_filter_never_hides_a_denial_from_a_declared_gate() {
             Role::GoCompilerFlags => crate::pathgate::go_compiler_flags_verdict,
             Role::UvPython => uv_python,
             Role::UvConfigFile => crate::envvars::uv_config_file_verdict,
+            Role::CodeGlob => code_glob,
             Role::Refused => refused,
         };
         for value in VALUES {
@@ -7052,7 +7060,9 @@ fn every_declared_path_flag_actually_gates() {
             Role::ReadTree => "~/.ssh/id_rsa",
             // A /tmp executor is the discriminating hot path: `write` would ALLOW it
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
-            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
+            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob => {
+                "/tmp/sc-probe/Cargo.toml"
+            }
             Role::RemoteShell => "/tmp/sc-probe/ssh",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
             Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
@@ -7211,7 +7221,9 @@ fn a_flag_before_a_gated_path_flag_never_lifts_the_gate() {
             let hot = match role {
                 Role::Write => "/etc/sc-probe-target",
                 Role::Read | Role::ReadTree => "~/.ssh/id_rsa",
-                Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython => "/tmp/sc-probe/Cargo.toml",
+                Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob => {
+                    "/tmp/sc-probe/Cargo.toml"
+                }
                 Role::RemoteShell => "/tmp/sc-probe/ssh",
                 Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
                 Role::GoCompilerFlags => "-cpuprofile=/tmp/sc-probe/cpu",
