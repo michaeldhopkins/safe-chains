@@ -11,10 +11,10 @@ standalone = [
     "-E", "-M", "-MD", "-MM", "-MMD", "-MP", "-S", "-c", "-fPIC",
     "-h", "-pedantic", "-pipe", "-shared", "-static", "-v", "-w",
 ]
-valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-l", "-march", "-mcpu", "-mtune", "-o", "-std"]
-examples_safe = ["flang -o ./out.o a.f90"]
-examples_denied = ["flang a.f90 -o ~/.zshrc"]
+valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-l", "-march", "-mcpu", "-module-dir", "-mtune", "-o", "-std"]
+examples_safe = ["flang -o ./out.o a.f90", "flang -module-dir ./mod a.f90"]
+examples_denied = ["flang a.f90 -o ~/.zshrc", "flang -module-dir /etc a.f90"]
 
 [command.path_gate]
 positional = "read"
-flags = { "-I" = "read", "-J" = "write", "-L" = "read", "-MF" = "write", "-o" = "write" }
+flags = { "-I" = "read", "-J" = "write", "-L" = "read", "-MF" = "write", "-module-dir" = "write", "-o" = "write" }

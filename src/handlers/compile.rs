@@ -4,14 +4,14 @@ use crate::policy::consumes_next_value;
 use crate::registry::types::OwnedPolicy;
 use crate::verdict::{SafetyLevel, Verdict};
 
-const LLD_WRITE_SLASH: &[&str] = &["/out", "/pdb", "/implib", "/lldmap", "/reproduce", "/manifestfile", "/def", "/map"];
+const LLD_WRITE_SLASH: &[&str] = &["out", "pdb", "implib", "lldmap", "reproduce", "manifestfile", "def", "map"];
 const LLD_COLON_OPTS: &[&str] = &[
-    "/subsystem", "/machine", "/entry", "/opt", "/incremental", "/debug", "/guard", "/stack", "/heap", "/align", "/base", "/defaultlib",
-    "/nodefaultlib", "/export", "/merge", "/section",
+    "subsystem", "machine", "entry", "opt", "incremental", "debug", "guard", "stack", "heap", "align", "base", "defaultlib",
+    "nodefaultlib", "export", "merge", "section",
 ];
 const LLD_BARE_SLASH: &[&str] = &[
-    "/nologo", "/debug", "/release", "/dll", "/fixed", "/largeaddressaware", "/nxcompat", "/dynamicbase", "/highentropyva", "/tsaware",
-    "/verbose", "/force", "/profile", "/time", "/map",
+    "nologo", "debug", "release", "dll", "fixed", "largeaddressaware", "nxcompat", "dynamicbase", "highentropyva", "tsaware",
+    "verbose", "force", "profile", "time", "map",
 ];
 
 fn has_path_markers(text: &str) -> bool {
@@ -58,7 +58,7 @@ fn is_allowed_family(cmd: &str, token: &str) -> bool {
                 && !token[2..].starts_with("use-ld")
                 && is_lower_dash(&token[2..], b"")
         }
-        [b'-', b'm', ..] => gcc && is_lower_dash(&token[2..], b""),
+        [b'-', b'm', ..] => gcc && !token.starts_with("-mllvm") && !token.starts_with("-module-dir") && is_lower_dash(&token[2..], b""),
         _ => token.strip_prefix("-std=").is_some_and(|v| gcc && is_plain_word(v)),
     }
 }
@@ -79,19 +79,23 @@ fn value_is_refused(cmd: &str, flag: &str, value: &str, raw_eq: Option<&str>) ->
     has_path_markers(value)
 }
 
+fn lld_colon_option(invoked: &str, name: &str, value: &str) -> bool {
+    if invoked != "lld-link" || value.is_empty() || value.starts_with('@') {
+        return false;
+    }
+    let lo = name.to_ascii_lowercase();
+    match lo.as_str() {
+        f if LLD_WRITE_SLASH.contains(&f) => !pathgate::judge_operand(Role::Write, value),
+        "libpath" => !pathgate::judge_operand(Role::Read, value),
+        f => LLD_COLON_OPTS.contains(&f) && !has_path_markers(value),
+    }
+}
+
 fn slash_option_outcome(invoked: &str, token: &str) -> Option<bool> {
     if let Some((flag, value)) = token.split_once(':') {
-        let lo = flag.to_ascii_lowercase();
-        return Some(
-            invoked == "lld-link"
-                && match lo.as_str() {
-                    f if LLD_WRITE_SLASH.contains(&f) => !value.starts_with('@') && !pathgate::judge_operand(Role::Write, value),
-                    "/libpath" => !value.starts_with('@') && !pathgate::judge_operand(Role::Read, value),
-                    f => LLD_COLON_OPTS.contains(&f) && !has_path_markers(value),
-                },
-        );
+        return Some(lld_colon_option(invoked, &flag[1..], value));
     }
-    (invoked == "lld-link" && !token[1..].contains('/')).then(|| LLD_BARE_SLASH.contains(&token.to_ascii_lowercase().as_str()))
+    (invoked == "lld-link" && !token[1..].contains('/')).then(|| LLD_BARE_SLASH.contains(&token[1..].to_ascii_lowercase().as_str()))
 }
 
 fn operands_denied(cmd: &str, invoked: &str, tokens: &[Token], operands: &[&str], has_output: bool) -> bool {
@@ -113,6 +117,7 @@ fn operands_denied(cmd: &str, invoked: &str, tokens: &[Token], operands: &[&str]
 
 fn consume_option(
     cmd: &str,
+    invoked: &str,
     policy: &OwnedPolicy,
     write_flags: &[String],
     tokens: &[Token],
@@ -120,6 +125,9 @@ fn consume_option(
     flags: &mut (bool, bool, bool),
 ) -> Option<usize> {
     let token = tokens[i].as_str();
+    if token.starts_with("-mllvm") || token.starts_with("--mllvm") {
+        return None;
+    }
     let has_s = |f: &str| policy.standalone.iter().any(|s| s == f);
     let has_v = |f: &str| policy.valued.iter().any(|v| v == f);
     let outside_next = || {
@@ -153,6 +161,17 @@ fn consume_option(
         let raw_eq = (flag.len() == 2 && flag.starts_with('-')).then_some(&token[2..]);
         return (!value_is_refused(cmd, flag, val, raw_eq)).then(|| note(flag, 1));
     }
+    if cmd == "lld"
+        && let Some((flag, val)) = token.split_once(':')
+    {
+        let ok = if has_v(flag) {
+            !value_is_refused(cmd, flag, val, None)
+        } else {
+            let name = flag.trim_start_matches('-');
+            !name.is_empty() && lld_colon_option(invoked, name, val)
+        };
+        return ok.then(|| note(flag, 1));
+    }
     if is_allowed_family(cmd, token) {
         return Some(1);
     }
@@ -171,6 +190,9 @@ fn consume_option(
         .filter(|f| f.starts_with('-') && !f.starts_with("--") && f.len() < token.len() && token.starts_with(f.as_str()))
         .max_by_key(|f| f.len())?;
     let (flag, rest) = (&token[..f.len()], &token[f.len()..]);
+    if flag == "-l" && token.starts_with("-load") {
+        return None;
+    }
     let bad = rest.strip_prefix('=').map_or_else(
         || {
             rest.starts_with('-')
@@ -207,7 +229,7 @@ pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_l
                 None => operands.push(t),
             },
             t if !t.starts_with('-') || t == "-" => operands.push(t),
-            _ => match consume_option(cmd, policy, write_flags, tokens, i, &mut flags) {
+            _ => match consume_option(cmd, invoked, policy, write_flags, tokens, i, &mut flags) {
                 Some(step) => {
                     i += step;
                     continue;
@@ -248,8 +270,8 @@ mod tests {
             flag in "/[A-Za-z]{2,10}",
             value in "(/etc/x|/tmp/evil|foo\\.out)",
         ) {
-            let lo = flag.to_ascii_lowercase();
-            prop_assume!(invoked != "lld-link" || (!LLD_WRITE_SLASH.contains(&lo.as_str()) && !LLD_COLON_OPTS.contains(&lo.as_str()) && lo != "/libpath"));
+            let lo = flag[1..].to_ascii_lowercase();
+            prop_assume!(invoked != "lld-link" || (!LLD_WRITE_SLASH.contains(&lo.as_str()) && !LLD_COLON_OPTS.contains(&lo.as_str()) && lo != "libpath"));
             prop_assert_eq!(slash_option_outcome(invoked, &format!("{flag}:{value}")), Some(false));
         }
     }
