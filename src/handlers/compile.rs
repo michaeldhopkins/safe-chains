@@ -247,7 +247,7 @@ fn consume_option(
         return None;
     }
     let llvm_single_dash = matches!(cmd, "lld" | "llc" | "opt") || cmd.starts_with("llvm-");
-    if llvm_single_dash && flag == "-o" && !rest.starts_with(['.', '/', '~', '=']) {
+    if llvm_single_dash && flag.len() == 2 && flag != "-l" && !rest.starts_with(['.', '/', '~', '=']) {
         return None;
     }
     let bad = rest.strip_prefix('=').map_or_else(
