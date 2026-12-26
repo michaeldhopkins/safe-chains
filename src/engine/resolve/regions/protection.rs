@@ -725,12 +725,12 @@ mod tests {
 
         super::super::with_grants(&[(plain_tmp, true, true)], || {
             with_os("macos", || {
-                assert!(in_known_workspace("/tmp/app/sub", Some(home)));
-                assert!(in_known_workspace("/private/tmp/app/sub", Some(home)));
+                assert!(in_known_workspace(&Spelled::of("/tmp/app/sub"), Some(&Spelled::of(home))));
+                assert!(in_known_workspace(&Spelled::of("/private/tmp/app/sub"), Some(&Spelled::of(home))));
             });
             with_os("linux", || {
-                assert!(in_known_workspace("/tmp/app/sub", Some(home)));
-                assert!(!in_known_workspace("/private/tmp/app/sub", Some(home)));
+                assert!(in_known_workspace(&Spelled::of("/tmp/app/sub"), Some(&Spelled::of(home))));
+                assert!(!in_known_workspace(&Spelled::of("/private/tmp/app/sub"), Some(&Spelled::of(home))));
             });
         });
 
