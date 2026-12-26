@@ -76,7 +76,12 @@ pub(crate) fn enter_unresolved_cwd(virtual_root: Option<&str>) -> super::Guard {
         CURRENT.with(|c| {
             let mut b = c.borrow_mut();
             let prev = b.clone();
-            *b = super::PathCtx { cwd: Some(UNRESOLVED_CWD.to_string()), root: next_root, session_id: b.session_id.clone() };
+            *b = super::PathCtx {
+                cwd: Some(UNRESOLVED_CWD.to_string()),
+                root: next_root,
+                session_id: b.session_id.clone(),
+                cwd_from_data_volume: false,
+            };
             prev
         }),
         saved_ext,

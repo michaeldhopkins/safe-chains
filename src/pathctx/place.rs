@@ -339,7 +339,7 @@ pub(crate) fn join_cwd_candidates(cur: Option<&str>, target: &str, physical: boo
     } else if expanded.starts_with('/') {
         expanded.into_owned()
     } else if cur == Some(UNRESOLVED_CWD) {
-        return Some(UNRESOLVED_CWD.to_string());
+        return Some(vec![UNRESOLVED_CWD.to_string()]);
     } else {
         let c = cur.filter(|c| c.starts_with('/'))?;
         if CURRENT.with(|ctx| ctx.borrow().cwd_from_data_volume) && climbs_past_top_component(c, &expanded) {

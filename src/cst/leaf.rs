@@ -13,7 +13,7 @@ pub(crate) fn approved_by_an_entry(tokens: &[Token]) -> Option<Verdict> {
     let first = tokens.first()?;
     let verdict =
         crate::registry::optional_word::judge(tokens, |tokens| crate::registry::custom_dispatch(tokens).unwrap_or(Verdict::Denied));
-    let name = crate::registry::canonical_name(crate::engine::resolve::dispatch_name(first));
+    let name = crate::registry::canonical_name(crate::engine::resolve::invocation_name(first));
     (verdict.is_allowed() && !crate::pathgate::should_deny(name, tokens)).then_some(verdict)
 }
 
