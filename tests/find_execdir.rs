@@ -9,7 +9,7 @@ use proptest::prelude::*;
 use safe_chains::pathctx::{PathCtx, Root};
 use safe_chains::{Verdict, command_verdict_in};
 
-const CANARY_SECRET: &str = "SECRET_CANARY_P10109_OUTSIDE";
+const CANARY_SECRET: &str = "SECRET_CANARY_OUTSIDE";
 
 struct ExecdirFixture {
     _base: tempfile::TempDir,

@@ -205,7 +205,7 @@ const RM_LINES: &[&str] = &[
     "MYTOOL_HOOK='rm -rf x' sudo bash -c 'mytool'",
     "MYTOOL_HOOK='rm -rf x' env bash -c 'mytool'",
     "cp /bin/rm ./zz; sudo ./zz y",
-    // Mixed quote/paren/backslash readings, extglob/zsh alternation & repetition.
+    // Lines from review: mixed quote/paren/backslash readings, extglob/zsh alternation & repetition.
     "sudo sh -c 'if(r\"m\" -rf x);then :;fi'",
     "sudo sh -c 'while(r\"m\" -rf x);do :;done'",
     "sudo perl -e 'system(q(r\"m\" x))'",
