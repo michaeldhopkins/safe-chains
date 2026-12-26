@@ -1,5 +1,6 @@
-//! Round 7 regression table and property guard: a short cluster stops at `-` or `=` only when the
-//! preceding letter is declared as taking a value.
+//! Round 7/8 regression table and property guard: in a short cluster, `-` and `=` never end the
+//! scan for a path-role letter (except an exact `values.glued_dash` grant on `-`, which rsync's
+//! `-M` still re-judges as a local option).
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
@@ -185,26 +186,28 @@ fn outside_witness_for(role: &str) -> &'static str {
     }
 }
 
-fn no_value_fronts(arity: Option<&ShortArity>, target: char) -> Vec<char> {
-    let mut fronts = Vec::new();
+fn all_front_letters(arity: Option<&ShortArity>, target: char) -> Vec<char> {
+    let mut fronts = BTreeSet::new();
     let empty = ShortArity::default();
     let arity = arity.unwrap_or(&empty);
+    fronts.insert(target);
     for &c in &arity.standalone {
-        if c != target && !arity.valued.contains(&c) {
-            fronts.push(c);
-        }
+        fronts.insert(c);
+    }
+    for &c in &arity.valued {
+        fronts.insert(c);
     }
     let mut undeclared = 0usize;
     for c in ['P', 'X', 'Z', 'Q', 'l', 'v', 'a'] {
         if c != target && !arity.standalone.contains(&c) && !arity.valued.contains(&c) {
-            fronts.push(c);
+            fronts.insert(c);
             undeclared += 1;
             if undeclared == 2 {
                 break;
             }
         }
     }
-    fronts
+    fronts.into_iter().collect()
 }
 
 #[test]
@@ -215,7 +218,7 @@ fn no_no_value_letter_before_dash_or_equals_approves_a_gated_path_flag() {
     let mut breaches = Vec::new();
     for (cmd, target, role) in &entries {
         let witness = outside_witness_for(role);
-        let fronts = no_value_fronts(arities.get(cmd), *target);
+        let fronts = all_front_letters(arities.get(cmd), *target);
         for suffix in ["", " ./a"] {
             let bare = format!("{cmd} -{target} {witness}{suffix}");
             if is_safe_command(&bare) {
@@ -243,7 +246,7 @@ fn no_no_value_letter_before_dash_or_equals_approves_a_gated_path_flag() {
     assert!(checked_pairs > 150, "only {checked_pairs} bare path-role pairs checked");
     assert!(
         breaches.is_empty(),
-        "short clusters with dash/equals after a no-value letter approved while bare asked ({}):\n{}",
+        "short clusters with dash/equals before a gated path flag approved while bare asked ({}):\n{}",
         breaches.len(),
         breaches.iter().take(40).cloned().collect::<Vec<_>>().join("\n"),
     );
