@@ -1193,8 +1193,6 @@ const EXECUTOR_FLAGS: &[(&str, &str)] = &[
     ("vite -c {p} build", "a vite config is JavaScript that vite evaluates"),
     ("vite --config {p} build", "same, long spelling"),
     ("sandbox-exec -f {p} ls", "the profile deciding what the sandboxed process may do"),
-    ("rsync --rsh {p} ./src/ ./dst/", "the remote shell rsync executes"),
-    ("rsync -e {p} ./src/ ./dst/", "same flag, short spelling"),
     ("gotestsum --post-run-command {p}", "run after the test run"),
     ("mypy --python-executable {p} ./src", "mypy runs it to inspect the environment"),
     ("pip-sync --python-executable {p}", "pip-sync invokes it to install"),
@@ -1245,6 +1243,18 @@ proptest! {
             local
         );
     }
+}
+
+#[test]
+fn rsync_remote_shell_only_admits_plain_ssh() {
+    for flag in ["-e", "--rsh"] {
+        for bad in ["/tmp/evil", "~/.ssh/evil", "/etc/evil", "./bin/tool", "./x.sh", "sh", "'ssh -p 22'"] {
+            for cmd in [format!("rsync {flag} {bad} ./src/ ./dst/"), format!("rsync {flag}={bad} ./src/ ./dst/")] {
+                assert!(!is_safe_command(&cmd), "rsync remote shell wrongly approved `{cmd}`");
+            }
+        }
+    }
+    assert!(is_safe_command("rsync -e ssh ./src/ ./dst/"));
 }
 
 /// Payloads that try to forge safe-chains' own output from inside a command. Each embeds a

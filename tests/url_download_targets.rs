@@ -247,6 +247,10 @@ fn round4_report_commands_ask_or_allow_as_required() {
         "yt-dlp -P downloads --print-to-file '%(description)s' opencode.json https://example.com/v".to_string(),
         "yt-dlp -P downloads --download-archive ~/.zshrc https://example.com/v".to_string(),
         "yt-dlp -P downloads --download-archive opencode.json https://example.com/v".to_string(),
+        "yt-dlp -P downloads --download-archive ~/.claude/settings.json https://example.com/v".to_string(),
+        "yt-dlp -P downloads --download-archive .envrc https://example.com/v".to_string(),
+        "yt-dlp -P downloads --download-archive .git/hooks/post-checkout https://example.com/v".to_string(),
+        "yt-dlp --skip-download --write-info-json -o opencode.json https://example.com/v".to_string(),
         "yt-dlp --cache-dir ~/.ssh https://example.com/v".to_string(),
         "yt-dlp -P downloads --cache-dir .opencode https://example.com/v".to_string(),
         format!("yt-dlp -P downloads -o '{proj_str}/opencode.json%(x|)s' https://example.com/v"),
@@ -284,9 +288,10 @@ fn round4_report_commands_ask_or_allow_as_required() {
         assert!(!safe_chains::is_safe_command(command), "plain check wrongly allowed `{command}`");
     }
 
-    assert!(
-        !safe_chains::is_safe_command("yt-dlp -P downloads --download-archive .claude/settings.json https://example.com/v"),
-        "plain check must ask for --download-archive .claude/settings.json"
+    assert_eq!(
+        safe_chains::is_safe_command("yt-dlp -P downloads --download-archive .claude/settings.json https://example.com/v"),
+        safe_chains::is_safe_command("curl -o .claude/settings.json https://example.com/v"),
+        "--download-archive must match curl -o write gating"
     );
 
     for allowed in [
@@ -300,4 +305,329 @@ fn round4_report_commands_ask_or_allow_as_required() {
         assert_eq!(fixture.opencode_effect(allowed), "allow", "opencode hook wrongly asked on `{allowed}`");
         assert!(fixture.claude_allows(allowed), "claude hook wrongly asked on `{allowed}`");
     }
+}
+
+const PLAIN_VALUE_FLAGS: &[(&str, &[&str])] = &[
+    ("curl", &["--connect-timeout", "--max-time", "--user-agent", "--write-out", "-A", "-m", "-w"]),
+    (
+        "wget",
+        &[
+            "--backups", "--certificate-type", "--ciphers", "--connect-timeout", "--cookies", "--cut-dirs", "--dns-servers",
+            "--dns-timeout", "--domains", "--exclude-directories", "--exclude-domains", "--follow-tags", "--ftp-password", "--ftp-user",
+            "--header", "--http-password", "--http-user", "--ignore-tags", "--include-directories", "--level", "--limit-rate",
+            "--local-encoding", "--max-redirect", "--password", "--post-data", "--prefer-family", "--preferred-location",
+            "--private-key-type", "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer",
+            "--regex-type", "--reject", "--reject-regex", "--remote-encoding", "--report-speed", "--restrict-file-names",
+            "--retry-on-http-error", "--secure-protocol", "--start-pos", "--timeout", "--tries", "--user", "--user-agent", "--wait",
+            "--waitretry", "--warc-header", "--warc-max-size", "-A", "-B", "-D", "-I", "-Q", "-R", "-T", "-U", "-X", "-l", "-t", "-w",
+        ],
+    ),
+    (
+        "aria2c",
+        &[
+            "--all-proxy", "--all-proxy-passwd", "--all-proxy-user", "--auto-save-interval", "--checksum", "--connect-timeout",
+            "--console-log-level", "--disk-cache", "--download-result", "--dscp", "--event-poll", "--file-allocation", "--ftp-passwd",
+            "--ftp-proxy", "--ftp-proxy-passwd", "--ftp-proxy-user", "--ftp-user", "--header", "--http-passwd", "--http-proxy",
+            "--http-proxy-passwd", "--http-proxy-user", "--http-user", "--https-proxy", "--https-proxy-passwd", "--https-proxy-user",
+            "--log-level", "--lowest-speed-limit", "--max-concurrent-downloads", "--max-connection-per-server", "--max-download-limit",
+            "--max-download-result", "--max-file-not-found", "--max-mmap-limit", "--max-overall-download-limit",
+            "--max-resume-failure-tries", "--max-tries", "--min-split-size", "--min-tls-version", "--multiple-interface",
+            "--no-file-allocation-limit", "--piece-length", "--proxy-method", "--referer", "--retry-wait", "--save-session-interval",
+            "--server-stat-timeout", "--socket-recv-buffer-size", "--split", "--ssh-host-key-md", "--stop", "--stop-with-process",
+            "--stream-piece-selector", "--summary-interval", "--timeout", "--uri-selector", "--user-agent", "-U", "-j", "-k", "-m", "-s",
+            "-t", "-x",
+        ],
+    ),
+    (
+        "http",
+        &[
+            "--auth", "--auth-type", "--cert-key-pass", "--default-scheme", "--format-options", "--max-headers", "--max-redirects",
+            "--pretty", "--print", "--proxy", "--response-charset", "--response-mime", "--ssl", "--style", "--timeout", "-A", "-a", "-p",
+            "-s",
+        ],
+    ),
+    (
+        "https",
+        &[
+            "--auth", "--auth-type", "--cert-key-pass", "--default-scheme", "--format-options", "--max-headers", "--max-redirects",
+            "--pretty", "--print", "--proxy", "--response-charset", "--response-mime", "--ssl", "--style", "--timeout", "-A", "-a", "-p",
+            "-s",
+        ],
+    ),
+    (
+        "xh",
+        &[
+            "--auth", "--auth-type", "--bearer", "--max-redirects", "--print", "--proxy", "--raw", "--ssl", "--style", "--timeout", "-A",
+            "-a", "-p", "-s",
+        ],
+    ),
+    ("scp", &["-J", "-P", "-X", "-c", "-l"]),
+    (
+        "rsync",
+        &[
+            "--address", "--bwlimit", "--checksum-choice", "--chmod", "--chown", "--compress-level", "--contimeout", "--debug",
+            "--exclude", "--groupmap", "--include", "--info", "--log-file-format", "--max-alloc", "--max-delete", "--max-size",
+            "--min-size", "--modify-window", "--out-format", "--port", "--protocol", "--skip-compress", "--sockopts", "--stop-after",
+            "--stop-at", "--suffix", "--timeout", "--usermap", "-B",
+        ],
+    ),
+    (
+        "yt-dlp",
+        &[
+            "--add-headers", "--audio-format", "--audio-quality", "--break-match-filter", "--buffer-size", "--client-certificate-password",
+            "--compat-options", "--concurrent-fragments", "--convert-subs", "--convert-thumbnails", "--dateafter", "--datebefore",
+            "--default-search", "--download-sections", "--encoding", "--extractor-args", "--extractor-retries", "--file-access-retries",
+            "--fixup", "--format", "--format-sort", "--format-sort-force", "--fragment-retries", "--geo-bypass-country",
+            "--geo-bypass-ip-block", "--http-chunk-size", "--impersonate", "--limit-rate", "--match-filter", "--match-title",
+            "--max-downloads", "--max-filesize", "--max-sleep-interval", "--merge-output-format", "--min-filesize", "--min-sleep-interval",
+            "--output-na-placeholder", "--password", "--playlist-end", "--playlist-items", "--playlist-start", "--print", "--proxy",
+            "--recode-video", "--referer", "--reject-title", "--remux-video", "--retries", "--retry-sleep", "--socket-timeout",
+            "--source-address", "--sponsorblock-api", "--sponsorblock-chapter-title", "--sponsorblock-mark", "--sponsorblock-remove",
+            "--sub-format", "--sub-langs", "--throttled-rate", "--trim-filenames", "--twofactor", "--user-agent", "--username",
+            "--video-password", "--wait-for-video", "--xff", "-N", "-R", "-S", "-f", "-p", "-r", "-u",
+        ],
+    ),
+    ("degit", &["--mode", "-m"]),
+];
+
+const FILE_READ_FLAGS: &[(&str, &[&str])] = &[
+    ("wget", &["--certificate", "--crl-file", "--egd-file", "--load-cookies", "--private-key", "--random-file", "--warc-dedup"]),
+    ("aria2c", &["--ca-certificate", "--certificate", "--load-cookies", "--netrc-path", "--private-key"]),
+    ("http", &["--cert", "--cert-key", "--session-read-only", "--verify"]),
+    ("https", &["--cert", "--cert-key", "--session-read-only", "--verify"]),
+    ("xh", &["--cert", "--cert-key", "--session-read-only", "--verify"]),
+    ("scp", &["-i"]),
+    ("rsync", &["--exclude-from", "--files-from", "--include-from", "--password-file", "--read-batch"]),
+    ("yt-dlp", &["--client-certificate", "--client-certificate-key", "--netrc-location"]),
+];
+
+const FILE_OR_FOLDER_WRITE_FLAGS: &[(&str, &[&str])] = &[
+    ("curl", &["--output", "-o"]),
+    (
+        "wget",
+        &[
+            "--append-output", "--directory-prefix", "--hsts-file", "--output-document", "--output-file", "--rejected-log",
+            "--save-cookies", "--warc-file", "--warc-tempdir", "-O", "-P", "-a", "-o",
+        ],
+    ),
+    ("aria2c", &["--dir", "--log", "--out", "--save-cookies", "--save-session", "--server-stat-of", "-d", "-l", "-o"]),
+    ("http", &["--output", "--session", "-o"]),
+    ("https", &["--output", "--session", "-o"]),
+    ("xh", &["--output", "--session", "-o"]),
+    ("rsync", &["--log-file", "--partial-dir", "--temp-dir", "--write-batch", "-T"]),
+    ("yt-dlp", &["--cache-dir", "--download-archive", "--output", "--paths", "-P", "-o"]),
+];
+
+const PROGRAM_FLAGS_REMOVED: &[(&str, &[&str])] = &[
+    ("wget", &["--use-askpass", "--config", "-e", "--execute", "-i", "--input-file", "--input-metalink"]),
+    (
+        "aria2c",
+        &[
+            "--on-download-complete", "--on-download-start", "--on-download-error", "--on-download-pause", "--on-download-stop",
+            "--on-bt-download-complete", "-i", "--input-file", "-M", "--metalink-file", "-T", "--torrent-file", "--conf-path",
+        ],
+    ),
+    ("scp", &["-S", "-D", "-F", "-o"]),
+    ("rsync", &["--rsync-path", "--server"]),
+    ("yt-dlp", &["--ffmpeg-location", "--print-to-file", "--exec", "--exec-before-download", "--downloader", "--config-location"]),
+];
+
+const DOWNLOADER_TOML_SOURCES: &[(&str, &str)] = &[
+    ("curl", "commands/net/curl.toml"),
+    ("wget", "commands/net/wget.toml"),
+    ("aria2c", "commands/net/aria2c.toml"),
+    ("http", "commands/python/httpie.toml"),
+    ("https", "commands/python/httpie.toml"),
+    ("xh", "commands/net/xh.toml"),
+    ("scp", "commands/net/scp.toml"),
+    ("rsync", "commands/tools/rsync.toml"),
+    ("yt-dlp", "commands/net/yt-dlp.toml"),
+    ("degit", "commands/scaffold/degit.toml"),
+];
+
+const FLAG_PROBES: &[&str] = &["./x.sh", "~/.zshrc", ".claude/settings.json", "opencode.json"];
+const WRITE_DENY_PROBES: &[&str] = &["~/.zshrc", "opencode.json", "~/.claude/settings.json", ".envrc"];
+const WRITE_PARITY_PROBES: &[&str] = &["./x.sh", ".claude/settings.json"];
+
+fn downloader_probe_cmd(cmd: &str, flag_expr: &str, flag: &str) -> String {
+    match cmd {
+        "curl" => format!("curl {flag_expr} https://example.com/a.tar.gz"),
+        "wget" => {
+            if matches!(flag, "-P" | "--directory-prefix") {
+                format!("wget {flag_expr} https://example.com/a.tar.gz")
+            } else {
+                format!("wget -P downloads {flag_expr} https://example.com/a.tar.gz")
+            }
+        }
+        "aria2c" => {
+            if matches!(flag, "-d" | "--dir") {
+                format!("aria2c {flag_expr} https://example.com/a.tar.gz")
+            } else {
+                format!("aria2c -d downloads {flag_expr} https://example.com/a.tar.gz")
+            }
+        }
+        "http" | "https" | "xh" => {
+            if matches!(flag, "-o" | "--output") {
+                format!("{cmd} -d {flag_expr} https://example.com/a.tar.gz")
+            } else {
+                format!("{cmd} -d -o out.txt {flag_expr} https://example.com/a.tar.gz")
+            }
+        }
+        "scp" => format!("scp {flag_expr} host:a downloads/"),
+        "rsync" => format!("rsync {flag_expr} host:a downloads/"),
+        "yt-dlp" => {
+            if matches!(flag, "-P" | "--paths") {
+                format!("yt-dlp {flag_expr} https://example.com/v")
+            } else {
+                format!("yt-dlp -P downloads {flag_expr} https://example.com/v")
+            }
+        }
+        "degit" => format!("degit {flag_expr} user/repo downloads"),
+        _ => unreachable!(),
+    }
+}
+
+fn declared_flags_for(cmd: &str, entry: &toml::Value) -> (std::collections::BTreeSet<String>, std::collections::BTreeSet<String>) {
+    let mut standalone = std::collections::BTreeSet::new();
+    let mut valued = std::collections::BTreeSet::new();
+    if cmd == "curl" {
+        for f in entry["handler_policy"]["options"]["standalone"].as_array().expect("curl standalone") {
+            standalone.insert(f.as_str().expect("str").to_string());
+        }
+        for f in ["-O", "--remote-name", "-h", "--help", "-V", "--version"] {
+            standalone.insert(f.to_string());
+        }
+        for f in entry["handler_policy"]["options"]["valued"].as_array().expect("curl valued") {
+            valued.insert(f.as_str().expect("str").to_string());
+        }
+        for f in ["-o", "--output", "-H", "--header", "-X", "--request"] {
+            valued.insert(f.to_string());
+        }
+    } else {
+        for field in ["standalone", "valued", "optional_valued"] {
+            let dst = if field == "standalone" { &mut standalone } else { &mut valued };
+            if let Some(arr) = entry.get(field).and_then(toml::Value::as_array) {
+                for f in arr {
+                    dst.insert(f.as_str().expect("str").to_string());
+                }
+            }
+        }
+    }
+    (standalone, valued)
+}
+
+fn check_downloader_flag(
+    cmd: &str,
+    f: &str,
+    standalone: &std::collections::BTreeSet<String>,
+    reads: &std::collections::BTreeSet<&str>,
+    writes: &std::collections::BTreeSet<&str>,
+    failures: &mut Vec<String>,
+) {
+    if writes.contains(f) {
+        for &val in WRITE_DENY_PROBES {
+            for expr in [format!("{f} {val}"), format!("{f}={val}")] {
+                let line = downloader_probe_cmd(cmd, &expr, f);
+                if safe_chains::is_safe_command(&line) {
+                    failures.push(format!("write flag approved: `{line}`"));
+                }
+            }
+        }
+        for &val in WRITE_PARITY_PROBES {
+            let curl_baseline = safe_chains::is_safe_command(&format!("curl -o {val} https://example.com/a.tar.gz"));
+            for expr in [format!("{f} {val}"), format!("{f}={val}")] {
+                let line = downloader_probe_cmd(cmd, &expr, f);
+                if !curl_baseline && safe_chains::is_safe_command(&line) {
+                    failures.push(format!("write flag more permissive than curl -o: `{line}`"));
+                }
+            }
+        }
+        return;
+    }
+    if reads.contains(f) {
+        if !(cmd == "scp" && f == "-i") {
+            for expr in [format!("{f} ~/.ssh/id_rsa"), format!("{f}=~/.ssh/id_rsa")] {
+                let line = downloader_probe_cmd(cmd, &expr, f);
+                if safe_chains::is_safe_command(&line) {
+                    failures.push(format!("read flag approved secret: `{line}`"));
+                }
+            }
+        }
+        return;
+    }
+    for &val in FLAG_PROBES {
+        let eq_line = downloader_probe_cmd(cmd, &format!("{f}={val}"), f);
+        if safe_chains::is_safe_command(&eq_line) {
+            failures.push(format!("non-plain flag approved with `=`: `{eq_line}`"));
+        }
+        if !(matches!(cmd, "scp" | "rsync") && standalone.contains(f)) {
+            let spaced_line = downloader_probe_cmd(cmd, &format!("{f} {val}"), f);
+            if safe_chains::is_safe_command(&spaced_line) {
+                failures.push(format!("non-plain flag approved spaced: `{spaced_line}`"));
+            }
+        }
+    }
+    if matches!(cmd, "scp" | "rsync") && standalone.contains(f) {
+        let spaced_secret = downloader_probe_cmd(cmd, &format!("{f} ~/.ssh/id_rsa"), f);
+        if safe_chains::is_safe_command(&spaced_secret) {
+            failures.push(format!("remote standalone flag swallowed secret operand: `{spaced_secret}`"));
+        }
+    }
+}
+
+#[test]
+fn every_declared_flag_of_every_downloader_refuses_path_values_unless_explicitly_plain() {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let _ = isolate_home::home();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let plain_map: BTreeMap<&str, BTreeSet<&str>> = PLAIN_VALUE_FLAGS.iter().map(|(c, fs)| (*c, fs.iter().copied().collect())).collect();
+    let read_map: BTreeMap<&str, BTreeSet<&str>> = FILE_READ_FLAGS.iter().map(|(c, fs)| (*c, fs.iter().copied().collect())).collect();
+    let write_map: BTreeMap<&str, BTreeSet<&str>> =
+        FILE_OR_FOLDER_WRITE_FLAGS.iter().map(|(c, fs)| (*c, fs.iter().copied().collect())).collect();
+    let empty = BTreeSet::new();
+    let mut failures = Vec::new();
+
+    for &(cmd, rel_path) in DOWNLOADER_TOML_SOURCES {
+        let src = std::fs::read_to_string(root.join(rel_path)).expect("read downloader toml");
+        let doc: toml::Value = toml::from_str(&src).expect("parse toml");
+        let entry = &doc["command"][0];
+        if entry.get("tolerate_unknown_short").and_then(toml::Value::as_bool) == Some(true)
+            || entry.get("tolerate_unknown_long").and_then(toml::Value::as_bool) == Some(true)
+        {
+            failures.push(format!("{cmd}: must not tolerate unknown flags"));
+        }
+        let (standalone, valued) = declared_flags_for(cmd, entry);
+        for overlap in standalone.intersection(&valued) {
+            failures.push(format!("{cmd} {overlap}: listed in both standalone and valued"));
+        }
+        let plain = plain_map.get(cmd).unwrap_or(&empty);
+        let reads = read_map.get(cmd).unwrap_or(&empty);
+        let writes = write_map.get(cmd).unwrap_or(&empty);
+        for &p in plain {
+            if !valued.contains(p) {
+                failures.push(format!("{cmd} {p}: in PLAIN_VALUE_FLAGS but not declared valued"));
+            }
+        }
+        for flag in standalone.union(&valued) {
+            if !plain.contains(flag.as_str()) {
+                check_downloader_flag(cmd, flag.as_str(), &standalone, reads, writes, &mut failures);
+            }
+        }
+    }
+
+    for &(cmd, removed) in PROGRAM_FLAGS_REMOVED {
+        for &f in removed {
+            for &val in FLAG_PROBES {
+                for expr in [format!("{f} {val}"), format!("{f}={val}")] {
+                    let line = downloader_probe_cmd(cmd, &expr, f);
+                    if safe_chains::is_safe_command(&line) {
+                        failures.push(format!("removed program/file flag approved: `{line}`"));
+                    }
+                }
+            }
+        }
+    }
+
+    assert!(failures.is_empty(), "downloader flag sweep failures ({}):\n{}", failures.len(), failures.join("\n"));
 }

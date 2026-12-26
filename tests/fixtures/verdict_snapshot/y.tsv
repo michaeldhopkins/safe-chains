@@ -510,11 +510,9 @@ youtube-dl --allow-playlist-files	safe-write
 youtube-dl --audio-format x	safe-write
 youtube-dl --audio-multistreams	safe-write
 youtube-dl --audio-quality x	safe-write
-youtube-dl --batch-file x	denied
-youtube-dl --bidi-workaround x	safe-write
 youtube-dl --break-match-filter x	safe-write
-youtube-dl --break-on-existing x	safe-write
-youtube-dl --break-per-input x	safe-write
+youtube-dl --break-on-existing	safe-write
+youtube-dl --break-per-input	safe-write
 youtube-dl --buffer-size x	safe-write
 youtube-dl --cache-dir x	safe-write
 youtube-dl --check-all-formats	safe-write
@@ -528,15 +526,12 @@ youtube-dl --concurrent-fragments x	safe-write
 youtube-dl --continue	safe-write
 youtube-dl --convert-subs x	safe-write
 youtube-dl --convert-thumbnails x	safe-write
-youtube-dl --cookies x	denied
-youtube-dl --cookies-from-browser x	safe-write
-youtube-dl --cookies-from-firefox x	safe-write
-youtube-dl --credentials x	safe-write
 youtube-dl --dateafter x	safe-write
 youtube-dl --datebefore x	safe-write
-youtube-dl --default-search	safe-write
+youtube-dl --default-search x	safe-write
 youtube-dl --download-archive x	safe-write
 youtube-dl --download-sections x	safe-write
+youtube-dl --dump-json	safe-write
 youtube-dl --dump-pages	safe-write
 youtube-dl --dump-single-json	safe-write
 youtube-dl --embed-chapters	safe-write
@@ -548,20 +543,19 @@ youtube-dl --encoding x	safe-write
 youtube-dl --extract-audio	safe-write
 youtube-dl --extractor-args x	safe-write
 youtube-dl --extractor-retries x	safe-write
-youtube-dl --ffmpeg-location x	safe-write
 youtube-dl --file-access-retries x	safe-write
 youtube-dl --fixup x	safe-write
 youtube-dl --flat-playlist	safe-write
 youtube-dl --force-generic-extractor	safe-write
 youtube-dl --force-ipv4	safe-write
 youtube-dl --force-ipv6	safe-write
-youtube-dl --force-overwrites x	safe-write
+youtube-dl --force-overwrites	safe-write
 youtube-dl --force-write-archive	safe-write
 youtube-dl --format x	safe-write
 youtube-dl --format-sort x	safe-write
 youtube-dl --format-sort-force x	safe-write
 youtube-dl --fragment-retries x	safe-write
-youtube-dl --geo-bypass x	safe-write
+youtube-dl --geo-bypass	safe-write
 youtube-dl --geo-bypass-country x	safe-write
 youtube-dl --geo-bypass-ip-block x	safe-write
 youtube-dl --get-comments	safe-write
@@ -573,12 +567,12 @@ youtube-dl --get-id	safe-write
 youtube-dl --get-thumbnail	safe-write
 youtube-dl --get-title	safe-write
 youtube-dl --get-url	safe-write
-youtube-dl --help	denied
+youtube-dl --help	safe-write
 youtube-dl --hls-prefer-ffmpeg	safe-write
 youtube-dl --hls-prefer-native	safe-write
 youtube-dl --hls-use-mpegts	safe-write
 youtube-dl --http-chunk-size x	safe-write
-youtube-dl --id x	safe-write
+youtube-dl --id	safe-write
 youtube-dl --ignore-config	safe-write
 youtube-dl --ignore-errors	safe-write
 youtube-dl --ignore-no-formats-error	safe-write
@@ -590,7 +584,6 @@ youtube-dl --limit-rate x	safe-write
 youtube-dl --list-formats	safe-write
 youtube-dl --list-subs	safe-write
 youtube-dl --list-thumbnails	safe-write
-youtube-dl --load-info-json x	denied
 youtube-dl --mark-watched	safe-write
 youtube-dl --match-filter x	safe-write
 youtube-dl --match-title x	safe-write
@@ -605,12 +598,11 @@ youtube-dl --netrc-location x	safe-write
 youtube-dl --newline	safe-write
 youtube-dl --no-abort-on-error	safe-write
 youtube-dl --no-add-metadata	safe-write
-youtube-dl --no-allow-unplayable-formats x	safe-write
+youtube-dl --no-allow-unplayable-formats	safe-write
 youtube-dl --no-call-home	safe-write
 youtube-dl --no-check-certificate	safe-write
 youtube-dl --no-clean-info-json	safe-write
 youtube-dl --no-color	safe-write
-youtube-dl --no-colors	safe-write
 youtube-dl --no-config	safe-write
 youtube-dl --no-continue	safe-write
 youtube-dl --no-cookies	safe-write
@@ -646,27 +638,22 @@ youtube-dl --no-write-auto-subs	safe-write
 youtube-dl --no-write-comments	safe-write
 youtube-dl --no-write-description	safe-write
 youtube-dl --no-write-info-json	safe-write
-youtube-dl --no-write-link	safe-write
 youtube-dl --no-write-playlist-metafiles	safe-write
 youtube-dl --no-write-subs	safe-write
 youtube-dl --no-write-thumbnail	safe-write
-youtube-dl --no-write-url-link	safe-write
 youtube-dl --output x	safe-write
 youtube-dl --output-na-placeholder x	safe-write
 youtube-dl --overwrites	safe-write
 youtube-dl --password x	safe-write
 youtube-dl --paths x	safe-write
-youtube-dl --paths-only	safe-write
 youtube-dl --playlist-end x	safe-write
 youtube-dl --playlist-items x	safe-write
 youtube-dl --playlist-random	safe-write
 youtube-dl --playlist-reverse	safe-write
 youtube-dl --playlist-start x	safe-write
-youtube-dl --port x	safe-write
 youtube-dl --prefer-free-formats	safe-write
 youtube-dl --print x	safe-write
 youtube-dl --print-json	safe-write
-youtube-dl --print-to-file	safe-write
 youtube-dl --print-traffic	safe-write
 youtube-dl --progress	safe-write
 youtube-dl --proxy x	safe-write
@@ -675,13 +662,11 @@ youtube-dl --recode-video x	safe-write
 youtube-dl --referer x	safe-write
 youtube-dl --reject-title x	safe-write
 youtube-dl --remux-video x	safe-write
-youtube-dl --rendezvous x	safe-write
 youtube-dl --resize-buffer	safe-write
 youtube-dl --restrict-filenames	safe-write
 youtube-dl --retries x	safe-write
 youtube-dl --retry-sleep x	safe-write
 youtube-dl --reverse-playlist	safe-write
-youtube-dl --rm-cache-dir x	safe-write
 youtube-dl --simulate	safe-write
 youtube-dl --skip-download	safe-write
 youtube-dl --skip-unavailable-fragments	safe-write
@@ -693,7 +678,6 @@ youtube-dl --sponsorblock-chapter-title x	safe-write
 youtube-dl --sponsorblock-mark x	safe-write
 youtube-dl --sponsorblock-remove x	safe-write
 youtube-dl --sub-format x	safe-write
-youtube-dl --sub-format-fallback x	safe-write
 youtube-dl --sub-langs x	safe-write
 youtube-dl --throttled-rate x	safe-write
 youtube-dl --trim-filenames x	safe-write
@@ -702,7 +686,7 @@ youtube-dl --user-agent x	safe-write
 youtube-dl --username x	safe-write
 youtube-dl --verbose	safe-write
 youtube-dl --version	safe-write
-youtube-dl --video-multistreams x	safe-write
+youtube-dl --video-multistreams	safe-write
 youtube-dl --video-password x	safe-write
 youtube-dl --wait-for-video x	safe-write
 youtube-dl --write-annotations	safe-write
@@ -710,12 +694,9 @@ youtube-dl --write-auto-subs	safe-write
 youtube-dl --write-comments	safe-write
 youtube-dl --write-description	safe-write
 youtube-dl --write-info-json	safe-write
-youtube-dl --write-link	safe-write
-youtube-dl --write-pages x	safe-write
 youtube-dl --write-playlist-metafiles	safe-write
 youtube-dl --write-subs	safe-write
 youtube-dl --write-thumbnail	safe-write
-youtube-dl --write-url-link	safe-write
 youtube-dl --xattrs	safe-write
 youtube-dl --xff x	safe-write
 youtube-dl -4	safe-write
@@ -727,8 +708,6 @@ youtube-dl -P downloads https://example.com/v	safe-write
 youtube-dl -P x	safe-write
 youtube-dl -R x	safe-write
 youtube-dl -S x	safe-write
-youtube-dl -T x	safe-write
-youtube-dl -a x	denied
 youtube-dl -c	safe-write
 youtube-dl -f x	safe-write
 youtube-dl -h	safe-write
@@ -740,7 +719,6 @@ youtube-dl -p x	safe-write
 youtube-dl -q	safe-write
 youtube-dl -r x	safe-write
 youtube-dl -s	safe-write
-youtube-dl -t x	safe-write
 youtube-dl -u x	safe-write
 youtube-dl -v	safe-write
 youtube-dl -w	safe-write
@@ -795,13 +773,12 @@ yt-dlp --allow-playlist-files	safe-write
 yt-dlp --audio-format x	safe-write
 yt-dlp --audio-multistreams	safe-write
 yt-dlp --audio-quality x	safe-write
-yt-dlp --batch-file x	denied
-yt-dlp --bidi-workaround x	safe-write
 yt-dlp --break-match-filter x	safe-write
-yt-dlp --break-on-existing x	safe-write
-yt-dlp --break-per-input x	safe-write
+yt-dlp --break-on-existing	safe-write
+yt-dlp --break-per-input	safe-write
 yt-dlp --buffer-size x	safe-write
 yt-dlp --cache-dir x	safe-write
+yt-dlp --cache-dir ~/.ssh https://example.com/v	denied
 yt-dlp --check-all-formats	safe-write
 yt-dlp --check-formats	safe-write
 yt-dlp --clean-info-json	safe-write
@@ -814,16 +791,13 @@ yt-dlp --config-location /tmp/evil https://example.com/v	denied
 yt-dlp --continue	safe-write
 yt-dlp --convert-subs x	safe-write
 yt-dlp --convert-thumbnails x	safe-write
-yt-dlp --cookies x	denied
-yt-dlp --cookies-from-browser x	safe-write
-yt-dlp --cookies-from-firefox x	safe-write
-yt-dlp --credentials x	safe-write
 yt-dlp --dateafter x	safe-write
 yt-dlp --datebefore x	safe-write
-yt-dlp --default-search	safe-write
+yt-dlp --default-search x	safe-write
 yt-dlp --download-archive x	safe-write
 yt-dlp --download-sections x	safe-write
 yt-dlp --downloader curl https://example.com/v	denied
+yt-dlp --dump-json	safe-write
 yt-dlp --dump-pages	safe-write
 yt-dlp --dump-single-json	safe-write
 yt-dlp --embed-chapters	safe-write
@@ -836,20 +810,19 @@ yt-dlp --exec 'rm -rf /' https://example.com/v	denied
 yt-dlp --extract-audio	safe-write
 yt-dlp --extractor-args x	safe-write
 yt-dlp --extractor-retries x	safe-write
-yt-dlp --ffmpeg-location x	safe-write
 yt-dlp --file-access-retries x	safe-write
 yt-dlp --fixup x	safe-write
 yt-dlp --flat-playlist	safe-write
 yt-dlp --force-generic-extractor	safe-write
 yt-dlp --force-ipv4	safe-write
 yt-dlp --force-ipv6	safe-write
-yt-dlp --force-overwrites x	safe-write
+yt-dlp --force-overwrites	safe-write
 yt-dlp --force-write-archive	safe-write
 yt-dlp --format x	safe-write
 yt-dlp --format-sort x	safe-write
 yt-dlp --format-sort-force x	safe-write
 yt-dlp --fragment-retries x	safe-write
-yt-dlp --geo-bypass x	safe-write
+yt-dlp --geo-bypass	safe-write
 yt-dlp --geo-bypass-country x	safe-write
 yt-dlp --geo-bypass-ip-block x	safe-write
 yt-dlp --get-comments	safe-write
@@ -861,12 +834,12 @@ yt-dlp --get-id	safe-write
 yt-dlp --get-thumbnail	safe-write
 yt-dlp --get-title	safe-write
 yt-dlp --get-url	safe-write
-yt-dlp --help	denied
+yt-dlp --help	safe-write
 yt-dlp --hls-prefer-ffmpeg	safe-write
 yt-dlp --hls-prefer-native	safe-write
 yt-dlp --hls-use-mpegts	safe-write
 yt-dlp --http-chunk-size x	safe-write
-yt-dlp --id x	safe-write
+yt-dlp --id	safe-write
 yt-dlp --ignore-config	safe-write
 yt-dlp --ignore-errors	safe-write
 yt-dlp --ignore-no-formats-error	safe-write
@@ -877,8 +850,8 @@ yt-dlp --legacy-server-connect	safe-write
 yt-dlp --limit-rate x	safe-write
 yt-dlp --list-formats	safe-write
 yt-dlp --list-subs	safe-write
+yt-dlp --list-subs https://example.com/v	safe-write
 yt-dlp --list-thumbnails	safe-write
-yt-dlp --load-info-json x	denied
 yt-dlp --mark-watched	safe-write
 yt-dlp --match-filter x	safe-write
 yt-dlp --match-title x	safe-write
@@ -894,12 +867,11 @@ yt-dlp --netrc-location x	safe-write
 yt-dlp --newline	safe-write
 yt-dlp --no-abort-on-error	safe-write
 yt-dlp --no-add-metadata	safe-write
-yt-dlp --no-allow-unplayable-formats x	safe-write
+yt-dlp --no-allow-unplayable-formats	safe-write
 yt-dlp --no-call-home	safe-write
 yt-dlp --no-check-certificate	safe-write
 yt-dlp --no-clean-info-json	safe-write
 yt-dlp --no-color	safe-write
-yt-dlp --no-colors	safe-write
 yt-dlp --no-config	safe-write
 yt-dlp --no-continue	safe-write
 yt-dlp --no-cookies	safe-write
@@ -935,29 +907,24 @@ yt-dlp --no-write-auto-subs	safe-write
 yt-dlp --no-write-comments	safe-write
 yt-dlp --no-write-description	safe-write
 yt-dlp --no-write-info-json	safe-write
-yt-dlp --no-write-link	safe-write
 yt-dlp --no-write-playlist-metafiles	safe-write
 yt-dlp --no-write-subs	safe-write
 yt-dlp --no-write-thumbnail	safe-write
-yt-dlp --no-write-url-link	safe-write
 yt-dlp --output x	safe-write
 yt-dlp --output-na-placeholder x	safe-write
 yt-dlp --overwrites	safe-write
 yt-dlp --password x	safe-write
 yt-dlp --paths x	safe-write
-yt-dlp --paths-only	safe-write
 yt-dlp --playlist-end x	safe-write
 yt-dlp --playlist-items x	safe-write
 yt-dlp --playlist-random	safe-write
 yt-dlp --playlist-reverse	safe-write
 yt-dlp --playlist-start x	safe-write
 yt-dlp --plugin-dirs /tmp/p https://example.com/v	denied
-yt-dlp --port x	safe-write
 yt-dlp --postprocessor-args evil https://example.com/v	denied
 yt-dlp --prefer-free-formats	safe-write
 yt-dlp --print x	safe-write
 yt-dlp --print-json	safe-write
-yt-dlp --print-to-file	safe-write
 yt-dlp --print-traffic	safe-write
 yt-dlp --progress	safe-write
 yt-dlp --proxy x	safe-write
@@ -966,13 +933,11 @@ yt-dlp --recode-video x	safe-write
 yt-dlp --referer x	safe-write
 yt-dlp --reject-title x	safe-write
 yt-dlp --remux-video x	safe-write
-yt-dlp --rendezvous x	safe-write
 yt-dlp --resize-buffer	safe-write
 yt-dlp --restrict-filenames	safe-write
 yt-dlp --retries x	safe-write
 yt-dlp --retry-sleep x	safe-write
 yt-dlp --reverse-playlist	safe-write
-yt-dlp --rm-cache-dir x	safe-write
 yt-dlp --simulate	safe-write
 yt-dlp --skip-download	safe-write
 yt-dlp --skip-unavailable-fragments	safe-write
@@ -984,7 +949,6 @@ yt-dlp --sponsorblock-chapter-title x	safe-write
 yt-dlp --sponsorblock-mark x	safe-write
 yt-dlp --sponsorblock-remove x	safe-write
 yt-dlp --sub-format x	safe-write
-yt-dlp --sub-format-fallback x	safe-write
 yt-dlp --sub-langs x	safe-write
 yt-dlp --throttled-rate x	safe-write
 yt-dlp --trim-filenames x	safe-write
@@ -995,7 +959,7 @@ yt-dlp --user-agent x	safe-write
 yt-dlp --username x	safe-write
 yt-dlp --verbose	safe-write
 yt-dlp --version	safe-write
-yt-dlp --video-multistreams x	safe-write
+yt-dlp --video-multistreams	safe-write
 yt-dlp --video-password x	safe-write
 yt-dlp --wait-for-video x	safe-write
 yt-dlp --write-annotations	safe-write
@@ -1003,12 +967,9 @@ yt-dlp --write-auto-subs	safe-write
 yt-dlp --write-comments	safe-write
 yt-dlp --write-description	safe-write
 yt-dlp --write-info-json	safe-write
-yt-dlp --write-link	safe-write
-yt-dlp --write-pages x	safe-write
 yt-dlp --write-playlist-metafiles	safe-write
 yt-dlp --write-subs	safe-write
 yt-dlp --write-thumbnail	safe-write
-yt-dlp --write-url-link	safe-write
 yt-dlp --xattrs	safe-write
 yt-dlp --xff x	safe-write
 yt-dlp -4	safe-write
@@ -1018,6 +979,9 @@ yt-dlp -F https://example.com/v	safe-write
 yt-dlp -J	safe-write
 yt-dlp -N x	safe-write
 yt-dlp -P downloads --download-archive done.txt https://example.com/p	safe-write
+yt-dlp -P downloads --download-archive ~/.zshrc https://example.com/v	denied
+yt-dlp -P downloads --ffmpeg-location ./tools/ffmpeg -x https://example.com/v	denied
+yt-dlp -P downloads --print-to-file x ~/.zshrc https://example.com/v	denied
 yt-dlp -P downloads --proxy http://proxy:8080 https://example.com/v	safe-write
 yt-dlp -P downloads --write-subs --sub-langs en https://example.com/v	safe-write
 yt-dlp -P downloads -f best https://example.com/v	safe-write
@@ -1027,20 +991,18 @@ yt-dlp -P downloads https://example.com/v	safe-write
 yt-dlp -P x	safe-write
 yt-dlp -R x	safe-write
 yt-dlp -S x	safe-write
-yt-dlp -T x	safe-write
-yt-dlp -a x	denied
 yt-dlp -c	safe-write
 yt-dlp -f x	safe-write
 yt-dlp -h	safe-write
 yt-dlp -i	safe-write
 yt-dlp -j	safe-write
 yt-dlp -k	safe-write
+yt-dlp -o 'downloads/%(title)s.%(ext)s' https://example.com/v	safe-write
 yt-dlp -o x	safe-write
 yt-dlp -p x	safe-write
 yt-dlp -q	safe-write
 yt-dlp -r x	safe-write
 yt-dlp -s	safe-write
-yt-dlp -t x	safe-write
 yt-dlp -u x	safe-write
 yt-dlp -v	safe-write
 yt-dlp -w	safe-write

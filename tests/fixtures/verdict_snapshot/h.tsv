@@ -3801,20 +3801,19 @@ http	denied
 http --all	safe-read
 http --all --auth x	safe-read
 http --all --body	safe-read
-http --all x	safe-read
+http --all x	denied
 http --auth x	safe-read
 http --auth-type x	safe-read
-http --bearer x	safe-read
 http --body	safe-read
 http --cert x	safe-read
+http --cert ~/.ssh/id_rsa https://example.com/x	denied
 http --cert-key x	safe-read
 http --cert-key-pass x	safe-read
 http --check-status	safe-read
-http --chunked x	safe-read
-http --compress x	safe-read
+http --chunked	safe-read
+http --compress	safe-read
 http --continue	safe-read
 http --debug	safe-read
-http --default-scheme	safe-read
 http --default-scheme x	safe-read
 http --download	denied
 http --follow	safe-read
@@ -3829,27 +3828,28 @@ http --max-headers x	safe-read
 http --max-redirects x	safe-read
 http --meta	safe-read
 http --multipart	safe-read
-http --no-stream	safe-read
 http --offline	safe-read
 http --output	denied
 http --output x	safe-write
 http --overwrite	safe-read
-http --path-as-is x	safe-read
-http --pretty	safe-read
-http --print	safe-read
+http --path-as-is	safe-read
+http --pretty x	safe-read
+http --print x	safe-read
 http --proxy x	safe-read
 http --quiet	safe-read
 http --response-charset x	safe-read
 http --response-mime x	safe-read
-http --session x	safe-read
+http --session	safe-write
+http --session x	safe-write
+http --session ~/.zshrc https://example.com/x	denied
 http --session-read-only x	safe-read
 http --ssl x	safe-read
 http --stream	safe-read
-http --style	safe-read
+http --style x	safe-read
 http --timeout x	safe-read
 http --traceback	safe-read
 http --verbose	safe-read
-http --verify	safe-read
+http --verify x	safe-read
 http --version	safe-read
 http -A x	safe-read
 http -F	safe-read
@@ -3859,17 +3859,21 @@ http -a x	safe-read
 http -b	safe-read
 http -c	safe-read
 http -d	denied
+http -d -o out.json https://example.com/data.json	safe-write
+http -d -o ~/.zshrc https://example.com/x	denied
 http -f	safe-read
 http -h	safe-read
 http -j	safe-read
 http -m	safe-read
 http -o	denied
-http -p	safe-read
+http -o x	safe-write
+http -p x	safe-read
 http -q	safe-read
-http -s	safe-read
+http -s x	safe-read
 http -v	safe-read
-http -x x	safe-read
-http x	safe-read
+http -x	safe-read
+http https://example.com	safe-read
+http x	denied
 http-server	denied
 http-server --help	inert
 http-server --help --version	inert
@@ -3882,20 +3886,18 @@ https	denied
 https --all	safe-read
 https --all --auth x	safe-read
 https --all --body	safe-read
-https --all x	safe-read
+https --all x	denied
 https --auth x	safe-read
 https --auth-type x	safe-read
-https --bearer x	safe-read
 https --body	safe-read
 https --cert x	safe-read
 https --cert-key x	safe-read
 https --cert-key-pass x	safe-read
 https --check-status	safe-read
-https --chunked x	safe-read
-https --compress x	safe-read
+https --chunked	safe-read
+https --compress	safe-read
 https --continue	safe-read
 https --debug	safe-read
-https --default-scheme	safe-read
 https --default-scheme x	safe-read
 https --download	denied
 https --follow	safe-read
@@ -3910,27 +3912,27 @@ https --max-headers x	safe-read
 https --max-redirects x	safe-read
 https --meta	safe-read
 https --multipart	safe-read
-https --no-stream	safe-read
 https --offline	safe-read
 https --output	denied
 https --output x	safe-write
 https --overwrite	safe-read
-https --path-as-is x	safe-read
-https --pretty	safe-read
-https --print	safe-read
+https --path-as-is	safe-read
+https --pretty x	safe-read
+https --print x	safe-read
 https --proxy x	safe-read
 https --quiet	safe-read
 https --response-charset x	safe-read
 https --response-mime x	safe-read
-https --session x	safe-read
+https --session	safe-write
+https --session x	safe-write
 https --session-read-only x	safe-read
 https --ssl x	safe-read
 https --stream	safe-read
-https --style	safe-read
+https --style x	safe-read
 https --timeout x	safe-read
 https --traceback	safe-read
 https --verbose	safe-read
-https --verify	safe-read
+https --verify x	safe-read
 https --version	safe-read
 https -A x	safe-read
 https -F	safe-read
@@ -3945,12 +3947,14 @@ https -h	safe-read
 https -j	safe-read
 https -m	safe-read
 https -o	denied
-https -p	safe-read
+https -o x	safe-write
+https -p x	safe-read
 https -q	safe-read
-https -s	safe-read
+https -s x	safe-read
 https -v	safe-read
-https -x x	safe-read
-https x	safe-read
+https -x	safe-read
+https GET https://example.com/api	safe-read
+https x	denied
 httpyac	denied
 httpyac --help	inert
 httpyac --help --version	inert

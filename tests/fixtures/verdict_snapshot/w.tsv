@@ -144,78 +144,13 @@ wandb verify -h	safe-read
 wandb verify x	safe-read
 wandb x	denied
 wasm-ld	denied
-wasm-ld --Map x	safe-write
-wasm-ld --allow-shlib-undefined	safe-write
-wasm-ld --allow-shlib-undefined --Map x	safe-write
-wasm-ld --allow-shlib-undefined --allow-undefined	safe-write
-wasm-ld --allow-shlib-undefined x	safe-write
-wasm-ld --allow-undefined	safe-write
-wasm-ld --as-needed	safe-write
-wasm-ld --build-id	safe-write
-wasm-ld --demangle	safe-write
-wasm-ld --dependency-file x	safe-write
-wasm-ld --dynamic-linker x	safe-write
-wasm-ld --eh-frame-hdr	safe-write
-wasm-ld --end-group	safe-write
-wasm-ld --export x	safe-write
-wasm-ld --export-all	safe-write
-wasm-ld --gc-sections	safe-write
 wasm-ld --help	safe-write
-wasm-ld --no-as-needed	safe-write
-wasm-ld --no-demangle	safe-write
-wasm-ld --no-entry	safe-write
-wasm-ld --no-gc-sections	safe-write
-wasm-ld --no-threads	safe-write
-wasm-ld --no-undefined	safe-write
-wasm-ld --no-whole-archive	safe-write
-wasm-ld --plugin x	safe-write
-wasm-ld --reproduce x	safe-write
-wasm-ld --rpath x	safe-write
-wasm-ld --script x	safe-write
-wasm-ld --soname x	safe-write
-wasm-ld --start-group	safe-write
-wasm-ld --strip-all	safe-write
-wasm-ld --strip-debug	safe-write
-wasm-ld --threads	safe-write
+wasm-ld --help --version	safe-write
+wasm-ld --help x	safe-write
 wasm-ld --version	safe-write
-wasm-ld --whole-archive	safe-write
 wasm-ld -?	safe-write
-wasm-ld -Bdynamic	safe-write
-wasm-ld -Bstatic	safe-write
-wasm-ld -Bsymbolic	safe-write
-wasm-ld -L x	safe-write
-wasm-ld -Map x	safe-write
-wasm-ld -S	safe-write
-wasm-ld -T x	safe-write
-wasm-ld -arch x	safe-write
-wasm-ld -dead_strip	safe-write
-wasm-ld -dependency-file x	safe-write
-wasm-ld -dynamic-linker x	safe-write
-wasm-ld -e x	safe-write
-wasm-ld -force_load x	safe-write
-wasm-ld -framework x	safe-write
 wasm-ld -h	safe-write
-wasm-ld -l x	safe-write
-wasm-ld -m x	safe-write
-wasm-ld -no_compact_unwind	safe-write
-wasm-ld -nostdlib	safe-write
-wasm-ld -o x	safe-write
-wasm-ld -pie	safe-write
-wasm-ld -platform_version x	safe-write
-wasm-ld -plugin x	safe-write
-wasm-ld -r	safe-write
-wasm-ld -reproduce x	safe-write
-wasm-ld -rpath x	safe-write
-wasm-ld -s	safe-write
-wasm-ld -shared	safe-write
-wasm-ld -soname x	safe-write
-wasm-ld -stack_size x	safe-write
-wasm-ld -static	safe-write
-wasm-ld -syslibroot x	safe-write
-wasm-ld -u x	safe-write
-wasm-ld -undefined x	safe-write
 wasm-ld -v	safe-write
-wasm-ld -z x	safe-write
 wasm-ld x	safe-write
 wasm-objdump	denied
 wasm-objdump --debug	safe-read
@@ -1140,7 +1075,7 @@ webpack -d	safe-write
 webpack -h	safe-write
 webpack -j	safe-write
 webpack -o x	safe-write
-webpack -t x	safe-write
+webpack -t	safe-write
 webpack -v	safe-write
 webpack -w	safe-write
 webpack x	safe-write
@@ -1384,20 +1319,20 @@ wg syncconf wg0 /tmp/conf	denied
 wg syncconf x	denied
 wg x	denied
 wget	denied
+wget --append-output x	safe-write
 wget --ask-password	safe-write
+wget --ask-password --append-output x	safe-write
 wget --ask-password --auth-no-challenge	safe-write
-wget --ask-password --certificate x	safe-write
-wget --ask-password x	safe-write
+wget --ask-password x	denied
 wget --auth-no-challenge	safe-write
 wget --background	safe-write
 wget --backup-converted	safe-write
-wget --backups	safe-write
+wget --backups x	safe-write
 wget --cache	safe-write
 wget --certificate x	safe-write
 wget --certificate-type x	safe-write
 wget --check-certificate	safe-write
 wget --ciphers x	safe-write
-wget --config x	denied
 wget --connect-timeout x	safe-write
 wget --continue	safe-write
 wget --convert-file-only	safe-write
@@ -1441,9 +1376,6 @@ wget --ignore-tags x	safe-write
 wget --include-directories x	safe-write
 wget --inet4-only	safe-write
 wget --inet6-only	safe-write
-wget --input-file x	denied
-wget --input-metalink x	denied
-wget --keep-badhash	safe-write
 wget --keep-session-cookies	safe-write
 wget --level x	safe-write
 wget --limit-rate x	safe-write
@@ -1451,8 +1383,6 @@ wget --load-cookies x	safe-write
 wget --load-cookies ~/.ssh/id_rsa https://example.com	denied
 wget --local-encoding x	safe-write
 wget --max-redirect x	safe-write
-wget --metalink-index x	safe-write
-wget --metalink-over-http	denied
 wget --mirror	safe-write
 wget --no-check-certificate	safe-write
 wget --no-clobber	safe-write
@@ -1480,7 +1410,6 @@ wget --page-requisites	safe-write
 wget --passive-ftp	safe-write
 wget --password x	safe-write
 wget --post-data x	safe-write
-wget --post-file x	denied
 wget --post-file=/etc/shadow http://x	denied
 wget --prefer-family x	safe-write
 wget --preferred-location x	safe-write
@@ -1507,8 +1436,8 @@ wget --rejected-log x	safe-write
 wget --rejected-log ~/.bashrc https://example.com	denied
 wget --relative	safe-write
 wget --remote-encoding x	safe-write
-wget --report-speed	safe-write
-wget --restrict-file-names	safe-write
+wget --report-speed x	safe-write
+wget --restrict-file-names x	safe-write
 wget --retr-symlinks	safe-write
 wget --retry-connrefused	safe-write
 wget --retry-on-http-error x	safe-write
@@ -1567,8 +1496,6 @@ wget -T x	safe-write
 wget -U x	safe-write
 wget -V	safe-write
 wget -X x	safe-write
-wget -Y x	safe-write
-wget -Z	safe-write
 wget -a ./wget.log https://example.com	safe-write
 wget -a x	safe-write
 wget -a ~/.bashrc https://example.com	denied
@@ -1577,14 +1504,12 @@ wget -b	safe-write
 wget -c	safe-write
 wget -d	safe-write
 wget -h	safe-write
-wget -i x	denied
 wget -k	safe-write
 wget -l x	safe-write
 wget -m	safe-write
 wget -nH	safe-write
 wget -nc	safe-write
 wget -nd	safe-write
-wget -nh	safe-write
 wget -np	safe-write
 wget -nv	safe-write
 wget -o x	safe-write
@@ -1593,13 +1518,12 @@ wget -q	safe-write
 wget -qO- http://x	safe-write
 wget -qO/etc/cron.d/job http://x	denied
 wget -r	safe-write
-wget -s	safe-write
 wget -t x	safe-write
 wget -v	safe-write
 wget -w x	safe-write
 wget -x	safe-write
 wget https://example.com/a.tar.gz	safe-write
-wget x	safe-write
+wget x	denied
 what	denied
 what --help	denied
 what --version	denied

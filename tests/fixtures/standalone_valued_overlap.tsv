@@ -33,67 +33,6 @@ arduino-cli compile	--warnings
 argocd version	--loglevel
 argocd version	--output
 argocd version	--server
-aria2c	--all-proxy
-aria2c	--bt-tracker
-aria2c	--ca-certificate
-aria2c	--certificate
-aria2c	--checksum
-aria2c	--conf-path
-aria2c	--connect-timeout
-aria2c	--console-log-level
-aria2c	--continue
-aria2c	--dht-entry-point
-aria2c	--dht-file-path
-aria2c	--dir
-aria2c	--disk-cache
-aria2c	--dns-timeout
-aria2c	--exclude-paths
-aria2c	--ftp-passwd
-aria2c	--ftp-proxy
-aria2c	--ftp-user
-aria2c	--header
-aria2c	--http-passwd
-aria2c	--http-proxy
-aria2c	--http-user
-aria2c	--https-proxy
-aria2c	--index-out
-aria2c	--input-file
-aria2c	--listen-port
-aria2c	--load-cookies
-aria2c	--log
-aria2c	--log-level
-aria2c	--lowest-speed-limit
-aria2c	--max-concurrent-downloads
-aria2c	--max-connection-per-server
-aria2c	--max-download-limit
-aria2c	--max-overall-download-limit
-aria2c	--max-overall-upload-limit
-aria2c	--max-tries
-aria2c	--max-upload-limit
-aria2c	--metalink-file
-aria2c	--min-split-size
-aria2c	--out
-aria2c	--parameterized-uri
-aria2c	--proxy-method
-aria2c	--referer
-aria2c	--retry-wait
-aria2c	--rpc-listen-port
-aria2c	--rpc-passwd
-aria2c	--rpc-secret
-aria2c	--rpc-user
-aria2c	--save-cookies
-aria2c	--save-session
-aria2c	--seed-ratio
-aria2c	--seed-time
-aria2c	--select-file
-aria2c	--server-stat-of
-aria2c	--split
-aria2c	--stderr
-aria2c	--summary-interval
-aria2c	--timeout
-aria2c	--torrent-file
-aria2c	--uri-selector
-aria2c	--user-agent
 arp	-H
 arp	-i
 arp	-I
@@ -245,7 +184,6 @@ dbt compile	--target-path
 dbt compile	--threads
 dbt compile	--vars
 dbt ls	--resource-type
-degit	--mode
 depcruise	--ignore-known
 depcruise	--validate
 deptry	--per-rule-ignores
@@ -416,7 +354,6 @@ hg grep	--rev
 hg grep	-r
 hg id	-r
 hlint	-c
-http	--default-scheme
 hugo gen autocomplete	--type
 hurl	--connect-to
 hurl	--cookie-jar
@@ -1001,43 +938,6 @@ rspec	--bisect
 rspec	--fail-fast
 rspec	--profile
 rspec	-p
-rsync	--address
-rsync	--bwlimit
-rsync	--checksum-choice
-rsync	--chmod
-rsync	--chown
-rsync	--compress-level
-rsync	--contimeout
-rsync	--copy-as
-rsync	--debug
-rsync	--exclude
-rsync	--exclude-from
-rsync	--files-from
-rsync	--filter
-rsync	--info
-rsync	--log-file
-rsync	--log-file-format
-rsync	--max-alloc
-rsync	--max-delete
-rsync	--max-size
-rsync	--min-size
-rsync	--modify-window
-rsync	--partial-dir
-rsync	--password-file
-rsync	--port
-rsync	--protocol
-rsync	--read-batch
-rsync	--rsync-path
-rsync	--secret-file
-rsync	--skip-compress
-rsync	--sockopts
-rsync	--stop-after
-rsync	--stop-at
-rsync	--stop-fmt
-rsync	--suffix
-rsync	--temp-dir
-rsync	--timeout
-rsync	-f
 scalac	-encoding
 scalac	-language
 scalac	-source
@@ -1045,8 +945,6 @@ scalafix	--exclude
 scalafix	--include
 scalafmt	--exclude
 scalafmt	--include
-scp	-D
-scp	-P
 selene	--display-style
 selene	--num-threads
 shfmt	-i
@@ -1305,13 +1203,6 @@ wkhtmltopdf	-T
 xclip	-display
 xclip	-loops
 xclip	-target
-xh	--auth-type
-xh	--bearer
-xh	--print
-xh	--style
-xh	-A
-xh	-o
-xh	-p
 xsel	--display
 xsel	--logfile
 xsel	--selection-name

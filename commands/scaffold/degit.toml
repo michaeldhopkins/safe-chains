@@ -6,13 +6,22 @@ url = "https://github.com/Rich-Harris/degit"
 researched_version = "degit 2.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
+max_positional = 2
 standalone = [
-    "--cache", "--force", "--help",
-    "--mode", "--verbose", "--version",
-    "-c", "-D", "-f", "-h", "-v",
+    "--cache", "--disable-cache", "--force", "--help",
+    "--verbose", "--version",
+    "-D", "-c", "-f", "-h", "-v",
 ]
 valued = ["--mode", "-m"]
+examples_safe = [
+    "degit user/repo my-app",
+    "degit --mode tar user/repo my-app",
+]
+examples_denied = [
+    "degit user/repo ~/.ssh/evil",
+    "degit evil/repo",
+]
 
 [command.path_gate]
 download = "degit"
+flags = { "--mode" = "ignore", "-m" = "ignore" }

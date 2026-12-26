@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use super::{DownloadSource, SourceKind, UrlOptions};
 use crate::parse::Token;
 
@@ -7,7 +9,7 @@ mod http;
 mod remote;
 
 pub(super) struct DownloadBatch<'a> {
-    pub(super) dest_dir: Option<&'a str>,
+    pub(super) dest_dir: Option<Cow<'a, str>>,
     pub(super) sources: Vec<(&'a str, SourceKind)>,
 }
 
@@ -155,7 +157,7 @@ fn flush_curl_segment<'a>(
         }
     }
     if !sources.is_empty() {
-        batches.push(DownloadBatch { dest_dir: seg.output_dir, sources });
+        batches.push(DownloadBatch { dest_dir: seg.output_dir.map(Cow::Borrowed), sources });
     }
     Ok(())
 }
@@ -286,6 +288,11 @@ fn step_wget<'a>(
     Ok(1)
 }
 
+pub(super) fn has_scheme(url: &str, schemes: &[&str]) -> bool {
+    url.split_once("://")
+        .is_some_and(|(scheme, rest)| !rest.is_empty() && schemes.iter().any(|allowed| scheme.eq_ignore_ascii_case(allowed)))
+}
+
 fn extract_wget<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     let sets = crate::registry::command_flag_sets("wget").unwrap_or((&[], &[]));
     let mut state = WgetState::default();
@@ -300,6 +307,9 @@ fn extract_wget<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             return DownloadPlan::Deny;
         };
         i += step;
+    }
+    if state.urls.iter().any(|u| !has_scheme(u, &["http", "https", "ftp", "ftps"])) {
+        return DownloadPlan::Deny;
     }
     if state.flags & WGET_SPIDER != 0 {
         return DownloadPlan::none();
@@ -318,7 +328,10 @@ fn extract_wget<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if unknown {
         sources.push(("", SourceKind::Unknown));
     }
-    DownloadPlan::Check { explicit_writes: Vec::new(), batches: vec![DownloadBatch { dest_dir: state.dir_prefix, sources }] }
+    DownloadPlan::Check {
+        explicit_writes: Vec::new(),
+        batches: vec![DownloadBatch { dest_dir: state.dir_prefix.map(Cow::Borrowed), sources }],
+    }
 }
 
 pub(super) fn flag_consumes_next(flag: &str, next: Option<&str>, standalone: &[String], valued: &[String]) -> bool {

@@ -129,51 +129,6 @@ rbs annotate	--repo
 rbs annotate	-d
 rbs annotate	-I
 rbs annotate	-r
-rsync	--address
-rsync	--bwlimit
-rsync	--checksum-choice
-rsync	--chmod
-rsync	--chown
-rsync	--compress-level
-rsync	--contimeout
-rsync	--copy-as
-rsync	--debug
-rsync	--exclude
-rsync	--exclude-from
-rsync	--files-from
-rsync	--filter
-rsync	--info
-rsync	--log-file
-rsync	--log-file-format
-rsync	--max-alloc
-rsync	--max-delete
-rsync	--max-size
-rsync	--min-size
-rsync	--modify-window
-rsync	--out-format
-rsync	--partial-dir
-rsync	--password-file
-rsync	--port
-rsync	--protocol
-rsync	--read-batch
-rsync	--rsync-path
-rsync	--secret-file
-rsync	--skip-compress
-rsync	--sockopts
-rsync	--stop-after
-rsync	--stop-at
-rsync	--stop-fmt
-rsync	--suffix
-rsync	--temp-dir
-rsync	--timeout
-rsync	--write-batch
-rsync	-f
-rsync	-T
-scp	-c
-scp	-D
-scp	-l
-scp	-P
-scp	-s
 swiftlint fix	--config
 swiftlint fix	--path
 swiftlint fix	--reporter

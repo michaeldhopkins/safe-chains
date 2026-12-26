@@ -1265,7 +1265,6 @@ webpack x
 webpmux
 webpmux x
 wget
-wget x
 whisper
 whisper audio.mp3
 whisper meeting.wav

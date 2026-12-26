@@ -77,7 +77,7 @@ arch	examples,version
 archiveutil	description,examples
 arduino-cli	examples,no-overlap,no-tolerance,profiled
 argocd	examples,no-overlap,no-tolerance,profiled
-aria2c	description,examples,no-overlap,no-tolerance
+aria2c	description
 arp	description,examples,no-overlap,no-tolerance
 arping	description,examples,no-tolerance
 artillery	description,examples,no-tolerance,profiled
@@ -279,7 +279,7 @@ debride	description,examples,no-tolerance
 declare	no-tolerance,version
 defaults	description,version
 defncopy	examples
-degit	description,examples,no-overlap,no-tolerance
+degit	description
 delta	examples,version
 delv	examples
 demandoc	description,examples
@@ -536,7 +536,6 @@ hpmdiagnose	description,examples
 htmlq	description,examples,version
 htmltree	description,examples,no-tolerance
 htop	description,examples,version
-http	examples,no-overlap
 http-server	examples
 httpyac	examples
 huggingface-cli	examples,profiled
@@ -1147,7 +1146,6 @@ ros	examples,no-tolerance,profiled
 route	entry
 rs	examples,no-tolerance
 rspec	examples,no-overlap
-rsync	examples,no-overlap
 rubocop	description
 ruby	description
 ruby-audit	description,examples
@@ -1176,7 +1174,7 @@ scalene	description,examples
 scalingo	profiled
 scandeps.pl	description,examples
 sccache	examples
-scp	description,examples,no-overlap,no-tolerance
+scp	description
 screen	description
 screencapture	examples,no-tolerance
 scutil	description,examples
@@ -1465,7 +1463,7 @@ webpinfo	description,examples
 webpmux	description,examples,no-tolerance
 west	description,no-tolerance,profiled
 wg	description,profiled
-wget	description,no-tolerance
+wget	description
 what	description,examples
 whenever	description,examples
 whereis	description,examples,version
@@ -1492,7 +1490,7 @@ xctest	description,examples
 xctrace	description,examples,profiled
 xgettext	description,examples,no-tolerance
 xgettext.pl	description,examples
-xh	description,examples,no-overlap,no-tolerance
+xh	description
 xip	description,examples
 xmake	description,examples,no-tolerance,profiled
 xmlcatalog	description,examples,no-tolerance

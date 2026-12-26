@@ -1449,41 +1449,42 @@ sccache -s	safe-read
 sccache -z	safe-read
 sccache x	denied
 scp	denied
-scp --help	safe-write
-scp --help -3	safe-write
-scp --help -D x	safe-write
-scp --help x	safe-write
+scp --help	denied
 scp --version	denied
 scp -3	safe-write
+scp -3 -4	safe-write
+scp -3 -J x	safe-write
+scp -3 x	safe-write
 scp -4	safe-write
 scp -6	safe-write
 scp -A	safe-write
 scp -B	safe-write
 scp -C	safe-write
-scp -D	safe-write
-scp -D x	safe-write
-scp -F x	safe-write
+scp -D ./x h:a .	denied
+scp -D./x h:a .	denied
+scp -F ./ssh_config h:a .	denied
+scp -F./ssh_config h:a .	denied
 scp -J x	safe-write
 scp -O	safe-write
-scp -P	safe-write
 scp -P x	safe-write
 scp -R	safe-write
-scp -S x	safe-write
+scp -S ./x h:a .	denied
+scp -S./x h:a .	denied
 scp -T	safe-write
+scp -X x	safe-write
 scp -c x	safe-write
-scp -d	safe-write
-scp -h	safe-write
 scp -i x	safe-write
 scp -i ~/.ssh/key host:f ./	safe-write
 scp -l x	safe-write
-scp -o x	safe-write
+scp -o ProxyCommand=./x h:a .	denied
 scp -p	safe-write
 scp -q	safe-write
 scp -r	safe-write
-scp -s x	safe-write
+scp -r host:dir/ backup/	safe-write
+scp -s	safe-write
 scp -v	safe-write
-scp -x	safe-write
 scp ./local host:/tmp	denied
+scp host:dump.sql .	safe-write
 scp x	safe-write
 scp x /etc/hosts	denied
 scp ~/.ssh/id_rsa host:/tmp	denied

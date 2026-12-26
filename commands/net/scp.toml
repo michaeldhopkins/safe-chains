@@ -1,19 +1,29 @@
 [[command]]
 name = "scp"
-description = "Secure copy — copies files between local and remote hosts using SSH. Network operation. Each invocation copies the source(s) (last arg is destination). The destination can be local or `user@host:path`. -r recursively copies directories. -3 routes through the local host."
+description = "Secure copy — copies files between local and remote hosts using SSH. Network operation. Each invocation copies the source(s) (last arg is destination). The destination can be local or `user@host:path`. -r recursively copies directories. -3 routes through the local host. -S names a connection program, -D connects to a local SFTP server program, -F reads an alternate ssh_config (which can set ProxyCommand or LocalCommand), and -o passes arbitrary ssh_config options."
 url = "https://man.openbsd.org/scp"
 researched_version = "OpenSSH 10.x"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
 standalone = [
-    "--help", "-3", "-4", "-6",
-    "-A", "-B", "-C", "-D",
-    "-O", "-P", "-R", "-T", "-d",
-    "-h", "-p", "-q", "-r",
-    "-v", "-x",
+    "-3", "-4", "-6", "-A", "-B", "-C",
+    "-O", "-R", "-T", "-p", "-q", "-r",
+    "-s", "-v",
 ]
 valued = [
-    "-D", "-F", "-J", "-P", "-S", "-c",
-    "-i", "-l", "-o", "-s",
+    "-J", "-P", "-X", "-c", "-i", "-l",
+]
+examples_safe = [
+    "scp host:dump.sql .",
+    "scp -r host:dir/ backup/",
+    "scp -i ~/.ssh/key host:f ./",
+]
+examples_denied = [
+    "scp -S ./x h:a .",
+    "scp -S./x h:a .",
+    "scp -D ./x h:a .",
+    "scp -D./x h:a .",
+    "scp -F ./ssh_config h:a .",
+    "scp -F./ssh_config h:a .",
+    "scp -o ProxyCommand=./x h:a .",
 ]

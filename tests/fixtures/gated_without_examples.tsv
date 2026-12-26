@@ -22,7 +22,6 @@ ansible-lint
 applesingle
 ar
 arduino-cli
-aria2c
 asciidoctor
 asn1Coding
 asn1Decoding
@@ -89,7 +88,6 @@ cwebp
 danetool
 debinhex.pl
 defncopy
-degit
 delta
 deptry
 derq
@@ -157,7 +155,6 @@ heif-thumbnailer
 helm
 hexdump
 htmlq
-http
 hurl
 ibtool
 iconv
@@ -298,9 +295,7 @@ Rez
 rgb2ycbcr
 rollup
 rspec
-rsync
 sandbox-exec
-scp
 sdiff
 sdp
 SetFile
@@ -381,7 +376,6 @@ xcresulttool
 xctrace
 xgettext
 xgettext.pl
-xh
 xmllint
 xsltproc
 xsv

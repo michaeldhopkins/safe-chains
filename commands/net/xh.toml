@@ -1,39 +1,35 @@
 [[command]]
 name = "xh"
-description = "Httpie alternative in Rust — fast, friendly HTTP client. Bare invocation makes a request (network). --download / --output write to file."
+description = "Httpie alternative in Rust — fast, friendly HTTP client. Bare invocation makes a request (network). --download / --output write to file; --session creates or updates a session file; --cert / --cert-key / --session-read-only / --verify read files."
 url = "https://github.com/ducaale/xh"
 researched_version = "xh 0.x"
 level = "SafeRead"
 writes_cwd = "named"
 bare = false
-tolerate_unknown_short = true
 standalone = [
-    "--all", "--auth-type", "--bearer",
-    "--body", "--check-status", "--continue",
-    "--curl", "--curl-long", "--debug",
-    "--download", "--follow", "--form",
-    "--headers", "--help", "--ignore-netrc",
-    "--ignore-stdin", "--insecure",
-    "--json", "--multipart", "--no-style",
-    "--offline", "--overwrite", "--print",
-    "--quiet", "--raw", "--stream",
-    "--style", "--verbose", "--version",
-    "-?", "-A", "-F", "-I", "-S",
-    "-b", "-c", "-d", "-f", "-h",
-    "-j", "-m", "-o", "-p", "-q", "-s",
-    "-v",
+    "--all", "--body", "--check-status", "--continue", "--curl", "--curl-long",
+    "--debug", "--download", "--follow", "--form", "--headers", "--help",
+    "--ignore-netrc", "--ignore-stdin", "--json", "--multipart", "--offline",
+    "--overwrite", "--quiet", "--stream", "--verbose", "--version",
+    "-F", "-I", "-S", "-b", "-c", "-d", "-f", "-h", "-j", "-m", "-q", "-v",
 ]
 valued = [
-    "--auth", "--auth-type", "--bearer",
-    "--cert", "--cert-key", "--max-redirects",
-    "--max-redirects", "--output", "--print",
-    "--proxy", "--read-config",
-    "--session", "--session-read-only",
-    "--ssl", "--style", "--timeout",
-    "--verify",
-    "-A", "-a", "-o", "-p",
+    "--auth", "--auth-type", "--bearer", "--cert", "--cert-key", "--max-redirects",
+    "--output", "--print", "--proxy", "--raw", "--session", "--session-read-only",
+    "--ssl", "--style", "--timeout", "--verify",
+    "-A", "-a", "-o", "-p", "-s",
 ]
-write_flags = ["--download", "--output", "-d", "-o"]
+write_flags = ["--download", "--output", "--session", "-d", "-o"]
+examples_safe = [
+    "xh https://example.com",
+    "xh -d -o out.json https://example.com/data.json",
+]
+examples_denied = [
+    "xh -o ~/.zshrc https://example.com/x",
+    "xh --session ~/.zshrc https://example.com/x",
+    "xh --cert ~/.ssh/id_rsa https://example.com/x",
+]
 
 [command.path_gate]
 download = "httpie"
+flags = { "--output" = "write", "-o" = "write", "--session" = "write", "--cert" = "read", "--cert-key" = "read", "--session-read-only" = "read", "--verify" = "read", "--auth" = "ignore", "-a" = "ignore", "--auth-type" = "ignore", "-A" = "ignore", "--bearer" = "ignore", "--max-redirects" = "ignore", "--print" = "ignore", "-p" = "ignore", "--proxy" = "ignore", "--raw" = "ignore", "--ssl" = "ignore", "--style" = "ignore", "-s" = "ignore", "--timeout" = "ignore" }

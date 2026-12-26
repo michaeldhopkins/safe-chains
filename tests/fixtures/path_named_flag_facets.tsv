@@ -814,13 +814,16 @@ xgettext.pl	--directory	untriaged	-	-	-
 xgettext.pl	--files-from	untriaged	-	-	-	
 xsel	--logfile	untriaged	-	-	-	
 yamllint	--config-file	untriaged	-	-	-	
-yt-dlp	--cache-dir	untriaged	-	-	-	
 yt-dlp	--file-access-retries	untriaged	-	-	-	
 yt-dlp	--max-filesize	untriaged	-	-	-	
 yt-dlp	--min-filesize	untriaged	-	-	-	
-yt-dlp	--paths	untriaged	-	-	-	
-yt-dlp	--rm-cache-dir	untriaged	-	-	-	
 yt-dlp	--trim-filenames	untriaged	-	-	-	
+aria2c	--file-allocation	not-a-path	-	-	-	Takes an allocation mode enum (none, prealloc, trunc, falloc), not a filesystem path.
+aria2c	--max-file-not-found	not-a-path	-	-	-	Takes a retry count integer, not a filesystem path.
+aria2c	--no-file-allocation-limit	not-a-path	-	-	-	Takes a byte size threshold (e.g. 5M), not a filesystem path.
+http	--max-redirects	not-a-path	-	-	-	Takes a redirect count integer, not a filesystem path; false positive of the "dir" substring in "redirects".
+rsync	--log-file-format	not-a-path	-	-	-	Takes an rsync log-line format string (e.g. "%o %f %b"), not a filesystem path.
+xh	--max-redirects	not-a-path	-	-	-	Takes a redirect count integer, not a filesystem path; false positive of the "dir" substring in "redirects".
 ytt	--data-value-file	untriaged	-	-	-	
 ytt	--data-values-file	untriaged	-	-	-	
 ytt	--file-mark	untriaged	-	-	-	

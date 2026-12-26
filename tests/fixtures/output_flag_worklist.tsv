@@ -466,7 +466,6 @@ render whoami	--output
 render whoami	-o
 render workspaces	--output
 render workspaces	-o
-scp	-o
 slither	--checklist
 sntp	-o
 ssh-copy-id	-o

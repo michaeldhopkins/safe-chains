@@ -29,7 +29,13 @@
 # zip's rows are checked against its option table: -l is --to-crlf, -o --latest-time, -t --from-date.
 #
 # FORMAT: <command>\t<short flag>\t<gated long flag>
-aria2c	-i	--input-file
+aria2c	-c	--ca-certificate
+aria2c	-c	--certificate
+aria2c	-n	--netrc-path
+aria2c	-p	--private-key
+aria2c	-s	--save-cookies
+aria2c	-s	--save-session
+aria2c	-s	--server-stat-of
 as	-M	--MD
 asciidoctor	-d	--destination-dir
 cargo	-f	--fuzz-dir
@@ -84,6 +90,7 @@ restic	-c	--cacert
 rg	-i	--ignore-file
 rollup	-f	--file
 rsync	-f	--files-from
+rsync	-i	--include-from
 rsync	-l	--log-file
 rsync	-p	--partial-dir
 rsync	-p	--password-file
@@ -92,8 +99,6 @@ rsync	-r	--rsh
 rsync	-t	--temp-dir
 say	-i	--input-file
 wget	-d	--directory-prefix
-wget	-p	--post-file
-wget	-s	--save-cookies
 wget	-w	--warc-file
 wget	-w	--warc-tempdir
 wget	-w	--warc-dedup
@@ -120,8 +125,25 @@ pytest	-r	--rootdir
 dotnet	-a	--artifacts-path
 dotnet	-c	--config
 dotnet	-c	--configfile
+# aria2c -c is --continue, -n is --no-netrc, -p is --ftp-pasv, -s is --split.
+# http/xh -c is --chunked, -s is --style, -v is --verbose.
+# rsync -i is --itemize-changes. yt-dlp -c is --continue, -p is --password.
 # lld -s is --strip-all, never --script (-T is --script).
+http	-c	--cert
+http	-c	--cert-key
+http	-s	--session
+http	-s	--session-read-only
+http	-v	--verify
 lld	-s	--script
+xh	-c	--cert
+xh	-c	--cert-key
+xh	-s	--session
+xh	-s	--session-read-only
+xh	-v	--verify
+yt-dlp	-c	--cache-dir
+yt-dlp	-c	--client-certificate
+yt-dlp	-c	--client-certificate-key
+yt-dlp	-p	--paths
 dotnet	-r	--report
 dotnet	-r	--results-directory
 mocha	-s	--spec

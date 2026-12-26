@@ -33,9 +33,9 @@ fn takes_no_word_before_archive(word: &str, standalone: &[String]) -> bool {
     if cluster.contains("lf") || cluster.contains("ds") || cluster.contains("tt") {
         return false;
     }
-    cluster.bytes().all(|b| {
-        !WORD_TAKING_CHARS.contains(&b) && std::str::from_utf8(&[b'-', b]).is_ok_and(|s| standalone.iter().any(|f| f == s))
-    })
+    cluster
+        .bytes()
+        .all(|b| !WORD_TAKING_CHARS.contains(&b) && std::str::from_utf8(&[b'-', b]).is_ok_and(|s| standalone.iter().any(|f| f == s)))
 }
 
 pub(super) fn zip_mode(tokens: &[Token]) -> bool {

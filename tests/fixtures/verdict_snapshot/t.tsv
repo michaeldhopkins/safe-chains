@@ -2651,12 +2651,12 @@ tig -v	inert
 tig x	inert
 tiged	denied
 tiged --cache	safe-write
-tiged --cache --force	safe-write
+tiged --cache --disable-cache	safe-write
 tiged --cache --mode x	safe-write
 tiged --cache x	denied
+tiged --disable-cache	safe-write
 tiged --force	safe-write
 tiged --help	safe-write
-tiged --mode	safe-write
 tiged --mode x	safe-write
 tiged --verbose	safe-write
 tiged --version	safe-write

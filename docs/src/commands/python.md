@@ -163,8 +163,14 @@
 
 Aliases: `https`
 
-- Allowed standalone flags: --all, --body, --check-status, --continue, --debug, --default-scheme, --download, --follow, --form, --headers, --help, --ignore-stdin, --ignore-netrc, --json, --meta, --multipart, --no-stream, --offline, --overwrite, --pretty, --print, --quiet, --stream, --style, --traceback, --verbose, --verify, --version, -F, -I, -S, -b, -c, -d, -f, -h, -j, -m, -o, -p, -q, -s, -v
-- Allowed valued flags: --auth, --auth-type, --bearer, --cert, --cert-key, --cert-key-pass, --chunked, --compress, --default-scheme, --format-options, --max-headers, --max-redirects, --output, --path-as-is, --proxy, --response-charset, --response-mime, --session, --session-read-only, --ssl, --timeout, -A, -a, -x
+- Allowed standalone flags: --all, --body, --check-status, --chunked, --compress, --continue, --debug, --download, --follow, --form, --headers, --help, --ignore-netrc, --ignore-stdin, --json, --meta, --multipart, --offline, --overwrite, --path-as-is, --quiet, --stream, --traceback, --verbose, --version, -F, -I, -S, -b, -c, -d, -f, -h, -j, -m, -q, -v, -x
+- Allowed valued flags: --auth, --auth-type, --cert, --cert-key, --cert-key-pass, --default-scheme, --format-options, --max-headers, --max-redirects, --output, --pretty, --print, --proxy, --response-charset, --response-mime, --session, --session-read-only, --ssl, --style, --timeout, --verify, -A, -a, -o, -p, -s
+
+**Examples:**
+
+- `http https://example.com`
+- `http -d -o out.json https://example.com/data.json`
+- `https GET https://example.com/api`
 
 ### `ipython`
 <p class="cmd-url"><a href="https://ipython.org/">https://ipython.org/</a></p>

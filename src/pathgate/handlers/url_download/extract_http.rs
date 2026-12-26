@@ -1,4 +1,6 @@
-use super::{DownloadBatch, DownloadPlan, flag_consumes_next, join_explicit};
+use std::borrow::Cow;
+
+use super::{DownloadBatch, DownloadPlan, flag_consumes_next, has_scheme, join_explicit};
 use crate::parse::Token;
 use crate::pathgate::handlers::url_download::{SourceKind, UrlOptions};
 
@@ -7,7 +9,7 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     let mut urls = Vec::new();
     let mut explicit_out: Option<Option<&'a str>> = None;
     let mut dir: Option<&'a str> = None;
-    let mut from_file = false;
+    let mut force_sequential = false;
     let mut info_only = false;
     let mut i = 1;
     while i < tokens.len() {
@@ -18,7 +20,8 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             break;
         }
         match t {
-            "--help" | "-h" | "--version" | "-v" | "--show-files" | "-S" => info_only = true,
+            "--help" | "-h" | "--version" | "-v" => info_only = true,
+            "-Z" | "--force-sequential" => force_sequential = true,
             "-o" | "--out" => {
                 explicit_out = Some(next);
                 i += 1 + usize::from(next.is_some());
@@ -29,62 +32,96 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
                 i += 1 + usize::from(next.is_some());
                 continue;
             }
-            "-i" | "--input-file" | "-T" | "--torrent-file" | "-M" | "--metalink-file" | "-P" | "--parameterized-uri" => {
-                from_file = true;
-                if flag_consumes_next(t, next, standalone, valued) {
-                    i += 2;
-                    continue;
-                }
-            }
             _ if t.starts_with("--out=") => explicit_out = Some(t.strip_prefix("--out=")),
             _ if t.starts_with("--dir=") => dir = t.strip_prefix("--dir="),
-            _ if t.starts_with("--input-file=")
-                || t.starts_with("--torrent-file=")
-                || t.starts_with("--metalink-file=")
-                || t.starts_with("--parameterized-uri=") =>
-            {
-                from_file = true;
-            }
-            _ if t.starts_with("-o") && t.len() > 2 => explicit_out = Some(Some(&t[2..])),
-            _ if t.starts_with("-d") && t.len() > 2 => dir = Some(&t[2..]),
-            _ if t.starts_with('-') => {
+            _ if t.starts_with("--force-sequential=") => force_sequential = true,
+            _ if t.starts_with("--") => {
                 if !t.contains('=') && flag_consumes_next(t, next, standalone, valued) {
                     i += 2;
                     continue;
                 }
             }
+            _ if t.starts_with('-') && t.len() > 1 => {
+                let mut advance = 1;
+                for (idx, &b) in t.as_bytes()[1..].iter().enumerate() {
+                    let rest = &t[idx + 2..];
+                    match b {
+                        b'Z' => force_sequential = true,
+                        b'h' | b'v' => info_only = true,
+                        b'o' => {
+                            explicit_out = Some(if rest.is_empty() { next } else { Some(rest) });
+                            advance = 1 + usize::from(rest.is_empty() && next.is_some());
+                            break;
+                        }
+                        b'd' => {
+                            dir = if rest.is_empty() { next } else { Some(rest) };
+                            advance = 1 + usize::from(rest.is_empty() && next.is_some());
+                            break;
+                        }
+                        b'U' | b'j' | b'k' | b'l' | b'm' | b's' | b't' | b'x' => {
+                            advance = 1 + usize::from(rest.is_empty() && next.is_some());
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                i += advance;
+                continue;
+            }
             _ => urls.push(t),
         }
         i += 1;
+    }
+    if urls.iter().any(|u| !has_scheme(u, &["http", "https", "ftp", "ftps"])) {
+        return DownloadPlan::Deny;
     }
     if info_only {
         return DownloadPlan::none();
     }
     let mut explicit_writes = Vec::new();
     let mut batches = Vec::new();
-    if let Some(out) = explicit_out {
+    if let Some(out) = explicit_out
+        && !force_sequential
+    {
         if let Some(path) = out.filter(|p| !p.is_empty()) {
             explicit_writes.push(join_explicit(dir, path));
-        } else if !urls.is_empty() || from_file {
+        } else if !urls.is_empty() {
             return DownloadPlan::Deny;
-        }
-        if from_file {
-            batches.push(DownloadBatch { dest_dir: dir, sources: vec![("", SourceKind::Unknown)] });
         }
         return DownloadPlan::Check { explicit_writes, batches };
     }
-    if urls.is_empty() && !from_file {
+    if let Some(Some(path)) = explicit_out
+        && !path.is_empty()
+    {
+        explicit_writes.push(join_explicit(dir, path));
+    }
+    if urls.is_empty() {
         return DownloadPlan::none();
     }
     let kind = SourceKind::Url(UrlOptions::ARIA2C);
     let mut sources: Vec<(&'a str, SourceKind)> = urls.iter().map(|&u| (u, kind)).collect();
     sources.push(("", SourceKind::Unknown));
-    batches.push(DownloadBatch { dest_dir: dir, sources });
+    batches.push(DownloadBatch { dest_dir: dir.map(Cow::Borrowed), sources });
     DownloadPlan::Check { explicit_writes, batches }
 }
 
 fn is_http_method(word: &str) -> bool {
     matches!(word.to_ascii_uppercase().as_str(), "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "TRACE" | "CONNECT")
+}
+
+fn is_httpie_url(word: &str) -> bool {
+    if has_scheme(word, &["http", "https"]) {
+        return true;
+    }
+    if let Some(rest) = word.strip_prefix(':') {
+        let port = rest.split(['/', '?', '#']).next().unwrap_or("");
+        return !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit());
+    }
+    word == "localhost" || word.strip_prefix("localhost").is_some_and(|rest| rest.starts_with([':', '/', '?', '#']))
+}
+
+fn is_httpie_item(word: &str) -> bool {
+    word.contains(['=', ':'])
 }
 
 pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
@@ -126,7 +163,7 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
                             advance = 1 + usize::from(rest.is_empty() && next.is_some());
                             break;
                         }
-                        b'a' | b'A' | b'p' | b'x' => {
+                        b'a' | b'A' | b'p' | b's' => {
                             advance = 1 + usize::from(rest.is_empty() && next.is_some());
                             break;
                         }
@@ -140,6 +177,17 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         }
         i += 1;
     }
+    let (url, items) = match positionals.as_slice() {
+        [] => (None, &[][..]),
+        [first, second, rest @ ..] if is_http_method(first) => (Some(*second), rest),
+        [first, rest @ ..] if !is_http_method(first) => (Some(*first), rest),
+        _ => return DownloadPlan::Deny,
+    };
+    if let Some(u) = url
+        && (!is_httpie_url(u) || items.iter().any(|item| !is_httpie_item(item)))
+    {
+        return DownloadPlan::Deny;
+    }
     if let Some(out) = explicit_out {
         return match out.filter(|p| !p.is_empty()) {
             Some(path) => DownloadPlan::Check { explicit_writes: vec![path.to_string()], batches: Vec::new() },
@@ -149,10 +197,8 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if !download {
         return DownloadPlan::none();
     }
-    let url = match positionals.as_slice() {
-        [first, second, ..] if is_http_method(first) => *second,
-        [first, ..] if !is_http_method(first) => *first,
-        _ => return DownloadPlan::Deny,
+    let Some(url) = url else {
+        return DownloadPlan::Deny;
     };
     let kind = SourceKind::Url(UrlOptions::HTTPIE);
     DownloadPlan::Check {

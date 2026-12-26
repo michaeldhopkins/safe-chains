@@ -79,7 +79,7 @@ pub(crate) fn check_download(source: DownloadSource, tokens: &[Token]) -> bool {
         extract::DownloadPlan::Deny => true,
         extract::DownloadPlan::Check { explicit_writes, batches } => {
             explicit_writes.iter().any(|path| gate(Role::Write, path))
-                || batches.iter().any(|batch| judge_download(batch.dest_dir, &batch.sources))
+                || batches.iter().any(|batch| judge_download(batch.dest_dir.as_deref(), &batch.sources))
         }
     }
 }

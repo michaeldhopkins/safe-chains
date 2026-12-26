@@ -105,9 +105,6 @@ write = [
   # libzip's ziptool: the archive operand is rewritten, and `add_file`/`add_from_zip` read the files
   # they name. Every operand is gated as a write, which also refuses those reads outside the workspace.
   "ziptool",
-  # other HTTP downloaders (curl/wget have richer grammars in [roles.*]). The blanket write
-  # gate catches a `-o`/`-d`/`-P` path into a sensitive locus; a URL classifies worktree.
-  "aria2c", "http", "https", "xh", "httpie",
 ]
 
 # ── Tools that take code or configuration from the folder they run in ──────────────────────
@@ -189,16 +186,16 @@ flags = { "-o" = "write", "--output" = "write", "--output-dir" = "write" }
 
 [roles.wget]
 download = "wget"
-flags = { "-o" = "write", "-O" = "write", "--output-document" = "write", "-P" = "write", "--directory-prefix" = "write", "--save-cookies" = "write", "--warc-file" = "write", "--warc-tempdir" = "write", "--post-file" = "read", "-i" = "read", "--input-file" = "read", "-a" = "write", "--rejected-log" = "write", "--hsts-file" = "write", "--load-cookies" = "read", "--input-metalink" = "read", "--certificate" = "read", "--private-key" = "read", "--crl-file" = "read", "--random-file" = "read", "--warc-dedup" = "read", "--egd-file" = "read" }
+flags = { "-o" = "write", "--output-file" = "write", "-O" = "write", "--output-document" = "write", "-P" = "write", "--directory-prefix" = "write", "--save-cookies" = "write", "--warc-file" = "write", "--warc-tempdir" = "write", "-a" = "write", "--append-output" = "write", "--rejected-log" = "write", "--hsts-file" = "write", "--load-cookies" = "read", "--certificate" = "read", "--private-key" = "read", "--crl-file" = "read", "--random-file" = "read", "--warc-dedup" = "read", "--egd-file" = "read", "--backups" = "ignore", "--certificate-type" = "ignore", "--ciphers" = "ignore", "--connect-timeout" = "ignore", "--cookies" = "ignore", "--cut-dirs" = "ignore", "--dns-servers" = "ignore", "--dns-timeout" = "ignore", "--domains" = "ignore", "--exclude-directories" = "ignore", "--exclude-domains" = "ignore", "--follow-tags" = "ignore", "--ftp-password" = "ignore", "--ftp-user" = "ignore", "--header" = "ignore", "--http-password" = "ignore", "--http-user" = "ignore", "--ignore-tags" = "ignore", "--include-directories" = "ignore", "--level" = "ignore", "--limit-rate" = "ignore", "--local-encoding" = "ignore", "--max-redirect" = "ignore", "--password" = "ignore", "--post-data" = "ignore", "--prefer-family" = "ignore", "--preferred-location" = "ignore", "--private-key-type" = "ignore", "--progress" = "ignore", "--proxy-password" = "ignore", "--proxy-user" = "ignore", "--quota" = "ignore", "--read-timeout" = "ignore", "--referer" = "ignore", "--regex-type" = "ignore", "--reject" = "ignore", "--reject-regex" = "ignore", "--remote-encoding" = "ignore", "--report-speed" = "ignore", "--restrict-file-names" = "ignore", "--retry-on-http-error" = "ignore", "--secure-protocol" = "ignore", "--start-pos" = "ignore", "--timeout" = "ignore", "--tries" = "ignore", "--user" = "ignore", "--user-agent" = "ignore", "--wait" = "ignore", "--waitretry" = "ignore", "--warc-header" = "ignore", "--warc-max-size" = "ignore", "-A" = "ignore", "-B" = "ignore", "-D" = "ignore", "-I" = "ignore", "-Q" = "ignore", "-R" = "ignore", "-T" = "ignore", "-U" = "ignore", "-X" = "ignore", "-l" = "ignore", "-t" = "ignore", "-w" = "ignore" }
 
 # Remote copy/sync: a LOCAL source is a disclosing read (exfil), the destination is a write, a
 # `host:path` endpoint is ignored (remote writes are the tool's own concern), and an `-i`
-# identity / `-F` config / `-o` option / `-J` jump is auth plumbing, never a target.
+# identity / `-J` jump / `-P` port / `-c` cipher / `-l` limit / `-X` sftp_option are non-target values.
 [roles.scp]
 positional = "read"
 shape = "remote"
 download = "scp"
-flags = { "-i" = "ignore", "-F" = "ignore", "-o" = "ignore", "-J" = "ignore", "-S" = "ignore" }
+flags = { "-i" = "ignore", "-J" = "ignore", "-P" = "ignore", "-X" = "ignore", "-c" = "ignore", "-l" = "ignore" }
 
 [roles.sftp]
 positional = "read"
@@ -212,7 +209,7 @@ flags = { "-i" = "ignore", "-F" = "ignore", "-o" = "ignore", "-J" = "ignore", "-
 positional = "read_tree"
 shape = "remote"
 download = "rsync"
-flags = { "-e" = "ignore", "--rsh" = "ignore", "-M" = "ignore", "--remote-option" = "ignore" }
+flags = { "--password-file" = "read", "--rsh" = "remote_shell", "-e" = "remote_shell", "--log-file" = "write", "--write-batch" = "write", "--read-batch" = "read", "--files-from" = "read", "--exclude-from" = "read", "--include-from" = "read", "--temp-dir" = "write", "-T" = "write", "--partial-dir" = "write", "-M" = "ignore", "--remote-option" = "ignore", "--address" = "ignore", "--bwlimit" = "ignore", "--checksum-choice" = "ignore", "--chmod" = "ignore", "--chown" = "ignore", "--compress-level" = "ignore", "--contimeout" = "ignore", "--debug" = "ignore", "--exclude" = "ignore", "--filter" = "ignore", "-f" = "ignore", "--groupmap" = "ignore", "--include" = "ignore", "--info" = "ignore", "--log-file-format" = "ignore", "--max-alloc" = "ignore", "--max-delete" = "ignore", "--max-size" = "ignore", "--min-size" = "ignore", "--modify-window" = "ignore", "--out-format" = "ignore", "--port" = "ignore", "--protocol" = "ignore", "--skip-compress" = "ignore", "--sockopts" = "ignore", "--stop-after" = "ignore", "--stop-at" = "ignore", "--suffix" = "ignore", "--timeout" = "ignore", "--usermap" = "ignore", "-B" = "ignore" }
 
 # Converters whose OUTPUT is the last positional: the input is a non-disclosing transcode
 # (ignore, so a home input like ~/Downloads/x still allows), the last operand is the write.
@@ -802,9 +799,6 @@ flags = { "-H" = "write", "-b" = "write", "-o" = "write" }
 
 [roles."yapp"]
 flags = { "-o" = "write" }
-
-[roles."yt-dlp"]
-flags = { "--output" = "write", "-o" = "write" }
 
 [roles."ytt"]
 flags = { "--dangerous-emptied-output-directory" = "write", "--output-directory" = "write", "--output-files" = "write", "--output-multi-files" = "write" }

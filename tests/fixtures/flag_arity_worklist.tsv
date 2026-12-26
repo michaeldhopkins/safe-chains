@@ -59,8 +59,6 @@ helm version	--template
 helmfile diff	--context
 hg annotate	--date
 hg annotate	--file
-hg id	--id
-http	--style
 id	--context
 id	--name
 jasmine	--filter

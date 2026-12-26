@@ -1078,12 +1078,13 @@ defncopy -v x	safe-read
 defncopy x	safe-read
 degit	denied
 degit --cache	safe-write
-degit --cache --force	safe-write
+degit --cache --disable-cache	safe-write
 degit --cache --mode x	safe-write
 degit --cache x	denied
+degit --disable-cache	safe-write
 degit --force	safe-write
 degit --help	safe-write
-degit --mode	safe-write
+degit --mode tar user/repo my-app	safe-write
 degit --mode x	safe-write
 degit --verbose	safe-write
 degit --version	safe-write
@@ -1093,6 +1094,7 @@ degit -f	safe-write
 degit -h	safe-write
 degit -m x	safe-write
 degit -v	safe-write
+degit evil/repo	denied
 degit user/repo my-app	safe-write
 degit user/repo ~/.ssh/evil	denied
 degit x	denied
