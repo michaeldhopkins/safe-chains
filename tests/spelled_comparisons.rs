@@ -190,7 +190,11 @@ const FOLDED: &[(&str, usize, &str)] = &[
     ("engine/resolve/regions/home_spelling.rs", 1, "one component of a home, to refuse it"),
     ("engine/resolve/regions/metadata.rs", 2, "one folder name, not a path"),
     ("engine/resolve/regions/path_text.rs", 1, "the case-folded prefix the region rules use"),
-    ("engine/resolve/regions/unicode_spelling.rs", 4, "one file name; `may_be_one_name` and `fits_segment`, which `AnyCase` and shields use"),
+    (
+        "engine/resolve/regions/unicode_spelling.rs",
+        4,
+        "one file name; `may_be_one_name` and `fits_segment`, which `AnyCase` and shields use",
+    ),
     ("envvars/apple_dev.rs", 1, "one path component against a name written at the call"),
     ("handlers/dotnet.rs", 4, "MSBuild property names and closed enum values"),
     ("handlers/forges/gh.rs", 1, "an HTTP header name"),

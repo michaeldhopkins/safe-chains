@@ -189,8 +189,7 @@ pub(crate) fn flag_next_words(cmd: &str, flag: &str, next: Option<&Token>) -> Op
 
 /// [`flag_next_words`] scoped to subcommand `sub` when `cmd` defines one, falling back to `cmd`.
 pub(crate) fn sub_flag_next_words(cmd: &str, sub: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
-    spec_for_word(cmd)
-        .and_then(|spec| spec.kind.sub_flag_next_words(sub, flag, next).or_else(|| spec.kind.flag_next_words(flag, next)))
+    spec_for_word(cmd).and_then(|spec| spec.kind.sub_flag_next_words(sub, flag, next).or_else(|| spec.kind.flag_next_words(flag, next)))
 }
 
 fn owned_flag_words(policy: &OwnedPolicy, flag: &str, next: Option<&Token>) -> Option<NextWords> {

@@ -311,16 +311,9 @@ fn joined_download_and_rsync_intersections_keep_both_rules() {
     assert!(leaked.is_empty(), "joined download/pinned rules leaked ({}):\n  {}", leaked.len(), leaked.join("\n  "));
 
     let must_approve = [
-        "cat docs/\u{66F8}\u{985E}.md",
-        "rsync -aM--fake-super src/ dst/",
-        "rsync -e 'ssh -p 22' h:a downloads/",
-        "fd -x echo {} \\; -x cat {}",
-        "borg --rsh ssh check repo",
-        "borg --remote-path ./transport.sh check repo",
-        "iperf -s -o ./report.txt",
-        "hurl --include ./req.hurl",
-        "xxd --include ./in.raw",
-        "coverage report --include 'src/*'",
+        "cat docs/\u{66F8}\u{985E}.md", "rsync -aM--fake-super src/ dst/", "rsync -e 'ssh -p 22' h:a downloads/",
+        "fd -x echo {} \\; -x cat {}", "borg --rsh ssh check repo", "borg --remote-path ./transport.sh check repo",
+        "iperf -s -o ./report.txt", "hurl --include ./req.hurl", "xxd --include ./in.raw", "coverage report --include 'src/*'",
         "zip -r out.zip src --include '*.rs'",
     ];
     let asking: Vec<&str> = must_approve.into_iter().filter(|line| !fx.approves(line)).collect();
@@ -349,13 +342,8 @@ fn joined_pinned_block_reach_intersections_keep_both_rules() {
             .success()
     };
 
-    for ok in [
-        "sudo echo ok",
-        "mytool build",
-        "mytool build && echo \"$HOME\"",
-        "git add x && ls *.txt | wc -l",
-        "git add src/push/mod.rs",
-    ] {
+    for ok in ["sudo echo ok", "mytool build", "mytool build && echo \"$HOME\"", "git add x && ls *.txt | wc -l", "git add src/push/mod.rs"]
+    {
         assert!(run(ok), "everyday line under live block unexpectedly asked: {ok}");
     }
 
