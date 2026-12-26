@@ -111,6 +111,18 @@ pub(crate) fn enter_opaque() -> RailsDbEnvGuard {
     with_next(|next| next.opaque = true)
 }
 
+#[must_use]
+pub(crate) fn enter_carried(scripts: &[&Script], effect_vars: &[String]) -> RailsDbEnvGuard {
+    with_next(|next| {
+        let exports = scripts.iter().any(|s| s.0.iter().any(|st| pipeline_exports(&st.pipeline)));
+        for name in effect_vars {
+            if exports || next.reaches_child(name) {
+                next.apply(name, "__SAFE_CHAINS_CMDSUB__");
+            }
+        }
+    })
+}
+
 fn is_allexport(name: &str) -> bool {
     name.bytes().filter(|&b| b != b'_').map(|b| b.to_ascii_lowercase()).eq(*b"allexport")
 }

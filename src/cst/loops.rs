@@ -160,6 +160,7 @@ fn read_loop_vars(cond: &Script) -> Vec<String> {
 struct Carried {
     _vars: Vec<crate::pathctx::VarGuard>,
     _cwd: Option<crate::pathctx::Guard>,
+    _rails: crate::pathctx::rails_env::RailsDbEnvGuard,
 }
 
 impl Carried {
@@ -171,21 +172,25 @@ impl Carried {
             scan_script_effects(script, MAX_CD_SCAN_DEPTH, &mut seen, &mut effects);
             defined_bodies(script, &mut defined);
         }
-        for body in defined {
+        for body in &defined {
             scan_script_effects(body, MAX_CD_SCAN_DEPTH, &mut seen, &mut effects);
         }
         for name in effects.funcs {
             poison_function(name);
         }
+        let mut carried_scripts: Vec<&Script> = scripts.to_vec();
+        carried_scripts.extend(defined);
+        let carried_vars: Vec<String> = effects.vars.into_iter().filter(|n| Some(n.as_str()) != loop_var).collect();
+        let rails = crate::pathctx::rails_env::enter_carried(&carried_scripts, &carried_vars);
         let mut vars = Vec::new();
-        super::scope_budget::rebind_uncertain(effects.vars.into_iter().filter(|n| Some(n.as_str()) != loop_var), &mut vars);
+        super::scope_budget::rebind_uncertain(carried_vars, &mut vars);
         let cwd = (effects.cwd != super::cd::CwdEffect::Stay).then(|| {
             crate::pathctx::enter_cwd_with_glob(
                 Some(crate::pathctx::UNRESOLVED_CWD.to_string()),
                 effects.cwd == super::cd::CwdEffect::ExtendedGlob,
             )
         });
-        Carried { _vars: vars, _cwd: cwd }
+        Carried { _vars: vars, _cwd: cwd, _rails: rails }
     }
 }
 
