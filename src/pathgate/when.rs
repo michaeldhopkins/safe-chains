@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::flag_match::{FlagLookup, strip_value_delimiter};
+use super::flag_match::{FlagLookup, cluster_prefix, strip_value_delimiter};
 use super::{Role, RoleSpec, Token, role};
 use crate::value_rules::NextWords;
 
@@ -49,8 +49,7 @@ fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn Fl
     }
     if !t.starts_with("--") && t.starts_with('-') && t.len() > 2 && !lookup.is_declared_whole_option(t) {
         let cluster = &t[1..];
-        let prefix_end = cluster.find(|c: char| !c.is_ascii_alphanumeric() && c != '#' && c != '?').unwrap_or(cluster.len());
-        let prefix = &cluster[..prefix_end];
+        let prefix = cluster_prefix(cluster);
         for f in &clause.flag {
             if f.len() != 2 || !f.starts_with('-') {
                 continue;
@@ -218,6 +217,24 @@ mod tests {
             let separated = toks(&["cmd".into(), "-l".into(), plain, format!("{clause_flag}={val}")]);
             prop_assert_eq!(resolve_when_roles(&spec, &shadowed, &lookup).0, Role::Write);
             prop_assert_eq!(resolve_when_roles(&spec, &separated, &lookup).0, Role::Read);
+        }
+
+        #[test]
+        fn a_raising_clause_matches_behind_any_non_delimiter_front_char(
+            front in "[a-zA-Z0-9+!@/_.,:$%^~<>]",
+            target in "[a-z]",
+        ) {
+            prop_assume!(front != target);
+            let mut spec = RoleSpec::simple(Role::Read, Shape::Plain);
+            spec.when.push(super::role::WhenClause {
+                flag: vec![format!("-{target}")],
+                value: Vec::new(),
+                positional: Some(Role::Write),
+                flags: HashMap::new(),
+            });
+            let lookup = ValuedFlag("-l");
+            let clustered = toks(&["cmd".into(), format!("-{front}{target}"), "a".into()]);
+            prop_assert_eq!(resolve_when_roles(&spec, &clustered, &lookup).0, Role::Write);
         }
     }
 }

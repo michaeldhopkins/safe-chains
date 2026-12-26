@@ -32,6 +32,11 @@ pub(super) fn strip_value_delimiter(glued: &str) -> Option<&str> {
     glued.strip_prefix('=').or_else(|| glued.strip_prefix(':'))
 }
 
+pub(super) fn cluster_prefix(cluster: &str) -> &str {
+    let end = cluster.find(['-', '=']).unwrap_or(cluster.len());
+    &cluster[..end]
+}
+
 fn short_attached(glued: &str) -> FlagValues<'_> {
     match strip_value_delimiter(glued) {
         Some(stripped) => FlagValues::both(glued, stripped),
@@ -137,8 +142,7 @@ pub(super) fn match_flag<'a>(
     {
         return Some((vec![(role, short_attached(glued))], Consumed::Fixed(1)));
     }
-    let prefix_end = cluster.find(|c: char| !c.is_ascii_alphanumeric() && c != '#' && c != '?').unwrap_or(cluster.len());
-    let prefix = &cluster[..prefix_end];
+    let prefix = cluster_prefix(cluster);
     let mut matches: Vec<(usize, &str, Role)> = flags
         .iter()
         .filter(|(flag, _)| flag.len() == 2 && flag.starts_with('-'))
@@ -360,7 +364,7 @@ mod tests {
 
         #[test]
         fn any_front_letter_in_a_cluster_still_judges_a_mapped_short_flag_unless_exact_whole_option(
-            front in "[a-zA-Z0-9]",
+            front in "[a-zA-Z0-9+!@/_.,:$%^~<>]",
             target in "[a-z]",
             value in "[a-z0-9./~][a-z0-9./~-]{0,8}",
         ) {
