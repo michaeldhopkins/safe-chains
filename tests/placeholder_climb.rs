@@ -72,7 +72,7 @@ fn ordinary_commands_on_each_match_still_work() {
         r#"find "$(pwd)" -name x -exec cat {} \;"#,
         r"find . -name '*.txt' -execdir cat -- {} \;",
         r"find sub -maxdepth 0 -name x -execdir touch y \;",
-        r"find . -name x -execdir mv -- {} {}.bak \;",
+        r"find . -name x -execdir cp -- {} {}.bak \;",
         "fd -x cat {//}/{/}",
     ] {
         assert!(approves(command), "refused {command}");
