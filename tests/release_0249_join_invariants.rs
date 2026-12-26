@@ -197,7 +197,7 @@ fn joined_conflict_intersections_keep_both_rules() {
         "rsync -aM--fake-super src/ dst/",
         "rspec -c -o ./out.txt spec",
         "just FOO=bar --list",
-        "pytest -o addopts=-v spec/",
+        "pytest -o filterwarnings=default spec/",
     ];
     let asking: Vec<&str> = must_approve.into_iter().filter(|line| !fx.approves(line)).collect();
     assert!(asking.is_empty(), "joined intersection controls asking ({}):\n  {}", asking.len(), asking.join("\n  "));
