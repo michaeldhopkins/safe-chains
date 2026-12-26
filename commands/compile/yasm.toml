@@ -7,9 +7,10 @@ level = "SafeWrite"
 bare = false
 standalone = ["--help", "--version", "-?", "-M", "-e", "-h", "-s", "-w"]
 valued = ["-D", "-E", "-I", "-L", "-U", "-X", "-a", "-f", "-g", "-i", "-l", "-m", "-o", "-p", "-r"]
+optional_word = ["-MD"]
 examples_safe = ["yasm -o ./out.o a.asm"]
 examples_denied = ["yasm a.asm -o ~/.zshrc"]
 
 [command.path_gate]
 positional = "read"
-flags = { "-E" = "write", "-I" = "read", "-i" = "read", "-l" = "write", "-o" = "write" }
+flags = { "-E" = "write", "-I" = "read", "-MD" = "write", "-i" = "read", "-l" = "write", "-o" = "write" }

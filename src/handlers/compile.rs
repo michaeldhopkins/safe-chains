@@ -11,7 +11,7 @@ const LLD_COLON_OPTS: &[&str] = &[
 ];
 const LLD_BARE_SLASH: &[&str] = &[
     "nologo", "debug", "release", "dll", "fixed", "largeaddressaware", "nxcompat", "dynamicbase", "highentropyva", "tsaware", "verbose",
-    "force", "profile", "time", "map",
+    "force", "profile", "time", "map", "lldmap",
 ];
 
 fn has_path_markers(text: &str) -> bool {
@@ -22,12 +22,28 @@ fn is_plain_word(text: &str) -> bool {
     !text.is_empty() && !text.contains("..") && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
 }
 
+fn is_emcc_value(v: &str) -> bool {
+    if let Some(inner) = v.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return inner.trim().is_empty()
+            || inner.split(',').all(|item| {
+                let item = item.trim();
+                let unquoted = item
+                    .strip_prefix('"')
+                    .and_then(|s| s.strip_suffix('"'))
+                    .or_else(|| item.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+                    .unwrap_or(item);
+                is_plain_word(unquoted)
+            });
+    }
+    v.split(',').all(is_plain_word)
+}
+
 fn is_emcc_setting(text: &str) -> bool {
     let (name, val) = text.split_once('=').map_or((text, None), |(n, v)| (n, Some(v)));
     name.len() >= 2
         && name.as_bytes()[0].is_ascii_uppercase()
         && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
-        && val.is_none_or(|v| v.split(',').all(is_plain_word))
+        && val.is_none_or(is_emcc_value)
 }
 
 fn is_lower_dash(s: &str, extra: &[u8]) -> bool {
@@ -63,9 +79,21 @@ fn is_allowed_family(cmd: &str, token: &str) -> bool {
     }
 }
 
+fn is_elf_origin_rpath(value: &str) -> bool {
+    let rest = value.strip_prefix("$ORIGIN").or_else(|| value.strip_prefix("${ORIGIN}"));
+    rest.is_some_and(|r| {
+        (r.is_empty() || r.starts_with('/'))
+            && !r.contains(['$', '`', '~', '@', '\\', '\0', '\n', '\r'])
+            && !crate::cst::check::is_opaque_value(r)
+    })
+}
+
 fn value_is_refused(cmd: &str, flag: &str, value: &str, raw_eq: Option<&str>) -> bool {
     if value.is_empty() || value.starts_with('@') {
         return true;
+    }
+    if cmd == "lld" && matches!(flag, "-rpath" | "--rpath") && is_elf_origin_rpath(value) {
+        return false;
     }
     if let Some(role) = pathgate::declared_flag_role(cmd, flag).filter(|r| *r != Role::Ignore) {
         return pathgate::judge_flag_value(cmd, flag, role, value)
@@ -115,19 +143,15 @@ fn operands_denied(cmd: &str, invoked: &str, tokens: &[Token], operands: &[&str]
     })
 }
 
-fn wl_passthrough_ok(rest: &str) -> bool {
-    if rest.is_empty() {
-        return false;
-    }
-    let parts: Vec<&str> = rest.split(',').collect();
-    if parts.iter().any(|p| p.is_empty() || p.starts_with('@')) {
+fn wl_passthrough_ok(parts: &[&str], has_outside_operand: bool) -> bool {
+    if parts.is_empty() || parts.iter().any(|p| p.is_empty() || p.starts_with('@')) {
         return false;
     }
     let Some(policy) = crate::registry::command_policy("lld") else {
         return false;
     };
-    let tokens: Vec<Token> = std::iter::once("ld.lld").chain(parts).map(|w| Token::from_raw(w.to_string())).collect();
-    dispatch_inner("lld", &tokens, policy, SafetyLevel::SafeWrite, &[], false).is_allowed()
+    let tokens: Vec<Token> = std::iter::once("ld.lld").chain(parts.iter().copied()).map(|w| Token::from_raw(w.to_string())).collect();
+    dispatch_inner("lld", &tokens, policy, SafetyLevel::SafeWrite, &[], true, has_outside_operand).is_allowed()
 }
 
 fn is_safe_gnat_carg(token: &str) -> bool {
@@ -144,6 +168,7 @@ fn consume_option(
     tokens: &[Token],
     i: usize,
     flags: &mut (bool, bool, bool),
+    forbid_glued_outside: bool,
 ) -> Option<usize> {
     let token = tokens[i].as_str();
     if token.starts_with("-mllvm") || token.starts_with("--mllvm") {
@@ -152,10 +177,11 @@ fn consume_option(
     let has_s = |f: &str| policy.standalone.iter().any(|s| s == f);
     let has_v = |f: &str| policy.valued.iter().any(|v| v == f);
     let outside_next = || {
-        tokens
-            .get(i + 1)
-            .map(Token::as_str)
-            .is_some_and(|n| !n.starts_with('-') && (n.is_empty() || pathgate::judge_operand(Role::Exec, n)))
+        forbid_glued_outside
+            || tokens
+                .get(i + 1)
+                .map(Token::as_str)
+                .is_some_and(|n| !n.starts_with('-') && (n.is_empty() || pathgate::judge_operand(Role::Exec, n)))
     };
     let mut note = |flag: &str, step: usize| {
         if !flags.1 && matches!(flag, "-o" | "-disable-output" | "--disable-output") {
@@ -169,11 +195,6 @@ fn consume_option(
     }
     if cmd == "emcc" && token.strip_prefix("-s").is_some_and(is_emcc_setting) {
         return Some(1);
-    }
-    if matches!(cmd, "gfortran" | "flang" | "emcc")
-        && let Some(rest) = token.strip_prefix("-Wl,")
-    {
-        return wl_passthrough_ok(rest).then_some(1);
     }
     if has_v(token) && !has_s(token) {
         let next = tokens.get(i + 1);
@@ -198,6 +219,9 @@ fn consume_option(
         };
         return ok.then(|| note(flag, 1));
     }
+    if invoked == "lld-link" && !token.starts_with("--") && LLD_BARE_SLASH.contains(&token[1..].to_ascii_lowercase().as_str()) {
+        return Some(1);
+    }
     if is_allowed_family(cmd, token) {
         return Some(1);
     }
@@ -216,15 +240,17 @@ fn consume_option(
         .filter(|f| f.starts_with('-') && !f.starts_with("--") && f.len() < token.len() && token.starts_with(f.as_str()))
         .max_by_key(|f| f.len())?;
     let (flag, rest) = (&token[..f.len()], &token[f.len()..]);
-    if flag == "-l" && token.starts_with("-load") {
+    if flag == "-l" && (token.starts_with("-load") || token.starts_with("-lto") || token.starts_with("-lazy")) {
+        return None;
+    }
+    let llvm_single_dash = matches!(cmd, "lld" | "llc" | "opt") || cmd.starts_with("llvm-");
+    if llvm_single_dash && flag == "-o" && !rest.starts_with(['.', '/', '~', '=']) {
         return None;
     }
     let bad = rest.strip_prefix('=').map_or_else(
         || {
             rest.starts_with('-')
-                || (flag.len() == 2
-                    && !rest.starts_with(['.', '/'])
-                    && (rest.contains('~') || rest.trim_end_matches('/').split_once('/').is_some_and(|(_, after)| after.contains('/'))))
+                || (flag.len() == 2 && !rest.starts_with(['.', '/']) && rest.contains('~'))
                 || (rest.contains('=') && !(matches!(flag, "-D" | "-d") && cmd != "gnatmake"))
                 || value_is_refused(cmd, flag, rest, None)
                 || (rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) && outside_next())
@@ -235,7 +261,7 @@ fn consume_option(
 }
 
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_level: SafetyLevel, write_flags: &[String]) -> Verdict {
-    dispatch_inner(cmd, tokens, policy, base_level, write_flags, true)
+    dispatch_inner(cmd, tokens, policy, base_level, write_flags, false, false)
 }
 
 fn dispatch_inner(
@@ -244,7 +270,8 @@ fn dispatch_inner(
     policy: &OwnedPolicy,
     base_level: SafetyLevel,
     write_flags: &[String],
-    allow_operands: bool,
+    wl_mode: bool,
+    forbid_glued_outside: bool,
 ) -> Verdict {
     if tokens.len() == 1 {
         return if policy.bare { Verdict::Allowed(base_level) } else { Verdict::Denied };
@@ -257,7 +284,7 @@ fn dispatch_inner(
         };
     }
     let invoked = tokens.first().map_or(cmd, |t| t.command_name());
-    let (mut flags, mut operands, mut i, mut in_cargs) = ((false, false, false), Vec::new(), 1, false);
+    let (mut flags, mut operands, mut wl_parts, mut i, mut in_cargs) = ((false, false, false), Vec::new(), Vec::new(), 1, false);
     while i < tokens.len() {
         let token = tokens[i].as_str();
         if in_cargs {
@@ -277,6 +304,21 @@ fn dispatch_inner(
             i += 1;
             continue;
         }
+        if !wl_mode
+            && matches!(cmd, "gfortran" | "flang" | "emcc")
+            && let Some(rest) = token.strip_prefix("-Wl,")
+        {
+            if rest.is_empty() {
+                return Verdict::Denied;
+            }
+            let parts: Vec<&str> = rest.split(',').collect();
+            if parts.iter().any(|p| p.is_empty() || p.starts_with('@')) {
+                return Verdict::Denied;
+            }
+            wl_parts.extend(parts);
+            i += 1;
+            continue;
+        }
         match token {
             "--" => flags.1 = true,
             t if t.starts_with('/') => match slash_option_outcome(invoked, t) {
@@ -285,7 +327,7 @@ fn dispatch_inner(
                 None => operands.push(t),
             },
             t if !t.starts_with('-') || t == "-" => operands.push(t),
-            _ => match consume_option(cmd, invoked, policy, write_flags, tokens, i, &mut flags) {
+            _ => match consume_option(cmd, invoked, policy, write_flags, tokens, i, &mut flags, forbid_glued_outside) {
                 Some(step) => {
                     i += step;
                     continue;
@@ -295,10 +337,15 @@ fn dispatch_inner(
         }
         i += 1;
     }
-    if (!allow_operands && !operands.is_empty())
-        || policy.max_positional.is_some_and(|max| operands.len() > max)
-        || operands_denied(cmd, invoked, tokens, &operands, flags.0)
-    {
+    if !wl_parts.is_empty() && !wl_passthrough_ok(&wl_parts, operands.iter().any(|op| pathgate::judge_operand(Role::Exec, op))) {
+        return Verdict::Denied;
+    }
+    let denied_operands = if wl_mode {
+        operands.iter().any(|op| pathgate::judge_operand(Role::Exec, op))
+    } else {
+        operands_denied(cmd, invoked, tokens, &operands, flags.0)
+    };
+    if policy.max_positional.is_some_and(|max| operands.len() > max) || denied_operands {
         return Verdict::Denied;
     }
     Verdict::Allowed(if flags.2 { SafetyLevel::SafeWrite } else { base_level })

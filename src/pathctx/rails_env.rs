@@ -22,6 +22,7 @@ pub(crate) fn setting_is_safe(name: &str, value: &str, mode: RubySettingsMode) -
         return false;
     }
     match base {
+        "TMPDIR" => !value.is_empty() && crate::engine::resolve::write_target_verdict(value).is_allowed(),
         "TEST" | "SPEC" => value.is_empty() || runner::code_glob_is_safe(value),
         "TESTOPTS" => runner::testopts_is_safe(value),
         "SPEC_OPTS" => runner::rspec_options_str_is_safe(value),

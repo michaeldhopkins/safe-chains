@@ -804,10 +804,6 @@ because = "a directory of additional php.ini files, same effect as PHPRC (measur
 # an agent can write a config file without being asked and then run it with `HOME=<there> git log`.
 # `config-dir` is a directory whose config files programs read; `config-file` is the executor rule
 # of `exec-path` with the same refusal added, since the executor rule alone admits the scratchpad.
-[env.TMPDIR]
-shape = "data-write"
-single_value = true
-because = "POSIX temporary directory where programs create and write temporary files"
 [env.HOME]
 shape = "config-dir"
 because = "git reads $HOME/.gitconfig and jj $HOME/.config/jj, and both can name programs to run; so does nearly every other tool's per-user config. dpkg reads $HOME/.dpkg.cfg on every action and accepts admindir, root, and instdir there, then exports DPKG_ADMINDIR and DPKG_ROOT to dpkg-query; dpkg-query itself does not load that file"

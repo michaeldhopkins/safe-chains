@@ -9,7 +9,8 @@ standalone = [
     "--help", "--version",
     "-?", "-E", "-M", "-MG", "-MP", "-h", "-hf", "-s", "-t", "-v", "-w",
 ]
-valued = ["-D", "-F", "-I", "-MD", "-MF", "-MQ", "-MT", "-U", "-Z", "-d", "-f", "-i", "-l", "-o"]
+valued = ["-D", "-F", "-I", "-MF", "-MQ", "-MT", "-U", "-Z", "-d", "-f", "-i", "-l", "-o"]
+optional_word = ["-MD"]
 examples_safe = ["nasm -o ./out.o a.asm", "nasm -MD ./deps.d a.asm"]
 examples_denied = ["nasm a.asm -o ~/.zshrc", "nasm -MD ~/.zshrc a.asm"]
 

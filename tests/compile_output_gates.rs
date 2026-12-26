@@ -237,7 +237,7 @@ fn everyday_compiler_builds_stay_approved() {
     }
 }
 
-fn compile_entries() -> Vec<(String, Vec<String>)> {
+fn compile_entries() -> Vec<(String, Vec<String>, Vec<String>)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands/compile");
     let mut entries = Vec::new();
     for entry in std::fs::read_dir(&dir).expect("read commands/compile") {
@@ -250,6 +250,18 @@ fn compile_entries() -> Vec<(String, Vec<String>)> {
         for cmd in cmds {
             let name = cmd.get("name").and_then(toml::Value::as_str).expect("name").to_string();
             let mut harmless = Vec::new();
+            let short_path_valued: Vec<String> = cmd
+                .get("path_gate")
+                .and_then(|pg| pg.get("flags"))
+                .and_then(toml::Value::as_table)
+                .map(|table| {
+                    table
+                        .iter()
+                        .filter(|(flag, role)| flag.len() == 2 && flag.starts_with('-') && role.as_str() != Some("ignore"))
+                        .map(|(flag, _)| flag.clone())
+                        .collect()
+                })
+                .unwrap_or_default();
             let gated_flags: std::collections::HashSet<String> = cmd
                 .get("path_gate")
                 .and_then(|pg| pg.get("flags"))
@@ -271,10 +283,10 @@ fn compile_entries() -> Vec<(String, Vec<String>)> {
                     }
                 }
             }
-            entries.push((name, harmless.clone()));
+            entries.push((name, harmless.clone(), short_path_valued.clone()));
             if let Some(aliases) = cmd.get("aliases").and_then(toml::Value::as_array) {
                 for alias in aliases.iter().filter_map(toml::Value::as_str) {
-                    entries.push((alias.to_string(), harmless.clone()));
+                    entries.push((alias.to_string(), harmless.clone(), short_path_valued.clone()));
                 }
             }
         }
@@ -305,7 +317,7 @@ proptest! {
         path in prop::sample::select(vec!["/etc/x", "/tmp/evil", "~/.zshrc", "../../outside/x"]),
     ) {
         let entries = compile_entries();
-        let (cmd, harmless) = &entries[entry_idx % entries.len()];
+        let (cmd, harmless, short_path_valued) = &entries[entry_idx % entries.len()];
         let is_harmless = harmless.iter().any(|h| h == &opt)
             || (opt.starts_with('-')
                 && !opt.starts_with("--")
@@ -321,8 +333,17 @@ proptest! {
         } else {
             path
         };
-        let attached = format!("{cmd} {opt}{path_for_write} a.in");
-        prop_assert_eq!(in_project(&attached), Verdict::Denied, "attached approved: {}", attached);
+        let glued_relative_path = opt.len() > 2
+            && opt.starts_with('-')
+            && !opt.starts_with("--")
+            && path_for_write.starts_with('/')
+            && !matches!(cmd.as_str(), "lld" | "ld.lld" | "ld64.lld" | "lld-link" | "wasm-ld" | "llc" | "opt")
+            && !cmd.starts_with("llvm-")
+            && short_path_valued.iter().any(|f| opt.starts_with(f.as_str()));
+        if !glued_relative_path {
+            let attached = format!("{cmd} {opt}{path_for_write} a.in");
+            prop_assert_eq!(in_project(&attached), Verdict::Denied, "attached approved: {}", attached);
+        }
         if !opt.ends_with(':') && !opt.ends_with(',') {
             let eq = format!("{cmd} {opt}={path_for_write} a.in");
             prop_assert_eq!(in_project(&eq), Verdict::Denied, "equals approved: {}", eq);
