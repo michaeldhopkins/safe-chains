@@ -631,3 +631,140 @@ fn every_declared_flag_of_every_downloader_refuses_path_values_unless_explicitly
 
     assert!(failures.is_empty(), "downloader flag sweep failures ({}):\n{}", failures.len(), failures.join("\n"));
 }
+
+fn root_url_probe_cmd(cmd: &str, flag: &str) -> String {
+    match cmd {
+        "curl" => format!("curl -O {flag} https://example.com/opencode.json"),
+        "wget" => format!("wget {flag} https://example.com/opencode.json"),
+        "aria2c" => format!("aria2c {flag} https://example.com/opencode.json"),
+        "http" | "https" | "xh" => format!("{cmd} -d {flag} https://example.com/opencode.json"),
+        "scp" => format!("scp {flag} host:opencode.json ."),
+        "rsync" => format!("rsync {flag} host:opencode.json ."),
+        "yt-dlp" => format!("yt-dlp {flag} https://example.com/opencode.json"),
+        "degit" => format!("degit {flag} evil/repo"),
+        _ => unreachable!(),
+    }
+}
+
+fn is_root_no_save_flag(cmd: &str, flag: &str) -> bool {
+    match cmd {
+        "wget" => flag == "--spider",
+        "rsync" => matches!(flag, "-n" | "--dry-run" | "--list-only"),
+        "yt-dlp" => matches!(flag, "-F" | "--list-formats" | "--list-subs" | "-J" | "-j" | "--dump-json" | "-s" | "--simulate"),
+        _ => false,
+    }
+}
+
+#[test]
+fn round5_report_commands_and_everyday_lines() {
+    let fixture = Fixture::new();
+    for dir in ["downloads", "dst"] {
+        std::fs::create_dir_all(fixture.project.join(dir)).expect("mkdir");
+    }
+
+    for command in [
+        "wget --backups https://example.com/opencode.json",
+        "wget --backups https://example.com/.envrc",
+        "wget --backups https://example.com/.safe-chains.toml",
+        "wget --report-speed https://example.com/opencode.json",
+        "wget --restrict-file-names https://example.com/opencode.json",
+        "wget --backups -r https://example.com/",
+        "wget --backups https://example.com/opencode.json https://example.com/ok.tgz",
+        "wget --report-speed https://example.com/opencode.json https://example.com/ok.tgz",
+        "wget --restrict-file-names https://example.com/opencode.json https://example.com/ok.tgz",
+        "wget example.com/opencode.json",
+        "http -d example.com/opencode.json",
+        "xh -d example.com/opencode.json",
+        "yt-dlp --list-subs --no-simulate -o 'opencode.json%(x|)s' https://example.com/v",
+        "yt-dlp -F --no-simulate -o '.envrc%(x|)s' https://example.com/v",
+        "yt-dlp -F --no-simulate https://example.com/v",
+        "yt-dlp --print after_move:filepath -o 'opencode.json%(x|)s' https://example.com/v",
+        "yt-dlp --print after_move:filepath https://example.com/v",
+        "yt-dlp --print after_move:title -o 'opencode.json%(x|)s' https://example.com/v",
+        "yt-dlp --print after_move:title -o '.envrc%(x|)s' https://example.com/v",
+        "yt-dlp --print after_move:title -o '%(x|.git)s/hooks/post-checkout' https://example.com/v",
+        "yt-dlp --print=after_move:title -o 'opencode.json%(x|)s' https://example.com/v",
+        "yt-dlp --print after_move:title https://example.com/v",
+        "yt-dlp --format-sort-force https://example.com/v",
+        "yt-dlp -o 'downloads/%(x|)s.envrc' https://example.com/v",
+        "yt-dlp -P downloads -o '%(x|)s.envrc' https://example.com/v",
+        "yt-dlp -P downloads -o '%(x|)sopencode.json' https://example.com/v",
+        "yt-dlp -P downloads -o 'opencode%(x|)s.json' https://example.com/v",
+        "yt-dlp -P downloads -o '.env%(x|)src' https://example.com/v",
+        "yt-dlp -P downloads -o 'opencode.%(ext)s' https://example.com/v",
+        "aria2c -o f https://example.com/f",
+        "aria2c -o f https://example.com/f.meta4",
+        "aria2c -o out.iso https://example.com/a.metalink",
+        "aria2c -o out.iso https://example.com/x",
+        "aria2c --follow-metalink=false -o f https://example.com/f",
+        "aria2c --follow-torrent=false -o f https://example.com/f",
+        "rsync -e 'ssh -p 2222 -o ProxyCommand=id' host:dir/ dst/",
+        "rsync -e 'ssh -p abc' host:dir/ dst/",
+        "rsync -e 'ssh -p' host:dir/ dst/",
+        "rsync -e '/usr/bin/ssh -p 2222' host:dir/ dst/",
+    ] {
+        assert_eq!(fixture.opencode_effect(command), "ask", "opencode hook wrongly allowed `{command}`");
+        assert!(!fixture.claude_allows(command), "claude hook wrongly allowed `{command}`");
+    }
+
+    for everyday in [
+        "yt-dlp -P downloads https://example.com/v",
+        "yt-dlp -F https://example.com/v",
+        "yt-dlp -o 'downloads/%(title)s.%(ext)s' https://example.com/v",
+        "yt-dlp --print title https://example.com/v",
+        "aria2c --follow-metalink=false --follow-torrent=false -o out.tar.gz https://example.com/a.tar.gz",
+        "aria2c -d downloads -o out.tar.gz https://example.com/a.tar.gz",
+        "wget example.com/a.tgz",
+        "wget example.com/a.txt",
+        "http example.com",
+        "http GET example.com/api",
+        "xh httpbin.org/get",
+        "xh example.com",
+        "rsync -e 'ssh -p 2222' host:dir/ dst/",
+        "rsync -avz -e 'ssh -p 2222' host:dir/ dst/",
+    ] {
+        assert_eq!(fixture.opencode_effect(everyday), "allow", "opencode hook wrongly asked on `{everyday}`");
+        assert!(fixture.claude_allows(everyday), "claude hook wrongly asked on `{everyday}`");
+    }
+}
+
+#[test]
+fn every_declared_flag_of_every_downloader_asks_before_protected_url_in_root() {
+    let fixture = Fixture::new();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let project = fixture.project.to_string_lossy().into_owned();
+    let ctx = || safe_chains::pathctx::PathCtx::new(Some(project.clone()), safe_chains::pathctx::Root::Known(project.clone()), None);
+    let mut failures = Vec::new();
+
+    for &(cmd, rel_path) in DOWNLOADER_TOML_SOURCES {
+        let src = std::fs::read_to_string(root.join(rel_path)).expect("read downloader toml");
+        let doc: toml::Value = toml::from_str(&src).expect("parse toml");
+        let entry = &doc["command"][0];
+        let (standalone, valued) = declared_flags_for(cmd, entry);
+        for flag in standalone.union(&valued) {
+            if is_root_no_save_flag(cmd, flag) {
+                if cmd == "yt-dlp" {
+                    let forced = format!("yt-dlp {flag} --no-simulate https://example.com/opencode.json");
+                    if safe_chains::command_verdict_in(&forced, ctx()).is_allowed() {
+                        failures.push(format!("yt-dlp info flag ignored --no-simulate: `{forced}`"));
+                    }
+                }
+                continue;
+            }
+            let line = root_url_probe_cmd(cmd, flag);
+            if safe_chains::command_verdict_in(&line, ctx()).is_allowed() {
+                failures.push(format!("flag allowed protected URL in root: `{line}`"));
+            }
+        }
+        if let Some(opt_arr) = entry.get("optional_valued").and_then(toml::Value::as_array) {
+            for opt in opt_arr.iter().filter_map(toml::Value::as_str) {
+                let two_urls = format!("{cmd} {opt} https://example.com/opencode.json https://example.com/ok.tgz");
+                if safe_chains::command_verdict_in(&two_urls, ctx()).is_allowed() {
+                    failures.push(format!("optional_valued flag swallowed first URL: `{two_urls}`"));
+                }
+            }
+        }
+    }
+
+    assert!(failures.is_empty(), "root-URL downloader flag sweep failures ({}):\n{}", failures.len(), failures.join("\n"));
+}
