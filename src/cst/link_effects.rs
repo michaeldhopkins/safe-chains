@@ -104,14 +104,19 @@ pub(super) fn eval_pipeline_verdict(
         return Verdict::Denied;
     }
     let second = run(&mut |idx, stage| {
-        let mut state = base.clone();
-        for (j, snap) in deltas.iter().enumerate() {
-            if j != idx
-                && let Some(s) = snap
-            {
-                state.merge(s.clone());
+        let state = if is_stdin_copy_stage(idx, &pipeline.commands[idx]) {
+            let mut state = base.clone();
+            for (j, snap) in deltas.iter().enumerate() {
+                if j != idx
+                    && let Some(s) = snap
+                {
+                    state.merge(s.clone());
+                }
             }
-        }
+            state
+        } else {
+            all.clone()
+        };
         line_links::restore(state);
         let verdict = stage();
         all.merge(line_links::snapshot());
@@ -119,6 +124,30 @@ pub(super) fn eval_pipeline_verdict(
     });
     line_links::restore(all);
     first.combine(second)
+}
+
+fn is_stdin_copy_stage(idx: usize, cmd: &Cmd) -> bool {
+    let Cmd::Simple(s) = cmd else {
+        return false;
+    };
+    if idx == 0
+        || s.words.is_empty()
+        || super::functions::calls_defined_function(s)
+        || s.env.iter().any(|(_, w)| super::check::has_substitution(w))
+        || s.redirs.iter().any(redir_disqualifies_stdin_copy)
+    {
+        return false;
+    }
+    let (words, all_literal) = resolve_words(&s.words);
+    all_literal && classify::is_stdin_copy(&words)
+}
+
+fn redir_disqualifies_stdin_copy(redir: &Redir) -> bool {
+    match redir {
+        Redir::Write { fd, target, .. } => *fd == 0 || super::check::has_substitution(target),
+        Redir::DupFd { src, .. } => *src == 0,
+        Redir::Read { .. } | Redir::ReadWrite { .. } | Redir::HereStr(_) | Redir::HereDoc { .. } => true,
+    }
 }
 
 fn cmd_redirs(cmd: &Cmd) -> Option<&[Redir]> {

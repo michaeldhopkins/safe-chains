@@ -22,6 +22,22 @@ pub(crate) enum LinkEffect {
     Unpinned { moved: bool },
 }
 
+pub(crate) fn is_stdin_copy(words: &[String]) -> bool {
+    let Some(base) = words.first().and_then(|w| standard_base(w)) else {
+        return false;
+    };
+    let args = &words[1..];
+    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "--version") {
+        return false;
+    }
+    let effect = match canonical_cmd(base) {
+        "pax" => classify_pax(args),
+        "cpio" => classify_cpio(args),
+        _ => return false,
+    };
+    matches!(effect, LinkEffect::Transfer { sources, .. } if sources.is_empty())
+}
+
 pub(crate) fn classify_words(words: &[String], strip_env: bool) -> LinkEffect {
     let tail = strip_wrappers(words, strip_env);
     let Some(base) = tail.first().and_then(|w| standard_base(w)) else {
@@ -385,6 +401,23 @@ mod tests {
             classify("rsync -av src/ dst/ --exclude target"),
             LinkEffect::Transfer { dest: "dst/".into(), sources: vec!["src/".into()], kind: TransferKind::Copy }
         );
+    }
+
+    #[test]
+    fn is_stdin_copy_matches_only_source_free_pax_rw_and_cpio_p() {
+        let check = |line: &str| {
+            let words: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+            is_stdin_copy(&words)
+        };
+        for yes in ["pax -rw q", "/bin/pax -rw ./dst", "cpio -p q", "cpio -pdm ./dst", "/usr/bin/cpio --pass-through -d q"] {
+            assert!(check(yes), "expected true for `{yes}`");
+        }
+        for no in [
+            "pax -rw src q", "pax -w q", "pax -f archive.tar", "pax --help", "cpio -o", "cpio -D sub -p q", "cpio -p -f pat q",
+            "rsync -a -B 1024 a/b/dl q", "rsync -a src dst", "cp -RP a/b/dl q", "mv a/b/dl q", "hyperfine 'cat q/x'",
+        ] {
+            assert!(!check(no), "expected false for `{no}`");
+        }
     }
 
     proptest! {
