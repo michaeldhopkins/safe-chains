@@ -89,6 +89,12 @@ valued = [
     "-M", "-T", "-e", "-f",
 ]
 
+[command.values]
+# rsync(1) (https://download.samba.org/pub/rsync/rsync.1 — `-M, --remote-option=OPTION`):
+# `-M` consumes the rest of the word as an option for the other rsync process (which starts with
+# `-`, e.g. `-M--fake-super`); `src/handlers/coreutils/rsync_remote.rs` re-judges that option.
+glued_dash = ["-M"]
+
 [command.path_gate]
 # `--rsh`/`-e` is the remote SHELL rsync EXECUTES to reach the far side. Its value is a command
 # line, judged by the rsync handler (rsync_shell.rs): ssh or rsh with plain options, or a program

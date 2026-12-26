@@ -28,6 +28,26 @@ pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Optio
             fail!("'{owner}': `{flag}` in values.number or values.ends_at_dollar must be in `valued`");
         }
     }
+    if !rules.glued_dash.is_empty() && rules.short_value != crate::value_rules::ShortValue::RestOfWord {
+        fail!("'{owner}': values.glued_dash requires default rest_of_word short_value");
+    }
+    for flag in &rules.glued_dash {
+        let b = flag.as_bytes();
+        let short = b.len() == 2 && b[0] == b'-' && b[1].is_ascii() && !matches!(b[1], b'-' | b'=');
+        if !short {
+            fail!("'{owner}': `{flag}` in values.glued_dash must be a single-letter short flag");
+        }
+        if !policy.valued.contains(flag) || policy.standalone.contains(flag) {
+            fail!("'{owner}': `{flag}` in values.glued_dash must be strictly in `valued` (not standalone or optional_valued)");
+        }
+        if rules.glued.contains(flag)
+            || rules.glued_number.contains(flag)
+            || rules.number.contains(flag)
+            || rules.ends_at_dollar.contains(flag)
+        {
+            fail!("'{owner}': `{flag}` in values.glued_dash cannot also appear in glued, glued_number, number, or ends_at_dollar");
+        }
+    }
     for flag in rules.glued.iter().chain(&rules.glued_number) {
         policy.standalone.push(flag.clone());
         policy.valued.push(flag.clone());

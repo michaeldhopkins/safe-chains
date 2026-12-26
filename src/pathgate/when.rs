@@ -60,16 +60,28 @@ fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn Fl
                 {
                     return ClauseMatch::Glued(rest);
                 }
-            } else if let Some(p) = prefix.find(&f[1..]) {
-                if clause.value.is_empty() {
-                    return ClauseMatch::Present;
+            } else {
+                let mut fallback: Option<ClauseMatch<'a>> = None;
+                for (p, _) in prefix.match_indices(&f[1..]) {
+                    if clause.value.is_empty() {
+                        return ClauseMatch::Present;
+                    }
+                    let rest = &cluster[p + 1..];
+                    if rest.is_empty() {
+                        fallback = Some(ClauseMatch::Separate);
+                    } else {
+                        let v = strip_value_delimiter(rest).unwrap_or(rest);
+                        if clause.value.iter().any(|w| w == v) {
+                            return ClauseMatch::Glued(v);
+                        }
+                        if fallback.is_none() {
+                            fallback = Some(ClauseMatch::Glued(v));
+                        }
+                    }
                 }
-                let rest = &cluster[p + 1..];
-                return if rest.is_empty() {
-                    ClauseMatch::Separate
-                } else {
-                    ClauseMatch::Glued(strip_value_delimiter(rest).unwrap_or(rest))
-                };
+                if let Some(found) = fallback {
+                    return found;
+                }
             }
         }
     }
@@ -178,11 +190,24 @@ mod tests {
     use crate::pathgate::Shape;
     use crate::value_rules::NextWords;
 
-    struct ValuedFlag(&'static str);
+    struct ValuedFlag {
+        valued: &'static str,
+        glued_dash: Option<&'static str>,
+    }
+
+    impl ValuedFlag {
+        const fn plain(valued: &'static str) -> Self {
+            Self { valued, glued_dash: None }
+        }
+
+        const fn granted(valued: &'static str) -> Self {
+            Self { valued, glued_dash: Some(valued) }
+        }
+    }
 
     impl FlagLookup for ValuedFlag {
         fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
-            if flag != self.0 {
+            if flag != self.valued {
                 return None;
             }
             Some(match next.map(Token::as_str) {
@@ -191,6 +216,10 @@ mod tests {
                 Some(w) if w.starts_with('-') => NextWords::Either,
                 Some(_) => NextWords::One,
             })
+        }
+
+        fn allows_glued_dash(&self, flag: &str) -> bool {
+            self.glued_dash == Some(flag)
         }
     }
 
@@ -212,7 +241,7 @@ mod tests {
                 positional: Some(Role::Read),
                 flags: HashMap::new(),
             });
-            let lookup = ValuedFlag("-l");
+            let lookup = ValuedFlag::plain("-l");
             let shadowed = toks(&["cmd".into(), "-l".into(), format!("{clause_flag}={val}")]);
             let separated = toks(&["cmd".into(), "-l".into(), plain, format!("{clause_flag}={val}")]);
             prop_assert_eq!(resolve_when_roles(&spec, &shadowed, &lookup).0, Role::Write);
@@ -232,13 +261,13 @@ mod tests {
                 positional: Some(Role::Write),
                 flags: HashMap::new(),
             });
-            let lookup = ValuedFlag("-l");
+            let lookup = ValuedFlag::plain("-l");
             let clustered = toks(&["cmd".into(), format!("-{front}{target}"), "a".into()]);
             prop_assert_eq!(resolve_when_roles(&spec, &clustered, &lookup).0, Role::Write);
         }
 
         #[test]
-        fn a_raising_clause_stops_at_dash_or_equals_only_after_a_valued_letter(
+        fn a_raising_clause_stops_at_dash_only_after_an_explicit_glued_dash_grant(
             front in "[A-Z]",
             target in "[a-z]",
             sep in prop_oneof![Just("-"), Just("--"), Just("=")],
@@ -250,12 +279,15 @@ mod tests {
                 positional: Some(Role::Write),
                 flags: HashMap::new(),
             });
-            let undeclared = ValuedFlag("-M");
+            let plain_valued = ValuedFlag::plain("-M");
+            let granted = ValuedFlag::granted("-M");
             prop_assume!(front != "M");
             let behind_undeclared = toks(&["cmd".into(), format!("-{front}{sep}{target}"), "a".into()]);
-            prop_assert_eq!(resolve_when_roles(&spec, &behind_undeclared, &undeclared).0, Role::Write);
-            let behind_valued = toks(&["cmd".into(), format!("-M{sep}{target}"), "a".into()]);
-            prop_assert_eq!(resolve_when_roles(&spec, &behind_valued, &undeclared).0, Role::Read);
+            prop_assert_eq!(resolve_when_roles(&spec, &behind_undeclared, &granted).0, Role::Write);
+            let behind_m = toks(&["cmd".into(), format!("-M{sep}{target}"), "a".into()]);
+            prop_assert_eq!(resolve_when_roles(&spec, &behind_m, &plain_valued).0, Role::Write);
+            let want_granted = if sep == "=" { Role::Write } else { Role::Read };
+            prop_assert_eq!(resolve_when_roles(&spec, &behind_m, &granted).0, want_granted);
         }
     }
 }

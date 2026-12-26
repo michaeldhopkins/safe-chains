@@ -194,13 +194,24 @@
 #                              #   the rest of it as options (less), or takes
 #                              #   it only when it is one (ag -C).
 # ends_at_dollar = ["-P"]      # the value ends at `$` and options follow (less).
+# glued_dash = ["-M"]          # exact grant: this short option's glued value
+#                              #   may begin with `-`, ending the short-cluster
+#                              #   path scan at `-` right after it (rsync `-M`).
+#                              #   Never inferred from `valued`; add only when
+#                              #   upstream docs or source prove the option
+#                              #   consumes the rest of the word. Must be a
+#                              #   1-letter flag strictly in `valued`, with
+#                              #   default `rest_of_word` short_value. `=` never
+#                              #   ends the scan.
 # dashed_value = true          # a valued flag takes the next word even when it
 #                              #   starts with `-` (xxd, uniq), so a command
 #                              #   bounded by `max_positional` needs it.
 #
-# `glued` and `glued_number` flags are declared there only. `number` and
-# `ends_at_dollar` flags must be in `valued`. A valued flag followed by `--` is
-# never approved, on any command: getopt takes the `--` as the value.
+# `glued` and `glued_number` flags are declared there only. `number`,
+# `ends_at_dollar` and `glued_dash` flags must be in `valued` (`glued_dash`
+# strictly in `valued`, never `standalone` or `optional_valued`). A valued flag
+# followed by `--` is never approved, on any command: getopt takes the `--` as
+# the value.
 #
 # optional_word = [                      # optional value that may be the NEXT word
 #     "-j", "--jobs",                     #   when that word is not itself a flag

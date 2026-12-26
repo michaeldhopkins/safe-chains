@@ -35,12 +35,12 @@ pub(super) fn strip_value_delimiter(glued: &str) -> Option<&str> {
 pub(super) fn cluster_prefix<'a>(cluster: &'a str, lookup: &dyn FlagLookup) -> &'a str {
     let bytes = cluster.as_bytes();
     for (i, &b) in bytes.iter().enumerate() {
-        if matches!(b, b'-' | b'=') && i > 0 {
+        if b == b'-' && i > 0 {
             let prev = bytes[i - 1];
             if prev.is_ascii() && !matches!(prev, b'-' | b'=') {
                 let flag = [b'-', prev];
                 if let Ok(short) = std::str::from_utf8(&flag)
-                    && lookup.is_declared_valued_short(short)
+                    && lookup.allows_glued_dash(short)
                 {
                     return &cluster[..i];
                 }
@@ -77,9 +77,8 @@ pub(super) trait FlagLookup {
     fn is_declared_whole_option(&self, _token: &str) -> bool {
         false
     }
-    fn is_declared_valued_short(&self, flag: &str) -> bool {
-        let probe = Token::from_raw("x".to_string());
-        matches!(self.next_words(flag, Some(&probe)), Some(NextWords::One))
+    fn allows_glued_dash(&self, _flag: &str) -> bool {
+        false
     }
 }
 
@@ -122,8 +121,8 @@ impl FlagLookup for RegistryLookup<'_> {
         crate::registry::policy::is_declared_whole_option(self.cmd, self.sub, token)
     }
 
-    fn is_declared_valued_short(&self, flag: &str) -> bool {
-        crate::registry::policy::is_declared_valued_short(self.cmd, self.sub, flag)
+    fn allows_glued_dash(&self, flag: &str) -> bool {
+        crate::registry::policy::allows_glued_dash(self.cmd, self.sub, flag)
     }
 }
 
@@ -145,9 +144,10 @@ pub(super) fn match_flag<'a>(
             let (role, values, consumed) = separate_value(role, flag, tokens, i, lookup);
             return Some((vec![(role, values)], consumed));
         }
-        if let Some(v) = t.strip_prefix(flag.as_str()).and_then(strip_value_delimiter) {
-            let values = if flag.len() == 2 && flag.starts_with('-') { FlagValues::both(&t[2..], v) } else { FlagValues::one(v) };
-            return Some((vec![(role, values)], Consumed::Fixed(1)));
+        if flag.len() > 2
+            && let Some(v) = t.strip_prefix(flag.as_str()).and_then(strip_value_delimiter)
+        {
+            return Some((vec![(role, FlagValues::one(v))], Consumed::Fixed(1)));
         }
     }
     let cluster = t.strip_prefix('-').filter(|c| !c.starts_with('-') && !c.is_empty())?;
@@ -167,7 +167,7 @@ pub(super) fn match_flag<'a>(
     let mut matches: Vec<(usize, &str, Role)> = flags
         .iter()
         .filter(|(flag, _)| flag.len() == 2 && flag.starts_with('-'))
-        .filter_map(|(flag, &role)| prefix.find(&flag[1..]).map(|p| (p, flag.as_str(), role)))
+        .flat_map(|(flag, &role)| prefix.match_indices(&flag[1..]).map(move |(p, _)| (p, flag.as_str(), role)))
         .collect();
     if matches.is_empty() {
         return None;
@@ -195,6 +195,9 @@ pub(super) fn match_flag<'a>(
 
 fn separate_value<'a>(role: Role, flag: &str, tokens: &'a [Token], i: usize, lookup: &dyn FlagLookup) -> (Role, FlagValues<'a>, Consumed) {
     let Some(next) = tokens.get(i + 1) else {
+        if role == Role::Ignore && lookup.next_words(flag, None) == Some(NextWords::None) {
+            return (role, FlagValues::none(), Consumed::Fixed(1));
+        }
         return (role, FlagValues::one(""), Consumed::Fixed(2));
     };
     let words = lookup
@@ -226,11 +229,16 @@ mod tests {
     struct PolicyLookup {
         standalone: Vec<String>,
         valued: Vec<String>,
+        glued_dash: Vec<String>,
     }
 
     impl PolicyLookup {
         fn new(standalone: &[String], valued: &[String]) -> Self {
-            Self { standalone: standalone.to_vec(), valued: valued.to_vec() }
+            Self { standalone: standalone.to_vec(), valued: valued.to_vec(), glued_dash: Vec::new() }
+        }
+
+        fn with_glued_dash(standalone: &[String], valued: &[String], glued_dash: &[String]) -> Self {
+            Self { standalone: standalone.to_vec(), valued: valued.to_vec(), glued_dash: glued_dash.to_vec() }
         }
     }
 
@@ -242,6 +250,10 @@ mod tests {
 
         fn is_declared_whole_option(&self, token: &str) -> bool {
             token.len() > 2 && (self.standalone.contains_flag(token) || self.valued.contains_flag(token))
+        }
+
+        fn allows_glued_dash(&self, flag: &str) -> bool {
+            self.glued_dash.iter().any(|f| f == flag)
         }
     }
 
@@ -270,14 +282,15 @@ mod tests {
                 match_flag(&flags, &separate, 1, &lookup),
                 Some((vec![(Role::Write, FlagValues::one(value.as_str()))], Consumed::Fixed(2)))
             );
-            prop_assert_eq!(
-                match_flag(&flags, &equals, 1, &lookup),
-                Some((vec![(Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
-            );
-            prop_assert_eq!(
-                match_flag(&flags, &clustered_equals, 1, &lookup),
-                Some((vec![(Role::Write, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
-            );
+            let expected_eq_step = if value.ends_with(letter.as_str()) { Consumed::Either } else { Consumed::Fixed(1) };
+            let eq_match = match_flag(&flags, &equals, 1, &lookup).expect("equals must match");
+            prop_assert_eq!(eq_match.0[0], (Role::Write, FlagValues::both(equals_str.as_str(), value.as_str())));
+            prop_assert_eq!(eq_match.0.len(), 1 + value.matches(letter.as_str()).count());
+            prop_assert_eq!(eq_match.1, expected_eq_step);
+            let ceq_match = match_flag(&flags, &clustered_equals, 1, &lookup).expect("clustered equals must match");
+            prop_assert_eq!(ceq_match.0[0], (Role::Write, FlagValues::both(equals_str.as_str(), value.as_str())));
+            prop_assert_eq!(ceq_match.0.len(), 1 + value.matches(letter.as_str()).count());
+            prop_assert_eq!(ceq_match.1, expected_eq_step);
             prop_assert_eq!(
                 match_flag(&flags, &clustered, 1, &lookup),
                 Some((vec![(Role::Write, FlagValues::one(value.as_str()))], expected_cluster_step))
@@ -308,10 +321,10 @@ mod tests {
                 match_flag(&flags, &short_sep, 1, &standalone),
                 Some((vec![(Role::Ignore, FlagValues::none())], Consumed::Fixed(1)))
             );
-            prop_assert_eq!(
-                match_flag(&flags, &short_eq, 1, &standalone),
-                Some((vec![(Role::Ignore, FlagValues::both(equals_str.as_str(), value.as_str()))], Consumed::Fixed(1)))
-            );
+            let short_eq_match = match_flag(&flags, &short_eq, 1, &standalone).expect("short_eq must match");
+            prop_assert_eq!(short_eq_match.0[0], (Role::Ignore, FlagValues::both(equals_str.as_str(), value.as_str())));
+            prop_assert_eq!(short_eq_match.0.len(), 1 + value.matches(letter.as_str()).count());
+            prop_assert_eq!(short_eq_match.1, Consumed::Fixed(1));
             prop_assert_eq!(
                 match_flag(&flags, &long_sep, 1, &standalone),
                 Some((vec![(Role::Ignore, FlagValues::none())], Consumed::Fixed(1)))
@@ -406,7 +419,7 @@ mod tests {
         }
 
         #[test]
-        fn dash_or_equals_stops_a_cluster_only_after_a_declared_valued_letter(
+        fn dash_stops_a_cluster_only_after_an_explicit_glued_dash_grant_and_equals_never_stops(
             front in "[A-Z]",
             target in "[a-z]",
             sep in prop_oneof![Just("-"), Just("--"), Just("=")],
@@ -418,18 +431,45 @@ mod tests {
             let standalone = PolicyLookup::new(std::slice::from_ref(&front_flag), std::slice::from_ref(&short));
             let undeclared = PolicyLookup::new(&[], std::slice::from_ref(&short));
             let valued = PolicyLookup::new(&[], &[front_flag.clone(), short.clone()]);
+            let granted = PolicyLookup::with_glued_dash(&[], &[front_flag.clone(), short.clone()], std::slice::from_ref(&front_flag));
             let token = format!("-{front}{sep}{target}");
             let separate = toks(&["cmd", &token, &value]);
             let glued = toks(&["cmd", &format!("{token}{value}")]);
-            for lookup in [&standalone, &undeclared] {
-                let sep_match = match_flag(&flags, &separate, 1, lookup).expect("must judge target after no-value letter");
+            for lookup in [&standalone, &undeclared, &valued] {
+                let sep_match = match_flag(&flags, &separate, 1, lookup).expect("must judge target without explicit grant");
                 prop_assert_eq!(sep_match.0, vec![(Role::Write, FlagValues::one(value.as_str()))]);
                 prop_assert_eq!(sep_match.1, Consumed::Either);
-                let glued_match = match_flag(&flags, &glued, 1, lookup).expect("must judge glued target after no-value letter");
+                let glued_match = match_flag(&flags, &glued, 1, lookup).expect("must judge glued target without explicit grant");
                 prop_assert_eq!(glued_match.0[0].0, Role::Write);
             }
-            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), None);
-            prop_assert_eq!(match_flag(&flags, &glued, 1, &valued), None);
+            if sep == "=" {
+                let sep_match = match_flag(&flags, &separate, 1, &granted).expect("equals never stops scan");
+                prop_assert_eq!(sep_match.0, vec![(Role::Write, FlagValues::one(value.as_str()))]);
+                let glued_match = match_flag(&flags, &glued, 1, &granted).expect("equals never stops glued scan");
+                prop_assert_eq!(glued_match.0[0].0, Role::Write);
+            } else {
+                prop_assert_eq!(match_flag(&flags, &separate, 1, &granted), None);
+                prop_assert_eq!(match_flag(&flags, &glued, 1, &granted), None);
+            }
+            let repeated = toks(&["cmd", &format!("-{target}{sep}{target}"), &value]);
+            let rep_match = match_flag(&flags, &repeated, 1, &valued).expect("must judge repeated path letter");
+            prop_assert_eq!(rep_match.0.len(), 2);
+            prop_assert_eq!(rep_match.0[1], (Role::Write, FlagValues::one(value.as_str())));
+        }
+
+        #[test]
+        fn single_dash_long_flag_with_equals_matches_its_value(
+            name in "[a-z]{2,8}",
+            value in "[a-z0-9./~=-]{1,12}",
+        ) {
+            let flag = format!("-{name}");
+            let flags = HashMap::from([(flag.clone(), Role::Write)]);
+            let lookup = PolicyLookup::new(&[], std::slice::from_ref(&flag));
+            let token = toks(&["cmd", &format!("{flag}={value}")]);
+            prop_assert_eq!(
+                match_flag(&flags, &token, 1, &lookup),
+                Some((vec![(Role::Write, FlagValues::one(value.as_str()))], Consumed::Fixed(1)))
+            );
         }
     }
 }

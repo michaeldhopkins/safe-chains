@@ -53,6 +53,11 @@ pub struct ValueRules {
     /// Flags whose value ends at a `$`, after which the program reads options again.
     #[serde(default)]
     pub ends_at_dollar: Vec<String>,
+    /// Named short options whose glued value may begin with `-`, ending the short-cluster path
+    /// scan at `-` right after that option letter. Never inferred from `valued`; add an entry only
+    /// when the tool's documentation or source proves the option consumes the rest of the word.
+    #[serde(default)]
+    pub glued_dash: Vec<String>,
     /// The program takes the next word as a valued flag's value even when it starts with `-`, so
     /// that word is no flag and the words after it are not the value.
     #[serde(default)]
