@@ -1121,8 +1121,8 @@ because = "retargets the working tree git acts on"
 shape = "data-path"
 because = "retargets the index"
 [env.GIT_OBJECT_DIRECTORY]
-shape = "data-path"
-because = "retargets object storage"
+shape = "exec-path"
+because = "retargets object storage: objects are written there and what history holds is read from there"
 [env.GIT_ALTERNATE_OBJECT_DIRECTORIES]
 shape = "data-path"
 because = "additional object directories to read"
@@ -2636,4 +2636,16 @@ shape = "opaque"
 twin_flag = "iperf -c 127.0.0.1 --fileinput {v}"
 twin_base = "iperf -c 127.0.0.1"
 because = "iperf2 reads this local file and transmits its bytes over the network, the environment spelling of --fileinput"
+measured = false
+[env.RUSTC_LOG_OUTPUT_TARGET]
+shape = "data-write"
+because = "rustc writes its debug log to this file"
+measured = false
+[env.RUSTC_ICE]
+shape = "data-write"
+because = "rustc writes its crash report into this folder, and `0` turns the report off"
+measured = false
+[env.LIBRARY_PATH]
+shape = "exec-path"
+because = "the linker takes libraries from these folders into what it builds"
 measured = false

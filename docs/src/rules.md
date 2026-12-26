@@ -71,7 +71,7 @@ $ safe-chains config list
 /Users/you/work/acme/.safe-chains.toml (pinned, so its rules apply here)
   command myco: subcommands deploy, status, logs
 
-Built in: 1621 commands. `safe-chains --list-commands` lists them.
+Built in: 1633 commands. `safe-chains --list-commands` lists them.
 To remove a rule from ~/.config/safe-chains.toml: safe-chains config remove command NAME, or safe-chains config remove grant PATH.
 ```
 

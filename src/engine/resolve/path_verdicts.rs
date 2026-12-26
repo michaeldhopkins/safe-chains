@@ -134,6 +134,14 @@ pub(crate) fn execute_file_verdict(path: &str) -> Verdict {
     named.map_or(whole, |v| v.combine(whole))
 }
 
+/// Whether `path` names code of the project's own, whatever level the line is read at: the level
+/// decides what the command may do, and this only where its source may come from.
+pub(super) fn is_the_projects_own_code(path: &str) -> bool {
+    let developer = crate::engine::authoring::default_levels().iter().find(|level| level.name == "developer");
+    let _level = developer.map(crate::engine::bridge::enter_eval_level);
+    execute_file_verdict(path) != Verdict::Denied
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;

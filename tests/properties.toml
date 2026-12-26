@@ -805,6 +805,7 @@ owed = [
 "src/registry/build_sub.rs" = ["aliases_inherit_the_canonical_declaration"]
 "src/registry/build_validate.rs" = ["mixing_flat_fields_with_subs_names_every_conflicting_field"]
 "src/registry/deny.rs" = ["subcommand_deny_matches_across_arbitrary_pre_flags_and_never_matches_other_subs"]
+"src/registry/salvage.rs" = ["a_stray_key_lifts_no_limit"]
 "src/registry/user_schema.rs" = ["unknown_top_level_key_is_rejected_with_key_and_line", "unknown_section_key_is_rejected_with_key_and_line"]
 "src/registry/hard_limits.rs" = [
   "blocks_custom_override_refuses_safe_chains_and_every_agent",

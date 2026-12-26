@@ -259,13 +259,15 @@ pub fn explain_with_coverage_at_level(command: &str, engine_level: Option<&'stat
 }
 
 /// The auto-approve ceiling the HOOK evaluates at, from the write-protected user config
-/// (`~/.config/safe-chains.toml`, `level = "…"`). No config, or an unknown name → the default
-/// `developer` band (`SafeWrite`, no engine level) — fail-safe. Honored ONLY from the user config,
-/// never a repo `.safe-chains.toml`; the file is write-denied, so an agent cannot set its own ceiling.
+/// (`~/.config/safe-chains.toml`, `level = "…"`). No level stated → the default `developer` band
+/// (`SafeWrite`, no engine level). A stated name no level has is a limit we cannot read, so the
+/// strictest one applies. Honored ONLY from the user config, never a repo `.safe-chains.toml`; the
+/// file is write-denied, so an agent cannot set its own ceiling.
 pub fn configured_hook_ceiling() -> (SafetyLevel, Option<&'static engine::level::Level>) {
-    registry::user_config_level()
-        .and_then(|name| level_ceiling(&name))
-        .unwrap_or((SafetyLevel::SafeWrite, None))
+    let Some(name) = registry::user_config_level() else {
+        return (SafetyLevel::SafeWrite, None);
+    };
+    level_ceiling(&name).or_else(|| level_ceiling("paranoid")).unwrap_or((SafetyLevel::Inert, None))
 }
 
 /// Classify `command` with the harness-supplied directory context installed (HP-19), so

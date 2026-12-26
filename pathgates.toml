@@ -1395,7 +1395,7 @@ flags = { "--archive" = "read" }
 # instead of `/path`, which slips every shield anchored to a LOCATION rather than a name. The
 # handler gates the stripped form; tsc's flag and positional roles stay declarative in its own TOML.
 [roles.tsc]
-handler = "tsc_response_file"
+handler = "at_file"
 
 # `ghostty +validate-config --config-file=X` parses X and reports its errors. It reads exactly the
 # file it is named, so `read` — and reading it is the whole operation, which is why it is gated at
@@ -1524,3 +1524,7 @@ flags = { "-f" = "exec", "--file" = "exec", "-s" = "exec", "--log-file" = "write
 # by the command's own `[command.path_gate]`.
 [roles.gotestsum]
 handler = "gotestsum_raw_command"
+
+# `-e @FILE` reads variables from FILE; the positional role stays in ansible-playbook's own TOML.
+[roles.ansible-playbook]
+handler = "at_file"

@@ -6,6 +6,7 @@ pub(crate) use deny::rule_steps;
 mod entries;
 pub mod folder_config;
 mod insert;
+mod salvage;
 pub(crate) mod user_schema;
 pub(crate) use custom::denied_as_spelled;
 pub(crate) use entries::{builtin_name, builtin_name as canonical_name, deny_rules, has_deny_rules, name_of, spec_for};
@@ -38,12 +39,11 @@ mod passthrough_gate;
 pub(crate) mod policy;
 pub(crate) mod types;
 
+use crate::parse::Token;
+use crate::verdict::Verdict;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 pub use user_schema::compact_toml_error;
-
-use crate::parse::Token;
-use crate::verdict::Verdict;
 
 pub use build::{build_registry, load_toml};
 pub(crate) use custom::user_config_level;

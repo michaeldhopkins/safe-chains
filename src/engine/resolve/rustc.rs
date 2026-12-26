@@ -2,6 +2,7 @@
 
 use super::capability::{executes, observe_process, observes, observes_path, overwrites, worst};
 use super::locus::{classify_locus, write_locus};
+use super::path_verdicts::is_the_projects_own_code;
 use crate::engine::facet::{Capability, ExecutionTrust, LocalLocus, Profile, Scale};
 use crate::parse::Token;
 use crate::policy::consumes_next_value;
@@ -110,11 +111,15 @@ pub(super) fn resolve_rustc(tokens: &[Token]) -> Profile {
 
     let mut caps: Vec<Capability> = Vec::new();
     for src in &parsed.sources {
-        caps.push(if *src == "-" {
-            observes(LocalLocus::Process, Scale::Single, "rustc reads source from stdin")
-        } else {
-            observes_path(src, Scale::Single, "rustc reads the source file")
-        });
+        if *src == "-" {
+            return worst("rustc: source from stdin can come from anywhere — worst-cased (§0)");
+        }
+        // A source decides what else the compiler reads and prints (`include!`), so it is judged
+        // as code, by the rule `cargo --manifest-path` takes: the project's own, or asked about.
+        if !is_the_projects_own_code(src) {
+            return worst("rustc: the source is not the project's own — worst-cased (§0)");
+        }
+        caps.push(observes_path(src, Scale::Single, "rustc reads the source file"));
     }
     for spec_path in &parsed.target_specs {
         caps.push(executes(classify_locus(spec_path), ExecutionTrust::CallerFile, "rustc loads target specification"));

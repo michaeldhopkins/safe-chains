@@ -27,9 +27,9 @@ mod zip;
 /// Names known to `dispatch` — the test guard checks the TOML uses exactly these.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
-    "ar_archive", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "gotestsum_raw_command", "jj_destination",
-    "jj_repository", "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode", "syntax_read",
-    "textutil_mode", "tsc_response_file", "xattr_mode", "xcodebuild_settings", "yq_program", "zip_mode",
+    "ar_archive", "at_file", "defaults_domain", "deno_check", "exiftool_mode", "git_diff", "git_mv", "gotestsum_raw_command",
+    "jj_destination", "jj_repository", "jq_program", "jupytext_mode", "mtree_mode", "ncu_mode", "pax_mode", "plutil_mode", "rdfind_mode",
+    "syntax_read", "textutil_mode", "xattr_mode", "xcodebuild_settings", "yq_program", "zip_mode",
 ];
 
 pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
@@ -52,7 +52,7 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
         "rdfind_mode" => rdfind_mode(tokens),
         "syntax_read" => deno::syntax_read(tokens) || crate::handlers::interpreter::syntax_check_operand(tokens),
         "textutil_mode" => textutil_mode(tokens),
-        "tsc_response_file" => tsc_response_file(tokens),
+        "at_file" => at_file(tokens),
         "xattr_mode" => xattr::mode(tokens),
         "xcodebuild_settings" => xcodebuild_settings(tokens),
         "yq_program" => jq::yq_program(tokens),
@@ -61,6 +61,9 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
     }
 }
 
+/// `@FILE`: tsc splices a response file in as arguments, and `ansible-playbook -e @FILE` (also
+/// glued to the flag) reads variables from it.
+///
 /// `tsc @FILE` — a RESPONSE FILE: tsc opens FILE and splices its contents in as arguments.
 ///
 /// The declarative gate cannot see this, because the token it judges is `@/path`, and `@/path`
@@ -78,8 +81,12 @@ pub(super) fn dispatch(name: &str, tokens: &[Token]) -> bool {
 /// line. Composes with tsc's co-located `[command.path_gate]` rather than replacing it —
 /// `should_deny` ORs the central and co-located gates, so the flag/positional roles stay
 /// declared as data in `commands/tools/tsc.toml`.
-fn tsc_response_file(tokens: &[Token]) -> bool {
-    tokens[1..].iter().filter_map(|t| t.as_str().strip_prefix('@')).any(|path| gate(Role::Read, path))
+fn at_file(tokens: &[Token]) -> bool {
+    let named = |word: &str| match word.strip_prefix('-') {
+        Some(flag) => flag.split_once('@').map(|(_, path)| path.to_string()),
+        None => word.strip_prefix('@').map(str::to_string),
+    };
+    tokens[1..].iter().filter_map(|t| named(t.as_str())).any(|path| gate(Role::Read, &path))
 }
 
 /// `exiftool [-TAG=VALUE …] files…` — a tag ASSIGNMENT rewrites the file's metadata in place;

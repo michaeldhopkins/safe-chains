@@ -34,11 +34,13 @@ pub(crate) fn is_hooks_root_component(component: &str) -> bool {
     })
 }
 
+/// A hooks config, or the folder that holds one: whatever puts a tree there (`cp -R`, `mv`,
+/// `git worktree add`) supplies the `hooks.json` with it.
 pub(super) fn matches_hooks_config(path: &str, fold: bool) -> bool {
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
     parts.windows(2).any(|pair| {
         is_hooks_root_component(pair[0]) && (component_may_name(pair[1], "hooks.json", fold) || glob_names_protected(pair[1], "hooks.json"))
-    })
+    }) || parts.last().is_some_and(|last| is_hooks_root_component(last))
 }
 
 pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {

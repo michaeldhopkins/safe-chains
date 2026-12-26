@@ -18,6 +18,7 @@ pub(crate) mod project_scan;
 use super::build::load_toml;
 use super::deny::DenyRule;
 use super::entries::{Table, table};
+use super::salvage::{limits_of_an_invalid_file, parse_level};
 use super::types::CommandSpec;
 use super::user_schema::{HANDLER_REFUSAL, TrustedEntry, load_custom_entries, validate_user_config};
 
@@ -136,13 +137,9 @@ fn parse_trusted(source: &str) -> Vec<TrustedEntry> {
     validate_user_config(source).map(|c| c.trusted).unwrap_or_default()
 }
 
-fn parse_level(source: &str) -> Option<String> {
-    validate_user_config(source).ok()?.level
-}
-
 /// The `level = "…"` ceiling from the USER config (`~/.config/safe-chains.toml`) only — the
 /// write-protected location an agent cannot rewrite. Returns the raw name (the caller validates it
-/// against the known levels; an unknown name falls back to the default band). `None` when no config,
+/// against the known levels; an unknown name is the strictest level). `None` when no config,
 /// no `level`, or local config is disabled (`SAFE_CHAINS_NO_LOCAL`). The repo file (`find_repo_custom`)
 /// is NEVER consulted here — a repo `.safe-chains.toml` cannot raise the ceiling (the agent writes it).
 pub(crate) fn user_config_level() -> Option<String> {
@@ -174,8 +171,9 @@ pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
     load_custom_file(source, "custom-user", path).0.len()
 }
 
-/// The entries that may approve, the deny rules, and the pins.
-fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CommandSpec>, Vec<DenyRule>, Vec<TrustedEntry>) {
+/// The entries that may approve, the deny rules, the pins, and whether the file was sound. An
+/// unsound file approves nothing, and its pins only carry the project file's deny rules.
+fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CommandSpec>, Vec<DenyRule>, Vec<TrustedEntry>, bool) {
     // Every way a definition can be invalid is reported, never a panic: a hook that aborts lets
     // the harness proceed.
     match load_custom_entries(source, category) {
@@ -184,11 +182,12 @@ fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CommandSp
                 refuse_entry(path, &crate::sanitize_display(name));
             }
             let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
-            (specs, loaded.denies, loaded.trusted)
+            (specs, loaded.denies, loaded.trusted, true)
         }
         Err(why) => {
             skip(path, &why);
-            Default::default()
+            let (denies, pins) = limits_of_an_invalid_file(source);
+            (Vec::new(), denies, pins, false)
         }
     }
 }
@@ -351,16 +350,19 @@ pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
     let (mut person, mut project) = (Vec::new(), Vec::new());
     let mut denies = Vec::new();
     let mut trusted = Vec::new();
+    let mut sound = true;
     if let Some(path) = find_user_custom()
         && let Ok(source) = fs::read_to_string(&path)
     {
-        (person, denies, trusted) = load_custom_file(&source, "custom-user", &path);
+        (person, denies, trusted, sound) = load_custom_file(&source, "custom-user", &path);
     }
 
     let warnings = if let Some(start) = search_start() {
         let scan = project_scan::scan_from_with_climb(&start, &trusted, climbs());
         if let Some((_, entries)) = scan.active {
-            project = entries.specs;
+            if sound {
+                project = entries.specs;
+            }
             denies.extend(entries.denies);
         }
         scan.warnings

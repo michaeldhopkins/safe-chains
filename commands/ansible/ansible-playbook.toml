@@ -21,4 +21,5 @@ valued = [
 examples_denied = ["ansible-playbook -C --become --list-hosts play.yml", "ansible-playbook --check --become --list-hosts play.yml"]
 
 [command.path_gate]
+positional = "read"
 flags = { "--inventory" = "exec", "-i" = "exec" }

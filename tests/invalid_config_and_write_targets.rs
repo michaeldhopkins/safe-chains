@@ -157,14 +157,8 @@ fn rustc_on_a_source_outside_the_project_asks() {
     let downloads = format!("rustc --crate-type lib {}/Downloads/repo/lib.rs", spot.home.display());
     spot.judge(
         &[
-            "rustc /tmp/evil.rs",
-            "rustc ~/x.rs",
-            "rustc ../other/x.rs",
-            "rustc /etc/passwd",
-            "rustc -- /tmp/evil.rs",
-            "rustc -",
-            "cat /tmp/evil.rs | rustc -",
-            &downloads,
+            "rustc /tmp/evil.rs", "rustc ~/x.rs", "rustc ../other/x.rs", "rustc /etc/passwd", "rustc -- /tmp/evil.rs", "rustc -",
+            "cat /tmp/evil.rs | rustc -", &downloads,
         ],
         &["rustc x.rs", "rustc src/main.rs", "rustc --crate-type lib ./src/lib.rs"],
     );
@@ -175,10 +169,7 @@ fn environment_values_that_write_or_redirect_outside_the_project_ask() {
     let spot = place();
     let mut asks = Vec::new();
     for setting in [
-        "RUSTC_LOG_OUTPUT_TARGET=~/.zshrc",
-        "RUSTC_ICE=~/x",
-        "LIBRARY_PATH=/tmp/evil",
-        "LIBRARY_PATH=./lib:/tmp/evil",
+        "RUSTC_LOG_OUTPUT_TARGET=~/.zshrc", "RUSTC_ICE=~/x", "LIBRARY_PATH=/tmp/evil", "LIBRARY_PATH=./lib:/tmp/evil",
         "GIT_OBJECT_DIRECTORY=~/x",
     ] {
         for command in ["cargo build", "rustc src/main.rs", "git add a", "ls"] {
@@ -193,7 +184,7 @@ fn environment_values_that_write_or_redirect_outside_the_project_ask() {
             "RUSTC_LOG_OUTPUT_TARGET=.scratch/log cargo build",
             "RUSTC_ICE=0 cargo build",
             "LIBRARY_PATH=./lib cargo build",
-            "GIT_OBJECT_DIRECTORY=.git/objects git log",
+            "GIT_OBJECT_DIRECTORY=scratch/objects git log",
         ],
     );
 }
@@ -213,9 +204,5 @@ fn ansible_playbook_does_not_open_a_credential() {
         }
     }
     let asks: Vec<&str> = asks.iter().map(String::as_str).collect();
-    spot.judge(
-        &asks,
-        &["ansible-playbook --list-hosts play.yml", "ansible-playbook --check --list-hosts play.yml -e @vars.yml"],
-    );
+    spot.judge(&asks, &["ansible-playbook --list-hosts play.yml", "ansible-playbook --check --list-hosts play.yml -e @vars.yml"]);
 }
-
