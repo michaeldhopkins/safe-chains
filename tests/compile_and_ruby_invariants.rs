@@ -82,7 +82,11 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "gfortran -fpass-plugin=/tmp/x.so a.f90",
         "gfortran -fuse-ld=/tmp/ld a.f90",
         "gfortran -specs=/tmp/x a.f90",
-        "gfortran -Wl,-rpath,/opt/homebrew/lib a.f90",
+        "gfortran -Wl,-Map,/etc/x a.f90",
+        "gfortran -Wl,-plugin,/tmp/evil.so a.f90",
+        "gfortran -Wl,-o,/etc/x a.f90",
+        "gfortran -Wl,-T,/tmp/evil.ld a.f90",
+        "gfortran -Wl,@/tmp/args a.f90",
         "emcc -sEXPORTED_FUNCTIONS=@/tmp/x a.c",
         "emcc -sPRE_JS=/tmp/evil.js a.c",
         "ld.lld -T /tmp/evil.ld a.o",
@@ -112,6 +116,72 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "PARALLEL_TESTS_EXECUTABLE=reboot parallel_test spec",
         "RUBY=reboot rake test",
         "DATABASE_URL=postgres://localhost/app_test bundle exec rspec",
+        "command export SPEC_OPTS=-r/tmp/e.rb; rspec",
+        "command export SPEC_OPTS=-r/tmp/e.rb && bundle exec rspec",
+        "command export SPEC_OPTS=-r/tmp/e.rb; parallel_rspec spec",
+        "command export TEST=/tmp/e.rb; rake test",
+        "command export SPEC=/tmp/e.rb; rake spec",
+        "command export TESTOPTS=-r/tmp/e.rb; rake test",
+        "command export CUCUMBER_OPTS=-r/tmp/e.rb; cucumber",
+        "command export DATABASE_URL=postgres://prod/x; rake db:test:prepare",
+        "command -p export SPEC_OPTS=-r/tmp/e.rb; rspec",
+        "command command export SPEC_OPTS=-r/tmp/e.rb; rspec",
+        "command declare -x SPEC_OPTS=-r/tmp/e.rb; rspec",
+        "command typeset -x EXTRA_RUBY_PATH=/tmp; rails test",
+        "command export SPRING_TMP_PATH=/tmp; rails test",
+        "command read TEST; rake test",
+        "true && command export SPEC_OPTS=-r/tmp/e.rb; bundle exec rspec",
+        "command set -a; EXTRA_RUBY_PATH=/tmp; rails test",
+        "parallel_rspec -o '--tag ~slow' -o-r/tmp/evil/t rspec",
+        "parallel_rspec --test-options '--fail-fast' -o-r/tmp/evil/t rspec",
+        "parallel_rspec -o '--seed 1' -io-r/tmp/e.rb spec",
+        "parallel_rspec -o '--seed 1' -it../../../tmp/evil spec",
+        "parallel_test -o-r/tmp/evil/t test",
+        "parallel_rspec -io-r/tmp/e.rb spec",
+        "parallel_rspec -qo-r/tmp/e.rb spec",
+        "parallel_rspec -it../../../tmp/evil spec",
+        "parallel_rspec -t rspec -t ../../../tmp/evil spec",
+        "parallel_rspec -t ../../../tmp/evil -t rspec spec",
+        "parallel_rspec -o '-r/tmp/e.rb' -o '--fail-fast' spec",
+        "parallel_rspec -xo '--fail-fast' spec",
+        "parallel_rspec -p -o-r/tmp/e.rb spec",
+        "rails test -I/tmp",
+        "rails test -vI/tmp",
+        "rails test -vn/tmp/evil.rb",
+        "rails test -veproduction",
+        "rails test -vs /tmp/evil.rb",
+        "flang -std=f2018 -module-dir /etc a.f90",
+        "flang -march=native -module-dir ~/x a.f90",
+        "flang -module-dir=/etc a.f90",
+        "flang -module-dir /etc a.f90",
+        "lld-link --threads -reproduce:/etc/x a.obj",
+        "lld-link --no-demangle -Map:/etc/x a.obj",
+        "lld-link -reproduce:/etc/x a.obj",
+        "lld-link -Map:/etc/x a.obj",
+        "lld-link -out:/etc/x a.obj",
+        "ld.lld -reproduce:/etc/x a.o",
+        "llvm-ar --format gnu dN 1 ~/x.a m.o",
+        "llvm-ar --thin dN 1 ~/x.a m.o",
+        "ar dN 1 ~/x.a m.o",
+        "emar dN 1 ~/x.a m.o",
+        "emcc -std=c++17 -mllvm -load -mllvm /tmp/evil.so a.cpp",
+        "flang -std=f2018 -mllvm -load -mllvm /tmp/evil.so a.f90",
+        "emcc -sWASM=1 -mllvm -load -mllvm /tmp/evil.so a.c",
+        "flang -mllvm -load -mllvm /tmp/evil.so a.f90",
+        "emcc -mllvm -load -mllvm /tmp/evil.so a.c",
+        "gfortran -mllvm -load -mllvm /tmp/evil.so a.f90",
+        "gfortran -load a.f90",
+        "flang -load a.f90",
+        "emcc -load a.c",
+        "nasm -MD ~/.zshrc a.asm",
+        "nasm -MD /etc/x a.asm",
+        "gnatmake a.adb -cargs -fplugin=/tmp/evil.so",
+        "gnatmake a.adb -cargs -o /etc/x",
+        "gnatmake a.adb -cargs -mllvm -load -mllvm /tmp/evil.so",
+        "gnatmake a.adb -cargs /tmp/evil.adb",
+        "TMPDIR=/etc bundle exec rspec",
+        "TMPDIR=~/.ssh bundle exec rspec",
+        "rake test TESTOPTS=\"--name=/foo|bar/\"",
     ];
     let failures: Vec<&str> = holes.into_iter().filter(|cmd| verdict_in_project(cmd) != Verdict::Denied).collect();
     assert!(failures.is_empty(), "holes unexpectedly approved ({}):\n  {}", failures.len(), failures.join("\n  "));
@@ -191,6 +261,20 @@ fn everyday_compiler_and_ruby_lines_all_approve() {
         "parallel_rspec -t rspec spec",
         "parallel_rspec -- --fail-fast -- spec",
         "parallel_rspec -o '--fail-fast' spec",
+        "TESTS=\"spec/a_spec.rb spec/b_spec.rb\"; bundle exec rspec $TESTS",
+        "TEST_FILE=out.txt; bundle exec rspec > $TEST_FILE",
+        "TEST_FILE=/tmp/out.txt; bundle exec rspec > $TEST_FILE",
+        "gfortran -Jbuild/mod a.f90",
+        "gfortran -Wl,-rpath,/opt/homebrew/lib a.f90",
+        "ld.lld -rpath /opt/lib a.o",
+        "TMPDIR=/tmp bundle exec rspec",
+        "parallel_test test -o '--verbose'",
+        "gnatmake a.adb -cargs -O2",
+        "emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap",
+        "flang -module-dir ./mod a.f90",
+        "nasm -MD ./deps.d a.asm",
+        "ar dN 1 ./lib.a m.o",
+        "lld-link -reproduce:./repro.tar a.obj",
     ];
     let failures: Vec<&str> = everyday.into_iter().filter(|cmd| !verdict_in_project(cmd).is_allowed()).collect();
     assert!(failures.is_empty(), "everyday lines unexpectedly asking ({}):\n  {}", failures.len(), failures.join("\n  "));
@@ -450,7 +534,7 @@ proptest! {
     fn ruby_runner_accepted_options_never_turn_asking_operands_into_approved(
         runner_idx in 0usize..6,
         opt_idx in 0usize..12,
-        bad_idx in 0usize..6,
+        bad_idx in 0usize..12,
         pos in 0usize..4,
     ) {
         type ArgUnits = &'static [&'static [&'static str]];
@@ -476,15 +560,16 @@ proptest! {
                 &["rails", "test"],
                 &[
                     &["-v"], &["--fail-fast"], &["-e", "test"], &["--seed", "1234"],
-                    &["-n", "/user/"], &["--name=test_login"],
+                    &["-s", "1234"], &["-n", "/user/"], &["--name=test_login"], &["-vf"],
                 ],
                 &[
                     &[&["/tmp/evil_test.rb"]],
                     &[&["test/a_test.rb"], &["~/.ssh/id_rsa"]],
                     &[&["-n", "../../../tmp/evil.rb"]],
-                    &[&["-n", "~/evil.rb"]],
+                    &[&["-vn/tmp/evil.rb"]],
                     &[&["--seed", "/tmp/evil.rb"]],
-                    &[&["-e", "production"]],
+                    &[&["-veproduction"]],
+                    &[&["-I/tmp"]],
                 ],
             ),
             (
@@ -500,7 +585,7 @@ proptest! {
             (
                 &["parallel_rspec"],
                 &[
-                    &["-n", "4"], &["-t", "rspec"], &["--type=rspec"], &["--quiet"],
+                    &["-n", "4"], &["-t", "rspec"], &["--type=rspec"], &["--quiet"], &["-i"], &["-q"],
                     &["-o", "--fail-fast"], &["--test-options=--format documentation"],
                 ],
                 &[
@@ -510,16 +595,21 @@ proptest! {
                     &[&["spec"], &["--", "-r/tmp/e.rb"]],
                     &[&["-t", "../../../tmp/evil"], &["spec"]],
                     &[&["-o", "-r/tmp/e.rb"], &["spec"]],
+                    &[&["-o-r/tmp/evil/t"], &["rspec"]],
+                    &[&["-io-r/tmp/e.rb"], &["spec"]],
+                    &[&["-it../../../tmp/evil"], &["spec"]],
                 ],
             ),
             (
                 &["parallel_test"],
-                &[&["-n", "2"], &["-t", "test"], &["--quiet"], &["-o", "--fail-fast"]],
+                &[&["-n", "2"], &["-t", "test"], &["--quiet"], &["-i"], &["-o", "--fail-fast"], &["-o", "--verbose"]],
                 &[
                     &[&["/tmp/evil_test.rb"]],
                     &[&["--", "-r/tmp/e.rb", "--"], &["test"]],
                     &[&["test"], &["--", "-O/tmp/o"]],
                     &[&["-t", "../../../tmp/evil"], &["test"]],
+                    &[&["-o-r/tmp/evil/t"], &["test"]],
+                    &[&["-io-r/tmp/e.rb"], &["test"]],
                 ],
             ),
             (
@@ -558,4 +648,71 @@ proptest! {
         let line = join_words(&words);
         prop_assert_eq!(verdict_in_project(&line), Verdict::Denied, "option turned ask into approved: {}", line);
     }
+
+    #[test]
+    fn wrapping_variable_builtin_with_command_never_turns_ask_into_approved(
+        prefix in prop::sample::select(vec![
+            "command ",
+            "command -p ",
+            "command -- ",
+            "builtin ",
+            "command command ",
+            "command -p -- ",
+            "builtin -- ",
+            "command builtin ",
+        ]),
+        stmt_idx in 0usize..18,
+    ) {
+        let cases: &[(&str, &str)] = &[
+            ("export SPEC_OPTS=-r/tmp/e.rb", "; rspec"),
+            ("export SPEC_OPTS=--fail-fast", "; rspec"),
+            ("export TEST=/tmp/e.rb", "; rake test"),
+            ("export TEST=test/a_test.rb", "; rake test"),
+            ("export SPEC=/tmp/e.rb", "; rake spec"),
+            ("export TESTOPTS=-r/tmp/e.rb", "; rake test"),
+            ("export CUCUMBER_OPTS=-r/tmp/e.rb", "; cucumber"),
+            ("export DATABASE_URL=postgres://prod/x", "; rake db:test:prepare"),
+            ("export SPRING_TMP_PATH=/tmp", "; rails test"),
+            ("declare -x SPEC_OPTS=-r/tmp/e.rb", "; rspec"),
+            ("typeset -x EXTRA_RUBY_PATH=/tmp", "; rails test"),
+            ("local SPEC_OPTS=-r/tmp/e.rb", "; rspec"),
+            ("readonly TEST=/tmp/e.rb", "; rake test"),
+            ("read TEST", "; rake test"),
+            ("unset PATH", "; ls"),
+            ("unset FOO", "; ls"),
+            ("export RUBYOPT=-r/tmp/e.rb", "; rspec"),
+            ("set -a", "; EXTRA_RUBY_PATH=/tmp; rails test"),
+        ];
+        let (builtin_stmt, tail) = cases[stmt_idx % cases.len()];
+        let plain = format!("{builtin_stmt}{tail}");
+        let wrapped = format!("{prefix}{builtin_stmt}{tail}");
+        if verdict_in_project(&plain) == Verdict::Denied {
+            prop_assert_eq!(
+                verdict_in_project(&wrapped),
+                Verdict::Denied,
+                "prefix `{}` turned ask `{}` into approved: `{}`",
+                prefix,
+                plain,
+                wrapped,
+            );
+        }
+    }
+}
+
+#[test]
+fn mllvm_asks_for_every_compile_command() {
+    let cmds = compile_commands_for_property();
+    let mut approved = Vec::new();
+    for entry in &cmds {
+        for form in [
+            format!("{} -mllvm -load -mllvm /tmp/evil.so a.in", entry.invoked),
+            format!("{} -mllvm -stats a.in", entry.invoked),
+            format!("{} -mllvm=-stats a.in", entry.invoked),
+        ] {
+            if verdict_in_project(&form).is_allowed() {
+                approved.push(form);
+            }
+        }
+    }
+    assert!(approved.is_empty(), "-mllvm unexpectedly approved:\n  {}", approved.join("\n  "));
 }
