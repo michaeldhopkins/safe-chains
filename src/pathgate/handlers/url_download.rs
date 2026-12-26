@@ -14,6 +14,7 @@ use super::{Role, gate};
 use crate::parse::Token;
 
 mod extract;
+mod flags;
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
@@ -35,11 +36,9 @@ impl UrlOptions {
     const ALLOW_FTP: u8 = 1 << 0;
     const ALLOW_BARE_HOST: u8 = 1 << 1;
     const INDEX_ON_DIR: u8 = 1 << 2;
-    const FORCE_DIRS: u8 = 1 << 3;
 
     pub(crate) const CURL: Self = Self(0);
     pub(crate) const WGET: Self = Self(Self::ALLOW_FTP | Self::ALLOW_BARE_HOST | Self::INDEX_ON_DIR);
-    pub(crate) const WGET_FORCE_DIRS: Self = Self(Self::WGET.0 | Self::FORCE_DIRS);
     pub(crate) const ARIA2C: Self = Self(Self::ALLOW_FTP);
     pub(crate) const HTTPIE: Self = Self(Self::ALLOW_BARE_HOST);
 
@@ -53,10 +52,6 @@ impl UrlOptions {
 
     const fn index_on_dir(self) -> bool {
         self.0 & Self::INDEX_ON_DIR != 0
-    }
-
-    const fn force_dirs(self) -> bool {
-        self.0 & Self::FORCE_DIRS != 0
     }
 }
 
@@ -145,11 +140,18 @@ fn unknown_in_folder_denies(dest_dir: Option<&str>) -> bool {
 }
 
 fn resolve_remote_path(source: &str) -> WrittenName {
-    if source.contains('?') {
+    if source.contains(['?', '\\', '~', '\'', '"', ';', '|', '&', '(', ')', '<', '>']) || source.chars().any(char::is_whitespace) {
         return WrittenName::Unknown;
     }
-    let remote_path = if source.len() >= 8 && source.as_bytes()[..8].eq_ignore_ascii_case(b"rsync://") {
-        let rest = &source[8..];
+    let remote_path = if let Some(rest) = strip_prefix_ci(source, "scp://").or_else(|| strip_prefix_ci(source, "sftp://")) {
+        if source.contains('%') {
+            return WrittenName::Unknown;
+        }
+        let Some((_, path)) = rest.split_once('/') else {
+            return WrittenName::Unknown;
+        };
+        path
+    } else if let Some(rest) = strip_prefix_ci(source, "rsync://") {
         let Some((_, after_host)) = rest.split_once('/') else {
             return WrittenName::Unknown;
         };
@@ -177,10 +179,14 @@ fn resolve_remote_path(source: &str) -> WrittenName {
     let Some(name) = remote_path.rsplit('/').next() else {
         return WrittenName::Unknown;
     };
-    if name.is_empty() || name == "." || name == ".." || name.contains('\\') {
+    if name.is_empty() || name == "." || name == ".." {
         return WrittenName::Unknown;
     }
     WrittenName::Exact(vec![name.to_string()])
+}
+
+pub(crate) fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    (text.len() >= prefix.len() && text.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())).then(|| &text[prefix.len()..])
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -214,16 +220,7 @@ fn resolve_url(url: &str, opts: UrlOptions) -> WrittenName {
         return WrittenName::Unknown;
     }
     let Some(raw_path) = path_after_slash.filter(|p| !p.is_empty() && !p.ends_with('/')) else {
-        if !opts.index_on_dir() {
-            return WrittenName::Unknown;
-        }
-        let mut out = vec!["index.html".to_string()];
-        if opts.force_dirs()
-            && let Some(trimmed) = path_after_slash.map(|p| p.trim_end_matches('/')).filter(|p| !p.is_empty())
-        {
-            out.push(format!("{trimmed}/index.html"));
-        }
-        return WrittenName::Exact(out);
+        return if opts.index_on_dir() { WrittenName::Exact(vec!["index.html".to_string()]) } else { WrittenName::Unknown };
     };
     let path = match scheme {
         UrlScheme::Ftp => match strip_ftp_typecode(raw_path) {
@@ -251,14 +248,6 @@ fn resolve_url(url: &str, opts: UrlOptions) -> WrittenName {
         && !out.iter().any(|n| n == head)
     {
         out.push(head.to_string());
-    }
-    if opts.force_dirs() {
-        out.push(path.to_string());
-        if let Some(decoded_path) = percent_decode_utf8(path)
-            && decoded_path != path
-        {
-            out.push(decoded_path);
-        }
     }
     WrittenName::Exact(out)
 }
@@ -438,6 +427,110 @@ mod tests {
             if !glob.is_empty() {
                 prop_assert!(check_download(DownloadSource::Wget, &toks(&["wget", &url])), "wget {}", url);
             }
+        }
+
+        #[test]
+        fn adding_any_unlisted_flag_to_an_approved_download_makes_it_ask(
+            tool_idx in 0usize..10,
+            flag_kind in 0u8..3,
+            long_name in "[a-z][a-z0-9-]{2,12}",
+            short_ch in prop::char::range('a', 'z'),
+            upper_ch in prop::char::range('A', 'Z'),
+            with_value in any::<bool>(),
+        ) {
+            let baselines: &[(&str, DownloadSource, &[&str])] = &[
+                ("curl", DownloadSource::Curl, &["curl", "-O", "https://example.com/a.tgz"]),
+                ("wget", DownloadSource::Wget, &["wget", "https://example.com/a.tgz"]),
+                ("aria2c", DownloadSource::Aria2c, &["aria2c", "--follow-metalink=false", "--follow-torrent=false", "-o", "a.tgz", "https://example.com/a.tgz"]),
+                ("http", DownloadSource::Httpie, &["http", "-d", "-o", "a.tgz", "https://example.com/a.tgz"]),
+                ("https", DownloadSource::Httpie, &["https", "-d", "-o", "a.tgz", "https://example.com/a.tgz"]),
+                ("xh", DownloadSource::Httpie, &["xh", "-d", "-o", "a.tgz", "https://example.com/a.tgz"]),
+                ("scp", DownloadSource::Scp, &["scp", "host:a.tgz", "."]),
+                ("rsync", DownloadSource::Rsync, &["rsync", "host:a.tgz", "."]),
+                ("yt-dlp", DownloadSource::YtDlp, &["yt-dlp", "-o", "a.mp4", "https://example.com/v"]),
+                ("degit", DownloadSource::Degit, &["degit", "user/repo", "downloads"]),
+            ];
+            let (cmd, source, base) = baselines[tool_idx];
+            let table = super::flags::download_table_for(cmd);
+            prop_assert!(!check_download(source, &toks(base)), "baseline must be approved: {:?}", base);
+            let flag = match flag_kind {
+                0 => format!("--{long_name}"),
+                1 => format!("-{short_ch}"),
+                _ => format!("-{upper_ch}"),
+            };
+            prop_assume!(!table.admits(&flag));
+            prop_assume!(!(cmd == "rsync" && matches!(flag.as_str(), "-n" | "--dry-run" | "--list-only")));
+            let mut words: Vec<String> = vec![base[0].to_string()];
+            if with_value && flag.starts_with("--") {
+                words.push(format!("{flag}=val"));
+            } else {
+                words.push(flag.clone());
+                if with_value {
+                    words.push("val".to_string());
+                }
+            }
+            words.extend(base[1..].iter().map(|s| (*s).to_string()));
+            let built: Vec<Token> = words.iter().map(|w| Token::from_test(w)).collect();
+            prop_assert!(check_download(source, &built), "unlisted flag `{flag}` was not denied on `{cmd}`: {:?}", words);
+        }
+    }
+
+    #[test]
+    fn every_excluded_declared_flag_on_an_approved_download_makes_it_ask() {
+        let baselines: &[(&str, DownloadSource, &[&str])] = &[
+            ("curl", DownloadSource::Curl, &["curl", "-O", "https://example.com/a.tgz"]),
+            ("wget", DownloadSource::Wget, &["wget", "https://example.com/a.tgz"]),
+            (
+                "aria2c",
+                DownloadSource::Aria2c,
+                &["aria2c", "--follow-metalink=false", "--follow-torrent=false", "-o", "a.tgz", "https://example.com/a.tgz"],
+            ),
+            ("http", DownloadSource::Httpie, &["http", "-d", "-o", "a.tgz", "https://example.com/a.tgz"]),
+            ("xh", DownloadSource::Httpie, &["xh", "-d", "-o", "a.tgz", "https://example.com/a.tgz"]),
+            ("scp", DownloadSource::Scp, &["scp", "host:a.tgz", "."]),
+            ("rsync", DownloadSource::Rsync, &["rsync", "host:a.tgz", "."]),
+            ("yt-dlp", DownloadSource::YtDlp, &["yt-dlp", "-o", "a.mp4", "https://example.com/v"]),
+            ("degit", DownloadSource::Degit, &["degit", "user/repo", "downloads"]),
+        ];
+        for &(cmd, source, base) in baselines {
+            let table = super::flags::download_table_for(cmd);
+            assert!(!check_download(source, &toks(base)), "baseline must allow: {:?}", base);
+            let Some((standalone, valued)) = crate::registry::command_flag_sets(cmd) else {
+                continue;
+            };
+            for &flag in table.standalone.iter().chain(table.two_char_short.iter()) {
+                assert!(standalone.iter().any(|s| s == flag), "{cmd}: table standalone flag `{flag}` not declared standalone");
+            }
+            for &flag in table.valued {
+                assert!(valued.iter().any(|v| v == flag), "{cmd}: table valued flag `{flag}` not declared valued");
+            }
+            for &flag in table.optional_valued {
+                assert!(
+                    standalone.iter().any(|s| s == flag) && valued.iter().any(|v| v == flag),
+                    "{cmd}: table optional_valued flag `{flag}` not declared optional_valued"
+                );
+            }
+            for flag in standalone.iter().chain(valued.iter()) {
+                if table.admits(flag) || matches!(flag.as_str(), "--help" | "-h" | "--version" | "-V" | "-v") {
+                    continue;
+                }
+                if cmd == "rsync" && matches!(flag.as_str(), "-n" | "--dry-run" | "--list-only") {
+                    continue;
+                }
+                let mut words: Vec<&str> = vec![base[0], flag.as_str()];
+                if valued.contains(flag) && !standalone.contains(flag) {
+                    words.push("val");
+                }
+                words.extend_from_slice(&base[1..]);
+                assert!(check_download(source, &toks(&words)), "excluded declared flag `{flag}` was not denied on `{cmd}`: {:?}", words);
+            }
+        }
+        let (yt_s, yt_v) = crate::registry::command_flag_sets("yt-dlp").expect("yt-dlp flag sets");
+        for &flag in super::flags::YT_DLP_INFO.standalone {
+            assert!(yt_s.iter().any(|s| s == flag), "yt-dlp info standalone flag `{flag}` not declared standalone");
+        }
+        for &flag in super::flags::YT_DLP_INFO.valued {
+            assert!(yt_v.iter().any(|v| v == flag), "yt-dlp info valued flag `{flag}` not declared valued");
         }
     }
 }

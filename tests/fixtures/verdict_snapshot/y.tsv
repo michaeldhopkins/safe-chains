@@ -800,6 +800,7 @@ yt-dlp --downloader curl https://example.com/v	denied
 yt-dlp --dump-json	denied
 yt-dlp --dump-pages	denied
 yt-dlp --dump-single-json	denied
+yt-dlp --dump-single-json https://example.com/v	safe-write
 yt-dlp --embed-chapters	denied
 yt-dlp --embed-info-json	denied
 yt-dlp --embed-metadata	denied
@@ -983,10 +984,8 @@ yt-dlp -P downloads --download-archive ~/.zshrc https://example.com/v	denied
 yt-dlp -P downloads --ffmpeg-location ./tools/ffmpeg -x https://example.com/v	denied
 yt-dlp -P downloads --print-to-file x ~/.zshrc https://example.com/v	denied
 yt-dlp -P downloads --proxy http://proxy:8080 https://example.com/v	safe-write
-yt-dlp -P downloads --write-subs --sub-langs en https://example.com/v	safe-write
 yt-dlp -P downloads -f best https://example.com/v	safe-write
 yt-dlp -P downloads -o 'out.%(ext)s' https://example.com/v	safe-write
-yt-dlp -P downloads -x --audio-format mp3 https://example.com/v	safe-write
 yt-dlp -P downloads https://example.com/v	safe-write
 yt-dlp -P x	denied
 yt-dlp -R x	denied
@@ -997,6 +996,7 @@ yt-dlp -h	safe-write
 yt-dlp -i	denied
 yt-dlp -j	denied
 yt-dlp -k	denied
+yt-dlp -o 'downloads/%(playlist_index)03d-%(title)s.%(ext)s' https://example.com/v	safe-write
 yt-dlp -o 'downloads/%(title)s.%(ext)s' https://example.com/v	safe-write
 yt-dlp -o x	denied
 yt-dlp -p x	denied

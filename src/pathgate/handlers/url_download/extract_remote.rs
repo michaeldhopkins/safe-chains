@@ -1,5 +1,8 @@
 use std::borrow::Cow;
 
+use super::super::flags::{self, flags_allowed};
+use super::super::strip_prefix_ci;
+use super::http::is_bare_host_url;
 use super::{
     DownloadBatch, DownloadPlan, flag_consumes_next, has_scheme, is_only_help_or_version, is_remote_endpoint, join_explicit, opt_val,
 };
@@ -7,7 +10,9 @@ use crate::parse::Token;
 use crate::pathgate::handlers::url_download::SourceKind;
 
 pub(super) fn extract_scp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
-    const VALUED: &[&str] = &["-J", "-P", "-X", "-c", "-i", "-l"];
+    if !flags_allowed(&flags::SCP, tokens) {
+        return DownloadPlan::Deny;
+    }
     let (mut recursive, mut positionals, mut i) = (false, Vec::new(), 1);
     while i < tokens.len() {
         let t = tokens[i].as_str();
@@ -15,27 +20,30 @@ pub(super) fn extract_scp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             positionals.extend(tokens[i + 1..].iter().map(Token::as_str));
             break;
         }
-        if VALUED.contains(&t) {
-            i += 2;
-            continue;
+        if !t.starts_with('-') || t == "-" {
+            positionals.extend(tokens[i..].iter().map(Token::as_str));
+            break;
         }
-        if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
-            if !cluster.starts_with('-') {
-                for &b in cluster.as_bytes() {
-                    if b == b'r' {
-                        recursive = true;
-                    }
-                    if matches!(b, b'J' | b'P' | b'X' | b'c' | b'i' | b'l') {
-                        break;
-                    }
-                }
+        let cluster = &t[1..];
+        let mut advance = 1;
+        for (idx, &b) in cluster.as_bytes().iter().enumerate() {
+            if b == b'r' {
+                recursive = true;
             }
-        } else {
-            positionals.push(t);
+            if flags::SCP.short_takes_value(b) {
+                advance = 1 + usize::from(idx + 1 >= cluster.len());
+                break;
+            }
         }
-        i += 1;
+        i += advance;
     }
     if positionals.len() < 2 || !positionals.iter().any(|p| is_remote_endpoint(p)) {
+        return DownloadPlan::Deny;
+    }
+    if positionals
+        .iter()
+        .any(|p| (strip_prefix_ci(p, "scp://").is_some() || strip_prefix_ci(p, "sftp://").is_some()) && p.contains('%'))
+    {
         return DownloadPlan::Deny;
     }
     remote_copy_plan(&positionals, recursive)
@@ -53,14 +61,9 @@ pub(super) fn extract_rsync<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             positionals.extend(tokens[i + 1..].iter().map(Token::as_str));
             break;
         }
-        if let Some((_, step)) = opt_val(t, next, "", "--files-from") {
-            tree = true;
-            i += step;
-            continue;
-        }
         match t {
             "-n" | "--dry-run" | "--list-only" => dry_run = true,
-            "--archive" | "--recursive" | "--dirs" | "--relative" => tree = true,
+            "--archive" | "--recursive" | "--dirs" => tree = true,
             _ if t.starts_with("--") => {
                 i += 1 + usize::from(!t.contains('=') && flag_consumes_next(t, standalone, valued));
                 continue;
@@ -70,7 +73,7 @@ pub(super) fn extract_rsync<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
                 for (idx, &b) in t.as_bytes()[1..].iter().enumerate() {
                     match b {
                         b'n' => dry_run = true,
-                        b'a' | b'r' | b'd' | b'R' => tree = true,
+                        b'a' | b'r' | b'd' => tree = true,
                         b'B' | b'e' | b'T' | b'M' | b'f' => {
                             advance = 1 + usize::from(t[idx + 2..].is_empty() && next.is_some());
                             break;
@@ -88,7 +91,19 @@ pub(super) fn extract_rsync<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if positionals.is_empty() || (!dry_run && positionals.len() < 2) {
         return DownloadPlan::Deny;
     }
-    if dry_run { DownloadPlan::none() } else { remote_copy_plan(&positionals, tree) }
+    if dry_run {
+        return DownloadPlan::none();
+    }
+    let Some((&dest, srcs)) = positionals.split_last() else {
+        return DownloadPlan::Deny;
+    };
+    if is_remote_endpoint(dest) || !srcs.iter().any(|s| is_remote_endpoint(s)) {
+        return DownloadPlan::none();
+    }
+    if !flags_allowed(&flags::RSYNC, tokens) {
+        return DownloadPlan::Deny;
+    }
+    remote_copy_plan(&positionals, tree)
 }
 
 fn remote_copy_plan<'a>(positionals: &[&'a str], tree: bool) -> DownloadPlan<'a> {
@@ -109,30 +124,74 @@ fn remote_copy_plan<'a>(positionals: &[&'a str], tree: bool) -> DownloadPlan<'a>
     DownloadPlan::Check { explicit_writes: Vec::new(), batches: vec![DownloadBatch { dest_dir: Some(Cow::Borrowed(dest)), sources }] }
 }
 
-#[derive(Default)]
-struct YtDlpState<'a> {
-    urls: Vec<&'a str>,
-    explicit_out: Option<&'a str>,
-    dir: Option<&'a str>,
-    paths_count: usize,
-    output_count: usize,
-    info_only: bool,
-    disqualify_info: bool,
+const YT_DLP_INFO_TRIGGERS: &[&str] = &[
+    "-F", "--list-formats", "--list-subs", "--list-thumbnails", "-J", "--dump-single-json", "-j", "--dump-json", "-s", "--simulate",
+    "--get-title", "--get-url", "--get-id", "--get-filename", "--get-format", "--get-duration", "--get-description", "--get-thumbnail",
+];
+
+fn print_has_stage(val: &str) -> bool {
+    val.split_once(':').is_some_and(|(head, _)| {
+        let trimmed = head.trim();
+        trimmed.is_empty() || trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    })
 }
 
-fn set_yt_dlp_path<'a>(state: &mut YtDlpState<'a>, raw: Option<&'a str>) -> Result<(), ()> {
-    state.paths_count += 1;
-    state.dir = Some(raw.filter(|p| state.paths_count == 1 && !p.is_empty() && !p.contains(':')).ok_or(())?);
-    Ok(())
+fn is_yt_dlp_video_id(word: &str) -> bool {
+    !word.is_empty()
+        && word.len() <= 64
+        && !word.starts_with('-')
+        && word.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
-fn set_yt_dlp_output<'a>(state: &mut YtDlpState<'a>, raw: Option<&'a str>) -> Result<(), ()> {
-    state.output_count += 1;
-    let out = raw
-        .filter(|o| state.output_count == 1 && !o.is_empty() && !o.starts_with(['/', '~']) && !o.contains([':', '\\']) && !o.contains(".."))
-        .ok_or(())?;
-    state.explicit_out = Some(out);
-    Ok(())
+fn is_yt_dlp_info_only(tokens: &[Token]) -> bool {
+    if !flags_allowed(&flags::YT_DLP_INFO, tokens) {
+        return false;
+    }
+    let (mut triggered, mut urls, mut i) = (false, Vec::new(), 1);
+    while i < tokens.len() {
+        let (t, next) = (tokens[i].as_str(), tokens.get(i + 1).map(Token::as_str));
+        if t == "--" {
+            urls.extend(tokens[i + 1..].iter().map(Token::as_str));
+            break;
+        }
+        if let Some((val, step)) = opt_val(t, next, "", "--print") {
+            let Some(v) = val.filter(|v| !v.is_empty()) else {
+                return false;
+            };
+            if print_has_stage(v) {
+                return false;
+            }
+            triggered = true;
+            i += step;
+            continue;
+        }
+        if YT_DLP_INFO_TRIGGERS.contains(&t) {
+            triggered = true;
+            i += 1;
+        } else if t.starts_with("--") {
+            i += 1 + usize::from(flags::YT_DLP_INFO.long_takes_value(t));
+        } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
+            let mut advance = 1;
+            for (idx, &b) in cluster.as_bytes().iter().enumerate() {
+                if matches!(b, b'F' | b'J' | b'j' | b's') {
+                    triggered = true;
+                }
+                if flags::YT_DLP_INFO.short_takes_value(b) {
+                    advance = 1 + usize::from(idx + 1 >= cluster.len());
+                    break;
+                }
+            }
+            i += advance;
+        } else {
+            urls.push(t);
+            i += 1;
+        }
+    }
+    triggered
+        && !urls.is_empty()
+        && urls
+            .iter()
+            .all(|u| has_scheme(u, &["http", "https"]) || is_bare_host_url(u) || is_yt_dlp_video_id(u))
 }
 
 fn is_plain_folder(dir: &str) -> bool {
@@ -142,173 +201,181 @@ fn is_plain_folder(dir: &str) -> bool {
         && dir.split('/').all(|seg| !seg.is_empty() && seg != "." && seg != "..")
 }
 
-fn known_yt_dlp_template_stem(name: &str) -> Option<Option<&str>> {
-    let stem = name.strip_suffix(".%(ext)s")?;
-    if stem.is_empty() || stem.contains(['/', '\\', ':']) {
-        return None;
+fn consume_printf_fmt(s: &str) -> Option<&str> {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
     }
-    let (mut rest, mut has_field) = (stem, false);
-    while let Some(idx) = rest.find('%') {
-        let inner = rest.get(idx + 1..)?.strip_prefix('(')?;
-        let close = inner.find(')')?;
-        let field = &inner[..close];
-        if field.is_empty() || !field.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        let prec_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        let prec = &bytes[prec_start..i];
+        if prec.is_empty() || prec.iter().all(|&b| b == b'0') {
             return None;
         }
-        rest = inner.get(close + 1..)?.strip_prefix('s')?;
-        has_field = true;
     }
-    Some((!has_field).then_some(stem))
+    if i < bytes.len() && matches!(bytes[i], b's' | b'd') { Some(&s[i + 1..]) } else { None }
 }
 
-fn scan_yt_dlp_short<'a>(cluster: &'a str, next: Option<&'a str>, state: &mut YtDlpState<'a>) -> Result<usize, ()> {
-    for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-        let rest = &cluster[idx + 1..];
-        let val = if rest.is_empty() { next } else { Some(rest) };
-        match b {
-            b'F' | b'J' | b'j' | b's' => state.info_only = true,
-            b'P' => {
-                set_yt_dlp_path(state, val)?;
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'o' => {
-                set_yt_dlp_output(state, val)?;
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'N' | b'R' | b'S' | b'f' | b'p' | b'r' | b'u' => return Ok(1 + usize::from(rest.is_empty() && next.is_some())),
-            _ => {}
+fn valid_yt_dlp_template(rest: &str) -> bool {
+    if rest.is_empty() || rest.contains(['\\', ':', '$', '`', '\0']) {
+        return false;
+    }
+    let mut cur = rest;
+    while let Some(idx) = cur.find('%') {
+        let Some(inner) = cur.get(idx + 1..).and_then(|s| s.strip_prefix('(')) else {
+            return false;
+        };
+        let Some(close) = inner.find(')') else {
+            return false;
+        };
+        let field = &inner[..close];
+        if field.is_empty() || !field.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            return false;
         }
+        let Some(after) = inner.get(close + 1..).and_then(consume_printf_fmt) else {
+            return false;
+        };
+        cur = after;
     }
-    Ok(1)
+    true
 }
 
-fn build_yt_dlp_plan<'a>(state: YtDlpState<'a>) -> DownloadPlan<'a> {
-    if state.urls.is_empty() || state.urls.iter().any(|u| !has_scheme(u, &["http", "https"])) {
+fn split_template_prefix(tpl: &str) -> Option<(Option<&str>, &str)> {
+    let mut split_at = 0usize;
+    for seg in tpl.split('/') {
+        if seg.contains('%') {
+            break;
+        }
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return None;
+        }
+        split_at += seg.len() + 1;
+    }
+    if split_at == 0 {
+        Some((None, tpl))
+    } else {
+        let dir = &tpl[..split_at - 1];
+        let rest = tpl.get(split_at..)?;
+        is_plain_folder(dir).then_some((Some(dir), rest))
+    }
+}
+
+fn parse_yt_dlp_output<'a>(raw: Option<&'a str>, count: &mut usize, out: &mut Option<&'a str>) -> Result<(), ()> {
+    *count += 1;
+    let val = raw
+        .filter(|o| *count == 1 && !o.is_empty() && !o.starts_with(['/', '~']) && !o.contains([':', '\\']) && !o.contains(".."))
+        .ok_or(())?;
+    *out = Some(val);
+    Ok(())
+}
+
+fn parse_yt_dlp_path<'a>(raw: Option<&'a str>, count: &mut usize, dir: &mut Option<&'a str>) -> Result<(), ()> {
+    *count += 1;
+    *dir = Some(raw.filter(|p| *count == 1 && !p.is_empty() && !p.contains(':')).ok_or(())?);
+    Ok(())
+}
+
+fn build_yt_dlp_plan<'a>(urls: Vec<&'a str>, explicit_out: Option<&'a str>, dir: Option<&'a str>) -> DownloadPlan<'a> {
+    if urls.is_empty() || urls.iter().any(|u| !has_scheme(u, &["http", "https"])) {
         return DownloadPlan::Deny;
     }
-    if state.info_only && !state.disqualify_info {
-        return DownloadPlan::none();
-    }
-    let Some(tpl) = state.explicit_out else {
-        let mut sources: Vec<(&'a str, SourceKind)> = state.urls.iter().map(|&u| (u, SourceKind::HttpUrl)).collect();
+    let Some(tpl) = explicit_out else {
+        let mut sources: Vec<(&'a str, SourceKind)> = urls.iter().map(|&u| (u, SourceKind::HttpUrl)).collect();
         sources.push(("", SourceKind::Unknown));
         return DownloadPlan::Check {
             explicit_writes: Vec::new(),
-            batches: vec![DownloadBatch { dest_dir: state.dir.map(Cow::Borrowed), sources }],
+            batches: vec![DownloadBatch { dest_dir: dir.map(Cow::Borrowed), sources }],
         };
     };
     if !tpl.contains('%') {
-        return DownloadPlan::Check { explicit_writes: vec![join_explicit(state.dir, tpl)], batches: Vec::new() };
+        return DownloadPlan::Check { explicit_writes: vec![join_explicit(dir, tpl)], batches: Vec::new() };
     }
-    let (tpl_dir, tpl_name) = tpl.rsplit_once('/').map_or((None, tpl), |(d, n)| (Some(d), n));
-    if tpl_dir.is_some_and(|d| !is_plain_folder(d)) {
+    let Some((tpl_dir, rest)) = split_template_prefix(tpl) else {
+        return DownloadPlan::Deny;
+    };
+    if !valid_yt_dlp_template(rest) {
         return DownloadPlan::Deny;
     }
-    let joined_dir: Option<Cow<'a, str>> = match (state.dir, tpl_dir) {
+    let joined_dir: Option<Cow<'a, str>> = match (dir, tpl_dir) {
         (Some(d), Some(td)) => Some(Cow::Owned(format!("{}/{td}", d.trim_end_matches('/')))),
         (Some(d), None) => Some(Cow::Borrowed(d)),
         (None, Some(td)) => Some(Cow::Borrowed(td)),
         (None, None) => None,
     };
-    let Some(literal_stem) = known_yt_dlp_template_stem(tpl_name) else {
-        return DownloadPlan::Deny;
-    };
-    let explicit_writes = literal_stem
-        .map(|stem| {
-            ["json", "jsonc", "toml"]
-                .into_iter()
-                .map(|ext| join_explicit(joined_dir.as_deref(), &format!("{stem}.{ext}")))
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut explicit_writes = Vec::new();
+    for seg in rest.split('/').filter(|s| !s.is_empty()) {
+        if !seg.contains('%') {
+            explicit_writes.push(join_explicit(joined_dir.as_deref(), seg));
+        } else if let Some(stem) = seg.strip_suffix(".%(ext)s").filter(|s| !s.is_empty() && !s.contains('%')) {
+            for ext in ["json", "jsonc", "toml"] {
+                explicit_writes.push(join_explicit(joined_dir.as_deref(), &format!("{stem}.{ext}")));
+            }
+        }
+    }
     DownloadPlan::Check { explicit_writes, batches: vec![DownloadBatch { dest_dir: joined_dir, sources: vec![("", SourceKind::Unknown)] }] }
 }
 
-fn step_yt_dlp<'a>(
-    t: &'a str,
-    next: Option<&'a str>,
-    (standalone, valued): (&[String], &[String]),
-    state: &mut YtDlpState<'a>,
-) -> Result<usize, ()> {
-    if let Some((val, step)) = opt_val(t, next, "-o", "--output") {
-        set_yt_dlp_output(state, val)?;
-        return Ok(step);
-    }
-    if let Some((val, step)) = opt_val(t, next, "-P", "--paths") {
-        set_yt_dlp_path(state, val)?;
-        return Ok(step);
-    }
-    if let Some((val, step)) = opt_val(t, next, "", "--print") {
-        let val = val.filter(|v| !v.is_empty()).ok_or(())?;
-        if val.contains(':') {
-            state.disqualify_info = true;
-        } else {
-            state.info_only = true;
-        }
-        return Ok(step);
-    }
-    if let Some((_, step)) = opt_val(t, next, "", "--exec").or_else(|| opt_val(t, next, "", "--exec-before-download")) {
-        state.disqualify_info = true;
-        return Ok(step);
-    }
-    match t {
-        "-F" | "--list-formats" | "--list-subs" | "-J" | "-j" | "--dump-json" | "--simulate" | "-s" => state.info_only = true,
-        "--no-simulate" | "--no-skip-download" => state.disqualify_info = true,
-        _ if t.starts_with("--write-") => state.disqualify_info = true,
-        _ if t.starts_with("--") => return Ok(1 + usize::from(!t.contains('=') && flag_consumes_next(t, standalone, valued))),
-        _ => match t.strip_prefix('-').filter(|c| !c.is_empty()) {
-            Some(cluster) => return scan_yt_dlp_short(cluster, next, state),
-            None => state.urls.push(t),
-        },
-    }
-    Ok(1)
-}
-
 pub(super) fn extract_yt_dlp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
-    if is_only_help_or_version(tokens, &["--help", "-h", "--version"]) {
+    if is_only_help_or_version(tokens, &["--help", "-h", "--version"]) || is_yt_dlp_info_only(tokens) {
         return DownloadPlan::none();
     }
-    let sets = crate::registry::command_flag_sets("yt-dlp").unwrap_or((&[], &[]));
-    let (mut state, mut i) = (YtDlpState::default(), 1);
+    if !flags_allowed(&flags::YT_DLP, tokens) {
+        return DownloadPlan::Deny;
+    }
+    let (mut urls, mut explicit_out, mut dir, mut out_n, mut path_n, mut i) = (Vec::new(), None, None, 0, 0, 1);
     while i < tokens.len() {
-        let t = tokens[i].as_str();
+        let (t, next) = (tokens[i].as_str(), tokens.get(i + 1).map(Token::as_str));
         if t == "--" {
-            state.urls.extend(tokens[i + 1..].iter().map(Token::as_str));
+            urls.extend(tokens[i + 1..].iter().map(Token::as_str));
             break;
         }
-        let Ok(step) = step_yt_dlp(t, tokens.get(i + 1).map(Token::as_str), sets, &mut state) else {
-            return DownloadPlan::Deny;
+        let step = if let Some((val, step)) = opt_val(t, next, "-o", "--output") {
+            if parse_yt_dlp_output(val, &mut out_n, &mut explicit_out).is_err() {
+                return DownloadPlan::Deny;
+            }
+            step
+        } else if let Some((val, step)) = opt_val(t, next, "-P", "--paths") {
+            if parse_yt_dlp_path(val, &mut path_n, &mut dir).is_err() {
+                return DownloadPlan::Deny;
+            }
+            step
+        } else if t.starts_with("--") {
+            1 + usize::from(flags::YT_DLP.long_takes_value(t))
+        } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
+            let mut advance = 1;
+            for (idx, &b) in cluster.as_bytes().iter().enumerate() {
+                let rest = &cluster[idx + 1..];
+                let val = if rest.is_empty() { next } else { Some(rest) };
+                if b == b'o' {
+                    if parse_yt_dlp_output(val, &mut out_n, &mut explicit_out).is_err() {
+                        return DownloadPlan::Deny;
+                    }
+                    advance = 1 + usize::from(rest.is_empty());
+                    break;
+                }
+                if b == b'P' {
+                    if parse_yt_dlp_path(val, &mut path_n, &mut dir).is_err() {
+                        return DownloadPlan::Deny;
+                    }
+                    advance = 1 + usize::from(rest.is_empty());
+                    break;
+                }
+                if flags::YT_DLP.short_takes_value(b) {
+                    advance = 1 + usize::from(rest.is_empty());
+                    break;
+                }
+            }
+            advance
+        } else {
+            urls.push(t);
+            1
         };
         i += step;
     }
-    build_yt_dlp_plan(state)
-}
-
-pub(super) fn extract_degit<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
-    if is_only_help_or_version(tokens, &["--help", "-h", "--version", "-v"]) {
-        return DownloadPlan::none();
-    }
-    let (mut positionals, mut i) = (Vec::new(), 1);
-    while i < tokens.len() {
-        let t = tokens[i].as_str();
-        if t == "--" {
-            positionals.extend(tokens[i + 1..].iter().map(Token::as_str));
-            break;
-        }
-        if matches!(t, "--mode" | "-m") {
-            i += 2;
-            continue;
-        }
-        if !t.starts_with('-') {
-            positionals.push(t);
-        }
-        i += 1;
-    }
-    if positionals.is_empty() {
-        return DownloadPlan::Deny;
-    }
-    DownloadPlan::Check {
-        explicit_writes: Vec::new(),
-        batches: vec![DownloadBatch { dest_dir: positionals.get(1).copied().map(Cow::Borrowed), sources: vec![("", SourceKind::Unknown)] }],
-    }
+    build_yt_dlp_plan(urls, explicit_out, dir)
 }

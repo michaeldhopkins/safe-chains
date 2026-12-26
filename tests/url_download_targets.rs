@@ -683,7 +683,26 @@ fn is_root_no_save_flag(cmd: &str, flag: &str) -> bool {
     match cmd {
         "wget" => flag == "--spider",
         "rsync" => matches!(flag, "-n" | "--dry-run" | "--list-only"),
-        "yt-dlp" => matches!(flag, "-F" | "--list-formats" | "--list-subs" | "-J" | "-j" | "--dump-json" | "-s" | "--simulate"),
+        "yt-dlp" => matches!(
+            flag,
+            "-F" | "--list-formats"
+                | "--list-subs"
+                | "--list-thumbnails"
+                | "-J"
+                | "--dump-single-json"
+                | "-j"
+                | "--dump-json"
+                | "-s"
+                | "--simulate"
+                | "--get-title"
+                | "--get-url"
+                | "--get-id"
+                | "--get-filename"
+                | "--get-format"
+                | "--get-duration"
+                | "--get-description"
+                | "--get-thumbnail"
+        ),
         _ => false,
     }
 }
@@ -897,9 +916,7 @@ fn downloader_closed_flag_table_and_everyday_cases() {
         let opencode = fixture.opencode_effect(command) == "allow";
         let claude = fixture.claude_allows(command);
         if cli != expected_allow || opencode != expected_allow || claude != expected_allow {
-            failures.push(format!(
-                "`{command}`: expected allow={expected_allow}, got cli={cli} opencode={opencode} claude={claude}"
-            ));
+            failures.push(format!("`{command}`: expected allow={expected_allow}, got cli={cli} opencode={opencode} claude={claude}"));
         }
     }
     assert!(failures.is_empty(), "table test failures ({}):\n{}", failures.len(), failures.join("\n"));

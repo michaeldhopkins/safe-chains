@@ -755,6 +755,10 @@ owed = [
   "ftp_typecode_is_stripped_and_query_or_wildcard_is_unknown",
   "ordinary_url_filenames_remain_allowed_for_curl_and_wget",
   "globbed_or_unreadable_urls_always_deny_when_deriving_filename",
+  "adding_any_unlisted_flag_to_an_approved_download_makes_it_ask",
+]
+"src/pathgate/handlers/url_download/flags.rs" = [
+  "src/pathgate/handlers/url_download.rs::adding_any_unlisted_flag_to_an_approved_download_makes_it_ask",
 ]
 "src/pathgate/handlers/url_download/extract.rs" = [
   "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",

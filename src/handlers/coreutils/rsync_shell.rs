@@ -63,6 +63,9 @@ pub(crate) fn remote_shell_is_plain(value: &str) -> bool {
     match (parts.next(), parts.next(), parts.next(), parts.next()) {
         (Some("ssh"), None, _, _) => true,
         (Some("ssh"), Some("-p"), Some(port), None) => !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()),
+        (Some("ssh"), Some(arg), None, _) => arg
+            .strip_prefix("-p")
+            .is_some_and(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())),
         _ => false,
     }
 }
@@ -158,6 +161,8 @@ mod tests {
         assert!(remote_shell_is_plain("ssh"));
         assert!(remote_shell_is_plain("ssh -p 22"));
         assert!(remote_shell_is_plain("ssh -p 2222"));
+        assert!(remote_shell_is_plain("ssh -p22"));
+        assert!(remote_shell_is_plain("ssh -p2222"));
         for value in [
             "rsh", "sh", "bash", "make", "just", "", "/usr/bin/ssh", "./bin/tool", "ssh -o ProxyCommand=id", "ssh -oProxyCommand=id",
             "ssh -o LocalCommand=id", "ssh -F ./cfg", "ssh -S /tmp/s", "ssh 'x'", "ssh \"-p\" 2", "ssh;id", "ssh -p", "ssh -p abc",

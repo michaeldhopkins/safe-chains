@@ -961,6 +961,14 @@ measured = false
 shape = "config-file"
 because = "a wgetrc sets wget options for every run, output paths and proxies among them"
 measured = false
+[env.HTTPIE_CONFIG_DIR]
+shape = "opaque"
+because = "httpie reads config.json from this directory, whose default_options can enable --download and set --output"
+measured = false
+[env.XH_CONFIG_DIR]
+shape = "opaque"
+because = "xh reads config.json from this directory, whose default_options can enable --download and set --output"
+measured = false
 [env.PIP_CONFIG_FILE]
 shape = "config-file"
 because = "a pip.conf can point installs at another package index, whose packages run setup code"
@@ -2265,6 +2273,10 @@ single_value = true
 twin_flag = "rsync -e {v} ./src/ ./dst/"
 twin_base = "rsync ./src/ ./dst/"
 because = "the remote shell rsync executes (the --rsh/-e twin)"
+[env.RSYNC_OLD_ARGS]
+shape = "opaque"
+because = "enables rsync --old-args, letting the remote shell split spaces and globs and turning off sender filename checks"
+measured = false
 [env.DEVELOPER_DIR]
 shape = "apple-dev-path"
 single_value = true
