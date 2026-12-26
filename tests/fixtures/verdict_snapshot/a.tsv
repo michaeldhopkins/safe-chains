@@ -167,7 +167,7 @@ ab -g x	safe-read
 ab -h	safe-read
 ab -i	safe-read
 ab -k	safe-read
-ab -l x	safe-read
+ab -l	safe-read
 ab -m x	safe-read
 ab -n x	safe-read
 ab -p x	denied
@@ -3578,7 +3578,7 @@ arduino-cli compile --libraries x	safe-write
 arduino-cli compile --library x	safe-write
 arduino-cli compile --log-file x	safe-write
 arduino-cli compile --log-level x	safe-write
-arduino-cli compile --no-color x	safe-write
+arduino-cli compile --no-color	safe-write
 arduino-cli compile --only-compilation-database	safe-write
 arduino-cli compile --optimize-for-debug x	safe-write
 arduino-cli compile --port x	safe-write
@@ -5236,7 +5236,6 @@ autoconf -W x	safe-write
 autoconf -d	safe-write
 autoconf -f	safe-write
 autoconf -h	safe-write
-autoconf -o	safe-write
 autoconf -o x	safe-write
 autoconf -t	safe-write
 autoconf -t x	safe-write
@@ -5359,7 +5358,6 @@ automake -c	safe-write
 automake -f	safe-write
 automake -h	safe-write
 automake -i	safe-write
-automake -o	safe-write
 automake -o x	safe-write
 automake -v	safe-write
 automake x	safe-write

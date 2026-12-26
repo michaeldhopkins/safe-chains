@@ -6470,7 +6470,7 @@ coverage html --help --data-file x	safe-write
 coverage html --help --ignore-errors	safe-write
 coverage html --help x	safe-write
 coverage html --ignore-errors	safe-write
-coverage html --include	safe-write
+coverage html --include x	safe-write
 coverage html --omit	safe-write
 coverage html --precision x	safe-write
 coverage html --show-contexts	safe-write
@@ -6489,7 +6489,7 @@ coverage json --help --data-file x	safe-write
 coverage json --help --ignore-errors	safe-write
 coverage json --help x	safe-write
 coverage json --ignore-errors	safe-write
-coverage json --include	safe-write
+coverage json --include x	safe-write
 coverage json --omit	safe-write
 coverage json --pretty-print	safe-write
 coverage json -h	safe-write
@@ -6504,7 +6504,7 @@ coverage report --help --data-file x	inert
 coverage report --help --ignore-errors	inert
 coverage report --help x	inert
 coverage report --ignore-errors	inert
-coverage report --include	inert
+coverage report --include x	inert
 coverage report --no-skip-covered	inert
 coverage report --omit	inert
 coverage report --precision x	inert

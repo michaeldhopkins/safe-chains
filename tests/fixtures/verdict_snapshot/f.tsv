@@ -238,8 +238,8 @@ fd -x perl -ne 'print if /{}/' a.txt	denied
 fd -x rm /etc/{}	denied
 fd -x rm {}	safe-write
 fd . -X ls ';' -X rm /etc/hosts	denied
+fd . -x cat {} ';' /etc	denied
 fd . -x ls ';' -x rm /etc/hosts	denied
-fd . -x ls ';' /etc	denied
 fd /etc -X cat	denied
 fd /etc -x cat {}	denied
 fd pattern	inert
@@ -2256,7 +2256,6 @@ fossil diff --ignore-case	safe-read
 fossil diff --ignore-eol-ws	safe-read
 fossil diff --ignore-space-at-eol	safe-read
 fossil diff --ignore-trailing-cr	safe-read
-fossil diff --include	safe-read
 fossil diff --internal	safe-read
 fossil diff --internal x	safe-read
 fossil diff --invert	safe-read

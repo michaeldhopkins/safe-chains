@@ -409,7 +409,7 @@ zip --from-crlf	safe-write
 zip --from-date x	safe-write
 zip --grow	safe-write
 zip --help	safe-write
-zip --include	safe-write
+zip --include x	safe-write
 zip --junk-paths	safe-write
 zip --junk-sfx	safe-write
 zip --latest-time	safe-write
