@@ -8,12 +8,10 @@ cloud/linode-cli.toml	LINODE_CLI_TOKEN
 crypto/gnutls.toml	GNUTLS_PIN
 data/getconf.toml	PAGE_SIZE
 data/getconf.toml	PATH_MAX
-data/sort.toml	TMPDIR
 db/pg-write.toml	PGDATA
 forges/gh.toml	GH_HOST
 fs/coreutils-extras.toml	NAME_MAX
 fs/coreutils-extras.toml	PATH_MAX
-fs/mktemp.toml	TMPDIR
 go/goenv.toml	GOENV_ROOT
 ml/sentry-cli.toml	SENTRY_AUTH_TOKEN
 net/fping.toml	ECHO_REQUEST

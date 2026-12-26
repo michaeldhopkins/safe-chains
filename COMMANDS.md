@@ -5184,7 +5184,7 @@ Aliases: `em++`
 **Examples:**
 
 - `emcc -o ./out.js a.c`
-- `emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap`
+- `emcc -s EXPORTED_RUNTIME_METHODS=ccall,cwrap a.c`
 
 ### `emconfigure`
 <p class="cmd-url"><a href="https://emscripten.org/docs/compiling/Building-Projects.html">https://emscripten.org/docs/compiling/Building-Projects.html</a></p>
@@ -6684,7 +6684,7 @@ Aliases: `gnatls`, `gnatchop`, `gnatpp`, `gnatkr`, `gnatxref`, `gnatfind`, `gnat
 **Examples:**
 
 - `gnatmake -o ./out a.adb`
-- `gnatmake a.adb -cargs -O2`
+- `gnatmake -o ./out a.adb -cargs -O2`
 
 ### `gnutls-certtool`
 <p class="cmd-url"><a href="https://www.gnutls.org/manual/html_node/certtool-Invocation.html">https://www.gnutls.org/manual/html_node/certtool-Invocation.html</a></p>

@@ -11549,6 +11549,7 @@ gnatmake -k	safe-write
 gnatmake -l	safe-write
 gnatmake -m	safe-write
 gnatmake -o ./out a.adb	safe-write
+gnatmake -o ./out a.adb -cargs -O2	safe-write
 gnatmake -o x	safe-write
 gnatmake -oF x	safe-write
 gnatmake -of x	safe-write
@@ -11556,7 +11557,6 @@ gnatmake -q	safe-write
 gnatmake -s	safe-write
 gnatmake -v	safe-write
 gnatmake -z	safe-write
-gnatmake a.adb -cargs -O2	safe-write
 gnatmake a.adb -o ~/.zshrc	denied
 gnatmake x	safe-write
 gnatpp	denied

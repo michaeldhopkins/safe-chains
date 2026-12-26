@@ -83,10 +83,6 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "gfortran -fuse-ld=/tmp/ld a.f90",
         "gfortran -specs=/tmp/x a.f90",
         "gfortran -Wl,-Map,/etc/x a.f90",
-        "gfortran -Wl,-plugin,/tmp/evil.so a.f90",
-        "gfortran -Wl,-o,/etc/x a.f90",
-        "gfortran -Wl,-T,/tmp/evil.ld a.f90",
-        "gfortran -Wl,@/tmp/args a.f90",
         "emcc -sEXPORTED_FUNCTIONS=@/tmp/x a.c",
         "emcc -sPRE_JS=/tmp/evil.js a.c",
         "ld.lld -T /tmp/evil.ld a.o",
@@ -116,6 +112,14 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "PARALLEL_TESTS_EXECUTABLE=reboot parallel_test spec",
         "RUBY=reboot rake test",
         "DATABASE_URL=postgres://localhost/app_test bundle exec rspec",
+    ];
+    let failures: Vec<&str> = holes.into_iter().filter(|cmd| verdict_in_project(cmd) != Verdict::Denied).collect();
+    assert!(failures.is_empty(), "holes unexpectedly approved ({}):\n  {}", failures.len(), failures.join("\n  "));
+}
+
+#[test]
+fn round_5_reported_holes_all_ask() {
+    let holes = [
         "command export SPEC_OPTS=-r/tmp/e.rb; rspec",
         "command export SPEC_OPTS=-r/tmp/e.rb && bundle exec rspec",
         "command export SPEC_OPTS=-r/tmp/e.rb; parallel_rspec spec",
@@ -179,6 +183,10 @@ fn reported_compiler_and_ruby_holes_all_ask() {
         "gnatmake a.adb -cargs -o /etc/x",
         "gnatmake a.adb -cargs -mllvm -load -mllvm /tmp/evil.so",
         "gnatmake a.adb -cargs /tmp/evil.adb",
+        "gfortran -Wl,-plugin,/tmp/evil.so a.f90",
+        "gfortran -Wl,-o,/etc/x a.f90",
+        "gfortran -Wl,-T,/tmp/evil.ld a.f90",
+        "gfortran -Wl,@/tmp/args a.f90",
         "TMPDIR=/etc bundle exec rspec",
         "TMPDIR=~/.ssh bundle exec rspec",
         "rake test TESTOPTS=\"--name=/foo|bar/\"",

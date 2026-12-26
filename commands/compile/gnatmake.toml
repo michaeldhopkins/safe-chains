@@ -11,7 +11,7 @@ standalone = [
     "-b", "-c", "-f", "-h", "-k", "-l", "-m", "-q", "-s", "-v", "-z",
 ]
 valued = ["-D", "-I", "-P", "-aI", "-aO", "-j", "-o", "-oF", "-of"]
-examples_safe = ["gnatmake -o ./out a.adb", "gnatmake a.adb -cargs -O2"]
+examples_safe = ["gnatmake -o ./out a.adb", "gnatmake -o ./out a.adb -cargs -O2"]
 examples_denied = ["gnatmake a.adb -o ~/.zshrc"]
 
 [command.path_gate]

@@ -645,6 +645,7 @@ emcc -o x	safe-write
 emcc -pedantic	safe-write
 emcc -pipe	safe-write
 emcc -pthread	safe-write
+emcc -s EXPORTED_RUNTIME_METHODS=ccall,cwrap a.c	safe-write
 emcc -shared	safe-write
 emcc -static	safe-write
 emcc -std x	safe-write
@@ -652,7 +653,6 @@ emcc -v	safe-write
 emcc -w	safe-write
 emcc -x x	safe-write
 emcc a.c -o ~/.zshrc	denied
-emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap	safe-write
 emcc x	safe-write
 emconfigure	denied
 emconfigure --help	inert

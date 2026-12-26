@@ -12,7 +12,7 @@ standalone = [
     "-h", "-pedantic", "-pipe", "-pthread", "-shared", "-static", "-v", "-w",
 ]
 valued = ["-D", "-I", "-L", "-MF", "-MQ", "-MT", "-U", "-isystem", "-l", "-march", "-mcpu", "-mtune", "-o", "-std", "-x"]
-examples_safe = ["emcc -o ./out.js a.c", "emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap"]
+examples_safe = ["emcc -o ./out.js a.c", "emcc -s EXPORTED_RUNTIME_METHODS=ccall,cwrap a.c"]
 examples_denied = ["emcc a.c -o ~/.zshrc"]
 
 [command.path_gate]

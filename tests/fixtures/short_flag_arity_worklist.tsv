@@ -231,3 +231,5 @@ zellij ls	-s
 dotnet pack	-s
 # right: railway unlink --help shows -s, --service with no value
 railway unlink	-s
+# right: rails test -c is --color (boolean); rails routes -c is --controller
+rails test	-c

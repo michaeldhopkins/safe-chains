@@ -130,6 +130,7 @@ zip	-o	--output-file
 zip	-t	--temp-path
 go	-m	--modfile
 svn	-c	--config-dir
-# lld -r is --relocatable (never --reproduce); rspec -p is --profile (never --pattern, which is -P).
+# lld -r is --relocatable (never --reproduce or --rpath); rspec -p is --profile (never --pattern, which is -P).
 lld	-r	--reproduce
+lld	-r	--rpath
 rspec	-p	--pattern
