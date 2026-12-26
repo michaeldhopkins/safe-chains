@@ -1315,85 +1315,105 @@ ipcs -t	inert
 ipcs -u x	inert
 ipcs x	inert
 iperf	denied
+iperf --awdl	safe-read
+iperf --awdl --bandwidth x	safe-read
+iperf --awdl --compatibility	safe-read
+iperf --awdl x	denied
 iperf --bandwidth x	safe-read
-iperf --bidir x	safe-read
 iperf --bind x	safe-read
+iperf --cca x	safe-read
 iperf --client x	safe-read
-iperf --congestion x	safe-read
-iperf --connect-timeout x	safe-read
-iperf --cport x	safe-read
-iperf --debug x	safe-read
+iperf --compatibility	safe-read
+iperf --daemon	safe-read
 iperf --dscp x	safe-read
-iperf --extra-data x	safe-read
-iperf --fec x	safe-read
-iperf --file x	denied
-iperf --flowlabel x	safe-read
+iperf --dualtest	safe-read
+iperf --enhanced	safe-read
 iperf --format x	safe-read
-iperf --get-server-output x	safe-read
+iperf --full-duplex	safe-read
 iperf --help	safe-read
-iperf --help --bandwidth x	safe-read
-iperf --help --version	safe-read
-iperf --help x	safe-read
-iperf --idle-timeout x	safe-read
+iperf --hide-ips	safe-read
 iperf --interval x	safe-read
-iperf --length x	safe-read
-iperf --listen-port x	safe-read
-iperf --logfile x	safe-read
+iperf --ipv6_domain	safe-read
+iperf --len x	safe-read
+iperf --listenport x	safe-read
 iperf --mss x	safe-read
-iperf --no-delay x	safe-read
+iperf --nodelay	safe-read
+iperf --num x	safe-read
 iperf --omit x	safe-read
+iperf --output x	safe-read
 iperf --parallel x	safe-read
-iperf --pidfile x	safe-read
+iperf --peer-detect	safe-read
 iperf --port x	safe-read
-iperf --reverse x	safe-read
-iperf --sctp x	safe-read
-iperf --server x	safe-read
-iperf --server-only x	safe-read
-iperf --set-mss x	safe-read
+iperf --print_mss	safe-read
+iperf --realtime	safe-read
+iperf --reportexclude x	safe-read
+iperf --reportstyle x	safe-read
+iperf --reverse	safe-read
+iperf --server	safe-read
+iperf --single_udp	safe-read
+iperf --singleclient	safe-read
+iperf --ssm-host x	safe-read
+iperf --suggest_win_size	safe-read
+iperf --sum-only	safe-read
+iperf --tcp-congestion x	safe-read
 iperf --time x	safe-read
-iperf --title x	safe-read
 iperf --tos x	safe-read
-iperf --udp x	safe-read
+iperf --tradeoff	safe-read
+iperf --trip-times	safe-read
+iperf --ttl x	safe-read
+iperf --udp	safe-read
+iperf --utc	safe-read
 iperf --version	safe-read
 iperf --window x	safe-read
-iperf --zerocopy x	safe-read
 iperf -1	safe-read
-iperf -A x	safe-read
+iperf -4	safe-read
+iperf -6	safe-read
+iperf -A	safe-read
 iperf -B x	safe-read
-iperf -C x	safe-read
+iperf -C	safe-read
 iperf -D	safe-read
-iperf -F x	denied
-iperf -J	safe-read
-iperf -K x	safe-read
+iperf -H x	safe-read
 iperf -L x	safe-read
 iperf -M x	safe-read
-iperf -O x	safe-read
+iperf -N	safe-read
 iperf -P x	safe-read
 iperf -R	safe-read
 iperf -S x	safe-read
 iperf -T x	safe-read
+iperf -U	safe-read
 iperf -V	safe-read
-iperf -X x	safe-read
-iperf -Z	safe-read
+iperf -W	safe-read
+iperf -X	safe-read
+iperf -Z x	safe-read
 iperf -b x	safe-read
+iperf -c 127.0.0.1 -F ./secret.txt	denied
+iperf -c 127.0.0.1 -t 5	safe-read
 iperf -c x	safe-read
 iperf -d	safe-read
+iperf -e	safe-read
 iperf -f x	safe-read
 iperf -h	safe-read
 iperf -i x	safe-read
-iperf -k	safe-read
 iperf -l x	safe-read
-iperf -n	safe-read
+iperf -m	safe-read
+iperf -n x	safe-read
 iperf -o x	safe-read
 iperf -p x	safe-read
 iperf -r	safe-read
 iperf -s	safe-read
-iperf -t	safe-read
+iperf -s --output /etc/passwd	denied
+iperf -s -X	safe-read
+iperf -s -X-o /etc/passwd	denied
+iperf -s -o ./report.txt	safe-read
+iperf -s -o /etc/passwd	denied
+iperf -t x	safe-read
 iperf -u	safe-read
 iperf -v	safe-read
-iperf -w	safe-read
-iperf -x	safe-read
-iperf x	safe-read
+iperf -w x	safe-read
+iperf -x x	safe-read
+iperf -y x	safe-read
+iperf -z	safe-read
+iperf x	denied
 iperf3	denied
 iperf3 --bandwidth x	safe-read
 iperf3 --bidir x	safe-read

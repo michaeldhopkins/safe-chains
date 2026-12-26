@@ -1,0 +1,39 @@
+[[command]]
+name = "iperf"
+description = "iPerf 2 network throughput measurement tool (distinct codebase from iperf3). Client mode (-c HOST) opens outbound TCP or UDP streams to a remote server; server mode (-s, optionally daemonized with -D) listens on a network port. -o / --output appends report output to a local file via freopen. -F / --fileinput / --file_input reads a local file and transmits its bytes over the network, and -I / --stdin_input transmits standard input; --permit-key-file and --histogram-baseline read files while --histogram-baseline-save writes one. In src/Settings.cpp, -A, -C, and -X (--peer-detect) take no argument, -K is absent, and positional operands are ignored. Maintained on SourceForge with periodic releases in the 2.2.x series and a slowly growing flag surface."
+url = "https://sourceforge.net/projects/iperf2/"
+researched_version = "iperf2 2.2.2"
+level = "SafeRead"
+bare = false
+max_positional = 0
+standalone = [
+    "--awdl", "--compatibility", "--daemon", "--dualtest", "--enhanced",
+    "--full-duplex", "--help", "--hide-ips", "--ipv6_domain", "--nodelay",
+    "--peer-detect", "--print_mss", "--realtime", "--reverse", "--server",
+    "--single_udp", "--singleclient", "--suggest_win_size", "--sum-only",
+    "--tradeoff", "--trip-times", "--udp", "--utc", "--version",
+    "-1", "-4", "-6", "-A", "-C", "-D", "-N", "-R", "-U", "-V", "-W", "-X",
+    "-d", "-e", "-h", "-m", "-r", "-s", "-u", "-v", "-z",
+]
+valued = [
+    "--bandwidth", "--bind", "--cca", "--client", "--dscp", "--format",
+    "--interval", "--len", "--listenport", "--mss", "--num", "--omit",
+    "--output", "--parallel", "--port", "--reportexclude", "--reportstyle",
+    "--ssm-host", "--tcp-congestion", "--time", "--tos", "--ttl", "--window",
+    "-B", "-H", "-L", "-M", "-P", "-S", "-T", "-Z",
+    "-b", "-c", "-f", "-i", "-l", "-n", "-o", "-p", "-t", "-w", "-x", "-y",
+]
+examples_safe = [
+    "iperf -s -X",
+    "iperf -c 127.0.0.1 -t 5",
+    "iperf -s -o ./report.txt",
+]
+examples_denied = [
+    "iperf -s -o /etc/passwd",
+    "iperf -s --output /etc/passwd",
+    "iperf -s -X-o /etc/passwd",
+    "iperf -c 127.0.0.1 -F ./secret.txt",
+]
+
+[command.path_gate]
+flags = { "-o" = "write", "--output" = "write" }

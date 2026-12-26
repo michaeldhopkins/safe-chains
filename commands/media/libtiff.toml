@@ -48,13 +48,13 @@ valued = ["-R", "-c", "-r"]
 name = "raw2tiff"
 description = "libtiff raw-pixel→TIFF converter. Reads a raw pixel-stream file and writes a TIFF, given pixel dimensions / format flags. No network. libtiff 4.x."
 url = "https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html"
-researched_version = "libtiff 4.6.x"
+researched_version = "libtiff 4.7.2"
 level = "SafeWrite"
 bare = false
-standalone = ["-h", "-?", "-L", "-M", "-S", "-f"]
+standalone = ["-h", "-?", "-L", "-M", "-S", "-f", "-s"]
 valued = [
     "-c", "-d", "-i", "-l", "-o", "-p",
-    "-r", "-s", "-w", "-W",
+    "-r", "-w", "-W",
     "-H", "-b",
     "-n",
 ]
@@ -93,40 +93,40 @@ valued = ["-c", "-r", "-R", "-G", "-B"]
 name = "tiff2pdf"
 description = "libtiff TIFF→PDF converter. Reads a TIFF and writes a PDF. -o sets the destination. No network. libtiff 4.x."
 url = "https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html"
-researched_version = "libtiff 4.6.x"
+researched_version = "libtiff 4.7.2"
 level = "SafeWrite"
 bare = false
-standalone = ["-h", "-?", "-d", "-f", "-i", "-j", "-n", "-P", "-q", "-z"]
+standalone = ["-h", "-?", "-F", "-b", "-d", "-f", "-i", "-j", "-n", "-P", "-z"]
 valued = [
-    "-a", "-A", "-b", "-c",
-    "-e", "-F",
+    "-a", "-A", "-c",
+    "-e",
     "-k", "-l", "-L", "-m", "-M",
-    "-o", "-p", "-r", "-s", "-S",
+    "-o", "-p", "-q", "-r", "-s", "-S",
     "-t", "-T", "-u", "-U", "-w",
     "-x", "-y",
 ]
 
 [[command]]
 name = "tiff2ps"
-description = "libtiff TIFF→PostScript converter. Reads a TIFF and writes PostScript to stdout (or -o PATH). No network. libtiff 4.x."
+description = "libtiff TIFF→PostScript converter. Reads a TIFF and writes PostScript to stdout (or -O PATH). No network. libtiff 4.x."
 url = "https://libtiff.gitlab.io/libtiff/tools/tiff2ps.html"
-researched_version = "libtiff 4.6.x"
+researched_version = "libtiff 4.7.2"
 level = "SafeWrite"
 bare = false
 standalone = [
     "-?", "-1", "-2", "-3",
-    "-a", "-A", "-c", "-d", "-D",
-    "-e", "-E", "-i", "-m",
-    "-p", "-r", "-s",
+    "-a", "-A", "-c", "-D",
+    "-e", "-E", "-m",
+    "-p", "-s",
     "-T", "-u", "-U", "-v",
-    "-z",
+    "-x", "-y", "-z",
 ]
 # `-O file` writes the PostScript to that file instead of stdout — a MANDATORY value.
 valued = [
-    "-b", "-f", "-H", "-h", "-L",
+    "-b", "-d", "-f", "-H", "-h", "-i", "-L",
     "-M", "-O", "-o",
-    "-P", "-S", "-t", "-w",
-    "-W", "-x", "-y",
+    "-P", "-r", "-S", "-t", "-w",
+    "-W",
 ]
 
 [[command]]

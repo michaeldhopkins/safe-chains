@@ -631,7 +631,8 @@ flags = { "-o" = "write" }
 flags = { "--log-file" = "write", "--output-file" = "write", "-O" = "write", "-o" = "write" }
 
 [roles."raw2tiff"]
-flags = { "-o" = "write" }
+shape = "last_write"
+flags = { "-o" = "write", "-H" = "ignore", "-W" = "ignore", "-b" = "ignore", "-c" = "ignore", "-d" = "ignore", "-i" = "ignore", "-l" = "ignore", "-n" = "ignore", "-p" = "ignore", "-r" = "ignore", "-w" = "ignore" }
 
 [roles."rdoc"]
 flags = { "--op" = "write", "-o" = "write" }

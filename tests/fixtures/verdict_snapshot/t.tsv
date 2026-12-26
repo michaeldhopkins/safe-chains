@@ -2339,10 +2339,10 @@ tiff2pdf --help	denied
 tiff2pdf --version	denied
 tiff2pdf -?	safe-write
 tiff2pdf -? -A x	safe-write
-tiff2pdf -? -P	safe-write
+tiff2pdf -? -F	safe-write
 tiff2pdf -? x	safe-write
 tiff2pdf -A x	safe-write
-tiff2pdf -F x	safe-write
+tiff2pdf -F	safe-write
 tiff2pdf -L x	safe-write
 tiff2pdf -M x	safe-write
 tiff2pdf -P	safe-write
@@ -2350,7 +2350,7 @@ tiff2pdf -S x	safe-write
 tiff2pdf -T x	safe-write
 tiff2pdf -U x	safe-write
 tiff2pdf -a x	safe-write
-tiff2pdf -b x	safe-write
+tiff2pdf -b	safe-write
 tiff2pdf -c x	safe-write
 tiff2pdf -d	safe-write
 tiff2pdf -e x	safe-write
@@ -2364,7 +2364,7 @@ tiff2pdf -m x	safe-write
 tiff2pdf -n	safe-write
 tiff2pdf -o x	safe-write
 tiff2pdf -p x	safe-write
-tiff2pdf -q	safe-write
+tiff2pdf -q x	safe-write
 tiff2pdf -r x	safe-write
 tiff2pdf -s x	safe-write
 tiff2pdf -t x	safe-write
@@ -2399,22 +2399,22 @@ tiff2ps -W x	safe-write
 tiff2ps -a	safe-write
 tiff2ps -b x	safe-write
 tiff2ps -c	safe-write
-tiff2ps -d	safe-write
+tiff2ps -d x	safe-write
 tiff2ps -e	safe-write
 tiff2ps -f x	safe-write
 tiff2ps -h x	safe-write
-tiff2ps -i	safe-write
+tiff2ps -i x	safe-write
 tiff2ps -m	safe-write
 tiff2ps -o x	safe-write
 tiff2ps -p	safe-write
-tiff2ps -r	safe-write
+tiff2ps -r x	safe-write
 tiff2ps -s	safe-write
 tiff2ps -t x	safe-write
 tiff2ps -u	safe-write
 tiff2ps -v	safe-write
 tiff2ps -w x	safe-write
-tiff2ps -x x	safe-write
-tiff2ps -y x	safe-write
+tiff2ps -x	safe-write
+tiff2ps -y	safe-write
 tiff2ps -z	safe-write
 tiff2ps x	safe-write
 tiff2rgba	denied

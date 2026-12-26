@@ -1,6 +1,5 @@
 [[command]]
 name = "iperf3"
-aliases = ["iperf"]
 description = "Network throughput tester. -c HOST runs as client (network). -s runs as server (network listener, long-running). Diagnostic --version / --help / -h."
 url = "https://iperf.fr/iperf-doc.php"
 researched_version = "iperf3 3.x"

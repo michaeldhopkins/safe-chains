@@ -31,7 +31,7 @@ commands = [
   # opens a URL in a browser
   "open", "xdg-open",
   # load generators and API runners
-  "ab", "artillery", "bombardier", "bru", "inso", "iperf3", "k6", "locust", "newman", "siege", "vegeta", "wrk", "oha",
+  "ab", "artillery", "bombardier", "bru", "inso", "iperf", "iperf3", "k6", "locust", "newman", "siege", "vegeta", "wrk", "oha",
   # cloud, platform and service CLIs
   "aws", "az", "doctl", "exo", "gcloud", "gsutil", "bq", "hcloud", "linode-cli", "oci", "scw", "stapler", "vultr-cli",
   "amplify", "cdk", "chalice", "copilot", "eb", "sam", "sls",
@@ -98,6 +98,7 @@ ssh-keyscan = ["-f"]
 siege = ["-f", "--file"]
 ab = ["-p", "-u"]
 bombardier = ["-f", "--body-file"]
+iperf = ["-F", "--fileinput", "--file_input"]
 iperf3 = ["-F", "--file"]
 vegeta = ["-targets", "--targets", "-body", "--body"]
 

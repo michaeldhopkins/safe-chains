@@ -1914,7 +1914,7 @@ raw2tiff -n x	safe-write
 raw2tiff -o x	safe-write
 raw2tiff -p x	safe-write
 raw2tiff -r x	safe-write
-raw2tiff -s x	safe-write
+raw2tiff -s	safe-write
 raw2tiff -w x	safe-write
 raw2tiff x	safe-write
 rbenv	denied
