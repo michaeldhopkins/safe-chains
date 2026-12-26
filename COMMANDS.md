@@ -7894,10 +7894,20 @@ Aliases: `hf`
 - Allowed valued flags: -u
 - Bare invocation allowed
 
+### `iperf`
+<p class="cmd-url"><a href="https://sourceforge.net/projects/iperf2/">https://sourceforge.net/projects/iperf2/</a></p>
+
+- Allowed standalone flags: --awdl, --compatibility, --daemon, --dualtest, --enhanced, --full-duplex, --help, --hide-ips, --ipv6_domain, --nodelay, --peer-detect, --print_mss, --realtime, --reverse, --server, --single_udp, --singleclient, --suggest_win_size, --sum-only, --tradeoff, --trip-times, --udp, --utc, --version, -1, -4, -6, -A, -C, -D, -N, -R, -U, -V, -W, -X, -d, -e, -h, -m, -r, -s, -u, -v, -z
+- Allowed valued flags: --bandwidth, --bind, --cca, --client, --dscp, --format, --interval, --len, --listenport, --mss, --num, --omit, --output, --parallel, --port, --reportexclude, --reportstyle, --ssm-host, --tcp-congestion, --time, --tos, --ttl, --window, -B, -H, -L, -M, -P, -S, -T, -Z, -b, -c, -f, -i, -l, -n, -o, -p, -t, -w, -x, -y
+
+**Examples:**
+
+- `iperf -s -X`
+- `iperf -c 127.0.0.1 -t 5`
+- `iperf -s -o ./report.txt`
+
 ### `iperf3`
 <p class="cmd-url"><a href="https://iperf.fr/iperf-doc.php">https://iperf.fr/iperf-doc.php</a></p>
-
-Aliases: `iperf`
 
 - Allowed standalone flags: --help, --version, -1, -D, -J, -R, -V, -Z, -d, -h, -k, -n, -r, -s, -t, -u, -v, -w, -x
 - Allowed valued flags: --bidir, --cport, --dscp, --bandwidth, --bind, --client, --congestion, --connect-timeout, --debug, --extra-data, --fec, --file, --flowlabel, --format, --get-server-output, --idle-timeout, --interval, --length, --listen-port, --logfile, --mss, --no-delay, --omit, --parallel, --pidfile, --port, --reverse, --sctp, --server, --server-only, --set-mss, --time, --title, --tos, --udp, --window, --zerocopy, -A, -B, -C, -F, -K, -L, -M, -O, -P, -S, -T, -X, -b, -c, -f, -i, -l, -o, -p
@@ -9559,8 +9569,8 @@ Aliases: `mlocate`, `plocate`
 ### `lockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/lockstat.1m.html">https://keith.github.io/xcode-man-pages/lockstat.1m.html</a></p>
 
-- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -b, -c, -g, -k, -p, -w
-- Allowed valued flags: -D, -d, -e, -f, -h, -i, -l, -n, -o, -s, -t, -x
+- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -b, -c, -g, -h, -k, -p, -t, -w
+- Allowed valued flags: -D, -d, -e, -f, -i, -l, -n, -o, -s, -x
 - Bare invocation allowed
 
 ### `locust`
@@ -13732,8 +13742,8 @@ Aliases: `python`
 ### `raw2tiff`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html">https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html</a></p>
 
-- Allowed standalone flags: -h, -?, -L, -M, -S, -f
-- Allowed valued flags: -c, -d, -i, -l, -o, -p, -r, -s, -w, -W, -H, -b, -n
+- Allowed standalone flags: -h, -?, -L, -M, -S, -f, -s
+- Allowed valued flags: -c, -d, -i, -l, -o, -p, -r, -w, -W, -H, -b, -n
 
 ### `rbenv`
 <p class="cmd-url"><a href="https://github.com/rbenv/rbenv#readme">https://github.com/rbenv/rbenv#readme</a></p>
@@ -16523,14 +16533,14 @@ Aliases: `[`
 ### `tiff2pdf`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html">https://libtiff.gitlab.io/libtiff/tools/tiff2pdf.html</a></p>
 
-- Allowed standalone flags: -h, -?, -d, -f, -i, -j, -n, -P, -q, -z
-- Allowed valued flags: -a, -A, -b, -c, -e, -F, -k, -l, -L, -m, -M, -o, -p, -r, -s, -S, -t, -T, -u, -U, -w, -x, -y
+- Allowed standalone flags: -h, -?, -F, -b, -d, -f, -i, -j, -n, -P, -z
+- Allowed valued flags: -a, -A, -c, -e, -k, -l, -L, -m, -M, -o, -p, -q, -r, -s, -S, -t, -T, -u, -U, -w, -x, -y
 
 ### `tiff2ps`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/tiff2ps.html">https://libtiff.gitlab.io/libtiff/tools/tiff2ps.html</a></p>
 
-- Allowed standalone flags: -?, -1, -2, -3, -a, -A, -c, -d, -D, -e, -E, -i, -m, -p, -r, -s, -T, -u, -U, -v, -z
-- Allowed valued flags: -b, -f, -H, -h, -L, -M, -O, -o, -P, -S, -t, -w, -W, -x, -y
+- Allowed standalone flags: -?, -1, -2, -3, -a, -A, -c, -D, -e, -E, -m, -p, -s, -T, -u, -U, -v, -x, -y, -z
+- Allowed valued flags: -b, -d, -f, -H, -h, -i, -L, -M, -O, -o, -P, -r, -S, -t, -w, -W
 
 ### `tiff2rgba`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/tiff2rgba.html">https://libtiff.gitlab.io/libtiff/tools/tiff2rgba.html</a></p>

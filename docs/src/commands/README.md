@@ -1,6 +1,6 @@
 # Command Reference
 
-safe-chains knows 1632 commands across 75 categories.
+safe-chains knows 1633 commands across 75 categories.
 
 ## Glossary
 
@@ -20,7 +20,7 @@ Unlisted flags, subcommands, and commands are not allowed.
 - [AI Tools](ai.md) (10 commands)
 - [Android](android.md) (10 commands)
 - [Ansible](ansible.md) (7 commands)
-- [API / Load Testing](api.md) (12 commands)
+- [API / Load Testing](api.md) (13 commands)
 - [Compression / Archive](archive.md) (54 commands)
 - [Binary Analysis](binary.md) (8 commands)
 - [Blockchain / Crypto](blockchain.md) (20 commands)
