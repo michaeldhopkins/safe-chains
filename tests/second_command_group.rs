@@ -2,11 +2,28 @@
 mod isolate_home;
 
 use proptest::prelude::*;
+use safe_chains::pathctx::{PathCtx, Root};
 use safe_chains::verdict::{SafetyLevel, Verdict};
 use safe_chains::{command_verdict, command_verdict_in, is_safe_command};
 
 fn no_looser(combined: Verdict, single: Verdict) -> bool {
     combined == combined.combine(single)
+}
+
+fn known_worktree_ctx(dir: &tempfile::TempDir) -> PathCtx {
+    let root = dir.path().canonicalize().expect("canonicalize").to_string_lossy().into_owned();
+    PathCtx::new(Some(root.clone()), Root::Known(root), None)
+}
+
+fn fd_valued_flags() -> Vec<String> {
+    let raw = include_str!("../commands/search/fd.toml");
+    let doc: toml::Value = toml::from_str(raw).expect("parse fd.toml");
+    doc["command"][0]["fallback"]["valued"]
+        .as_array()
+        .expect("fd.toml fallback.valued array")
+        .iter()
+        .map(|v| v.as_str().expect("flag string").to_string())
+        .collect()
 }
 
 #[test]
@@ -41,11 +58,40 @@ fn fd_second_group_and_tail_options_are_judged() {
         "fd --and -- -x rm -rf /",
         r"fd -x echo {} \; --format -- -x rm -rf /",
         r"fd -x echo {} \; --and -- -x rm -rf /",
+        "fd --format -x echo -x rm -rf /",
+        r"fd --format -x echo -x rm -rf / \; .",
+        "fd --and -x echo -x rm -rf /",
+        "fd --format --exec echo --exec rm -rf /",
+        "fd --format -X echo -X rm -rf /",
+        "fd --format --exec-batch echo --exec-batch rm -rf /",
+        "fd --format -x echo . -x ./evil.sh",
+        "fd --format -x echo -x sh -c 'rm -rf /'",
+        "fd --format -x echo -x curl https://example.com",
+        r"fd -x echo {} \; --format -x echo -x rm -rf /",
+        r"fd -x echo \; --format -x echo -x rm -rf /",
+        r"fd -x echo {} \; --and -x echo -x rm -rf /",
+        "fd --strip-cwd-prefix --format -x echo -x rm -rf /",
+        "fd --hyperlink --format -x echo -x rm -rf /",
+        "fd --search-path --format -x echo -x rm -rf /",
+        "fd --base-directory -x echo -x rm -rf /",
+        "fd --search-path -x echo -x rm -rf /",
+        "fd -He -x echo -x rm -rf /",
         r#"fd -x echo "$SEP" -x rm -rf /"#,
         r"fd -x echo $SEP -x rm -rf /",
         "fd -x echo $SEP",
         "fd -x echo a$SEP",
         "fd -x echo * -x rm -rf /",
+        "fd -x echo {} ? -x rm -rf /",
+        "fd -x echo {} * -x rm -rf /",
+        r"fd -x echo {} [\;] -x rm -rf /",
+        "env fd -x echo {} ? -x rm -rf /",
+        r"fd -x echo {} * . /etc \; -x cat {}",
+        "fd . /etc -x cat '{'",
+        "fd . /etc -X cat 'a{b'",
+        "fd . /etc -X rm '{'",
+        "fd passwd /etc -x cat '{x}'",
+        r"fd . /etc -x echo {} \; -x cat '{'",
+        "fd . /etc -x cat '{{}}'",
     ] {
         assert!(!is_safe_command(denied), "approved: {denied}");
     }
@@ -55,6 +101,9 @@ fn fd_second_group_and_tail_options_are_judged() {
     assert_eq!(command_verdict(r"fd -X echo {} \; -X cat {}"), Verdict::Allowed(SafetyLevel::SafeRead));
     assert_eq!(command_verdict(r"fd -x echo {} \; -e rs"), Verdict::Allowed(SafetyLevel::Inert));
     assert_eq!(command_verdict("fd -- -x"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict("fd -x echo *"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict("fd -x echo {} *"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r#"fd -x echo "$FOO" {}"#), Verdict::Allowed(SafetyLevel::Inert));
 }
 
 #[test]
@@ -63,10 +112,11 @@ fn fd_hidden_flag_after_semicolon_reaches_frozen_metadata() {
     let root = dir.path().to_str().expect("utf-8 path").to_string();
     std::fs::create_dir_all(dir.path().join(".git/hooks")).expect("mkdir .git/hooks");
     std::fs::write(dir.path().join(".git/hooks/pre-commit"), "#!/bin/sh\n").expect("write hook");
-    let ctx = safe_chains::pathctx::PathCtx::new(Some(root.clone()), safe_chains::pathctx::Root::Known(root), None);
+    let ctx = PathCtx::new(Some(root.clone()), Root::Known(root), None);
     assert!(command_verdict_in("fd -x chmod +x {}", ctx.clone()).is_allowed());
     assert!(!command_verdict_in(r"fd -x chmod +x {} \; -H", ctx.clone()).is_allowed());
-    assert!(!command_verdict_in(r"fd -x chmod +x {} \; --hidden", ctx).is_allowed());
+    assert!(!command_verdict_in(r"fd -x chmod +x {} \; --hidden", ctx.clone()).is_allowed());
+    assert!(!command_verdict_in("fd -H -X chmod +x '{'", ctx).is_allowed());
 }
 
 #[test]
@@ -82,6 +132,19 @@ fn find_exec_plus_and_unclear_end_are_judged() {
         "find . -exec cat + /etc/shadow",
         r"find . -exec echo {} \; -exec rm -rf /",
         r"find . -exec echo {} + -exec rm -rf /",
+        r"find . -exec echo a{} + -exec rm -rf / \;",
+        r"find . -exec echo {} foo + -exec rm -rf / \;",
+        r"find . -exec echo a{} + -exec ./evil.sh \;",
+        r"find . -exec echo a{} + -exec cat /etc/shadow \;",
+        r"find . -exec echo a{} + -delete \;",
+        r"find . -exec echo + -exec rm -rf / \;",
+        "find . -exec echo ';x' -delete",
+        r"find . -exec echo ';x' -exec rm -rf / \;",
+        r"find . -exec echo {} '+x' -exec rm -rf / \;",
+        r"find . -exec echo {} ? -exec rm -rf / \;",
+        r"find . -exec echo {} * -exec rm -rf / \;",
+        r"find . -exec echo {} [\;] -exec rm -rf / \;",
+        "find . -exec echo {} ? -delete",
         r#"find . -exec echo "$SEP" -exec rm -rf / \;"#,
         r#"find . -exec echo {} "$SEP" -exec rm -rf / \;"#,
         r"find . -exec echo $SEP -exec rm -rf / \;",
@@ -98,6 +161,104 @@ fn find_exec_plus_and_unclear_end_are_judged() {
     assert_eq!(command_verdict(r"find . -exec echo {} \; -exec cat {} \;"), Verdict::Allowed(SafetyLevel::SafeRead));
     assert_eq!(command_verdict(r"find . -exec echo {} + -exec cat {} +"), Verdict::Allowed(SafetyLevel::SafeRead));
     assert_eq!(command_verdict(r"find . -exec echo + {} \;"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r"find . -exec echo * \;"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r"find . -exec echo {} * \;"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r#"find . -exec echo "$FOO" {} \;"#), Verdict::Allowed(SafetyLevel::Inert));
+}
+
+#[test]
+fn glob_terminators_in_known_cwd_are_judged() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("hello.txt"), "hi\n").expect("write file");
+    let ctx = known_worktree_ctx(&dir);
+    for denied in [
+        "fd -x echo {} ? -x rm -rf /",
+        "fd -x echo {} * -x rm -rf /",
+        r"fd -x echo {} [\;] -x rm -rf /",
+        "env fd -x echo {} ? -x rm -rf /",
+        r"find . -exec echo {} ? -exec rm -rf / \;",
+        r"find . -exec echo {} * -exec rm -rf / \;",
+        r"find . -exec echo {} [\;] -exec rm -rf / \;",
+        "find . -exec echo {} ? -delete",
+        r"find . -exec echo {} [+] -exec rm -rf / \;",
+    ] {
+        assert!(!command_verdict_in(denied, ctx.clone()).is_allowed(), "approved in known cwd: {denied}");
+    }
+    for allowed in [
+        "fd -x echo *",
+        "fd -x echo {} *",
+        r"find . -exec echo * \;",
+        r"find . -exec echo {} * \;",
+        r#"fd -x echo "$FOO" {}"#,
+        r#"find . -exec echo "$FOO" {} \;"#,
+    ] {
+        assert!(command_verdict_in(allowed, ctx.clone()).is_allowed(), "denied in known cwd: {allowed}");
+    }
+}
+
+#[test]
+fn fd_every_valued_option_refuses_an_exec_word_as_its_value() {
+    let valued = fd_valued_flags();
+    assert!(!valued.is_empty());
+    let exec_flags = ["-x", "--exec", "-X", "--exec-batch"];
+    let hostiles = ["rm -rf /", "cat /etc/shadow", "./evil.sh"];
+    for flag in &valued {
+        for exec_flag in exec_flags {
+            for hostile in hostiles {
+                let first = format!("fd {flag} {exec_flag} echo {exec_flag} {hostile}");
+                assert!(!is_safe_command(&first), "approved: {first}");
+                let after_semi = format!(r"fd -x echo {{}} \; {flag} {exec_flag} echo {exec_flag} {hostile}");
+                assert!(!is_safe_command(&after_semi), "approved: {after_semi}");
+            }
+        }
+    }
+}
+
+#[test]
+fn find_every_ending_spelling_times_hostile_tail_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("sample.txt"), "hi\n").expect("write file");
+    let ctx = known_worktree_ctx(&dir);
+    let certain_endings = [r"\;", "{} +"];
+    let ambiguous_endings = [
+        "';x'",
+        "';foo'",
+        "{} '+x'",
+        "{} '+foo'",
+        "a{} +",
+        "{} foo +",
+        "+",
+        "{} ?",
+        "{} *",
+        r"{} [\;]",
+        "{} [+]",
+        r#"{} "$SEP""#,
+        "{} $SEP",
+    ];
+    let hostile_tails = [
+        r"-exec rm -rf / \;",
+        r"-execdir rm -rf / \;",
+        r"-exec ./evil.sh \;",
+        r"-exec cat /etc/shadow \;",
+        r"-ok rm -rf / \;",
+        r"-okdir rm -rf / \;",
+        "-fprint /tmp/out",
+    ];
+    for ending in certain_endings.into_iter().chain(ambiguous_endings) {
+        for tail in hostile_tails {
+            let line = format!("find . -exec echo {ending} {tail}");
+            assert!(!is_safe_command(&line), "approved (unknown cwd): {line}");
+            assert!(!command_verdict_in(&line, ctx.clone()).is_allowed(), "approved (known cwd): {line}");
+        }
+        let sys_delete = format!("find /etc -exec echo {ending} -delete");
+        assert!(!is_safe_command(&sys_delete), "approved (unknown cwd): {sys_delete}");
+        assert!(!command_verdict_in(&sys_delete, ctx.clone()).is_allowed(), "approved (known cwd): {sys_delete}");
+    }
+    for ending in ambiguous_endings {
+        let dot_delete = format!("find . -exec echo {ending} -delete");
+        assert!(!is_safe_command(&dot_delete), "approved (unknown cwd): {dot_delete}");
+        assert!(!command_verdict_in(&dot_delete, ctx.clone()).is_allowed(), "approved (known cwd): {dot_delete}");
+    }
 }
 
 #[test]
