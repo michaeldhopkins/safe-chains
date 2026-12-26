@@ -49,7 +49,7 @@ fn match_clause_token<'a>(clause: &role::WhenClause, t: &'a str, lookup: &dyn Fl
     }
     if !t.starts_with("--") && t.starts_with('-') && t.len() > 2 && !lookup.is_declared_whole_option(t) {
         let cluster = &t[1..];
-        let prefix = cluster_prefix(cluster);
+        let prefix = cluster_prefix(cluster, lookup);
         for f in &clause.flag {
             if f.len() != 2 || !f.starts_with('-') {
                 continue;
@@ -235,6 +235,27 @@ mod tests {
             let lookup = ValuedFlag("-l");
             let clustered = toks(&["cmd".into(), format!("-{front}{target}"), "a".into()]);
             prop_assert_eq!(resolve_when_roles(&spec, &clustered, &lookup).0, Role::Write);
+        }
+
+        #[test]
+        fn a_raising_clause_stops_at_dash_or_equals_only_after_a_valued_letter(
+            front in "[A-Z]",
+            target in "[a-z]",
+            sep in prop_oneof![Just("-"), Just("--"), Just("=")],
+        ) {
+            let mut spec = RoleSpec::simple(Role::Read, Shape::Plain);
+            spec.when.push(super::role::WhenClause {
+                flag: vec![format!("-{target}")],
+                value: Vec::new(),
+                positional: Some(Role::Write),
+                flags: HashMap::new(),
+            });
+            let undeclared = ValuedFlag("-M");
+            prop_assume!(front != "M");
+            let behind_undeclared = toks(&["cmd".into(), format!("-{front}{sep}{target}"), "a".into()]);
+            prop_assert_eq!(resolve_when_roles(&spec, &behind_undeclared, &undeclared).0, Role::Write);
+            let behind_valued = toks(&["cmd".into(), format!("-M{sep}{target}"), "a".into()]);
+            prop_assert_eq!(resolve_when_roles(&spec, &behind_valued, &undeclared).0, Role::Read);
         }
     }
 }

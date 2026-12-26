@@ -32,9 +32,22 @@ pub(super) fn strip_value_delimiter(glued: &str) -> Option<&str> {
     glued.strip_prefix('=').or_else(|| glued.strip_prefix(':'))
 }
 
-pub(super) fn cluster_prefix(cluster: &str) -> &str {
-    let end = cluster.find(['-', '=']).unwrap_or(cluster.len());
-    &cluster[..end]
+pub(super) fn cluster_prefix<'a>(cluster: &'a str, lookup: &dyn FlagLookup) -> &'a str {
+    let bytes = cluster.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if matches!(b, b'-' | b'=') && i > 0 {
+            let prev = bytes[i - 1];
+            if prev.is_ascii() && !matches!(prev, b'-' | b'=') {
+                let flag = [b'-', prev];
+                if let Ok(short) = std::str::from_utf8(&flag)
+                    && lookup.is_declared_valued_short(short)
+                {
+                    return &cluster[..i];
+                }
+            }
+        }
+    }
+    cluster
 }
 
 fn short_attached(glued: &str) -> FlagValues<'_> {
@@ -63,6 +76,10 @@ pub(super) trait FlagLookup {
     fn next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords>;
     fn is_declared_whole_option(&self, _token: &str) -> bool {
         false
+    }
+    fn is_declared_valued_short(&self, flag: &str) -> bool {
+        let probe = Token::from_raw("x".to_string());
+        matches!(self.next_words(flag, Some(&probe)), Some(NextWords::One))
     }
 }
 
@@ -104,6 +121,10 @@ impl FlagLookup for RegistryLookup<'_> {
     fn is_declared_whole_option(&self, token: &str) -> bool {
         crate::registry::policy::is_declared_whole_option(self.cmd, self.sub, token)
     }
+
+    fn is_declared_valued_short(&self, flag: &str) -> bool {
+        crate::registry::policy::is_declared_valued_short(self.cmd, self.sub, flag)
+    }
 }
 
 /// If `tokens[i]` is one of `spec`'s mapped flags in any form — `-o V`, `--output=V`, glued
@@ -142,7 +163,7 @@ pub(super) fn match_flag<'a>(
     {
         return Some((vec![(role, short_attached(glued))], Consumed::Fixed(1)));
     }
-    let prefix = cluster_prefix(cluster);
+    let prefix = cluster_prefix(cluster, lookup);
     let mut matches: Vec<(usize, &str, Role)> = flags
         .iter()
         .filter(|(flag, _)| flag.len() == 2 && flag.starts_with('-'))
@@ -382,6 +403,33 @@ mod tests {
             prop_assert_eq!(glued_match.0[0].0, Role::Write);
             let declared_whole = PolicyLookup::new(std::slice::from_ref(&whole), std::slice::from_ref(&short));
             prop_assert_eq!(match_flag(&flags, &separate, 1, &declared_whole), None);
+        }
+
+        #[test]
+        fn dash_or_equals_stops_a_cluster_only_after_a_declared_valued_letter(
+            front in "[A-Z]",
+            target in "[a-z]",
+            sep in prop_oneof![Just("-"), Just("--"), Just("=")],
+            value in "[a-z0-9./~][a-z0-9./~-]{0,8}",
+        ) {
+            let short = format!("-{target}");
+            let front_flag = format!("-{front}");
+            let flags = HashMap::from([(short.clone(), Role::Write)]);
+            let standalone = PolicyLookup::new(std::slice::from_ref(&front_flag), std::slice::from_ref(&short));
+            let undeclared = PolicyLookup::new(&[], std::slice::from_ref(&short));
+            let valued = PolicyLookup::new(&[], &[front_flag.clone(), short.clone()]);
+            let token = format!("-{front}{sep}{target}");
+            let separate = toks(&["cmd", &token, &value]);
+            let glued = toks(&["cmd", &format!("{token}{value}")]);
+            for lookup in [&standalone, &undeclared] {
+                let sep_match = match_flag(&flags, &separate, 1, lookup).expect("must judge target after no-value letter");
+                prop_assert_eq!(sep_match.0, vec![(Role::Write, FlagValues::one(value.as_str()))]);
+                prop_assert_eq!(sep_match.1, Consumed::Either);
+                let glued_match = match_flag(&flags, &glued, 1, lookup).expect("must judge glued target after no-value letter");
+                prop_assert_eq!(glued_match.0[0].0, Role::Write);
+            }
+            prop_assert_eq!(match_flag(&flags, &separate, 1, &valued), None);
+            prop_assert_eq!(match_flag(&flags, &glued, 1, &valued), None);
         }
     }
 }

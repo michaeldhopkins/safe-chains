@@ -78,6 +78,11 @@ struct ShortArity {
     valued: BTreeSet<char>,
 }
 
+struct LoadedPathFlags {
+    entries: BTreeSet<(String, char, String)>,
+    arities: BTreeMap<String, ShortArity>,
+}
+
 fn collect_toml_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("read commands dir") {
         let path = entry.expect("dir entry").path();
@@ -114,7 +119,7 @@ fn collect_flag_roles(table: &toml::value::Table, cmd: &str, out: &mut BTreeSet<
     }
 }
 
-fn load_path_flags_and_arities() -> (BTreeSet<(String, char, String)>, BTreeMap<String, ShortArity>) {
+fn load_path_flags_and_arities() -> LoadedPathFlags {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut roles_out = BTreeSet::new();
     let mut arities: BTreeMap<String, ShortArity> = BTreeMap::new();
@@ -166,7 +171,7 @@ fn load_path_flags_and_arities() -> (BTreeSet<(String, char, String)>, BTreeMap<
             }
         }
     }
-    (roles_out, arities)
+    LoadedPathFlags { entries: roles_out, arities }
 }
 
 fn outside_witness_for(role: &str) -> &'static str {
@@ -204,7 +209,7 @@ fn no_value_fronts(arity: Option<&ShortArity>, target: char) -> Vec<char> {
 
 #[test]
 fn no_no_value_letter_before_dash_or_equals_approves_a_gated_path_flag() {
-    let (entries, arities) = load_path_flags_and_arities();
+    let LoadedPathFlags { entries, arities } = load_path_flags_and_arities();
     assert!(entries.len() > 100, "only {} short path-role flags found", entries.len());
     let mut checked_pairs = 0usize;
     let mut breaches = Vec::new();
@@ -219,10 +224,9 @@ fn no_no_value_letter_before_dash_or_equals_approves_a_gated_path_flag() {
             checked_pairs += 1;
             for &front in &fronts {
                 for sep in ["-", "--", "="] {
-                    for line in [
-                        format!("{cmd} -{front}{sep}{target} {witness}{suffix}"),
-                        format!("{cmd} -{front}{sep}{target}{witness}{suffix}"),
-                    ] {
+                    for line in
+                        [format!("{cmd} -{front}{sep}{target} {witness}{suffix}"), format!("{cmd} -{front}{sep}{target}{witness}{suffix}")]
+                    {
                         if is_safe_command(&line) {
                             breaches.push(format!("  ({cmd}, -{front}{sep}{target}, role={role}): `{line}` approved while `{bare}` asked"));
                         }

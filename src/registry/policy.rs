@@ -1,6 +1,6 @@
 use crate::parse::Token;
 use crate::policy::{FlagSet, FlagTolerance, UnknownTolerance, positional_bounds};
-use crate::value_rules::{NextWords, ValueRules, value_words};
+use crate::value_rules::{NextWords, ShortValue, ValueRules, value_words};
 use crate::verdict::{SafetyLevel, Verdict};
 
 use super::types::{DispatchKind, PassthroughSpec, SubSpec, TomlLevel, TomlPassthrough};
@@ -139,6 +139,19 @@ pub(crate) fn is_declared_whole_option(cmd: &str, sub: Option<&str>, token: &str
     kind_contains_flag(&spec.kind, token, false)
 }
 
+pub(crate) fn is_declared_valued_short(cmd: &str, sub: Option<&str>, flag: &str) -> bool {
+    if flag.len() != 2 || !flag.starts_with('-') {
+        return false;
+    }
+    let Some(spec) = super::lookup_spec(cmd) else { return false };
+    let probe = Token::from_raw("x".to_string());
+    let words = match sub {
+        Some(sub_name) => spec.kind.sub_flag_next_words_scoped(sub_name, flag, Some(&probe), true),
+        None => spec.kind.flag_next_words_scoped(flag, Some(&probe), true),
+    };
+    words == Some(NextWords::One)
+}
+
 pub(crate) fn has_named_sub(cmd: &str, sub: &str) -> bool {
     let Some(spec) = super::lookup_spec(cmd) else { return false };
     match &spec.kind {
@@ -159,9 +172,16 @@ pub(crate) fn sub_flag_next_words(cmd: &str, sub: &str, flag: &str, next: Option
         .and_then(|spec| spec.kind.sub_flag_next_words(sub, flag, next).or_else(|| spec.kind.flag_next_words(flag, next)))
 }
 
-fn sub_spec_flag_words(sub: &SubSpec, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+fn owned_flag_words(policy: &OwnedPolicy, flag: &str, next: Option<&Token>, strict_scope: bool) -> Option<NextWords> {
+    if strict_scope && policy.tolerance.values.is_some_and(|v| v.short_value != ShortValue::RestOfWord) {
+        return None;
+    }
+    policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next)
+}
+
+fn sub_spec_flag_words(sub: &SubSpec, flag: &str, next: Option<&Token>, strict_scope: bool) -> Option<NextWords> {
     let from_profile = policy_flag_words(&sub.allowed_standalone, &sub.allowed_valued, None, flag, next);
-    merge_next_words(from_profile, sub.kind.flag_next_words(flag, next))
+    merge_next_words(from_profile, sub.kind.flag_next_words_scoped(flag, next, strict_scope))
 }
 
 pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
@@ -170,23 +190,23 @@ pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
 
 impl DispatchKind {
     pub(super) fn flag_next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+        self.flag_next_words_scoped(flag, next, false)
+    }
+
+    fn flag_next_words_scoped(&self, flag: &str, next: Option<&Token>, strict_scope: bool) -> Option<NextWords> {
         match self {
             DispatchKind::Policy { policy, .. }
             | DispatchKind::RequireAny { policy, .. }
             | DispatchKind::WriteFlagged { policy, .. }
-            | DispatchKind::Executor { policy, .. } => {
-                policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next)
-            }
-            DispatchKind::FirstArg { standalone, valued, loopback_valued, .. } => {
-                let normal = policy_flag_words(standalone, valued, None, flag, next);
-                let loopback = policy_flag_words(&[] as &[String], loopback_valued, None, flag, next);
-                merge_next_words(normal, loopback)
-            }
-            DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => {
-                let normal = policy_flag_words(standalone, valued, None, flag, next);
-                let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
-                merge_next_words(normal, bare)
-            }
+            | DispatchKind::Executor { policy, .. } => owned_flag_words(policy, flag, next, strict_scope),
+            DispatchKind::FirstArg { standalone, valued, loopback_valued, .. } => merge_next_words(
+                policy_flag_words(standalone, valued, None, flag, next),
+                policy_flag_words(&[] as &[String], loopback_valued, None, flag, next),
+            ),
+            DispatchKind::Wrapper { standalone, valued, bare_flags, .. } => merge_next_words(
+                policy_flag_words(standalone, valued, None, flag, next),
+                bare_flags.contains_flag(flag).then_some(NextWords::None),
+            ),
             DispatchKind::Branching {
                 bare_flags,
                 pre_standalone,
@@ -197,42 +217,62 @@ impl DispatchKind {
                 subs,
                 ..
             } => {
-                let bare = bare_flags.contains_flag(flag).then_some(NextWords::None);
-                let pre = merge_next_words(bare, policy_flag_words(pre_standalone, pre_valued, None, flag, next));
+                let pre = merge_next_words(
+                    bare_flags.contains_flag(flag).then_some(NextWords::None),
+                    policy_flag_words(pre_standalone, pre_valued, None, flag, next),
+                );
                 let fa = merge_next_words(
                     policy_flag_words(first_arg_standalone, first_arg_valued, None, flag, next),
                     policy_flag_words(&[] as &[String], first_arg_loopback_valued, None, flag, next),
                 );
                 let base = merge_next_words(pre, fa);
-                subs.iter().fold(base, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)))
+                if strict_scope {
+                    base
+                } else {
+                    subs.iter()
+                        .fold(base, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next, false)))
+                }
             }
             DispatchKind::VerbChain(spec) => policy_flag_words(&spec.main_standalone, &spec.main_valued, None, flag, next),
+            DispatchKind::Custom { subs, handler_policies, fallback, .. } if strict_scope => {
+                if !subs.is_empty() {
+                    return None;
+                }
+                match (handler_policies.len(), fallback) {
+                    (0, Some(fb)) => owned_flag_words(&fb.policy, flag, next, true),
+                    (1, None) => handler_policies.values().next().and_then(|p| owned_flag_words(p, flag, next, true)),
+                    _ => None,
+                }
+            }
             DispatchKind::Custom { subs, handler_policies, fallback, .. } => {
-                let from_subs = subs.iter().fold(None, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next)));
-                let from_handlers = handler_policies.values().fold(from_subs, |acc, policy| {
-                    merge_next_words(acc, policy_flag_words(&policy.standalone, &policy.valued, policy.tolerance.values, flag, next))
-                });
-                let from_fallback = fallback
-                    .as_ref()
-                    .and_then(|fb| policy_flag_words(&fb.policy.standalone, &fb.policy.valued, fb.policy.tolerance.values, flag, next));
-                merge_next_words(from_handlers, from_fallback)
+                let from_subs = subs
+                    .iter()
+                    .fold(None, |acc, sub| merge_next_words(acc, sub_spec_flag_words(sub, flag, next, false)));
+                let from_handlers = handler_policies
+                    .values()
+                    .fold(from_subs, |acc, policy| merge_next_words(acc, owned_flag_words(policy, flag, next, false)));
+                merge_next_words(from_handlers, fallback.as_ref().and_then(|fb| owned_flag_words(&fb.policy, flag, next, false)))
             }
             DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => None,
         }
     }
 
     pub(super) fn sub_flag_next_words(&self, sub_name: &str, flag: &str, next: Option<&Token>) -> Option<NextWords> {
+        self.sub_flag_next_words_scoped(sub_name, flag, next, false)
+    }
+
+    fn sub_flag_next_words_scoped(&self, sub_name: &str, flag: &str, next: Option<&Token>, strict_scope: bool) -> Option<NextWords> {
         match self {
-            DispatchKind::Branching { pre_standalone, pre_valued, subs, .. } => {
+            DispatchKind::Branching { bare_flags, pre_standalone, pre_valued, subs, .. } => {
                 let sub = subs.iter().find(|sub| sub.name == sub_name)?;
-                let pre = policy_flag_words(pre_standalone, pre_valued, None, flag, next);
-                merge_next_words(pre, sub_spec_flag_words(sub, flag, next))
+                let bare = (strict_scope && bare_flags.contains_flag(flag)).then_some(NextWords::None);
+                let pre = merge_next_words(bare, policy_flag_words(pre_standalone, pre_valued, None, flag, next));
+                merge_next_words(pre, sub_spec_flag_words(sub, flag, next, strict_scope))
             }
             DispatchKind::Custom { subs, .. } => {
-                let sub = subs.iter().find(|sub| sub.name == sub_name)?;
-                sub_spec_flag_words(sub, flag, next)
+                sub_spec_flag_words(subs.iter().find(|sub| sub.name == sub_name)?, flag, next, strict_scope)
             }
-            _ => None,
+            _ => strict_scope.then(|| self.flag_next_words_scoped(flag, next, true)).flatten(),
         }
     }
 
