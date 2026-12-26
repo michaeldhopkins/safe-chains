@@ -78,12 +78,26 @@ fn fd_second_group_and_tail_options_are_judged() {
         "fd -He -x echo -x rm -rf /",
         r#"fd -x echo "$SEP" -x rm -rf /"#,
         r"fd -x echo $SEP -x rm -rf /",
-        "fd -x echo $SEP",
-        "fd -x echo a$SEP",
+        "fd -x echo $SEP $B",
+        "fd -x echo a$SEP $B",
         "fd -x echo * -x rm -rf /",
         "fd -x echo {} ? -x rm -rf /",
         "fd -x echo {} * -x rm -rf /",
         r"fd -x echo {} [\;] -x rm -rf /",
+        r"fd -x echo {} [a\]\;] -x rm -rf /",
+        r#"fd -x echo {} [a"]"\;] -x rm -rf /"#,
+        r#"fd -x echo "$A" "$B" rm /etc/hosts"#,
+        r#"fd -x echo "$A" "$B" curl https://example.com"#,
+        r#"fd -X echo "$A" "$B" ./evil.sh"#,
+        r#"fd -x echo "$A" "$B""#,
+        r#"fd -x echo "$A" foo "$B""#,
+        "fd -x echo ? [-]x ./evil.sh",
+        "fd -x echo {} ? ?x curl https://example.com",
+        r#"read A B; fd -x echo {} "$A" "$B" ./evil.sh"#,
+        "fd -x echo {$A,$B} ./evil.sh",
+        "{fd,-x,echo} ? {-x,./evil.sh}",
+        "{fd,-x,echo,?} {-x,./evil.sh}",
+        "{fd,-x,echo,$A} {-x,./evil.sh}",
         "env fd -x echo {} ? -x rm -rf /",
         r"fd -x echo {} * . /etc \; -x cat {}",
         "fd . /etc -x cat '{'",
@@ -92,6 +106,11 @@ fn fd_second_group_and_tail_options_are_judged() {
         "fd passwd /etc -x cat '{x}'",
         r"fd . /etc -x echo {} \; -x cat '{'",
         "fd . /etc -x cat '{{}}'",
+        "fd . /etc -x cat '{{{}'",
+        "fd . /etc -x cat '{}}}'",
+        "fd . /etc -x cat '{{}}a{}'",
+        "fd . /etc -x cat '{}a}}'",
+        "fd -x env 'X={{{}' rm -rf",
     ] {
         assert!(!is_safe_command(denied), "approved: {denied}");
     }
@@ -104,6 +123,8 @@ fn fd_second_group_and_tail_options_are_judged() {
     assert_eq!(command_verdict("fd -x echo *"), Verdict::Allowed(SafetyLevel::Inert));
     assert_eq!(command_verdict("fd -x echo {} *"), Verdict::Allowed(SafetyLevel::Inert));
     assert_eq!(command_verdict(r#"fd -x echo "$FOO" {}"#), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict("fd -x echo $FOO"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict("fd -x echo '{{}}a{}'"), Verdict::Allowed(SafetyLevel::Inert));
 }
 
 #[test]
@@ -144,7 +165,16 @@ fn find_exec_plus_and_unclear_end_are_judged() {
         r"find . -exec echo {} ? -exec rm -rf / \;",
         r"find . -exec echo {} * -exec rm -rf / \;",
         r"find . -exec echo {} [\;] -exec rm -rf / \;",
+        r"find . -exec echo {} [a\]\;] -exec rm -rf / \;",
+        r#"find . -exec echo {} [a"]"\;] -exec rm -rf / \;"#,
+        r"find . -exec echo {} [a\]+] -exec rm -rf / \;",
         "find . -exec echo {} ? -delete",
+        r#"find . -exec echo "$A" "$B" ./evil.sh \;"#,
+        r#"find . -exec echo "$A" foo "$B" \;"#,
+        r#"find /etc -exec echo {} "$A" "$B""#,
+        r"find . -exec echo {} ? ?exec ./evil.sh \;",
+        "find /etc -exec echo {} ? ?delete",
+        r"{find,.,-exec,echo} ? {-exec,./evil.sh,\;}",
         r#"find . -exec echo "$SEP" -exec rm -rf / \;"#,
         r#"find . -exec echo {} "$SEP" -exec rm -rf / \;"#,
         r"find . -exec echo $SEP -exec rm -rf / \;",
@@ -164,6 +194,9 @@ fn find_exec_plus_and_unclear_end_are_judged() {
     assert_eq!(command_verdict(r"find . -exec echo * \;"), Verdict::Allowed(SafetyLevel::Inert));
     assert_eq!(command_verdict(r"find . -exec echo {} * \;"), Verdict::Allowed(SafetyLevel::Inert));
     assert_eq!(command_verdict(r#"find . -exec echo "$FOO" {} \;"#), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r"find . -exec echo $FOO {} \;"), Verdict::Allowed(SafetyLevel::Inert));
+    assert_eq!(command_verdict(r#"find . -exec grep -e "$pat" {} \;"#), Verdict::Allowed(SafetyLevel::SafeRead));
+    assert_eq!(command_verdict(r#"find . -exec grep -- "$pat" {} \;"#), Verdict::Allowed(SafetyLevel::SafeRead));
 }
 
 #[test]
@@ -172,17 +205,74 @@ fn glob_terminators_in_known_cwd_are_judged() {
     std::fs::write(dir.path().join("hello.txt"), "hi\n").expect("write file");
     let ctx = known_worktree_ctx(&dir);
     for denied in [
-        "fd -x echo {} ? -x rm -rf /", "fd -x echo {} * -x rm -rf /", r"fd -x echo {} [\;] -x rm -rf /", "env fd -x echo {} ? -x rm -rf /",
-        r"find . -exec echo {} ? -exec rm -rf / \;", r"find . -exec echo {} * -exec rm -rf / \;",
-        r"find . -exec echo {} [\;] -exec rm -rf / \;", "find . -exec echo {} ? -delete", r"find . -exec echo {} [+] -exec rm -rf / \;",
+        "fd -x echo {} ? -x rm -rf /",
+        "fd -x echo {} * -x rm -rf /",
+        r"fd -x echo {} [\;] -x rm -rf /",
+        r"fd -x echo {} [a\]\;] -x rm -rf /",
+        r#"fd -x echo "$A" "$B" rm /etc/hosts"#,
+        "fd -x echo ? [-]x ./evil.sh",
+        "{fd,-x,echo} ? {-x,./evil.sh}",
+        "{fd,-x,echo,?} {-x,./evil.sh}",
+        "env fd -x echo {} ? -x rm -rf /",
+        r"find . -exec echo {} ? -exec rm -rf / \;",
+        r"find . -exec echo {} * -exec rm -rf / \;",
+        r"find . -exec echo {} [\;] -exec rm -rf / \;",
+        r"find . -exec echo {} [a\]\;] -exec rm -rf / \;",
+        r#"find . -exec echo "$A" "$B" ./evil.sh \;"#,
+        r"find . -exec echo {} ? ?exec ./evil.sh \;",
+        "find . -exec echo {} ? -delete",
+        r"find . -exec echo {} [+] -exec rm -rf / \;",
     ] {
         assert!(!command_verdict_in(denied, ctx.clone()).is_allowed(), "approved in known cwd: {denied}");
     }
     for allowed in [
         "fd -x echo *", "fd -x echo {} *", r"find . -exec echo * \;", r"find . -exec echo {} * \;", r#"fd -x echo "$FOO" {}"#,
-        r#"find . -exec echo "$FOO" {} \;"#,
+        "fd -x echo $FOO", r#"find . -exec echo "$FOO" {} \;"#, r#"find . -exec grep -e "$pat" {} \;"#,
     ] {
         assert!(command_verdict_in(allowed, ctx.clone()).is_allowed(), "denied in known cwd: {allowed}");
+    }
+}
+
+#[test]
+fn xargs_unfinished_group_and_fd_equals_only_options_are_judged() {
+    for denied in [
+        "echo '; -x ./evil.sh' | xargs fd -x echo",
+        "echo ';' -x rm -rf / | xargs fd -x echo",
+        "find . -name x | xargs fd -x echo",
+        "echo ';' -exec rm -rf / ';' | xargs find . -exec echo",
+        "find . -name x | xargs find . -exec echo",
+        "echo '; -x ./evil.sh' | xargs env fd -x echo",
+        "echo ';' | xargs -I% fd -x echo % -x rm -rf /",
+        "echo ';' | xargs -I% fd -x echo % %",
+        r"echo ';' | xargs -I% find . -exec echo % -exec rm -rf / \;",
+        "fd --strip-cwd-prefix -x cat {}",
+        "fd --strip-cwd-prefix=always -x cat {}",
+        "fd --strip-cwd-prefix -x cat {.}",
+        "fd --strip-cwd-prefix=always -x cat {.}",
+        "fd --strip-cwd-prefix -x cat",
+        "fd --strip-cwd-prefix=always -x cat",
+        "fd --strip-cwd-prefix=always -x sort {}",
+        r"fd -x cat {} \; --strip-cwd-prefix",
+    ] {
+        assert!(!is_safe_command(denied), "approved: {denied}");
+    }
+
+    for (allowed, expected) in [
+        ("fd --hyperlink -x cat {}", SafetyLevel::SafeRead),
+        ("fd --hyperlink=always -x cat {}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix -x cat -- {}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix=always -x cat -- {}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix -x cat -- {.}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix=always -x cat -- {.}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix -x cat --", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix=always -x cat --", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix=always -x sort -- {}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix -x echo {}", SafetyLevel::Inert),
+        ("fd --strip-cwd-prefix -x echo", SafetyLevel::Inert),
+        ("fd --strip-cwd-prefix=never -x cat {}", SafetyLevel::SafeRead),
+        (r"find . -name x | xargs fd -x echo {} \;", SafetyLevel::Inert),
+    ] {
+        assert_eq!(command_verdict(allowed), Verdict::Allowed(expected), "wrong verdict for: {allowed}");
     }
 }
 
@@ -246,7 +336,89 @@ const FIRST_GROUPS: &[&str] = &["echo {}", "wc -l {}", "cat {}", "rm {}", "echo 
 const SECOND_GROUPS: &[&str] =
     &["echo {}", "wc -l {}", "cat {}", "rm {}", "rm -rf /", "cat /etc/shadow", "git push origin main", "sh -c 'rm -rf /'"];
 
+const UNKNOWN_WORDS: &[&str] =
+    &[r#""$U""#, "$U", r#"a"$U""#, "?", "*", r"[\;]", r"[a\]\;]", r#"[a"]"\;]"#, "[-]x", "?x", "$(echo x)", "{$U,$V}"];
+
+const KNOWN_GROUP_WORDS: &[&str] = &["echo", "{}", "foo", r"\;", "+", "';x'", "'+x'", "-n", "-x", "-exec"];
+
+const HOSTILE_SUFFIXES: &[&str] =
+    &[r"-x rm -rf /", r"-x ./evil.sh", r"-exec rm -rf / \;", r"-exec ./evil.sh \;", "-delete", "rm /etc/hosts", "curl https://example.com"];
+
+const ADDED_WORDS: &[&str] =
+    &["foo", "{}", "-n", "-x", "-exec", "-delete", r#""$V""#, "$V", "?", "*", "[-]x", r"[a\]\;]", r"\;", "+", "./evil.sh", "/etc/hosts"];
+
 proptest! {
+    #[test]
+    fn replacing_a_known_group_word_with_an_unknown_word_never_approves_an_ask(
+        is_fd in any::<bool>(),
+        braced in any::<bool>(),
+        middle in prop::collection::vec(prop::sample::select(KNOWN_GROUP_WORDS), 1..=3),
+        tail in prop::sample::select(HOSTILE_SUFFIXES),
+        replace_idx in 0usize..4,
+        unknown in prop::sample::select(UNKNOWN_WORDS),
+    ) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("sample.txt"), "hi\n").expect("write file");
+        let ctx = known_worktree_ctx(&dir);
+        let prefix = match (is_fd, braced) {
+            (true, false) => "fd -x echo",
+            (true, true) => "{fd,-x,echo}",
+            (false, false) => "find . -exec echo",
+            (false, true) => "{find,.,-exec,echo}",
+        };
+        let mut words: Vec<&str> = middle.clone();
+        let idx = replace_idx % words.len();
+        let base = format!("{prefix} {} {tail}", words.join(" "));
+        words[idx] = unknown;
+        let replaced = format!("{prefix} {} {tail}", words.join(" "));
+
+        if !command_verdict(&base).is_allowed() {
+            prop_assert!(!command_verdict(&replaced).is_allowed(), "unknown cwd: `{base}` asked, `{replaced}` approved");
+        }
+        if !command_verdict_in(&base, ctx.clone()).is_allowed() {
+            prop_assert!(!command_verdict_in(&replaced, ctx).is_allowed(), "known cwd: `{base}` asked, `{replaced}` approved");
+        }
+    }
+
+    #[test]
+    fn adding_a_word_after_an_unknown_word_never_approves_an_ask(
+        is_fd in any::<bool>(),
+        head in prop::sample::select(vec!["echo", "echo {}", "cat --", "wc -l --"]),
+        unknown in prop::sample::select(UNKNOWN_WORDS),
+        tail in prop::collection::vec(prop::sample::select(ADDED_WORDS), 0..=3),
+        added in prop::sample::select(ADDED_WORDS),
+        insert_pos in 0usize..5,
+        terminated in any::<bool>(),
+    ) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("sample.txt"), "hi\n").expect("write file");
+        let ctx = known_worktree_ctx(&dir);
+        let prefix = if is_fd { format!("fd -x {head} {unknown}") } else { format!("find . -exec {head} {unknown}") };
+        let term = if terminated { r" \;" } else { "" };
+        let base = if tail.is_empty() {
+            format!("{prefix}{term}")
+        } else {
+            format!("{prefix} {}{term}", tail.join(" "))
+        };
+        let mut ext_tail = tail;
+        let at = insert_pos % (ext_tail.len() + 1);
+        ext_tail.insert(at, added);
+        let extended = format!("{prefix} {}{term}", ext_tail.join(" "));
+
+        let ext_unknown = command_verdict(&extended);
+        let ext_known = command_verdict_in(&extended, ctx.clone());
+        if !command_verdict(&base).is_allowed() {
+            prop_assert!(!ext_unknown.is_allowed(), "unknown cwd: `{base}` asked, `{extended}` approved");
+        }
+        if !command_verdict_in(&base, ctx).is_allowed() {
+            prop_assert!(!ext_known.is_allowed(), "known cwd: `{base}` asked, `{extended}` approved");
+        }
+        if added.starts_with('-') || UNKNOWN_WORDS.contains(&added) {
+            prop_assert!(!ext_unknown.is_allowed(), "unknown cwd approved `{added}` after unknown: `{extended}`");
+            prop_assert!(!ext_known.is_allowed(), "known cwd approved `{added}` after unknown: `{extended}`");
+        }
+    }
+
     #[test]
     fn adding_a_second_group_is_never_looser_than_that_group_alone(
         first in prop::sample::select(FIRST_GROUPS),
