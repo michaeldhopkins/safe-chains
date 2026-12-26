@@ -166,11 +166,13 @@ fn outside_witness_for(role: &str) -> &'static str {
     }
 }
 
+const SYMBOL_FRONT_CHARS: &[char] = &['+', '!', '@', '/', '_', ',', '.', ':', '$', '%', '^', '~', '<', '>'];
+
 #[test]
 fn no_front_letter_in_a_short_cluster_approves_a_gated_path_flag_that_bare_asks() {
     let entries = all_short_path_role_flags();
     assert!(entries.len() > 100, "only {} short path-role flags found", entries.len());
-    let letters: Vec<char> = ('a'..='z').chain('A'..='Z').chain('0'..='9').collect();
+    let letters: Vec<char> = ('a'..='z').chain('A'..='Z').chain('0'..='9').chain(SYMBOL_FRONT_CHARS.iter().copied()).collect();
     let mut checked_pairs = 0usize;
     let mut breaches = Vec::new();
     for (cmd, target, role) in &entries {
@@ -185,7 +187,12 @@ fn no_front_letter_in_a_short_cluster_approves_a_gated_path_flag_that_bare_asks(
                 if front == *target || PROVED_PREFIX_EXEMPTIONS.iter().any(|&(c, f, t, _)| c == cmd && f == front && t == *target) {
                     continue;
                 }
-                for clustered in [format!("{cmd} -{front}{target} {witness}{suffix}"), format!("{cmd} -{front}{target}{witness}{suffix}")] {
+                let candidates = if front.is_ascii_alphanumeric() {
+                    [format!("{cmd} -{front}{target} {witness}{suffix}"), format!("{cmd} -{front}{target}{witness}{suffix}")]
+                } else {
+                    [format!("{cmd} '-{front}{target}' {witness}{suffix}"), format!("{cmd} '-{front}{target}{witness}'{suffix}")]
+                };
+                for clustered in candidates {
                     if is_safe_command(&clustered) {
                         breaches.push(format!("  ({cmd}, -{front}{target}, role={role}): `{clustered}` approved while `{bare}` asked"));
                     }
