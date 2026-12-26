@@ -74,9 +74,9 @@
 <p class="cmd-url"><a href="https://coverage.readthedocs.io/">https://coverage.readthedocs.io/</a></p>
 
 - **combine**: Flags: --append, --help, --keep, -a, -h. Valued: --data-file
-- **html**: Flags: --help, --ignore-errors, --include, --omit, --show-contexts, --skip-covered, --skip-empty, -h. Valued: --data-file, --directory, --fail-under, --precision, --title, -d
-- **json**: Flags: --help, --ignore-errors, --include, --omit, --pretty-print, -h. Valued: --data-file, --fail-under, -o
-- **report**: Flags: --help, --ignore-errors, --include, --no-skip-covered, --omit, --show-missing, --skip-covered, --skip-empty, -h, -m. Valued: --data-file, --fail-under, --precision, --sort
+- **html**: Flags: --help, --ignore-errors, --omit, --show-contexts, --skip-covered, --skip-empty, -h. Valued: --data-file, --directory, --fail-under, --include, --precision, --title, -d
+- **json**: Flags: --help, --ignore-errors, --omit, --pretty-print, -h. Valued: --data-file, --fail-under, --include, -o
+- **report**: Flags: --help, --ignore-errors, --no-skip-covered, --omit, --show-missing, --skip-covered, --skip-empty, -h, -m. Valued: --data-file, --fail-under, --include, --precision, --sort
 - **run**: Flags: --append, --branch, --concurrency, --help, --parallel, --source, --timid, -a, -h, -p. Valued: --context, --data-file, --include, --omit, --rcfile, --source. Positional args accepted
 - Allowed standalone flags: --help, --version, -h
 
