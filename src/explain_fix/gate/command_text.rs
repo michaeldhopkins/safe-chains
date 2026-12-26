@@ -254,7 +254,7 @@ pub(super) fn names_a_hard_limit(text: &str) -> bool {
 /// asked: git's hooks and config, direnv, task runners' and agents' project settings.
 const RUNS_LATER_HERE: &[&str] = &[
     ".git", ".envrc", ".env", ".claude", ".grok", ".gemini", ".codex", ".qwen", ".cursor", ".factory", ".agy", ".antigravity", ".opencode",
-    "opencode.json", "opencode.jsonc", ".vscode", ".idea", ".husky", ".mise.toml", "mise.toml", ".tool-versions", ".github",
+    "opencode.json", "opencode.jsonc", "yt-dlp.conf", ".vscode", ".idea", ".husky", ".mise.toml", "mise.toml", ".tool-versions", ".github",
     ".devcontainer",
 ];
 

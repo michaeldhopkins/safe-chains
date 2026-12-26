@@ -315,7 +315,7 @@ fn build_yt_dlp_plan<'a>(urls: Vec<&'a str>, explicit_out: Option<&'a str>, dir:
         if !seg.contains('%') {
             explicit_writes.push(join_explicit(joined_dir.as_deref(), seg));
         } else if let Some(stem) = seg.strip_suffix(".%(ext)s").filter(|s| !s.is_empty() && !s.contains('%')) {
-            for ext in ["json", "jsonc", "toml"] {
+            for ext in ["json", "jsonc", "toml", "conf"] {
                 explicit_writes.push(join_explicit(joined_dir.as_deref(), &format!("{stem}.{ext}")));
             }
         }

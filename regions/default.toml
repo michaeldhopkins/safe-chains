@@ -167,6 +167,11 @@ path = ".safe-chains.toml"
 role = "worktree-trusted"
 note = "Project-local safe-chains rule file; defines project command rules once trusted in user config. Nests at any depth."
 researched = "2026-12-22"
+[[region]]
+path = "yt-dlp.conf"
+role = "worktree-trusted"
+note = "yt-dlp home and portable config; loaded automatically from the -P folder or the current working directory and can pass --exec, --downloader, or --plugin-dirs to run arbitrary code. Nests at any depth."
+researched = "2026-12-26"
 
 # ── Scratch + standard streams: read/write ─────────────────────────────────────────────────
 [[region]]
