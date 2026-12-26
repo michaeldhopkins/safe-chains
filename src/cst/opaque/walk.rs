@@ -3,7 +3,7 @@
 use super::items::substitution_shape;
 use super::{BLANK, GLOB, Lead, OPAQUE, Parts, SPLIT, Shape, TERM_END, VANISH};
 use crate::cst::eval::eval_part;
-use crate::cst::{Script, Word, WordPart};
+use crate::cst::{Script, SimpleCmd, Word, WordPart};
 use crate::pathctx::item_shape::{self, EMPTY, ItemShape, LEAD, UNKNOWN};
 use crate::pathctx::{Binding, Facts};
 
@@ -300,4 +300,40 @@ fn stays_in_folder(value: &str) -> bool {
         || value
             .strip_prefix("./")
             .is_some_and(|rest| rest.split('/').all(|part| !part.starts_with('.') || !part.contains(GLOB_CHARS)))
+}
+
+pub(in crate::cst) fn smuggles_a_flag(cmd: &SimpleCmd) -> bool {
+    cmd.words.iter().skip(1).any(|w| {
+        w.0.iter().any(|part| {
+            let WordPart::Lit(raw) = part else { return false };
+            if !raw.contains('$') || (raw.starts_with("${") && raw.contains([' ', '\t'])) {
+                return false;
+            }
+            let expanded = crate::pathctx::expand_vars(raw, false);
+            expanded.split([' ', '\t', '\n']).skip(1).any(|piece| piece.starts_with('-'))
+                || (expanded.split([' ', '\t', '\n']).count() > 1 && expanded.starts_with('-'))
+        })
+    })
+}
+
+pub(super) fn declares(cmd: &SimpleCmd, word: &Word) -> bool {
+    let Some(WordPart::Lit(head)) = word.0.first() else { return false };
+    let name = head.split('=').next().unwrap_or_default();
+    head.contains('=')
+        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && matches!(cmd.words.first().map(Word::eval).as_deref(), Some("export" | "declare" | "typeset" | "local" | "readonly"))
+}
+
+pub(crate) fn known_words(word: &Word) -> Option<Vec<String>> {
+    let expanded = word.expand();
+    if expanded.len() != 1 {
+        return None;
+    }
+    let s = shape(word, 1);
+    if s.facts.has(OPAQUE | GLOB) || s.lead != Lead::No {
+        return None;
+    }
+    let words = s.concrete.unwrap_or(expanded);
+    (!words.iter().any(|w| w.contains(['*', '?', '[', '~']))).then_some(words)
 }

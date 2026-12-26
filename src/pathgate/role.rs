@@ -350,31 +350,20 @@ fn strip_just_overrides_for_gate(tokens: &[Token]) -> Cow<'_, [Token]> {
     }
     let mut out = Vec::with_capacity(tokens.len());
     out.push(tokens[0].clone());
-    let mut i = 1;
-    let mut after_sep = false;
+    let (mut i, mut after_sep) = (1, false);
     while i < tokens.len() {
         let t = tokens[i].as_str();
         if !after_sep && t == "--" {
             after_sep = true;
             out.push(tokens[i].clone());
-            i += 1;
-            continue;
-        }
-        if !after_sep
+        } else if !after_sep
             && t.starts_with('-')
-            && matches!(
-                crate::registry::policy::flag_next_words("just", t, tokens.get(i + 1)),
-                Some(crate::value_rules::NextWords::One)
-            )
+            && crate::registry::policy::flag_next_words("just", t, tokens.get(i + 1)) == Some(crate::value_rules::NextWords::One)
         {
-            out.push(tokens[i].clone());
-            if let Some(val) = tokens.get(i + 1) {
-                out.push(val.clone());
-            }
+            out.extend(tokens[i..tokens.len().min(i + 2)].iter().cloned());
             i += 2;
             continue;
-        }
-        if after_sep || !is_just_override(t) {
+        } else if after_sep || !is_just_override(t) {
             out.push(tokens[i].clone());
         }
         i += 1;

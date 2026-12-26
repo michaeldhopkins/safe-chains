@@ -306,3 +306,36 @@ fn names_data_volume_dotdot_segments<'a>(anchored: bool, segments: impl Iterator
     }
     could_be_at_top && is_data_volume_prefix(&stack)
 }
+
+pub(super) fn has_dotdot_after_component(path: &str) -> bool {
+    path.split('/')
+        .filter(|s| !matches!(*s, "" | "."))
+        .skip_while(|s| *s == "..")
+        .skip(1)
+        .any(|s| s == "..")
+}
+
+pub(super) fn declared_substitution_directory(cur: Option<&str>, expanded: &str) -> Option<(String, String)> {
+    use crate::engine::facet::{FacetTerm, LocalLocus};
+    let after = expanded.strip_prefix(crate::cst::eval::TAGGED_PREFIX)?;
+    let (term, tail) = after.split_once("__").unwrap_or(("", ""));
+    let Some(tag) = LocalLocus::from_term(&term.to_lowercase().replace('_', "-")) else {
+        return Some((super::UNRESOLVED_CWD.to_string(), String::new()));
+    };
+    let Some(cur) = cur.filter(|c| c.starts_with('/') && *c != super::UNRESOLVED_CWD) else {
+        return Some((super::UNRESOLVED_CWD.to_string(), String::new()));
+    };
+    let here = crate::engine::resolve::locus::read_locus(cur);
+    if here == tag {
+        return Some((cur.to_string(), tail.trim_start_matches('/').to_string()));
+    }
+    let in_band = |locus: LocalLocus| locus >= LocalLocus::SandboxScope && locus <= LocalLocus::WorktreeTrusted;
+    if in_band(tag) && !in_band(here) {
+        return Some((super::UNRESOLVED_CWD.to_string(), String::new()));
+    }
+    let base = match tag {
+        LocalLocus::Temp => "/tmp",
+        _ => return Some((super::UNRESOLVED_CWD.to_string(), String::new())),
+    };
+    Some((base.to_string(), tail.trim_start_matches('/').to_string()))
+}

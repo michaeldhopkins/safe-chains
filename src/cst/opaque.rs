@@ -29,10 +29,11 @@ mod walk;
 
 pub(crate) use declared::{declared_names, named};
 pub(crate) use items::{enter_loop, enter_read_var, enter_stdin, prints_only_paths, stage_shape};
-pub(crate) use walk::TRUSTED_VARS as SESSION_VARS;
-use walk::shape;
+pub(super) use walk::smuggles_a_flag;
+pub(crate) use walk::{TRUSTED_VARS as SESSION_VARS, known_words};
+use walk::{declares, shape};
 
-use super::{SimpleCmd, WordPart};
+use super::SimpleCmd;
 use crate::parse::Token;
 use crate::pathctx::Facts;
 use crate::verdict::Verdict;
@@ -350,68 +351,4 @@ pub(crate) fn may_be_any_flag(tokens: &[Token], valued_flags: &[String]) -> bool
         }
     }
     false
-}
-
-/// Whether an operand hides a FLAG behind an unquoted expansion.
-///
-/// The word-splitting problem again, on the dimension the locus gate cannot see. One CST word
-/// becomes several arguments at run time, and when a piece starts with `-` the command's flag
-/// allowlist was simply never shown it:
-///
-/// ```text
-/// VAR="--exec rm"; fd pat $VAR        ran `rm` on every match
-/// VAR="-exec rm {} ;"; find . $VAR    deleted the tree
-/// ```
-///
-/// Splitting for LOCUS (see `locus::classify_local`) does not help here, because the danger is not
-/// where a path points — it is a capability the grammar would have refused outright.
-///
-/// This refuses rather than re-tokenizing. Re-tokenizing would be more precise, and the machinery
-/// is close at hand (`Word::expand` already turns one word into many for brace expansion) — but a
-/// bound value carries SEPARATE read and write representatives for loop variables, so feeding it
-/// back into tokenization would have to pick a face before the face is known. Refusing costs a
-/// prompt on `VAR="-rf ./sub"; rm $VAR`, which is a rare way to write a command; see TODO.md.
-///
-/// Only UNQUOTED expansions split, so `cat "$VAR"` with a spacey filename is untouched — a quoted
-/// expansion is one word to the shell too.
-pub(super) fn smuggles_a_flag(cmd: &SimpleCmd) -> bool {
-    cmd.words.iter().skip(1).any(|w| {
-        // A top-level `Lit` is the unquoted case; a `DQuote` part is not split by the shell.
-        w.0.iter().any(|part| {
-            let WordPart::Lit(raw) = part else { return false };
-            if !raw.contains('$') || (raw.starts_with("${") && raw.contains([' ', '\t'])) {
-                return false;
-            }
-            let expanded = crate::pathctx::expand_vars(raw, false);
-            expanded.split([' ', '\t', '\n']).skip(1).any(|piece| piece.starts_with('-'))
-                || (expanded.split([' ', '\t', '\n']).count() > 1 && expanded.starts_with('-'))
-        })
-    })
-}
-
-/// `export NAME=$X`: bash reads an assignment given to a declaration builtin as an assignment, so
-/// it is neither split nor globbed, and it is no flag whatever `$X` holds.
-fn declares(cmd: &SimpleCmd, word: &super::Word) -> bool {
-    let Some(WordPart::Lit(head)) = word.0.first() else { return false };
-    let name = head.split('=').next().unwrap_or_default();
-    head.contains('=')
-        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && matches!(cmd.words.first().map(super::Word::eval).as_deref(), Some("export" | "declare" | "typeset" | "local" | "readonly"))
-}
-
-/// The words `word` certainly becomes, when no part of it is unknown: its literal text with every
-/// variable of certain value substituted. `None` for anything unknown, a glob, a brace fan-out, or
-/// a value holding a glob or `~`, which bash would expand again.
-pub(crate) fn known_words(word: &super::Word) -> Option<Vec<String>> {
-    let expanded = word.expand();
-    if expanded.len() != 1 {
-        return None;
-    }
-    let s = shape(word, 1);
-    if s.facts.has(OPAQUE | GLOB) || s.lead != Lead::No {
-        return None;
-    }
-    let words = s.concrete.unwrap_or(expanded);
-    (!words.iter().any(|w| w.contains(['*', '?', '[', '~']))).then_some(words)
 }

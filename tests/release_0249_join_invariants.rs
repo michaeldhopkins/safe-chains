@@ -22,13 +22,8 @@ impl JoinFixture {
         let outside = format!("{base_short}/outside/evil");
         let outside_dir = format!("{outside}/dir");
 
-        for dir in [
-            format!("{root}/a/b"),
-            format!("{root}/src"),
-            format!("{root}/sub"),
-            format!("{root}/spec"),
-            format!("{outside_dir}/u"),
-        ] {
+        for dir in [format!("{root}/a/b"), format!("{root}/src"), format!("{root}/sub"), format!("{root}/spec"), format!("{outside_dir}/u")]
+        {
             std::fs::create_dir_all(&dir).expect("mkdir");
         }
         for (path, body) in [

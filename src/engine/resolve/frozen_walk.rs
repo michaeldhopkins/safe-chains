@@ -150,14 +150,11 @@ fn spelled_dir(base: &str) -> Option<String> {
 
 fn in_project(path: &str) -> bool {
     let crate::pathctx::Root::Known(root) = crate::pathctx::root() else { return false };
-    if !root.starts_with('/') {
-        return false;
-    }
-    let root = root.trim_end_matches('/');
-    let path = path.trim_end_matches('/');
-    std::fs::canonicalize(path)
-        .unwrap_or_else(|_| path.into())
-        .starts_with(std::fs::canonicalize(root).unwrap_or_else(|_| root.into()))
+    let (root, path) = (root.trim_end_matches('/'), path.trim_end_matches('/'));
+    root.starts_with('/')
+        && std::fs::canonicalize(path)
+            .unwrap_or_else(|_| path.into())
+            .starts_with(std::fs::canonicalize(root).unwrap_or_else(|_| root.into()))
 }
 
 /// The concrete directory `base`, placed through the ordinary path resolver.
@@ -394,16 +391,14 @@ pub(crate) fn on_disk(base: &str) -> Option<String> {
     }
     let placed = crate::pathctx::place(base, None).into_judged();
     if placed.starts_with('~') {
-        return crate::pathctx::join_cwd(None, &placed).filter(|home| home != crate::pathctx::UNRESOLVED_CWD);
+        crate::pathctx::join_cwd(None, &placed).filter(|home| home != crate::pathctx::UNRESOLVED_CWD)
+    } else if placed.starts_with('/') {
+        (!crate::pathctx::folder::is_unknown(&placed) && placed != crate::pathctx::UNRESOLVED_CWD).then_some(placed)
+    } else {
+        let crate::pathctx::Root::Known(root) = crate::pathctx::root() else { return None };
+        root.starts_with('/')
+            .then(|| if placed.is_empty() || placed == "." { root } else { format!("{root}/{placed}") })
     }
-    if placed.starts_with('/') {
-        return (!crate::pathctx::folder::is_unknown(&placed) && placed != crate::pathctx::UNRESOLVED_CWD).then_some(placed);
-    }
-    let crate::pathctx::Root::Known(root) = crate::pathctx::root() else { return None };
-    if !root.starts_with('/') {
-        return None;
-    }
-    Some(if placed.is_empty() || placed == "." { root } else { format!("{root}/{placed}") })
 }
 
 #[cfg(test)]

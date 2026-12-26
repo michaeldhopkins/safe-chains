@@ -10,8 +10,9 @@ use std::cell::{Cell, RefCell};
 
 use super::home::home_path_inside_root;
 use super::lexical::{
-    climbs_past_top_component, expand_home, express_relative_to_root, home_dir, lexical_join, names_data_volume_dotdot,
-    names_data_volume_dotdot_joined, names_no_known_directory, names_no_known_directory_other, plain_data_volume_session_dir,
+    climbs_past_top_component, declared_substitution_directory, expand_home, express_relative_to_root, has_dotdot_after_component,
+    home_dir, lexical_join, names_data_volume_dotdot, names_data_volume_dotdot_joined, names_no_known_directory,
+    names_no_known_directory_other, plain_data_volume_session_dir,
 };
 use super::{CURRENT, UNRESOLVED_CWD, anchor, folder};
 
@@ -350,14 +351,6 @@ pub(crate) fn join_cwd_candidates(cur: Option<&str>, target: &str, physical: boo
     Some(chdir_lands(&raw, physical))
 }
 
-fn has_dotdot_after_component(path: &str) -> bool {
-    path.split('/')
-        .filter(|s| !matches!(*s, "" | "."))
-        .skip_while(|s| *s == "..")
-        .skip(1)
-        .any(|s| s == "..")
-}
-
 fn chdir_lands(raw: &str, physical: bool) -> Vec<String> {
     let lexical = lexical_join("/", raw);
     if lexical == UNRESOLVED_CWD {
@@ -402,33 +395,4 @@ fn chdir_lands(raw: &str, physical: bool) -> Vec<String> {
         }
         Some(_) => vec![UNRESOLVED_CWD.to_string()],
     }
-}
-
-/// Base directory and relative tail where `cd` of a declared substitution lands. `None` when
-/// `expanded` is not one of those sentinels.
-fn declared_substitution_directory(cur: Option<&str>, expanded: &str) -> Option<(String, String)> {
-    use crate::engine::facet::{FacetTerm, LocalLocus};
-    let after = expanded.strip_prefix(crate::cst::eval::TAGGED_PREFIX)?;
-    let (term, tail) = after.split_once("__").unwrap_or(("", ""));
-    let Some(tag) = LocalLocus::from_term(&term.to_lowercase().replace('_', "-")) else {
-        return Some((UNRESOLVED_CWD.to_string(), String::new()));
-    };
-    let Some(cur) = cur.filter(|c| c.starts_with('/') && *c != UNRESOLVED_CWD) else {
-        return Some((UNRESOLVED_CWD.to_string(), String::new()));
-    };
-    let here = crate::engine::resolve::locus::read_locus(cur);
-    if here == tag {
-        let rel = tail.trim_start_matches('/').to_string();
-        return Some((cur.to_string(), rel));
-    }
-    let in_band = |locus: LocalLocus| locus >= LocalLocus::SandboxScope && locus <= LocalLocus::WorktreeTrusted;
-    if in_band(tag) && !in_band(here) {
-        return Some((UNRESOLVED_CWD.to_string(), String::new()));
-    }
-    let base = match tag {
-        LocalLocus::Temp => "/tmp",
-        _ => return Some((UNRESOLVED_CWD.to_string(), String::new())),
-    };
-    let rel = tail.trim_start_matches('/').to_string();
-    Some((base.to_string(), rel))
 }

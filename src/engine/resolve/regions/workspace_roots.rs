@@ -10,7 +10,6 @@ use std::sync::LazyLock;
 
 use super::super::folder_spelling::Spelled;
 
-
 #[cfg(test)]
 thread_local! {
     static TEST_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };

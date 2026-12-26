@@ -198,10 +198,6 @@ fn sub_spec_flag_words(sub: &SubSpec, flag: &str, next: Option<&Token>) -> Optio
     merge_next_words(from_profile, sub.kind.flag_next_words(flag, next))
 }
 
-pub(crate) fn declares_valued(cmd: &str, flag: &str) -> bool {
-    super::lookup_spec(cmd).is_some_and(|spec| spec.kind.declares_valued(flag))
-}
-
 impl DispatchKind {
     pub(super) fn flag_next_words(&self, flag: &str, next: Option<&Token>) -> Option<NextWords> {
         match self {
@@ -262,23 +258,6 @@ impl DispatchKind {
                 sub_spec_flag_words(sub, flag, next)
             }
             _ => None,
-        }
-    }
-
-    pub(super) fn declares_valued(&self, flag: &str) -> bool {
-        let lists = |flags: &[String]| flags.iter().any(|f| f == flag);
-        match self {
-            DispatchKind::Policy { policy, .. }
-            | DispatchKind::RequireAny { policy, .. }
-            | DispatchKind::WriteFlagged { policy, .. }
-            | DispatchKind::Executor { policy, .. } => lists(&policy.valued),
-            DispatchKind::FirstArg { valued, .. } | DispatchKind::Wrapper { valued, .. } => lists(valued),
-            DispatchKind::Branching { pre_valued, subs, .. } => lists(pre_valued) || subs.iter().any(|sub| sub.kind.declares_valued(flag)),
-            DispatchKind::VerbChain(spec) => lists(&spec.main_valued),
-            DispatchKind::Custom { subs, handler_policies, .. } => {
-                subs.iter().any(|sub| sub.kind.declares_valued(flag)) || handler_policies.values().any(|policy| lists(&policy.valued))
-            }
-            DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } => false,
         }
     }
 }

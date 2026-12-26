@@ -43,9 +43,7 @@ pub(crate) fn judged(tokens: &[Token], judge: impl Fn(&[Token]) -> Verdict) -> V
             return Verdict::Denied;
         }
     }
-    if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str()))
-        && crate::registry::custom_dispatch(tokens).is_none()
-    {
+    if tokens.first().is_some_and(|t| is_untrusted_command_path(t.as_str())) && crate::registry::custom_dispatch(tokens).is_none() {
         return Verdict::Denied;
     }
     let Some(first) = tokens.first().filter(|t| is_relative_command_path(t.as_str())) else {

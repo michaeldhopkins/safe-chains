@@ -7062,13 +7062,9 @@ fn every_declared_path_flag_actually_gates() {
             Role::ReadTree => "~/.ssh/id_rsa",
             // A /tmp executor is the discriminating hot path: `write` would ALLOW it
             // (Temp is writable), but `exec` must DENY it (running staged/foreign code).
-            Role::Exec
-            | Role::AppleDevPath
-            | Role::Plugin
-            | Role::UvConfigFile
-            | Role::UvPython
-            | Role::CodeGlob
-            | Role::CommandLine => "/tmp/sc-probe/Cargo.toml",
+            Role::Exec | Role::AppleDevPath | Role::Plugin | Role::UvConfigFile | Role::UvPython | Role::CodeGlob | Role::CommandLine => {
+                "/tmp/sc-probe/Cargo.toml"
+            }
             Role::RemoteShell => "/tmp/sc-probe/ssh",
             Role::DotnetLogger => "trx;LogFileName=/etc/sc-probe-target",
             Role::GoLdflags => "-extld=/tmp/sc-probe/ld",
