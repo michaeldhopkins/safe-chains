@@ -218,6 +218,7 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
 - `parallel_rspec spec`
 - `parallel_test -n 4 test`
+- `parallel_test test -o '--verbose'`
 
 ### `pry`
 <p class="cmd-url"><a href="https://github.com/pry/pry">https://github.com/pry/pry</a></p>
@@ -274,7 +275,7 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 - **runner:help**: Flags: --help, -h
 - **secret**: Flags: --help, -h
 - **stats**: Flags: --help, -h
-- **test**: Positional args accepted
+- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --no-color, --no-warnings, --pride, --profile, --show-skips, --verbose, --warnings, -S, -b, -c, -d, -f, -h, -p, -v, -w. Valued: --environment, --exclude, --name, --seed, -e, -n, -s
 - **test:functionals**: Flags: --help, -h
 - **test:integration**: Flags: --help, -h
 - **test:system**: Flags: --help, -h

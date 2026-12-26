@@ -5184,6 +5184,7 @@ Aliases: `em++`
 **Examples:**
 
 - `emcc -o ./out.js a.c`
+- `emcc a.c -s EXPORTED_RUNTIME_METHODS=ccall,cwrap`
 
 ### `emconfigure`
 <p class="cmd-url"><a href="https://emscripten.org/docs/compiling/Building-Projects.html">https://emscripten.org/docs/compiling/Building-Projects.html</a></p>
@@ -5601,11 +5602,12 @@ Aliases: `gfalse`
 Aliases: `flang-new`
 
 - Allowed standalone flags: --help, --version, -E, -M, -MD, -MM, -MMD, -MP, -S, -c, -fPIC, -h, -pedantic, -pipe, -shared, -static, -v, -w
-- Allowed valued flags: -D, -I, -J, -L, -MF, -MQ, -MT, -U, -l, -march, -mcpu, -mtune, -o, -std
+- Allowed valued flags: -D, -I, -J, -L, -MF, -MQ, -MT, -U, -l, -march, -mcpu, -module-dir, -mtune, -o, -std
 
 **Examples:**
 
 - `flang -o ./out.o a.f90`
+- `flang -module-dir ./mod a.f90`
 
 ### `flay`
 <p class="cmd-url"><a href="https://github.com/seattlerb/flay">https://github.com/seattlerb/flay</a></p>
@@ -6375,6 +6377,8 @@ Aliases: `g++`, `cc`, `c++`
 **Examples:**
 
 - `gfortran -o ./out.o a.f90`
+- `gfortran -Jbuild/mod a.f90`
+- `gfortran -Wl,-rpath,/opt/homebrew/lib a.f90`
 
 ### `gh`
 <p class="cmd-url"><a href="https://cli.github.com/manual/">https://cli.github.com/manual/</a></p>
@@ -6680,6 +6684,7 @@ Aliases: `gnatls`, `gnatchop`, `gnatpp`, `gnatkr`, `gnatxref`, `gnatfind`, `gnat
 **Examples:**
 
 - `gnatmake -o ./out a.adb`
+- `gnatmake a.adb -cargs -O2`
 
 ### `gnutls-certtool`
 <p class="cmd-url"><a href="https://www.gnutls.org/manual/html_node/certtool-Invocation.html">https://www.gnutls.org/manual/html_node/certtool-Invocation.html</a></p>
@@ -9230,6 +9235,7 @@ Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 **Examples:**
 
 - `ld.lld -o ./out a.o`
+- `ld.lld -rpath /opt/lib a.o`
 
 ### `lldb`
 <p class="cmd-url"><a href="https://lldb.llvm.org/man/lldb.html">https://lldb.llvm.org/man/lldb.html</a></p>
@@ -10613,12 +10619,13 @@ Aliases: `pico`, `rnano`
 ### `nasm`
 <p class="cmd-url"><a href="https://www.nasm.us/">https://www.nasm.us/</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -E, -M, -MD, -MG, -MP, -h, -hf, -s, -t, -v, -w
-- Allowed valued flags: -D, -F, -I, -MF, -MQ, -MT, -U, -Z, -d, -f, -i, -l, -o
+- Allowed standalone flags: --help, --version, -?, -E, -M, -MG, -MP, -h, -hf, -s, -t, -v, -w
+- Allowed valued flags: -D, -F, -I, -MD, -MF, -MQ, -MT, -U, -Z, -d, -f, -i, -l, -o
 
 **Examples:**
 
 - `nasm -o ./out.o a.asm`
+- `nasm -MD ./deps.d a.asm`
 
 ### `nbqa`
 <p class="cmd-url"><a href="https://nbqa.readthedocs.io/">https://nbqa.readthedocs.io/</a></p>
@@ -11922,6 +11929,7 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
 - `parallel_rspec spec`
 - `parallel_test -n 4 test`
+- `parallel_test test -o '--verbose'`
 
 ### `parcel`
 <p class="cmd-url"><a href="https://parceljs.org/">https://parceljs.org/</a></p>
@@ -13562,7 +13570,7 @@ Aliases: `python`
 - **runner:help**: Flags: --help, -h
 - **secret**: Flags: --help, -h
 - **stats**: Flags: --help, -h
-- **test**: Positional args accepted
+- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --no-color, --no-warnings, --pride, --profile, --show-skips, --verbose, --warnings, -S, -b, -c, -d, -f, -h, -p, -v, -w. Valued: --environment, --exclude, --name, --seed, -e, -n, -s
 - **test:functionals**: Flags: --help, -h
 - **test:integration**: Flags: --help, -h
 - **test:system**: Flags: --help, -h
