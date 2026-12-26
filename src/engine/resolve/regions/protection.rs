@@ -716,6 +716,9 @@ mod tests {
         with_os("macos", || {
             assert_eq!(comparable(plain_proj), comparable(data_proj));
             assert_eq!(comparable(plain_tmp), comparable(priv_tmp));
+            assert!(same_path(plain_proj, data_proj));
+            assert!(same_path(plain_tmp, priv_tmp));
+            assert!(in_known_workspace(&Spelled::of(data_proj), Some(&Spelled::of(home))));
             assert!(lies_in_root(&placed_data, plain_proj));
             assert!(lies_in_root(&placed_priv, plain_tmp));
             let ctx_proj = crate::pathctx::PathCtx::new(Some(plain_proj.into()), crate::pathctx::Root::Known(plain_proj.into()), None);
@@ -727,6 +730,9 @@ mod tests {
         with_os("linux", || {
             assert_ne!(comparable(plain_proj), comparable(data_proj));
             assert_ne!(comparable(plain_tmp), comparable(priv_tmp));
+            assert!(!same_path(plain_proj, data_proj));
+            assert!(!same_path(plain_tmp, priv_tmp));
+            assert!(!in_known_workspace(&Spelled::of(data_proj), Some(&Spelled::of(home))));
             assert!(!lies_in_root(&placed_data, plain_proj));
             assert!(!lies_in_root(&placed_priv, plain_tmp));
             let ctx_srv = crate::pathctx::PathCtx::new(Some(srv_proj.into()), crate::pathctx::Root::Known(srv_proj.into()), None);

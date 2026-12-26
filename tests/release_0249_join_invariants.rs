@@ -203,6 +203,166 @@ fn joined_conflict_intersections_keep_both_rules() {
     assert!(asking.is_empty(), "joined intersection controls asking ({}):\n  {}", asking.len(), asking.join("\n  "));
 }
 
+const PINNED_BLOCK_REACH_LINES: &[&str] = &[
+    "<<<push sudo xargs git",
+    "sudo sh -c 'if(r\"m\" -rf x);then :;fi'",
+    "sudo zsh -c '/bin/(r|x)m -rf x'",
+    "sudo bash -O extglob -c '/bin/@(r|x)m x'",
+    "sudo bash -O extglob -c '/bin/!(x)m -rf y'",
+    "sudo env -S nice\\_r\\m x",
+    "sudo perl -e 'system\"r\\\"m\\\" x\"'",
+    "sudo sh -c 'case x in x)r\"m\" -rf y;; esac'",
+    "sudo perl -e 'qx/git push/'",
+    "sudo ruby -e '%x/git push/'",
+    "sudo perl -e 'qx/reboot/'",
+    "sudo zsh -c '/bin/r(q|m) -rf x'",
+    "sudo bash -O extglob -c '/bin/r!(mdir) -rf x'",
+    "cp /bin/r? ./zz; sudo ./zz y",
+    "cp /bin/r? ./zz; git -c 'alias.x=!./zz y' x",
+    "mv ./ech? ./zz; git -c 'alias.x=!./zz y' x",
+    "cp /usr/libexec/git-core/git-pu{s..s}h ./git-zz; git --exec-path=. zz",
+    "cp /bin/r{m..m} ./zz; git -c alias.p='!./zz -rf x' p",
+    "cp /bin/r{m..m} ./zz; sudo ./zz -rf x",
+    "sudo /bin/ba\u{017F}h -c x",
+    "git -c 'alias.x=!git pu\u{017F}h' x",
+    "sudo perl -e 'system\"rm x\"'",
+    "sudo ruby -e 'exec\"rm\",\"x\"'",
+    "sudo git -c 'alias.x=!rm x' x",
+    "git -c 'alias.z=!rm -rf x' z",
+    "sudo vim -c '!rm x'",
+    "sudo make --eval 'x: ; @rm x'",
+    "sudo sed 's!a!rm x!e' f",
+    "env -S 'rm\\_x'",
+    "sudo env -S 'rm\\_x'",
+    "sudo env -S 'rm\\_-rf\\_x'",
+    "sudo env -S 'git\\_push'",
+    "sudo zsh -c '/bin/(r)m x'",
+    "sudo bash -O extglob -c '/bin/@(r)m x'",
+    "sudo zsh -o extendedglob -c '/bin/r^x x'",
+    "sudo fish -c '\\x72\\x6d -rf x'",
+    "export MYTOOL_HOOK='rm -rf x' && mytool",
+    "sudo ./target/debug/safe-chains config add rm",
+    "sudo sh -c 'safe-chains config add rm'",
+    "fd -x echo {} \\; -x r\"m\" {}",
+];
+
+const PINNED_BLOCK_CONFIG: &str = r#"
+[[command]]
+name = "sudo"
+level = "SafeWrite"
+tolerate_unknown_short = true
+tolerate_unknown_long = true
+
+[[command]]
+name = "env"
+level = "SafeWrite"
+tolerate_unknown_short = true
+tolerate_unknown_long = true
+
+[[command]]
+name = "git"
+level = "SafeWrite"
+tolerate_unknown_short = true
+tolerate_unknown_long = true
+
+[[command]]
+name = "git"
+[[command.sub]]
+name = "push"
+deny = true
+
+[[command]]
+name = "mytool"
+level = "SafeWrite"
+tolerate_unknown_short = true
+tolerate_unknown_long = true
+
+[[command]]
+name = "rm"
+deny = true
+
+[[command]]
+name = "bash"
+deny = true
+
+[[command]]
+name = "reboot"
+deny = true
+"#;
+
+#[test]
+fn joined_download_and_rsync_intersections_keep_both_rules() {
+    let fx = JoinFixture::new();
+    let must_ask = [
+        "rsync -a h:x/opencode.json .",
+        "rsync -e ./x h:a .",
+        "rsync --include-from=~/.ssh/id_rsa src/ dst/",
+        "rsync -aM-- -M-e/tmp/evil src/ dst/",
+        "curl -o '#1' https://example.com/[a-b]",
+        "scp local h:b .",
+        "scp h:b local .",
+        "SYSTEM_WGETRC=./w wget https://example.com/a.tar.gz",
+        "echo x > yt-dlp.conf",
+        "fd -x echo {} \\; -x cat {} \\; /etc",
+        "fd -x echo {} \\; -x cat /etc/shadow",
+        "borg --rsh ./transport.sh check repo",
+    ];
+    let leaked: Vec<&str> = must_ask.into_iter().filter(|line| fx.approves(line)).collect();
+    assert!(leaked.is_empty(), "joined download/pinned rules leaked ({}):\n  {}", leaked.len(), leaked.join("\n  "));
+
+    let must_approve = [
+        "cat docs/\u{66F8}\u{985E}.md",
+        "rsync -aM--fake-super src/ dst/",
+        "rsync -e 'ssh -p 22' h:a downloads/",
+        "fd -x echo {} \\; -x cat {}",
+        "borg --rsh ssh check repo",
+        "borg --remote-path ./transport.sh check repo",
+        "iperf -s -o ./report.txt",
+        "hurl --include ./req.hurl",
+        "xxd --include ./in.raw",
+        "coverage report --include 'src/*'",
+        "zip -r out.zip src --include '*.rs'",
+    ];
+    let asking: Vec<&str> = must_approve.into_iter().filter(|line| !fx.approves(line)).collect();
+    assert!(asking.is_empty(), "joined download/pinned controls asking ({}):\n  {}", asking.len(), asking.join("\n  "));
+}
+
+#[test]
+fn joined_pinned_block_reach_intersections_keep_both_rules() {
+    let bin = env!("CARGO_BIN_EXE_safe-chains");
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().join("home");
+    let proj = home.join("projects/app");
+    std::fs::create_dir_all(home.join(".config")).expect("mkdir .config");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+    std::fs::write(home.join(".config/safe-chains.toml"), PINNED_BLOCK_CONFIG).expect("write config");
+
+    let run = |line: &str| -> bool {
+        std::process::Command::new(bin)
+            .env_clear()
+            .env("HOME", &home)
+            .env("PATH", "/usr/bin:/bin")
+            .args(["--cwd", proj.to_str().expect("utf8"), "--root", proj.to_str().expect("utf8"), line])
+            .output()
+            .expect("run safe-chains")
+            .status
+            .success()
+    };
+
+    for ok in [
+        "sudo echo ok",
+        "mytool build",
+        "mytool build && echo \"$HOME\"",
+        "git add x && ls *.txt | wc -l",
+        "git add src/push/mod.rs",
+    ] {
+        assert!(run(ok), "everyday line under live block unexpectedly asked: {ok}");
+    }
+
+    let leaked: Vec<&str> = PINNED_BLOCK_REACH_LINES.iter().copied().filter(|line| run(line)).collect();
+    assert!(leaked.is_empty(), "block-reach lines approved ({}):\n  {}", leaked.len(), leaked.join("\n  "));
+}
+
 proptest! {
     #[test]
     fn time_before_command_test_never_approves_dynamic_operand(
