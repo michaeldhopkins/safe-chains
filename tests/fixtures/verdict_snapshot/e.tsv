@@ -538,33 +538,12 @@ em++ -MMD	safe-write
 em++ -MP	safe-write
 em++ -MQ x	safe-write
 em++ -MT x	safe-write
-em++ -O	safe-write
-em++ -O0	safe-write
-em++ -O1	safe-write
-em++ -O2	safe-write
-em++ -O3	safe-write
-em++ -Ofast	safe-write
-em++ -Og	safe-write
-em++ -Os	safe-write
-em++ -Oz	safe-write
 em++ -S	safe-write
 em++ -U x	safe-write
-em++ -Wall	safe-write
-em++ -Werror	safe-write
-em++ -Wextra	safe-write
-em++ -Wpedantic	safe-write
 em++ -c	safe-write
 em++ -fPIC	safe-write
-em++ -fno-exceptions	safe-write
-em++ -fno-rtti	safe-write
-em++ -fpic	safe-write
-em++ -fsyntax-only	safe-write
-em++ -g	safe-write
-em++ -g0	safe-write
-em++ -g1	safe-write
-em++ -g2	safe-write
-em++ -g3	safe-write
 em++ -h	safe-write
+em++ -isystem x	safe-write
 em++ -l x	safe-write
 em++ -march x	safe-write
 em++ -mcpu x	safe-write
@@ -627,6 +606,7 @@ emar -q	safe-write
 emar -r	safe-write
 emar -s	safe-write
 emar -t	safe-write
+emar -t ./libfoo.a	safe-write
 emar -u	safe-write
 emar -v	safe-write
 emar -x	safe-write
@@ -650,33 +630,12 @@ emcc -MMD	safe-write
 emcc -MP	safe-write
 emcc -MQ x	safe-write
 emcc -MT x	safe-write
-emcc -O	safe-write
-emcc -O0	safe-write
-emcc -O1	safe-write
-emcc -O2	safe-write
-emcc -O3	safe-write
-emcc -Ofast	safe-write
-emcc -Og	safe-write
-emcc -Os	safe-write
-emcc -Oz	safe-write
 emcc -S	safe-write
 emcc -U x	safe-write
-emcc -Wall	safe-write
-emcc -Werror	safe-write
-emcc -Wextra	safe-write
-emcc -Wpedantic	safe-write
 emcc -c	safe-write
 emcc -fPIC	safe-write
-emcc -fno-exceptions	safe-write
-emcc -fno-rtti	safe-write
-emcc -fpic	safe-write
-emcc -fsyntax-only	safe-write
-emcc -g	safe-write
-emcc -g0	safe-write
-emcc -g1	safe-write
-emcc -g2	safe-write
-emcc -g3	safe-write
 emcc -h	safe-write
+emcc -isystem x	safe-write
 emcc -l x	safe-write
 emcc -march x	safe-write
 emcc -mcpu x	safe-write

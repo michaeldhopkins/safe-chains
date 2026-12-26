@@ -81,17 +81,12 @@ nasm -MG	safe-write
 nasm -MP	safe-write
 nasm -MQ x	safe-write
 nasm -MT x	safe-write
-nasm -O	safe-write
-nasm -O0	safe-write
-nasm -O1	safe-write
-nasm -O2	safe-write
-nasm -O3	safe-write
-nasm -Ox	safe-write
 nasm -U x	safe-write
 nasm -Z x	safe-write
+nasm -d x	safe-write
 nasm -f x	safe-write
-nasm -g	safe-write
 nasm -h	safe-write
+nasm -hf	safe-write
 nasm -i x	safe-write
 nasm -l x	safe-write
 nasm -o ./out.o a.asm	safe-write

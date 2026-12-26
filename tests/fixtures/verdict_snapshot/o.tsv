@@ -1663,10 +1663,11 @@ opj_dump -o x	inert
 opj_dump -v	inert
 opj_dump x	inert
 opt	denied
+opt --debug-pass-manager	safe-write
+opt --debug-pass-manager --disable-output	safe-write
+opt --debug-pass-manager -load x	safe-write
+opt --debug-pass-manager x	safe-write
 opt --disable-output	safe-write
-opt --disable-output --help	safe-write
-opt --disable-output -load x	safe-write
-opt --disable-output x	safe-write
 opt --help	safe-write
 opt --print-after-all	safe-write
 opt --print-before-all	safe-write
@@ -1675,16 +1676,11 @@ opt --time-passes	safe-write
 opt --verify	safe-write
 opt --version	safe-write
 opt -?	safe-write
-opt -O0	safe-write
-opt -O1	safe-write
-opt -O2	safe-write
-opt -O3	safe-write
-opt -Os	safe-write
-opt -Oz	safe-write
 opt -S	safe-write
 opt -S a.bc	safe-write
 opt -S a.bc -o ./out.ll	safe-write
 opt -S a.bc -o /etc/x	denied
+opt -debug-pass-manager	safe-write
 opt -disable-output	safe-write
 opt -h	safe-write
 opt -load ./plugin.so a.bc	safe-write

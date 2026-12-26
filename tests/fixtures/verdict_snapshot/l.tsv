@@ -567,6 +567,7 @@ ld.lld --as-needed	safe-write
 ld.lld --build-id	safe-write
 ld.lld --demangle	safe-write
 ld.lld --dependency-file x	safe-write
+ld.lld --dynamic-linker x	safe-write
 ld.lld --eh-frame-hdr	safe-write
 ld.lld --export x	safe-write
 ld.lld --export-all	safe-write
@@ -581,6 +582,7 @@ ld.lld --no-undefined	safe-write
 ld.lld --plugin x	safe-write
 ld.lld --reproduce x	safe-write
 ld.lld --rpath x	safe-write
+ld.lld --script x	safe-write
 ld.lld --soname x	safe-write
 ld.lld --strip-all	safe-write
 ld.lld --strip-debug	safe-write
@@ -593,12 +595,15 @@ ld.lld -Bsymbolic	safe-write
 ld.lld -L x	safe-write
 ld.lld -Map x	safe-write
 ld.lld -S	safe-write
+ld.lld -T x	safe-write
 ld.lld -arch x	safe-write
 ld.lld -dependency-file x	safe-write
+ld.lld -dynamic-linker x	safe-write
 ld.lld -e x	safe-write
 ld.lld -framework x	safe-write
 ld.lld -h	safe-write
 ld.lld -l x	safe-write
+ld.lld -m x	safe-write
 ld.lld -nostdlib	safe-write
 ld.lld -o ./out a.o	safe-write
 ld.lld -o x	safe-write
@@ -630,6 +635,7 @@ ld64.lld --as-needed	safe-write
 ld64.lld --build-id	safe-write
 ld64.lld --demangle	safe-write
 ld64.lld --dependency-file x	safe-write
+ld64.lld --dynamic-linker x	safe-write
 ld64.lld --eh-frame-hdr	safe-write
 ld64.lld --export x	safe-write
 ld64.lld --export-all	safe-write
@@ -644,6 +650,7 @@ ld64.lld --no-undefined	safe-write
 ld64.lld --plugin x	safe-write
 ld64.lld --reproduce x	safe-write
 ld64.lld --rpath x	safe-write
+ld64.lld --script x	safe-write
 ld64.lld --soname x	safe-write
 ld64.lld --strip-all	safe-write
 ld64.lld --strip-debug	safe-write
@@ -656,12 +663,15 @@ ld64.lld -Bsymbolic	safe-write
 ld64.lld -L x	safe-write
 ld64.lld -Map x	safe-write
 ld64.lld -S	safe-write
+ld64.lld -T x	safe-write
 ld64.lld -arch x	safe-write
 ld64.lld -dependency-file x	safe-write
+ld64.lld -dynamic-linker x	safe-write
 ld64.lld -e x	safe-write
 ld64.lld -framework x	safe-write
 ld64.lld -h	safe-write
 ld64.lld -l x	safe-write
+ld64.lld -m x	safe-write
 ld64.lld -nostdlib	safe-write
 ld64.lld -o x	safe-write
 ld64.lld -pie	safe-write
@@ -1733,10 +1743,6 @@ llc --help -code-model x	safe-write
 llc --help x	safe-write
 llc --version	safe-write
 llc -?	safe-write
-llc -O0	safe-write
-llc -O1	safe-write
-llc -O2	safe-write
-llc -O3	safe-write
 llc -code-model x	safe-write
 llc -filetype x	safe-write
 llc -float-abi x	safe-write
@@ -1767,6 +1773,7 @@ lld --as-needed	safe-write
 lld --build-id	safe-write
 lld --demangle	safe-write
 lld --dependency-file x	safe-write
+lld --dynamic-linker x	safe-write
 lld --eh-frame-hdr	safe-write
 lld --export x	safe-write
 lld --export-all	safe-write
@@ -1781,6 +1788,7 @@ lld --no-undefined	safe-write
 lld --plugin x	safe-write
 lld --reproduce x	safe-write
 lld --rpath x	safe-write
+lld --script x	safe-write
 lld --soname x	safe-write
 lld --strip-all	safe-write
 lld --strip-debug	safe-write
@@ -1793,12 +1801,15 @@ lld -Bsymbolic	safe-write
 lld -L x	safe-write
 lld -Map x	safe-write
 lld -S	safe-write
+lld -T x	safe-write
 lld -arch x	safe-write
 lld -dependency-file x	safe-write
+lld -dynamic-linker x	safe-write
 lld -e x	safe-write
 lld -framework x	safe-write
 lld -h	safe-write
 lld -l x	safe-write
+lld -m x	safe-write
 lld -nostdlib	safe-write
 lld -o x	safe-write
 lld -pie	safe-write
@@ -1827,6 +1838,7 @@ lld-link --as-needed	safe-write
 lld-link --build-id	safe-write
 lld-link --demangle	safe-write
 lld-link --dependency-file x	safe-write
+lld-link --dynamic-linker x	safe-write
 lld-link --eh-frame-hdr	safe-write
 lld-link --export x	safe-write
 lld-link --export-all	safe-write
@@ -1841,6 +1853,7 @@ lld-link --no-undefined	safe-write
 lld-link --plugin x	safe-write
 lld-link --reproduce x	safe-write
 lld-link --rpath x	safe-write
+lld-link --script x	safe-write
 lld-link --soname x	safe-write
 lld-link --strip-all	safe-write
 lld-link --strip-debug	safe-write
@@ -1853,12 +1866,15 @@ lld-link -Bsymbolic	safe-write
 lld-link -L x	safe-write
 lld-link -Map x	safe-write
 lld-link -S	safe-write
+lld-link -T x	safe-write
 lld-link -arch x	safe-write
 lld-link -dependency-file x	safe-write
+lld-link -dynamic-linker x	safe-write
 lld-link -e x	safe-write
 lld-link -framework x	safe-write
 lld-link -h	safe-write
 lld-link -l x	safe-write
+lld-link -m x	safe-write
 lld-link -nostdlib	safe-write
 lld-link -o x	safe-write
 lld-link -pie	safe-write
@@ -1991,6 +2007,7 @@ llvm-ar -q	safe-write
 llvm-ar -r	safe-write
 llvm-ar -s	safe-write
 llvm-ar -t	safe-write
+llvm-ar -t ./libfoo.a	safe-write
 llvm-ar -u	safe-write
 llvm-ar -v	safe-write
 llvm-ar -x	safe-write
@@ -2068,6 +2085,7 @@ llvm-cxxfilt -n	safe-read
 llvm-cxxfilt -p	safe-read
 llvm-cxxfilt -s x	safe-read
 llvm-cxxfilt -t	safe-read
+llvm-cxxfilt _Z3foov	safe-read
 llvm-cxxfilt x	safe-read
 llvm-dis	denied
 llvm-dis --help	safe-write
@@ -2197,7 +2215,7 @@ llvm-nm --undefined-only	safe-read
 llvm-nm --version	safe-read
 llvm-nm -?	safe-read
 llvm-nm -A	safe-read
-llvm-nm -B	denied
+llvm-nm -B	safe-read
 llvm-nm -C	safe-read
 llvm-nm -D	safe-read
 llvm-nm -P	safe-read
@@ -2216,6 +2234,7 @@ llvm-nm -s	safe-read
 llvm-nm -t x	safe-read
 llvm-nm -u	safe-read
 llvm-nm -v	safe-read
+llvm-nm a.o	safe-read
 llvm-nm x	safe-read
 llvm-objcopy	denied
 llvm-objcopy --binary-architecture x	safe-write
@@ -2250,6 +2269,7 @@ llvm-objcopy -N x	safe-write
 llvm-objcopy -O x	safe-write
 llvm-objcopy -R x	safe-write
 llvm-objcopy -S	safe-write
+llvm-objcopy -S a.o ./a.stripped.o	safe-write
 llvm-objcopy -X	safe-write
 llvm-objcopy -d	safe-write
 llvm-objcopy -g	safe-write
@@ -2302,6 +2322,7 @@ llvm-objdump -S	safe-read
 llvm-objdump -T	safe-read
 llvm-objdump -a	safe-read
 llvm-objdump -d	safe-read
+llvm-objdump -d a.o	safe-read
 llvm-objdump -f	safe-read
 llvm-objdump -h	safe-read
 llvm-objdump -j x	safe-read
@@ -2337,7 +2358,7 @@ llvm-pdbutil --headers	safe-read
 llvm-pdbutil --help	safe-read
 llvm-pdbutil --lines	safe-read
 llvm-pdbutil --modules	safe-read
-llvm-pdbutil --pdb	safe-write
+llvm-pdbutil --pdb	denied
 llvm-pdbutil --pdb x	safe-write
 llvm-pdbutil --publics	safe-read
 llvm-pdbutil --streams	safe-read
@@ -2353,9 +2374,9 @@ llvm-pdbutil -h	safe-read
 llvm-pdbutil -headers	safe-read
 llvm-pdbutil -lines	safe-read
 llvm-pdbutil -modules	safe-read
-llvm-pdbutil -o	safe-write
+llvm-pdbutil -o	denied
 llvm-pdbutil -o x	safe-write
-llvm-pdbutil -pdb	safe-write
+llvm-pdbutil -pdb	denied
 llvm-pdbutil -pdb x	safe-write
 llvm-pdbutil -publics	safe-read
 llvm-pdbutil -streams	safe-read
@@ -2368,13 +2389,14 @@ llvm-pdbutil yaml2pdb -pdb=~/.zshrc a.yaml	denied
 llvm-profdata	denied
 llvm-profdata --all-functions	safe-write
 llvm-profdata --all-functions --binary	safe-write
-llvm-profdata --all-functions --output x	safe-write
+llvm-profdata --all-functions --num-threads x	safe-write
 llvm-profdata --all-functions x	safe-write
 llvm-profdata --binary	safe-write
 llvm-profdata --counts	safe-write
 llvm-profdata --detailed-summary	safe-write
 llvm-profdata --help	safe-write
 llvm-profdata --instr	safe-write
+llvm-profdata --num-threads x	safe-write
 llvm-profdata --output x	safe-write
 llvm-profdata --sample	safe-write
 llvm-profdata --sparse	safe-write
@@ -2388,6 +2410,7 @@ llvm-profdata -counts	safe-write
 llvm-profdata -detailed-summary	safe-write
 llvm-profdata -h	safe-write
 llvm-profdata -instr	safe-write
+llvm-profdata -j x	safe-write
 llvm-profdata -o x	safe-write
 llvm-profdata -output x	safe-write
 llvm-profdata -sample	safe-write
@@ -2401,33 +2424,16 @@ llvm-ranlib	denied
 llvm-ranlib --format x	safe-write
 llvm-ranlib --help	safe-write
 llvm-ranlib --help --format x	safe-write
-llvm-ranlib --help --thin	safe-write
+llvm-ranlib --help --version	safe-write
 llvm-ranlib --help x	safe-write
-llvm-ranlib --thin	safe-write
 llvm-ranlib --version	safe-write
 llvm-ranlib -?	safe-write
 llvm-ranlib -D	safe-write
-llvm-ranlib -S	safe-write
-llvm-ranlib -T	safe-write
 llvm-ranlib -U	safe-write
-llvm-ranlib -a	safe-write
-llvm-ranlib -b	safe-write
-llvm-ranlib -c	safe-write
-llvm-ranlib -d	safe-write
-llvm-ranlib -f	safe-write
 llvm-ranlib -h	safe-write
-llvm-ranlib -i	safe-write
-llvm-ranlib -l	safe-write
-llvm-ranlib -m	safe-write
-llvm-ranlib -o	safe-write
-llvm-ranlib -p	safe-write
-llvm-ranlib -q	safe-write
-llvm-ranlib -r	safe-write
-llvm-ranlib -s	safe-write
-llvm-ranlib -t	safe-write
-llvm-ranlib -u	safe-write
 llvm-ranlib -v	safe-write
-llvm-ranlib -x	safe-write
+llvm-ranlib ./libfoo.a	safe-write
+llvm-ranlib /etc/x	denied
 llvm-ranlib x	safe-write
 llvm-readelf	denied
 llvm-readelf --all	safe-read
@@ -2503,6 +2509,7 @@ llvm-readobj -a	safe-read
 llvm-readobj -d	safe-read
 llvm-readobj -e	safe-read
 llvm-readobj -h	safe-read
+llvm-readobj -h a.o	safe-read
 llvm-readobj -l	safe-read
 llvm-readobj -n	safe-read
 llvm-readobj -p x	safe-read
@@ -2532,6 +2539,7 @@ llvm-size -m	safe-read
 llvm-size -o	safe-read
 llvm-size -t	safe-read
 llvm-size -x	safe-read
+llvm-size a.o	safe-read
 llvm-size x	safe-read
 llvm-strip	denied
 llvm-strip --discard-all	safe-write
@@ -2598,6 +2606,7 @@ llvm-symbolizer -p	safe-read
 llvm-symbolizer -s	safe-read
 llvm-symbolizer x	safe-read
 llvm-undname	safe-read
+llvm-undname '?foo@@YAXXZ'	safe-read
 llvm-undname --help	safe-read
 llvm-undname --help --no-access-specifier	safe-read
 llvm-undname --help x	safe-read
@@ -2613,10 +2622,10 @@ llvm-xray	denied
 llvm-xray --format x	safe-read
 llvm-xray --help	safe-read
 llvm-xray --help --format x	safe-read
-llvm-xray --help --output	safe-write
+llvm-xray --help --output	denied
 llvm-xray --help x	safe-read
 llvm-xray --instr_map x	safe-read
-llvm-xray --output	safe-write
+llvm-xray --output	denied
 llvm-xray --output x	safe-write
 llvm-xray --sort x	safe-read
 llvm-xray --symbolize	safe-read
@@ -2626,9 +2635,9 @@ llvm-xray -?	safe-read
 llvm-xray -format x	safe-read
 llvm-xray -h	safe-read
 llvm-xray -instr_map x	safe-read
-llvm-xray -o	safe-write
+llvm-xray -o	denied
 llvm-xray -o x	safe-write
-llvm-xray -output	safe-write
+llvm-xray -output	denied
 llvm-xray -output x	safe-write
 llvm-xray -sort x	safe-read
 llvm-xray -symbolize	safe-read

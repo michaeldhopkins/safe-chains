@@ -1001,30 +1001,10 @@ flang -MMD	safe-write
 flang -MP	safe-write
 flang -MQ x	safe-write
 flang -MT x	safe-write
-flang -O	safe-write
-flang -O0	safe-write
-flang -O1	safe-write
-flang -O2	safe-write
-flang -O3	safe-write
-flang -Ofast	safe-write
-flang -Og	safe-write
-flang -Os	safe-write
-flang -Oz	safe-write
 flang -S	safe-write
 flang -U x	safe-write
-flang -Wall	safe-write
-flang -Werror	safe-write
-flang -Wextra	safe-write
-flang -Wpedantic	safe-write
 flang -c	safe-write
 flang -fPIC	safe-write
-flang -fbackslash	safe-write
-flang -ffixed-form	safe-write
-flang -ffree-form	safe-write
-flang -fopenmp	safe-write
-flang -fpic	safe-write
-flang -fsyntax-only	safe-write
-flang -g	safe-write
 flang -h	safe-write
 flang -l x	safe-write
 flang -march x	safe-write
@@ -1060,30 +1040,10 @@ flang-new -MMD	safe-write
 flang-new -MP	safe-write
 flang-new -MQ x	safe-write
 flang-new -MT x	safe-write
-flang-new -O	safe-write
-flang-new -O0	safe-write
-flang-new -O1	safe-write
-flang-new -O2	safe-write
-flang-new -O3	safe-write
-flang-new -Ofast	safe-write
-flang-new -Og	safe-write
-flang-new -Os	safe-write
-flang-new -Oz	safe-write
 flang-new -S	safe-write
 flang-new -U x	safe-write
-flang-new -Wall	safe-write
-flang-new -Werror	safe-write
-flang-new -Wextra	safe-write
-flang-new -Wpedantic	safe-write
 flang-new -c	safe-write
 flang-new -fPIC	safe-write
-flang-new -fbackslash	safe-write
-flang-new -ffixed-form	safe-write
-flang-new -ffree-form	safe-write
-flang-new -fopenmp	safe-write
-flang-new -fpic	safe-write
-flang-new -fsyntax-only	safe-write
-flang-new -g	safe-write
 flang-new -h	safe-write
 flang-new -l x	safe-write
 flang-new -march x	safe-write

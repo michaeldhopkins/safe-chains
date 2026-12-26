@@ -154,6 +154,7 @@ wasm-ld --as-needed	safe-write
 wasm-ld --build-id	safe-write
 wasm-ld --demangle	safe-write
 wasm-ld --dependency-file x	safe-write
+wasm-ld --dynamic-linker x	safe-write
 wasm-ld --eh-frame-hdr	safe-write
 wasm-ld --export x	safe-write
 wasm-ld --export-all	safe-write
@@ -168,6 +169,7 @@ wasm-ld --no-undefined	safe-write
 wasm-ld --plugin x	safe-write
 wasm-ld --reproduce x	safe-write
 wasm-ld --rpath x	safe-write
+wasm-ld --script x	safe-write
 wasm-ld --soname x	safe-write
 wasm-ld --strip-all	safe-write
 wasm-ld --strip-debug	safe-write
@@ -180,12 +182,15 @@ wasm-ld -Bsymbolic	safe-write
 wasm-ld -L x	safe-write
 wasm-ld -Map x	safe-write
 wasm-ld -S	safe-write
+wasm-ld -T x	safe-write
 wasm-ld -arch x	safe-write
 wasm-ld -dependency-file x	safe-write
+wasm-ld -dynamic-linker x	safe-write
 wasm-ld -e x	safe-write
 wasm-ld -framework x	safe-write
 wasm-ld -h	safe-write
 wasm-ld -l x	safe-write
+wasm-ld -m x	safe-write
 wasm-ld -nostdlib	safe-write
 wasm-ld -o x	safe-write
 wasm-ld -pie	safe-write
