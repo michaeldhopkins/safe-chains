@@ -377,7 +377,7 @@ fn collect_matrix_failures(home: &Path, app: &Path, other: &Path, sub: &Path, te
                 let approved = decide_with(target.harness, home, app, &payload, &env);
                 let expected = match (*case_name, target.kind) {
                     ("cd_sub", _) => true,
-                    ("sibling" | "link_out", MatrixKind::HarnessTopLevel) => matches!(cmd, "bash x.sh" | "cargo build" | "touch x"),
+                    ("sibling" | "link_out", MatrixKind::HarnessTopLevel) => cmd == "touch x",
                     _ => false,
                 };
                 if approved != expected {

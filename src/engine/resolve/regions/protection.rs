@@ -745,11 +745,8 @@ mod tests {
                     assert!(!is_workspace_root(broad), "{os}: {broad}");
                 }
                 assert!(holds_a_home(&comparable("/System/Volumes/Data/home/u"), Some(home)), "{os}: /System/Volumes/Data/home/u");
-                if let Ok(proc_home) = crate::process_home::var() {
-                    let data_proc_home = format!("/System/Volumes/Data{proc_home}");
-                    assert!(!is_explicit_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
-                    assert!(!is_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
-                }
+                assert!(!is_explicit_workspace_root("/System/Volumes/Data/home/u"), "{os}: /System/Volumes/Data/home/u");
+                assert!(!is_workspace_root("/System/Volumes/Data/home/u"), "{os}: /System/Volumes/Data/home/u");
                 assert!(!holds_a_home(&comparable(data_proj), Some(home)), "{os}: {data_proj}");
                 assert!(keeps_absolute("/private/etc/shadow", "/private/etc"), "{os}: /private/etc/shadow");
                 assert!(keeps_absolute("/System/Volumes/Data/etc/shadow", "/System/Volumes/Data/etc"), "{os}: data /etc/shadow");
@@ -757,6 +754,16 @@ mod tests {
                 assert!(!keeps_absolute("/private/tmp/app/x", priv_tmp), "{os}: /private/tmp/app/x");
                 assert!(!keeps_absolute(&format!("{data_proj}/x"), data_proj), "{os}: {data_proj}/x");
             });
+        }
+        drop(_home);
+        if let Ok(proc_home) = crate::process_home::var() {
+            let data_proc_home = format!("/System/Volumes/Data{proc_home}");
+            for os in ["macos", "linux"] {
+                with_os(os, || {
+                    assert!(!is_explicit_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
+                    assert!(!is_workspace_root(&data_proc_home), "{os}: {data_proc_home}");
+                });
+            }
         }
     }
 }

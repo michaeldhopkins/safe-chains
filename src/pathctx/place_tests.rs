@@ -579,15 +579,11 @@ fn home_dotdot_links_and_system_links_behave_per_os() {
     crate::engine::resolve::regions::with_os("linux", || {
         assert!(!super::names_data_volume_dotdot("/home/u/proj/a/../b"));
         assert_eq!(super::lexical::lexical_join("/home/u/proj", "../sib"), "/home/u/sib");
-        if cfg!(target_os = "macos") {
-            assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some(super::UNRESOLVED_CWD));
-        } else {
-            let linux_root = "/home/u/proj";
-            assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some(linux_root));
-            let _ctx = enter(PathCtx::new(Some(format!("{linux_root}/sub")), super::Root::Known(linux_root.to_string()), None));
-            assert_eq!(place("../a", Some(Use::Read)).judged(), "a");
-            assert_eq!(place("/home/u/proj/a/../b", Some(Use::Read)).judged(), "b");
-        }
+        let linux_root = "/home/u/proj";
+        assert_eq!(super::join_cwd(Some("/home/u/proj/sub"), "..").as_deref(), Some(linux_root));
+        let _ctx = enter(PathCtx::new(Some(format!("{linux_root}/sub")), super::Root::Known(linux_root.to_string()), None));
+        assert_eq!(place("../a", Some(Use::Read)).judged(), "a");
+        assert_eq!(place("/home/u/proj/a/../b", Some(Use::Read)).judged(), "b");
     });
 }
 

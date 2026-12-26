@@ -179,7 +179,7 @@ fn joined_conflict_intersections_keep_both_rules() {
         "rspec -co/Users/x/.zshrc spec",
         "rspec -c -O /tmp/evil spec",
         "just FOO=bar /etc/passwd",
-        "pytest -o filterwarnings=default /etc/passwd",
+        "pytest -o log_cli=true /etc/passwd",
         "{export,X=/etc/x}; rm $X",
         "echo $AWS_SECRET_ACCESS_KEY",
         "cp -P a/b/dl q && cat q/u/.x",
@@ -197,7 +197,7 @@ fn joined_conflict_intersections_keep_both_rules() {
         "rsync -aM--fake-super src/ dst/",
         "rspec -c -o ./out.txt spec",
         "just FOO=bar --list",
-        "pytest -o filterwarnings=default spec/",
+        "pytest -o log_cli=true spec/",
     ];
     let asking: Vec<&str> = must_approve.into_iter().filter(|line| !fx.approves(line)).collect();
     assert!(asking.is_empty(), "joined intersection controls asking ({}):\n  {}", asking.len(), asking.join("\n  "));

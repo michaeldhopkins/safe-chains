@@ -56,6 +56,9 @@ helmfile	-h	--helm-binary
 helmfile	-h	--helmfile
 helmfile	-o	--output-dir
 hurl	-c	--cacert
+# iperf3 -l is --len (buffer length) and -p is --port, never --logfile or --pidfile.
+iperf3	-l	--logfile
+iperf3	-p	--pidfile
 jest	-o	--outputFile
 jest	-t	--testRunner
 kinit	-p	--password-file

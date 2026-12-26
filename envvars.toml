@@ -2469,7 +2469,7 @@ single_value = true
 because = "Emscripten make wrapper executable invoked by build scripts"
 measured = false
 [env.EM_CONFIG]
-shape = "exec-path"
+shape = "settings-path"
 single_value = true
 because = "Emscripten Python configuration file executed by emcc and its wrappers"
 measured = false
