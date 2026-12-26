@@ -961,6 +961,10 @@ measured = false
 shape = "config-file"
 because = "a wgetrc sets wget options for every run, output paths and proxies among them"
 measured = false
+[env.SYSTEM_WGETRC]
+shape = "opaque"
+because = "GNU wget reads SYSTEM_WGETRC via getenv in src/init.c as its system wgetrc, which sets options such as output paths, proxies, and use_askpass"
+measured = false
 [env.HTTPIE_CONFIG_DIR]
 shape = "opaque"
 because = "httpie reads config.json from this directory, whose default_options can enable --download and set --output"
