@@ -65,4 +65,4 @@ glued_dash = ["-M"]
 # `--rsh`/`-e` is the remote SHELL rsync EXECUTES to reach the far side. Its value is a command
 # line, judged by the rsync handler (rsync_shell.rs): ssh or rsh with plain options, or a program
 # in the project judged as the file it runs, by the `remote_shell` role.
-flags = { "--password-file" = "read", "--rsh" = "remote_shell", "-e" = "remote_shell", "--log-file" = "write", "--write-batch" = "write", "--read-batch" = "read", "--files-from" = "read", "--exclude-from" = "read", "--temp-dir" = "write", "-T" = "write", "--partial-dir" = "write", "-M" = "ignore", "--remote-option" = "ignore" }
+flags = { "--password-file" = "read", "--rsh" = "remote_shell", "-e" = "remote_shell", "--log-file" = "write", "--write-batch" = "write", "--read-batch" = "read", "--files-from" = "read", "--exclude-from" = "read", "--include-from" = "read", "--temp-dir" = "write", "-T" = "write", "--partial-dir" = "write", "-M" = "ignore", "--remote-option" = "ignore" }
