@@ -117,6 +117,9 @@ fn remote_copy_plan<'a>(positionals: &[&'a str], tree: bool) -> DownloadPlan<'a>
     if remote_srcs.is_empty() {
         return DownloadPlan::none();
     }
+    if remote_srcs.len() != srcs.len() {
+        return DownloadPlan::Deny;
+    }
     let mut sources: Vec<(&'a str, SourceKind)> = remote_srcs.into_iter().map(|s| (s, SourceKind::RemotePath)).collect();
     if tree {
         sources.push(("", SourceKind::Unknown));
