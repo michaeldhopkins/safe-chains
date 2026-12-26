@@ -59,7 +59,12 @@ pub(crate) fn names_a_program_to_run(tokens: &[Token]) -> bool {
 }
 
 pub(crate) fn remote_shell_is_plain(value: &str) -> bool {
-    value == "ssh"
+    let mut parts = value.split(' ');
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some("ssh"), None, _, _) => true,
+        (Some("ssh"), Some("-p"), Some(port), None) => !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()),
+        _ => false,
+    }
 }
 
 pub(crate) fn remote_shell_verdict(value: &str) -> Verdict {
@@ -98,6 +103,7 @@ mod tests {
 
     safe! {
         rsync_shell_ssh: "rsync -e ssh x:foo dst/",
+        rsync_shell_ssh_with_a_port: "rsync -e 'ssh -p 22' x:foo dst/",
         rsync_shell_long_ssh: "rsync --rsh=ssh x:foo dst/",
         rsync_shell_cluster_ssh: "rsync -avessh x:foo dst/",
         rsync_shell_env_ssh: "RSYNC_RSH=ssh rsync x:foo dst/",
@@ -117,7 +123,6 @@ mod tests {
         rsync_shell_env_make: "env RSYNC_RSH=make rsync x:foo dst/",
         rsync_shell_proxy_command: "rsync -e 'ssh -o ProxyCommand=id' x:foo dst/",
         rsync_shell_remote_sh: "rsync -a -M-esh src/ dst/",
-        rsync_shell_ssh_with_a_port: "rsync -e 'ssh -p 22' x:foo dst/",
         rsync_shell_ssh_in_usr_bin: "rsync -e /usr/bin/ssh x:foo dst/",
         rsync_shell_project_script: "rsync -e ./x x:foo dst/",
         rsync_shell_long_project_script: "rsync --rsh=./x x:foo dst/",
@@ -149,12 +154,14 @@ mod tests {
     }
 
     #[test]
-    fn only_exact_ssh_is_a_plain_remote_shell() {
+    fn only_ssh_or_ssh_with_port_is_a_plain_remote_shell() {
         assert!(remote_shell_is_plain("ssh"));
+        assert!(remote_shell_is_plain("ssh -p 22"));
+        assert!(remote_shell_is_plain("ssh -p 2222"));
         for value in [
-            "rsh", "sh", "bash", "make", "just", "", "ssh -p 22", "/usr/bin/ssh", "./bin/tool", "ssh -o ProxyCommand=id",
-            "ssh -oProxyCommand=id", "ssh -o LocalCommand=id", "ssh -F ./cfg", "ssh -S /tmp/s", "ssh 'x'", "ssh \"-p\" 2", "ssh;id",
-            "ssh -p", "/tmp/ssh", "sshd", "ssh -o", "ssh x id", "ssh -l -F", "ssh -l-F", "ssh -l -o", "ssh -l --",
+            "rsh", "sh", "bash", "make", "just", "", "/usr/bin/ssh", "./bin/tool", "ssh -o ProxyCommand=id", "ssh -oProxyCommand=id",
+            "ssh -o LocalCommand=id", "ssh -F ./cfg", "ssh -S /tmp/s", "ssh 'x'", "ssh \"-p\" 2", "ssh;id", "ssh -p", "ssh -p abc",
+            "ssh -p 22 -F ./cfg", "/tmp/ssh", "sshd", "ssh -o", "ssh x id", "ssh -l -F", "ssh -l-F", "ssh -l -o", "ssh -l --",
         ] {
             assert!(!remote_shell_is_plain(value), "{value}");
         }

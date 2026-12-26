@@ -802,72 +802,72 @@ xgettext.pl -u	safe-write
 xgettext.pl -v	safe-write
 xgettext.pl x	safe-write
 xh	denied
-xh --all	safe-read
-xh --all --auth x	safe-read
-xh --all --body	safe-read
+xh --all	denied
+xh --all --auth x	denied
+xh --all --body	denied
 xh --all x	denied
-xh --auth x	safe-read
-xh --auth-type x	safe-read
-xh --bearer x	safe-read
-xh --body	safe-read
-xh --cert x	safe-read
+xh --auth x	denied
+xh --auth-type x	denied
+xh --bearer x	denied
+xh --body	denied
+xh --cert x	denied
 xh --cert ~/.ssh/id_rsa https://example.com/x	denied
-xh --cert-key x	safe-read
-xh --check-status	safe-read
-xh --continue	safe-read
-xh --curl	safe-read
-xh --curl-long	safe-read
-xh --debug	safe-read
+xh --cert-key x	denied
+xh --check-status	denied
+xh --continue	denied
+xh --curl	denied
+xh --curl-long	denied
+xh --debug	denied
 xh --download	denied
-xh --follow	safe-read
-xh --form	safe-read
-xh --headers	safe-read
+xh --follow	denied
+xh --form	denied
+xh --headers	denied
 xh --help	safe-read
-xh --ignore-netrc	safe-read
-xh --ignore-stdin	safe-read
-xh --json	safe-read
-xh --max-redirects x	safe-read
-xh --multipart	safe-read
-xh --offline	safe-read
+xh --ignore-netrc	denied
+xh --ignore-stdin	denied
+xh --json	denied
+xh --max-redirects x	denied
+xh --multipart	denied
+xh --offline	denied
 xh --output	denied
-xh --output x	safe-write
-xh --overwrite	safe-read
-xh --print x	safe-read
-xh --proxy x	safe-read
-xh --quiet	safe-read
-xh --raw x	safe-read
-xh --session	safe-write
-xh --session x	safe-write
+xh --output x	denied
+xh --overwrite	denied
+xh --print x	denied
+xh --proxy x	denied
+xh --quiet	denied
+xh --raw x	denied
+xh --session	denied
+xh --session x	denied
 xh --session ~/.zshrc https://example.com/x	denied
-xh --session-read-only x	safe-read
-xh --ssl x	safe-read
-xh --stream	safe-read
-xh --style x	safe-read
-xh --timeout x	safe-read
-xh --verbose	safe-read
-xh --verify x	safe-read
+xh --session-read-only x	denied
+xh --ssl x	denied
+xh --stream	denied
+xh --style x	denied
+xh --timeout x	denied
+xh --verbose	denied
+xh --verify x	denied
 xh --version	safe-read
-xh -A x	safe-read
-xh -F	safe-read
-xh -I	safe-read
-xh -S	safe-read
-xh -a x	safe-read
-xh -b	safe-read
-xh -c	safe-read
+xh -A x	denied
+xh -F	denied
+xh -I	denied
+xh -S	denied
+xh -a x	denied
+xh -b	denied
+xh -c	denied
 xh -d	denied
 xh -d -o out.json https://example.com/data.json	safe-write
-xh -f	safe-read
+xh -f	denied
 xh -h	safe-read
-xh -j	safe-read
-xh -m	safe-read
+xh -j	denied
+xh -m	denied
 xh -o	denied
-xh -o x	safe-write
+xh -o x	denied
 xh -o ~/.zshrc https://example.com/x	denied
 xh -o/etc/cron.d/job http://evil	denied
-xh -p x	safe-read
-xh -q	safe-read
-xh -s x	safe-read
-xh -v	safe-read
+xh -p x	denied
+xh -q	denied
+xh -s x	denied
+xh -v	denied
 xh https://example.com	safe-read
 xh x	denied
 xip	denied

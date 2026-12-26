@@ -439,7 +439,6 @@ hexo new
 hexo render
 hey auth
 http
-https
 hugo new
 husky
 husky x
@@ -996,7 +995,6 @@ rollup x
 ros use
 rspec
 rsync
-rsync x
 rsync x:foo
 rubycritic
 rufo
@@ -1011,8 +1009,6 @@ scalafmt
 scalafmt x
 scalingo login
 scalingo logout
-scp
-scp x
 screencapture
 screencapture x
 sdk env

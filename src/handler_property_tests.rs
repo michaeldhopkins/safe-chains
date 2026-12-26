@@ -1248,13 +1248,15 @@ proptest! {
 #[test]
 fn rsync_remote_shell_only_admits_plain_ssh() {
     for flag in ["-e", "--rsh"] {
-        for bad in ["/tmp/evil", "~/.ssh/evil", "/etc/evil", "./bin/tool", "./x.sh", "sh", "'ssh -p 22'"] {
+        for bad in ["/tmp/evil", "~/.ssh/evil", "/etc/evil", "./bin/tool", "./x.sh", "sh", "'ssh -p 22 -o ProxyCommand=id'", "'ssh -p abc'"]
+        {
             for cmd in [format!("rsync {flag} {bad} ./src/ ./dst/"), format!("rsync {flag}={bad} ./src/ ./dst/")] {
                 assert!(!is_safe_command(&cmd), "rsync remote shell wrongly approved `{cmd}`");
             }
         }
     }
     assert!(is_safe_command("rsync -e ssh ./src/ ./dst/"));
+    assert!(is_safe_command("rsync -e 'ssh -p 22' ./src/ ./dst/"));
 }
 
 /// Payloads that try to forge safe-chains' own output from inside a command. Each embeds a

@@ -2650,21 +2650,21 @@ tig -n x	inert
 tig -v	inert
 tig x	inert
 tiged	denied
-tiged --cache	safe-write
-tiged --cache --disable-cache	safe-write
-tiged --cache --mode x	safe-write
+tiged --cache	denied
+tiged --cache --disable-cache	denied
+tiged --cache --mode x	denied
 tiged --cache x	denied
-tiged --disable-cache	safe-write
-tiged --force	safe-write
+tiged --disable-cache	denied
+tiged --force	denied
 tiged --help	safe-write
-tiged --mode x	safe-write
-tiged --verbose	safe-write
+tiged --mode x	denied
+tiged --verbose	denied
 tiged --version	safe-write
-tiged -D	safe-write
-tiged -c	safe-write
-tiged -f	safe-write
+tiged -D	denied
+tiged -c	denied
+tiged -f	denied
 tiged -h	safe-write
-tiged -m x	safe-write
+tiged -m x	denied
 tiged -v	safe-write
 tiged x	denied
 tilt	inert

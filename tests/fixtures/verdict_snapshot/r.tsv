@@ -5462,134 +5462,134 @@ rspec -v	safe-read
 rspec -w	safe-read
 rspec x	safe-read
 rsync	denied
-rsync --8-bit-output	safe-write
-rsync --8-bit-output --acls	safe-write
-rsync --8-bit-output --address x	safe-write
-rsync --8-bit-output x	safe-write
-rsync --acls	safe-write
-rsync --address x	safe-write
-rsync --append	safe-write
-rsync --archive	safe-write
-rsync --atimes	safe-write
-rsync --backup	safe-write
-rsync --blocking-io	safe-write
-rsync --bwlimit x	safe-write
-rsync --checksum	safe-write
-rsync --checksum-choice x	safe-write
+rsync --8-bit-output	denied
+rsync --8-bit-output --acls	denied
+rsync --8-bit-output --address x	denied
+rsync --8-bit-output x	denied
+rsync --acls	denied
+rsync --address x	denied
+rsync --append	denied
+rsync --archive	denied
+rsync --atimes	denied
+rsync --backup	denied
+rsync --blocking-io	denied
+rsync --bwlimit x	denied
+rsync --checksum	denied
+rsync --checksum-choice x	denied
 rsync --chmod Du+s a b	denied
-rsync --chmod x	safe-write
+rsync --chmod x	denied
 rsync --chmod=Du+rwx,Fgo-w src/ dst/	safe-write
 rsync --chmod=F4755 a b	denied
 rsync --chmod=F644 a b	safe-write
 rsync --chmod=u+s a b	denied
-rsync --chown x	safe-write
-rsync --compress	safe-write
-rsync --compress-level x	safe-write
-rsync --contimeout x	safe-write
-rsync --copy-devices	safe-write
-rsync --copy-dirlinks	safe-write
-rsync --copy-links	safe-write
-rsync --copy-unsafe-links	safe-write
-rsync --cvs-exclude	safe-write
-rsync --debug x	safe-write
-rsync --delete	safe-write
-rsync --delete-after	safe-write
-rsync --delete-before	safe-write
-rsync --delete-during	safe-write
-rsync --delete-excluded	safe-write
-rsync --delete-missing-args	safe-write
-rsync --devices	safe-write
-rsync --dirs	safe-write
-rsync --dry-run	safe-write
-rsync --exclude x	safe-write
-rsync --exclude-from x	safe-write
-rsync --executability	safe-write
-rsync --existing	safe-write
-rsync --fake-super	safe-write
-rsync --fileflags	safe-write
-rsync --files-from x	safe-write
+rsync --chown x	denied
+rsync --compress	denied
+rsync --compress-level x	denied
+rsync --contimeout x	denied
+rsync --copy-devices	denied
+rsync --copy-dirlinks	denied
+rsync --copy-links	denied
+rsync --copy-unsafe-links	denied
+rsync --cvs-exclude	denied
+rsync --debug x	denied
+rsync --delete	denied
+rsync --delete-after	denied
+rsync --delete-before	denied
+rsync --delete-during	denied
+rsync --delete-excluded	denied
+rsync --delete-missing-args	denied
+rsync --devices	denied
+rsync --dirs	denied
+rsync --dry-run	denied
+rsync --exclude x	denied
+rsync --exclude-from x	denied
+rsync --executability	denied
+rsync --existing	denied
+rsync --fake-super	denied
+rsync --fileflags	denied
+rsync --files-from x	denied
 rsync --filter x	denied
-rsync --force	safe-write
-rsync --from0	safe-write
-rsync --fsync	safe-write
-rsync --fuzzy	safe-write
-rsync --group	safe-write
-rsync --groupmap x	safe-write
-rsync --hard-links	safe-write
+rsync --force	denied
+rsync --from0	denied
+rsync --fsync	denied
+rsync --fuzzy	denied
+rsync --group	denied
+rsync --groupmap x	denied
+rsync --hard-links	denied
 rsync --help	safe-write
-rsync --human-readable	safe-write
-rsync --ignore-errors	safe-write
-rsync --ignore-existing	safe-write
-rsync --ignore-missing-args	safe-write
-rsync --ignore-times	safe-write
-rsync --inc-recursive	safe-write
-rsync --include x	safe-write
-rsync --include-from x	safe-write
-rsync --info x	safe-write
-rsync --inplace	safe-write
-rsync --ipv4	safe-write
-rsync --ipv6	safe-write
-rsync --itemize-changes	safe-write
-rsync --keep-dirlinks	safe-write
-rsync --links	safe-write
-rsync --list-only	safe-write
-rsync --log-file x	safe-write
-rsync --log-file-format x	safe-write
+rsync --human-readable	denied
+rsync --ignore-errors	denied
+rsync --ignore-existing	denied
+rsync --ignore-missing-args	denied
+rsync --ignore-times	denied
+rsync --inc-recursive	denied
+rsync --include x	denied
+rsync --include-from x	denied
+rsync --info x	denied
+rsync --inplace	denied
+rsync --ipv4	denied
+rsync --ipv6	denied
+rsync --itemize-changes	denied
+rsync --keep-dirlinks	denied
+rsync --links	denied
+rsync --list-only	denied
+rsync --log-file x	denied
+rsync --log-file-format x	denied
 rsync --log-file=~/.zshrc src/ dst/	denied
-rsync --max-alloc x	safe-write
-rsync --max-delete x	safe-write
-rsync --max-size x	safe-write
-rsync --min-size x	safe-write
-rsync --mkpath	safe-write
-rsync --modify-window x	safe-write
-rsync --msgs2stderr	safe-write
-rsync --munge-links	safe-write
-rsync --no-D	safe-write
-rsync --no-W	safe-write
-rsync --no-blocking-io	safe-write
-rsync --no-detach	safe-write
-rsync --no-i-r	safe-write
-rsync --no-iconv	safe-write
-rsync --no-implied-dirs	safe-write
-rsync --no-inc-recursive	safe-write
-rsync --no-incremental	safe-write
-rsync --no-links	safe-write
-rsync --no-motd	safe-write
-rsync --no-o	safe-write
-rsync --no-perms	safe-write
-rsync --no-relative	safe-write
-rsync --no-specials	safe-write
-rsync --no-times	safe-write
-rsync --no-whole-file	safe-write
-rsync --no-xattrs	safe-write
-rsync --numeric-ids	safe-write
-rsync --old-args	safe-write
-rsync --old-d	safe-write
-rsync --omit-dir-times	safe-write
-rsync --omit-link-times	safe-write
-rsync --one-file-system	safe-write
-rsync --out-format x	safe-write
-rsync --owner	safe-write
-rsync --partial	safe-write
+rsync --max-alloc x	denied
+rsync --max-delete x	denied
+rsync --max-size x	denied
+rsync --min-size x	denied
+rsync --mkpath	denied
+rsync --modify-window x	denied
+rsync --msgs2stderr	denied
+rsync --munge-links	denied
+rsync --no-D	denied
+rsync --no-W	denied
+rsync --no-blocking-io	denied
+rsync --no-detach	denied
+rsync --no-i-r	denied
+rsync --no-iconv	denied
+rsync --no-implied-dirs	denied
+rsync --no-inc-recursive	denied
+rsync --no-incremental	denied
+rsync --no-links	denied
+rsync --no-motd	denied
+rsync --no-o	denied
+rsync --no-perms	denied
+rsync --no-relative	denied
+rsync --no-specials	denied
+rsync --no-times	denied
+rsync --no-whole-file	denied
+rsync --no-xattrs	denied
+rsync --numeric-ids	denied
+rsync --old-args	denied
+rsync --old-d	denied
+rsync --omit-dir-times	denied
+rsync --omit-link-times	denied
+rsync --one-file-system	denied
+rsync --out-format x	denied
+rsync --owner	denied
+rsync --partial	denied
 rsync --partial-dir /abs src/ dst/	denied
-rsync --partial-dir x	safe-write
+rsync --partial-dir x	denied
 rsync --partial-dir=.rsync-partial src/ dst/	safe-write
 rsync --partial-dir=/abs src/ dst/	denied
 rsync --partial-dir=~/x src/ dst/	denied
-rsync --password-file x	safe-write
-rsync --perms	safe-write
-rsync --port x	safe-write
-rsync --preallocate	safe-write
-rsync --progress	safe-write
-rsync --protect-args	safe-write
-rsync --protocol x	safe-write
-rsync --prune-empty-dirs	safe-write
-rsync --quiet	safe-write
-rsync --read-batch x	safe-write
-rsync --recursive	safe-write
-rsync --relative	safe-write
+rsync --password-file x	denied
+rsync --perms	denied
+rsync --port x	denied
+rsync --preallocate	denied
+rsync --progress	denied
+rsync --protect-args	denied
+rsync --protocol x	denied
+rsync --prune-empty-dirs	denied
+rsync --quiet	denied
+rsync --read-batch x	denied
+rsync --recursive	denied
+rsync --relative	denied
 rsync --remote-option x	denied
-rsync --remove-source-files	safe-write
+rsync --remove-source-files	denied
 rsync --rsh ./x h:a .	denied
 rsync --rsh sh x:foo dst/	denied
 rsync --rsh x	denied
@@ -5604,60 +5604,60 @@ rsync --rsync-path='sh -c id' host:src/ dst/	denied
 rsync --rsync-path=./x h:a downloads/	denied
 rsync --rsync-path=/bin/sh host:src/ dst/	denied
 rsync --rsync-path=/usr/local/bin/rsync host:src/ dst/	denied
-rsync --safe-links	safe-write
-rsync --secluded-args	safe-write
+rsync --safe-links	denied
+rsync --secluded-args	denied
 rsync --server --sender -vlogDtpre.iLsfxC . src/	denied
 rsync --server src/ dst/	denied
-rsync --size-only	safe-write
-rsync --skip-compress x	safe-write
-rsync --sockopts x	safe-write
-rsync --sparse	safe-write
-rsync --specials	safe-write
-rsync --stats	safe-write
-rsync --stop-after x	safe-write
-rsync --stop-at x	safe-write
-rsync --suffix x	safe-write
-rsync --super	safe-write
+rsync --size-only	denied
+rsync --skip-compress x	denied
+rsync --sockopts x	denied
+rsync --sparse	denied
+rsync --specials	denied
+rsync --stats	denied
+rsync --stop-after x	denied
+rsync --stop-at x	denied
+rsync --suffix x	denied
+rsync --super	denied
 rsync --temp-dir /abs src/ dst/	denied
-rsync --temp-dir x	safe-write
+rsync --temp-dir x	denied
 rsync --temp-dir=./tmp src/ dst/	safe-write
 rsync --temp-dir=/abs src/ dst/	denied
-rsync --timeout x	safe-write
-rsync --times	safe-write
-rsync --update	safe-write
-rsync --usermap x	safe-write
-rsync --verbose	safe-write
+rsync --timeout x	denied
+rsync --times	denied
+rsync --update	denied
+rsync --usermap x	denied
+rsync --verbose	denied
 rsync --version	safe-write
-rsync --whole-file	safe-write
-rsync --write-batch x	safe-write
-rsync -0	safe-write
-rsync -4	safe-write
-rsync -6	safe-write
-rsync -8	safe-write
-rsync -A	safe-write
-rsync -B x	safe-write
-rsync -C	safe-write
-rsync -D	safe-write
-rsync -E	safe-write
-rsync -F	safe-write
-rsync -H	safe-write
-rsync -I	safe-write
-rsync -J	safe-write
-rsync -K	safe-write
-rsync -L	safe-write
+rsync --whole-file	denied
+rsync --write-batch x	denied
+rsync -0	denied
+rsync -4	denied
+rsync -6	denied
+rsync -8	denied
+rsync -A	denied
+rsync -B x	denied
+rsync -C	denied
+rsync -D	denied
+rsync -E	denied
+rsync -F	denied
+rsync -H	denied
+rsync -I	denied
+rsync -J	denied
+rsync -K	denied
+rsync -L	denied
 rsync -M x	denied
-rsync -N	safe-write
-rsync -O	safe-write
-rsync -P	safe-write
-rsync -R	safe-write
-rsync -S	safe-write
-rsync -T x	safe-write
+rsync -N	denied
+rsync -O	denied
+rsync -P	denied
+rsync -R	denied
+rsync -S	denied
+rsync -T x	denied
 rsync -T/abs src/ dst/	denied
-rsync -U	safe-write
+rsync -U	denied
 rsync -V	safe-write
-rsync -W	safe-write
-rsync -X	safe-write
-rsync -a	safe-write
+rsync -W	denied
+rsync -X	denied
+rsync -a	denied
 rsync -a --chmod=D2775,F644 src/ dst/	denied
 rsync -a --log-file /etc/rsync.log src/ dst/	denied
 rsync -a --log-file=./rsync.log src/ dst/	safe-write
@@ -5693,13 +5693,13 @@ rsync -aM--chmod=4755 src/ dst/	denied
 rsync -ave sh x:foo dst/	denied
 rsync -avesh x:foo dst/	denied
 rsync -avessh x:foo dst/	safe-write
-rsync -b	safe-write
-rsync -c	safe-write
-rsync -d	safe-write
+rsync -b	denied
+rsync -c	denied
+rsync -d	denied
 rsync -e '/tmp/x/tool -p 22' x:foo dst/	denied
 rsync -e 'ssh -o ProxyCommand=id' x:foo dst/	denied
 rsync -e 'ssh -p 22 -F ./cfg' x:foo dst/	denied
-rsync -e 'ssh -p 22' x:foo dst/	denied
+rsync -e 'ssh -p 22' x:foo dst/	safe-write
 rsync -e ../../x/ssh x:foo dst/	denied
 rsync -e ./x h:a .	denied
 rsync -e ./x x:foo dst/	denied
@@ -5712,13 +5712,13 @@ rsync -e ssh host:src/ downloads/	safe-write
 rsync -e ssh x:foo dst/	safe-write
 rsync -e x	denied
 rsync -f x	denied
-rsync -g	safe-write
+rsync -g	denied
 rsync -h	safe-write
-rsync -i	safe-write
-rsync -k	safe-write
-rsync -l	safe-write
-rsync -m	safe-write
-rsync -n	safe-write
+rsync -i	denied
+rsync -k	denied
+rsync -l	denied
+rsync -m	denied
+rsync -n	denied
 rsync -n --filter '+ *.rs' src/ dst/	safe-write
 rsync -n --filter 'merge,- ~/.aws/credentials' src/ dst/	denied
 rsync -n --filter opencode.json src/ dst/	denied
@@ -5732,19 +5732,19 @@ rsync -n -M--filter=merge_x src/ dst/	denied
 rsync -n -f '. x' src/ dst/	denied
 rsync -n src/ dst/ --filter	denied
 rsync -nf. src/ dst/	denied
-rsync -o	safe-write
-rsync -p	safe-write
-rsync -q	safe-write
-rsync -r	safe-write
-rsync -s	safe-write
-rsync -t	safe-write
-rsync -u	safe-write
-rsync -v	safe-write
-rsync -x	safe-write
-rsync -y	safe-write
-rsync -z	safe-write
+rsync -o	denied
+rsync -p	denied
+rsync -q	denied
+rsync -r	denied
+rsync -s	denied
+rsync -t	denied
+rsync -u	denied
+rsync -v	denied
+rsync -x	denied
+rsync -y	denied
+rsync -z	denied
 rsync ./src/ ./dst/	safe-write
-rsync x	safe-write
+rsync x	denied
 rubocop	safe-read
 rubocop --auto-correct	safe-write
 rubocop --auto-correct --auto-correct-all	safe-write

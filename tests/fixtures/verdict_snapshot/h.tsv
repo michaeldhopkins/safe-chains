@@ -3798,80 +3798,80 @@ htop -t	inert
 htop -u x	inert
 htop x	denied
 http	denied
-http --all	safe-read
-http --all --auth x	safe-read
-http --all --body	safe-read
+http --all	denied
+http --all --auth x	denied
+http --all --body	denied
 http --all x	denied
-http --auth x	safe-read
-http --auth-type x	safe-read
-http --body	safe-read
-http --cert x	safe-read
+http --auth x	denied
+http --auth-type x	denied
+http --body	denied
+http --cert x	denied
 http --cert ~/.ssh/id_rsa https://example.com/x	denied
-http --cert-key x	safe-read
-http --cert-key-pass x	safe-read
-http --check-status	safe-read
-http --chunked	safe-read
-http --compress	safe-read
-http --continue	safe-read
-http --debug	safe-read
-http --default-scheme x	safe-read
+http --cert-key x	denied
+http --cert-key-pass x	denied
+http --check-status	denied
+http --chunked	denied
+http --compress	denied
+http --continue	denied
+http --debug	denied
+http --default-scheme x	denied
 http --download	denied
-http --follow	safe-read
-http --form	safe-read
-http --format-options x	safe-read
-http --headers	safe-read
+http --follow	denied
+http --form	denied
+http --format-options x	denied
+http --headers	denied
 http --help	safe-read
-http --ignore-netrc	safe-read
-http --ignore-stdin	safe-read
-http --json	safe-read
-http --max-headers x	safe-read
-http --max-redirects x	safe-read
-http --meta	safe-read
-http --multipart	safe-read
-http --offline	safe-read
+http --ignore-netrc	denied
+http --ignore-stdin	denied
+http --json	denied
+http --max-headers x	denied
+http --max-redirects x	denied
+http --meta	denied
+http --multipart	denied
+http --offline	denied
 http --output	denied
-http --output x	safe-write
-http --overwrite	safe-read
-http --path-as-is	safe-read
-http --pretty x	safe-read
-http --print x	safe-read
-http --proxy x	safe-read
-http --quiet	safe-read
-http --response-charset x	safe-read
-http --response-mime x	safe-read
-http --session	safe-write
-http --session x	safe-write
+http --output x	denied
+http --overwrite	denied
+http --path-as-is	denied
+http --pretty x	denied
+http --print x	denied
+http --proxy x	denied
+http --quiet	denied
+http --response-charset x	denied
+http --response-mime x	denied
+http --session	denied
+http --session x	denied
 http --session ~/.zshrc https://example.com/x	denied
-http --session-read-only x	safe-read
-http --ssl x	safe-read
-http --stream	safe-read
-http --style x	safe-read
-http --timeout x	safe-read
-http --traceback	safe-read
-http --verbose	safe-read
-http --verify x	safe-read
+http --session-read-only x	denied
+http --ssl x	denied
+http --stream	denied
+http --style x	denied
+http --timeout x	denied
+http --traceback	denied
+http --verbose	denied
+http --verify x	denied
 http --version	safe-read
-http -A x	safe-read
-http -F	safe-read
-http -I	safe-read
-http -S	safe-read
-http -a x	safe-read
-http -b	safe-read
-http -c	safe-read
+http -A x	denied
+http -F	denied
+http -I	denied
+http -S	denied
+http -a x	denied
+http -b	denied
+http -c	denied
 http -d	denied
 http -d -o out.json https://example.com/data.json	safe-write
 http -d -o ~/.zshrc https://example.com/x	denied
-http -f	safe-read
+http -f	denied
 http -h	safe-read
-http -j	safe-read
-http -m	safe-read
+http -j	denied
+http -m	denied
 http -o	denied
-http -o x	safe-write
-http -p x	safe-read
-http -q	safe-read
-http -s x	safe-read
-http -v	safe-read
-http -x	safe-read
+http -o x	denied
+http -p x	denied
+http -q	denied
+http -s x	denied
+http -v	denied
+http -x	denied
 http https://example.com	safe-read
 http x	denied
 http-server	denied
@@ -3883,76 +3883,76 @@ http-server -h	inert
 http-server -v	inert
 http-server x	denied
 https	denied
-https --all	safe-read
-https --all --auth x	safe-read
-https --all --body	safe-read
+https --all	denied
+https --all --auth x	denied
+https --all --body	denied
 https --all x	denied
-https --auth x	safe-read
-https --auth-type x	safe-read
-https --body	safe-read
-https --cert x	safe-read
-https --cert-key x	safe-read
-https --cert-key-pass x	safe-read
-https --check-status	safe-read
-https --chunked	safe-read
-https --compress	safe-read
-https --continue	safe-read
-https --debug	safe-read
-https --default-scheme x	safe-read
+https --auth x	denied
+https --auth-type x	denied
+https --body	denied
+https --cert x	denied
+https --cert-key x	denied
+https --cert-key-pass x	denied
+https --check-status	denied
+https --chunked	denied
+https --compress	denied
+https --continue	denied
+https --debug	denied
+https --default-scheme x	denied
 https --download	denied
-https --follow	safe-read
-https --form	safe-read
-https --format-options x	safe-read
-https --headers	safe-read
+https --follow	denied
+https --form	denied
+https --format-options x	denied
+https --headers	denied
 https --help	safe-read
-https --ignore-netrc	safe-read
-https --ignore-stdin	safe-read
-https --json	safe-read
-https --max-headers x	safe-read
-https --max-redirects x	safe-read
-https --meta	safe-read
-https --multipart	safe-read
-https --offline	safe-read
+https --ignore-netrc	denied
+https --ignore-stdin	denied
+https --json	denied
+https --max-headers x	denied
+https --max-redirects x	denied
+https --meta	denied
+https --multipart	denied
+https --offline	denied
 https --output	denied
-https --output x	safe-write
-https --overwrite	safe-read
-https --path-as-is	safe-read
-https --pretty x	safe-read
-https --print x	safe-read
-https --proxy x	safe-read
-https --quiet	safe-read
-https --response-charset x	safe-read
-https --response-mime x	safe-read
-https --session	safe-write
-https --session x	safe-write
-https --session-read-only x	safe-read
-https --ssl x	safe-read
-https --stream	safe-read
-https --style x	safe-read
-https --timeout x	safe-read
-https --traceback	safe-read
-https --verbose	safe-read
-https --verify x	safe-read
+https --output x	denied
+https --overwrite	denied
+https --path-as-is	denied
+https --pretty x	denied
+https --print x	denied
+https --proxy x	denied
+https --quiet	denied
+https --response-charset x	denied
+https --response-mime x	denied
+https --session	denied
+https --session x	denied
+https --session-read-only x	denied
+https --ssl x	denied
+https --stream	denied
+https --style x	denied
+https --timeout x	denied
+https --traceback	denied
+https --verbose	denied
+https --verify x	denied
 https --version	safe-read
-https -A x	safe-read
-https -F	safe-read
-https -I	safe-read
-https -S	safe-read
-https -a x	safe-read
-https -b	safe-read
-https -c	safe-read
+https -A x	denied
+https -F	denied
+https -I	denied
+https -S	denied
+https -a x	denied
+https -b	denied
+https -c	denied
 https -d	denied
-https -f	safe-read
+https -f	denied
 https -h	safe-read
-https -j	safe-read
-https -m	safe-read
+https -j	denied
+https -m	denied
 https -o	denied
-https -o x	safe-write
-https -p x	safe-read
-https -q	safe-read
-https -s x	safe-read
-https -v	safe-read
-https -x	safe-read
+https -o x	denied
+https -p x	denied
+https -q	denied
+https -s x	denied
+https -v	denied
+https -x	denied
 https GET https://example.com/api	safe-read
 https x	denied
 httpyac	denied
