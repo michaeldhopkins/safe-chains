@@ -734,10 +734,7 @@ fn walk_to_eval_safe_leaf(
         }
         i += 1;
     }
-    if !eval_safe_required_flags.is_empty() && !seen_required {
-        return false;
-    }
-    true
+    eval_safe_required_flags.is_empty() || seen_required
 }
 
 pub fn toml_command_docs() -> Vec<crate::docs::CommandDoc> {
