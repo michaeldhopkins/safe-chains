@@ -1027,9 +1027,7 @@ Aliases: `fly`
 ### `lockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/lockstat.1m.html">https://keith.github.io/xcode-man-pages/lockstat.1m.html</a></p>
 
-- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -b, -c, -g, -h, -k, -p, -t, -w
-- Allowed valued flags: -D, -d, -e, -f, -i, -l, -n, -o, -s, -x
-- Bare invocation allowed
+- Recursively validates the inner command.
 
 ### `log`
 <p class="cmd-url"><a href="https://ss64.com/mac/log.html">https://ss64.com/mac/log.html</a></p>

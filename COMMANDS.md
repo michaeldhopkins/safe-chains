@@ -5467,8 +5467,8 @@ Aliases: `gfalse`
 
 - **Without a subcommand:**
 - Bare invocation allowed
-- Allowed standalone flags: --absolute-path, --case-sensitive, --fixed-strings, --follow, --full-path, --glob, --has-results, --help, --hidden, --ignore, --ignore-case, --ignore-vcs, --list-details, --no-follow, --no-hidden, --no-ignore, --no-ignore-parent, --no-ignore-vcs, --no-require-git, --one-file-system, --print0, --prune, --quiet, --regex, --relative-path, --require-git, --show-errors, --unrestricted, --version, -0, -1, -F, -H, -I, -L, -V, -a, -g, -h, -i, -l, -p, -q, -s, -u
-- Allowed valued flags: --and, --base-directory, --batch-size, --change-newer-than, --change-older-than, --changed-after, --changed-before, --changed-within, --color, --exact-depth, --exclude, --extension, --format, --hyperlink, --ignore-file, --max-depth, --max-results, --min-depth, --newer, --older, --owner, --path-separator, --search-path, --size, --strip-cwd-prefix, --threads, --type, -E, -S, -c, -d, -e, -j, -o, -t
+- Allowed standalone flags: --absolute-path, --case-sensitive, --fixed-strings, --follow, --full-path, --glob, --has-results, --help, --hidden, --ignore, --ignore-case, --ignore-vcs, --list-details, --no-follow, --no-hidden, --no-ignore, --no-ignore-parent, --no-ignore-vcs, --no-require-git, --one-file-system, --print0, --prune, --quiet, --regex, --relative-path, --require-git, --show-errors, --unrestricted, --version, -0, -1, -F, -H, -I, -L, -V, -a, -g, -h, -i, -l, -p, -q, -s, -u, --hyperlink, --strip-cwd-prefix
+- Allowed valued flags: --and, --base-directory, --batch-size, --change-newer-than, --change-older-than, --changed-after, --changed-before, --changed-within, --color, --exact-depth, --exclude, --extension, --format, --ignore-file, --max-depth, --max-results, --min-depth, --newer, --older, --owner, --path-separator, --search-path, --size, --threads, --type, -E, -S, -c, -d, -e, -j, -o, -t, --hyperlink, --strip-cwd-prefix
 
 **Examples:**
 
@@ -9569,9 +9569,7 @@ Aliases: `mlocate`, `plocate`
 ### `lockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/lockstat.1m.html">https://keith.github.io/xcode-man-pages/lockstat.1m.html</a></p>
 
-- Allowed standalone flags: -A, -C, -E, -H, -I, -S, -T, -V, -W, -b, -c, -g, -h, -k, -p, -t, -w
-- Allowed valued flags: -D, -d, -e, -f, -i, -l, -n, -o, -s, -x
-- Bare invocation allowed
+- Recursively validates the inner command.
 
 ### `locust`
 <p class="cmd-url"><a href="https://docs.locust.io/en/stable/">https://docs.locust.io/en/stable/</a></p>
@@ -13742,8 +13740,8 @@ Aliases: `python`
 ### `raw2tiff`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html">https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html</a></p>
 
-- Allowed standalone flags: -h, -?, -L, -M, -S, -f, -s
-- Allowed valued flags: -c, -d, -i, -l, -o, -p, -r, -w, -W, -H, -b, -n
+- Allowed standalone flags: -h, -?, -L, -M, -s
+- Allowed valued flags: -c, -d, -i, -l, -o, -p, -r, -w, -H, -b
 
 ### `rbenv`
 <p class="cmd-url"><a href="https://github.com/rbenv/rbenv#readme">https://github.com/rbenv/rbenv#readme</a></p>
@@ -16335,7 +16333,7 @@ Aliases: `wish`
 ### `tcpdump`
 <p class="cmd-url"><a href="https://www.tcpdump.org/manpages/tcpdump.1.html">https://www.tcpdump.org/manpages/tcpdump.1.html</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -A, -B, -C, -D, -G, -K, -L, -M, -N, -O, -P, -Q, -S, -U, -W, -X, -Z, -c, -d, -e, -f, -h, -i, -j, -l, -n, -p, -q, -r, -s, -t, -u, -v, -w, -x, -y
+- Allowed standalone flags: --help, --version, -?, -A, -B, -C, -D, -G, -K, -L, -M, -N, -O, -P, -Q, -S, -U, -W, -X, -Z, -c, -d, -e, -f, -h, -i, -j, -l, -n, -p, -q, -r, -s, -t, -u, -v, -x, -y
 - Allowed valued flags: --immediate-mode, --snapshot-length, --time-stamp-precision, --time-stamp-type, -B, -c, -C, -E, -F, -G, -i, -j, -M, -Q, -r, -s, -T, -w, -W, -y, -z, -Z
 - Hyphen-prefixed positional arguments accepted
 
