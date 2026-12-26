@@ -47,3 +47,32 @@ fn judged_each<T>(tokens: &[crate::parse::Token], judge: impl FnMut() -> T, comb
 pub(crate) fn denies(tokens: &[crate::parse::Token], denies: impl FnMut() -> bool) -> bool {
     judged_each(tokens, denies, |a, b| a || b)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse::Token;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn a_reading_denies_when_a_way_it_applies_denies(followed: bool, linked: bool) {
+            let either = |reading| {
+                let mut answers = [followed, linked].into_iter();
+                judged_reading(reading, || answers.next().unwrap_or(false), |a, b| a || b)
+            };
+            prop_assert_eq!(either(Reading::Either), followed || linked);
+            prop_assert_eq!(either(Reading::Follow), followed);
+        }
+
+        #[test]
+        fn every_listed_name_is_judged_first_whatever_the_line(
+            words in proptest::collection::vec("-[a-zA-Z]{1,3}|[a-z]{1,6}", 0..6),
+            names in proptest::collection::vec("[a-z/]{1,8}", 0..5),
+        ) {
+            let tokens: Vec<Token> = words.into_iter().map(Token::from_raw).collect();
+            let judged = judged_walk(&tokens, &["operand"], || names.clone(), String::clone);
+            prop_assert!(judged.starts_with(&names));
+        }
+    }
+}

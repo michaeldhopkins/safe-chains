@@ -401,6 +401,8 @@ owed = [
 ]
 "src/engine/resolve/link_mode.rs" = ["a_follow_flag_before_the_operands_end_always_follows", "a_flag_moved_behind_the_operands_never_drops_a_reading"]
 "src/engine/resolve/link_mode/flag_region.rs" = ["an_operand_ends_the_region"]
+"src/engine/resolve/link_mode/judged.rs" = ["a_reading_denies_when_a_way_it_applies_denies", "every_listed_name_is_judged_first_whatever_the_line"]
+"src/handlers/fd/nesting.rs" = ["no_more_levels_are_held_than_the_deepest_and_leaving_gives_them_back"]
 "src/handlers/coreutils/awk_program.rs" = [
   "src/handlers/coreutils/awk.rs::an_awk_program_that_runs_code_is_never_approved",
 ]
@@ -959,6 +961,9 @@ owed = [
 "src/pathctx/place/boot_volume.rs" = "reads /Volumes symlink targets once to identify the macOS boot volume link"
 "src/pathctx/place/physical.rs" = "reads the filesystem: lstat, readlink and directory listings along a path"
 "src/pathctx/place.rs" = "reads the thread-local directory context and, through place/physical, the filesystem"
+"src/pathctx/place/directory.rs" = "reads the filesystem, through place/physical, to find where a folder really is"
+"src/engine/resolve/frozen_walk/sandbox.rs" = "places a walked folder through the filesystem and the process-wide region table"
+"src/engine/resolve/regions/home_nodes.rs" = "builds its list from the process-wide region table"
 "src/registry/custom.rs" = "reads .safe-chains.toml and ~/.config/safe-chains.toml"
 "src/registry/custom_pins.rs" = "resolves project roots and verifies .safe-chains.toml SHA-256 trust pins"
 "src/registry/lookup.rs" = "owns the process-wide built-in command cache, filled from the compiled command index"

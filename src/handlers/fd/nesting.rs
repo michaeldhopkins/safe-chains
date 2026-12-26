@@ -29,3 +29,19 @@ impl Drop for Level {
         DEPTH.with(|depth| depth.set(depth.get() - 1));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn no_more_levels_are_held_than_the_deepest_and_leaving_gives_them_back(wanted in 0u32..12) {
+            for _ in 0..2 {
+                let held: Vec<Level> = std::iter::from_fn(enter).take(wanted as usize).collect();
+                prop_assert_eq!(held.len(), wanted.min(DEEPEST) as usize);
+            }
+        }
+    }
+}
