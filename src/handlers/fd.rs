@@ -3,6 +3,8 @@
 //! So this handler delegates the inner command to the classifier, bound to each search path, and
 //! routes the non-exec case to the TOML flag grammar. All flag data lives in
 //! `commands/search/fd.toml`; this file is dispatch logic only.
+mod nesting;
+
 use crate::parse::Token;
 use crate::policy::FlagSet;
 use crate::registry;
@@ -226,6 +228,9 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
     if parsed.groups.is_empty() {
         return registry::try_fallback_grammar("fd", tokens).unwrap_or(Verdict::Denied);
     }
+    let Some(_level) = nesting::enter() else {
+        return Verdict::Denied;
+    };
     match registry::try_fallback_grammar("fd", &parsed.own) {
         Some(Verdict::Allowed(_)) => {}
         _ => return Verdict::Denied,
@@ -314,6 +319,19 @@ pub(crate) fn climbs_past_placeholder(words: &[&str]) -> bool {
 mod tests {
     use super::expand_fd_word;
     use crate::is_safe_command;
+
+    #[test]
+    fn fd_parsing_grows_with_the_line_not_with_the_nesting() {
+        for groups in [10, 20, 40, 80] {
+            let line = format!("{}echo hi", "fd a -x ".repeat(groups));
+            let before = crate::cst::budget::parsed_bytes();
+            assert!(!is_safe_command(&line), "{groups} nested groups");
+            let parsed = crate::cst::budget::parsed_bytes() - before;
+            assert!(parsed <= 30 * line.len() as u64, "{groups} groups parsed {parsed} bytes of a {} byte line", line.len());
+        }
+        assert!(is_safe_command("fd a -x fd b -x fd c -x echo hi"), "three deep is still read");
+        assert!(!is_safe_command("fd a -x fd b -x fd c -x fd d -x echo hi"), "four deep is not");
+    }
 
     #[test]
     fn fd_template_matches_fd_left_to_right_braces() {
