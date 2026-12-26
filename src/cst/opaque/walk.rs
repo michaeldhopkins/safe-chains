@@ -1,7 +1,7 @@
 //! What a word can turn into at run time, read from its parts.
 
 use super::items::substitution_shape;
-use super::{BLANK, GLOB, Lead, OPAQUE, Parts, SPLIT, Shape, VANISH};
+use super::{BLANK, GLOB, Lead, OPAQUE, Parts, SPLIT, Shape, TERM_END, VANISH};
 use crate::cst::eval::eval_part;
 use crate::cst::{Script, Word, WordPart};
 use crate::pathctx::item_shape::{self, EMPTY, ItemShape, LEAD, UNKNOWN};
@@ -37,11 +37,12 @@ const AFTER_EQ: Facts<Progress> = Facts::bit(6);
 /// What `word` can turn into at run time. `expanded` is how many tokens brace expansion made of
 /// it; a fanned-out word holding anything unknown is treated as wholly unknown.
 pub(crate) fn shape(word: &Word, expanded: usize) -> Shape {
+    let glob_term = glob_can_start_with_terminator(word);
     if expanded == 1
         && let Some(names) = super::glob::expand(word)
         && names.iter().all(|n| !n.starts_with('-') && !n.contains('\n'))
     {
-        return Shape { lead: Lead::No, facts: GLOB, concrete: Some(names), content: None };
+        return Shape { lead: Lead::No, facts: GLOB | Facts::when(TERM_END, glob_term), concrete: Some(names), content: None };
     }
     let ifs = !matches!(crate::pathctx::binding("IFS"), Binding::Unbound);
     let mut walk = Walk { state: AT_START | VANISHABLE | Facts::when(IFS_CHANGED, ifs), ..Walk::default() };
@@ -55,11 +56,57 @@ pub(crate) fn shape(word: &Word, expanded: usize) -> Shape {
         let words = if walk.state.has(RESPLIT) { walk.text.split_whitespace().map(str::to_string).collect() } else { vec![walk.text] };
         shape.concrete = Some(words);
     }
+    let opaque_term = shape.facts.has(OPAQUE)
+        && (shape.facts.has(SPLIT)
+            || shape
+                .content
+                .as_deref()
+                .is_some_and(|c| c.starts_with(crate::parse::UNKNOWN_CONTENT) || c.starts_with([';', '+'])));
     if expanded != 1 && (shape.facts.has(OPAQUE | GLOB) || shape.lead != Lead::No) {
         shape.lead = Lead::Any;
-        shape.facts.set(SPLIT | VANISH, true);
+        shape.facts.set(SPLIT | VANISH | TERM_END, true);
+    } else if glob_term || opaque_term {
+        shape.facts.set(TERM_END, true);
     }
     shape
+}
+
+fn glob_can_start_with_terminator(word: &Word) -> bool {
+    super::glob::has_glob_character(word) && leading_glob_terminator(&word.0, false, word).unwrap_or(false)
+}
+
+fn leading_glob_terminator(parts: &[WordPart], quoted: bool, full: &Word) -> Option<bool> {
+    for part in parts {
+        let decided = match part {
+            WordPart::Lit(s) if s.is_empty() => None,
+            WordPart::SQuote(s) if s.is_empty() => None,
+            WordPart::Lit(s) if quoted => Some(s.starts_with([';', '+', '$'])),
+            WordPart::Lit(s) => match s.as_bytes()[0] {
+                b'*' | b'?' | b';' | b'+' | b'$' => Some(true),
+                b'[' => {
+                    let evaluated = full.eval();
+                    let bytes = evaluated.as_bytes();
+                    Some(
+                        matches!(super::glob::step(bytes, b';'), None | Some((true, _)))
+                            || matches!(super::glob::step(bytes, b'+'), None | Some((true, _))),
+                    )
+                }
+                _ => Some(false),
+            },
+            WordPart::SQuote(s) => Some(s.starts_with([';', '+'])),
+            WordPart::Escape(c) => Some(matches!(c, ';' | '+')),
+            WordPart::AnsiC(raw) => {
+                let decoded = crate::cst::ansi_c::decode(raw);
+                (!decoded.is_empty()).then(|| decoded.starts_with([';', '+']))
+            }
+            WordPart::DQuote(inner) => leading_glob_terminator(&inner.0, true, full),
+            _ => Some(true),
+        };
+        if decided.is_some() {
+            return decided;
+        }
+    }
+    None
 }
 
 /// How an unknown part whose values have `items`'s shape behaves in a word, quoted or not.

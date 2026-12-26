@@ -4,8 +4,15 @@
 //! routes the non-exec case to the TOML flag grammar. All flag data lives in
 //! `commands/search/fd.toml`; this file is dispatch logic only.
 use crate::parse::Token;
+use crate::policy::FlagSet;
 use crate::registry;
 use crate::verdict::{SafetyLevel, Verdict};
+
+const PLACEHOLDERS: [&str; 5] = ["{//}", "{/.}", "{/}", "{.}", "{}"];
+
+fn has_definite_placeholder(word: &str) -> bool {
+    !word.contains("{{") && !word.contains("}}") && PLACEHOLDERS.iter().any(|p| word.contains(p))
+}
 
 struct FdParsed<'a> {
     own: Vec<Token>,
@@ -22,15 +29,11 @@ fn exec_kind_of(word: &str) -> Option<bool> {
     }
 }
 
-pub(crate) fn is_unclear_group_token(word: &str) -> bool {
-    crate::cst::opaque::is_flag_probe(word) || word == crate::parse::UNKNOWN_CONTENT || crate::cst::check::is_opaque_value(word)
-}
-
 fn fd_takes_next_word(word: &str) -> bool {
-    let Some((standalone, valued)) = registry::fallback_flag_sets("fd") else {
+    let Some((_, valued)) = registry::fallback_flag_sets("fd") else {
         return true;
     };
-    if crate::policy::takes_next_word(standalone, valued, word) {
+    if valued.contains_flag(word) {
         return true;
     }
     if !word.starts_with('-') || word.starts_with("--") || word.len() <= 2 {
@@ -41,6 +44,33 @@ fn fd_takes_next_word(word: &str) -> bool {
         .iter()
         .position(|c| valued.iter().any(|v| v.len() == 2 && v.ends_with(*c)))
         .is_some_and(|at| at + 1 == letters.len())
+}
+
+fn push_fd_group<'a>(group: Vec<&'a str>, groups: &mut Vec<Vec<&'a str>>, bases: &mut Vec<&'a str>) -> bool {
+    if group.is_empty() || climbs_past_placeholder(&group) || group.iter().any(|w| crate::cst::check::is_opaque_value(w)) {
+        return false;
+    }
+    if let Some(first_term) = group.iter().position(|w| *w == crate::cst::opaque::TERM_PROBE) {
+        let tail = &group[first_term + 1..];
+        if tail.iter().any(|w| w.starts_with('-')) {
+            return false;
+        }
+        for (idx, w) in group.iter().enumerate() {
+            if *w == crate::cst::opaque::TERM_PROBE {
+                if idx == 0 {
+                    return false;
+                }
+                groups.push(group[..idx].to_vec());
+            }
+        }
+        for w in tail {
+            if *w != crate::cst::opaque::TERM_PROBE {
+                bases.push(w);
+            }
+        }
+    }
+    groups.push(group);
+    true
 }
 
 fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
@@ -70,7 +100,7 @@ fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
             continue;
         }
         if let Some(batch) = exec_kind_of(s) {
-            if exec_kind.is_some_and(|prev| prev != batch) {
+            if prev_takes_value || exec_kind.is_some_and(|prev| prev != batch) {
                 return None;
             }
             exec_kind = Some(batch);
@@ -78,10 +108,9 @@ fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
             let terminator = tokens[cmd_start..].iter().position(|t| *t == ";");
             let cmd_end = terminator.map_or(tokens.len(), |p| cmd_start + p);
             let group: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
-            if group.is_empty() || climbs_past_placeholder(&group) || group.iter().any(|w| is_unclear_group_token(w)) {
+            if !push_fd_group(group, &mut groups, &mut bases) {
                 return None;
             }
-            groups.push(group);
             prev_takes_value = false;
             i = terminator.map_or(tokens.len(), |_| cmd_end + 1);
             continue;
@@ -96,8 +125,7 @@ fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
         } else if s == "--base-directory" || s == "--search-path" {
             own.push(tokens[i].clone());
             if let Some(next) = tokens.get(i + 1)
-                && exec_kind_of(next.as_str()).is_none()
-                && *next != "--"
+                && !next.as_str().starts_with('-')
             {
                 own.push(next.clone());
                 bases.push(next.as_str());
@@ -115,7 +143,7 @@ fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
             if !s.starts_with('-') {
                 bases.push(s);
             }
-            prev_takes_value = !prev_takes_value && fd_takes_next_word(s);
+            prev_takes_value = fd_takes_next_word(s);
         }
         own.push(tokens[i].clone());
         i += 1;
@@ -124,7 +152,7 @@ fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
 }
 
 fn judge_group(exec: &[&str], bases: &[&str], walk: crate::engine::resolve::frozen_walk::Walk) -> Verdict {
-    let has_placeholder = exec.iter().any(|t| t.contains('{'));
+    let has_placeholder = exec.iter().any(|t| has_definite_placeholder(t));
     let judge = |bound: &str, shield: bool| {
         let mut words: Vec<String> = exec
             .iter()
@@ -152,7 +180,7 @@ fn judge_group(exec: &[&str], bases: &[&str], walk: crate::engine::resolve::froz
         |word| word.starts_with("{/}") || word.starts_with("{/.}"),
         |words| crate::argv_verdict(&shell_words::join(words)),
     );
-    let embedded = exec.iter().any(|w| w.contains('{') && !matches!(*w, "{}" | "{/}" | "{//}" | "{.}" | "{/.}"));
+    let embedded = exec.iter().any(|w| PLACEHOLDERS.iter().any(|p| w.contains(p)) && !PLACEHOLDERS.contains(w));
     crate::cst::opaque::refused_as_any_content(level, embedded, |probe| judge(probe, false))
 }
 

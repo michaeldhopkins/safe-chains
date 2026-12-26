@@ -38,6 +38,7 @@ use crate::pathctx::Facts;
 use crate::verdict::Verdict;
 
 pub(crate) const FLAG_PROBE: &str = "--safe-chains-opaque";
+pub(crate) const TERM_PROBE: &str = "__SAFE_CHAINS_TERM__";
 /// A short flag no command declares. Some grammars read an unknown long word as an operand (grep
 /// takes it for the pattern) while refusing an unknown short one, so both spellings are tried.
 pub(crate) const SHORT_PROBE: &str = "-%";
@@ -100,6 +101,7 @@ pub(crate) const OPAQUE: Facts<Parts> = Facts::bit(2);
 pub(crate) const GLOB: Facts<Parts> = Facts::bit(3);
 /// Some unknown part may hold a blank, so the value splits wherever it is used unquoted.
 pub(crate) const BLANK: Facts<Parts> = Facts::bit(4);
+pub(crate) const TERM_END: Facts<Parts> = Facts::bit(5);
 
 #[derive(Debug, Default)]
 pub(crate) struct Shape {
@@ -118,6 +120,7 @@ enum Probe {
     Vanish,
     Concrete,
     Content,
+    Terminator,
 }
 
 impl Shape {
@@ -128,6 +131,7 @@ impl Shape {
             Probe::Vanish => self.facts.has(VANISH),
             Probe::Concrete => self.concrete.is_some(),
             Probe::Content => self.content.is_some(),
+            Probe::Terminator => self.facts.has(TERM_END),
         }
     }
 
@@ -149,6 +153,13 @@ impl Shape {
                 (Some(_), _) => default.iter().map(|_| Token::from_raw(crate::parse::UNKNOWN_CONTENT.to_string())).collect(),
                 (None, _) => fallback(),
             },
+            Probe::Terminator if self.wants(probe) => {
+                if self.facts.has(OPAQUE) && self.facts.has(SPLIT) {
+                    vec![Token::from_raw(TERM_PROBE.to_string()), Token::from_raw(FLAG_PROBE.to_string())]
+                } else {
+                    vec![Token::from_raw(TERM_PROBE.to_string())]
+                }
+            }
             _ => fallback(),
         }
     }
@@ -188,8 +199,10 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
     let probes = [FLAG_PROBE, SHORT_PROBE]
         .map(Probe::Lead)
         .into_iter()
-        .chain([FLAG_PROBE, SHORT_PROBE].map(Probe::Split));
-    for probe in probes.chain([Probe::Vanish, Probe::Concrete, Probe::Content]) {
+        .chain([FLAG_PROBE, SHORT_PROBE].map(Probe::Split))
+        .chain([Probe::Vanish, Probe::Concrete, Probe::Content])
+        .chain(has_group_command(cmd).then_some(Probe::Terminator));
+    for probe in probes {
         if !shapes.iter().flatten().any(|s| s.wants(probe)) {
             continue;
         }
@@ -210,6 +223,17 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
         }
     }
     verdict
+}
+
+fn has_group_command(cmd: &SimpleCmd) -> bool {
+    cmd.words.iter().any(|w| {
+        let text = w.eval();
+        let base = text.rsplit('/').next().unwrap_or(&text);
+        matches!(
+            base,
+            "fd" | "fdfind" | "find" | "gfind" | "-x" | "--exec" | "-X" | "--exec-batch" | "-exec" | "-execdir" | "-ok" | "-okdir"
+        )
+    })
 }
 
 fn ripgrep_config(cmd: &SimpleCmd) -> Option<bool> {

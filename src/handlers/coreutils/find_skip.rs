@@ -137,7 +137,11 @@ fn alternates(expr: &[&str]) -> bool {
         let w = expr[i];
         if matches!(w, "-exec" | "-execdir" | "-ok" | "-okdir") {
             let rest = &expr[i + 1..];
-            i += 1 + super::find::exec_terminator(rest).map_or(rest.len(), |end| end + 1);
+            match super::find::exec_terminator(rest) {
+                super::find::ExecEnd::Certain(end) => i += 1 + end + 1,
+                super::find::ExecEnd::Ambiguous { .. } => return true,
+                super::find::ExecEnd::Unterminated => return false,
+            }
             continue;
         }
         if matches!(w, "-o" | "-or" | "," | "(" | ")") {

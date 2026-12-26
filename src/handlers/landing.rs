@@ -122,12 +122,28 @@ fn find_slot(tokens: &[Token], index: usize) -> Slot {
         if EXEC.contains(&word) {
             let cmd_start = i + 1;
             let rest: Vec<&str> = tokens[cmd_start..].iter().map(Token::as_str).collect();
-            let rel_end = crate::handlers::coreutils::find::exec_terminator(&rest).unwrap_or(rest.len());
-            let cmd_end = cmd_start + rel_end;
-            if index >= cmd_start && index < cmd_end {
-                return Slot::Effect;
+            match crate::handlers::coreutils::find::exec_terminator(&rest) {
+                crate::handlers::coreutils::find::ExecEnd::Certain(rel_end) => {
+                    let cmd_end = cmd_start + rel_end;
+                    if index >= cmd_start && index < cmd_end {
+                        return Slot::Effect;
+                    }
+                    i = cmd_end + 1;
+                }
+                crate::handlers::coreutils::find::ExecEnd::Ambiguous { cont, .. } => {
+                    let cmd_end = cont.map_or(tokens.len(), |c| cmd_start + c);
+                    if index >= cmd_start && index < cmd_end {
+                        return Slot::Effect;
+                    }
+                    break;
+                }
+                crate::handlers::coreutils::find::ExecEnd::Unterminated => {
+                    if index >= cmd_start {
+                        return Slot::Effect;
+                    }
+                    break;
+                }
             }
-            i = cmd_end + 1;
             continue;
         }
         if word.starts_with('-') {

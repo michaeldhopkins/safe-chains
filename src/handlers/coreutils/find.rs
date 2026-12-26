@@ -16,11 +16,87 @@ use crate::verdict::{SafetyLevel, Verdict};
 // walk would fail to skip its value — over-denying at best, or (if the value were an action)
 // swallowing it silently.
 
-pub(crate) fn exec_terminator(words: &[&str]) -> Option<usize> {
-    words
-        .iter()
-        .enumerate()
-        .position(|(idx, &w)| w == ";" || (w == "+" && idx > 0 && words[idx - 1] == "{}"))
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExecEnd {
+    Certain(usize),
+    Ambiguous { at: usize, cont: Option<usize>, plain_tail: bool },
+    Unterminated,
+}
+
+fn is_certain_terminator(words: &[&str], idx: usize) -> bool {
+    let w = words[idx];
+    w == ";" || (w == "+" && idx > 0 && words[idx - 1] == "{}")
+}
+
+fn is_ambiguous_terminator(words: &[&str], idx: usize) -> bool {
+    let w = words[idx];
+    w == crate::cst::opaque::TERM_PROBE
+        || (w.starts_with(';') && w != ";")
+        || (w.starts_with('+') && w != "+" && idx > 0 && words[idx - 1] == "{}")
+        || (w == "+" && (idx == 0 || words[idx - 1] != "{}"))
+}
+
+fn is_plain_tail_word(words: &[&str], idx: usize) -> bool {
+    let w = words[idx];
+    !w.starts_with('-')
+        && !matches!(w, "(" | ")" | "!" | ",")
+        && !crate::cst::check::is_opaque_value(w)
+        && w != crate::parse::UNKNOWN_CONTENT
+        && !is_certain_terminator(words, idx)
+        && (w == crate::cst::opaque::TERM_PROBE || !is_ambiguous_terminator(words, idx))
+}
+
+pub(crate) fn exec_terminator(words: &[&str]) -> ExecEnd {
+    for idx in 0..words.len() {
+        if is_certain_terminator(words, idx) {
+            return ExecEnd::Certain(idx);
+        }
+        if is_ambiguous_terminator(words, idx) {
+            let cont = ((idx + 1)..words.len()).find(|&j| is_certain_terminator(words, j));
+            let (end_check, nothing_after_cont) = match cont {
+                Some(c) => (c, c + 1 == words.len()),
+                None => (words.len(), true),
+            };
+            let plain_tail = nothing_after_cont && ((idx + 1)..end_check).all(|j| is_plain_tail_word(words, j));
+            return ExecEnd::Ambiguous { at: idx, cont, plain_tail };
+        }
+    }
+    ExecEnd::Unterminated
+}
+
+fn judge_exec_group(action: &str, rest: &[&str], bases: &[&str], maxdepth_zero: bool, walk: Walk) -> Option<(SafetyLevel, usize)> {
+    let judge_slice = |exec: &[&str], level: &mut SafetyLevel| -> bool {
+        if exec.is_empty() || exec.iter().any(|w| crate::cst::check::is_opaque_value(w)) {
+            return false;
+        }
+        match judge_exec_action(exec, bases, action == "-execdir", maxdepth_zero, walk) {
+            Verdict::Denied => false,
+            Verdict::Allowed(l) => {
+                *level = (*level).max(l);
+                true
+            }
+        }
+    };
+    let mut level = SafetyLevel::Inert;
+    match exec_terminator(rest) {
+        ExecEnd::Certain(rel_end) => judge_slice(&rest[..rel_end], &mut level).then_some((level, rel_end + 1)),
+        ExecEnd::Unterminated => judge_slice(rest, &mut level).then_some((level, rest.len())),
+        ExecEnd::Ambiguous { at, cont, plain_tail } => {
+            if !plain_tail {
+                return None;
+            }
+            let cont_end = cont.unwrap_or(rest.len());
+            if !judge_slice(&rest[..at], &mut level) || !judge_slice(&rest[..cont_end], &mut level) {
+                return None;
+            }
+            for (offset, word) in rest[at + 1..cont_end].iter().enumerate() {
+                if *word == crate::cst::opaque::TERM_PROBE && !judge_slice(&rest[..at + 1 + offset], &mut level) {
+                    return None;
+                }
+            }
+            Some((level, cont.map_or(rest.len(), |end| end + 1)))
+        }
+    }
 }
 
 pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict {
@@ -50,17 +126,11 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         if s == "-exec" || s == "-execdir" {
             let cmd_start = i + 1;
             let rest: Vec<&str> = tokens[cmd_start..].iter().map(Token::as_str).collect();
-            let rel_end = exec_terminator(&rest).unwrap_or(rest.len());
-            let cmd_end = cmd_start + rel_end;
-            let exec = &rest[..rel_end];
-            if exec.is_empty() || exec.iter().any(|w| crate::handlers::fd::is_unclear_group_token(w)) {
+            let Some((group_level, consumed)) = judge_exec_group(s, &rest, &bases, maxdepth_zero, walk) else {
                 return Verdict::Denied;
-            }
-            match judge_exec_action(exec, &bases, s == "-execdir", maxdepth_zero, walk) {
-                Verdict::Denied => return Verdict::Denied,
-                Verdict::Allowed(l) => level = level.max(l),
-            }
-            i = cmd_end + 1;
+            };
+            level = level.max(group_level);
+            i = cmd_start + consumed;
             continue;
         }
         // `-delete` removes every match, so it is a DESTROY bound to the traversal bases exactly
@@ -201,8 +271,11 @@ fn maxdepth_is_zero(expr: &[Token], safe_standalone: &(impl FlagSet + ?Sized), s
     while i < expr.len() {
         let s = expr[i].as_str();
         if matches!(s, "-exec" | "-execdir" | "-ok" | "-okdir") {
-            let cmd_end = expr[i + 1..].iter().position(|t| *t == ";" || *t == "+").map_or(expr.len(), |p| i + 1 + p + 1);
-            i = cmd_end;
+            let rest: Vec<&str> = expr[i + 1..].iter().map(Token::as_str).collect();
+            let ExecEnd::Certain(rel_end) = exec_terminator(&rest) else {
+                return false;
+            };
+            i = i + 1 + rel_end + 1;
             continue;
         }
         if s == "-maxdepth" {

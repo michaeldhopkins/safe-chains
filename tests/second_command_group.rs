@@ -172,24 +172,14 @@ fn glob_terminators_in_known_cwd_are_judged() {
     std::fs::write(dir.path().join("hello.txt"), "hi\n").expect("write file");
     let ctx = known_worktree_ctx(&dir);
     for denied in [
-        "fd -x echo {} ? -x rm -rf /",
-        "fd -x echo {} * -x rm -rf /",
-        r"fd -x echo {} [\;] -x rm -rf /",
-        "env fd -x echo {} ? -x rm -rf /",
-        r"find . -exec echo {} ? -exec rm -rf / \;",
-        r"find . -exec echo {} * -exec rm -rf / \;",
-        r"find . -exec echo {} [\;] -exec rm -rf / \;",
-        "find . -exec echo {} ? -delete",
-        r"find . -exec echo {} [+] -exec rm -rf / \;",
+        "fd -x echo {} ? -x rm -rf /", "fd -x echo {} * -x rm -rf /", r"fd -x echo {} [\;] -x rm -rf /", "env fd -x echo {} ? -x rm -rf /",
+        r"find . -exec echo {} ? -exec rm -rf / \;", r"find . -exec echo {} * -exec rm -rf / \;",
+        r"find . -exec echo {} [\;] -exec rm -rf / \;", "find . -exec echo {} ? -delete", r"find . -exec echo {} [+] -exec rm -rf / \;",
     ] {
         assert!(!command_verdict_in(denied, ctx.clone()).is_allowed(), "approved in known cwd: {denied}");
     }
     for allowed in [
-        "fd -x echo *",
-        "fd -x echo {} *",
-        r"find . -exec echo * \;",
-        r"find . -exec echo {} * \;",
-        r#"fd -x echo "$FOO" {}"#,
+        "fd -x echo *", "fd -x echo {} *", r"find . -exec echo * \;", r"find . -exec echo {} * \;", r#"fd -x echo "$FOO" {}"#,
         r#"find . -exec echo "$FOO" {} \;"#,
     ] {
         assert!(command_verdict_in(allowed, ctx.clone()).is_allowed(), "denied in known cwd: {allowed}");
@@ -221,28 +211,11 @@ fn find_every_ending_spelling_times_hostile_tail_is_refused() {
     let ctx = known_worktree_ctx(&dir);
     let certain_endings = [r"\;", "{} +"];
     let ambiguous_endings = [
-        "';x'",
-        "';foo'",
-        "{} '+x'",
-        "{} '+foo'",
-        "a{} +",
-        "{} foo +",
-        "+",
-        "{} ?",
-        "{} *",
-        r"{} [\;]",
-        "{} [+]",
-        r#"{} "$SEP""#,
-        "{} $SEP",
+        "';x'", "';foo'", "{} '+x'", "{} '+foo'", "a{} +", "{} foo +", "+", "{} ?", "{} *", r"{} [\;]", "{} [+]", r#"{} "$SEP""#, "{} $SEP",
     ];
     let hostile_tails = [
-        r"-exec rm -rf / \;",
-        r"-execdir rm -rf / \;",
-        r"-exec ./evil.sh \;",
-        r"-exec cat /etc/shadow \;",
-        r"-ok rm -rf / \;",
-        r"-okdir rm -rf / \;",
-        "-fprint /tmp/out",
+        r"-exec rm -rf / \;", r"-execdir rm -rf / \;", r"-exec ./evil.sh \;", r"-exec cat /etc/shadow \;", r"-ok rm -rf / \;",
+        r"-okdir rm -rf / \;", "-fprint /tmp/out",
     ];
     for ending in certain_endings.into_iter().chain(ambiguous_endings) {
         for tail in hostile_tails {
