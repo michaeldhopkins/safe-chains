@@ -1050,4 +1050,3 @@ fn system_wgetrc_asks_beside_wgetrc() {
     ];
     assert_all_surfaces(&fixture, cases, "system_wgetrc_asks_beside_wgetrc");
 }
-

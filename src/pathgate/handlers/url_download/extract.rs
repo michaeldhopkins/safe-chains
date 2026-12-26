@@ -75,6 +75,10 @@ enum CurlOutput {
     Explicit,
 }
 
+fn curl_output_uses_glob_var(val: &str) -> bool {
+    val.as_bytes().windows(2).any(|w| w[0] == b'#' && w[1].is_ascii_digit())
+}
+
 fn extract_curl<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     if is_only_help_or_version(tokens, &["--help", "-h", "--version", "-V"]) {
         return DownloadPlan::none();
@@ -89,7 +93,10 @@ fn extract_curl<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             urls.extend(tokens[i + 1..].iter().map(Token::as_str));
             break;
         }
-        let step = if let Some((_, step)) = opt_val(t, next, "-o", "--output") {
+        let step = if let Some((val, step)) = opt_val(t, next, "-o", "--output") {
+            if val.is_none_or(curl_output_uses_glob_var) {
+                return DownloadPlan::Deny;
+            }
             outputs.push(CurlOutput::Explicit);
             step
         } else if matches!(t, "-O" | "--remote-name") {
@@ -100,14 +107,18 @@ fn extract_curl<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
             let mut advance = 1;
             for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-                let rest_empty = idx + 1 >= cluster.len();
+                let rest = &cluster[idx + 1..];
                 if b == b'O' {
                     outputs.push(CurlOutput::RemoteName);
                 } else if flags::CURL.short_takes_value(b) {
                     if b == b'o' {
+                        let val = if rest.is_empty() { next } else { Some(rest) };
+                        if val.is_none_or(curl_output_uses_glob_var) {
+                            return DownloadPlan::Deny;
+                        }
                         outputs.push(CurlOutput::Explicit);
                     }
-                    advance = 1 + usize::from(rest_empty);
+                    advance = 1 + usize::from(rest.is_empty());
                     break;
                 }
             }

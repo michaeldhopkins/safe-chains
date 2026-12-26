@@ -348,9 +348,8 @@ mod tests {
         words.iter().map(|w| Token::from_test(w)).collect()
     }
 
-    const PROTECTED: &[&str] = &[
-        "opencode.json", "opencode.jsonc", "yt-dlp.conf", ".envrc", ".safe-chains.toml", ".git", ".jj", ".hg", ".sl", ".opencode",
-    ];
+    const PROTECTED: &[&str] =
+        &["opencode.json", "opencode.jsonc", "yt-dlp.conf", ".envrc", ".safe-chains.toml", ".git", ".jj", ".hg", ".sl", ".opencode"];
 
     fn invocation_for(cmd: &str, source: DownloadSource, url: &str, remote: &str) -> Vec<Token> {
         match source {
