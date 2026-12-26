@@ -115,15 +115,18 @@ pub(super) fn in_scratch(value: &str) -> bool {
     }
     // The root is held as the disk has it, so a path that goes through a link is asked in that form too.
     let spellings = [crate::pathctx::physical_directory(&abs), abs];
-    spellings.iter().flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))]).any(|p| match write_locus(&p) {
-        LocalLocus::Temp | LocalLocus::SandboxScope | LocalLocus::Adjacent => true,
-        // The peer question comes first: a frozen name inside a peer answers as the project's own
-        // would, and another spelling hides the peer altogether. A grant is the person's own word.
-        locus => {
-            crate::engine::resolve::regions::may_be_a_peer(&p)
-                && !(matches!(locus, LocalLocus::Worktree | LocalLocus::WorktreeTrusted) && in_a_granted_folder(&p))
-        }
-    })
+    spellings
+        .iter()
+        .flat_map(|p| [p.clone(), format!("{}/x", p.trim_end_matches('/'))])
+        .any(|p| match write_locus(&p) {
+            LocalLocus::Temp | LocalLocus::SandboxScope | LocalLocus::Adjacent => true,
+            // The peer question comes first: a frozen name inside a peer answers as the project's own
+            // would, and another spelling hides the peer altogether. A grant is the person's own word.
+            locus => {
+                crate::engine::resolve::regions::may_be_a_peer(&p)
+                    && !(matches!(locus, LocalLocus::Worktree | LocalLocus::WorktreeTrusted) && in_a_granted_folder(&p))
+            }
+        })
 }
 
 fn in_a_granted_folder(path: &str) -> bool {

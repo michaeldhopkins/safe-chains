@@ -194,9 +194,7 @@ pub(crate) fn reading(words: &[&str]) -> Reading {
     match (bsd.0, gnu.0) {
         (false, false) => Reading::Follow,
         // A follow flag that a later one seems to undo, or a walk into the named link.
-        (true, true) if follows(&rule, args) || enters_a_named_link(&rule, args) || enters_a_named_link(&rule, stopped) => {
-            Reading::Either
-        }
+        (true, true) if follows(&rule, args) || enters_a_named_link(&rule, args) || enters_a_named_link(&rule, stopped) => Reading::Either,
         (true, true) => Reading::OnLink,
         _ => Reading::Either,
     }
