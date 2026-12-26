@@ -151,6 +151,7 @@ fn anchor_plugin_links(plugin_dir: &Path, places: &mut OpenCodePlaces) {
         for entry in entries.flatten() {
             seen += 1;
             if seen > MAX_PLUGIN_ENTRIES {
+                places.unplaceable = true;
                 return;
             }
             let Ok(ft) = entry.file_type() else {

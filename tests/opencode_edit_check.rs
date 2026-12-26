@@ -611,10 +611,13 @@ fn zip_glob_only_reads_opencode_json_unless_moving_inputs() {
     std::fs::write(fixture.project.join("opencode.json"), "{}").expect("write opencode.json");
     std::fs::write(fixture.project.join("README.md"), "hi").expect("write readme");
 
-    for allowed in ["zip x.zip *", "zip -r x.zip *", "zip x.zip opencode.json", "zip -r -n .m x.zip *"] {
+    for allowed in ["zip x.zip *", "zip -r x.zip *", "zip x.zip opencode.json", "zip -r -n .m x.zip README.md"] {
         assert_eq!(fixture.shell(&[], allowed), "allow", "`{allowed}` only reads opencode.json");
     }
-    for asked in ["zip -m x.zip *", "zip --move x.zip *", "zip -rm x.zip *", "zip opencode.json README.md", "zip x.zip ~/.ssh/id_rsa"] {
+    for asked in [
+        "zip -r -n .m x.zip *", "zip -m x.zip *", "zip --move x.zip *", "zip -rm x.zip *", "zip opencode.json README.md",
+        "zip x.zip ~/.ssh/id_rsa",
+    ] {
         assert_eq!(fixture.shell(&[], asked), "ask", "`{asked}` must ask");
     }
 }
