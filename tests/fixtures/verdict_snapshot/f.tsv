@@ -169,7 +169,7 @@ fd --glob	inert
 fd --has-results	inert
 fd --help	inert
 fd --hidden	inert
-fd --hyperlink x	inert
+fd --hyperlink	inert
 fd --ignore	inert
 fd --ignore-case	inert
 fd --ignore-file x	inert
@@ -199,7 +199,7 @@ fd --search-path /etc -X cat	denied
 fd --search-path x	inert
 fd --show-errors	inert
 fd --size x	inert
-fd --strip-cwd-prefix x	inert
+fd --strip-cwd-prefix	inert
 fd --threads x	inert
 fd --type f --hidden pattern	inert
 fd --type x	inert

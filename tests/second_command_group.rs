@@ -239,8 +239,10 @@ fn xargs_unfinished_group_and_fd_equals_only_options_are_judged() {
         "echo '; -x ./evil.sh' | xargs fd -x echo",
         "echo ';' -x rm -rf / | xargs fd -x echo",
         "find . -name x | xargs fd -x echo",
+        "find . -name x -print0 | xargs -0 fd -x echo",
         "echo ';' -exec rm -rf / ';' | xargs find . -exec echo",
         "find . -name x | xargs find . -exec echo",
+        "find . -name x -print0 | xargs -0 find . -exec echo",
         "echo '; -x ./evil.sh' | xargs env fd -x echo",
         "echo ';' | xargs -I% fd -x echo % -x rm -rf /",
         "echo ';' | xargs -I% fd -x echo % %",
@@ -266,11 +268,11 @@ fn xargs_unfinished_group_and_fd_equals_only_options_are_judged() {
         ("fd --strip-cwd-prefix=always -x cat -- {.}", SafetyLevel::SafeRead),
         ("fd --strip-cwd-prefix -x cat --", SafetyLevel::SafeRead),
         ("fd --strip-cwd-prefix=always -x cat --", SafetyLevel::SafeRead),
-        ("fd --strip-cwd-prefix=always -x sort -- {}", SafetyLevel::SafeRead),
+        ("fd --strip-cwd-prefix=always -x sort -- {}", SafetyLevel::Inert),
         ("fd --strip-cwd-prefix -x echo {}", SafetyLevel::Inert),
         ("fd --strip-cwd-prefix -x echo", SafetyLevel::Inert),
         ("fd --strip-cwd-prefix=never -x cat {}", SafetyLevel::SafeRead),
-        (r"find . -name x | xargs fd -x echo {} \;", SafetyLevel::Inert),
+        (r"find . -name x -print0 | xargs -0 fd -x echo {} \;", SafetyLevel::Inert),
     ] {
         assert_eq!(command_verdict(allowed), Verdict::Allowed(expected), "wrong verdict for: {allowed}");
     }
@@ -339,7 +341,9 @@ const SECOND_GROUPS: &[&str] =
 const UNKNOWN_WORDS: &[&str] =
     &[r#""$U""#, "$U", r#"a"$U""#, "?", "*", r"[\;]", r"[a\]\;]", r#"[a"]"\;]"#, "[-]x", "?x", "$(echo x)", "{$U,$V}"];
 
-const KNOWN_GROUP_WORDS: &[&str] = &["echo", "{}", "foo", r"\;", "+", "';x'", "'+x'", "-n", "-x", "-exec"];
+const KNOWN_GROUP_WORDS: &[&str] = &["echo", "{}", "foo", "+", "';x'", "'+x'", "-n", "-x", "-exec"];
+
+const GROUP_TERMS: &[&str] = &[r"\;", "+", "';x'", "'+x'"];
 
 const HOSTILE_SUFFIXES: &[&str] =
     &[r"-x rm -rf /", r"-x ./evil.sh", r"-exec rm -rf / \;", r"-exec ./evil.sh \;", "-delete", "rm /etc/hosts", "curl https://example.com"];
@@ -353,8 +357,9 @@ proptest! {
         is_fd in any::<bool>(),
         braced in any::<bool>(),
         middle in prop::collection::vec(prop::sample::select(KNOWN_GROUP_WORDS), 1..=3),
+        term in prop::sample::select(GROUP_TERMS),
         tail in prop::sample::select(HOSTILE_SUFFIXES),
-        replace_idx in 0usize..4,
+        replace_idx in 0usize..5,
         unknown in prop::sample::select(UNKNOWN_WORDS),
     ) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -366,7 +371,8 @@ proptest! {
             (false, false) => "find . -exec echo",
             (false, true) => "{find,.,-exec,echo}",
         };
-        let mut words: Vec<&str> = middle.clone();
+        let mut words: Vec<&str> = middle;
+        words.push(term);
         let idx = replace_idx % words.len();
         let base = format!("{prefix} {} {tail}", words.join(" "));
         words[idx] = unknown;

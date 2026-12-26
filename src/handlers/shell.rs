@@ -295,6 +295,15 @@ pub fn is_safe_xargs(tokens: &[Token]) -> Verdict {
                 .combine(probe(crate::cst::opaque::FLAG_PROBE))
                 .combine(probe(crate::cst::opaque::SHORT_PROBE));
         }
+        if crate::cst::opaque::has_group_words(&tokens[i..]) {
+            let probe = crate::cst::opaque::TERM_PROBE;
+            let term = if replstr.is_some() {
+                render(probe)
+            } else {
+                format!("{} {probe} {probe}", shell_words::join(tokens[i..].iter().map(Token::as_str)))
+            };
+            verdict = verdict.combine(crate::argv_verdict(&term));
+        }
         return verdict;
     }
     Verdict::Allowed(SafetyLevel::Inert)

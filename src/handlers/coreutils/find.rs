@@ -43,7 +43,7 @@ fn is_plain_tail_word(words: &[&str], idx: usize) -> bool {
         && !crate::cst::check::is_opaque_value(w)
         && w != crate::parse::UNKNOWN_CONTENT
         && !is_certain_terminator(words, idx)
-        && (w == crate::cst::opaque::TERM_PROBE || !is_ambiguous_terminator(words, idx))
+        && !is_ambiguous_terminator(words, idx)
 }
 
 pub(crate) fn exec_terminator(words: &[&str]) -> ExecEnd {
@@ -82,19 +82,14 @@ fn judge_exec_group(action: &str, rest: &[&str], bases: &[&str], maxdepth_zero: 
         ExecEnd::Certain(rel_end) => judge_slice(&rest[..rel_end], &mut level).then_some((level, rel_end + 1)),
         ExecEnd::Unterminated => judge_slice(rest, &mut level).then_some((level, rest.len())),
         ExecEnd::Ambiguous { at, cont, plain_tail } => {
-            if !plain_tail {
+            if !plain_tail || at == 0 {
                 return None;
             }
             let cont_end = cont.unwrap_or(rest.len());
-            if !judge_slice(&rest[..at], &mut level) || !judge_slice(&rest[..cont_end], &mut level) {
+            if at + 1 == rest.len() && !judge_slice(&rest[..at], &mut level) {
                 return None;
             }
-            for (offset, word) in rest[at + 1..cont_end].iter().enumerate() {
-                if *word == crate::cst::opaque::TERM_PROBE && !judge_slice(&rest[..at + 1 + offset], &mut level) {
-                    return None;
-                }
-            }
-            Some((level, cont.map_or(rest.len(), |end| end + 1)))
+            judge_slice(&rest[..cont_end], &mut level).then_some((level, cont.map_or(rest.len(), |end| end + 1)))
         }
     }
 }

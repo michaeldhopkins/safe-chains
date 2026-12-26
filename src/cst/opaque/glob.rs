@@ -377,7 +377,7 @@ fn bracket_set(rest: &[u8]) -> Option<(bool, &[u8], usize)> {
     (!set.contains(&b'[')).then_some((negate, set, 2 + usize::from(negate) + end))
 }
 
-pub(super) fn step(pattern: &[u8], c: u8) -> Option<(bool, usize)> {
+fn step(pattern: &[u8], c: u8) -> Option<(bool, usize)> {
     let (&p, rest) = pattern.split_first()?;
     match p {
         b'?' => Some((true, 1)),

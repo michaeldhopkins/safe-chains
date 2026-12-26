@@ -61,10 +61,13 @@ valued = [
     "--change-newer-than", "--change-older-than",
     "--changed-after", "--changed-before", "--changed-within",
     "--color", "--exact-depth", "--exclude",
-    "--extension", "--format", "--hyperlink", "--ignore-file",
+    "--extension", "--format", "--ignore-file",
     "--max-depth", "--max-results", "--min-depth",
     "--newer", "--older", "--owner",
-    "--path-separator", "--search-path", "--size", "--strip-cwd-prefix",
+    "--path-separator", "--search-path", "--size",
     "--threads", "--type",
     "-E", "-S", "-c", "-d", "-e", "-j", "-o", "-t",
+]
+optional_valued = [
+    "--hyperlink", "--strip-cwd-prefix",
 ]

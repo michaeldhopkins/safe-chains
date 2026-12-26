@@ -153,13 +153,7 @@ impl Shape {
                 (Some(_), _) => default.iter().map(|_| Token::from_raw(crate::parse::UNKNOWN_CONTENT.to_string())).collect(),
                 (None, _) => fallback(),
             },
-            Probe::Terminator if self.wants(probe) => {
-                if self.facts.has(OPAQUE) && self.facts.has(SPLIT) {
-                    vec![Token::from_raw(TERM_PROBE.to_string()), Token::from_raw(FLAG_PROBE.to_string())]
-                } else {
-                    vec![Token::from_raw(TERM_PROBE.to_string())]
-                }
-            }
+            Probe::Terminator if self.wants(probe) => vec![Token::from_raw(TERM_PROBE.to_string()); default.len()],
             _ => fallback(),
         }
     }
@@ -194,14 +188,14 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
         .iter()
         .zip(words)
         .enumerate()
-        .map(|(i, (w, toks))| (i > 0 && !declares(cmd, w)).then(|| shape(w, toks.len())))
+        .map(|(i, (w, toks))| ((i > 0 || toks.len() > 1) && !declares(cmd, w)).then(|| shape(w, toks.len())))
         .collect();
     let probes = [FLAG_PROBE, SHORT_PROBE]
         .map(Probe::Lead)
         .into_iter()
         .chain([FLAG_PROBE, SHORT_PROBE].map(Probe::Split))
         .chain([Probe::Vanish, Probe::Concrete, Probe::Content])
-        .chain(has_group_command(cmd).then_some(Probe::Terminator));
+        .chain(has_group_command(words).then_some(Probe::Terminator));
     for probe in probes {
         if !shapes.iter().flatten().any(|s| s.wants(probe)) {
             continue;
@@ -225,10 +219,14 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
     verdict
 }
 
-fn has_group_command(cmd: &SimpleCmd) -> bool {
-    cmd.words.iter().any(|w| {
-        let text = w.eval();
-        let base = text.rsplit('/').next().unwrap_or(&text);
+fn has_group_command(words: &[Vec<Token>]) -> bool {
+    words.iter().any(|group| has_group_words(group))
+}
+
+pub(crate) fn has_group_words(tokens: &[Token]) -> bool {
+    tokens.iter().any(|t| {
+        let text = t.as_str();
+        let base = text.rsplit('/').next().unwrap_or(text);
         matches!(
             base,
             "fd" | "fdfind" | "find" | "gfind" | "-x" | "--exec" | "-X" | "--exec-batch" | "-exec" | "-execdir" | "-ok" | "-okdir"
