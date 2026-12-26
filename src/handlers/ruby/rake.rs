@@ -150,21 +150,20 @@ fn rails_test_flags_refused(sub: &str, tokens: &[Token]) -> bool {
     if sub != "test" && !sub.starts_with("test:") {
         return false;
     }
-    let mut i = 2;
-    while i < tokens.len() && tokens[i].as_str() != "--" {
-        let matched = super::runner::extract_opt(tokens, i, Some('e'), "--environment")
-            .map(|(v, s)| (v != Some("test"), s))
-            .or_else(|| {
-                super::runner::extract_opt(tokens, i, Some('n'), "--name").map(|(v, s)| (v.is_none_or(name_filter_reads_like_path), s))
-            })
-            .or_else(|| super::runner::extract_opt(tokens, i, None, "--seed").map(|(v, s)| (!v.is_some_and(super::runner::is_digits), s)));
-        match matched {
-            Some((true, _)) => return true,
-            Some((false, step)) => i += step,
-            None => i += 1,
+    let Some((standalone, valued)) = crate::registry::sub_flag_sets("rails", sub) else {
+        return true;
+    };
+    let Ok(items) = super::runner::walk_options(&tokens[2..], standalone, valued, |_| false) else {
+        return true;
+    };
+    items.into_iter().any(|item| match item {
+        super::runner::WalkItem::Option { flag: "-e" | "--environment", value, .. } => value != Some("test"),
+        super::runner::WalkItem::Option { flag: "-n" | "--name" | "--exclude", value, glued, .. } => {
+            value.is_none_or(|v| name_filter_reads_like_path(v) || (glued && v.strip_prefix('=').is_some_and(name_filter_reads_like_path)))
         }
-    }
-    false
+        super::runner::WalkItem::Option { flag: "-s" | "--seed", value, .. } => !value.is_some_and(super::runner::is_digits),
+        _ => false,
+    })
 }
 
 #[cfg(test)]

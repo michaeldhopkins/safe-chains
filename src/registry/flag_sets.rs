@@ -35,7 +35,7 @@ pub(crate) fn handler_policy_flag_sets(cmd_name: &str, key: &str) -> Option<(&'s
     Some((policy.standalone.as_slice(), policy.valued.as_slice()))
 }
 
-pub(crate) fn sub_valued_flags(cmd_name: &str, sub_name: &str) -> Option<&'static [String]> {
+pub(crate) fn sub_flag_sets(cmd_name: &str, sub_name: &str) -> Option<(&'static [String], &'static [String])> {
     let spec = handler_spec(cmd_name)?;
     let (DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. }) = &spec.kind else {
         return None;
@@ -44,9 +44,13 @@ pub(crate) fn sub_valued_flags(cmd_name: &str, sub_name: &str) -> Option<&'stati
         DispatchKind::Policy { policy, .. }
         | DispatchKind::RequireAny { policy, .. }
         | DispatchKind::WriteFlagged { policy, .. }
-        | DispatchKind::Executor { policy, .. } => Some(policy.valued.as_slice()),
+        | DispatchKind::Executor { policy, .. } => Some((policy.standalone.as_slice(), policy.valued.as_slice())),
         _ => None,
     }
+}
+
+pub(crate) fn sub_valued_flags(cmd_name: &str, sub_name: &str) -> Option<&'static [String]> {
+    sub_flag_sets(cmd_name, sub_name).map(|(_, valued)| valued)
 }
 
 pub(crate) fn command_flag_sets(cmd_name: &str) -> Option<(&'static [String], &'static [String])> {

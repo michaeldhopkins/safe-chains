@@ -25,6 +25,7 @@ valued = [
 examples_safe = [
     "parallel_rspec spec",
     "parallel_test -n 4 test",
+    "parallel_test test -o '--verbose'",
 ]
 examples_denied = [
     "parallel_rspec /tmp/x_spec.rb",

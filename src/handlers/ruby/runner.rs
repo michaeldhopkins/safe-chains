@@ -145,59 +145,135 @@ pub(crate) fn ordinary_setting_value(value: &str) -> bool {
     tz || loopback || project_rel
 }
 
-pub(crate) fn extract_opt<'a>(tokens: &'a [Token], i: usize, short: Option<char>, long: &str) -> Option<(Option<&'a str>, usize)> {
-    let (w, next) = (tokens[i].as_str(), tokens.get(i + 1).map(Token::as_str));
-    if w == long {
-        return Some((next, 2));
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WalkItem<'a> {
+    Option { flag: &'a str, value: Option<&'a str>, glued: bool, prefix: &'a str, start: usize, step: usize },
+    Positional { start: usize },
+    Separator { start: usize },
+}
+
+pub(crate) fn walk_options<'a>(
+    tokens: &'a [Token],
+    standalone: &'a [String],
+    valued: &'a [String],
+    takes_dash_value: impl Fn(&str) -> bool,
+) -> Result<Vec<WalkItem<'a>>, ()> {
+    let find_s = |f: &str| standalone.iter().find(|s| s.as_str() == f).map(String::as_str);
+    let find_v = |f: &str| valued.iter().find(|v| v.as_str() == f).map(String::as_str);
+    let mut items = Vec::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        let w = tokens[i].as_str();
+        if w == "--" {
+            items.push(WalkItem::Separator { start: i });
+            break;
+        }
+        if !w.starts_with('-') || w == "-" {
+            items.push(WalkItem::Positional { start: i });
+            i += 1;
+            continue;
+        }
+        if w.starts_with("--") {
+            if let Some((flag, val)) = w.split_once('=') {
+                let decl = find_v(flag).ok_or(())?;
+                items.push(WalkItem::Option { flag: decl, value: Some(val), glued: true, prefix: "", start: i, step: 1 });
+                i += 1;
+                continue;
+            }
+            if let Some(decl) = find_v(w).filter(|_| find_s(w).is_none()) {
+                let next = tokens.get(i + 1).ok_or(())?;
+                if !takes_dash_value(decl) && !crate::policy::consumes_next_value(Some(next)) {
+                    return Err(());
+                }
+                items.push(WalkItem::Option { flag: decl, value: Some(next.as_str()), glued: false, prefix: "", start: i, step: 2 });
+                i += 2;
+                continue;
+            }
+            let decl = find_s(w).ok_or(())?;
+            items.push(WalkItem::Option { flag: decl, value: None, glued: false, prefix: "", start: i, step: 1 });
+            i += 1;
+            continue;
+        }
+        let bytes = w.as_bytes();
+        let (mut j, mut step, mut saw_valued) = (1, 1, false);
+        while j < bytes.len() {
+            let short = [b'-', bytes[j]];
+            let sf = std::str::from_utf8(&short).map_err(|_| ())?;
+            if let Some(decl) = find_v(sf) {
+                let (prefix, rest) = (&w[1..j], &w[j + 1..]);
+                if !rest.is_empty() {
+                    items.push(WalkItem::Option { flag: decl, value: Some(rest), glued: true, prefix, start: i, step: 1 });
+                } else {
+                    let next = tokens.get(i + 1).ok_or(())?;
+                    if !takes_dash_value(decl) && !crate::policy::consumes_next_value(Some(next)) {
+                        return Err(());
+                    }
+                    items.push(WalkItem::Option { flag: decl, value: Some(next.as_str()), glued: false, prefix, start: i, step: 2 });
+                    step = 2;
+                }
+                saw_valued = true;
+                break;
+            }
+            if find_s(sf).is_none() {
+                return Err(());
+            }
+            j += 1;
+        }
+        if !saw_valued {
+            items.push(WalkItem::Option { flag: w, value: None, glued: false, prefix: "", start: i, step: 1 });
+        }
+        i += step;
     }
-    if let Some(v) = w.strip_prefix(long).and_then(|r| r.strip_prefix('=')) {
-        return Some((Some(v), 1));
-    }
-    let s = short?;
-    let flag = [b'-', s as u8];
-    let sf = std::str::from_utf8(&flag).ok()?;
-    if w == sf || (w.starts_with('-') && !w.starts_with("--") && w.len() > 2 && w.ends_with(s)) {
-        return Some((next, 2));
-    }
-    w.strip_prefix(sf).filter(|r| !r.is_empty()).map(|r| (Some(r.strip_prefix('=').unwrap_or(r)), 1))
+    Ok(items)
 }
 
 pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: impl FnOnce(&[Token]) -> Verdict) -> Verdict {
     if cmd != "parallel_test" {
         return dispatch(tokens);
     }
-    let (mut out, mut i) = (vec![tokens[0].clone()], 1);
-    while i < tokens.len() {
-        if tokens[i].as_str() == "--" {
-            let rest: Vec<&str> = tokens[i + 1..].iter().map(Token::as_str).collect();
-            if !rest
-                .split(|w| *w == "--")
-                .all(|c| !c.iter().any(|w| w.starts_with('-')) || rspec_options_are_safe(c))
-            {
+    let Some((standalone, valued)) = crate::registry::command_flag_sets("parallel_test") else {
+        return Verdict::Denied;
+    };
+    let Ok(items) = walk_options(&tokens[1..], standalone, valued, |f| matches!(f, "-o" | "--test-options")) else {
+        return Verdict::Denied;
+    };
+    let mut all_test = tokens[0].command_name() == "parallel_test";
+    for item in &items {
+        if let WalkItem::Option { flag: "-t" | "--type", value, .. } = *item {
+            let Some(v) = value else { return Verdict::Denied };
+            if !matches!(v, "test" | "rspec" | "cucumber" | "spinach") {
                 return Verdict::Denied;
             }
-            out.extend_from_slice(&tokens[i..]);
-            break;
+            all_test &= v == "test";
         }
-        if let Some((val, step)) = extract_opt(tokens, i, Some('t'), "--type") {
-            if !val.is_some_and(|v| matches!(v, "test" | "rspec" | "cucumber" | "spinach")) {
-                return Verdict::Denied;
+    }
+    let opt_ok = |v: &str| rspec_options_str_is_safe(v) || (all_test && testopts_is_safe(v));
+    let mut out = vec![tokens[0].clone()];
+    for item in items {
+        match item {
+            WalkItem::Separator { start } => {
+                let sep = start + 1;
+                let rest: Vec<&str> = tokens[sep + 1..].iter().map(Token::as_str).collect();
+                if !rest
+                    .split(|w| *w == "--")
+                    .all(|c| !c.iter().any(|w| w.starts_with('-')) || rspec_options_are_safe(c))
+                {
+                    return Verdict::Denied;
+                }
+                out.extend_from_slice(&tokens[sep..]);
             }
-            out.extend_from_slice(&tokens[i..i + step]);
-            i += step;
-        } else if let Some((val, step)) = extract_opt(tokens, i, Some('o'), "--test-options") {
-            if !val.is_some_and(rspec_options_str_is_safe) {
-                return Verdict::Denied;
+            WalkItem::Positional { start } => out.push(tokens[start + 1].clone()),
+            WalkItem::Option { flag: flag @ ("-o" | "--test-options"), value, glued, prefix, .. } => {
+                let Some(v) = value else { return Verdict::Denied };
+                if !opt_ok(v) || (glued && v.strip_prefix('=').is_some_and(|s| !opt_ok(s))) {
+                    return Verdict::Denied;
+                }
+                if !prefix.is_empty() {
+                    out.push(Token::from_raw(format!("-{prefix}")));
+                }
+                out.extend([Token::from_raw(flag.to_string()), Token::from_raw("ok".to_string())]);
             }
-            if step == 2 {
-                out.extend([tokens[i].clone(), Token::from_raw("ok".to_string())]);
-            } else {
-                out.push(Token::from_raw("-o=ok".to_string()));
-            }
-            i += step;
-        } else {
-            out.push(tokens[i].clone());
-            i += 1;
+            WalkItem::Option { start, step, .. } => out.extend_from_slice(&tokens[start + 1..start + 1 + step]),
         }
     }
     dispatch(&out)
@@ -220,6 +296,33 @@ mod tests {
             for no in [format!("{safe_dir}/a.rb,{bad}.rb"), format!("{{{bad},{safe_dir}/a}}_spec.rb"), format!("{{{safe_dir}/a,{bad}}}_spec.rb")] {
                 prop_assert!(!code_glob_is_safe(&no), "{no}");
             }
+        }
+
+        #[test]
+        fn walk_options_hands_first_valued_letter_the_rest_or_next_word_and_rejects_undeclared(
+            prefix in prop::collection::vec(prop::sample::select(vec!['i', 'q']), 0..3),
+            valued_ch in prop::sample::select(vec!['o', 't']),
+            rest in "[a-zA-Z0-9./_-]{1,12}",
+            bad_ch in prop::sample::select(vec!['x', 'z', 'I', 'e']),
+        ) {
+            let standalone = vec!["-i".to_string(), "-q".to_string()];
+            let valued = vec!["-o".to_string(), "-t".to_string()];
+            let pref: String = prefix.into_iter().collect();
+            let glued_tok = vec![Token::from_raw(format!("-{pref}{valued_ch}{rest}"))];
+            let glued = walk_options(&glued_tok, &standalone, &valued, |f| f == "-o").expect("glued cluster parses");
+            prop_assert_eq!(
+                glued,
+                vec![WalkItem::Option {
+                    flag: if valued_ch == 'o' { "-o" } else { "-t" },
+                    value: Some(rest.as_str()),
+                    glued: true,
+                    prefix: pref.as_str(),
+                    start: 0,
+                    step: 1,
+                }]
+            );
+            let bad_tok = vec![Token::from_raw(format!("-{pref}{bad_ch}{valued_ch}{rest}"))];
+            prop_assert!(walk_options(&bad_tok, &standalone, &valued, |f| f == "-o").is_err());
         }
     }
 }

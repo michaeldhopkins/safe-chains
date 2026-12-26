@@ -13,7 +13,7 @@ pub(crate) use cwd_writes::declared_writers;
 mod docs;
 mod flag_sets;
 mod route;
-pub(crate) use flag_sets::{command_flag_sets, command_valued_flags, fallback_flag_sets, handler_policy_flag_sets, sub_valued_flags};
+pub(crate) use flag_sets::*;
 mod glob_flags;
 mod operands;
 pub(crate) mod optional_word;

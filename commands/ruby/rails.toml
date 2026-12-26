@@ -239,9 +239,17 @@ standalone = ["--help", "-h"]
 [[command.sub]]
 name = "test"
 level = "SafeRead"
-tolerate_unknown_short = true
-tolerate_unknown_long = true
 bare = true
+standalone = [
+    "--backtrace", "--color", "--defer-output", "--fail-fast",
+    "--help", "--no-color", "--no-warnings", "--pride", "--profile",
+    "--show-skips", "--verbose", "--warnings",
+    "-S", "-b", "-c", "-d", "-f", "-h", "-p", "-v", "-w",
+]
+valued = [
+    "--environment", "--exclude", "--name", "--seed",
+    "-e", "-n", "-s",
+]
 
 [[command.sub]]
 name = "test:units"
