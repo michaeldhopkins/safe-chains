@@ -148,7 +148,7 @@ If a pinned `.safe-chains.toml` sits higher up, safe-chains uses that one in the
 - **Grok CLI**: only on commands safe-chains does not approve.
 - **Antigravity CLI**: only on commands safe-chains does not approve.
 - **GitHub Copilot CLI**: never.
-- **OpenCode**: never, because safe-chains does not run as a hook there.
+- **OpenCode**: never. Run `safe-chains config list` in the project to see it.
 
 ### What it can never allow
 
