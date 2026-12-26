@@ -90,9 +90,26 @@ pub(crate) fn rspec_options_str_is_safe(value: &str) -> bool {
 }
 
 pub(crate) fn is_ruby_tool_var(name: &str) -> bool {
-    name.ends_with("_OPTS")
-        || ["TEST", "SPEC", "RUBY", "BUNDLE_", "GEM_", "PARALLEL_TESTS_"].iter().any(|p| name.starts_with(p))
-        || matches!(name, "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL" | "RAKEOPT" | "RAKE_SYSTEM" | "SCHEMA" | "FIXTURES_PATH" | "N")
+    matches!(
+        name,
+        "TEST"
+            | "TESTOPTS"
+            | "TESTOPT"
+            | "TEST_OPTS"
+            | "TEST_OPT"
+            | "SPEC"
+            | "SPEC_OPTS"
+            | "RSPEC_OPTS"
+            | "CUCUMBER_OPTS"
+            | "RAILS_ENV"
+            | "RACK_ENV"
+            | "DATABASE_URL"
+            | "RAKEOPT"
+            | "RAKE_SYSTEM"
+            | "SCHEMA"
+            | "FIXTURES_PATH"
+            | "N"
+    )
 }
 
 pub(crate) fn is_digits(value: &str) -> bool {

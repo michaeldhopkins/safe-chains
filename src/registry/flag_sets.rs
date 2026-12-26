@@ -53,14 +53,18 @@ pub(crate) fn sub_valued_flags(cmd_name: &str, sub_name: &str) -> Option<&'stati
     sub_flag_sets(cmd_name, sub_name).map(|(_, valued)| valued)
 }
 
-pub(crate) fn command_flag_sets(cmd_name: &str) -> Option<(&'static [String], &'static [String])> {
+pub(crate) fn command_policy(cmd_name: &str) -> Option<&'static super::types::OwnedPolicy> {
     match &handler_spec(cmd_name)?.kind {
         DispatchKind::Policy { policy, .. }
         | DispatchKind::RequireAny { policy, .. }
         | DispatchKind::WriteFlagged { policy, .. }
-        | DispatchKind::Executor { policy, .. } => Some((policy.standalone.as_slice(), policy.valued.as_slice())),
+        | DispatchKind::Executor { policy, .. } => Some(policy),
         _ => None,
     }
+}
+
+pub(crate) fn command_flag_sets(cmd_name: &str) -> Option<(&'static [String], &'static [String])> {
+    command_policy(cmd_name).map(|policy| (policy.standalone.as_slice(), policy.valued.as_slice()))
 }
 
 pub(crate) fn command_valued_flags(cmd_name: &str) -> Option<&'static [String]> {

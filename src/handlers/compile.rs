@@ -27,7 +27,7 @@ fn is_emcc_setting(text: &str) -> bool {
     name.len() >= 2
         && name.as_bytes()[0].is_ascii_uppercase()
         && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
-        && val.is_none_or(is_plain_word)
+        && val.is_none_or(|v| v.split(',').all(is_plain_word))
 }
 
 fn is_lower_dash(s: &str, extra: &[u8]) -> bool {
@@ -115,6 +115,27 @@ fn operands_denied(cmd: &str, invoked: &str, tokens: &[Token], operands: &[&str]
     })
 }
 
+fn wl_passthrough_ok(rest: &str) -> bool {
+    if rest.is_empty() {
+        return false;
+    }
+    let parts: Vec<&str> = rest.split(',').collect();
+    if parts.iter().any(|p| p.is_empty() || p.starts_with('@')) {
+        return false;
+    }
+    let Some(policy) = crate::registry::command_policy("lld") else {
+        return false;
+    };
+    let tokens: Vec<Token> = std::iter::once("ld.lld").chain(parts).map(|w| Token::from_raw(w.to_string())).collect();
+    dispatch_inner("lld", &tokens, policy, SafetyLevel::SafeWrite, &[], false).is_allowed()
+}
+
+fn is_safe_gnat_carg(token: &str) -> bool {
+    is_allowed_family("gfortran", token)
+        || is_allowed_family("gnatmake", token)
+        || matches!(token, "-fPIC" | "-pipe" | "-pedantic" | "-w" | "-v")
+}
+
 fn consume_option(
     cmd: &str,
     invoked: &str,
@@ -148,6 +169,11 @@ fn consume_option(
     }
     if cmd == "emcc" && token.strip_prefix("-s").is_some_and(is_emcc_setting) {
         return Some(1);
+    }
+    if matches!(cmd, "gfortran" | "flang" | "emcc")
+        && let Some(rest) = token.strip_prefix("-Wl,")
+    {
+        return wl_passthrough_ok(rest).then_some(1);
     }
     if has_v(token) && !has_s(token) {
         let next = tokens.get(i + 1);
@@ -196,7 +222,9 @@ fn consume_option(
     let bad = rest.strip_prefix('=').map_or_else(
         || {
             rest.starts_with('-')
-                || (flag.len() == 2 && !rest.starts_with(['.', '/']) && rest.trim_end_matches('/').contains('/'))
+                || (flag.len() == 2
+                    && !rest.starts_with(['.', '/'])
+                    && (rest.contains('~') || rest.trim_end_matches('/').split_once('/').is_some_and(|(_, after)| after.contains('/'))))
                 || (rest.contains('=') && !(matches!(flag, "-D" | "-d") && cmd != "gnatmake"))
                 || value_is_refused(cmd, flag, rest, None)
                 || (rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) && outside_next())
@@ -207,6 +235,17 @@ fn consume_option(
 }
 
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_level: SafetyLevel, write_flags: &[String]) -> Verdict {
+    dispatch_inner(cmd, tokens, policy, base_level, write_flags, true)
+}
+
+fn dispatch_inner(
+    cmd: &str,
+    tokens: &[Token],
+    policy: &OwnedPolicy,
+    base_level: SafetyLevel,
+    write_flags: &[String],
+    allow_operands: bool,
+) -> Verdict {
     if tokens.len() == 1 {
         return if policy.bare { Verdict::Allowed(base_level) } else { Verdict::Denied };
     }
@@ -218,9 +257,26 @@ pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_l
         };
     }
     let invoked = tokens.first().map_or(cmd, |t| t.command_name());
-    let (mut flags, mut operands, mut i) = ((false, false, false), Vec::new(), 1);
+    let (mut flags, mut operands, mut i, mut in_cargs) = ((false, false, false), Vec::new(), 1, false);
     while i < tokens.len() {
         let token = tokens[i].as_str();
+        if in_cargs {
+            if token == "-margs" {
+                in_cargs = false;
+                i += 1;
+                continue;
+            }
+            if is_safe_gnat_carg(token) {
+                i += 1;
+                continue;
+            }
+            return Verdict::Denied;
+        }
+        if invoked == "gnatmake" && token == "-cargs" {
+            in_cargs = true;
+            i += 1;
+            continue;
+        }
         match token {
             "--" => flags.1 = true,
             t if t.starts_with('/') => match slash_option_outcome(invoked, t) {
@@ -239,7 +295,10 @@ pub(crate) fn dispatch(cmd: &str, tokens: &[Token], policy: &OwnedPolicy, base_l
         }
         i += 1;
     }
-    if policy.max_positional.is_some_and(|max| operands.len() > max) || operands_denied(cmd, invoked, tokens, &operands, flags.0) {
+    if (!allow_operands && !operands.is_empty())
+        || policy.max_positional.is_some_and(|max| operands.len() > max)
+        || operands_denied(cmd, invoked, tokens, &operands, flags.0)
+    {
         return Verdict::Denied;
     }
     Verdict::Allowed(if flags.2 { SafetyLevel::SafeWrite } else { base_level })

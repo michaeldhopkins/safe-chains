@@ -13,7 +13,11 @@ standalone = [
     "-static-libgfortran", "-v", "-w",
 ]
 valued = ["-D", "-I", "-J", "-L", "-MF", "-MQ", "-MT", "-U", "-fcheck", "-l", "-march", "-mcpu", "-mtune", "-o", "-std", "-x"]
-examples_safe = ["gfortran -o ./out.o a.f90"]
+examples_safe = [
+    "gfortran -o ./out.o a.f90",
+    "gfortran -Jbuild/mod a.f90",
+    "gfortran -Wl,-rpath,/opt/homebrew/lib a.f90",
+]
 examples_denied = ["gfortran a.f90 -o ~/.zshrc"]
 
 [command.path_gate]
