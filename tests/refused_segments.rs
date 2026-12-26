@@ -99,8 +99,8 @@ fn gemini_payload(command: &str, root: &std::path::Path) -> String {
     json!({"tool_name": "run_shell_command", "tool_input": {"command": command}, "cwd": root}).to_string()
 }
 
-fn opencode_payload(command: &str) -> String {
-    json!({"tool": "shell", "action": "shell", "command": command, "cwd": "/tmp/proj", "root": "/tmp/proj"}).to_string()
+fn opencode_payload(command: &str, root: &std::path::Path) -> String {
+    json!({"tool": "shell", "action": "shell", "command": command, "cwd": root, "root": root}).to_string()
 }
 
 fn prose_of(stdout: &str) -> String {

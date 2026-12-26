@@ -77,6 +77,10 @@ pub(crate) fn command_path_gate(token: &Token) -> Option<&'static crate::pathgat
     spec_for(token).and_then(|spec| spec.path_gate.as_ref())
 }
 
+pub(crate) fn builtin_path_gate(cmd: &str) -> Option<&'static crate::pathgate::RoleSpec> {
+    spec_by_name(cmd).and_then(|spec| spec.path_gate.as_ref())
+}
+
 /// The verdict of the entry that names this line, if one does.
 pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
     if denied_as_spelled(tokens) {

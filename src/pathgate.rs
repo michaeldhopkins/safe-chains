@@ -197,7 +197,7 @@ pub(crate) fn command_download_source(cmd: &str) -> Option<handlers::DownloadSou
         .roles
         .get(cmd)
         .and_then(|s| s.download)
-        .or_else(|| crate::registry::command_path_gate(cmd).and_then(|s| s.download))
+        .or_else(|| crate::registry::builtin_path_gate(cmd).and_then(|s| s.download))
 }
 
 #[cfg(test)]
@@ -313,7 +313,7 @@ pub(crate) fn declared_flag_role(cmd: &str, flag: &str) -> Option<Role> {
         .roles
         .get(cmd)
         .and_then(|spec| spec.role_of(flag))
-        .or_else(|| crate::registry::command_path_gate(cmd)?.role_of(flag))
+        .or_else(|| crate::registry::builtin_path_gate(cmd)?.role_of(flag))
 }
 
 pub(crate) fn judge_flag_value(cmd: &str, flag: &str, role: Role, value: &str) -> bool {
@@ -346,7 +346,8 @@ pub(crate) fn opened_path_denied(cmd: &str, tokens: &[Token]) -> bool {
         PositionalRole::Transfer => RoleSpec::simple(Role::Read, Shape::LastWrite),
         PositionalRole::None => return false,
     };
-    walk_for(&spec, tokens, &|flag: &str| crate::registry::policy::declares_standalone(cmd, flag))
+    let word = tokens.first().map_or(cmd, Token::command_name);
+    walk_for(&spec, tokens, &RegistryLookup::for_tokens(word, tokens))
 }
 
 pub(crate) fn spec_denies(spec: &RoleSpec, cmd: &str, tokens: &[Token]) -> bool {
@@ -390,7 +391,7 @@ fn apply(spec: &RoleSpec, tokens: &[Token]) -> bool {
     apply_for(spec, tokens, &RegistryLookup::for_tokens(cmd, tokens))
 }
 
-pub(super) fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool {
+fn apply_for(spec: &RoleSpec, tokens: &[Token], lookup: &dyn FlagLookup) -> bool {
     let download_denied = spec.download.is_some_and(|src| handlers::check_download(src, tokens));
     if download_denied {
         return true;
@@ -1091,7 +1092,7 @@ mod tests {
         let declared: std::collections::HashSet<&str> = GATES
             .roles
             .values()
-            .chain(crate::registry::toml_command_names().into_iter().filter_map(crate::registry::command_path_gate))
+            .chain(crate::registry::toml_command_names().into_iter().filter_map(crate::registry::builtin_path_gate))
             .filter_map(RoleSpec::handler_name)
             .collect();
         for name in &declared {

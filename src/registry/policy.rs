@@ -3,7 +3,7 @@ use crate::policy::{FlagSet, FlagTolerance, UnknownTolerance, positional_bounds}
 use crate::value_rules::{NextWords, ValueRules, value_words};
 use crate::verdict::{SafetyLevel, Verdict};
 
-use super::types::{DispatchKind, PassthroughSpec, SubSpec, TomlLevel, TomlPassthrough};
+use super::types::{CommandSpec, DispatchKind, PassthroughSpec, SubSpec, TomlLevel, TomlPassthrough};
 
 #[derive(Debug, Clone)]
 pub struct OwnedPolicy {

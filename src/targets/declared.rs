@@ -45,10 +45,10 @@ impl CanonPath {
     }
 }
 
-pub(super) struct HookEnvelopeDirs {
-    cwd: Option<String>,
-    cwd_declared: bool,
-    root: Option<String>,
+pub(crate) struct HookEnvelopeDirs {
+    pub(crate) cwd: Option<String>,
+    pub(crate) cwd_declared: bool,
+    pub(crate) root: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
