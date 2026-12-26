@@ -23,7 +23,7 @@ independently exercised.
 | **Claude** | ✅ | ✅ **Verified live** v2.1.358 (2026-12-25); docs checked through v2.1.358 | Live `-p` drive verified payload, `CLAUDE_PROJECT_DIR`, `allow`, `additionalContext` without decision, `ask`, `deny`, and broken JSON fail-open; `--setup` installs `Bash|Monitor` (migrating legacy `Bash`); hook parses `Monitor` shell commands and abstains on WebSocket (`ws`) watches, plus loopback `-p` e2e (`tests/claude_e2e.rs`, v2.1.358, 2026-12-25). See §Claude. |
 | **Codex** | ✅ | ✅ **Verified live** CLI 0.180.0 (2026-12-25); docs-checked CLI 0.178.0 (2026-12-22) | Source tag `rust-v0.178.0` plus loopback `codex exec` e2e on v0.180.0 (2026-12-25, `tests/codex_e2e.rs`) verifying `PreToolUse` silence vs `deny`, `PermissionRequest` `decision.behavior:"allow"` on `require_escalated`, `workdir` arriving as top-level `cwd` while the hook process stays in the turn's folder, and unreviewed-hook skipping without `--dangerously-bypass-hook-trust`. When `tool_target_is_remote` is true (0.175+), `cwd` is the host folder so safe-chains leaves the command's folder unknown. See §Codex. |
 | **Antigravity (`agy`)** | ✅ | ✅ **Verified live** v1.6.4 (2026-12-25) | On v1.6.4 (2026-12-25) the loopback `agy --no-server -p` e2e (`tests/antigravity_e2e.rs`) showed that `auto_approve` runs the command, `force_ask` is auto-denied headless, and the payload's `cwd` and `workspacePaths` name the project while the hook runs in `~/.gemini/config`. Shown on v1.6.0 only (live drive, 2026-12-18): `auto_approve` also applies to `BypassSandbox: true` and yields to user `deny`/`ask`, `strict` and later hooks; `allow` still prompts; `force_ask` prompts under `auto`, sandbox and Always-Allow but yields under `always-proceed`; hooks fail open on errors. From the docs and changelog, not driven: admin policies, a missing `decision` defaulting to `allow` (v1.5.30+), an absolute `toolCall.args.Cwd` overriding `cwd`, and `run_workflow` (v1.5.9+), a second code-execution tool safe-chains does not hook. See §Antigravity CLI. |
-| **Gemini** | (exit codes) | 📄 **Docs-checked** v0.64.0 (2026-10-21); **Tested:** never | Consumer accounts stopped 2026-06-18. Stable v0.64.0 (2026-10-13) still documents `BeforeTool` with `allow` / `deny` only. Target kept for that CLI; binary not installed, never driven. |
+| **Gemini** | (exit codes) | ✅ **Verified live** v0.74.1 (2026-12-26); not claimed in README | A hook `allow` grants nothing: Gemini CLI's own policy still decides, so safe-chains saves no prompt there. Headless default mode drops the shell tool, and no hook runs. Consumer accounts stopped 2026-06-18. See §Gemini. |
 | **Qwen** | ✅ | ✅ **Verified live** v0.31.0 (2026-12-25) | `stream-json --approval-mode default` and `-p` verified `^run_shell_command$`, `QWEN_PROJECT_DIR`, `tool_input.directory`, `allow` still prompts (`can_use_tool`, denied in `-p` without `--allowed-tools`), `additionalContext` without decision reaches model `tool` message, exit 2 blocks with stderr while exit 1/missing continue, setup migrates `^Bash$`/`60000` and preserves existing hooks/settings. v0.31.0 also adds `monitor` (`SHELL_TOOL_NAMES`, not matched by `^run_shell_command$`) and `PermissionRequest` (`decision.behavior: "allow"`). See §Qwen. |
 | **Droid** | ✅ | ✅ **Verified live** CLI v1.39.0 (`exec`; interactive TUI requires Factory login) (2026-12-25) | Interactive `droid` TUI stops at "Please login with your Factory account" without contacting a custom endpoint; `droid exec` runs BYOK without login and defaults to `permission_mode: "auto-low"`. Silence or `ask` runs `riskLevel: "low"` unchecked, and `PreToolUse` `additionalContext` is dropped, so safe-chains now emits `deny` for gated commands (surfacing `permissionDecisionReason` as `Error: ...`) and emits no `additionalContext`. `allow` bypasses `auto-low` rejection of `riskLevel: "high"`. Exit 2 blocks with stderr; missing/exit 1 fail open unless stdout carries JSON `deny`. See §Droid. |
 | **Cursor** | ✅ | 📄 **Pages checked** 2026-12-24; installed CLI 2026.12.23 not tested, last live drive `cursor-agent` v2026.07.16 (2026-07-17) | It takes its model from Cursor's own service, so the stand-in cannot drive it without an account. The 2026-07 drive found `deny` honored and `allow` ignored. See §Cursor. |
@@ -31,7 +31,7 @@ independently exercised.
 | **Grok** | ✅ | ✅ **Verified live** v2.0.25 (2026-12-25); ASK for not-yet, DENY for boundaries | Loopback `grok -p` e2e (`tests/grok_e2e.rs`, v2.0.25, public build 1.0.116, 2026-12-25) verified safe `allow`, `NotYet` `ask` overriding `--allow Bash` in `default`, and exit-2 `deny` in `bypassPermissions`. Earlier v1.0.62 (2026-10-21) verified interactive TUI `ask` vs `bypassPermissions`. The installed hook sets `failClosed`. See §Grok. |
 | **opencode** | ✅ | ✅ **Verified live** v2.3.0 (2026-12-22); docs checked through v2.6.6 | `opencode --version` is `opencode v2.3.0`. Installs under `$OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` > `~/.config/opencode` (skipping relative folder env vars and configs that disable `safe-chains`), hooking `tool.execute.before` and `permission.evaluate`. `tool.execute.before` judges the raw `shell` command first (covering scanner-dropped `cd`/`pushd`/`builtin cd` with redirects), tracks session origin per `sessionID` across shared-service projects, moves, and restarts (`ctx.storage`, `ctx.event.subscribe`, `ctx.session.context`), and sends edit tools (`write`, `edit`, `patch`, and anything else that asks `action:"edit"`) through `safe-chains hook opencode --check-edit`. See §opencode. |
 
-**Real-program tests, 2026-12-25:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0, Droid 1.39.0, and opencode 2.3.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI was never driven, and is not claimed as supported.
+**Real-program tests, 2026-12-25:** Claude Code 2.1.358, Codex CLI 0.180.0, `agy` 1.6.4, Grok 2.0.25, Copilot 1.0.129, Qwen Code 0.31.0, Droid 1.39.0, and opencode 2.3.0 each ran their `tests/*_e2e.rs` against a stand-in model with an empty home folder and no sign-in. Cursor was not tested (see §Cursor; last live drive v2026.07.16). Gemini CLI 0.74.1 was driven the same way on 2026-12-26 (`tests/gemini_e2e.rs`); it is not claimed as supported.
 
 ## The model we rely on
 
@@ -124,7 +124,7 @@ target looks like.
 | Codex `PermissionRequest` | `Bash`; same file, same command; routed on `hook_event_name` | `{hookSpecificOutput: {...}}` | `decision.behavior` | **allow** (safe); *silent* otherwise (Codex's own prompt). `deny` is honored; safe-chains does not emit it | seconds (default 600) |
 | Qwen    | code matcher `^run_shell_command$` (regex); exact `Bash` is an alias; tool id `run_shell_command` (sibling `monitor` tool unhooked) | `{hookSpecificOutput: {...}}` | `permissionDecision` | `allow` (does not skip the prompt), **deny**, **ask** (plus `PermissionRequest` `decision.behavior: "allow"` in v0.31.0) | seconds; a command value ≥ 1000 is still read as ms |
 | Droid   | `Execute` (regex or exact; optional `commandRegex` on the shell string; `Script`/`WaitForScript` unhooked) | `{hookSpecificOutput: {...}}` | `permissionDecision` | **allow** (bypasses `auto-low` rejection on `riskLevel: "high"`), **deny** (blocks; silence and `ask` execute `riskLevel: "low"` in `auto-low`) | seconds (default 60) |
-| Gemini  | `^run_shell_command$` (`BeforeTool`) | `{decision: ...}` | `decision` | **allow** / **deny** (alias `block`). No `ask` | ms (examples use `5000`) |
+| Gemini  | `^run_shell_command$` (`BeforeTool`) | `{decision: ...}` | `decision` | **allow** / **deny** (alias `block`). No `ask` in the docs (see §Gemini) | ms (examples use `5000`) |
 | agy     | `run_command`           | `{decision, reason}`                   | `decision`          | `allow` (delegates), `auto_approve` (grant), `deny`, `ask`, `force_ask` (one-time prompt), `deny_unless_prior_grant` | seconds (default 30) |
 | Cursor  | `beforeShellExecution` (matcher is the command string; safe-chains sets none) | flat object | `permission` | docs: `allow` / `deny` / `ask`. Live v2026.07.16: **deny** honored, `allow` ignored | seconds |
 | Copilot | `bash` (self-filter; optional matcher is a full-string regex) | flat object; `toolArgs` is JSON object (v1.0.129) or JSON string | `permissionDecision` | **allow**, **deny**, **ask** (autopilot and the cloud agent deny `ask`; `-p` denies non-allowed calls) | `timeoutSec`, seconds (default 30) |
@@ -329,24 +329,38 @@ The 2026-12-22 pass checked installed `codex-cli 0.178.0` and read tag `rust-v0.
 Verified: codex 0.178.0 2026-12-22
 Tested: codex 0.180.0 2026-12-25
 
-### Gemini → Antigravity — docs-checked 2026-10-21
+### Gemini → Antigravity — verified live v0.74.1, 2026-12-26
 
-- **Gemini CLI.** The `gemini` binary is not installed. Stable v0.64.0 (2026-10-13) is the
-  latest release on [geminicli.com](https://geminicli.com/docs/changelogs/latest/). Consumer
-  Google AI Pro, Ultra, and free accounts stopped on 2026-06-18
-  ([announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)).
-  The [hooks reference](https://geminicli.com/docs/hooks/reference/) still documents
-  `BeforeTool`. `decision` is `allow` or `deny` (`block` is an alias). A `deny` `reason` is
-  sent to the agent. There is no hook `ask`. Exit 0 parses stdout JSON. Exit 2 blocks the
-  tool and uses stderr as the reason. The shell tool is `run_shell_command`. Matchers are
-  regular expressions. A configuration example sets `"timeout": 5000`, the same millisecond
-  unit safe-chains writes (`60000`). `GEMINI_PROJECT_DIR` is set on the hook process.
-  `additionalContext` is documented on `BeforeAgent`, not in the `BeforeTool` output fields.
-  safe-chains emits `{decision, reason}` with `allow` for a safe command and an empty body
-  otherwise. Not driven live on v0.64.0.
+Consumer Google AI Pro, Ultra, and free accounts stopped on 2026-06-18
+([announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)).
+`tests/gemini_e2e.rs` drives the released program headless (`--prompt`) against a loopback
+`generateContent` endpoint (`GOOGLE_GEMINI_BASE_URL`, a made-up `GEMINI_API_KEY`, temporary
+`HOME`, `GEMINI_CLI_TRUST_WORKSPACE=true`, no account). The interactive prompt was not driven.
 
-Verified: gemini 0.64.0 2026-10-21
-Tested: gemini never
+- **A hook `allow` grants nothing.** Under a user policy of `ask_user`, `mkdir safe-ran` got
+  `allow` from safe-chains and did not run. The released code reads only `deny`, `ask`, a stop
+  and rewritten arguments from a `BeforeTool` hook; Gemini CLI's policy engine decides the rest.
+- **Headless default mode has no shell tool.** `run_shell_command` is removed before the model's
+  call ("Tool not found") and no hook runs. With `--allowed-tools run_shell_command` it runs.
+- **Folders.** Top-level `cwd`, the hook process's folder and `GEMINI_PROJECT_DIR` (also
+  `CLAUDE_PROJECT_DIR`) are the session folder. `tool_input.dir_path` arrives as the model wrote
+  it, absolute or relative. A `dir_path` outside the workspace is refused before any hook runs.
+- **Failures**, with the shell tool allowed. Not run: `decision: deny` (exit 0, or exit 1),
+  exit 2, exit 101 with a message, and a hook command that does not exist (the shell's exit 127).
+  So a missing or panicking hook **blocks**. Run: exit 1 without a decision, and a hook that
+  passes its timeout.
+- **`ask`** is in the released code and not in the hooks reference. Headless, the turn ended with
+  nothing run and nothing said to the model. safe-chains does not emit it.
+- From the [hooks reference](https://geminicli.com/docs/hooks/reference/): `BeforeTool`, `allow`
+  or `deny` (`block` is an alias), a `deny` `reason` is sent to the agent, exit 2 uses stderr as
+  the reason, matchers are regular expressions, `timeout` is in milliseconds (safe-chains writes
+  `60000`), and `additionalContext` is not a `BeforeTool` output field.
+
+safe-chains emits `{decision, reason}` with `allow` for a safe command and an empty body
+otherwise.
+
+Verified: gemini 0.74.1 2026-12-26
+Tested: gemini 0.74.1 2026-12-26
 
 #### Antigravity CLI (`agy`) — verified live v1.6.0, 2026-12-18
 

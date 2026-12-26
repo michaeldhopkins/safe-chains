@@ -123,8 +123,8 @@ impl HookFormat for GeminiHookFormat {
         if verdict.is_allowed() {
             let reason = allow_reason(verdict);
             // Gemini contract: `decision` (not permission /
-            // permissionDecision). Values: "allow" or "deny" only —
-            // no "ask".
+            // permissionDecision). Gemini CLI's own policy still decides
+            // whether an allowed command prompts (HARNESS-BEHAVIORS.md).
             let body = json!({
                 "decision": "allow",
                 "reason": reason,
@@ -140,7 +140,7 @@ impl HookFormat for GeminiHookFormat {
     }
     /// Gemini's gated policy defers, and it still has a real `deny`. Unreadable hook bytes use it.
     /// Text that is not this envelope stays silent: denying that would block every command if the
-    /// envelope changed, and Gemini has no ask to fall back to.
+    /// envelope changed, and Gemini documents no ask to fall back to.
     fn has_deny(&self) -> bool {
         true
     }
