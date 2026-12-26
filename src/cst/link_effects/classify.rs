@@ -33,8 +33,6 @@ pub(crate) fn classify_words(words: &[String], strip_env: bool) -> LinkEffect {
         "ditto" => classify_ditto(args),
         "install" => classify_install(args),
         "git" => classify_git_mv(args),
-        "cpio" if cpio_pass_through(args) => last_link_effect(args),
-        "pax" if pax_copy(args) => last_link_effect(args),
         _ => LinkEffect::None,
     }
 }
@@ -221,13 +219,6 @@ fn classify_last_operand(args: &[String], is_rsync: bool) -> LinkEffect {
     }
 }
 
-fn last_link_effect(args: &[String]) -> LinkEffect {
-    match last_operand_without_table(args).filter(|d| !has_dynamic_word(d)) {
-        Some(dest) => LinkEffect::Transfer { dest: dest.to_string(), sources: Vec::new(), kind: TransferKind::Link },
-        None => LinkEffect::Unpinned { moved: false },
-    }
-}
-
 fn last_operand_without_table(args: &[String]) -> Option<&str> {
     if let Some(pos) = args.iter().position(|w| w == "--") {
         return args[pos + 1..].last().map(String::as_str).or_else(|| trailing_positional(&args[..pos]));
@@ -378,24 +369,6 @@ fn prefix_with_dir(fx: LinkEffect, dir: Option<&str>) -> LinkEffect {
         }
         other => other,
     }
-}
-
-fn cpio_pass_through(args: &[String]) -> bool {
-    args.iter()
-        .take_while(|w| w.as_str() != "--")
-        .any(|w| w == "--pass-through" || w.strip_prefix('-').is_some_and(|c| !c.starts_with('-') && c.contains('p')))
-}
-
-fn pax_copy(args: &[String]) -> bool {
-    let mut flags = (false, false);
-    for c in args
-        .iter()
-        .take_while(|w| w.as_str() != "--")
-        .filter_map(|w| w.strip_prefix('-').filter(|c| !c.starts_with('-')))
-    {
-        flags = (flags.0 || c.contains('r'), flags.1 || c.contains('w'));
-    }
-    flags.0 && flags.1
 }
 
 #[cfg(test)]
