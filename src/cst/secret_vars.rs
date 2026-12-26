@@ -142,15 +142,16 @@ fn collect_simple(s: &SimpleCmd, out: &mut Vec<(String, Vec<Word>)>) {
         out.push((name.clone(), vec![value.clone()]));
     }
     out.push((LAST_ARGUMENT.into(), s.words.clone()));
-    if !s.words.first().is_some_and(|w| DECLARING_COMMANDS.contains(&w.eval().as_str())) {
+    let Some((first, args)) = super::real_command(&s.words) else { return };
+    if !DECLARING_COMMANDS.contains(&first.as_str()) {
         return;
     }
-    for word in &s.words[1..] {
+    for word in args {
         if let Some((name, value)) = split_declaration(word) {
             out.push((name, vec![value]));
         }
     }
-    collect_tied(&s.words[1..], out);
+    collect_tied(args, out);
 }
 
 fn split_declaration(word: &Word) -> Option<(String, Word)> {

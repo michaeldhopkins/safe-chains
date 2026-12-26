@@ -29,12 +29,12 @@ fn item_verdict(var: &str, value: &str) -> Verdict {
 }
 
 pub(crate) fn rebinding_verdict(words: &[Word]) -> Verdict {
-    let literal: Vec<bool> = words.iter().map(crate::cst::opaque::glob::is_literal).collect();
-    let words: Vec<String> = words.iter().map(Word::eval).collect();
-    let start = words.iter().take_while(|w| matches!(command_name(w).as_str(), "builtin" | "command")).count();
-    let Some(name) = words.get(start).map(|w| command_name(w)) else {
+    let Some(start) = crate::cst::real_command_start(words) else {
         return Verdict::Allowed(SafetyLevel::Inert);
     };
+    let literal: Vec<bool> = words.iter().map(crate::cst::opaque::glob::is_literal).collect();
+    let words: Vec<String> = words.iter().map(Word::eval).collect();
+    let name = command_name(&words[start]);
     let args = &words[start + 1..];
     let literal = &literal[start + 1..];
     // An operand that is not one literal text could name any variable: `x=HOME; read $x`,
