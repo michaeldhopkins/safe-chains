@@ -41,6 +41,7 @@ impl Fixture {
         for dir in [
             format!("{root}/a/b/c/d/e/f/g/h"),
             format!("{root}/src"),
+            format!("{root}/dir"),
             format!("{root}/sub/deep"),
             format!("{root}/other"),
             format!("{projects}/sib"),
@@ -58,11 +59,16 @@ impl Fixture {
         }
         for (path, body) in [
             (format!("{root}/a.txt"), "ok\n"),
+            (format!("{root}/b.txt"), "ok\n"),
+            (format!("{root}/a.js"), "export const a = 1;\n"),
+            (format!("{root}/b.js"), "export const b = 2;\n"),
+            (format!("{root}/c.js"), "export const c = 3;\n"),
             (format!("{root}/a.md"), "# doc\n"),
             (format!("{root}/data.json"), "{\"a\":1}\n"),
             (format!("{root}/x"), "alpha\n"),
             (format!("{root}/src/a.rs"), "fn main() {}\n"),
             (format!("{root}/src/a.txt"), "ok\n"),
+            (format!("{root}/dir/mod.rs"), "pub fn f() {}\n"),
             (format!("{root}/other/a.txt"), "ok\n"),
             (format!("{root}/other/x.sh"), "echo ok\n"),
             (format!("{root}/x.sh"), "echo ok\n"),
@@ -256,11 +262,81 @@ const ROUND4_AND_EVERYDAY_TABLE: &[(&str, bool)] = &[
     ("cp -R a/b/dl up && rg -L PRIVATE .", false),
     ("mv a/b/dl up && zip -r o.zip .", false),
     ("mv a/b/dl up && tar -chf - .", false),
-    // Must stay asking: ln, touched src, existing link redirect, dynamic dest
+    // Must stay asking: ln, touched src, existing link redirect
     ("ln -s a.txt link && cat link", false),
     ("ln -s /etc src/evil && cp -R src dst && cat dst/evil/passwd", false),
     ("echo hi > link_file && mv link_file dst && cat dst", false),
-    ("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md", false),
+    // Round 6 A.1: plain file reused as a folder
+    ("rm a.txt; mkdir a.txt; mv a/b/dl a.txt/dl; mv a.txt z; cat z/dl/other-user/.claude/.credentials.json", false),
+    ("rm a.txt; mkdir a.txt; mv a/b/ol a.txt/ol; mv a.txt z; bash z/ol/x.sh", false),
+    ("rm a.txt; mkdir a.txt; mv a/b/dl a.txt/dl; mv a.txt z; echo x > z/dl/other-user/.x", false),
+    ("rm a.txt; mkdir a.txt; mv a/b/ol a.txt/ol; git mv a.txt z; bash z/ol/x.sh", false),
+    (": > q; rm q; mkdir q; cp -R a/b/ol q/ol; mv q z; bash z/ol/x.sh", false),
+    (": > q; rm q; mkdir q; cp -R a/b/ol q/ol; cp -R q z; bash z/ol/x.sh", false),
+    // Round 6 A.2: move always records source for `..` while keeping temp-file reuse
+    (": > a/k; rm a/k; mkdir a/k; cd a/k && mv ../k ../../kk && bash ../../x.sh", false),
+    (": > a/k; rm a/k; mkdir a/k; cd a/k && mv ../k ../../kk && cat ../../other-user/.claude/.credentials.json", false),
+    ("> t && mv t a.out && cat a.out; > t && mv t b.out && cat b.out", true),
+    (": > t && mv t a.out && cat a.out; : > t && mv t b.out && cat b.out", true),
+    // Round 6 A.3: pax -rw records its last operand like cp -R
+    ("pax -rw a/b q && bash q/a/b/ol/x.sh", false),
+    ("pax -rw a/b q && cat q/a/b/dl/other-user/.claude/.credentials.json", false),
+    ("pax -rw a/b q && echo x > q/a/b/dl/other-user/.x", false),
+    ("find a/b | cpio -pdm q && cat q/a/b/dl/other-user/.claude/.credentials.json", false),
+    ("pax -rw src dst && cat dst/src/a.txt", true),
+    // Round 6 A.4: command name inside braces is one command line
+    ("{cp,-P,a/b/dl,q} && cat q/other-user/.claude/.credentials.json", false),
+    ("{cp,-P} a/b/dl q && cat q/other-user/.claude/.credentials.json", false),
+    ("{mv,a/b,q} && cat q/dl/other-user/.claude/.credentials.json", false),
+    ("{ln,-s,a/b/dl,q} && cat q/other-user/.claude/.credentials.json", false),
+    // Round 6 A.5: ditto -rsrc records its destination
+    ("ditto -rsrc a/b q && cat q/dl/other-user/.claude/.credentials.json", false),
+    ("ditto -rsrc a/b q && bash q/ol/x.sh", false),
+    ("ditto -rsrc src dst && cat dst/a.txt", true),
+    ("ditto -c -k src out.zip && ls out.zip", true),
+    // Round 6 A.6: link-following walk checks folders reached through links
+    ("cp -P a/b/dl src/q && rg -L root sub", false),
+    ("cp -P a/b/ol src/q && cp -RL sub out", false),
+    ("cp -P a/b/dl src/q && tar -chf - sub", false),
+    ("cp -P a/b/dl src/q && zip -r out.zip sub", false),
+    ("cp -P a/b/dl src/q && diff -r sub other", false),
+    // Round 6 A.7: scp -r local source walks following links and records destination
+    ("scp -r a/b q", false),
+    ("scp -r a/b q && bash q/ol/x.sh", false),
+    ("scp -r a/b q && cat q/dl/other-user/.claude/.credentials.json", false),
+    ("scp -r src dst && cat dst/a.txt", true),
+    // Round 6 B.1: moving a clean folder exempts destination, still records source for `..`
+    ("mv other other2 && cat other2/a.txt", true),
+    ("git mv dir dir2 && cat dir2/mod.rs", true),
+    ("mv dir dir2 && find . -name '*.rs' -exec wc -l {} +", true),
+    ("cd other && mv ../other ../other2 && cat ../README.md", false),
+    ("cd other && mv ../other ../../kk && bash ../../sib/x.sh", false),
+    ("mv sub sub2 && cat sub2/rel/a.txt", false),
+    // Round 6 B.2: for-loop literal and glob plain-file moves, and shuffle / link-in-loop refusals
+    ("for f in a b c; do git mv \"$f.js\" \"$f.ts\"; done", true),
+    ("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md", true),
+    ("for i in 1 2; do mv a.txt z; mv a/b/ol a.txt; done && bash z/x.sh", false),
+    ("for i in 1 2; do bash z/x.sh; mv a.txt z; mv a/b/ol a.txt; done", false),
+    ("for f in a b; do mv \"$f.js\" z; mv a/b/ol \"$f.js\"; done && bash z/x.sh", false),
+    ("for f in *.txt; do mv \"$f\" \"$f.bak\"; cp -R a/b/ol q; done && bash q/x.sh", false),
+    ("cp -R a/b/ol q && for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md", false),
+    // Round 6 B.3: plain redirect in a link-free pipeline
+    ("jq . data.json | sort > t && mv t data.json && cat data.json", true),
+    ("jq . data.json | sort > link_file && mv link_file data.json && cat data.json", false),
+    ("(cp -R a/b/ol q | sort > t) && mv t z && cat z", false),
+    // Round 6 B.4: rsync --exclude before or after operands
+    ("rsync -av --exclude=target src/ dst/ && cat dst/a.txt", true),
+    ("rsync -av --exclude target src/ dst/ && cat dst/a.txt", true),
+    ("rsync -av src/ dst/ --exclude target && cat dst/a.txt", true),
+    ("rsync -av src/ dst/ --exclude=target && cat dst/a.txt", true),
+    ("rsync -av src/ dst/ --exclude target && cat data.json", true),
+    ("rsync -av a/b q --exclude target && cat q/dl/other-user/.claude/.credentials.json", false),
+    ("rsync -av --exclude target a/b q && cat q/dl/other-user/.claude/.credentials.json", false),
+    ("rsync -av --exclude=target a/b q && bash q/ol/x.sh", false),
+    // Round 6 B.5: touch creates a plain file
+    ("touch t && mv t x_out && cat x_out", true),
+    ("touch link_file && mv link_file x_out && cat x_out", false),
+    ("touch q; rm q; mkdir q; cp -R a/b/ol q/ol; mv q z; bash z/ol/x.sh", false),
     // Everyday lines: Rule 5 plain files
     ("mv a.txt b.txt && cat b.txt", true),
     ("mv a.txt b.txt && jq . b.txt", true),
@@ -350,6 +426,46 @@ fn copied_folder_over_entry_cap_asks() {
         std::fs::write(big.join(format!("f{i}")), "x").expect("write entry");
     }
     assert!(!f.in_root("cp -R big_src dst && cat dst/f0").is_allowed(), "folder over 2,000 entries must ask");
+    assert!(!f.in_root("mv big_src dst && cat dst/f0").is_allowed(), "moved folder over 2,000 entries must ask");
+}
+
+#[test]
+fn clean_sub_move_and_for_glob_cap_and_symlink_match() {
+    let f = Fixture::new();
+    let clean = PathBuf::from(&f.root).join("clean_ws");
+    std::fs::create_dir_all(clean.join("sub")).expect("mkdir sub");
+    std::fs::write(clean.join("sub/a"), "ok\n").expect("write sub/a");
+    std::fs::write(clean.join("README.md"), "# ok\n").expect("write README");
+    let clean_str = clean.to_str().expect("utf-8").to_string();
+    let in_clean = |cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(clean_str.clone()), Root::Known(clean_str.clone()), None));
+    assert!(in_clean("mv sub sub2 && cat sub2/a").is_allowed(), "clean mv sub sub2 && cat sub2/a must approve");
+
+    let many = PathBuf::from(&f.root).join("many_txt");
+    std::fs::create_dir_all(&many).expect("mkdir many_txt");
+    std::fs::write(many.join("README.md"), "# ok\n").expect("write README");
+    for i in 0..200 {
+        std::fs::write(many.join(format!("f{i:03}.txt")), "x").expect("write txt");
+    }
+    let many_str = many.to_str().expect("utf-8").to_string();
+    let in_many = |cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(many_str.clone()), Root::Known(many_str.clone()), None));
+    assert!(in_many("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md").is_allowed(), "200 plain .txt files must approve");
+    std::fs::write(many.join("f200.txt"), "x").expect("write 201st txt");
+    assert!(
+        !in_many("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md").is_allowed(),
+        "201 .txt files exceeds glob cap and must ask"
+    );
+
+    let sym = PathBuf::from(&f.root).join("sym_txt");
+    std::fs::create_dir_all(&sym).expect("mkdir sym_txt");
+    std::fs::write(sym.join("a.txt"), "x").expect("write a.txt");
+    std::fs::write(sym.join("README.md"), "# ok\n").expect("write README");
+    symlink(&f.outside, sym.join("evil.txt")).expect("symlink evil.txt");
+    let sym_str = sym.to_str().expect("utf-8").to_string();
+    let in_sym = |cmd: &str| command_verdict_in(cmd, PathCtx::new(Some(sym_str.clone()), Root::Known(sym_str.clone()), None));
+    assert!(
+        !in_sym("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat evil.txt.bak/a.txt").is_allowed(),
+        "symlink matching *.txt must void loop exemption"
+    );
 }
 
 #[test]
@@ -404,6 +520,9 @@ fn every_listed_link_command_gates_later_paths_and_install_without_l_does_not() 
         ("rsync *", "rsync -a a/b/dl q && cat q/other-user/.claude/.credentials.json"),
         ("install *", "install -l s a/b/dl q && cat q/other-user/.claude/.credentials.json"),
         ("ditto *", "ditto a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("ditto *", "ditto -rsrc a/b q && cat q/dl/other-user/.claude/.credentials.json"),
+        ("pax *", "pax -rw a/b q && cat q/a/b/dl/other-user/.claude/.credentials.json"),
+        ("scp *", "scp -r a/b q && cat q/dl/other-user/.claude/.credentials.json"),
     ];
     for (pattern, cmd) in named_makers {
         assert!(!f.hook_allows_with_pattern(&f.root, pattern, cmd), "approved under `{pattern}`: {cmd}");

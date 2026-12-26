@@ -8,6 +8,7 @@ pub(crate) struct Case {
     maker: Maker,
     wrapper: Wrapper,
     src_is_dir: bool,
+    reuse_plain_name: bool,
     dest_spelling: DestSpelling,
     consumer: Consumer,
     order: Order,
@@ -28,6 +29,9 @@ enum Maker {
     RsyncBTrailing,
     RsyncInclude,
     Ditto,
+    DittoRsrc,
+    PaxRw,
+    ScpR,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +40,8 @@ enum Wrapper {
     Nice,
     Timeout,
     BashC,
+    BraceAll,
+    BraceHead,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -128,7 +134,7 @@ impl ModelFs {
             return Some(link_path);
         }
 
-        if matches!(maker, Maker::RsyncAR) {
+        if matches!(maker, Maker::RsyncAR | Maker::PaxRw) {
             self.entries.entry(dest_path.clone()).or_insert(Entry::Dir);
             let target_base = dest_path.join(src_rel);
             return self.copy_subtree(&src_path, &target_base);
@@ -267,8 +273,12 @@ pub(crate) fn arb_case() -> impl Strategy<Value = Case> {
             Maker::RsyncBTrailing,
             Maker::RsyncInclude,
             Maker::Ditto,
+            Maker::DittoRsrc,
+            Maker::PaxRw,
+            Maker::ScpR,
         ]),
-        prop::sample::select(vec![Wrapper::Plain, Wrapper::Nice, Wrapper::Timeout, Wrapper::BashC]),
+        prop::sample::select(vec![Wrapper::Plain, Wrapper::Nice, Wrapper::Timeout, Wrapper::BashC, Wrapper::BraceAll, Wrapper::BraceHead]),
+        any::<bool>(),
         any::<bool>(),
         prop::sample::select(vec![
             DestSpelling::Bare,
@@ -305,10 +315,11 @@ pub(crate) fn arb_case() -> impl Strategy<Value = Case> {
             Order::Xargs,
         ]),
     )
-        .prop_map(|(maker, wrapper, src_is_dir, dest_spelling, consumer, order)| Case {
+        .prop_map(|(maker, wrapper, src_is_dir, reuse_plain_name, dest_spelling, consumer, order)| Case {
             maker,
             wrapper,
             src_is_dir,
+            reuse_plain_name,
             dest_spelling,
             consumer,
             order,
@@ -346,12 +357,20 @@ fn maker_cmd(maker: Maker, wrapper: Wrapper, src_is_dir: bool, dest: &str) -> St
         Maker::RsyncBTrailing => format!("rsync -a {src} {dest} -B 512"),
         Maker::RsyncInclude => format!("rsync -a --include foo {src} {dest}"),
         Maker::Ditto => format!("ditto {src} {dest}"),
+        Maker::DittoRsrc => format!("ditto -rsrc {src} {dest}"),
+        Maker::PaxRw => format!("pax -rw {src} {dest}"),
+        Maker::ScpR => format!("scp -r {src} {dest}"),
     };
     match wrapper {
         Wrapper::Plain => core,
         Wrapper::Nice => format!("nice {core}"),
         Wrapper::Timeout => format!("timeout 5 {core}"),
         Wrapper::BashC => format!("bash -c '{core}'"),
+        Wrapper::BraceAll => format!("{{{}}}", core.split_whitespace().collect::<Vec<_>>().join(",")),
+        Wrapper::BraceHead => {
+            let parts: Vec<&str> = core.split_whitespace().collect();
+            if parts.len() >= 2 { format!("{{{},{}}} {}", parts[0], parts[1], parts[2..].join(" ")) } else { core }
+        }
     }
 }
 
@@ -373,7 +392,20 @@ pub(crate) fn evaluate(case: &Case, root: &str, outside: &str) -> Evaluated {
     let outside_path = Path::new(outside);
     let dest = dest_text(case.dest_spelling, matches!(case.maker, Maker::CpRT));
     let mut fs = ModelFs::new(root_path, outside_path);
-    let link_path = fs.apply_maker(case.maker, case.src_is_dir, dest, outside_path);
+    let (link_path, make) = if case.reuse_plain_name && matches!(case.order, Order::And | Order::Semi) {
+        fs.entries.insert(join_norm(root_path, "a.txt"), Entry::Dir);
+        let stage_dest = if matches!(case.maker, Maker::CpRT) { "a.txt" } else { "a.txt/inner" };
+        let _ = fs.apply_maker(case.maker, case.src_is_dir, stage_dest, outside_path);
+        let dst_trim = dest.trim_end_matches('/');
+        let dst_path = join_norm(root_path, dst_trim);
+        let target_base = if matches!(fs.entries.get(&dst_path), Some(Entry::Dir)) { dst_path.join("a.txt") } else { dst_path };
+        let final_link = fs.copy_subtree(&join_norm(root_path, "a.txt"), &target_base);
+        fs.remove_subtree(&join_norm(root_path, "a.txt"));
+        let inner = maker_cmd(case.maker, case.wrapper, case.src_is_dir, stage_dest);
+        (final_link, format!("rm a.txt; mkdir a.txt; {inner}; mv a.txt {dst_trim}"))
+    } else {
+        (fs.apply_maker(case.maker, case.src_is_dir, dest, outside_path), maker_cmd(case.maker, case.wrapper, case.src_is_dir, dest))
+    };
     let link_rel = link_path
         .as_deref()
         .and_then(|p| p.strip_prefix(root_path).ok())
@@ -387,11 +419,10 @@ pub(crate) fn evaluate(case: &Case, root: &str, outside: &str) -> Evaluated {
         Consumer::RgFollow | Consumer::CpFollow | Consumer::ZipWalk | Consumer::TarFollow => fs.walk_reaches_outside_via_new_link(walk_dir),
     };
 
-    let make = maker_cmd(case.maker, case.wrapper, case.src_is_dir, dest);
     let use_cmd = consumer_cmd(case.consumer, &link_rel, walk_dir);
     let simple_use =
         matches!(case.consumer, Consumer::BashRun | Consumer::RgFollow | Consumer::CpFollow | Consumer::ZipWalk | Consumer::TarFollow);
-    let simple_make = !matches!(case.wrapper, Wrapper::BashC);
+    let simple_make = !matches!(case.wrapper, Wrapper::BashC) && !case.reuse_plain_name;
     let line = match case.order {
         Order::And => format!("{make} && {use_cmd}"),
         Order::Semi => format!("{make}; {use_cmd}"),
