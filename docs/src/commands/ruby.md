@@ -211,8 +211,8 @@
 
 Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
-- Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --multiply-processes, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
-- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -n, -o, -p, -r, -s, -t
+- Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
+- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --multiply-processes, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -m, -n, -o, -p, -r, -s, -t
 
 **Examples:**
 
@@ -275,7 +275,7 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 - **runner:help**: Flags: --help, -h
 - **secret**: Flags: --help, -h
 - **stats**: Flags: --help, -h
-- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --no-color, --no-warnings, --pride, --profile, --show-skips, --verbose, --warnings, -S, -b, -c, -d, -f, -h, -p, -v, -w. Valued: --environment, --exclude, --name, --seed, -e, -n, -s
+- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --junit, --no-color, --no-plugins, --no-warnings, --pride, --profile, --quiet, --show-skips, --trace, --verbose, --warnings, -S, -W, -W0, -W1, -W2, -b, -c, -d, -f, -h, -p, -q, -v, -w. Valued: --environment, --exclude, --include, --jobs, --name, --seed, -e, -i, -j, -n, -s, -x
 - **test:functionals**: Flags: --help, -h
 - **test:integration**: Flags: --help, -h
 - **test:system**: Flags: --help, -h

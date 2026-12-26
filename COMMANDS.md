@@ -9229,8 +9229,8 @@ Aliases: `glibtoolize`
 
 Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 
-- Allowed standalone flags: --allow-shlib-undefined, --allow-undefined, --as-needed, --build-id, --demangle, --eh-frame-hdr, --export-all, --gc-sections, --help, --no-as-needed, --no-demangle, --no-entry, --no-gc-sections, --no-threads, --no-undefined, --strip-all, --strip-debug, --threads, --version, -?, -Bdynamic, -Bstatic, -Bsymbolic, -S, -h, -nostdlib, -pie, -r, -s, -shared, -static, -v
-- Allowed valued flags: --Map, --dependency-file, --dynamic-linker, --export, --plugin, --reproduce, --rpath, --script, --soname, -L, -Map, -T, -arch, -dependency-file, -dynamic-linker, -e, -framework, -l, -m, -o, -platform_version, -plugin, -reproduce, -rpath, -soname, -syslibroot, -u, -z
+- Allowed standalone flags: --allow-shlib-undefined, --allow-undefined, --as-needed, --build-id, --demangle, --eh-frame-hdr, --end-group, --export-all, --gc-sections, --help, --no-as-needed, --no-demangle, --no-entry, --no-gc-sections, --no-threads, --no-undefined, --no-whole-archive, --start-group, --strip-all, --strip-debug, --threads, --version, --whole-archive, -?, -Bdynamic, -Bstatic, -Bsymbolic, -S, -dead_strip, -h, -no_compact_unwind, -nostdlib, -pie, -r, -s, -shared, -static, -v
+- Allowed valued flags: --Map, --dependency-file, --dynamic-linker, --export, --plugin, --reproduce, --rpath, --script, --soname, -L, -Map, -T, -arch, -dependency-file, -dynamic-linker, -e, -force_load, -framework, -l, -m, -o, -platform_version, -plugin, -reproduce, -rpath, -soname, -stack_size, -syslibroot, -u, -undefined, -z
 
 **Examples:**
 
@@ -10619,8 +10619,8 @@ Aliases: `pico`, `rnano`
 ### `nasm`
 <p class="cmd-url"><a href="https://www.nasm.us/">https://www.nasm.us/</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -E, -M, -MG, -MP, -h, -hf, -s, -t, -v, -w
-- Allowed valued flags: -D, -F, -I, -MD, -MF, -MQ, -MT, -U, -Z, -d, -f, -i, -l, -o
+- Allowed standalone flags: --help, --version, -?, -E, -M, -MG, -MP, -h, -hf, -s, -t, -v, -w, -MD
+- Allowed valued flags: -D, -F, -I, -MF, -MQ, -MT, -U, -Z, -d, -f, -i, -l, -o, -MD
 
 **Examples:**
 
@@ -11922,8 +11922,8 @@ Aliases: `god`
 
 Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 
-- Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --multiply-processes, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
-- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -n, -o, -p, -r, -s, -t
+- Allowed standalone flags: --combine-stderr, --first-is-1, --help, --isolate, --non-parallel, --prefix-output-with-test-env-number, --quiet, --serialize-stdout, --single, --verbose, --verbose-command, --verbose-process-command, --verbose-rerun-command, -h, -i, -q
+- Allowed valued flags: --group-by, --ignore-tags, --isolate-n, --multiply-processes, --nice, --only-group, --pattern, --pattern-exclude, --processes, --runtime-log, --specify-groups, --suffix, --test-options, --type, -m, -n, -o, -p, -r, -s, -t
 
 **Examples:**
 
@@ -13570,7 +13570,7 @@ Aliases: `python`
 - **runner:help**: Flags: --help, -h
 - **secret**: Flags: --help, -h
 - **stats**: Flags: --help, -h
-- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --no-color, --no-warnings, --pride, --profile, --show-skips, --verbose, --warnings, -S, -b, -c, -d, -f, -h, -p, -v, -w. Valued: --environment, --exclude, --name, --seed, -e, -n, -s
+- **test**: Flags: --backtrace, --color, --defer-output, --fail-fast, --help, --junit, --no-color, --no-plugins, --no-warnings, --pride, --profile, --quiet, --show-skips, --trace, --verbose, --warnings, -S, -W, -W0, -W1, -W2, -b, -c, -d, -f, -h, -p, -q, -v, -w. Valued: --environment, --exclude, --include, --jobs, --name, --seed, -e, -i, -j, -n, -s, -x
 - **test:functionals**: Flags: --help, -h
 - **test:integration**: Flags: --help, -h
 - **test:system**: Flags: --help, -h
@@ -14164,7 +14164,7 @@ Aliases: `grmdir`
 ### `rspec`
 <p class="cmd-url"><a href="https://rspec.info/documentation/">https://rspec.info/documentation/</a></p>
 
-- Allowed standalone flags: --backtrace, --bisect, --drb, --dry-run, --fail-fast, --force-color, --force-colour, --help, --init, --next-failure, --no-color, --no-colour, --no-drb, --no-fail-fast, --no-profile, --only-failures, --profile, --version, --warnings, -X, -b, -h, -n, -p, -v, -w
+- Allowed standalone flags: --backtrace, --bisect, --color, --colour, --drb, --dry-run, --fail-fast, --force-color, --force-colour, --help, --init, --next-failure, --no-color, --no-colour, --no-drb, --no-fail-fast, --no-profile, --only-failures, --profile, --version, --warnings, -X, -b, -c, -h, -n, -p, -v, -w
 - Allowed valued flags: --bisect, --default-path, --deprecation-out, --drb-port, --error-exit-code, --example, --example-matches, --exclude-pattern, --fail-fast, --failure-exit-code, --format, --options, --order, --out, --pattern, --profile, --require, --seed, --tag, -E, -I, -O, -P, -e, -f, -o, -p, -r, -t
 - Bare invocation allowed
 
@@ -18507,8 +18507,8 @@ Aliases: `lzmore`
 ### `yasm`
 <p class="cmd-url"><a href="https://yasm.tortall.net/">https://yasm.tortall.net/</a></p>
 
-- Allowed standalone flags: --help, --version, -?, -M, -e, -h, -s, -w
-- Allowed valued flags: -D, -E, -I, -L, -U, -X, -a, -f, -g, -i, -l, -m, -o, -p, -r
+- Allowed standalone flags: --help, --version, -?, -M, -e, -h, -s, -w, -MD
+- Allowed valued flags: -D, -E, -I, -L, -U, -X, -a, -f, -g, -i, -l, -m, -o, -p, -r, -MD
 
 **Examples:**
 
