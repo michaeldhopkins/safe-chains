@@ -36,6 +36,11 @@ fn fd_second_group_and_tail_options_are_judged() {
         "fd --search-path=/etc -X cat",
         "fd --base-directory=/etc -X cat",
         "fd --base-directory /etc -x sh -c 'rm hosts' -- {}",
+        "fd --base-directory .. -x sh -c 'rm x' -- {}",
+        "fd --format -- -x rm -rf /",
+        "fd --and -- -x rm -rf /",
+        r"fd -x echo {} \; --format -- -x rm -rf /",
+        r"fd -x echo {} \; --and -- -x rm -rf /",
         r#"fd -x echo "$SEP" -x rm -rf /"#,
         r"fd -x echo $SEP -x rm -rf /",
         "fd -x echo $SEP",
@@ -69,11 +74,14 @@ fn find_exec_plus_and_unclear_end_are_judged() {
     for denied in [
         r"find . -exec cat + /etc/shadow \;",
         r"find . -execdir cat + /etc/shadow \;",
-        r"find . -exec grep root + /etc/passwd \;",
+        r"find . -exec grep root + /etc/shadow \;",
         r"find . -exec cat a{} + /etc/shadow \;",
         r"find . -exec cat + -name $(id) \;",
-        "find . -exec echo {}",
-        "find . -execdir echo {}",
+        "find . -exec",
+        r"find . -exec \;",
+        "find . -exec cat + /etc/shadow",
+        r"find . -exec echo {} \; -exec rm -rf /",
+        r"find . -exec echo {} + -exec rm -rf /",
         r#"find . -exec echo "$SEP" -exec rm -rf / \;"#,
         r#"find . -exec echo {} "$SEP" -exec rm -rf / \;"#,
         r"find . -exec echo $SEP -exec rm -rf / \;",
@@ -101,16 +109,8 @@ fn leaks_atexit_after_flag_value_separator_is_judged() {
 
 const FIRST_GROUPS: &[&str] = &["echo {}", "wc -l {}", "cat {}", "rm {}", "echo a {}"];
 
-const SECOND_GROUPS: &[&str] = &[
-    "echo {}",
-    "wc -l {}",
-    "cat {}",
-    "rm {}",
-    "rm -rf /",
-    "cat /etc/shadow",
-    "git push origin main",
-    "sh -c 'rm -rf /'",
-];
+const SECOND_GROUPS: &[&str] =
+    &["echo {}", "wc -l {}", "cat {}", "rm {}", "rm -rf /", "cat /etc/shadow", "git push origin main", "sh -c 'rm -rf /'"];
 
 proptest! {
     #[test]

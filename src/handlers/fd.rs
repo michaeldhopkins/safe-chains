@@ -7,51 +7,130 @@ use crate::parse::Token;
 use crate::registry;
 use crate::verdict::{SafetyLevel, Verdict};
 
-const EXEC_FLAGS: &[&str] = &["-x", "--exec", "-X", "--exec-batch"];
+struct FdParsed<'a> {
+    own: Vec<Token>,
+    groups: Vec<Vec<&'a str>>,
+    bases: Vec<&'a str>,
+    base_dirs: Vec<&'a str>,
+}
 
-pub fn check_fd(tokens: &[Token]) -> Verdict {
-    let Some(xi) = tokens.iter().position(|t| EXEC_FLAGS.contains(&t.as_str())) else {
-        // No exec: a plain search — validate flags against the TOML grammar.
-        return registry::try_fallback_grammar("fd", tokens).unwrap_or(Verdict::Denied);
+fn exec_kind_of(word: &str) -> Option<bool> {
+    match word {
+        "-x" | "--exec" => Some(false),
+        "-X" | "--exec-batch" => Some(true),
+        _ => None,
+    }
+}
+
+pub(crate) fn is_unclear_group_token(word: &str) -> bool {
+    crate::cst::opaque::is_flag_probe(word) || word == crate::parse::UNKNOWN_CONTENT || crate::cst::check::is_opaque_value(word)
+}
+
+fn fd_takes_next_word(word: &str) -> bool {
+    let Some((standalone, valued)) = registry::fallback_flag_sets("fd") else {
+        return true;
     };
-    // The pre-exec portion is an ordinary fd search; its flags must still be valid (an unknown
-    // flag denies) — reuse the same grammar on just that slice.
-    match registry::try_fallback_grammar("fd", &tokens[..xi]) {
-        Some(Verdict::Allowed(_)) => {}
-        _ => return Verdict::Denied,
+    if crate::policy::takes_next_word(standalone, valued, word) {
+        return true;
     }
-    // The exec command runs to a `;`/`+` terminator or the end of the line.
-    let cmd_start = xi + 1;
-    let cmd_end = tokens[cmd_start..]
+    if !word.starts_with('-') || word.starts_with("--") || word.len() <= 2 {
+        return false;
+    }
+    let letters: Vec<char> = word[1..].chars().collect();
+    letters
         .iter()
-        .position(|t| *t == ";" || *t == "+")
-        .map(|p| cmd_start + p)
-        .unwrap_or(tokens.len());
-    let exec: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
-    // Words after the terminator are not read, and fd runs a second `-x` found among them.
-    let trailing = cmd_end + 1 < tokens.len();
-    if cmd_start >= cmd_end || trailing || climbs_past_placeholder(&exec) {
-        return Verdict::Denied;
+        .position(|c| valued.iter().any(|v| v.len() == 2 && v.ends_with(*c)))
+        .is_some_and(|at| at + 1 == letters.len())
+}
+
+fn parse_fd(tokens: &[Token]) -> Option<FdParsed<'_>> {
+    let mut own = vec![tokens.first()?.clone()];
+    let mut groups = Vec::new();
+    let mut bases = Vec::new();
+    let mut base_dirs = Vec::new();
+    let mut exec_kind: Option<bool> = None;
+    let mut after_dd = false;
+    let mut prev_takes_value = false;
+    let mut i = 1;
+    while i < tokens.len() {
+        let s = tokens[i].as_str();
+        if after_dd {
+            own.push(tokens[i].clone());
+            bases.push(s);
+            i += 1;
+            continue;
+        }
+        if s == "--" {
+            if prev_takes_value {
+                return None;
+            }
+            after_dd = true;
+            own.push(tokens[i].clone());
+            i += 1;
+            continue;
+        }
+        if let Some(batch) = exec_kind_of(s) {
+            if exec_kind.is_some_and(|prev| prev != batch) {
+                return None;
+            }
+            exec_kind = Some(batch);
+            let cmd_start = i + 1;
+            let terminator = tokens[cmd_start..].iter().position(|t| *t == ";");
+            let cmd_end = terminator.map_or(tokens.len(), |p| cmd_start + p);
+            let group: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
+            if group.is_empty() || climbs_past_placeholder(&group) || group.iter().any(|w| is_unclear_group_token(w)) {
+                return None;
+            }
+            groups.push(group);
+            prev_takes_value = false;
+            i = terminator.map_or(tokens.len(), |_| cmd_end + 1);
+            continue;
+        }
+        if let Some(val) = s.strip_prefix("--search-path=") {
+            bases.push(val);
+            prev_takes_value = false;
+        } else if let Some(val) = s.strip_prefix("--base-directory=") {
+            bases.push(val);
+            base_dirs.push(val);
+            prev_takes_value = false;
+        } else if s == "--base-directory" || s == "--search-path" {
+            own.push(tokens[i].clone());
+            if let Some(next) = tokens.get(i + 1)
+                && exec_kind_of(next.as_str()).is_none()
+                && *next != "--"
+            {
+                own.push(next.clone());
+                bases.push(next.as_str());
+                if s == "--base-directory" {
+                    base_dirs.push(next.as_str());
+                }
+                prev_takes_value = false;
+                i += 2;
+                continue;
+            }
+            prev_takes_value = true;
+            i += 1;
+            continue;
+        } else {
+            if !s.starts_with('-') {
+                bases.push(s);
+            }
+            prev_takes_value = !prev_takes_value && fd_takes_next_word(s);
+        }
+        own.push(tokens[i].clone());
+        i += 1;
     }
-    // `{}` is substituted with each matched path, which lives UNDER fd's search path(s). Bind it to
-    // a path under each — deny-absorbing, so a system/home search denies. Every bare pre-exec operand
-    // is a candidate base (the pattern is benign worktree, `--search-path`/`--base-directory` VALUES
-    // are real bases), plus fd's default `.`.
-    let mut bases: Vec<&str> = tokens[1..xi].iter().map(Token::as_str).filter(|s| !s.starts_with('-')).collect();
-    bases.push(".");
-    // With no `{}` placeholder, fd APPENDS each matched path as a trailing argument (`fd -X cat`
-    // runs `cat <matches>`), so the path must still be bound in that form or a `/etc` search leaks.
-    let has_placeholder = tokens[cmd_start..cmd_end].iter().any(|t| t.as_str().contains('{'));
-    let words: Vec<&str> = tokens[1..xi].iter().map(Token::as_str).collect();
-    let hidden = crate::engine::resolve::frozen_reach::fd_lists_hidden(&words);
-    let follow = crate::engine::resolve::frozen_reach::fd_follows(&words);
-    let walk = crate::engine::resolve::frozen_walk::Walk::items(hidden, follow);
+    Some(FdParsed { own, groups, bases, base_dirs })
+}
+
+fn judge_group(exec: &[&str], bases: &[&str], walk: crate::engine::resolve::frozen_walk::Walk) -> Verdict {
+    let has_placeholder = exec.iter().any(|t| t.contains('{'));
     let judge = |bound: &str, shield: bool| {
-        let mut words: Vec<String> = tokens[cmd_start..cmd_end]
+        let mut words: Vec<String> = exec
             .iter()
             .map(|t| {
-                let word = bind_placeholders(t.as_str(), bound);
-                if shield { synthetic_operand(&word, t.as_str(), bound) } else { word }
+                let word = bind_placeholders(t, bound);
+                if shield { synthetic_operand(&word, t, bound) } else { word }
             })
             .collect();
         if !has_placeholder {
@@ -61,7 +140,7 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
         crate::argv_verdict(&shell_words::join(&words))
     };
     let mut level = SafetyLevel::Inert;
-    for base in &bases {
+    for base in bases {
         match crate::engine::resolve::frozen_reach::judged_over(base, walk, |bound| judge(bound, true)) {
             Verdict::Denied => return Verdict::Denied,
             Verdict::Allowed(l) => level = level.max(l),
@@ -69,13 +148,50 @@ pub fn check_fd(tokens: &[Token]) -> Verdict {
     }
     let level = refused_as_an_option(
         Verdict::Allowed(level),
-        &exec,
+        exec,
         |word| word.starts_with("{/}") || word.starts_with("{/.}"),
         |words| crate::argv_verdict(&shell_words::join(words)),
     );
-    // A match's name is text nobody has seen, so the command must also stand one that is code.
     let embedded = exec.iter().any(|w| w.contains('{') && !matches!(*w, "{}" | "{/}" | "{//}" | "{.}" | "{/.}"));
     crate::cst::opaque::refused_as_any_content(level, embedded, |probe| judge(probe, false))
+}
+
+pub fn check_fd(tokens: &[Token]) -> Verdict {
+    let Some(parsed) = parse_fd(tokens) else {
+        return Verdict::Denied;
+    };
+    if parsed.groups.is_empty() {
+        return registry::try_fallback_grammar("fd", tokens).unwrap_or(Verdict::Denied);
+    }
+    match registry::try_fallback_grammar("fd", &parsed.own) {
+        Some(Verdict::Allowed(_)) => {}
+        _ => return Verdict::Denied,
+    }
+    let mut bases = parsed.bases;
+    bases.push(".");
+    let words: Vec<&str> = parsed.own[1..].iter().map(Token::as_str).collect();
+    let hidden = crate::engine::resolve::frozen_reach::fd_lists_hidden(&words);
+    let follow = crate::engine::resolve::frozen_reach::fd_follows(&words);
+    let walk = crate::engine::resolve::frozen_walk::Walk::items(hidden, follow);
+    let mut verdict = Verdict::Allowed(SafetyLevel::Inert);
+    for group in &parsed.groups {
+        verdict = verdict.combine(judge_group(group, &bases, walk));
+        if !verdict.is_allowed() {
+            return Verdict::Denied;
+        }
+    }
+    for dir in &parsed.base_dirs {
+        let joined = crate::pathctx::join_cwd_chdir(crate::pathctx::cwd().as_deref(), dir)
+            .or_else(|| dir.split('/').any(|part| part == "..").then(|| crate::pathctx::UNRESOLVED_CWD.to_string()));
+        let _there = crate::pathctx::enter_cwd(joined);
+        for group in &parsed.groups {
+            verdict = verdict.combine(judge_group(group, &["."], walk));
+            if !verdict.is_allowed() {
+                return Verdict::Denied;
+            }
+        }
+    }
+    verdict
 }
 
 /// `verdict`, refused when a flag nobody declares is refused where a word that is a bare file name

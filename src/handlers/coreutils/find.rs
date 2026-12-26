@@ -16,6 +16,13 @@ use crate::verdict::{SafetyLevel, Verdict};
 // walk would fail to skip its value — over-denying at best, or (if the value were an action)
 // swallowing it silently.
 
+pub(crate) fn exec_terminator(words: &[&str]) -> Option<usize> {
+    words
+        .iter()
+        .enumerate()
+        .position(|(idx, &w)| w == ";" || (w == "+" && idx > 0 && words[idx - 1] == "{}"))
+}
+
 pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict {
     // find's `{}` placeholder is substituted with each traversed path, which lives UNDER
     // find's path operand. So the nested command's locus is find's traversal scope, not a
@@ -42,16 +49,14 @@ pub(in crate::handlers::coreutils) fn is_safe_find(tokens: &[Token]) -> Verdict 
         // `-exec`/`-execdir`: delegate to the inner command, bound to each traversal base.
         if s == "-exec" || s == "-execdir" {
             let cmd_start = i + 1;
-            let cmd_end = tokens[cmd_start..]
-                .iter()
-                .position(|t| *t == ";" || *t == "+")
-                .map(|p| cmd_start + p)
-                .unwrap_or(tokens.len());
-            let exec: Vec<&str> = tokens[cmd_start..cmd_end].iter().map(Token::as_str).collect();
-            if cmd_start >= cmd_end {
+            let rest: Vec<&str> = tokens[cmd_start..].iter().map(Token::as_str).collect();
+            let rel_end = exec_terminator(&rest).unwrap_or(rest.len());
+            let cmd_end = cmd_start + rel_end;
+            let exec = &rest[..rel_end];
+            if exec.is_empty() || exec.iter().any(|w| crate::handlers::fd::is_unclear_group_token(w)) {
                 return Verdict::Denied;
             }
-            match judge_exec_action(&exec, &bases, s == "-execdir", maxdepth_zero, walk) {
+            match judge_exec_action(exec, &bases, s == "-execdir", maxdepth_zero, walk) {
                 Verdict::Denied => return Verdict::Denied,
                 Verdict::Allowed(l) => level = level.max(l),
             }

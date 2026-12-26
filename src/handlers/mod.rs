@@ -168,11 +168,14 @@ pub(crate) fn dispatch_leaf(tokens: &[Token]) -> Verdict {
 
 /// `leaks --atExit -- CMD` runs CMD.
 fn runs_after_the_separator(tokens: &[Token], flags: &[&str]) -> bool {
-    let Some(end) = tokens.iter().position(|t| *t == "--") else {
+    let Some(at) = tokens.iter().position(|t| flags.contains(&t.as_str())) else {
         return false;
     };
-    let words = &tokens[end + 1..];
-    tokens[..end].iter().any(|t| flags.contains(&t.as_str())) && !words.is_empty() && !runs_approved(&[], words)
+    let Some(rel) = tokens[at + 1..].iter().position(|t| *t == "--") else {
+        return tokens[1..at].iter().any(|t| *t == "--");
+    };
+    let words = &tokens[at + 1 + rel + 1..];
+    !words.is_empty() && !runs_approved(&[], words)
 }
 
 /// gotestsum hands the words after `--` to `go test`, or with `--raw-command` runs them.

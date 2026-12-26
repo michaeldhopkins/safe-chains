@@ -132,15 +132,18 @@ fn prune_prefix<'a, 'b>(expr: &'b [&'a str]) -> Option<(Pruned, &'b [&'a str])> 
 
 /// Whether `expr` has an alternative, a list or a group outside an action's own command.
 fn alternates(expr: &[&str]) -> bool {
-    let mut words = expr.iter();
-    while let Some(w) = words.next() {
-        if matches!(*w, "-exec" | "-execdir" | "-ok" | "-okdir") {
-            words.by_ref().find(|w| matches!(**w, ";" | "+"));
+    let mut i = 0;
+    while i < expr.len() {
+        let w = expr[i];
+        if matches!(w, "-exec" | "-execdir" | "-ok" | "-okdir") {
+            let rest = &expr[i + 1..];
+            i += 1 + super::find::exec_terminator(rest).map_or(rest.len(), |end| end + 1);
             continue;
         }
-        if matches!(*w, "-o" | "-or" | "," | "(" | ")") {
+        if matches!(w, "-o" | "-or" | "," | "(" | ")") {
             return true;
         }
+        i += 1;
     }
     false
 }

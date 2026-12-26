@@ -120,14 +120,14 @@ fn find_slot(tokens: &[Token], index: usize) -> Slot {
             continue;
         }
         if EXEC.contains(&word) {
-            i += 1;
-            while i < tokens.len() && !matches!(tokens[i].as_str(), "+" | ";") {
-                if index == i {
-                    return Slot::Effect;
-                }
-                i += 1;
+            let cmd_start = i + 1;
+            let rest: Vec<&str> = tokens[cmd_start..].iter().map(Token::as_str).collect();
+            let rel_end = crate::handlers::coreutils::find::exec_terminator(&rest).unwrap_or(rest.len());
+            let cmd_end = cmd_start + rel_end;
+            if index >= cmd_start && index < cmd_end {
+                return Slot::Effect;
             }
-            i += 1;
+            i = cmd_end + 1;
             continue;
         }
         if word.starts_with('-') {
@@ -370,7 +370,9 @@ mod tests {
             (&["find", ".", "-name", "x", "-exec", "echo", "{}", ";", "-print"], "EUDUEEUU"),
             (&["find", "-name", "-exec", "x", ";"], "UDEE"),
             (&["find", "-exec", "echo"], "UE"),
-            (&["find", "-exec", "a", "+", "b"], "UEUE"),
+            (&["find", "-exec", "a", "+", "b"], "UEEE"),
+            (&["find", "-exec", "a", "{}", "+", "b"], "UEEUE"),
+            (&["find", "-exec", "a", "+", "-name", "x", ";"], "UEEEEU"),
         ];
         for &(words, expected) in cases {
             assert_eq!(row(find_slot, words), expected, "{words:?}");
