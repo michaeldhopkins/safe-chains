@@ -58,7 +58,7 @@ tempfile = { version = "3", optional = true }
 safe-chains = { path = ".", features = ["test-home"] }
 clap_complete = "4"
 clap_mangen = "0.3"
-expectrl = "0.8"
+expectrl = "0.9"
 proptest = "1.10.0"
 # syn + proc-macro2: tests/file_length.rs parses this crate's own source rather than scanning its
 # text. Every text rule the gate has been written with was fooled by ordinary code — a `}` in
