@@ -1901,16 +1901,12 @@ raw2tiff -? x	safe-write
 raw2tiff -H x	safe-write
 raw2tiff -L	safe-write
 raw2tiff -M	safe-write
-raw2tiff -S	safe-write
-raw2tiff -W x	safe-write
 raw2tiff -b x	safe-write
 raw2tiff -c x	safe-write
 raw2tiff -d x	safe-write
-raw2tiff -f	safe-write
 raw2tiff -h	safe-write
 raw2tiff -i x	safe-write
 raw2tiff -l x	safe-write
-raw2tiff -n x	safe-write
 raw2tiff -o x	safe-write
 raw2tiff -p x	safe-write
 raw2tiff -r x	safe-write

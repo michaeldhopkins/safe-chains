@@ -2835,7 +2835,7 @@ lockstat --version	denied
 lockstat -A	inert
 lockstat -A -C	inert
 lockstat -A -D x	inert
-lockstat -A x	inert
+lockstat -A x	denied
 lockstat -C	inert
 lockstat -D x	inert
 lockstat -E	inert
@@ -2862,7 +2862,7 @@ lockstat -s x	inert
 lockstat -t	inert
 lockstat -w	inert
 lockstat -x x	inert
-lockstat x	inert
+lockstat x	denied
 locust	denied
 locust --help	inert
 locust --help --version	inert

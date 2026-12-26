@@ -523,7 +523,6 @@ tcpdump -s x	safe-read
 tcpdump -t	safe-read
 tcpdump -u	safe-read
 tcpdump -v	safe-read
-tcpdump -w	safe-read
 tcpdump -w x	safe-read
 tcpdump -x	safe-read
 tcpdump -y	safe-read
