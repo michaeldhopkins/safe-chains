@@ -6,13 +6,13 @@ researched_version = "rspec-core main branch (2026-05; option_parser.rb authorit
 level = "SafeRead"
 bare = true
 standalone = [
-    "--backtrace", "--bisect", "--drb", "--dry-run",
+    "--backtrace", "--bisect", "--color", "--colour", "--drb", "--dry-run",
     "--fail-fast", "--force-color", "--force-colour",
     "--help", "--init", "--next-failure",
     "--no-color", "--no-colour", "--no-drb", "--no-fail-fast",
     "--no-profile", "--only-failures", "--profile",
     "--version", "--warnings",
-    "-X", "-b", "-h", "-n", "-p", "-v", "-w",
+    "-X", "-b", "-c", "-h", "-n", "-p", "-v", "-w",
 ]
 valued = [
     "--bisect", "--default-path", "--deprecation-out",

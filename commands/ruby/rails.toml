@@ -242,13 +242,15 @@ level = "SafeRead"
 bare = true
 standalone = [
     "--backtrace", "--color", "--defer-output", "--fail-fast",
-    "--help", "--no-color", "--no-warnings", "--pride", "--profile",
-    "--show-skips", "--verbose", "--warnings",
-    "-S", "-b", "-c", "-d", "-f", "-h", "-p", "-v", "-w",
+    "--help", "--junit", "--no-color", "--no-plugins", "--no-warnings",
+    "--pride", "--profile", "--quiet", "--show-skips", "--trace",
+    "--verbose", "--warnings",
+    "-S", "-W", "-W0", "-W1", "-W2", "-b", "-c", "-d", "-f", "-h", "-p",
+    "-q", "-v", "-w",
 ]
 valued = [
-    "--environment", "--exclude", "--name", "--seed",
-    "-e", "-n", "-s",
+    "--environment", "--exclude", "--include", "--jobs", "--name", "--seed",
+    "-e", "-i", "-j", "-n", "-s", "-x",
 ]
 
 [[command.sub]]

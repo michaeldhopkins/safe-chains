@@ -8,7 +8,7 @@ level = "SafeRead"
 bare = false
 standalone = [
     "--combine-stderr", "--first-is-1", "--help",
-    "--isolate", "--multiply-processes", "--non-parallel",
+    "--isolate", "--non-parallel",
     "--prefix-output-with-test-env-number", "--quiet",
     "--serialize-stdout", "--single", "--verbose",
     "--verbose-command", "--verbose-process-command",
@@ -17,10 +17,10 @@ standalone = [
 ]
 valued = [
     "--group-by", "--ignore-tags", "--isolate-n",
-    "--nice", "--only-group", "--pattern",
+    "--multiply-processes", "--nice", "--only-group", "--pattern",
     "--pattern-exclude", "--processes", "--runtime-log",
     "--specify-groups", "--suffix", "--test-options", "--type",
-    "-n", "-o", "-p", "-r", "-s", "-t",
+    "-m", "-n", "-o", "-p", "-r", "-s", "-t",
 ]
 examples_safe = [
     "parallel_rspec spec",
@@ -34,4 +34,4 @@ examples_denied = [
 
 [command.path_gate]
 positional = "exec"
-flags = { "--runtime-log" = "write", "-r" = "write", "--group-by" = "ignore", "--ignore-tags" = "ignore", "--isolate-n" = "ignore", "--nice" = "ignore", "--only-group" = "ignore", "--pattern" = "ignore", "--pattern-exclude" = "ignore", "--processes" = "ignore", "--specify-groups" = "ignore", "--suffix" = "ignore", "--test-options" = "ignore", "--type" = "ignore", "-n" = "ignore", "-o" = "ignore", "-p" = "ignore", "-s" = "ignore", "-t" = "ignore" }
+flags = { "--runtime-log" = "write", "-r" = "write", "--group-by" = "ignore", "--ignore-tags" = "ignore", "--isolate-n" = "ignore", "--multiply-processes" = "ignore", "--nice" = "ignore", "--only-group" = "ignore", "--pattern" = "ignore", "--pattern-exclude" = "ignore", "--processes" = "ignore", "--specify-groups" = "ignore", "--suffix" = "ignore", "--test-options" = "ignore", "--type" = "ignore", "-m" = "ignore", "-n" = "ignore", "-o" = "ignore", "-p" = "ignore", "-s" = "ignore", "-t" = "ignore" }

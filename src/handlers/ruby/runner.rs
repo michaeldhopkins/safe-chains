@@ -211,6 +211,11 @@ pub(crate) fn walk_options<'a>(
             i += 1;
             continue;
         }
+        if let Some(decl) = find_s(w).filter(|_| w.len() > 2) {
+            items.push(WalkItem::Option { flag: decl, value: None, glued: false, prefix: "", start: i, step: 1 });
+            i += 1;
+            continue;
+        }
         let bytes = w.as_bytes();
         let (mut j, mut step, mut saw_valued) = (1, 1, false);
         while j < bytes.len() {
@@ -244,6 +249,13 @@ pub(crate) fn walk_options<'a>(
     Ok(items)
 }
 
+fn is_positive_number(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        && value.bytes().filter(|&b| b == b'.').count() <= 1
+        && value.bytes().any(|b| b.is_ascii_digit())
+}
+
 pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: impl FnOnce(&[Token]) -> Verdict) -> Verdict {
     if cmd != "parallel_test" {
         return dispatch(tokens);
@@ -256,12 +268,34 @@ pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: 
     };
     let mut all_test = tokens[0].command_name() == "parallel_test";
     for item in &items {
-        if let WalkItem::Option { flag: "-t" | "--type", value, .. } = *item {
-            let Some(v) = value else { return Verdict::Denied };
-            if !matches!(v, "test" | "rspec" | "cucumber" | "spinach") {
-                return Verdict::Denied;
+        match *item {
+            WalkItem::Option { flag: "-t" | "--type", value, .. } => {
+                let Some(v) = value else { return Verdict::Denied };
+                if !matches!(v, "test" | "rspec" | "cucumber" | "spinach") {
+                    return Verdict::Denied;
+                }
+                all_test &= v == "test";
             }
-            all_test &= v == "test";
+            WalkItem::Option { flag: "-m" | "--multiply-processes", value, glued, .. } => {
+                let Some(v) = value else { return Verdict::Denied };
+                let num = if glued { v.strip_prefix('=').unwrap_or(v) } else { v };
+                if !is_positive_number(num) {
+                    return Verdict::Denied;
+                }
+            }
+            WalkItem::Option { flag: "-r" | "--runtime-log", value, glued, .. } => {
+                let Some(v) = value else { return Verdict::Denied };
+                let path = if glued { v.strip_prefix('=').unwrap_or(v) } else { v };
+                if crate::pathgate::judge_operand(crate::pathgate::Role::Write, path) {
+                    return Verdict::Denied;
+                }
+            }
+            WalkItem::Positional { start } => {
+                if crate::pathgate::judge_operand(crate::pathgate::Role::Exec, tokens[start + 1].as_str()) {
+                    return Verdict::Denied;
+                }
+            }
+            _ => {}
         }
     }
     let opt_ok = |v: &str| rspec_options_str_is_safe(v) || (all_test && testopts_is_safe(v));
@@ -271,10 +305,13 @@ pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: 
             WalkItem::Separator { start } => {
                 let sep = start + 1;
                 let rest: Vec<&str> = tokens[sep + 1..].iter().map(Token::as_str).collect();
-                if !rest
-                    .split(|w| *w == "--")
-                    .all(|c| !c.iter().any(|w| w.starts_with('-')) || rspec_options_are_safe(c))
-                {
+                if !rest.split(|w| *w == "--").all(|c| {
+                    if c.iter().any(|w| w.starts_with('-')) {
+                        rspec_options_are_safe(c)
+                    } else {
+                        c.iter().all(|w| !crate::pathgate::judge_operand(crate::pathgate::Role::Exec, w))
+                    }
+                }) {
                     return Verdict::Denied;
                 }
                 out.extend_from_slice(&tokens[sep..]);
@@ -282,7 +319,8 @@ pub(crate) fn parallel_dispatch_prepared(cmd: &str, tokens: &[Token], dispatch: 
             WalkItem::Positional { start } => out.push(tokens[start + 1].clone()),
             WalkItem::Option { flag: flag @ ("-o" | "--test-options"), value, glued, prefix, .. } => {
                 let Some(v) = value else { return Verdict::Denied };
-                if !opt_ok(v) || (glued && v.strip_prefix('=').is_some_and(|s| !opt_ok(s))) {
+                let val = if glued { v.strip_prefix('=').unwrap_or(v) } else { v };
+                if (glued && v.starts_with('=') && val.starts_with('=')) || !opt_ok(val) {
                     return Verdict::Denied;
                 }
                 if !prefix.is_empty() {

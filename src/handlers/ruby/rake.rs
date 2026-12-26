@@ -158,10 +158,10 @@ fn rails_test_flags_refused(sub: &str, tokens: &[Token]) -> bool {
     };
     items.into_iter().any(|item| match item {
         super::runner::WalkItem::Option { flag: "-e" | "--environment", value, .. } => value != Some("test"),
-        super::runner::WalkItem::Option { flag: "-n" | "--name" | "--exclude", value, glued, .. } => {
+        super::runner::WalkItem::Option { flag: "-n" | "--name" | "-i" | "--include" | "-x" | "--exclude", value, glued, .. } => {
             value.is_none_or(|v| name_filter_reads_like_path(v) || (glued && v.strip_prefix('=').is_some_and(name_filter_reads_like_path)))
         }
-        super::runner::WalkItem::Option { flag: "-s" | "--seed", value, .. } => !value.is_some_and(super::runner::is_digits),
+        super::runner::WalkItem::Option { flag: "-s" | "--seed" | "-j" | "--jobs", value, .. } => !value.is_some_and(super::runner::is_digits),
         _ => false,
     })
 }
