@@ -1168,7 +1168,6 @@ tcpdump	-M
 tcpdump	-Q
 tcpdump	-r
 tcpdump	-s
-tcpdump	-w
 tcpdump	-W
 tcpdump	-y
 tcpdump	-Z

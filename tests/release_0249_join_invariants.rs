@@ -191,7 +191,7 @@ fn joined_conflict_intersections_keep_both_rules() {
         "X=a; [[ a = (#b)(a) ]]; cat $match",
         "for x in a a; do export RAILS_ENV=production; rake test; done",
         "for x in a a; do bash q/x.sh; cp -P a/b/ol q; done",
-        "cd a/b/dl/.. && cat .x",
+        "cd a/b/dl/.. && bash x.sh",
     ];
     let leaked: Vec<&str> = must_ask.into_iter().filter(|line| fx.approves(line)).collect();
     assert!(leaked.is_empty(), "joined intersection rules leaked ({}):\n  {}", leaked.len(), leaked.join("\n  "));

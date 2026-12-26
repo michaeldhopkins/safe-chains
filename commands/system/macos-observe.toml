@@ -106,10 +106,12 @@ valued = ["-p"]
 
 [[command]]
 name = "lockstat"
-description = "DTrace front-end that reports kernel lock contention, hold, and profile-interrupt statistics. Requires root because it loads DTrace probes into the running kernel. Read-only — observes lock activity. Inherited from Solaris; surface stable on macOS."
+description = "DTrace front-end that reports kernel lock contention, hold, and profile-interrupt statistics. Requires root because it loads DTrace probes into the running kernel. Accepts a command operand to trace (executing it directly), and -o writes its output to a file. Inherited from Solaris; surface stable on macOS."
 url = "https://keith.github.io/xcode-man-pages/lockstat.1m.html"
 researched_version = "macOS 14 (Solaris-inherited; surface frozen)"
-level = "Inert"
-bare = true
+
+[command.wrapper]
 standalone = ["-A", "-C", "-E", "-H", "-I", "-S", "-T", "-V", "-W", "-b", "-c", "-g", "-h", "-k", "-p", "-t", "-w"]
 valued = ["-D", "-d", "-e", "-f", "-i", "-l", "-n", "-o", "-s", "-x"]
+separator = "--"
+bare_ok = true

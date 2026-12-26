@@ -2598,3 +2598,26 @@ project_path = true
 usual = ["swiftc"]
 because = "a compiler the Swift build tools run in place of swiftc"
 measured = false
+
+# iPerf 2 environment options that name a file: IPERF_OUTPUT redirects report output to a file
+# (the -o/--output twin), and IPERF_FILE_INPUT / IPERF_FILEINPUT read a local file and transmit its
+# bytes over the network (the -F/--fileinput twin, refused for every path).
+[env.IPERF_OUTPUT]
+shape = "data-write"
+single_value = true
+twin_flag = "iperf -s -o {v}"
+twin_base = "iperf -s"
+because = "iperf2 appends report output to this file, the environment spelling of -o/--output"
+measured = false
+[env.IPERF_FILE_INPUT]
+shape = "opaque"
+twin_flag = "iperf -c 127.0.0.1 -F {v}"
+twin_base = "iperf -c 127.0.0.1"
+because = "iperf2 reads this local file and transmits its bytes over the network, the environment spelling of -F/--file_input"
+measured = false
+[env.IPERF_FILEINPUT]
+shape = "opaque"
+twin_flag = "iperf -c 127.0.0.1 --fileinput {v}"
+twin_base = "iperf -c 127.0.0.1"
+because = "iperf2 reads this local file and transmits its bytes over the network, the environment spelling of --fileinput"
+measured = false

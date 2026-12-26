@@ -482,7 +482,7 @@ flags = { "--write" = "write" }
 flags = { "-o" = "write" }
 
 [roles."iperf3"]
-flags = { "-o" = "write" }
+flags = { "--logfile" = "write", "--pidfile" = "write", "-o" = "write" }
 
 [roles."jasper"]
 flags = { "--output" = "write", "-F" = "write" }
@@ -631,8 +631,9 @@ flags = { "-o" = "write" }
 flags = { "--log-file" = "write", "--output-file" = "write", "-O" = "write", "-o" = "write" }
 
 [roles."raw2tiff"]
+positional = "read"
 shape = "last_write"
-flags = { "-o" = "write", "-H" = "ignore", "-W" = "ignore", "-b" = "ignore", "-c" = "ignore", "-d" = "ignore", "-i" = "ignore", "-l" = "ignore", "-n" = "ignore", "-p" = "ignore", "-r" = "ignore", "-w" = "ignore" }
+flags = { "-o" = "write", "-H" = "ignore", "-b" = "ignore", "-c" = "ignore", "-d" = "ignore", "-i" = "ignore", "-l" = "ignore", "-p" = "ignore", "-r" = "ignore", "-w" = "ignore" }
 
 [roles."rdoc"]
 flags = { "--op" = "write", "-o" = "write" }

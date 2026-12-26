@@ -54,7 +54,7 @@ pub(crate) fn as_local_options(tokens: &[Token]) -> RemoteOptions {
 /// itself passes.
 fn cannot_stand_alone(option: &str) -> bool {
     let takes = |flag: &str| crate::registry::command_valued_flags("rsync").is_some_and(|valued| valued.iter().any(|v| v == flag));
-    if option == "--server" {
+    if matches!(option, "--" | "--server") {
         return true;
     }
     if option.starts_with("--") {

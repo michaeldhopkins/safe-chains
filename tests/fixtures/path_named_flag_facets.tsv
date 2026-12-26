@@ -364,8 +364,6 @@ influxd print-config	--engine-path	untriaged	-	-	-
 inso generate config	--working-dir	untriaged	-	-	-	
 inso lint spec	--working-dir	untriaged	-	-	-	
 iperf3	--bidir	untriaged	-	-	-	
-iperf3	--logfile	untriaged	-	-	-	
-iperf3	--pidfile	untriaged	-	-	-	
 ippfind	--path	untriaged	-	-	-	
 istioctl analyze	--meshConfigFile	untriaged	-	-	-	
 istioctl proxy-status	--file	untriaged	-	-	-	

@@ -46,17 +46,17 @@ valued = ["-R", "-c", "-r"]
 
 [[command]]
 name = "raw2tiff"
-description = "libtiff raw-pixel→TIFF converter. Reads a raw pixel-stream file and writes a TIFF, given pixel dimensions / format flags. No network. libtiff 4.x."
+description = "libtiff raw-pixel→TIFF converter. Reads a raw pixel-stream file and writes a TIFF, given pixel dimensions / format flags. Takes at most two operands (input file and output TIFF). No network. libtiff 4.x."
 url = "https://libtiff.gitlab.io/libtiff/tools/raw2tiff.html"
 researched_version = "libtiff 4.7.2"
 level = "SafeWrite"
 bare = false
-standalone = ["-h", "-?", "-L", "-M", "-S", "-f", "-s"]
+max_positional = 2
+standalone = ["-h", "-?", "-L", "-M", "-s"]
 valued = [
     "-c", "-d", "-i", "-l", "-o", "-p",
-    "-r", "-w", "-W",
+    "-r", "-w",
     "-H", "-b",
-    "-n",
 ]
 
 [[command]]

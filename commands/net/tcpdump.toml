@@ -15,7 +15,7 @@ standalone = [
     "-c", "-d", "-e", "-f", "-h", "-i",
     "-j", "-l", "-n", "-p", "-q",
     "-r", "-s", "-t", "-u", "-v",
-    "-w", "-x", "-y",
+    "-x", "-y",
 ]
 valued = [
     "--immediate-mode", "--snapshot-length",
@@ -25,6 +25,6 @@ valued = [
     "-T", "-w", "-W", "-y", "-z", "-Z",
 ]
 
-# -z runs its value on each rotated capture file.
+# -z runs its value on each rotated capture file; -w writes captured packets to a file.
 [command.path_gate]
-flags = { "-z" = "exec" }
+flags = { "-w" = "write", "-z" = "exec" }

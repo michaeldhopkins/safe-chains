@@ -26,6 +26,9 @@ pub(super) fn route_wrapper(
             break;
         }
         if valued.iter().any(|f| t == f.as_str()) {
+            if i + 1 >= tokens.len() {
+                return Verdict::Denied;
+            }
             i += 2;
             continue;
         }
