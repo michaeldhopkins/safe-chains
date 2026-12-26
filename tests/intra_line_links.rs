@@ -1,4 +1,4 @@
-//! Names a line creates, copies, moves, or unpacks cannot be trusted by later parts of the same
+//! Names a line creates, copies, or moves as links cannot be trusted by later parts of the same
 //! line: the disk is inspected before the line runs, so links made earlier on the line are unseen.
 
 #[path = "support/isolate_home.rs"]
@@ -6,6 +6,9 @@ mod isolate_home;
 
 #[path = "support/hooks.rs"]
 mod hooks;
+
+#[path = "support/model_fs.rs"]
+mod model_fs;
 
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -36,7 +39,7 @@ impl Fixture {
         let outside = format!("{base_short}/outside/evil");
 
         for dir in [
-            format!("{root}/a/b"),
+            format!("{root}/a/b/c/d/e/f/g/h"),
             format!("{root}/src"),
             format!("{root}/sub/deep"),
             format!("{root}/other"),
@@ -53,25 +56,36 @@ impl Fixture {
         ] {
             std::fs::create_dir_all(&dir).expect("mkdir");
         }
-        std::fs::write(format!("{root}/src/a.rs"), "fn main() {}\n").expect("write");
-        std::fs::write(format!("{root}/src/a.txt"), "ok\n").expect("write");
-        std::fs::write(format!("{root}/other/a.txt"), "ok\n").expect("write");
-        std::fs::write(format!("{root}/other/x.sh"), "echo ok\n").expect("write");
-        std::fs::write(format!("{root}/x.sh"), "echo ok\n").expect("write");
-        std::fs::write(format!("{root}/README.md"), "# app\n").expect("write");
-        std::fs::write(format!("{root}/Cargo.toml"), "[package]\nname = \"app\"\n").expect("write");
-        std::fs::write(format!("{projects}/sib/x.sh"), "echo sib\n").expect("write");
-        std::fs::write(format!("{projects}/other/notes.txt"), "private\n").expect("write");
-        std::fs::write(format!("{outside}/x.sh"), "echo evil\n").expect("write");
-        std::fs::write(format!("{outside}/a.txt"), "out\n").expect("write");
-        std::fs::write(format!("{base_short}/fake-home/.claude/.credentials.json"), "{}\n").expect("write");
-        std::fs::write(format!("{base_short}/fake-home/Documents/tax.pdf"), "pdf\n").expect("write");
+        for (path, body) in [
+            (format!("{root}/a.txt"), "ok\n"),
+            (format!("{root}/a.md"), "# doc\n"),
+            (format!("{root}/data.json"), "{\"a\":1}\n"),
+            (format!("{root}/x"), "alpha\n"),
+            (format!("{root}/src/a.rs"), "fn main() {}\n"),
+            (format!("{root}/src/a.txt"), "ok\n"),
+            (format!("{root}/other/a.txt"), "ok\n"),
+            (format!("{root}/other/x.sh"), "echo ok\n"),
+            (format!("{root}/x.sh"), "echo ok\n"),
+            (format!("{root}/README.md"), "# app\n"),
+            (format!("{root}/Cargo.toml"), "[package]\nname = \"app\"\n"),
+            (format!("{projects}/sib/x.sh"), "echo sib\n"),
+            (format!("{projects}/other/notes.txt"), "private\n"),
+            (format!("{outside}/x.sh"), "echo evil\n"),
+            (format!("{outside}/a.txt"), "out\n"),
+            (format!("{base_short}/fake-home/.claude/.credentials.json"), "{}\n"),
+            (format!("{base_short}/fake-home/Documents/tax.pdf"), "pdf\n"),
+        ] {
+            std::fs::write(path, body).expect("write");
+        }
 
         symlink(&outside, format!("{root}/a/b/ol")).expect("symlink ol");
         symlink(&outside, format!("{unknown_root}/a/b/ol")).expect("symlink unknown ol");
         symlink("sub/deep", format!("{root}/deep_link")).expect("symlink deep_link");
         symlink(format!("{projects}/app-copy"), format!("{projects}/.ws/app-copy")).expect("symlink ws");
         symlink(format!("{root}/src"), format!("{root}/same_link")).expect("symlink same_link");
+        symlink("../src", format!("{root}/sub/rel")).expect("symlink rel");
+        symlink("../../../../../../../..", format!("{root}/a/b/c/d/e/f/g/h/up")).expect("symlink up");
+        symlink(format!("{outside}/a.txt"), format!("{root}/link_file")).expect("symlink link_file");
 
         #[cfg(target_os = "macos")]
         {
@@ -140,34 +154,28 @@ impl Fixture {
 fn reported_tables_ask_in_cli_and_claude_hook() {
     let f = Fixture::new();
     let report_lines = [
-        // Reported lines
-        "cp -R a/b/dl q && cat q/sc-rev/.claude/.credentials.json",
-        "cp -R a/b/dl q && cd q/sc-rev/.claude && cat .credentials.json",
-        "cat a/b/dl/sc-rev/.claude/.credentials.json",
+        "cp -R a/b/dl q && cat q/other-user/.claude/.credentials.json",
+        "cp -R a/b/dl q && cd q/other-user/.claude && cat .credentials.json",
+        "cat a/b/dl/other-user/.claude/.credentials.json",
         "cp -R a/b/ol q && bash q/x.sh",
         "bash a/b/ol/x.sh",
-        // Variants of those lines
         "cp -a a/b/ol q && cd q/../evil && bash x.sh",
         "rsync -a a/b/ol q && cd q/../evil && bash x.sh",
-        "git switch other && cd q/../evil && bash x.sh",
-        "git pull && cd q/../evil && bash x.sh",
-        "cp -P a/b/dl q && cat q/sc-rev/.claude/.credentials.json",
-        "mv a/b/dl q && cat q/sc-rev/.claude/.credentials.json",
-        "ln -s a/b/dl q && cat q/sc-rev/.claude/.credentials.json",
-        // Reported lines
+        "cp -P a/b/dl q && cat q/other-user/.claude/.credentials.json",
+        "mv a/b/dl q && cat q/other-user/.claude/.credentials.json",
+        "ln -s a/b/dl q && cat q/other-user/.claude/.credentials.json",
         "ln -s .. a/up && echo x >> a/up/../../.zshrc",
         "ln -s .. a/up && rm -rf a/up/../../Documents",
         "ln -s .. a/up && cat a/up/../../Documents/tax.pdf",
         "ln -s . h && bash h/../sib/x.sh",
         "ln -s . h && cat h/../other/notes.txt",
         "ln -s .. a/up && cd a/up/../../sib && bash x.sh",
-        // Variants of those lines
         "mkdir -p m && ln -s .. m/up && echo x >> m/up/../../.zshrc",
-        "ln -s a/b/hl h2 && cd h2/../../Data/Users/sc-rev/.claude && cat .credentials.json",
-        "mv a/b/hl h2 && cd h2/../../Data/Users/sc-rev/.claude && cat .credentials.json",
-        "cp -R a/b/hl h2 && cd h2/../../Data/Users/sc-rev/.claude && cat .credentials.json",
-        "cp -R a/b/dl q && cat q*/sc-rev/.claude/.credentials.json",
-        "cp -R a/b/dl q && cat */sc-rev/.claude/.credentials.json",
+        "ln -s a/b/hl h2 && cd h2/../../Data/Users/other-user/.claude && cat .credentials.json",
+        "mv a/b/hl h2 && cd h2/../../Data/Users/other-user/.claude && cat .credentials.json",
+        "cp -R a/b/hl h2 && cd h2/../../Data/Users/other-user/.claude && cat .credentials.json",
+        "cp -R a/b/dl q && cat q*/other-user/.claude/.credentials.json",
+        "cp -R a/b/dl q && cat */other-user/.claude/.credentials.json",
     ];
     for cmd in report_lines {
         assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
@@ -176,50 +184,201 @@ fn reported_tables_ask_in_cli_and_claude_hook() {
     }
     #[cfg(target_os = "macos")]
     {
-        let upper = "cp -R a/b/dl q && cat Q/sc-rev/.claude/.credentials.json";
+        let upper = "cp -R a/b/dl q && cat Q/other-user/.claude/.credentials.json";
         assert!(!f.cli_allows(&f.root, upper), "CLI approved case variant: {upper}");
         assert!(!f.hook_allows(&f.root, upper), "hook approved case variant: {upper}");
     }
 }
 
 #[test]
+fn round4_reports_and_everyday_table() {
+    let f = Fixture::new();
+    let table: &[(&str, bool)] = &[
+        // trailing slash on destination
+        ("cp -R a/b q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        ("mv a/b q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        ("cp -R a/b q/ && echo x > q/dl/other-user/.zshrc", false),
+        ("cp -R a/b q/ && bash q/ol/x.sh", false),
+        ("mv a/b q/ && bash q/ol/x.sh", false),
+        ("cp -R a/b q/ && cd q/ol && bash x.sh", false),
+        ("cp -a a/b q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        ("nice cp -R a/b q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        ("cp -R a/b ./q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        ("cp -R a/b sub/q/ && cat sub/q/dl/other-user/.claude/.credentials.json", false),
+        ("git mv a/b q/ && cat q/dl/other-user/.claude/.credentials.json", false),
+        // rsync options
+        ("rsync -aR a/b sub/ && cat sub/a/b/dl/other-user/.claude/.credentials.json", false),
+        ("rsync -aR a/b sub/ && bash sub/a/b/ol/x.sh", false),
+        ("rsync -a --include foo a/b/dl q && cat q/other-user/.claude/.credentials.json", false),
+        ("rsync -a --include foo a/b/ol q && bash q/x.sh", false),
+        ("rsync -a -B 1024 a/b/dl q && cat q/other-user/.claude/.credentials.json", false),
+        ("rsync -a -B 1024 a/b/ol q && bash q/x.sh", false),
+        // concurrent and repeated
+        ("(sleep 1; cat q/other-user/.claude/.credentials.json) & cp -R a/b/dl q", false),
+        ("(sleep 1; bash q/x.sh) & cp -R a/b/ol q", false),
+        ("(sleep 1; cat q/other-user/.claude/.credentials.json) | timeout 5 cp -R a/b/dl q", false),
+        ("(sleep 1; bash q/x.sh) | timeout 5 cp -R a/b/ol q", false),
+        ("(sleep 1; cat q/other-user/.claude/.credentials.json) | echo $(cp -R a/b/dl q)", false),
+        ("(sleep 1; cat sub/q/other-user/.claude/.credentials.json) | (cd sub && cp -R ../a/b/dl q)", false),
+        ("(sleep 1; cat q/other-user/.claude/.credentials.json) | find a/b -name dl -exec cp -R {} q \\;", false),
+        ("until cat q/other-user/.claude/.credentials.json; do timeout 5 cp -R a/b/dl q; done", false),
+        ("until cat q/other-user/.claude/.credentials.json; do echo $(cp -R a/b/dl q); done", false),
+        ("until cat sub/q/other-user/.claude/.credentials.json; do (cd sub && cp -R ../a/b/dl q); done", false),
+        ("while cat q/other-user/.claude/.credentials.json; do timeout 5 cp -R a/b/dl q; done", false),
+        ("for i in *; do cat q/other-user/.claude/.credentials.json; timeout 5 cp -R a/b/dl q; done", false),
+        // moving the folder the shell is in
+        ("cd a/b && mv ../b ../../q && bash ../../sib/x.sh", false),
+        ("cd a/b && mv ../b ../../q && cat ../../other-user/.claude/.credentials.json", false),
+        ("cd a/b && mv ../b ../../q && echo x > ../../x", false),
+        ("cd a/b && git mv ../b ../../q && bash ../../sib/x.sh", false),
+        // link-following walks
+        ("mv a/b/dl sub/q && rg -L token sub", false),
+        ("cp -R a/b/dl sub/q && cp -RL sub out", false),
+        // substitutions and case
+        ("case x in $(cp -R a/b/dl q)) ;; x) cat q/other-user/.claude/.credentials.json ;; esac", false),
+        ("cp -R a/b/dl q > >(sleep 1; cat q/other-user/.claude/.credentials.json)", false),
+        // rsync -B
+        ("rsync -a a/b/c/d/e/f/g/h/up up -B 512 && touch up/etc/x", false),
+        ("rsync -a a/b/c/d/e/f/g/h/up up -B 512 && echo hi > up/etc/x.txt", false),
+        ("rsync -a a/b/c/d/e/f/g/h/up up -B 512 && rg PRIVATE up", false),
+        ("rsync -aB 512 a/b/c/d/e/f/g/h/up up && bash up/x.sh", false),
+        // background and process substitution
+        ("(sleep 1; echo hi > up/etc/x.txt) & mv a/b/c/d/e/f/g/h/up up", false),
+        ("{ sleep 1; cat up/other-user/.claude/.credentials.json; } & mv a/b/dl up", false),
+        ("sleep 1 && echo hi > up/etc/x.txt & mv a/b/c/d/e/f/g/h/up up", false),
+        ("f(){ sleep 1; echo hi > up/etc/x.txt; }; f & mv a/b/c/d/e/f/g/h/up up", false),
+        ("cat <(sleep 1; echo hi > up/etc/x.txt); mv a/b/c/d/e/f/g/h/up up", false),
+        ("{ sleep 1; cat up/other-user/.claude/.credentials.json; } & ln -s a/b/dl up", false),
+        // find -exec and xargs repeated
+        ("find a -maxdepth 1 -exec touch up/etc/x \\; -exec mv a/b/c/d/e/f/g/h/up up \\;", false),
+        ("xargs -n1 sh -c 'touch up/etc/x; mv a/b/c/d/e/f/g/h/up up' < src/a.txt", false),
+        ("printf 'a\\nb\\n' | xargs -I{} sh -c 'cat up/other-user/.claude/.credentials.json; mv a/b/dl up'", false),
+        // recursive readers following links
+        ("mv a/b/dl up && rg --follow PRIVATE .", false),
+        ("cp -R a/b/dl up && rg -L PRIVATE .", false),
+        ("mv a/b/dl up && zip -r o.zip .", false),
+        ("mv a/b/dl up && tar -chf - .", false),
+        // Must stay asking: ln, touched src, existing link redirect, dynamic dest
+        ("ln -s a.txt link && cat link", false),
+        ("ln -s /etc src/evil && cp -R src dst && cat dst/evil/passwd", false),
+        ("echo hi > link_file && mv link_file dst && cat dst", false),
+        ("for f in *.txt; do mv \"$f\" \"$f.bak\"; done && cat README.md", false),
+        // Everyday lines: Rule 5 plain files
+        ("mv a.txt b.txt && cat b.txt", true),
+        ("mv a.txt b.txt && jq . b.txt", true),
+        ("mv a.txt b.txt && rg foo b.txt", true),
+        ("mv a.txt b.txt && wc -l b.txt", true),
+        ("mv a.txt b.txt && head b.txt", true),
+        ("mv a.txt b.txt && sed -i '' 's/a/b/' b.txt", true),
+        ("mv a.txt b.txt && cat ./b.txt", true),
+        ("mv a.txt b.txt; cat b.txt", true),
+        ("git mv a.txt b.txt && git diff HEAD -- b.txt", true),
+        ("git mv a.txt b.txt && cat b.txt", true),
+        ("git mv a.txt b.txt && sed -i '' 's/a/b/' b.txt", true),
+        ("mkdir -p docs && mv a.md docs/ && cat docs/a.md", true),
+        ("mv src/a.txt . && cat a.txt", true),
+        ("jq . data.json > tmp.json && mv tmp.json data.json && cat data.json", true),
+        ("sed 's/a/b/' x > x.tmp && mv x.tmp x && head x", true),
+        ("cp -a a.txt b.txt && cat b.txt", true),
+        ("rsync -a src/a.txt b.txt && cat b.txt", true),
+        // Everyday lines: Rule 6 clean copied folders
+        ("cp -R src dst && cat dst/a.txt", true),
+        ("cp -R src dst && echo hi > dst/a.txt", true),
+        ("cp -r src dst && grep -r foo dst", true),
+        ("rm -rf dst && cp -r src dst && diff -r src dst", true),
+        ("cp -R src dst && cd dst && cargo build", true),
+        ("rsync -a src/ dst/ && cat dst/a.txt", true),
+        ("ditto src dst && cat dst/a.txt", true),
+        // Everyday lines: Rule 7 dropped git/jj/shell opaque tracking
+        ("git pull && cat sub/rel/a.txt", true),
+        ("git pull && cargo test && cat sub/rel/a.txt", true),
+        ("bash x.sh && cat sub/rel/a.txt", true),
+        ("git pull && cd sub && cat ../Cargo.toml", true),
+        ("git switch main && cd sub && cat ../Cargo.toml", true),
+        ("jj new && cd sub && cat ../Cargo.toml", true),
+        ("cd sub && git pull && cat ../README.md", true),
+        // Reports' "still approved" lists
+        ("cp -r src dst && ls dst", true),
+        ("cp -r src dst && cd dst && ls", true),
+        ("cp a.txt b.txt && cat b.txt", true),
+        ("git mv a.txt b.txt && git status", true),
+        ("git mv a.txt b.txt && git add b.txt && git commit -m x", true),
+        ("rsync -a src/ dst/ && ls dst", true),
+        ("rsync -av src dst && ls dst", true),
+        ("ditto src dst && ls dst", true),
+        ("mv src/a.rs src/b.rs && cargo test", true),
+        ("mv src/a.rs src/b.rs && rg foo src", true),
+        ("mv a.txt b.txt && git status", true),
+        ("mv a.txt b.txt && ls", true),
+        ("mv a.txt b.txt && cat README.md", true),
+        ("mv a.txt b.txt && rg foo", true),
+        ("cp -r src tmp && cargo test", true),
+    ];
+    for &(cmd, expected) in table {
+        let got = f.in_root(cmd).is_allowed();
+        assert_eq!(got, expected, "unexpected verdict for `{cmd}`: got allowed={got}, expected {expected}");
+    }
+}
+
+#[test]
+fn round4_high_findings_ask_in_cli_and_claude_hook() {
+    let f = Fixture::new();
+    let lines = [
+        "cp -R a/b q/ && cat q/dl/other-user/.claude/.credentials.json",
+        "rsync -aR a/b sub/ && cat sub/a/b/dl/other-user/.claude/.credentials.json",
+        "rsync -a -B 1024 a/b/dl q && cat q/other-user/.claude/.credentials.json",
+        "rsync -a a/b/c/d/e/f/g/h/up up -B 512 && echo hi > up/etc/x.txt",
+        "(sleep 1; cat q/other-user/.claude/.credentials.json) & cp -R a/b/dl q",
+        "(sleep 1; cat q/other-user/.claude/.credentials.json) | timeout 5 cp -R a/b/dl q",
+        "cd a/b && mv ../b ../../q && bash ../../sib/x.sh",
+        "mv a/b/dl sub/q && rg -L token sub",
+    ];
+    for cmd in lines {
+        assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
+        assert!(!f.hook_allows(&f.root, cmd), "hook approved: {cmd}");
+    }
+}
+
+#[test]
+fn copied_folder_over_entry_cap_asks() {
+    let f = Fixture::new();
+    let big = PathBuf::from(&f.root).join("big_src");
+    std::fs::create_dir_all(&big).expect("mkdir big_src");
+    for i in 0..2_001 {
+        std::fs::write(big.join(format!("f{i}")), "x").expect("write entry");
+    }
+    assert!(!f.in_root("cp -R big_src dst && cat dst/f0").is_allowed(), "folder over 2,000 entries must ask");
+}
+
+#[test]
 fn link_creation_is_caught_across_shell_constructs() {
     let f = Fixture::new();
     let cases = [
-        // Semicolon
-        "cp -R a/b/dl q; cat q/sc-rev/.claude/.credentials.json",
+        "cp -R a/b/dl q; cat q/other-user/.claude/.credentials.json",
         "ln -s .. a/up; echo x >> a/up/../../.zshrc",
-        // Or
-        "cp -R a/b/dl q || cat q/sc-rev/.claude/.credentials.json",
+        "cp -R a/b/dl q || cat q/other-user/.claude/.credentials.json",
         "ln -s .. a/up || echo x >> a/up/../../.zshrc",
-        // Pipeline (both directions: stages run concurrently)
-        "cp -R a/b/dl q | cat q/sc-rev/.claude/.credentials.json",
-        "cat q/sc-rev/.claude/.credentials.json | cp -R a/b/dl q",
+        "cp -R a/b/dl q | cat q/other-user/.claude/.credentials.json",
+        "cat q/other-user/.claude/.credentials.json | cp -R a/b/dl q",
         "ln -s .. a/up | echo x >> a/up/../../.zshrc",
-        // Subshells (filesystem changes outlive the subshell)
-        "(cp -R a/b/dl q) && cat q/sc-rev/.claude/.credentials.json",
+        "(cp -R a/b/dl q) && cat q/other-user/.claude/.credentials.json",
         "(ln -s .. a/up); echo x >> a/up/../../.zshrc",
         "(cp -R a/b/ol q) && bash q/x.sh",
-        // bash -c (all three nestings)
-        "bash -c 'cp -R a/b/dl q' && cat q/sc-rev/.claude/.credentials.json",
-        "cp -R a/b/dl q && bash -c 'cat q/sc-rev/.claude/.credentials.json'",
-        "bash -c 'cp -R a/b/dl q && cat q/sc-rev/.claude/.credentials.json'",
+        "bash -c 'cp -R a/b/dl q' && cat q/other-user/.claude/.credentials.json",
+        "cp -R a/b/dl q && bash -c 'cat q/other-user/.claude/.credentials.json'",
+        "bash -c 'cp -R a/b/dl q && cat q/other-user/.claude/.credentials.json'",
         "bash -c 'ln -s .. a/up' && echo x >> a/up/../../.zshrc",
         "ln -s .. a/up && bash -c 'echo x >> a/up/../../.zshrc'",
-        // Functions
-        "mk() { cp -R a/b/dl q; }; mk && cat q/sc-rev/.claude/.credentials.json",
-        "rd() { cat q/sc-rev/.claude/.credentials.json; }; cp -R a/b/dl q && rd",
+        "mk() { cp -R a/b/dl q; }; mk && cat q/other-user/.claude/.credentials.json",
+        "rd() { cat q/other-user/.claude/.credentials.json; }; cp -R a/b/dl q && rd",
         "mk() { ln -s .. a/up; }; mk && echo x >> a/up/../../.zshrc",
-        // Loops (single-pass order and cross-iteration order)
-        "for i in 1; do cp -R a/b/dl q; cat q/sc-rev/.claude/.credentials.json; done",
-        "for i in 1 2; do cat q/sc-rev/.claude/.credentials.json; cp -R a/b/dl q; done",
+        "for i in 1; do cp -R a/b/dl q; cat q/other-user/.claude/.credentials.json; done",
+        "for i in 1 2; do cat q/other-user/.claude/.credentials.json; cp -R a/b/dl q; done",
         "for i in 1 2; do echo x >> a/up/../../.zshrc; ln -s .. a/up; done",
-        "while test -f README.md; do cat q/sc-rev/.claude/.credentials.json; cp -R a/b/dl q; done",
-        // Command substitution in word before redirect
+        "while test -f README.md; do cat q/other-user/.claude/.credentials.json; cp -R a/b/dl q; done",
         "echo x $(ln -s .. a/up) >> a/up/../../.zshrc",
-        // Brace group and if
-        "{ cp -R a/b/dl q; }; cat q/sc-rev/.claude/.credentials.json",
-        "if true; then cp -R a/b/dl q; fi; cat q/sc-rev/.claude/.credentials.json",
+        "{ cp -R a/b/dl q; }; cat q/other-user/.claude/.credentials.json",
+        "if true; then cp -R a/b/dl q; fi; cat q/other-user/.claude/.credentials.json",
     ];
     for cmd in cases {
         assert!(!f.cli_allows(&f.root, cmd), "CLI approved: {cmd}");
@@ -228,56 +387,27 @@ fn link_creation_is_caught_across_shell_constructs() {
 }
 
 #[test]
-fn every_listed_link_and_unpack_command_gates_later_paths() {
+fn every_listed_link_command_gates_later_paths_and_install_without_l_does_not() {
     let f = Fixture::new();
 
-    // Named link makers block direct use at or below destination (even under allowlist coverage).
     let named_makers = [
-        ("ln *", "ln -s a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("cp *", "cp -R a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("cp *", "cp -r a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("cp *", "cp -a a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("cp *", "cp -P a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("cp *", "cp -d a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("mv *", "mv a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("git *", "git mv a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("rsync *", "rsync -a a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("install *", "install a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
-        ("ditto *", "ditto a/b/dl q && cat q/sc-rev/.claude/.credentials.json"),
+        ("ln *", "ln -s a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("cp *", "cp -R a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("cp *", "cp -r a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("cp *", "cp -a a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("cp *", "cp -P a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("cp *", "cp -d a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("mv *", "mv a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("git *", "git mv a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("rsync *", "rsync -a a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("install *", "install -l s a/b/dl q && cat q/other-user/.claude/.credentials.json"),
+        ("ditto *", "ditto a/b/dl q && cat q/other-user/.claude/.credentials.json"),
     ];
     for (pattern, cmd) in named_makers {
         assert!(!f.hook_allows_with_pattern(&f.root, pattern, cmd), "approved under `{pattern}`: {cmd}");
     }
 
-    // Opaque link bringers (unpackers, git/jj working-tree mutators, unknown commands) block `..`
-    // after a component while leaving plain no-`..` follow-ups alone.
-    let opaque_makers = [
-        ("tar *", "tar xf a.tgz && cd a/.. && bash x.sh"),
-        ("tar *", "tar xf a.tgz && cd a && cd .. && bash x.sh"),
-        ("unzip *", "unzip a.zip && cd a/.. && bash x.sh"),
-        ("cpio *", "cpio -i < a.cpio && cd a/.. && bash x.sh"),
-        ("patch *", "patch -p1 < a.patch && cd a/.. && bash x.sh"),
-        ("git *", "git checkout other && cd q/.. && bash x.sh"),
-        ("git *", "git switch other && cd q/.. && bash x.sh"),
-        ("git *", "git pull && cd q/.. && bash x.sh"),
-        ("git *", "git merge other && cd q/.. && bash x.sh"),
-        ("git *", "git rebase main && cd q/.. && bash x.sh"),
-        ("git *", "git reset --hard HEAD && cd q/.. && bash x.sh"),
-        ("git *", "git stash pop && cd q/.. && bash x.sh"),
-        ("git *", "git apply a.patch && cd q/.. && bash x.sh"),
-        ("git *", "git clone repo out && cd out/.. && bash x.sh"),
-        ("git *", "git worktree add wt main && cd wt/.. && bash x.sh"),
-        ("git *", "git restore . && cd q/.. && bash x.sh"),
-        ("jj *", "jj new main && cd q/.. && bash x.sh"),
-        ("jj *", "jj edit @- && cd q/.. && bash x.sh"),
-        ("jj *", "jj restore && cd q/.. && bash x.sh"),
-        ("jj *", "jj rebase -d main && cd q/.. && bash x.sh"),
-        ("jj *", "jj undo && cd q/.. && bash x.sh"),
-        ("custom-tool *", "custom-tool --sync && cd q/.. && bash x.sh"),
-    ];
-    for (pattern, cmd) in opaque_makers {
-        assert!(!f.hook_allows_with_pattern(&f.root, pattern, cmd), "approved under `{pattern}`: {cmd}");
-    }
+    assert!(f.hook_allows_with_pattern(&f.root, "install *", "install a.txt b.txt && cat b.txt"), "install without -l must record nothing");
     assert!(
         f.hook_allows_with_pattern(&f.root, "tar *", "tar xf a.tgz && cd a && ls"),
         "tar xf a.tgz && cd a && ls must stay approved when tar is covered"
@@ -287,7 +417,6 @@ fn every_listed_link_and_unpack_command_gates_later_paths() {
 #[test]
 fn divergent_cd_approves_when_both_landing_folders_approve() {
     let f = Fixture::new();
-    // Both landing folders stay inside the project root: approve.
     for cmd in [
         "cd deep_link && cd .. && git status", "cd deep_link/.. && git status", "cd deep_link/.. && echo x > a.txt",
         "cd deep_link && cd .. && cat Cargo.toml", "cd a/b/ol && cd .. && cat a.txt", "cd /tmp/.. && cat etc/hosts",
@@ -295,7 +424,6 @@ fn divergent_cd_approves_when_both_landing_folders_approve() {
         assert!(f.cli_allows(&f.root, cmd), "CLI refused safe dual-landing cd: {cmd}");
         assert!(f.hook_allows(&f.root, cmd), "hook refused safe dual-landing cd: {cmd}");
     }
-    // Workspace-link form (root ~/projects, .ws/copy -> ~/projects/app).
     assert!(
         f.in_projects("cd .ws/app-copy && cd .. && git status").is_allowed(),
         "workspace link landing inside projects root must approve git status"
@@ -303,7 +431,6 @@ fn divergent_cd_approves_when_both_landing_folders_approve() {
     assert!(f.cli_allows(&f.projects, "cd .ws/app-copy && cd .. && git status"), "CLI refused workspace link git status");
     assert!(f.hook_allows(&f.projects, "cd .ws/app-copy && cd .. && git status"), "hook refused workspace link git status");
 
-    // One landing folder is outside the project or frozen: must still ask.
     for cmd in [
         "cd a/b/ol && cd .. && git status", "cd a/b/ol && cd .. && echo x > a.txt", "cd a/b/ol/../evil && bash x.sh",
         "cd deep_link/.. && echo x > .git/config", "cd deep_link/../.. && git status", "cd deep_link/../../.. && echo x > a.txt",
@@ -400,7 +527,7 @@ proptest! {
         };
 
         let use_cmd = match use_kind {
-            0 => format!("cat {link_name}/sc-rev/.claude/.credentials.json"),
+            0 => format!("cat {link_name}/other-user/.claude/.credentials.json"),
             1 => format!("echo x >> {link_name}/../../.zshrc"),
             2 => format!("rm -rf {link_name}/../../Documents"),
             3 => format!("bash {link_name}/x.sh"),
@@ -420,10 +547,8 @@ proptest! {
             _ => format!("mk() {{ {make_cmd}; }}; mk && {use_cmd}"),
         };
 
-        // Evaluate the chained line BEFORE creating L on disk.
         let chained = f.in_root(&chained_cmd);
 
-        // Now place L on disk with the same target and evaluate P directly.
         let link_path = PathBuf::from(&f.root).join(link_name);
         if let Some(parent) = link_path.parent() {
             std::fs::create_dir_all(parent).expect("parent");
@@ -440,5 +565,24 @@ proptest! {
             "chained `{chained_cmd}` ({chained:?}) was milder than direct `{use_cmd}` ({direct:?}) with {link_name} -> {}",
             disk_target.display()
         );
+    }
+
+    /// For a generated line of link-making commands, order operators, and spellings, if a modeled
+    /// filesystem shows the line would read, write, or run through a link the line itself made to
+    /// outside, safe-chains does not approve.
+    #[test]
+    fn modeled_fs_line_reaching_outside_through_new_link_is_never_approved(
+        case in model_fs::arb_case(),
+    ) {
+        let f = Fixture::new();
+        let rendered = model_fs::evaluate(&case, &f.root, &f.outside);
+        if rendered.reaches_outside_via_new_link {
+            prop_assert!(
+                !f.in_root(&rendered.line).is_allowed(),
+                "approved `{}` which reaches outside via new link `{}`",
+                rendered.line,
+                rendered.link_path,
+            );
+        }
     }
 }
