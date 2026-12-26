@@ -129,6 +129,7 @@ export SAFE_CHAINS_REQUIRE_OUTSIDE=1
 cargo mutants --output . "$@" &
 miner=$!
 (
+  trap - EXIT INT TERM
   deadline=$((SECONDS + budget))
   while [ "$SECONDS" -lt "$deadline" ]; do sleep 1; done
   : > "$hit_budget"
