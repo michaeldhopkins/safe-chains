@@ -94,10 +94,12 @@ fn a_timeout_asks_or_steps_aside_where_the_harness_can_ask() {
             GatedPolicy::Ask => {
                 assert_eq!(code, Some(0), "{} timeout exit", target.name());
                 let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{}: {e}: {stdout}", target.name()));
-                assert_eq!(body.pointer(format.decision_pointer()).and_then(Value::as_str), Some("force_ask"), "{}: {body}", target.name());
-                let reason = body["reason"].as_str().unwrap_or_default();
-                assert!(reason.contains("took too long"), "{}: {reason}", target.name());
-                assert!(!reason.contains("did not run"), "{}: ask must not claim command did not run: {reason}", target.name());
+                let ask: Value = serde_json::from_str(format.render_ask("probe").stdout.trim()).expect("ask json");
+                let want = ask.pointer(format.decision_pointer()).and_then(Value::as_str).expect("ask decision");
+                assert!(want.ends_with("ask"), "{}: {want}", target.name());
+                assert_eq!(body.pointer(format.decision_pointer()).and_then(Value::as_str), Some(want), "{}: {body}", target.name());
+                assert!(stdout.contains("took too long"), "{}: {body}", target.name());
+                assert!(!stdout.contains("did not run"), "{}: ask must not claim command did not run: {body}", target.name());
             }
             GatedPolicy::Deny => {
                 let want_code = if target.name() == "grok" { 2 } else { 0 };
@@ -163,9 +165,18 @@ fn hook_deadline_leaves_at_least_two_seconds_before_the_smallest_installed_timeo
             continue;
         };
         let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-        let settings: Value = serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
         let mut timeouts = Vec::new();
-        collect_installed_timeouts(&settings, target.name() == "gemini", &mut timeouts);
+        if path.extension().is_some_and(|ext| ext == "js") {
+            let millis = raw
+                .lines()
+                .find_map(|line| line.strip_prefix("const HOOK_TIMEOUT_MS = "))
+                .and_then(|rest| rest.trim_end_matches(';').replace('_', "").parse().ok())
+                .unwrap_or_else(|| panic!("no HOOK_TIMEOUT_MS in {}", path.display()));
+            timeouts.push(Duration::from_millis(millis));
+        } else {
+            let settings: Value = serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
+            collect_installed_timeouts(&settings, target.name() == "gemini", &mut timeouts);
+        }
         for timeout in timeouts {
             installed.push((target.name(), timeout));
         }

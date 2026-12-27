@@ -28,6 +28,7 @@ owed = [
 [pure]
 "src/registry/builtin_index.rs" = ["a_second_claim_of_the_same_name_names_both_files"]
 "src/registry/passthrough_gate.rs" = ["src/registry/tests.rs::a_passthrough_beside_any_non_policy_modifier_is_never_accepted"]
+"src/targets/declared/folders.rs" = ["src/targets/declared.rs::envelope_dirs_separates_model_and_harness_folders"]
 "src/targets/declared.rs" = [
   "a_named_directory_is_used_only_when_absolute_and_otherwise_unknown",
   "envelope_dirs_separates_model_and_harness_folders",
@@ -934,6 +935,7 @@ owed = [
 "src/engine/resolve/regions/hypothetical.rs" = "holds the thread-local hypothetical grant and reads HOME"
 "src/engine/resolve/regions/glob_protection.rs" = "reads the process-wide region table and HOME"
 "src/engine/resolve/regions/protection.rs" = "reads the process-wide region table and HOME"
+"src/engine/resolve/regions/root_places.rs" = "reads the process-wide region table and HOME"
 "src/engine/resolve/regions/workspace_roots.rs" = "reads extra workspace roots from ~/.config/safe-chains.toml"
 "src/engine/resolve/regions/unicode_spelling.rs" = "reads the process-wide region table and HOME"
 "src/pathgate/handlers/pax.rs" = "walks the copy's destination and sources on disk for frozen names"

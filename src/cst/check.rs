@@ -56,9 +56,8 @@ fn walk_statements<T>(script: &Script, per_stmt: &mut impl FnMut(&Stmt) -> T, me
         let _cwd = starts.first().map_or_else(|| crate::pathctx::enter_cwd(None), Cwd::enter);
         ran_in = starts;
         conditional.bind(before, &script.0[at..], statement_assignments(&stmt.pipeline), &effects.vars, &mut _vars);
-        // Rebinds the shell keeps but we cannot attribute — a `VAR=…` or `name() {…}` inside a
-        // compound or a called function. Pushed AFTER the precise bindings above so the uncertain
-        // value wins for that name; a statement handled precisely contributes nothing here.
+        // Rebinds the shell keeps but we cannot attribute (`VAR=…` or `name() {…}` in a compound or called
+        // function) are pushed AFTER the precise bindings above, so the uncertain value wins for that name.
         rebind_uncertain(effects.vars, &mut _vars);
         effects.funcs.into_iter().for_each(poison_function);
         bind_definition(before, &script.0[at..], &mut _funcs, &mut chained);
@@ -217,8 +216,7 @@ pub(crate) fn pipeline_verdict(pipeline: &Pipeline) -> Verdict {
                 let _stdin = stream.clone().map(|r| super::opaque::enter_stdin(r, items));
                 let v = super::netargs::with_stdin(pipeline, stage, || cmd_verdict(cmd));
                 if stage + 1 < pipeline.commands.len() {
-                    items = super::opaque::stage_shape(cmd, items);
-                    stream = Some(stage_output_repr(cmd, stream.as_deref()));
+                    (items, stream) = (super::opaque::stage_shape(cmd, items), Some(stage_output_repr(cmd, stream.as_deref())));
                 }
                 v
             }));

@@ -333,7 +333,7 @@ mod tests {
     fn parse_input_extracts_top_level_command() {
         let parsed = CursorHookFormat.parse_input(CURSOR_DOCS_SAMPLE).unwrap();
         assert_eq!(parsed.command, "ls -la");
-        assert_eq!(parsed.raw_cwd(), Some(""), "a folder that is not there is no folder");
+        assert_eq!(parsed.raw_cwd(), Some(crate::targets::UNKNOWN_WORKDIR), "a folder that is not there is no folder");
     }
 
     #[test]

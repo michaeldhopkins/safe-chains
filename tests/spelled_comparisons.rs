@@ -44,6 +44,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
         0,
         "`comparable` folds every spelling `Spelled` does, and letter case; the rest compare a path with its own other spelling",
     ),
+    ("engine/resolve/regions/root_places.rs", 0, 3, 0, "`comparable` folds both sides, the root and each protected place"),
     ("engine/resolve/regions/workspace_roots.rs", 1, 6, 0, "both sides are made `Spelled` before the prefix is taken"),
     ("envvars/apple_dev.rs", 0, 1, 0, "a depth, not a path"),
     (

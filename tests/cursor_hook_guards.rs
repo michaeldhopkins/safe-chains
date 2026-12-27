@@ -121,8 +121,8 @@ fn cursor_scorecard_and_decision_table_agree_with_cursor_section() {
 
     let remaining = text
         .lines()
-        .find(|line| line.starts_with("**Remaining live-verification work:**"))
-        .expect("Remaining live-verification work paragraph");
+        .find(|line| line.starts_with("**Real-program tests,"))
+        .expect("Real-program tests paragraph");
     assert!(!remaining.contains("v2026.10.08"), "stale Cursor note in summary: {remaining}");
     assert!(!remaining.contains("the v2026.07.16 drive is the last live result"), "stale Cursor note in summary: {remaining}");
 
