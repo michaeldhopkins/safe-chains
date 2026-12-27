@@ -1,6 +1,9 @@
 //! The fixed protected places a workspace root meets, computed once per root and home.
 
-use super::*;
+use super::{
+    FoldKind, Frozen, REGIONS, Spelled, comparable, fixed_place, fold_for_protection, holds_a_home, protection_or_ancestor_covers,
+    role_is_protective, under,
+};
 
 #[cfg(test)]
 thread_local! {

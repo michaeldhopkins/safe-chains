@@ -1,4 +1,4 @@
-use super::*;
+use super::{CwdSource, HookInput, envelope_dirs};
 
 impl HookInput {
     pub(in crate::targets) fn with_omitted_folder_roots(mut self, roots: Vec<String>) -> Self {
