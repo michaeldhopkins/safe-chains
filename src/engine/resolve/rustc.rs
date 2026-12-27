@@ -1,9 +1,9 @@
 //! Behavioral profile resolver for `rustc` (`BehaviorHook::Rustc`).
 
-use super::capability::{executes, observe_process, observes, observes_path, overwrites, worst};
+use super::capability::{executes, observe_process, observes_path, overwrites, worst};
 use super::locus::{classify_locus, write_locus};
 use super::path_verdicts::is_the_projects_own_code;
-use crate::engine::facet::{Capability, ExecutionTrust, LocalLocus, Profile, Scale};
+use crate::engine::facet::{Capability, ExecutionTrust, Profile, Scale};
 use crate::parse::Token;
 use crate::policy::consumes_next_value;
 

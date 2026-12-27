@@ -10,8 +10,9 @@ pub(crate) struct UserTomlFile {
     pub(super) command: Vec<TomlCommand>,
     #[serde(default)]
     pub trusted: Vec<TrustedEntry>,
-    #[serde(default)]
-    pub level: Option<String>,
+    /// Accepted here so the key is not an unknown one; `salvage::parse_level` reads it.
+    #[serde(default, rename = "level")]
+    pub _level: Option<String>,
     #[serde(default)]
     pub unknown_folder: Option<UnknownFolderSection>,
     #[serde(default)]

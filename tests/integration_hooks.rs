@@ -92,11 +92,12 @@ fn configured_level_editor_gates_destroys_but_not_writes() {
 }
 
 #[test]
-fn configured_level_unknown_name_falls_back_to_the_default_band() {
-    // A garbled level must not open OR over-tighten — it fails safe to developer: a worktree write
-    // approves (default), git push still gates.
-    assert!(decides_allow(&hook_at_level("banana", "echo hi > ./notes.txt").0), "unknown → default allows a write");
-    assert!(!decides_allow(&hook_at_level("banana", "git push origin main").0), "unknown → default still gates git push");
+fn configured_level_unknown_name_is_the_strictest() {
+    // A garbled level is a limit that cannot be read, so it must not come out looser than any level
+    // the person could have meant.
+    assert!(!decides_allow(&hook_at_level("banana", "cat ./notes.txt").0), "unknown gates a read");
+    assert!(!decides_allow(&hook_at_level("banana", "echo hi > ./notes.txt").0), "unknown gates a write");
+    assert!(!decides_allow(&hook_at_level("banana", "git push origin main").0), "unknown gates git push");
 }
 
 // ---------------------------------------------------------------
