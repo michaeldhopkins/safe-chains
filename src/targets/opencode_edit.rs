@@ -193,7 +193,7 @@ pub(crate) fn check_edit_paths(
     explicit_root: Option<&str>,
     deny_unapproved: bool,
 ) -> Result<Option<HookResponse>, ParseError> {
-    let env: CheckEditEnvelope = serde_json::from_str(stdin).map_err(|_| ParseError::unparseable(MSG_INVALID_EDIT))?;
+    let env: CheckEditEnvelope = super::super::envelope(stdin).map_err(|_| ParseError::unparseable(MSG_INVALID_EDIT))?;
     let Some(cwd_str) = env.cwd.as_deref().filter(|c| !c.is_empty() && Path::new(c).is_absolute()) else {
         return Ok(None);
     };

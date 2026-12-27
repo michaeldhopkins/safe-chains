@@ -217,7 +217,7 @@ fn parse_dirs_fields(cwd: Option<String>, root: Option<String>) -> (Option<Strin
 
 impl HookFormat for OpenCodeHookFormat {
     fn parse_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: OpenCodeEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let env: OpenCodeEnvelope = super::envelope(stdin)?;
         if let Some(tool) = env.tool.as_deref()
             && tool != "shell"
         {
@@ -238,7 +238,7 @@ impl HookFormat for OpenCodeHookFormat {
     }
 
     fn parse_dirs_input(&self, stdin: &str) -> Result<HookInput, ParseError> {
-        let env: OpenCodeDirsEnvelope = serde_json::from_str(stdin).map_err(|e| ParseError::unparseable(e.to_string()))?;
+        let env: OpenCodeDirsEnvelope = super::envelope(stdin)?;
         let is_shell = env.tool.as_deref().is_none_or(|t| t == "shell") && env.action.as_deref().is_none_or(|a| a == "shell");
         let workdir = if is_shell { env.workdir.as_deref() } else { None };
         let (reported, cwd_unplaced, root_unplaced) = parse_dirs_fields(env.cwd, env.root.clone());
