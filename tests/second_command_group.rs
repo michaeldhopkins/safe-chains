@@ -410,13 +410,21 @@ proptest! {
         let at = insert_pos % (ext_tail.len() + 1);
         ext_tail.insert(at, added);
         let extended = format!("{prefix} {}{term}", ext_tail.join(" "));
+        // A `{}` that lands before a `+`, or a `+` after a `{}`, ends find's command where the base
+        // had no end, so the two lines are not comparable.
+        let ends_the_command = !is_fd
+            && match added {
+                "{}" => ext_tail.get(at + 1) == Some(&"+"),
+                "+" => at > 0 && ext_tail[at - 1] == "{}",
+                _ => false,
+            };
 
         let ext_unknown = command_verdict(&extended);
         let ext_known = command_verdict_in(&extended, ctx.clone());
-        if !command_verdict(&base).is_allowed() {
+        if !ends_the_command && !command_verdict(&base).is_allowed() {
             prop_assert!(!ext_unknown.is_allowed(), "unknown cwd: `{base}` asked, `{extended}` approved");
         }
-        if !command_verdict_in(&base, ctx).is_allowed() {
+        if !ends_the_command && !command_verdict_in(&base, ctx).is_allowed() {
             prop_assert!(!ext_known.is_allowed(), "known cwd: `{base}` asked, `{extended}` approved");
         }
         if added.starts_with('-') || UNKNOWN_WORDS.contains(&added) {
@@ -461,4 +469,11 @@ proptest! {
         let xargs_chained = command_verdict(&format!("echo ./a | xargs -I{{}} {first} && echo ./a | xargs -I{{}} {second}"));
         prop_assert!(no_looser(xargs_chained, xargs_alone), "xargs: {xargs_chained:?} vs {xargs_alone:?}");
     }
+}
+
+/// `+` ends find's command only after `{}`: without it find has no command to run.
+#[test]
+fn a_plus_ends_find_only_after_a_placeholder() {
+    assert!(!command_verdict(r#"find . -exec echo "$U" +"#).is_allowed());
+    assert!(command_verdict(r#"find . -exec echo "$U" {} +"#).is_allowed());
 }
