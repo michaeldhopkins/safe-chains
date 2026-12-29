@@ -85,7 +85,7 @@ fn an_entry_cannot_replace_or_duplicate() {
 fn an_entry_never_approves_an_agent() {
     for name in ["goose", "aider", "crush", "opencode"] {
         let err = edit::add_entry("", &format!("{name} run"), "SafeWrite").unwrap_err();
-        assert!(matches!(err, EditError::RunsAnAgent(_) | EditError::BuiltIn(_)), "{name}: {err:?}");
+        assert!(matches!(err, EditError::EntryName(EntryNameError::RunsAnAgent(_)) | EditError::BuiltIn(_)), "{name}: {err:?}");
     }
 }
 
@@ -186,9 +186,13 @@ fn every_error_says_nothing_changed() {
         EditError::AlreadyApproved,
         EditError::Unparseable,
         EditError::BuiltIn(vec!["gh".into(), "git".into()]),
-        EditError::RunsAnAgent("goose".into()),
-        EditError::ElevatesPrivileges("sudo".into()),
-        EditError::RunsCode("mksh".into()),
+        EditError::EntryName(EntryNameError::RunsAnAgent("goose".into())),
+        EditError::EntryName(EntryNameError::ElevatesPrivileges("sudo".into())),
+        EditError::EntryName(EntryNameError::RunsCode("mksh".into())),
+        EditError::EntryName(EntryNameError::OddName("/tmp/x".into())),
+        EditError::EntryName(EntryNameError::PathOutsideProject("/usr/bin/x".into())),
+        EditError::EntryName(EntryNameError::LinkOutsideProject("bin/leave".into())),
+        EditError::EntryName(EntryNameError::SubAfterFlags { name: "x".into(), sub: "run".into() }),
         EditError::AlreadyHasEntry("x".into()),
         EditError::UnknownLevel("x".into()),
         EditError::NoAccess,
@@ -199,9 +203,6 @@ fn every_error_says_nothing_changed() {
         EditError::NotFound { kind: "grant", key: "x".into(), present: vec![] },
         EditError::WriteFailed("x".into()),
         EditError::CannotEditCleanly,
-        EditError::OddName("/tmp/x".into()),
-        EditError::PathSpelled("/usr/bin/x".into()),
-        EditError::SubAfterFlags("x".into(), "run".into()),
         EditError::LevelInCommand,
     ];
     for e in errors {
@@ -289,7 +290,12 @@ proptest! {
         let cmd_word = if with_path { format!("/usr/bin/{spelled}") } else { spelled };
         let line = format!("{cmd_word} zztool");
         let err = edit::add_entry("", &line, "SafeWrite").unwrap_err();
-        prop_assert!(matches!(err, EditError::ElevatesPrivileges(_) | EditError::BuiltIn(_)), "{} => {:?}", line, err);
+        prop_assert!(
+            matches!(err, EditError::EntryName(EntryNameError::ElevatesPrivileges(_)) | EditError::BuiltIn(_)),
+            "{} => {:?}",
+            line,
+            err
+        );
     }
 }
 
@@ -391,13 +397,13 @@ fn an_entry_approves_no_more_than_the_command_shown() {
     ] {
         let err = edit::add_entry("", command, "SafeWrite").unwrap_err();
         let kind = match &err {
-            EditError::BuiltIn(_) => "BuiltIn",
-            EditError::RunsAnAgent(_) => "agent",
-            EditError::RunsCode(_) => "RunsCode",
-            EditError::OddName(_) => "OddName",
-            EditError::PathSpelled(_) => "PathSpelled",
+            EditError::BuiltIn(_) | EditError::EntryName(EntryNameError::BuiltIn(_)) => "BuiltIn",
+            EditError::EntryName(EntryNameError::RunsAnAgent(_)) => "agent",
+            EditError::EntryName(EntryNameError::RunsCode(_)) => "RunsCode",
+            EditError::EntryName(EntryNameError::OddName(_)) => "OddName",
+            EditError::EntryName(EntryNameError::PathOutsideProject(_)) => "PathSpelled",
             EditError::AlreadyApproved => "AlreadyApproved",
-            EditError::SubAfterFlags(..) => "SubAfterFlags",
+            EditError::EntryName(EntryNameError::SubAfterFlags { .. }) => "SubAfterFlags",
             EditError::Unparseable => "Unparseable",
             other => panic!("{command}: {other:?}"),
         };

@@ -39,12 +39,7 @@ fn refuses_outside_path(root: &Path, word: &str) {
     let before_user = user_config(home.path());
     let run = safe_chains(home.path(), root, &["config", "add", word]);
     assert!(!run.ok, "{word}: {}", run.stdout);
-    assert!(
-        run.stderr
-            .contains("names a program by its path, and an entry would approve every program with that name"),
-        "{word}: {}",
-        run.stderr
-    );
+    assert!(run.stderr.contains("names a program by a path outside this project"), "{word}: {}", run.stderr);
     assert!(!run.stderr.contains("is a link to somewhere outside this project"), "{word}: {}", run.stderr);
     assert!(run.stderr.contains("Nothing was changed."), "{word}: {}", run.stderr);
     assert_eq!(project(root), before_project, "{word}");
@@ -144,12 +139,7 @@ fn a_path_outside_the_project_keeps_todays_refusal() {
     let outside_file = outside_file.to_str().unwrap();
     let run = safe_chains(home.path(), proj.path(), &["config", "add", outside_file]);
     assert!(!run.ok, "{}", run.stdout);
-    assert!(
-        run.stderr
-            .contains("names a program by its path, and an entry would approve every program with that name"),
-        "{}",
-        run.stderr
-    );
+    assert!(run.stderr.contains("names a program by a path outside this project"), "{}", run.stderr);
     assert!(run.stderr.contains("Nothing was changed."));
     assert_eq!(project(proj.path()), "");
     assert_eq!(user_config(home.path()), "");
@@ -159,7 +149,7 @@ fn a_path_outside_the_project_keeps_todays_refusal() {
     std::fs::write(loose.path().join("bin/dev"), "#!/bin/sh\n").unwrap();
     let run = safe_chains(home.path(), loose.path(), &["config", "add", "bin/dev"]);
     assert!(!run.ok, "{}", run.stdout);
-    assert!(run.stderr.contains("names a program by its path"), "{}", run.stderr);
+    assert!(run.stderr.contains("names a program by a path outside this project"), "{}", run.stderr);
     assert_eq!(project(loose.path()), "");
 }
 
@@ -225,7 +215,7 @@ fn a_file_inside_a_linked_project_is_still_the_project_entry() {
         assert!(!run.ok, "{word}: {}", run.stdout);
         assert!(run.stderr.contains("needs a person at the terminal"), "{word}: {}", run.stderr);
         assert!(!run.stderr.contains("is a link to somewhere outside"), "{word}: {}", run.stderr);
-        assert!(!run.stderr.contains("names a program by its path"), "{word}: {}", run.stderr);
+        assert!(!run.stderr.contains("names a program by a path"), "{word}: {}", run.stderr);
         assert_eq!(project(&proj), "", "{word}");
         assert_eq!(user_config(home.path()), "", "{word}");
     }

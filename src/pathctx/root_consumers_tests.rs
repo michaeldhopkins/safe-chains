@@ -15,6 +15,7 @@ const CONSUMERS: &[(&str, usize, &str)] = &[
     ("src/engine/resolve/regions/opencode_places.rs", 1, "only the cwd and configured OpenCode folders are checked"),
     ("src/engine/resolve/regions/peers.rs", 2, "not an adjacent peer, so no grant, and nothing more to refuse"),
     ("src/envvars/config_dir.rs", 1, "no folder is admitted for lying in the project, only one below the home"),
+    ("src/explain_fix.rs", 1, "when unknown, falls back to VCS project root or no project root, refusing outside paths"),
     ("src/explain_fix/gate/command_text.rs", 1, "a link met in the folder counts as leading out"),
     ("src/handlers/ancestor_code.rs", 1, "a cargo or rails command is refused"),
     ("src/handlers/ruby/gemfile.rs", 1, "a bundle command is refused"),

@@ -5,30 +5,25 @@
 
 use std::fs;
 use std::io::{IsTerminal, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use super::trust::{needs_trust, not_pinned};
-use super::{EditError, SHOWN_PATH, edit, guard, surgery};
-use crate::registry::custom::{project_file_from, project_root_from};
-use crate::suggest::{self, GeneratedEntry, Outcome};
+use super::{EditError, SHOWN_PATH, edit, surgery};
+use crate::registry::custom::project_file_from;
+use crate::suggest::{self, GeneratedEntry};
 
-/// Add the project entry and its pin when `command` names a file inside the current project.
-/// `Ok(None)` means this is not that case, and the ordinary user-config edit applies.
-pub(super) fn add_project_entry(command: &str, level: &str) -> Result<Option<String>, EditError> {
-    let Ok(start) = std::env::current_dir() else {
-        return Ok(None);
-    };
-    add_at(&start, command, level, None)
-}
-
-fn add_at(start: &Path, command: &str, level: &str, answered: Option<&str>) -> Result<Option<String>, EditError> {
-    let Some(file) = project_file(start, command)? else {
-        return Ok(None);
-    };
-    let Some(draft) = drafted(command, level, &file)? else {
-        return Ok(None);
-    };
-    let prepared = prepare(start, &draft.entries, &draft.also)?;
+pub(super) fn write_project_entry(
+    start: &Path,
+    command: &str,
+    mut entries: Vec<GeneratedEntry>,
+    also: Vec<String>,
+    level: &str,
+    answered: Option<&str>,
+) -> Result<String, EditError> {
+    for entry in &mut entries {
+        entry.level = level.to_string();
+    }
+    let prepared = prepare(start, &entries, &also)?;
     let read = match answered {
         Some(line) => line.to_string(),
         None => {
@@ -44,7 +39,18 @@ fn add_at(start: &Path, command: &str, level: &str, answered: Option<&str>) -> R
         return Err(EditError::Declined);
     }
     write_both(&prepared)?;
-    Ok(Some(prepared.done))
+    Ok(prepared.done)
+}
+
+#[cfg(test)]
+fn add_at(start: &Path, command: &str, level: &str, answered: Option<&str>) -> Result<Option<String>, EditError> {
+    let root = crate::registry::custom::project_root_from(start);
+    let scope = root.as_deref().map(|r| crate::registry::ProjectScope::in_dir(r, start));
+    let (entries, also) = super::analyze_for_add(command, scope)?;
+    if entries.len() != 1 || !entries[0].name.is_file() {
+        return Ok(None);
+    }
+    write_project_entry(start, command, entries, also, level, answered).map(Some)
 }
 
 struct Prepared {
@@ -57,141 +63,12 @@ struct Prepared {
     done: String,
 }
 
-fn project_file(start: &Path, command: &str) -> Result<Option<PathBuf>, EditError> {
-    let Some(root) = project_root_from(start) else {
-        return Ok(None);
-    };
-    let words = program_words(command);
-    if words.is_empty() {
-        return Ok(None);
-    }
-    let mut found: Option<PathBuf> = None;
-    let mut outside = false;
-    for word in words {
-        match place(&word, start, &root) {
-            Place::Link => return Err(EditError::LinkLeaves(word)),
-            Place::Outside => outside = true,
-            Place::Inside(path) => {
-                if found.as_ref().is_some_and(|got| got != &path) {
-                    outside = true;
-                }
-                found = Some(path);
-            }
-        }
-    }
-    if outside { Ok(None) } else { Ok(found) }
-}
-
-fn program_words(command: &str) -> Vec<String> {
-    suggest::simple_command_words(command)
-        .into_iter()
-        .filter_map(|words| words.into_iter().next())
-        .filter(|word| word.contains('/'))
-        .collect()
-}
-
-enum Place {
-    Inside(PathBuf),
-    Outside,
-    Link,
-}
-
-fn place(word: &str, cwd: &Path, root: &Path) -> Place {
-    if word.contains('\0') || word.contains('$') || word.starts_with('~') || !word.contains('/') {
-        return Place::Outside;
-    }
-    // Both sides go through `resolve`, so a directory link the project is under is the same link
-    // for the root and for the named program.
-    let Some(root) = resolve(root) else { return Place::Outside };
-    let raw = if word.starts_with('/') { PathBuf::from(word) } else { cwd.join(word) };
-    let (mut cur, mut followed) = (PathBuf::new(), false);
-    for component in raw.components() {
-        match component {
-            Component::Prefix(_) => return if followed { Place::Link } else { Place::Outside },
-            Component::RootDir => cur = PathBuf::from("/"),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                cur.pop();
-            }
-            Component::Normal(segment) => {
-                cur.push(segment);
-                if !is_link(&cur) {
-                    continue;
-                }
-                followed |= !above_the_project(&cur, &root);
-                let Some(target) = resolve(&cur) else { return Place::Link };
-                cur = target;
-            }
-        }
-    }
-    let Some(canon) = resolve(&raw) else {
-        return if followed { Place::Link } else { Place::Outside };
-    };
-    if canon.is_file() && canon.starts_with(&root) {
-        Place::Inside(canon)
-    } else if followed {
-        Place::Link
-    } else {
-        Place::Outside
-    }
-}
-
-fn resolve(path: &Path) -> Option<PathBuf> {
-    fs::canonicalize(path).ok()
-}
-
-fn above_the_project(link: &Path, root: &Path) -> bool {
-    let Some(parent) = link.parent().and_then(resolve) else { return false };
-    let Some(target) = resolve(link) else { return false };
-    target.is_dir() && parent.as_path() != root && root.starts_with(&parent) && root.starts_with(&target)
-}
-
-fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
-}
-
-struct Draft {
-    entries: Vec<GeneratedEntry>,
-    also: Vec<String>,
-}
-
-fn drafted(command: &str, level: &str, file: &Path) -> Result<Option<Draft>, EditError> {
-    let Some(name) = file.to_str() else {
-        return Ok(None);
-    };
-    let Some(basename) = file.file_name().and_then(|s| s.to_str()) else {
-        return Ok(None);
-    };
-    let (mut entries, also) = match suggest::analyze(command) {
-        Outcome::AlreadyAllowed => return Err(EditError::AlreadyApproved),
-        Outcome::Unparseable => return Err(EditError::Unparseable),
-        Outcome::RecognizedButDenied { names } => return Err(EditError::BuiltIn(names)),
-        Outcome::Generated { entries, also_recognized } => (entries, also_recognized),
-    };
-    // A path spelling is drafted under the path itself, so the file is compared by its last part.
-    if entries.len() != 1 || Path::new(&entries[0].name).file_name().and_then(|s| s.to_str()) != Some(basename) {
-        return Ok(None);
-    }
-    guard::check_entry_name(name)?;
-    if suggest::is_known(name) {
-        return Err(EditError::BuiltIn(vec![basename.to_string()]));
-    }
-    if entries[0].subs.is_empty()
-        && let Some(sub) = guard::hidden_sub(command, basename)
-    {
-        return Err(EditError::SubAfterFlags(basename.to_string(), sub));
-    }
-    entries[0].name = name.to_string();
-    entries[0].level = level.to_string();
-    Ok(Some(Draft { entries, also }))
-}
-
 fn prepare(start: &Path, entries: &[GeneratedEntry], also: &[String]) -> Result<Prepared, EditError> {
     let project_file = project_file_from(start);
     let shown = crate::sanitize_display(&project_file.display().to_string());
     let existing = read_project(&project_file, &shown)?;
     let names = command_names(&existing).map_err(|why| EditError::ProjectDoesNotLoad { shown: shown.clone(), why })?;
-    let entry_name = entries[0].name.clone();
+    let entry_name = entries[0].name.as_str().to_string();
     if names.iter().any(|name| name == &entry_name) {
         return Err(EditError::ProjectHasEntry { shown, name: entry_name });
     }
@@ -313,11 +190,6 @@ pub(super) fn message(error: &EditError) -> Option<String> {
              needs a person at the terminal. Run:\n  {}\n{unchanged}",
             show(command),
             super::step(super::Step::Add(command))
-        )),
-        EditError::LinkLeaves(word) => Some(format!(
-            "`{}` is a link to somewhere outside this project, so an entry for it would approve a program this \
-             project does not contain. {unchanged}",
-            show(word)
         )),
         EditError::NotPinned { shown } => Some(format!("{} {unchanged}", not_pinned(&show(shown)))),
         EditError::ProjectDoesNotLoad { shown, why } => Some(format!(

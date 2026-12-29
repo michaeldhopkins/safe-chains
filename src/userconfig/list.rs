@@ -158,9 +158,7 @@ fn command_rules(source: &str) -> String {
     for command in tables(&doc, "command") {
         let raw_name = command.get("name").and_then(toml::Value::as_str).unwrap_or("");
         let name = crate::sanitize_display(if raw_name.is_empty() { "(no name)" } else { raw_name });
-        let blocked_person = |word: &str| {
-            crate::registry::custom::hard_limits::blocks_override(crate::registry::custom::hard_limits::EntrySource::Person, word)
-        };
+        let blocked_person = |word: &str| crate::registry::EntryName::new(word, crate::registry::EntrySource::Person, None, &[]).is_err();
         let blocked = (!raw_name.is_empty() && blocked_person(raw_name))
             || command
                 .get("aliases")

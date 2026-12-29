@@ -114,8 +114,8 @@ pub(crate) fn declared_writers() -> Vec<(String, Anchor)> {
         }
     }
     let mut out = Vec::new();
-    let entries = CUSTOM_REGISTRY.iter().flatten().map(|(name, spec)| (name, *spec));
-    for (name, spec) in entries.chain(TOML_REGISTRY.iter()) {
+    let entries = CUSTOM_REGISTRY.iter().flat_map(|layer| layer.iter());
+    for (name, spec) in entries.chain(TOML_REGISTRY.iter().map(|(n, s)| (n.as_str(), s))) {
         walk(name, &spec.kind, spec.writes_cwd, &mut out);
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));

@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sha2::{Digest, Sha256};
 
 use crate::cst::{self, Cmd, Script, SimpleCmd, Word, WordPart};
+use crate::registry::{EntryName, EntryNameError, EntrySource, ProjectScope};
 
 /// safe-chains cannot infer an unknown tool's real risk, so the generated entry defaults to the
 /// developer band's ceiling — it auto-approves at the default level and the user narrows it (to
@@ -33,7 +34,7 @@ const DEFAULT_LEVEL: &str = "SafeWrite";
 /// what was actually run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneratedEntry {
-    pub name: String,
+    pub name: EntryName,
     /// Observed flags, sorted and de-duplicated (every `-`-prefixed argument, verbatim). Empty
     /// when `subs` is not.
     pub standalone: Vec<String>,
@@ -63,13 +64,20 @@ pub enum Outcome {
     /// Denied, but every command in it is one safe-chains RECOGNIZES — the block is a classification
     /// decision, not an unknown command. `--suggest` will not generate an override.
     RecognizedButDenied { names: Vec<String> },
+    /// Refused by `EntryName` rules (restricted command, outside-project path, link out, odd name, or subcommand after flags).
+    Refused(EntryNameError),
     /// One or more unknown commands can be supported by the generated entries. `also_recognized`
     /// lists any recognized commands that also appear (informational).
     Generated { entries: Vec<GeneratedEntry>, also_recognized: Vec<String> },
 }
 
-/// Analyze `command` and decide what, if anything, `--suggest` can generate. Pure — no I/O.
+/// Analyze `command` without a project directory. Pure — no I/O.
 pub fn analyze(command: &str) -> Outcome {
+    analyze_in(command, None)
+}
+
+/// Analyze `command` in the given project scope and decide what, if anything, `--suggest` can generate.
+pub fn analyze_in(command: &str, project: Option<ProjectScope<'_>>) -> Outcome {
     if cst::command_verdict(command).is_allowed() {
         return Outcome::AlreadyAllowed;
     }
@@ -80,17 +88,22 @@ pub fn analyze(command: &str) -> Outcome {
     let mut simples: Vec<&SimpleCmd> = Vec::new();
     collect_script(&script, &mut simples);
 
-    let mut unknown: BTreeMap<String, Vec<Observed>> = BTreeMap::new();
+    let mut unknown: BTreeMap<EntryName, Vec<Observed>> = BTreeMap::new();
     let mut recognized: BTreeSet<String> = BTreeSet::new();
     for sc in simples {
-        let Some(name) = command_basename(sc) else {
+        let Some(raw) = sc.words.first().map(Word::eval).filter(|s| !s.is_empty()) else {
             continue;
         };
-        if is_known(&name) {
-            recognized.insert(name);
-            continue;
+        let arg_strings: Vec<String> = sc.words.iter().skip(1).map(Word::eval).collect();
+        let arg_refs: Vec<&str> = arg_strings.iter().map(String::as_str).collect();
+        match EntryName::new(&raw, EntrySource::Project, project, &arg_refs) {
+            Ok(name) => unknown.entry(name).or_default().push(observed_shape(sc)),
+            Err(EntryNameError::BuiltIn(_)) => {
+                let token = crate::parse::Token::from_raw(raw);
+                recognized.insert(crate::engine::resolve::invocation_name(&token).to_string());
+            }
+            Err(err) => return Outcome::Refused(err),
         }
-        unknown.entry(name).or_default().push(observed_shape(sc));
     }
 
     if unknown.is_empty() {
@@ -108,7 +121,7 @@ struct Observed {
     leads_with_word: bool,
 }
 
-fn entry_for(name: String, uses: &[Observed]) -> GeneratedEntry {
+fn entry_for(name: EntryName, uses: &[Observed]) -> GeneratedEntry {
     let level = DEFAULT_LEVEL.to_string();
     let every_use_starts_with_a_word = uses.iter().all(|u| u.leads_with_word);
     if !every_use_starts_with_a_word {
@@ -130,35 +143,12 @@ fn entry_for(name: String, uses: &[Observed]) -> GeneratedEntry {
     GeneratedEntry { name, standalone: Vec::new(), max_positional: 0, level, subs }
 }
 
-/// Every simple command's evaluated words (leading env assignments already stripped by the CST
-/// parser), in order across pipelines, chains, compound blocks, and substitutions.
-pub(crate) fn simple_command_words(command: &str) -> Vec<Vec<String>> {
-    let Some(script) = cst::parse(command) else {
-        return Vec::new();
-    };
-    let mut simples = Vec::new();
-    collect_script(&script, &mut simples);
-    simples.into_iter().map(|sc| sc.words.iter().map(Word::eval).collect()).collect()
-}
-
 /// A word that reads as a subcommand name: lower-case letters, digits, `-`, `_` and `:`, starting
 /// with a letter. A path, a number, a URL, or anything with a dot or a space is an argument.
 pub(crate) fn is_sub_word(word: &str) -> bool {
     word.len() <= 40
         && word.starts_with(|c: char| c.is_ascii_lowercase())
         && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'))
-}
-
-/// The registry key for a simple command's name word, or `None` for an env-only command with no
-/// name word. A trusted spelling is the tool it names (`/usr/bin/foo` → `foo`). Any other spelling
-/// (`./foo`, `scripts/foo`) is its own program.
-fn command_basename(sc: &SimpleCmd) -> Option<String> {
-    let raw = sc.words.first()?.eval();
-    if raw.is_empty() {
-        return None;
-    }
-    let token = crate::parse::Token::from_raw(raw);
-    Some(crate::engine::resolve::invocation_name(&token).to_string())
 }
 
 /// The observed flags (each `-`-prefixed argument, but not a lone `-`) and the count of positional
@@ -258,7 +248,7 @@ pub fn render_toml(entries: &[GeneratedEntry]) -> String {
             out.push('\n');
         }
         out.push_str("[[command]]\n");
-        out.push_str(&format!("name = {}\n", toml_str(&entry.name)));
+        out.push_str(&format!("name = {}\n", toml_str(entry.name.as_str())));
         if entry.subs.is_empty() {
             push_shape(&mut out, &entry.standalone, entry.max_positional, &entry.level);
         }

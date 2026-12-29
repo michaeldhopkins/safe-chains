@@ -214,8 +214,8 @@ fn triage_of(command: &str) -> (&'static str, Vec<String>) {
         // non-approval — an abstain, or a ceiling below the command's level. Not a registry gap.
         S::AlreadyAllowed => ("recognized-but-denied", Vec::new()),
         S::Unparseable => ("unparseable", Vec::new()),
-        S::RecognizedButDenied { .. } => ("recognized-but-denied", Vec::new()),
-        S::Generated { entries, .. } => ("unknown-command", entries.iter().map(|e| e.name.clone()).collect()),
+        S::RecognizedButDenied { .. } | S::Refused(_) => ("recognized-but-denied", Vec::new()),
+        S::Generated { entries, .. } => ("unknown-command", entries.iter().map(|e| e.name.as_str().to_string()).collect()),
     }
 }
 

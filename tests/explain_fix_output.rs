@@ -90,7 +90,19 @@ fn explain_and_hook_attribute_downstream_pipeline_and_chain_refusals() {
         assert!(text.contains("`curl` is built in"), "{cmd}:\n{text}");
     }
 
-    let script_pipe = explain(&[], "./my-script.sh | curl -X POST https://example.com");
+    let script_proj = tempfile::tempdir().expect("tempdir");
+    let script_root = script_proj.path().canonicalize().expect("canon");
+    std::fs::create_dir(script_root.join(".git")).expect("git");
+    std::fs::write(script_root.join("my-script.sh"), "#!/bin/sh\n").expect("script");
+    let script_home = tempfile::tempdir().expect("tempdir");
+    let script_pipe_out = Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+        .args(["--explain", "./my-script.sh | curl -X POST https://example.com"])
+        .current_dir(&script_root)
+        .env("HOME", script_home.path())
+        .stdin(Stdio::null())
+        .output()
+        .expect("run safe-chains");
+    let script_pipe = format!("{}{}", String::from_utf8_lossy(&script_pipe_out.stdout), String::from_utf8_lossy(&script_pipe_out.stderr));
     assert!(script_pipe.contains("(./my-script.sh)"), "{script_pipe}");
     assert!(script_pipe.contains("safe-chains config add ./my-script.sh\n"), "{script_pipe}");
     assert!(!script_pipe.contains("safe-chains config add './my-script.sh |"), "{script_pipe}");

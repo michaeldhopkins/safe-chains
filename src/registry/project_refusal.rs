@@ -107,7 +107,7 @@ mod tests {
             let line = source.lines().count() + 1;
             source.push_str(&format!("{key} = 1\n"));
 
-            let reason = load_project_entries(&source).map(|_| ()).expect_err("must refuse");
+            let reason = load_project_entries(&source, None).map(|_| ()).expect_err("must refuse");
             prop_assert!(!reason.contains(&key), "unpinned refusal repeated the file: {reason}");
             let explained = explain_refusal(&source, reason);
             let place = format!("`{key}`, line {line}");

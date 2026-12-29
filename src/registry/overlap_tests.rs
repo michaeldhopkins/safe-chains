@@ -177,8 +177,8 @@ fn boundary_lists<'a>(label: &str, kind: &'a DispatchKind, out: &mut Vec<(String
 #[test]
 fn no_flag_before_a_subcommand_or_wrapped_command_is_both_standalone_and_valued() {
     let mut lists = Vec::new();
-    let entries = super::CUSTOM_REGISTRY.iter().flatten().map(|(name, spec)| (name, *spec));
-    for (name, spec) in super::TOML_REGISTRY.iter().chain(entries) {
+    let entries = super::CUSTOM_REGISTRY.iter().flat_map(|layer| layer.iter());
+    for (name, spec) in super::TOML_REGISTRY.iter().map(|(n, s)| (n.as_str(), s)).chain(entries) {
         boundary_lists(name, &spec.kind, &mut lists);
     }
     assert!(lists.len() > 300, "only {} boundary flag lists walked — the registry walk is broken", lists.len());
@@ -299,10 +299,7 @@ proptest! {
 fn a_branching_command_declares_its_pre_flags_and_its_subcommands_flags_standalone() {
     let mut checked = 0;
     let next = Token::from_test("operand");
-    for spec in super::TOML_REGISTRY
-        .values()
-        .chain(super::CUSTOM_REGISTRY.iter().flat_map(|layer| layer.values().copied()))
-    {
+    for spec in super::TOML_REGISTRY.values().chain(super::CUSTOM_REGISTRY.iter().flat_map(|layer| layer.values())) {
         let DispatchKind::Branching { subs, pre_standalone, .. } = &spec.kind else { continue };
         let sub_flags = subs.iter().filter_map(|sub| match &sub.kind {
             DispatchKind::Policy { policy, .. } => Some(policy.standalone.as_slice()),
@@ -325,10 +322,7 @@ fn a_branching_command_declares_its_pre_flags_and_its_subcommands_flags_standalo
 fn a_custom_command_declares_its_handler_flags_and_its_subcommands_flags_standalone() {
     let mut checked = 0;
     let next = Token::from_test("operand");
-    for spec in super::TOML_REGISTRY
-        .values()
-        .chain(super::CUSTOM_REGISTRY.iter().flat_map(|layer| layer.values().copied()))
-    {
+    for spec in super::TOML_REGISTRY.values().chain(super::CUSTOM_REGISTRY.iter().flat_map(|layer| layer.values())) {
         let DispatchKind::Custom { subs, handler_policies, .. } = &spec.kind else { continue };
         let sub_flags = subs.iter().filter_map(|sub| match &sub.kind {
             DispatchKind::Policy { policy, .. } => Some(policy.standalone.as_slice()),

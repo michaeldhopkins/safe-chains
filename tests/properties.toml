@@ -842,8 +842,11 @@ owed = [
 "src/registry/deny.rs" = ["subcommand_deny_matches_across_arbitrary_pre_flags_and_never_matches_other_subs"]
 "src/registry/salvage.rs" = ["a_stray_key_lifts_no_limit"]
 "src/registry/user_schema.rs" = ["unknown_top_level_key_is_rejected_with_key_and_line", "unknown_section_key_is_rejected_with_key_and_line"]
+"src/registry/entry_name.rs" = [
+  "restricted_and_builtin_spellings_are_always_refused_for_projects",
+  "project_paths_admit_only_regular_files_strictly_inside_real_root",
+]
 "src/registry/hard_limits.rs" = [
-  "blocks_custom_override_refuses_safe_chains_and_every_agent",
   "a_write_to_the_rules_is_seen",
   "other_paths_are_the_entrys",
 ]

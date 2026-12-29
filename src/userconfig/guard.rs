@@ -57,17 +57,6 @@ pub(crate) const ELEVATION_COMMANDS: &[&str] = &[
     "sudoedit", "suexec", "vigr", "vipw", "visudo",
 ];
 
-pub(crate) fn check_entry_name(name: &str) -> Result<(), EditError> {
-    use crate::registry::custom::hard_limits::{RestrictedKind, restricted_command};
-    match restricted_command(name) {
-        Some(RestrictedKind::Agent) => Err(EditError::RunsAnAgent(name.to_string())),
-        Some(RestrictedKind::Elevation) => Err(EditError::ElevatesPrivileges(name.to_string())),
-        Some(RestrictedKind::ShellOrInterpreter) => Err(EditError::RunsCode(name.to_string())),
-        Some(RestrictedKind::SafeChains) => Err(EditError::BuiltIn(vec![name.to_string()])),
-        None => Ok(()),
-    }
-}
-
 /// The path as it will be written: absolute, `~/` for anything under the home directory, with no
 /// `.`, `..` or trailing `/`. A relative path is taken from the current directory.
 pub(super) fn normalize_path(raw: &str) -> Result<String, EditError> {
@@ -209,64 +198,4 @@ pub(crate) fn runs_later(path: &str) -> bool {
                 .is_some_and(|below| !below.split('/').any(|c| c.starts_with('.')));
             inside || above
         })
-}
-
-/// Refuse an entry whose name or shape would approve more than the command written.
-///
-/// Found in review: `config add 'Bash -c x'` slipped past the built-in check (names are matched
-/// case-sensitively, and macOS finds `bash` as `Bash`); `config add '/tmp/evil build'` recorded
-/// `evil`, approving every program of that name wherever it sits; and in `mytool -o out.txt run`
-/// the flag hid the subcommand, so the entry approved `mytool` with any words at all.
-pub(super) fn check_spelling(command: &str, entry: &crate::suggest::GeneratedEntry) -> Result<(), EditError> {
-    if crate::suggest::is_known(&entry.name) {
-        return Err(EditError::BuiltIn(vec![entry.name.clone()]));
-    }
-    check_entry_name(&entry.name)?;
-    let plain = entry.name.starts_with(|c: char| c.is_ascii_alphanumeric())
-        && entry.name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
-    if !plain {
-        // A path is drafted under its own spelling. The reader is told why that is no entry name,
-        // and not to reach for the plain name without thinking what it approves.
-        if entry.name.contains('/') {
-            return Err(EditError::PathSpelled(entry.name.clone()));
-        }
-        return Err(EditError::OddName(entry.name.clone()));
-    }
-    let suffix = format!("/{}", entry.name);
-    for words in crate::suggest::simple_command_words(command) {
-        let Some((head, rest)) = words.split_first() else { continue };
-        if head != &entry.name && !head.ends_with(&suffix) {
-            continue;
-        }
-        if head.contains('/') {
-            return Err(EditError::PathSpelled(head.clone()));
-        }
-        if entry.subs.is_empty()
-            && let Some(sub) = hidden_sub_in_args(rest)
-        {
-            return Err(EditError::SubAfterFlags(entry.name.clone(), sub));
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn hidden_sub(command: &str, name: &str) -> Option<String> {
-    let suffix = format!("/{name}");
-    for words in crate::suggest::simple_command_words(command) {
-        let Some((head, rest)) = words.split_first() else { continue };
-        if head != name && !head.ends_with(&suffix) {
-            continue;
-        }
-        if let Some(sub) = hidden_sub_in_args(rest) {
-            return Some(sub);
-        }
-    }
-    None
-}
-
-fn hidden_sub_in_args(rest: &[String]) -> Option<String> {
-    if !rest.first().is_some_and(|w| w.starts_with('-')) {
-        return None;
-    }
-    rest.iter().find(|w| crate::suggest::is_sub_word(w)).cloned()
 }

@@ -1,5 +1,8 @@
+use std::path::Path;
+
+use super::entry_name::{EntrySource, ProjectScope};
 use super::project_refusal::{Refusal, line_at};
-use crate::registry::types::CommandSpec;
+use crate::registry::user_schema::{CustomEntry, RefusedEntry};
 use toml::Value;
 use toml::map::Map;
 
@@ -39,26 +42,22 @@ const PATH_GATE_KEYS: &[&str] = &["positional", "shape", "flags", "handler", "wr
 
 const WHEN_CLAUSE_KEYS: &[&str] = &["flag", "value", "positional", "flags"];
 
-/// Validates a project `.safe-chains.toml` source and builds its commands without leaking file bytes.
-pub(crate) fn load_project_specs(source: &str) -> Result<Vec<CommandSpec>, String> {
-    load_project_entries(source).map(|entries| entries.specs)
-}
-
-/// What a pinned project file says: the entries that may approve, and its deny rules.
 pub(crate) struct ProjectEntries {
-    pub specs: Vec<CommandSpec>,
+    pub entries: Vec<CustomEntry>,
     pub denies: Vec<crate::registry::deny::DenyRule>,
+    pub refused: Vec<RefusedEntry>,
 }
 
 const INVALID_SYNTAX: &str = "invalid TOML syntax";
 const INVALID_COMMAND: &str = "invalid `[[command]]` definition in project config";
 
-pub(crate) fn load_project_entries(source: &str) -> Result<ProjectEntries, String> {
+pub(crate) fn load_project_entries(source: &str, project_root: Option<&Path>) -> Result<ProjectEntries, String> {
     let value: Value = toml::from_str(source).map_err(|_| INVALID_SYNTAX.to_string())?;
     validate_toml_value(&value).map_err(|refusal| refusal.message)?;
-    let loaded = crate::registry::user_schema::load_custom_entries(source, "custom-project").map_err(|_| INVALID_COMMAND.to_string())?;
-    let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
-    Ok(ProjectEntries { specs, denies: loaded.denies })
+    let scope = project_root.map(ProjectScope::at);
+    let loaded = crate::registry::user_schema::load_custom_entries(source, "custom-project", EntrySource::Project, scope)
+        .map_err(|_| INVALID_COMMAND.to_string())?;
+    Ok(ProjectEntries { entries: loaded.entries, denies: loaded.denies, refused: loaded.refused_names })
 }
 
 pub(crate) fn explain_refusal(source: &str, reason: String) -> String {
@@ -184,16 +183,16 @@ mod tests {
 
     #[test]
     fn empty_and_command_only_project_configs_load() {
-        assert!(load_project_specs("").expect("empty").is_empty());
-        let specs = load_project_specs("[[command]]\nname = \"mytool\"\nlevel = \"SafeWrite\"\n").expect("valid command");
-        assert_eq!(specs.len(), 1);
-        assert_eq!(specs[0].name, "mytool");
+        assert!(load_project_entries("", None).expect("empty").entries.is_empty());
+        let loaded = load_project_entries("[[command]]\nname = \"mytool\"\nlevel = \"SafeWrite\"\n", None).expect("valid command");
+        assert_eq!(loaded.entries.len(), 1);
+        assert_eq!(loaded.entries[0].name.as_str(), "mytool");
     }
 
     #[test]
     fn a_project_may_deny_one_subcommand() {
         let source = "[[command]]\nname = \"mytool\"\n[[command.sub]]\nname = \"run\"\ndeny = true\n";
-        assert_eq!(load_project_entries(source).map(|entries| entries.denies.len()), Ok(1));
+        assert_eq!(load_project_entries(source, None).map(|entries| entries.denies.len()), Ok(1));
     }
 
     #[test]
@@ -206,7 +205,7 @@ mod tests {
             format!("# {secret}\n[[[broken"),
         ];
         for src in sources {
-            let err = load_project_specs(&src).expect_err("must reject");
+            let err = load_project_entries(&src, None).map(|_| ()).expect_err("must reject");
             assert!(!err.contains(secret), "error leaked input: {err}");
         }
     }
@@ -282,7 +281,7 @@ mod tests {
                 8 => format!("[[command]]\nname = \"ok\"\n[[command.sub]]\nname = \"s\"\n[command.sub.passthrough]\n{key} = \"{val}\"\n"),
                 _ => format!("[[command]]\nname = \"ok\"\n[command.path_gate]\n{key} = \"{val}\"\n"),
             };
-            let err = load_project_specs(&body).expect_err("must reject unknown key");
+            let err = load_project_entries(&body, None).map(|_| ()).expect_err("must reject unknown key");
             prop_assert!(!err.contains(&key), "leaked key: {err}");
             prop_assert!(!err.contains(&val), "leaked value: {err}");
         }
@@ -300,10 +299,10 @@ mod tests {
                 _ => format!("{key} = \"yolo\"\n"),
             };
             let source = format!("{val}\n[[command]]\nname = \"{extra}\"\n");
-            prop_assert!(load_project_specs(&source).is_err());
+            prop_assert!(load_project_entries(&source, None).is_err());
 
             let unknown = format!("x_{extra} = \"1\"\n[[command]]\nname = \"{extra}\"\n");
-            prop_assert!(load_project_specs(&unknown).is_err());
+            prop_assert!(load_project_entries(&unknown, None).is_err());
         }
 
         #[test]
@@ -331,7 +330,7 @@ mod tests {
                 body.push_str("bare = true\n");
             }
             body.push_str(&snippet.replace("PLACEHOLDER", &prefix));
-            prop_assert!(load_project_specs(&body).is_err(), "failed to reject:\n{body}");
+            prop_assert!(load_project_entries(&body, None).is_err(), "failed to reject:\n{body}");
         }
     }
 }

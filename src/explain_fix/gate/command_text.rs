@@ -70,17 +70,17 @@ fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
 const OPAQUE: &[char] = &['$', '`', '*', '?', '[', ']', '{', '}'];
 
 pub(crate) const SHELLS_AND_INTERPRETERS: &[&str] = &[
-    "ash", "awk", "bash", "bun", "csh", "dash", "deno", "eval", "exec", "expect", "fish", "gawk", "ksh", "lua", "luajit", "mawk", "mksh",
-    "nawk", "node", "osascript", "perl", "php", "powershell", "pwsh", "pypy", "python", "python3", "ruby", "sh", "source", "tclsh", "tcsh",
-    "wish", "zsh",
+    ".", "ash", "awk", "bash", "bun", "csh", "dash", "deno", "eval", "exec", "expect", "fish", "gawk", "ksh", "lua", "luajit", "mawk",
+    "mksh", "nawk", "node", "osascript", "perl", "php", "powershell", "pwsh", "pypy", "python", "python3", "ruby", "sh", "source", "tclsh",
+    "tcsh", "wish", "zsh",
 ];
 
 pub(crate) const EXTRA_COMMAND_RUNNERS: &[&str] = &["builtin", "chronic", "gstdbuf", "gtime", "nocorrect", "noglob", "watch"];
 
-const OPAQUE_PROGRAMS: &[&str] = &[
-    "cd", "pushd", "popd", "xargs", "env", "nohup", "timeout", "nice", "npx", "bunx", "pnpx", "uvx", "pipx", "dlx", "-exec", "-execdir",
-    "-ok", "-okdir", "-P", "--absolute-names",
-];
+pub(crate) const OPAQUE_COMMAND_RUNNERS: &[&str] =
+    &["xargs", "env", "nohup", "timeout", "nice", "npx", "bunx", "pnpx", "uvx", "pipx", "dlx"];
+
+const OPAQUE_NON_RUNNERS: &[&str] = &["cd", "pushd", "popd", "-exec", "-execdir", "-ok", "-okdir", "-P", "--absolute-names"];
 
 /// Option prefixes, attached or not, that change the directory later words are read against.
 const DIRECTORY_PREFIXES: &[&str] = &["-C"];
@@ -97,15 +97,27 @@ fn keeps_absolute_names(word: &str) -> bool {
 /// Whether `text` holds anything that makes what its words name unknowable from the text alone.
 pub(super) fn text_is_opaque(text: &str) -> bool {
     text.contains(OPAQUE)
+        || has_dot_command(text)
         || words(text).any(|word| {
             let name = word.rsplit('/').next().unwrap_or(&word);
             (word.starts_with('~') && word != "~" && !word.starts_with("~/"))
-                || OPAQUE_PROGRAMS.contains(&name)
-                || crate::userconfig::runs_text(&word)
+                || OPAQUE_COMMAND_RUNNERS.contains(&name)
+                || OPAQUE_NON_RUNNERS.contains(&name)
+                || (word != "." && crate::userconfig::runs_text(&word))
                 || DIRECTORY_OPTIONS.contains(&word.as_str())
                 || DIRECTORY_PREFIXES.iter().any(|prefix| word.starts_with(prefix))
                 || keeps_absolute_names(&word)
         })
+}
+
+fn has_dot_command(text: &str) -> bool {
+    let dequoted: String = text.chars().filter(|c| !matches!(c, '\'' | '"' | '\\')).collect();
+    dequoted.split([';', '|', '&', '(', ')']).any(|segment| {
+        segment
+            .split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | ','))
+            .find(|w| !w.is_empty() && !crate::engine::resolve::locus::url::is_env_assignment(w))
+            == Some(".")
+    })
 }
 
 fn split_preserving_urls(pos: crate::engine::resolve::locus::WordPosition<'_>, chunk: &str, out: &mut Vec<String>) {

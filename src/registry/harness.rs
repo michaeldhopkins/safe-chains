@@ -140,13 +140,14 @@ fn write_user(root: &Path, user_toml: &str) {
 
 fn run_with<R>(dir: tempfile::TempDir, user: &str, project: Option<PathBuf>, body: impl FnOnce() -> R) -> R {
     let root = dir.path().to_path_buf();
+    let project_root = project.as_deref().and_then(Path::parent).map(Path::to_path_buf);
     let guard = FixtureGuard::install(root, Some(dir));
     let sources = overlay_sources(user, project.as_deref());
     let result = if sources.is_empty() {
         body()
     } else {
         let refs: Vec<(&str, &str)> = sources.iter().map(|(s, c)| (s.as_str(), *c)).collect();
-        crate::registry::with_test_custom(&refs, body)
+        crate::registry::with_test_custom(&refs, project_root.as_deref(), body)
     };
     drop(guard);
     result
@@ -165,7 +166,14 @@ fn overlay_sources(user: &str, project: Option<&Path>) -> Vec<(String, &'static 
         && let Ok(bytes) = std::fs::read(path)
         && super::repo_is_trusted(path, &bytes, &trusted)
         && let Ok(text) = std::str::from_utf8(&bytes)
-        && super::super::user_schema::load_custom_entries(text, "custom-project").is_ok_and(|l| !l.specs.is_empty())
+        && let Some(dir) = path.parent()
+        && super::super::user_schema::load_custom_entries(
+            text,
+            "custom-project",
+            super::entry_name::EntrySource::Project,
+            Some(super::entry_name::ProjectScope::at(dir)),
+        )
+        .is_ok_and(|l| !l.entries.is_empty())
     {
         parts.push((text.to_string(), "custom-project"));
     }

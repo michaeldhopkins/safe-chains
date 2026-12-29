@@ -6,7 +6,7 @@
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::{EditError, SHOWN_PATH, Step, guard, step, surgery};
-use crate::suggest::{self, GeneratedEntry, Outcome};
+use crate::suggest::{self, GeneratedEntry};
 
 /// Which faces a grant opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,21 +98,20 @@ fn names_in(doc: &DocumentMut, key: &str, field: &str) -> Vec<String> {
 
 /// Append the entry `suggest` drafts for `command`, at `level`.
 pub(super) fn add_entry(existing: &str, command: &str, level: &str) -> Result<(String, String), EditError> {
-    if command.trim().is_empty() {
-        return Err(EditError::Unparseable);
-    }
-    let (mut entries, also_recognized) = match suggest::analyze(command) {
-        Outcome::AlreadyAllowed => return Err(EditError::AlreadyApproved),
-        Outcome::Unparseable => return Err(EditError::Unparseable),
-        Outcome::RecognizedButDenied { names } => return Err(EditError::BuiltIn(names)),
-        Outcome::Generated { entries, also_recognized } => (entries, also_recognized),
-    };
+    let (entries, also_recognized) = super::analyze_for_add(command, None)?;
+    add_entries(existing, entries, also_recognized, level)
+}
+
+pub(super) fn add_entries(
+    existing: &str,
+    mut entries: Vec<GeneratedEntry>,
+    also_recognized: Vec<String>,
+    level: &str,
+) -> Result<(String, String), EditError> {
     let present = names_in(&document(existing)?, "command", "name");
     for entry in &mut entries {
-        guard::check_entry_name(&entry.name)?;
-        guard::check_spelling(command, entry)?;
-        if present.contains(&entry.name) {
-            return Err(EditError::AlreadyHasEntry(entry.name.clone()));
+        if present.iter().any(|name| name == entry.name.as_str()) {
+            return Err(EditError::AlreadyHasEntry(entry.name.as_str().to_string()));
         }
         entry.level = level.to_string();
     }
@@ -130,7 +129,7 @@ pub(super) fn add_entry(existing: &str, command: &str, level: &str) -> Result<(S
         message.push_str(&also_recognized_note(&also_recognized));
     }
     for entry in &entries {
-        message.push_str(&format!("\nTo undo it: {}", step(Step::RemoveCommand(&entry.name))));
+        message.push_str(&format!("\nTo undo it: {}", step(Step::RemoveCommand(entry.name.as_str()))));
     }
     Ok((updated, message))
 }

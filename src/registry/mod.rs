@@ -8,16 +8,16 @@ pub mod folder_config;
 mod insert;
 mod salvage;
 pub(crate) mod user_schema;
-pub(crate) use custom::denied_as_spelled;
+pub(crate) use custom::{denied_as_spelled, inspect_project_config};
 pub(crate) use entries::{builtin_name, builtin_name as canonical_name, deny_rules, has_deny_rules, name_of, spec_for};
 use entries::{builtin_spec, entry_for};
 #[cfg(test)]
 pub(crate) use entries::{with_test_commands, with_test_custom, with_test_layers};
 
 /// The person's entries and a pinned project's, and the deny rules of both.
-static CUSTOM_STATE: LazyLock<([entries::Table; 2], Vec<deny::DenyRule>)> = LazyLock::new(custom::apply_custom);
-static CUSTOM_REGISTRY: LazyLock<&'static [entries::Table; 2]> = LazyLock::new(|| &CUSTOM_STATE.0);
-pub(crate) use custom::inspect_project_config;
+static CUSTOM_STATE: LazyLock<([entries::Layer; 2], Vec<deny::DenyRule>)> = LazyLock::new(custom::apply_custom);
+static CUSTOM_REGISTRY: LazyLock<&'static [entries::Layer; 2]> = LazyLock::new(|| &CUSTOM_STATE.0);
+pub use custom::entry_name::{EntryName, EntryNameError, EntrySource, ProjectScope};
 pub use custom::{
     ProjectRoot, TrustPlan, fuzz_load_config, install_project_search, pinned_project_rejection, project_warning_text, read_for_trust,
     read_project_file_to_extend,
@@ -83,11 +83,11 @@ pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
     }
     let first = tokens.first()?;
     let cmd = crate::engine::resolve::invocation_name(first);
-    let (source, spec) = entries::entry_for_token_with_source(first)?;
+    let spec = entries::entry_for_token(first)?;
     if crate::cst::block_reach::refuses(tokens) {
         return None;
     }
-    custom::hard_limits::evaluate_custom(tokens, spec, cmd, source)
+    custom::hard_limits::evaluate_custom(tokens, spec, cmd)
 }
 
 /// The command's declarative facet behavior (`[command.behavior]`), if any — the engine's

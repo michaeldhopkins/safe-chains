@@ -65,12 +65,15 @@ impl Cause {
         let subject = target.as_deref().unwrap_or(command);
         let cause = Self::no_entry_single(subject);
         let Cause::NoEntry { command: resolved, .. } = &cause else { return cause };
-        if !resolved.contains('/')
-            && let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject)
-        {
-            let command =
-                if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
-            return Cause::KnownCommand { command };
+        if !resolved.contains('/') {
+            if let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject) {
+                let command =
+                    if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
+                return Cause::KnownCommand { command };
+            }
+            if crate::registry::custom::is_builtin_command(resolved) {
+                return Cause::KnownCommand { command: resolved.clone() };
+            }
         }
         unlisted::unlisted_sub(subject, resolved).unwrap_or(cause)
     }
@@ -641,9 +644,21 @@ mod tests {
                 .as_deref(),
             Some("./my-script.sh")
         );
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = std::fs::canonicalize(dir.path()).expect("canon");
+        std::fs::write(root.join("my-script.sh"), "#!/bin/sh\n").expect("write script");
+        let root_str = root.to_str().expect("utf8").to_string();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root_str.clone()), crate::pathctx::Root::Known(root_str), None));
+        let expected_script = crate::registry::EntryName::new(
+            "./my-script.sh",
+            crate::registry::EntrySource::Project,
+            Some(crate::registry::ProjectScope::at(&root)),
+            &[],
+        )
+        .expect("project script");
         assert_eq!(
             crate::explain_fix::fix_for("./my-script.sh", &crate::is_safe_command, false),
-            crate::explain_fix::Fix::AddEntry { names: vec!["./my-script.sh".into()], command: "./my-script.sh".into() }
+            crate::explain_fix::Fix::AddEntry { names: vec![expected_script], command: "./my-script.sh".into() }
         );
     }
 
@@ -1074,15 +1089,32 @@ mod tests {
 
             let fix = crate::explain_fix::fix_for(&cmd, &crate::is_safe_command, false);
             if !is_known {
-                proptest::prop_assert_eq!(
-                    fix,
-                    crate::explain_fix::Fix::AddEntry {
-                        names: vec![expected_name.to_string()],
-                        command: stage.to_string(),
-                    },
-                    "{}",
-                    cmd
-                );
+                if expected_name.contains('/') {
+                    proptest::prop_assert!(
+                        matches!(
+                            fix,
+                            crate::explain_fix::Fix::Nothing(crate::explain_fix::Because::RefusedEntry(
+                                crate::registry::EntryNameError::PathOutsideProject(_)
+                            ))
+                        ),
+                        "{}: {:?}",
+                        cmd,
+                        fix
+                    );
+                } else {
+                    let expected_entry =
+                        crate::registry::EntryName::new(expected_name, crate::registry::EntrySource::Project, None, &[])
+                            .expect("plain entry");
+                    proptest::prop_assert_eq!(
+                        fix,
+                        crate::explain_fix::Fix::AddEntry {
+                            names: vec![expected_entry],
+                            command: stage.to_string(),
+                        },
+                        "{}",
+                        cmd
+                    );
+                }
             } else if matches!(expected_name, "curl" | "git") {
                 proptest::prop_assert_eq!(
                     fix,

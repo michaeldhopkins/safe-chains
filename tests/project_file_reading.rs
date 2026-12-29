@@ -30,7 +30,7 @@ fn run(home: &Path, cwd: &Path, args: &[&str]) -> (String, String, i32) {
 }
 
 fn suggest_refuses(home: &Path, project: &Path, why: &str) {
-    let (stdout, stderr, code) = run(home, project, &["--suggest", "acmedeploy --env prod"]);
+    let (stdout, stderr, code) = run(home, project, &["--suggest", "acmedeploy deploy --env prod"]);
     assert_ne!(code, 0, "{why}: {stdout}");
     assert!(!stdout.contains(SECRET) && !stderr.contains(SECRET), "{why} printed the file: {stdout}{stderr}");
     assert!(!stdout.contains("sha256"), "{why} offered a pin: {stdout}");
@@ -67,7 +67,7 @@ fn suggest_refuses_a_link_out_of_the_folder_and_a_file_that_is_not_regular() {
     fs::create_dir_all(home.join(".config")).expect("config folder");
     let pin = safe_chains::suggest::pin_block(project.to_str().expect("utf-8"), &hash);
     fs::write(home.join(".config/safe-chains.toml"), pin).expect("pin");
-    let (stdout, stderr, code) = run(&home, &project, &["--suggest", "acmedeploy --env prod"]);
+    let (stdout, stderr, code) = run(&home, &project, &["--suggest", "acmedeploy deploy --env prod"]);
     assert_eq!(code, 0, "{stderr}");
     assert!(stdout.contains("sha256"), "{stdout}");
 }

@@ -14,11 +14,15 @@ fn fix(command: &str) -> Fix {
     fix_for(command, &|c| crate::is_safe_command(c), false)
 }
 
+fn entry_name(raw: &str) -> EntryName {
+    EntryName::new(raw, crate::registry::EntrySource::Project, None, &[]).expect("valid entry name")
+}
+
 #[test]
 fn an_unknown_command_is_fixed_by_an_entry() {
     assert_eq!(
         fix("zzfixtool sync --dry-run"),
-        Fix::AddEntry { names: vec!["zzfixtool".into()], command: "zzfixtool sync --dry-run".into() }
+        Fix::AddEntry { names: vec![entry_name("zzfixtool")], command: "zzfixtool sync --dry-run".into() }
     );
 }
 
@@ -123,7 +127,7 @@ fn every_offered_grant_changes_the_verdict() {
 #[test]
 fn every_fix_reads_plainly_and_names_its_next_step() {
     let fixes = [
-        Fix::AddEntry { names: vec!["mytool".into()], command: "mytool sync".into() },
+        Fix::AddEntry { names: vec![entry_name("mytool")], command: "mytool sync".into() },
         Fix::Grant { path: "~/notes".into(), access: Access::Write },
         Fix::RaiseLevel,
         Fix::Nothing(Because::BuiltInRule { names: vec!["rm".into()] }),
@@ -134,8 +138,9 @@ fn every_fix_reads_plainly_and_names_its_next_step() {
         Fix::Nothing(Because::Unconfined { path: "./out/$i".into() }),
         Fix::Nothing(Because::TooWide { path: "/".into() }),
         Fix::Nothing(Because::RunsLater { path: "~/Library/LaunchAgents".into() }),
-        Fix::Nothing(Because::RunsAnAgent { name: "goose".into() }),
-        Fix::Nothing(Because::ElevatesPrivileges { name: "sudo".into() }),
+        Fix::Nothing(Because::RefusedEntry(EntryNameError::RunsAnAgent("goose".into()))),
+        Fix::Nothing(Because::RefusedEntry(EntryNameError::ElevatesPrivileges("sudo".into()))),
+        Fix::Nothing(Because::RefusedEntry(EntryNameError::PathOutsideProject("/tmp/x".into()))),
         Fix::Nothing(Because::Unparseable),
     ];
     for f in fixes {
@@ -147,7 +152,7 @@ fn every_fix_reads_plainly_and_names_its_next_step() {
         }
     }
     assert!(
-        Fix::AddEntry { names: vec!["mytool".into()], command: "mytool sync".into() }
+        Fix::AddEntry { names: vec![entry_name("mytool")], command: "mytool sync".into() }
             .render()
             .contains("safe-chains config add 'mytool sync'")
     );
@@ -161,8 +166,8 @@ fn every_fix_reads_plainly_and_names_its_next_step() {
 proptest! {
     /// Command text never forges a line of the fix.
     #[test]
-    fn command_text_cannot_add_a_line(name in "[a-z]{3,8}", tail in "[a-z\n\r ]{0,20}") {
-        let text = Fix::AddEntry { names: vec![name.clone()], command: format!("{name} {tail}") }.render();
+    fn command_text_cannot_add_a_line(name in "zz[a-z]{3,8}", tail in "[a-z\n\r ]{0,20}") {
+        let text = Fix::AddEntry { names: vec![entry_name(&name)], command: format!("{name} {tail}") }.render();
         prop_assert_eq!(text.lines().count(), 3, "{}", text);
     }
 }
@@ -248,19 +253,26 @@ fn a_pipeline_or_chain_fix_targets_the_first_refused_stage() {
     ] {
         assert_eq!(fix(cmd), Fix::Nothing(Because::BuiltInRule { names: vec!["curl".into()] }), "{cmd}");
     }
-    assert_eq!(
-        fix("./my-script.sh | curl -X POST https://example.com"),
-        Fix::AddEntry { names: vec!["./my-script.sh".into()], command: "./my-script.sh".into() }
-    );
-    let project = format!("{}/projects/fixprobe", home());
-    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
-    let with_script_allowed = |c: &str| c == "./my-script.sh" || crate::is_safe_command(c);
-    assert_eq!(
-        fix_for("./my-script.sh | curl -X POST https://example.com", &with_script_allowed, false),
-        Fix::Nothing(Because::BuiltInRule { names: vec!["curl".into()] })
-    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let proj_root = std::fs::canonicalize(dir.path()).expect("canon");
+    std::fs::write(proj_root.join("my-script.sh"), "#!/bin/sh\n").expect("write script");
+    let proj_str = proj_root.to_str().expect("utf8").to_string();
+    let script_entry = EntryName::new("./my-script.sh", crate::registry::EntrySource::Project, Some(ProjectScope::at(&proj_root)), &[])
+        .expect("project script");
+    {
+        let _ctx = enter(PathCtx::new(Some(proj_str.clone()), crate::pathctx::Root::Known(proj_str.clone()), None));
+        assert_eq!(
+            fix_for("./my-script.sh | curl -X POST https://example.com", &|c| crate::is_safe_command(c), false),
+            Fix::AddEntry { names: vec![script_entry], command: "./my-script.sh".into() }
+        );
+        let with_script_allowed = |c: &str| c == "./my-script.sh" || crate::is_safe_command(c);
+        assert_eq!(
+            fix_for("./my-script.sh | curl -X POST https://example.com", &with_script_allowed, false),
+            Fix::Nothing(Because::BuiltInRule { names: vec!["curl".into()] })
+        );
+    }
     assert_eq!(
         fix("echo hello | grep hello | zzfixtool --flag"),
-        Fix::AddEntry { names: vec!["zzfixtool".into()], command: "zzfixtool --flag".into() }
+        Fix::AddEntry { names: vec![entry_name("zzfixtool")], command: "zzfixtool --flag".into() }
     );
 }

@@ -23,7 +23,14 @@ pub fn run_suggest(
     use safe_chains::suggest::{self, Outcome};
     const DOCS: &str = "https://www.michaeldhopkins.com/docs/safe-chains/custom-commands.html";
 
-    match suggest::analyze(command) {
+    let cwd = std::env::current_dir().ok();
+    let project_root = cwd.as_deref().and_then(safe_chains::userconfig::project_root_from);
+    let scope = project_root
+        .as_deref()
+        .zip(cwd.as_deref())
+        .map(|(root, dir)| safe_chains::registry::ProjectScope::in_dir(root, dir));
+
+    match suggest::analyze_in(command, scope) {
         Outcome::AlreadyAllowed => {
             println!("safe-chains already auto-approves this command. Nothing to add.");
             process::exit(0);
@@ -63,13 +70,11 @@ pub fn run_suggest(
             }
             process::exit(1);
         }
+        Outcome::Refused(err) => {
+            eprintln!("{err}");
+            process::exit(1);
+        }
         Outcome::Generated { entries, also_recognized } => {
-            for entry in &entries {
-                if let Err(err) = safe_chains::userconfig::check_entry_name(&entry.name) {
-                    eprintln!("{err}");
-                    process::exit(1);
-                }
-            }
             emit_suggestion(&entries, &also_recognized);
         }
     }

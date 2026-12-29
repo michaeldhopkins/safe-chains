@@ -3,6 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+#[path = "entry_name.rs"]
+pub(crate) mod entry_name;
 #[path = "hard_limits.rs"]
 pub(crate) mod hard_limits;
 #[path = "custom_pins.rs"]
@@ -19,10 +21,11 @@ pub(crate) mod project_scan;
 #[cfg(test)]
 use super::build::load_toml;
 use super::deny::DenyRule;
-use super::entries::{Table, table};
+use super::entries::Layer;
 use super::salvage::{limits_of_an_invalid_file, parse_level};
 use super::types::CommandSpec;
-use super::user_schema::{HANDLER_REFUSAL, TrustedEntry, load_custom_entries, validate_user_config};
+use super::user_schema::{CustomEntry, HANDLER_REFUSAL, RefusedEntry, TrustedEntry, load_custom_entries, validate_user_config};
+use entry_name::EntrySource;
 
 use pins::sha256_hex;
 pub(crate) use pins::{PinMatch, pin_match, project_file_from, project_root_from};
@@ -167,7 +170,7 @@ fn repo_is_trusted(repo_file: &Path, bytes: &[u8], trusted: &[TrustedEntry]) -> 
 #[doc(hidden)]
 pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
     if repo_scope {
-        return project_policy::load_project_specs(source).map_or(0, |specs| specs.len());
+        return project_policy::load_project_entries(source, None).map_or(0, |loaded| loaded.entries.len());
     }
     let path = Path::new("<fuzz>");
     load_custom_file(source, "custom-user", path).0.len()
@@ -175,16 +178,15 @@ pub fn fuzz_load_config(source: &str, repo_scope: bool) -> usize {
 
 /// The entries that may approve, the deny rules, the pins, and whether the file was sound. An
 /// unsound file approves nothing, and its pins only carry the project file's deny rules.
-fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CommandSpec>, Vec<DenyRule>, Vec<TrustedEntry>, bool) {
+fn load_custom_file(source: &str, category: &str, path: &Path) -> (Vec<CustomEntry>, Vec<DenyRule>, Vec<TrustedEntry>, bool) {
     // Every way a definition can be invalid is reported, never a panic: a hook that aborts lets
     // the harness proceed.
-    match load_custom_entries(source, category) {
+    match load_custom_entries(source, category, EntrySource::Person, None) {
         Ok(loaded) => {
-            for name in &loaded.refused {
+            for name in &loaded.refused_handlers {
                 refuse_entry(path, &crate::sanitize_display(name));
             }
-            let specs = loaded.specs.into_iter().filter_map(|(spec, deny_only)| (!deny_only).then_some(spec)).collect();
-            (specs, loaded.denies, loaded.trusted, true)
+            (loaded.entries, loaded.denies, loaded.trusted, true)
         }
         Err(why) => {
             skip(path, &why);
@@ -223,18 +225,10 @@ fn skip(path: &Path, why: &str) {
     let _ = (path, why);
 }
 
-pub use project_scan::TrustPlan;
-
-pub fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
-    project_scan::read_for_trust(folder)
-}
-
-pub fn read_project_file_to_extend(folder: &Path) -> Result<String, String> {
-    project_scan::read_to_extend(folder)
-}
+pub use project_scan::{TrustPlan, read_for_trust, read_to_extend as read_project_file_to_extend};
 
 pub(crate) fn is_builtin_command(cmd: &str) -> bool {
-    hard_limits::is_builtin_command(cmd)
+    program_word::is_builtin_exact(program_word::ProgramWord::of(cmd).as_str())
 }
 
 pub fn project_warning_text() -> Option<String> {
@@ -276,13 +270,22 @@ pub(crate) fn inspect_project_config() -> Vec<project_scan::InspectedProjectFile
     // The summaries ask the registry what is built in, so the scan cannot write them: the scan is
     // also how the registry loads, and it would wait on itself for ever.
     if let Some((file, entries)) = &scan.active {
-        for inspected in scan.inspected.iter_mut().filter(|inspected| &inspected.file == file) {
+        for inspected in scan.inspected.iter_mut().filter(|i| &i.file == file) {
             if let project_scan::InspectedStatus::Pinned { summaries } = &mut inspected.status {
-                *summaries = entries.specs.iter().map(summarize_spec_line).collect();
+                *summaries = entries
+                    .entries
+                    .iter()
+                    .map(|e| summarize_spec_line(&e.spec))
+                    .chain(entries.refused.iter().map(summarize_refused_line))
+                    .collect();
             }
         }
     }
     scan.inspected
+}
+
+pub(crate) fn summarize_refused_line(refused: &RefusedEntry) -> String {
+    format!("  command {}: ignored ({})", crate::sanitize_display(&refused.name), refused.reason.list_label())
 }
 
 /// Formats one loaded `CommandSpec` rule line for `safe-chains config list`.
@@ -290,42 +293,36 @@ pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
     use super::types::DispatchKind;
     use crate::verdict::SafetyLevel;
     let name = crate::sanitize_display(&spec.name);
-    if let Some((_, reason)) = hard_limits::spec_block(hard_limits::EntrySource::Project, spec) {
-        return match reason {
-            hard_limits::BlockReason::Restricted(_) => format!("  command {name}: ignored (protected command)"),
-            hard_limits::BlockReason::BuiltIn => format!("  command {name}: ignored (built-in command)"),
-        };
-    }
-    let level_label = |lvl: SafetyLevel| match lvl {
+    let label = |lvl| match lvl {
         SafetyLevel::Inert => "Inert",
         SafetyLevel::SafeRead => "SafeRead",
         SafetyLevel::SafeWrite => "SafeWrite",
     };
-    let subs_names: Vec<String> = match &spec.kind {
+    let subs: Vec<String> = match &spec.kind {
         DispatchKind::Branching { subs, .. } | DispatchKind::Custom { subs, .. } => {
             subs.iter().map(|s| crate::sanitize_display(&s.name)).collect()
         }
         _ => Vec::new(),
     };
-    if !subs_names.is_empty() {
-        return format!("  command {name}: subcommands {}", subs_names.join(", "));
+    if !subs.is_empty() {
+        return format!("  command {name}: subcommands {}", subs.join(", "));
     }
     let level = match &spec.kind {
         DispatchKind::Policy { level, .. }
         | DispatchKind::FirstArg { level, .. }
         | DispatchKind::RequireAny { level, .. }
-        | DispatchKind::Executor { level, .. } => level_label(*level),
+        | DispatchKind::Executor { level, .. } => label(*level),
         DispatchKind::WriteFlagged { base_level, write_flags, .. } => {
             if write_flags.is_empty() {
-                level_label(*base_level)
+                label(*base_level)
             } else {
                 "SafeWrite"
             }
         }
-        DispatchKind::VerbChain(v) => level_label(v.level),
-        DispatchKind::Branching { first_arg_level, .. } => level_label(*first_arg_level),
+        DispatchKind::VerbChain(v) => label(v.level),
+        DispatchKind::Branching { first_arg_level, .. } => label(*first_arg_level),
         DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } | DispatchKind::Wrapper { .. } => "SafeRead",
-        DispatchKind::Custom { fallback, .. } => fallback.as_ref().map_or("SafeRead", |f| level_label(f.level)),
+        DispatchKind::Custom { fallback, .. } => fallback.as_ref().map_or("SafeRead", |f| label(f.level)),
     };
     format!("  command {name}: {level}")
 }
@@ -341,15 +338,16 @@ pub(crate) fn project_config() -> Option<(PathBuf, bool)> {
 }
 
 /// The person's entries, then those of the pinned project file, and the deny rules of both.
-pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
+pub(super) fn apply_custom() -> ([Layer; 2], Vec<DenyRule>) {
     // Filled once per process. A fixture on the thread that first loads it must not stick.
     #[cfg(test)]
     let _isolate = harness::ForceEmpty::install();
     if env::var_os("SAFE_CHAINS_NO_LOCAL").is_some() {
-        return Default::default();
+        return ([Layer::new(EntrySource::Person, None, Vec::new()), Layer::new(EntrySource::Project, None, Vec::new())], Vec::new());
     }
 
     let (mut person, mut project) = (Vec::new(), Vec::new());
+    let mut project_root = None;
     let mut denies = Vec::new();
     let mut trusted = Vec::new();
     let mut sound = true;
@@ -361,9 +359,10 @@ pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
 
     let warnings = if let Some(start) = search_start() {
         let scan = project_scan::scan_from_with_climb(&start, &trusted, climbs());
-        if let Some((_, entries)) = scan.active {
+        if let Some((file, entries)) = scan.active {
             if sound {
-                project = entries.specs;
+                project = entries.entries;
+                project_root = file.parent().and_then(|dir| fs::canonicalize(dir).ok());
             }
             denies.extend(entries.denies);
         }
@@ -372,7 +371,7 @@ pub(super) fn apply_custom() -> ([Table; 2], Vec<DenyRule>) {
         Vec::new()
     };
     let _ = PROJECT_WARNINGS.set(warnings);
-    ([table(person), table(project)], denies)
+    ([Layer::new(EntrySource::Person, None, person), Layer::new(EntrySource::Project, project_root, project)], denies)
 }
 
 /// Whether a `deny` rule of either file names these words themselves.
@@ -509,9 +508,9 @@ mod tests {
 
         // Non-vacuity: a GOOD file still loads, so "always returns empty" cannot pass this.
         let good = "[[command]]\nname = \"frobnicate\"\nlevel = \"Inert\"\nbare = true\n";
-        let (specs, ..) = load_custom_file(good, "custom-user", path);
-        assert_eq!(specs.len(), 1, "a valid custom file must still load");
-        assert_eq!(specs[0].name, "frobnicate");
+        let (entries, ..) = load_custom_file(good, "custom-user", path);
+        assert_eq!(entries.len(), 1, "a valid custom file must still load");
+        assert_eq!(entries[0].name.as_str(), "frobnicate");
     }
 
     /// `[[command]] level` takes the current level names that fit the three stored bands, and the
@@ -571,7 +570,7 @@ locus_from = "cwd"
 
         // Calls the REAL project validator `apply_custom` uses, rejecting `[command.output]` wholesale.
         assert!(
-            project_policy::load_project_specs(source).is_err(),
+            project_policy::load_project_entries(source, None).is_err(),
             "a repo-level custom TOML must not be able to declare `[command.output]`",
         );
     }

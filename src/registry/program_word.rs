@@ -9,21 +9,23 @@ impl ProgramWord {
         let trimmed = word.trim_end_matches('/');
         if trimmed.starts_with('@') {
             let folded_scoped = trimmed.to_ascii_lowercase();
-            if is_known_exact(&folded_scoped) {
-                return Self(folded_scoped);
+            let stripped_scoped = strip_exe(&folded_scoped);
+            if is_known_exact(stripped_scoped) {
+                return Self(stripped_scoped.to_string());
             }
         }
         let base = trimmed.rsplit('/').next().unwrap_or(trimmed);
         let folded = base.to_ascii_lowercase();
-        if let Some(stem) = strip_version_ending(&folded)
+        let stripped = strip_exe(&folded);
+        if let Some(stem) = strip_version_ending(stripped)
             && is_known_exact(stem)
         {
             return Self(stem.to_string());
         }
-        if let Some(stem) = strip_dot_version(&folded) {
+        if let Some(stem) = strip_dot_version(stripped) {
             return Self(stem.to_string());
         }
-        Self(folded)
+        Self(stripped.to_string())
     }
 
     pub(crate) fn as_str(&self) -> &str {
@@ -42,6 +44,7 @@ pub(crate) fn runner_commands_set() -> &'static HashSet<&'static str> {
             .iter()
             .copied()
             .chain(crate::explain_fix::gate::EXTRA_COMMAND_RUNNERS.iter().copied())
+            .chain(crate::explain_fix::gate::OPAQUE_COMMAND_RUNNERS.iter().copied())
             .chain(crate::handlers::wrapper_handler_names())
             .chain(crate::registry::lookup::wrapper_command_names().iter().copied())
             .collect()
@@ -67,6 +70,10 @@ fn is_known_exact(lower: &str) -> bool {
         || crate::userconfig::agent_commands().contains(&lower)
         || crate::userconfig::elevation_commands().contains(&lower)
         || is_runner_exact(lower)
+}
+
+fn strip_exe(s: &str) -> &str {
+    s.strip_suffix(".exe").filter(|stem| !stem.is_empty()).unwrap_or(s)
 }
 
 fn strip_version_ending(s: &str) -> Option<&str> {
@@ -133,9 +140,24 @@ mod tests {
             ("mytool2.1", "mytool2.1"),
             ("@BIOMEJS/BIOME", "@biomejs/biome"),
             ("@evil/sudo", "sudo"),
+            ("sudo.exe", "sudo"),
+            ("GIT.EXE", "git"),
+            ("python3.12.exe", "python"),
+            ("Python3.12.EXE", "python"),
+            ("bash5.ExE", "bash"),
+            ("safe-chains.exe", "safe-chains"),
+            ("claude.exe", "claude"),
+            (".", "."),
+            ("pnpx", "pnpx"),
+            ("uvx", "uvx"),
+            ("dlx", "dlx"),
         ] {
             assert_eq!(ProgramWord::of(input).as_str(), expected, "input={input}");
         }
+        assert!(is_runner_exact("."));
+        assert!(is_runner_exact("pnpx"));
+        assert!(is_runner_exact("uvx"));
+        assert!(is_runner_exact("dlx"));
     }
 
     #[test]
@@ -164,13 +186,15 @@ mod tests {
             base in prop::sample::select(&[
                 "python", "bash", "tclsh", "node", "ruby", "perl", "php", "lua",
                 "git", "cat", "sudo", "env", "xargs", "timeout", "watch", "builtin", "claude", "safe-chains",
+                "pnpx", "uvx", "dlx",
             ][..]),
             prefix in prop::sample::select(&["", "/usr/bin/", "/usr/local/bin/", "./bin/"][..]),
             version in prop::sample::select(&["", "2", "3", "5", "20", "3.12", "8.6", "5.38.1"][..]),
+            exe in prop::sample::select(&["", ".exe", ".EXE", ".Exe"][..]),
             upper in any::<bool>(),
             slash in any::<bool>(),
         ) {
-            let mut spelled = format!("{base}{version}");
+            let mut spelled = format!("{base}{version}{exe}");
             if upper {
                 spelled = spelled.to_ascii_uppercase();
             }

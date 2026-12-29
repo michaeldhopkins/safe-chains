@@ -930,7 +930,7 @@ fn trust_refuses_entries_and_aliases_that_cannot_be_overridden() {
         assert_ne!(code, 0, "{label}: trust must refuse ignored override; stdout={stdout}");
         assert!(stdout.is_empty(), "{label}: trust must print no pin on refusal; stdout={stdout}");
         assert!(
-            stderr.contains(expected_name) && stderr.contains("cannot be overridden and would be ignored"),
+            stderr.contains(expected_name) && stderr.contains("so an entry cannot approve it."),
             "{label}: unexpected stderr: {stderr}"
         );
     }

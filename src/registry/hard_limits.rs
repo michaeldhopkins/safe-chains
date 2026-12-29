@@ -1,7 +1,7 @@
 //! What no entry does, however it is written. Everything else about the words an entry names is the
 //! entry's to decide.
 
-use super::program_word::{self, ProgramWord};
+use super::program_word::ProgramWord;
 use crate::engine::resolve::locus::url::file_url_local;
 use crate::engine::resolve::regions::{Frozen, classify_region, glob_reaches_frozen, names_hooks_config};
 use crate::parse::Token;
@@ -12,96 +12,7 @@ const WRITERS: &[&str] = &[
     "install", "mkdir", "touch", "mktemp", "sed", "curl",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum EntrySource {
-    Person,
-    Project,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum RestrictedKind {
-    SafeChains,
-    Agent,
-    Elevation,
-    ShellOrInterpreter,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BlockReason {
-    Restricted(RestrictedKind),
-    BuiltIn,
-}
-
-pub(crate) fn restricted_program(program: &ProgramWord) -> Option<RestrictedKind> {
-    let name = program.as_str();
-    if name == "safe-chains" {
-        Some(RestrictedKind::SafeChains)
-    } else if crate::userconfig::agent_commands().contains(&name) {
-        Some(RestrictedKind::Agent)
-    } else if crate::userconfig::elevation_commands().contains(&name) {
-        Some(RestrictedKind::Elevation)
-    } else if program_word::is_runner_exact(name) {
-        Some(RestrictedKind::ShellOrInterpreter)
-    } else {
-        None
-    }
-}
-
-pub(crate) fn restricted_command(word: &str) -> Option<RestrictedKind> {
-    restricted_program(&ProgramWord::of(word))
-}
-
-pub(crate) fn is_builtin_program(program: &ProgramWord) -> bool {
-    program_word::is_builtin_exact(program.as_str())
-}
-
-pub(crate) fn is_builtin_command(word: &str) -> bool {
-    is_builtin_program(&ProgramWord::of(word))
-}
-
-pub(crate) fn block_reason(source: EntrySource, program: &ProgramWord) -> Option<BlockReason> {
-    match source {
-        EntrySource::Person => match restricted_program(program) {
-            Some(kind @ (RestrictedKind::SafeChains | RestrictedKind::Agent | RestrictedKind::Elevation)) => {
-                Some(BlockReason::Restricted(kind))
-            }
-            _ => None,
-        },
-        EntrySource::Project => {
-            if let Some(kind) = restricted_program(program) {
-                Some(BlockReason::Restricted(kind))
-            } else if is_builtin_program(program) {
-                Some(BlockReason::BuiltIn)
-            } else {
-                None
-            }
-        }
-    }
-}
-
-pub(crate) fn blocks_override(source: EntrySource, word: &str) -> bool {
-    block_reason(source, &ProgramWord::of(word)).is_some()
-}
-
-pub(crate) fn spec_block(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<(&str, BlockReason)> {
-    std::iter::once(spec.name.as_str())
-        .chain(spec.aliases.iter().map(String::as_str))
-        .find_map(|word| block_reason(source, &ProgramWord::of(word)).map(|reason| (word, reason)))
-}
-
-pub(crate) fn spec_blocked(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<&str> {
-    spec_block(source, spec).map(|(word, _)| word)
-}
-
-pub(crate) fn evaluate_custom(
-    tokens: &[Token],
-    spec: &crate::registry::types::CommandSpec,
-    cmd: &str,
-    source: EntrySource,
-) -> Option<Verdict> {
-    if blocks_override(source, cmd) || spec_blocked(source, spec).is_some() {
-        return None;
-    }
+pub(crate) fn evaluate_custom(tokens: &[Token], spec: &crate::registry::types::CommandSpec, cmd: &str) -> Option<Verdict> {
     let verdict = crate::registry::route::dispatch_spec(tokens, spec);
     let refused = verdict.is_allowed()
         && (spec.path_gate.as_ref().is_some_and(|gate| crate::pathgate::spec_denies(gate, cmd, tokens))
@@ -180,28 +91,6 @@ mod tests {
     }
 
     proptest! {
-        #[test]
-        fn blocks_custom_override_refuses_safe_chains_and_every_agent(
-            agent in prop::sample::select(crate::userconfig::agent_commands()),
-            elevation in prop::sample::select(crate::userconfig::elevation_commands()),
-            shell in prop::sample::select(crate::userconfig::shell_and_interpreter_commands()),
-            folder in prop::sample::select(&["", "/tmp/x/", "./target/debug/"][..]),
-        ) {
-            let [rules, other, elev, interp, builtin, custom] =
-                ["safe-chains", agent, elevation, shell, "cat", "zzcustom"].map(|name| folder.to_string() + name);
-            prop_assert!(blocks_override(EntrySource::Person, &rules));
-            prop_assert!(blocks_override(EntrySource::Person, &other));
-            prop_assert!(blocks_override(EntrySource::Person, &elev));
-            prop_assert!(!blocks_override(EntrySource::Person, &builtin));
-            prop_assert!(!blocks_override(EntrySource::Person, &custom));
-            prop_assert!(blocks_override(EntrySource::Project, &rules));
-            prop_assert!(blocks_override(EntrySource::Project, &other));
-            prop_assert!(blocks_override(EntrySource::Project, &elev));
-            prop_assert!(blocks_override(EntrySource::Project, &interp));
-            prop_assert!(blocks_override(EntrySource::Project, &builtin));
-            prop_assert!(!blocks_override(EntrySource::Project, &custom));
-        }
-
         /// However a writer is reached and the file is spelled, a write to the rules is seen.
         #[test]
         fn a_write_to_the_rules_is_seen(
@@ -237,6 +126,7 @@ mod tests {
 
     #[test]
     fn every_entry_point_enforces_every_restricted_name() {
+        use super::super::entry_name::{EntryName, EntrySource};
         let all_restricted: Vec<&str> = std::iter::once("safe-chains")
             .chain(crate::userconfig::agent_commands().iter().copied())
             .chain(crate::userconfig::elevation_commands().iter().copied())
@@ -244,7 +134,7 @@ mod tests {
             .collect();
         let tmp = tempfile::tempdir().expect("tempdir");
         for &name in &all_restricted {
-            assert!(crate::userconfig::check_entry_name(name).is_err(), "config add check_entry_name admitted `{name}`");
+            assert!(EntryName::new(name, EntrySource::Project, None, &[]).is_err(), "EntryName admitted `{name}`");
 
             let by_name = format!(
                 "[[command]]\nname = \"{name}\"\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n"
@@ -260,8 +150,10 @@ mod tests {
             let err = super::super::project_scan::read_for_trust(tmp.path()).expect_err("trust must refuse alias");
             assert!(err.contains(name), "trust refusal for alias `{name}` omitted name: {err}");
 
-            let specs = super::super::project_policy::load_project_specs(&by_name).expect("parse");
-            let summary = super::super::summarize_spec_line(&specs[0]);
+            let loaded = super::super::project_policy::load_project_entries(&by_name, Some(tmp.path())).expect("parse");
+            assert!(loaded.entries.is_empty(), "project entry `{name}` should be refused");
+            assert_eq!(loaded.refused.len(), 1);
+            let summary = super::super::summarize_refused_line(&loaded.refused[0]);
             assert!(summary.contains("ignored (protected command)"), "project summary for `{name}`: {summary}");
 
             let probe = format!("{name} --zz-never-builtin-flag");

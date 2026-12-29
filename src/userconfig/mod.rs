@@ -25,6 +25,9 @@ mod surgery;
 mod trust;
 pub use trust::trust_first;
 
+use crate::registry::{EntryName, EntryNameError, EntrySource, ProjectScope};
+use crate::suggest::{self, Outcome};
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -46,9 +49,7 @@ pub enum EditError {
     AlreadyApproved,
     Unparseable,
     BuiltIn(Vec<String>),
-    RunsAnAgent(String),
-    ElevatesPrivileges(String),
-    RunsCode(String),
+    EntryName(EntryNameError),
     AlreadyHasEntry(String),
     UnknownLevel(String),
     NoAccess,
@@ -59,13 +60,9 @@ pub enum EditError {
     NotFound { kind: &'static str, key: String, present: Vec<String> },
     WriteFailed(String),
     CannotEditCleanly,
-    OddName(String),
-    PathSpelled(String),
-    SubAfterFlags(String, String),
     LevelInCommand,
     Declined,
     NeedsPerson(String),
-    LinkLeaves(String),
     NotPinned { shown: String },
     ProjectDoesNotLoad { shown: String, why: String },
     ProjectHasEntry { shown: String, name: String },
@@ -83,35 +80,11 @@ impl EditError {
                  has to approve it when it runs. {unchanged}",
                 quoted_list(names, "is", "are")
             )),
-            EditError::RunsAnAgent(name) => Some(format!(
-                "`{name}` runs an AI coding agent, which can change its own approval settings. safe-chains \
-                 will not add an entry that approves it. {unchanged}"
-            )),
-            EditError::ElevatesPrivileges(name) => Some(format!(
-                "`{name}` runs commands with elevated privileges. safe-chains will not add an entry that \
-                 approves it. {unchanged}"
-            )),
-            EditError::RunsCode(name) => Some(format!(
-                "`{name}` runs shell or script code handed to it. safe-chains will not add an entry that \
-                 approves it. {unchanged}"
-            )),
+            EditError::EntryName(err) => Some(format!("{err} {unchanged}")),
             EditError::AlreadyHasEntry(name) => Some(format!(
                 "{SHOWN_PATH} already has an entry for `{name}`. To replace it, remove it first: {}. \
                  {unchanged}",
                 step(Step::RemoveCommand(name))
-            )),
-            EditError::OddName(name) => {
-                Some(format!("`{name}` is not a command name an entry can have. Give the program's plain name. {unchanged}"))
-            }
-            EditError::PathSpelled(word) => Some(format!(
-                "`{word}` names a program by its path, and an entry would approve every program with that name, \
-                 wherever it is. Add it by its plain name only if that program is installed where your shell finds \
-                 it. {unchanged}"
-            )),
-            EditError::SubAfterFlags(name, sub) => Some(format!(
-                "A flag comes before `{sub}`, so safe-chains cannot tell whether `{sub}` is a subcommand, and the \
-                 entry would approve `{name}` with any words in its place. Put the subcommand first, as in \
-                 `{name} {sub} …`, and add that. {unchanged}"
             )),
             EditError::LevelInCommand => Some(format!(
                 "`--level` came after the command, so it would be read as one of the command's own flags. Put it \
@@ -218,10 +191,7 @@ pub fn step(step: Step<'_>) -> String {
 }
 
 pub fn runs_an_agent(name: &str) -> bool {
-    matches!(
-        crate::registry::custom::hard_limits::restricted_command(name),
-        Some(crate::registry::custom::hard_limits::RestrictedKind::Agent)
-    )
+    matches!(EntryName::new(name, EntrySource::Project, None, &[]), Err(EntryNameError::RunsAnAgent(_)))
 }
 
 pub fn agent_commands() -> &'static [&'static str] {
@@ -229,10 +199,7 @@ pub fn agent_commands() -> &'static [&'static str] {
 }
 
 pub fn elevates_privileges(name: &str) -> bool {
-    matches!(
-        crate::registry::custom::hard_limits::restricted_command(name),
-        Some(crate::registry::custom::hard_limits::RestrictedKind::Elevation)
-    )
+    matches!(EntryName::new(name, EntrySource::Project, None, &[]), Err(EntryNameError::ElevatesPrivileges(_)))
 }
 
 pub fn elevation_commands() -> &'static [&'static str] {
@@ -240,19 +207,11 @@ pub fn elevation_commands() -> &'static [&'static str] {
 }
 
 pub fn runs_text(name: &str) -> bool {
-    matches!(
-        crate::registry::custom::hard_limits::restricted_command(name),
-        Some(crate::registry::custom::hard_limits::RestrictedKind::ShellOrInterpreter)
-    )
+    matches!(EntryName::new(name, EntrySource::Project, None, &[]), Err(EntryNameError::RunsCode(_)))
 }
 
 pub fn shell_and_interpreter_commands() -> &'static [&'static str] {
     crate::registry::custom::program_word::all_runner_commands()
-}
-
-/// Refuse command names that `config add` and `--suggest` must never add entries for.
-pub fn check_entry_name(name: &str) -> Result<(), EditError> {
-    guard::check_entry_name(name)
 }
 
 /// `path` as `safe-chains config grant` would write it, or why that command would refuse it.
@@ -331,14 +290,45 @@ fn update(change: impl FnOnce(&str) -> Result<(String, String), EditError>) -> R
     Ok(message)
 }
 
+pub(super) fn analyze_for_add(
+    command: &str,
+    scope: Option<ProjectScope<'_>>,
+) -> Result<(Vec<suggest::GeneratedEntry>, Vec<String>), EditError> {
+    if command.trim().is_empty() {
+        return Err(EditError::Unparseable);
+    }
+    match suggest::analyze_in(command, scope) {
+        Outcome::AlreadyAllowed => Err(EditError::AlreadyApproved),
+        Outcome::Unparseable => Err(EditError::Unparseable),
+        Outcome::RecognizedButDenied { names } => Err(EditError::BuiltIn(names)),
+        Outcome::Refused(err) => Err(EditError::EntryName(err)),
+        Outcome::Generated { entries, also_recognized } => Ok((entries, also_recognized)),
+    }
+}
+
 /// Add an entry that approves `command` as it was written, at `level` (`inert`, `safe-read`,
 /// `safe-write`). Returns what to tell the person.
 pub fn add_entry(command: &str, level: &str) -> Result<String, EditError> {
     let level = entry_level(level)?;
-    if let Some(message) = project::add_project_entry(command, level)? {
-        return Ok(message);
+    let cwd = std::env::current_dir().ok();
+    let root = cwd.as_deref().and_then(project_root_from);
+    let scope = root.as_deref().zip(cwd.as_deref()).map(|(r, c)| ProjectScope::in_dir(r, c));
+    let (entries, also_recognized) = analyze_for_add(command, scope)?;
+    if entries.iter().any(|entry| entry.name.is_file()) {
+        if entries.len() == 1
+            && let Some(start) = cwd.as_deref()
+        {
+            return project::write_project_entry(start, command, entries, also_recognized, level, None);
+        }
+        let first_file = entries.iter().find(|e| e.name.is_file()).map_or("", |e| e.name.as_str());
+        return Err(EditError::EntryName(EntryNameError::PathOutsideProject(first_file.to_string())));
     }
-    update(|existing| edit::add_entry(existing, command, level))
+    update(|existing| edit::add_entries(existing, entries, also_recognized, level))
+}
+
+/// The project root for a run starting at `start` (nearest `.git` or `.jj` ancestor).
+pub fn project_root_from(start: &Path) -> Option<PathBuf> {
+    crate::registry::custom::project_root_from(start)
 }
 
 /// The project `.safe-chains.toml` a run starting at `start` would use. The same file `--suggest`

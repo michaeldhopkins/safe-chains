@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::custom::entry_name::{EntryName, EntryNameError, EntrySource, ProjectScope};
 use super::deny::{self, DenyRule};
 use super::types::{CommandSpec, TomlCommand, TomlFile, TomlSub};
 
@@ -47,12 +48,23 @@ pub(crate) struct GrantEntry {
     pub write: bool,
 }
 
+pub(crate) struct CustomEntry {
+    pub name: EntryName,
+    pub aliases: Vec<EntryName>,
+    pub spec: CommandSpec,
+}
+
+pub(crate) struct RefusedEntry {
+    pub name: String,
+    pub reason: EntryNameError,
+}
+
 pub(crate) struct LoadedCustomFile {
-    pub specs: Vec<(CommandSpec, bool)>,
+    pub entries: Vec<CustomEntry>,
     pub denies: Vec<DenyRule>,
     pub trusted: Vec<TrustedEntry>,
-    /// Names of entries left out because they ask for a handler.
-    pub refused: Vec<String>,
+    pub refused_handlers: Vec<String>,
+    pub refused_names: Vec<RefusedEntry>,
 }
 
 pub(crate) fn parse_user_toml(source: &str) -> Result<UserTomlFile, String> {
@@ -81,27 +93,47 @@ pub(super) fn parse_commands(source: &str, category: &str) -> Result<Vec<TomlCom
     Ok(file.command)
 }
 
-pub(crate) fn load_custom_entries(source: &str, category: &str) -> Result<LoadedCustomFile, String> {
+pub(crate) fn load_custom_entries(
+    source: &str,
+    category: &str,
+    entry_source: EntrySource,
+    project: Option<ProjectScope<'_>>,
+) -> Result<LoadedCustomFile, String> {
     let (commands, trusted) = if category == "custom-user" {
         let file = parse_user_toml(source)?;
         (file.command, file.trusted)
     } else {
         (parse_commands(source, category)?, Vec::new())
     };
-    let mut specs = Vec::new();
+    let mut entries = Vec::new();
     let mut denies = Vec::new();
-    let mut refused = Vec::new();
+    let mut refused_handlers = Vec::new();
+    let mut refused_names = Vec::new();
     for cmd in commands.into_iter().filter(|c| !c.candidate.unwrap_or(false)) {
         let deny_only = deny::is_deny_only(&cmd);
         denies.extend(deny::extract_deny_rules(&cmd));
-        // The entry is left out and the rest of the file stands, so its `deny` rules still do.
         if asks_for_a_handler(&cmd) {
-            refused.push(cmd.name);
+            refused_handlers.push(cmd.name);
             continue;
         }
-        specs.push((super::build::build_command(cmd, category)?, deny_only));
+        if deny_only {
+            let _ = super::build::build_command(cmd, category)?;
+            continue;
+        }
+        let validated = EntryName::new(&cmd.name, entry_source, project, &[]).and_then(|name| {
+            let aliases = cmd
+                .aliases
+                .iter()
+                .map(|a| EntryName::new(a, entry_source, project, &[]))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok((name, aliases))
+        });
+        match validated {
+            Ok((name, aliases)) => entries.push(CustomEntry { name, aliases, spec: super::build::build_command(cmd, category)? }),
+            Err(reason) => refused_names.push(RefusedEntry { name: cmd.name, reason }),
+        }
     }
-    Ok(LoadedCustomFile { specs, denies, trusted, refused })
+    Ok(LoadedCustomFile { entries, denies, trusted, refused_handlers, refused_names })
 }
 
 pub(crate) const HANDLER_REFUSAL: &str = "`handler` and `handler_policy` are only for built-in definitions";

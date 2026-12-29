@@ -13,6 +13,9 @@
 //! One more case is not a rule at all: the level in force is stricter than the default, and the
 //! default approves the command. Saying "a built-in rule refused it" there would be false.
 
+use std::path::{Path, PathBuf};
+
+use crate::registry::{EntryName, EntryNameError, ProjectScope};
 use crate::userconfig::{Access, Step, step};
 use crate::{ReachReason, sanitize_display, suggest};
 
@@ -21,7 +24,7 @@ pub mod gate;
 /// What would change the verdict on one refused command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fix {
-    AddEntry { names: Vec<String>, command: String },
+    AddEntry { names: Vec<EntryName>, command: String },
     Grant { path: String, access: Access },
     RaiseLevel,
     Nothing(Because),
@@ -51,14 +54,8 @@ pub enum Because {
     RunsLater {
         path: String,
     },
-    /// A command that runs an AI coding agent.
-    RunsAnAgent {
-        name: String,
-    },
-    /// A command that runs commands with elevated or administrator privileges.
-    ElevatesPrivileges {
-        name: String,
-    },
+    /// An entry name or shape that `EntryName` refuses.
+    RefusedEntry(EntryNameError),
     Unparseable,
 }
 
@@ -100,27 +97,13 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
     }
     let stage = first_refused_stage(&script, approved);
     let subject = stage.as_deref().unwrap_or(command);
-    match suggest::analyze(subject) {
+    let scope_dirs = current_project_dirs();
+    let scope = scope_dirs.as_ref().map(|(root, cwd)| ProjectScope::in_dir(root, cwd));
+    match suggest::analyze_in(subject, scope) {
         suggest::Outcome::Unparseable => return Fix::Nothing(Because::Unparseable),
+        suggest::Outcome::Refused(err) => return Fix::Nothing(Because::RefusedEntry(err)),
         suggest::Outcome::Generated { entries, .. } => {
-            let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
-            for name in &names {
-                match crate::registry::custom::hard_limits::restricted_command(name) {
-                    Some(crate::registry::custom::hard_limits::RestrictedKind::Agent) => {
-                        return Fix::Nothing(Because::RunsAnAgent { name: name.clone() });
-                    }
-                    Some(crate::registry::custom::hard_limits::RestrictedKind::Elevation) => {
-                        return Fix::Nothing(Because::ElevatesPrivileges { name: name.clone() });
-                    }
-                    Some(
-                        crate::registry::custom::hard_limits::RestrictedKind::SafeChains
-                        | crate::registry::custom::hard_limits::RestrictedKind::ShellOrInterpreter,
-                    ) => {
-                        return Fix::Nothing(Because::BuiltInRule { names: vec![name.clone()] });
-                    }
-                    None => {}
-                }
-            }
+            let names: Vec<EntryName> = entries.into_iter().map(|e| e.name).collect();
             return Fix::AddEntry { names, command: subject.trim().to_string() };
         }
         suggest::Outcome::AlreadyAllowed | suggest::Outcome::RecognizedButDenied { .. } => {}
@@ -197,6 +180,15 @@ fn first_refused_stage(script: &crate::cst::Script, approved: &dyn Fn(&str) -> b
     .next()
 }
 
+fn current_project_dirs() -> Option<(PathBuf, PathBuf)> {
+    let cwd = crate::pathctx::folder_on_disk().map(PathBuf::from).or_else(|| std::env::current_dir().ok())?;
+    let root = match crate::pathctx::root() {
+        crate::pathctx::Root::Known(r) if r != crate::pathctx::UNRESOLVED_CWD && Path::new(&r).is_dir() => PathBuf::from(r),
+        _ => crate::userconfig::project_root_from(&cwd)?,
+    };
+    Some((root, cwd))
+}
+
 fn command_names(command: &str) -> Vec<String> {
     let mut names: Vec<String> = crate::cst::explain(command).segments.iter().filter_map(|s| s.culprit.clone()).collect();
     if names.is_empty()
@@ -217,7 +209,7 @@ impl Fix {
             Fix::AddEntry { names, command } => format!(
                 "Fix: add an entry for {}:\n  {}\nThe entry approves the command used the way it is \
                  here, with the same subcommand and flags. {PERSON_APPROVES}\n",
-                code_list(names),
+                code_list(names.iter().map(EntryName::as_str)),
                 step(Step::Add(command))
             ),
             Fix::Grant { path, access } => format!(
@@ -264,7 +256,7 @@ impl Because {
                 format!(
                     "{} {verb} built in, and {rules} rules don't approve this option or subcommand so it goes to the user \
                      for approval.",
-                    code_list(names)
+                    code_list(names.iter().map(String::as_str))
                 )
             }
             Because::ProtectedPath { path, reason } => {
@@ -301,15 +293,7 @@ impl Because {
                  cover it.",
                 sanitize_display(path)
             ),
-            Because::RunsAnAgent { name } => format!(
-                "`{}` runs an AI coding agent, which can change its own approval settings, so safe-chains will \
-                 not add an entry that approves it.",
-                sanitize_display(name)
-            ),
-            Because::ElevatesPrivileges { name } => format!(
-                "`{}` runs commands with elevated privileges, so safe-chains will not add an entry that approves it.",
-                sanitize_display(name)
-            ),
+            Because::RefusedEntry(err) => err.sentence(),
             Because::Unparseable => "safe-chains could not parse the command, so no entry or grant applies. Check its quoting.".to_string(),
         }
     }
@@ -356,8 +340,8 @@ pub fn fixes_for(
     out
 }
 
-fn code_list(names: &[String]) -> String {
-    let shown: Vec<String> = names.iter().map(|n| format!("`{}`", sanitize_display(n))).collect();
+fn code_list<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    let shown: Vec<String> = names.into_iter().map(|n| format!("`{}`", sanitize_display(n))).collect();
     match shown.as_slice() {
         [] => "the command".to_string(),
         [one] => one.clone(),

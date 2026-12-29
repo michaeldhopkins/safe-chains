@@ -47,6 +47,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("engine/resolve/regions/root_places.rs", 0, 3, 0, "`comparable` folds both sides, the root and each protected place"),
     ("engine/resolve/regions/workspace_roots.rs", 1, 6, 0, "both sides are made `Spelled` before the prefix is taken"),
     ("envvars/apple_dev.rs", 0, 1, 0, "a depth, not a path"),
+    ("explain_fix.rs", 0, 1, 0, "checks the unknown-folder sentinel before passing a project root"),
     (
         "explain_fix/gate/command_text.rs",
         2,
@@ -76,6 +77,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("reach.rs", 4, 1, 0, "wording of an explanation"),
     ("registry/custom.rs", 1, 1, 0, "finds the user's config folder"),
     ("registry/custom_pins.rs", 0, 1, 0, "stops a walk up at canonical project root"),
+    ("registry/entry_name.rs", 0, 3, 0, "canonicalized disk paths against canonical project root"),
     ("registry/hard_limits.rs", 0, 2, 0, "expands `$HOME/` prefix before placing path for refusal"),
     ("registry/project_scan.rs", 1, 0, 0, "canonicalizes home to reject pinning the home folder"),
     ("targets/codex.rs", 0, 1, 0, "`is_the_root` compares `Spelled` values"),
@@ -84,7 +86,6 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("userconfig/guard.rs", 4, 2, 0, "`normalize_path` writes `~` from `Spelled` values; the refusals compare through `AnyCase`"),
     ("userconfig/list.rs", 1, 2, 0, "display only: writes `~` for the home in a listing"),
     ("userconfig/mod.rs", 3, 0, 0, "where the config file is"),
-    ("userconfig/project.rs", 0, 2, 0, "canonicalized disk paths against canonical project root"),
 ];
 
 fn reads_the_home(line: &str) -> bool {

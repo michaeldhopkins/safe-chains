@@ -62,7 +62,7 @@ pub(crate) fn shell_folder(dir: &str) -> String {
 
 /// The text of the project file in `folder`, empty when there is none. A link out of the folder
 /// and a file that is not regular are refused, and no refusal quotes what was read.
-pub(crate) fn read_to_extend(folder: &Path) -> Result<String, String> {
+pub fn read_to_extend(folder: &Path) -> Result<String, String> {
     let canon_dir = fs::canonicalize(folder).map_err(|_| "cannot access the project folder".to_string())?;
     let candidate = canon_dir.join(REPO_FILENAME);
     if fs::symlink_metadata(&candidate).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
@@ -136,7 +136,7 @@ pub struct TrustPlan {
     pub sha256: String,
 }
 
-pub(crate) fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
+pub fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
     let canon_dir = fs::canonicalize(folder).map_err(|_| {
         let shown = crate::sanitize_display(&folder.to_string_lossy());
         format!("cannot access folder `{shown}`")
@@ -158,19 +158,9 @@ pub(crate) fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
         Ok(data) => data,
         Err(kind) => return Err(describe_reject_for_trust(&shown, &kind)),
     };
-    let specs = super::project_policy::load_project_specs(&source)?;
-    for spec in &specs {
-        if let Some((word, reason)) = super::hard_limits::spec_block(super::hard_limits::EntrySource::Project, spec) {
-            let name = crate::sanitize_display(word);
-            return Err(match reason {
-                super::hard_limits::BlockReason::Restricted(_) => {
-                    format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored")
-                }
-                super::hard_limits::BlockReason::BuiltIn => {
-                    format!("refusing `{shown}`: `{name}` is a built-in command and cannot be replaced by a project config")
-                }
-            });
-        }
+    let entries = super::project_policy::load_project_entries(&source, Some(&canon_dir))?;
+    if let Some(bad) = entries.refused.first() {
+        return Err(format!("refusing `{shown}`: {}", bad.reason));
     }
     Ok(TrustPlan { canon_dir: canon_dir.to_string_lossy().into_owned(), sha256 })
 }
@@ -215,7 +205,7 @@ fn inspect_dir(dir: &Path, trusted: &[TrustedEntry]) -> Option<ScanEntry> {
     };
     // Compared before it is parsed: nothing reads the contents of a file nobody pinned.
     let status = match classify_pin(&canon_dir, &sha256, trusted) {
-        PinMatch::Pinned => match super::project_policy::load_project_entries(&source) {
+        PinMatch::Pinned => match super::project_policy::load_project_entries(&source, Some(&canon_dir)) {
             Ok(entries) => ScanStatus::Pinned { entries },
             Err(reason) => {
                 let reason = super::project_policy::explain_refusal(&source, reason);
@@ -384,7 +374,7 @@ mod tests {
         let scan = scan_from(&sub, &pins);
         let (active_path, entries) = scan.active.expect("parent loads");
         assert_eq!(active_path, root.join(REPO_FILENAME));
-        assert_eq!(entries.specs[0].name, "parenttool");
+        assert_eq!(entries.entries[0].name.as_str(), "parenttool");
         assert_eq!(scan.warnings.len(), 1);
         assert_eq!(scan.warnings[0].kind, ProjectNoticeKind::LinkOutside);
         assert!(read_for_trust(&sub).is_err());
@@ -429,7 +419,7 @@ mod pin_properties {
     fn loaded(start: &Path, pins: &[TrustedEntry]) -> Vec<String> {
         scan_from(start, pins)
             .active
-            .map_or_else(Vec::new, |(_, entries)| entries.specs.into_iter().map(|s| s.name).collect())
+            .map_or_else(Vec::new, |(_, entries)| entries.entries.into_iter().map(|e| e.name.as_str().to_string()).collect())
     }
 
     fn tree() -> (tempfile::TempDir, PathBuf) {

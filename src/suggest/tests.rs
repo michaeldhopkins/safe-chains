@@ -18,7 +18,13 @@ fn arb_unknown_name() -> impl Strategy<Value = String> {
         "case", "coproc", "do", "done", "elif", "else", "esac", "fi", "for", "function", "if", "in", "select", "then", "time", "until",
         "while",
     ];
-    "[a-z][a-z0-9_]{3,11}".prop_filter("must be unknown to safe-chains", |n| !is_known(n) && !SHELL_KEYWORDS.contains(&n.as_str()))
+    "[a-z][a-z0-9_]{3,11}".prop_filter("must be unknown to safe-chains", |n| {
+        !SHELL_KEYWORDS.contains(&n.as_str()) && EntryName::new(n, EntrySource::Project, None, &[]).is_ok()
+    })
+}
+
+fn plain_entry_name(name: &str) -> EntryName {
+    EntryName::new(name, EntrySource::Project, None, &[]).expect("valid plain entry name")
 }
 
 /// An observed flag: short, short-cluster, glued-value, or long.
@@ -26,9 +32,10 @@ fn arb_flag() -> impl Strategy<Value = String> {
     prop_oneof!["-[a-z]", "-[a-z]{2,4}", "--[a-z][a-z-]{1,7}", "--[a-z]{2,6}=[a-z0-9]{1,4}",]
 }
 
-/// An observed positional argument (never starts with `-`).
+/// An observed positional argument (never starts with `-`, and carries a dot or slash so flags
+/// ahead of it are not misread as hiding a subcommand).
 fn arb_positional() -> impl Strategy<Value = String> {
-    "[a-z0-9][a-z0-9._/]{0,7}"
+    "[a-z0-9][a-z0-9_]{0,5}\\.[a-z]{1,3}"
 }
 
 /// A flag no `arb_flag` can produce (has a dash *and* a digit), so it is guaranteed "unobserved".
@@ -74,7 +81,7 @@ proptest! {
         prop_assert!(matches!(outcome, Outcome::Generated { .. }), "expected Generated, got {outcome:?}");
         let Outcome::Generated { entries, .. } = outcome else { unreachable!() };
         prop_assert_eq!(entries.len(), 1);
-        prop_assert_eq!(&entries[0].name, &name);
+        prop_assert_eq!(entries[0].name.as_str(), name.as_str());
 
         let toml = render_toml(&entries);
         let specs = load_toml(&toml, "suggest-test").expect("valid test definition");
@@ -169,7 +176,7 @@ proptest! {
         max_positional in 0usize..6,
     ) {
         let entry = GeneratedEntry {
-            name: name.clone(),
+            name: plain_entry_name(&name),
             standalone: {
                 let mut v: Vec<String> = flags.into_iter().collect::<BTreeSet<_>>().into_iter().collect();
                 v.sort();
@@ -211,7 +218,7 @@ fn config_hash_matches_trust_sha256() {
 #[test]
 fn pin_hash_is_over_the_merged_file() {
     let entry = GeneratedEntry {
-        name: "mytool".into(),
+        name: plain_entry_name("mytool"),
         standalone: vec!["-x".into()],
         max_positional: 1,
         level: "SafeWrite".into(),
@@ -248,15 +255,16 @@ fn recognized_but_denied_is_not_overridden() {
 
 #[test]
 fn unknown_command_is_generated() {
-    match analyze("zzmadeuptool-42 --wat foo") {
+    match analyze("zzmadeuptool-42 --wat foo.txt") {
         Outcome::Generated { entries, .. } => {
             assert_eq!(entries.len(), 1);
-            assert_eq!(entries[0].name, "zzmadeuptool-42");
+            assert_eq!(entries[0].name.as_str(), "zzmadeuptool-42");
             assert!(entries[0].standalone.contains(&"--wat".to_string()));
             assert_eq!(entries[0].max_positional, 1);
         }
         other => panic!("expected Generated, got {other:?}"),
     }
+    assert!(matches!(analyze("zzmadeuptool-42 --wat foo"), Outcome::Refused(EntryNameError::SubAfterFlags { .. })));
 }
 
 #[test]
@@ -266,7 +274,7 @@ fn mixed_chain_generates_unknown_and_flags_recognized() {
     match analyze("zzmixtool-42 -x && rm -rf /") {
         Outcome::Generated { entries, also_recognized } => {
             assert_eq!(entries.len(), 1);
-            assert_eq!(entries[0].name, "zzmixtool-42");
+            assert_eq!(entries[0].name.as_str(), "zzmixtool-42");
             assert!(also_recognized.contains(&"rm".to_string()), "rm not reported: {also_recognized:?}");
         }
         other => panic!("expected Generated, got {other:?}"),
@@ -284,34 +292,48 @@ fn unknown_command_nested_in_substitution_is_found() {
     // The unknown tool hides inside a command substitution; it must still be surfaced.
     match analyze("echo $(zzhiddentool-42 -a)") {
         Outcome::Generated { entries, .. } => {
-            assert!(entries.iter().any(|e| e.name == "zzhiddentool-42"));
+            assert!(entries.iter().any(|e| e.name.as_str() == "zzhiddentool-42"));
         }
         other => panic!("expected Generated, got {other:?}"),
     }
 }
 
 #[test]
-fn path_basename_is_used_for_the_name() {
-    // A trusted install path classifies under its basename. A relative spelling is a different
-    // program, and the entry has to carry that spelling or the registry never finds it.
-    for command in ["/opt/bin/zztool-42 --flag", "/usr/bin/zztool-42 --flag"] {
-        match analyze(command) {
-            Outcome::Generated { entries, .. } => {
-                assert!(entries.iter().any(|e| e.name == "zztool-42"), "{command}: {entries:?}");
-            }
-            other => panic!("{command}: expected Generated, got {other:?}"),
-        }
+fn outside_project_paths_are_refused() {
+    for command in ["/opt/bin/zztool-42 --flag", "/usr/bin/zztool-42 --flag", "/tmp/zztool-42 --flag"] {
+        assert!(
+            matches!(analyze(command), Outcome::Refused(EntryNameError::PathOutsideProject(_))),
+            "{command}: expected PathOutsideProject refusal"
+        );
     }
 }
 
 #[test]
-fn a_relative_path_is_named_by_its_invocation() {
-    for invocation in ["./zzrelscript-42", "scripts/zzrelscript-42", "bin/zzrelscript-42"] {
+fn a_relative_path_inside_a_project_resolves_to_its_canonical_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = std::fs::canonicalize(dir.path()).expect("canon");
+    std::fs::create_dir_all(root.join("scripts")).expect("scripts");
+    std::fs::create_dir_all(root.join("bin")).expect("bin");
+    for rel in ["zzrelscript-42", "scripts/zzrelscript-42", "bin/zzrelscript-42"] {
+        std::fs::write(root.join(rel), "#!/bin/sh\n").expect("write script");
+    }
+    let scope = Some(ProjectScope::at(&root));
+    for (invocation, rel) in [
+        ("./zzrelscript-42", "zzrelscript-42"),
+        ("scripts/zzrelscript-42", "scripts/zzrelscript-42"),
+        ("bin/zzrelscript-42", "bin/zzrelscript-42"),
+    ] {
         let command = format!("{invocation} --flag");
-        let entry = only_entry(&command);
-        assert_eq!(entry.name, invocation, "{command}");
+        let Outcome::Generated { mut entries, .. } = analyze_in(&command, scope) else {
+            panic!("expected Generated for `{command}`");
+        };
+        let entry = entries.remove(0);
+        let expected = std::fs::canonicalize(root.join(rel)).expect("canon file");
+        assert_eq!(entry.name.as_str(), expected.to_str().expect("utf8"), "{command}");
         let toml = render_toml(std::slice::from_ref(&entry));
-        crate::registry::with_test_commands(&toml, || {
+        let root_str = root.to_str().expect("utf8").to_string();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(root_str.clone()), crate::pathctx::Root::Known(root_str), None));
+        crate::registry::with_test_custom(&[(&toml, "custom-project")], Some(&root), || {
             let argv = vec![invocation.to_string(), "--flag".to_string()];
             let verdict = crate::registry::custom_dispatch(&tokens(&argv));
             assert!(verdict.is_some_and(|v| v.is_allowed()), "{command}\n{toml}\n{verdict:?}");
@@ -320,7 +342,7 @@ fn a_relative_path_is_named_by_its_invocation() {
     for invocation in ["./cat", "./git", "bin/curl"] {
         let command = format!("{invocation} --flag");
         assert!(
-            matches!(analyze(&command), Outcome::RecognizedButDenied { .. }),
+            matches!(analyze_in(&command, scope), Outcome::RecognizedButDenied { .. }),
             "{command} shares a built-in program name and must not generate an entry"
         );
     }
@@ -333,7 +355,7 @@ fn a_relative_path_is_named_by_its_invocation() {
 fn generated_pin_matches_the_written_file_and_dir() {
     let dir = tempfile::tempdir().unwrap();
     let entry = GeneratedEntry {
-        name: "zztool-42".into(),
+        name: plain_entry_name("zztool-42"),
         standalone: vec!["-x".into()],
         max_positional: 0,
         level: "SafeWrite".into(),
