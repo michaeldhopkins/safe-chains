@@ -14,6 +14,12 @@ name = "run"
 level = "SafeRead"
 bare = false
 tolerate_unknown_short = true
+write_flags = [
+    "--export-collection",
+    "--export-cookie-jar",
+    "--export-environment",
+    "--export-globals",
+]
 standalone = [
     "--bail", "--color", "--delay-request",
     "--disable-unicode", "--export-cookie-jar",
@@ -47,3 +53,6 @@ valued = [
 [[command.sub]]
 name = "help"
 allow_all = true
+
+[command.path_gate]
+flags = { "--export-collection" = "write", "--export-cookie-jar" = "write", "--export-environment" = "write", "--export-globals" = "write", "--cookie-jar" = "read", "--ssl-client-cert" = "read", "--ssl-client-cert-list" = "read", "--ssl-client-key" = "read", "--ssl-extra-ca-certs" = "read" }

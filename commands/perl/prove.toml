@@ -5,7 +5,7 @@ url = "https://metacpan.org/pod/prove"
 researched_version = "Test-Harness 3.44"
 level = "SafeRead"
 bare = true
-write_flags = ["--statefile"]
+write_flags = ["--archive", "--statefile", "-a"]
 standalone = [
     "--QUIET", "--blib", "--color", "--comments", "--count",
     "--directives", "--dry", "--failures", "--help", "--ignore-exit",
@@ -22,4 +22,4 @@ valued = [
 ]
 
 [command.path_gate]
-flags = { "--statefile" = "write" }
+flags = { "--archive" = "write", "--statefile" = "write", "-a" = "write" }

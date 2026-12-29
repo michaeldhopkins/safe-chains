@@ -3,7 +3,15 @@ name = "pest"
 description = "PHP testing framework built on PHPUnit. Executes PHP test files, which can perform arbitrary operations including file I/O and network calls within tests. By default only writes to stdout. --log-*, --coverage-*, --generate-baseline, --testdox-* flags write report files. --update-snapshots overwrites snapshot files. --mutate runs mutation testing which re-executes modified code. Major releases roughly annually; minor/patch releases are very frequent."
 url = "https://pestphp.com/docs/cli-api-reference"
 level = "SafeRead"
-write_flags = ["--cache-directory"]
+write_flags = [
+    "--cache-directory",
+    "--coverage-clover", "--coverage-cobertura", "--coverage-crap4j",
+    "--coverage-html", "--coverage-php", "--coverage-text", "--coverage-xml",
+    "--generate-baseline",
+    "--log-events-text", "--log-events-verbose-text",
+    "--log-junit", "--log-teamcity",
+    "--testdox-html", "--testdox-text",
+]
 standalone = [
     "--bail", "--cache-result", "--ci", "--compact",
     "--debug", "--dirty",
@@ -58,4 +66,4 @@ valued = [
 ]
 
 [command.path_gate]
-flags = { "--cache-directory" = "write" }
+flags = { "--cache-directory" = "write", "--coverage-clover" = "write", "--coverage-cobertura" = "write", "--coverage-crap4j" = "write", "--coverage-html" = "write", "--coverage-php" = "write", "--coverage-text" = "write", "--coverage-xml" = "write", "--generate-baseline" = "write", "--log-events-text" = "write", "--log-events-verbose-text" = "write", "--log-junit" = "write", "--log-teamcity" = "write", "--testdox-html" = "write", "--testdox-text" = "write" }

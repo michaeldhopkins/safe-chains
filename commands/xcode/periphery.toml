@@ -7,6 +7,7 @@ bare_flags = ["--help", "--version", "-V", "-h"]
 [[command.sub]]
 name = "scan"
 level = "SafeRead"
+write_flags = ["--write-baseline", "--write-results"]
 standalone = [
     "--bazel", "--bazel-check-visibility",
     "--clean-build",
@@ -57,3 +58,6 @@ standalone = ["--help", "-h"]
 name = "clear-cache"
 level = "SafeWrite"
 standalone = ["--help", "-h"]
+
+[command.path_gate]
+flags = { "--write-baseline" = "write", "--write-results" = "write" }
