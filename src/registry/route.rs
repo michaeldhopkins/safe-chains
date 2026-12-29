@@ -1,4 +1,5 @@
 use crate::parse::Token;
+use crate::policy::FlagSet;
 use crate::verdict::{SafetyLevel, Verdict};
 mod credential_args;
 pub(super) mod delegate;
@@ -161,7 +162,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             if !check_owned(tokens, policy) {
                 return Verdict::Denied;
             }
-            write_flagged(tokens, *base_level, write_flags)
+            write_flagged(tokens, policy, *base_level, write_flags)
         }
         DispatchKind::DelegateAfterSeparator(delegate) => delegate.verdict(tokens),
         DispatchKind::DelegateSkip { skip, shape } => {
@@ -347,13 +348,49 @@ pub(super) fn dispatch_fallback(tokens: &[Token], spec: &FallbackSpec) -> Verdic
     if !check_owned(tokens, &spec.policy) {
         return Verdict::Denied;
     }
-    write_flagged(tokens, spec.level, &spec.write_flags)
+    write_flagged(tokens, &spec.policy, spec.level, &spec.write_flags)
 }
 
-/// `base`, or `SafeWrite` when any of `write_flags` is present (bare or `--flag=value`).
-fn write_flagged(tokens: &[Token], base: SafetyLevel, write_flags: &[String]) -> Verdict {
-    let flagged = |t: &Token| write_flags.iter().any(|f| t == f.as_str() || t.as_str().starts_with(&format!("{f}=")));
-    Verdict::Allowed(if tokens[1..].iter().any(flagged) { SafetyLevel::SafeWrite } else { base })
+/// `base`, or `SafeWrite` when any of `write_flags` is present (bare, `--flag=value`, glued
+/// `-oFILE`, or inside a short flag cluster like `-Xo FILE`).
+fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, write_flags: &[String]) -> Verdict {
+    let mut skip_next = false;
+    for t in &tokens[1..] {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        let s = t.as_str();
+        if s == "--" {
+            break;
+        }
+        if write_flags.iter().any(|f| s == f || s.starts_with(&format!("{f}="))) {
+            return Verdict::Allowed(SafetyLevel::SafeWrite);
+        }
+        if s.starts_with("--") {
+            let head = s.split_once('=').map_or(s, |(h, _)| h);
+            if !s.contains('=') && policy.valued.contains_flag(head) {
+                skip_next = true;
+            }
+            continue;
+        }
+        if let Some(cluster) = s.strip_prefix('-').filter(|c| !c.is_empty()) {
+            let mut chars = cluster.chars().peekable();
+            while let Some(c) = chars.next() {
+                let short = format!("-{c}");
+                if write_flags.iter().any(|f| f == &short) {
+                    return Verdict::Allowed(SafetyLevel::SafeWrite);
+                }
+                if policy.valued.contains_flag(&short) {
+                    if chars.peek().is_none() {
+                        skip_next = true;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    Verdict::Allowed(base)
 }
 
 #[cfg(test)]
