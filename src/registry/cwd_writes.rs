@@ -73,6 +73,9 @@ fn handler_writes(canonical: &str, tokens: &[Token]) -> Option<Anchor> {
 /// nothing researched about `git stash drop`. `None` leaves the write unaccounted for.
 pub(crate) fn cwd_writes(tokens: &[Token]) -> Option<Anchor> {
     let word = crate::engine::resolve::invocation_name(tokens.first()?);
+    if word == "just" {
+        return crate::handlers::just::runs_folder_code(tokens).then_some(Anchor::RunsFolderCode);
+    }
     let Some(spec) = super::entry_for(word).or_else(|| super::builtin_spec(word)) else {
         return handler_writes(word, tokens);
     };

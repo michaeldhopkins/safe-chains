@@ -13,6 +13,10 @@ fn mode_given(tokens: &[Token], key: &str) -> bool {
     policy::flag_given(tokens, standalone, valued, policy::FlagTolerance::strict(), wanted)
 }
 
+pub(crate) fn runs_folder_code(tokens: &[Token]) -> bool {
+    mode_given(tokens, "exec_modes")
+}
+
 pub fn check_just(tokens: &[Token]) -> Verdict {
     if tokens.len() == 2 && tokens[1] == "--help" {
         return Verdict::Allowed(SafetyLevel::Inert);
