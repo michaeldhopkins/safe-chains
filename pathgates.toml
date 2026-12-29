@@ -1035,7 +1035,7 @@ shape = "last_write"
 shape = "last_write"
 
 [roles."cargo"]
-flags = { "--target-dir" = "write", "--out-dir" = "write", "--archive-file" = "write", "--lockfile-path" = "read", "--sync" = "read" }
+flags = { "--target-dir" = "write", "--out-dir" = "write", "--archive-file" = "write", "--override-filename" = "write", "--lockfile-path" = "read", "--sync" = "read" }
 
 [roles."cargo vendor"]
 positional = "write"
@@ -1440,6 +1440,15 @@ flags = { "--rcfile" = "exec", "--data-file" = "write", "--context" = "ignore", 
 
 [roles."coverage combine"]
 flags = { "--data-file" = "write" }
+
+[roles."neon"]
+flags = { "--context-file" = "read" }
+
+[roles."neon set-context"]
+flags = { "--context-file" = "write" }
+
+[roles."steep init"]
+flags = { "--steepfile" = "write" }
 
 # .NET CLI (`https://learn.microsoft.com/en-us/dotnet/core/tools/`):
 # - build/publish/pack/clean/restore/test (`dotnet-build`, `dotnet-publish`, `dotnet-pack`,

@@ -22,6 +22,9 @@ examples_denied = [
     "xcodegen generate --evil",
 ]
 
+[command.path_gate]
+flags = { "--cache-path" = "write" }
+
 [[command.sub]]
 name = "generate"
 writes_cwd = "source"

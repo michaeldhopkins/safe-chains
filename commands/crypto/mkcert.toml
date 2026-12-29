@@ -29,4 +29,4 @@ valued = [
 # mkcert GENERATES the cert/key at these paths (output). Go-style flags accept single OR double
 # dash, and both spellings are in `valued`, so gate both.
 [command.path_gate]
-flags = { "--cert-file" = "write", "--key-file" = "write", "-cert-file" = "write", "-key-file" = "write" }
+flags = { "--cert-file" = "write", "--key-file" = "write", "--p12-file" = "write", "-cert-file" = "write", "-key-file" = "write", "-p12-file" = "write", "--csr" = "read", "-csr" = "read" }

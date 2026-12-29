@@ -5,7 +5,7 @@ url = "https://helm.sh/docs/helm/"
 bare_flags = ["--help", "-h"]
 
 [command.path_gate]
-flags = { "--cert-file" = "read", "--key-file" = "read", "--ca-file" = "read", "--output-dir" = "write" }
+flags = { "--cert-file" = "read", "--key-file" = "read", "--ca-file" = "read", "--set-file" = "read", "--output-dir" = "write" }
 
 [command.wrapper]
 standalone = ["--debug"]

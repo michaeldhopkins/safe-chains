@@ -27,4 +27,7 @@ valued = [
     "--output-multi-files", "--symlink-allow",
     "-f", "-o",
 ]
-write_flags = ["--output", "-o", "--output-files", "--output-directory"]
+write_flags = ["--output", "-o", "--output-files", "--output-directory", "--output-multi-files"]
+
+[command.path_gate]
+flags = { "--data-value-file" = "read", "--data-values-file" = "read", "--output" = "write", "-o" = "write", "--output-files" = "write", "--output-directory" = "write", "--output-multi-files" = "write" }

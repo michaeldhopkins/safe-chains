@@ -28,3 +28,6 @@ valued = [
     "--uri", "--username",
     "-h", "-n", "-o", "-p", "-u",
 ]
+
+[command.path_gate]
+flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read" }

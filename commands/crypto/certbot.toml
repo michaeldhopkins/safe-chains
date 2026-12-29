@@ -5,10 +5,14 @@ url = "https://eff-certbot.readthedocs.io/en/stable/cli-help.html"
 researched_version = "certbot 2.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+[command.path_gate]
+flags = { "--config" = "read", "--config-dir" = "read_tree", "--logs-dir" = "write" }
+
 [[command.sub]]
 name = "certificates"
 level = "SafeRead"
 bare = true
+write_flags = ["--logs-dir"]
 standalone = ["--help", "--no-color", "-h"]
 valued = ["--cert-name", "--config", "--config-dir", "--logs-dir"]
 

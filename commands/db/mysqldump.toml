@@ -5,6 +5,7 @@ url = "https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html"
 researched_version = "MySQL 8.x / MariaDB 11.x"
 level = "SafeRead"
 bare = false
+write_flags = ["--pid-file", "--result-file", "--tab", "-r"]
 standalone = [
     "--add-drop-database", "--add-drop-table",
     "--add-drop-trigger", "--add-locks",
@@ -53,7 +54,7 @@ standalone = [
     "-F", "-K", "-N", "-O", "-Q", "-R",
     "-T", "-V", "-X", "-c", "-d", "-e",
     "-f", "-h", "-l", "-n", "-q",
-    "-r", "-t", "-u", "-v", "-w", "-x",
+    "-t", "-u", "-v", "-w", "-x",
 ]
 valued = [
     "--character-sets-dir", "--compatible",
@@ -77,3 +78,6 @@ valued = [
     "--user", "--where",
     "-S", "-h", "-p", "-P", "-r", "-u", "-w",
 ]
+
+[command.path_gate]
+flags = { "--pid-file" = "write", "--result-file" = "write", "-r" = "write", "--tab" = "write", "--plugin-dir" = "exec", "--server-public-key-path" = "read", "--ssl-ca" = "read", "--ssl-capath" = "read_tree", "--ssl-cert" = "read", "--ssl-key" = "read" }

@@ -78,6 +78,9 @@ examples_denied = [
   "tofu unknown-subcommand",
 ]
 
+[command.path_gate]
+flags = { "--var-file" = "read", "-var-file" = "read", "--plugin-dir" = "exec", "-plugin-dir" = "exec" }
+
 # ─────────────────────────────────────────────────────────────────────
 # Read-only subcommands (Inert)
 # ─────────────────────────────────────────────────────────────────────

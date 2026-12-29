@@ -21,3 +21,6 @@ valued = [
     "--source-file-name", "--source-map-target",
     "--source-root", "-C", "-o",
 ]
+
+[command.path_gate]
+flags = { "--out-dir" = "write", "--out-file" = "write", "-o" = "write" }

@@ -29,3 +29,6 @@ valued = [
     "-C", "-S", "-a", "-d", "-m", "-n", "-p", "-s",
     "-t", "-v", "-x",
 ]
+
+[command.path_gate]
+flags = { "--workdir" = "write" }

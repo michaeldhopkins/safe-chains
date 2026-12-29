@@ -122,3 +122,6 @@ standalone = [
     "-f", "-n",
 ]
 valued = ["--po-dir"]
+
+[command.path_gate]
+flags = { "--po-dir" = "write" }

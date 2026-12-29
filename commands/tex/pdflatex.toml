@@ -31,6 +31,9 @@ valued = [
     "--no-shell-escape", "--output-comment",
     "--output-directory", "--output-format",
     "--progname", "--recorder",
-    "--shell-escape", "--shell-restricted",
+    "--shell-restricted",
     "--src-specials", "--synctex", "--translate-file",
 ]
+
+[command.path_gate]
+flags = { "--output-directory" = "write" }

@@ -32,4 +32,4 @@ valued = [
 ]
 
 [command.path_gate]
-flags = { "--cacert" = "read" }
+flags = { "--cacert" = "read", "--cacertdir" = "read_tree", "--cert" = "read", "--key" = "read" }

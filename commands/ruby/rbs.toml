@@ -186,4 +186,4 @@ candidate = true
 # `rbs prototype --out-dir=DIR` is the batch mode: it SAVES a generated .rbs file per input under
 # DIR (creating it), so the value is a write target, not a format.
 [command.path_gate]
-flags = { "--out-dir" = "write" }
+flags = { "--out-dir" = "write", "--vendor-dir" = "write" }

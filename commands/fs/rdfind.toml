@@ -5,7 +5,7 @@ url = "https://rdfind.pauldreik.se/"
 researched_version = "rdfind 1.6.0 (2024)"
 level = "SafeRead"
 bare = false
-write_flags = ["-makesymlinks", "-makehardlinks", "-deleteduplicates"]
+write_flags = ["-makesymlinks", "-makehardlinks", "-deleteduplicates", "-makeresultsfile"]
 standalone = [
     "--help", "--version",
     "-h", "-n", "-v",
@@ -17,3 +17,6 @@ valued = [
     "-maxsize", "-minsize", "-outputname",
     "-removeidentinode", "-sleep",
 ]
+
+[command.path_gate]
+flags = { "-makeresultsfile" = "write" }

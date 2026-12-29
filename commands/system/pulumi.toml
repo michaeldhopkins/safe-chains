@@ -15,7 +15,7 @@ bare_flags = ["--help", "-h"]
 # subcommand needs this re-examined: the flag would then relocate a write and `read` would
 # under-gate it. Declared at COMMAND level, matching the flag's own global scope.
 [command.path_gate]
-flags = { "-C" = "read", "--cwd" = "read" }
+flags = { "-C" = "read", "--cwd" = "read", "--config-file" = "read" }
 
 [[command.sub]]
 name = "version"

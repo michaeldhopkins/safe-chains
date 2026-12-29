@@ -38,6 +38,10 @@ valued = [
     "--user-data-dir",
 ]
 write_flags = [
-    "--add-mcp", "--enable-proposed-api",
+    "--add-mcp", "--enable-proposed-api", "--extensions-dir",
     "--install-extension", "--uninstall-extension", "--update-extensions",
+    "--user-data-dir",
 ]
+
+[command.path_gate]
+flags = { "--extensions-dir" = "write", "--user-data-dir" = "write" }

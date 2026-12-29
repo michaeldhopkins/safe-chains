@@ -16,7 +16,7 @@ standalone = [
     "--target", "--verbose", "--version",
     "--waldir", "--write-recovery-conf",
     "--wal-method",
-    "-?", "-C", "-D", "-F", "-N", "-P",
+    "-?", "-C", "-F", "-N", "-P",
     "-R", "-S", "-T", "-V", "-X", "-Z",
     "-c", "-d", "-h", "-l", "-n", "-p",
     "-r", "-s", "-t", "-U", "-v", "-w", "-W",
@@ -32,3 +32,6 @@ valued = [
     "-c", "-D", "-F", "-T", "-d", "-h", "-l", "-p",
     "-S", "-r", "-s", "-t", "-U", "-Z",
 ]
+
+[command.path_gate]
+flags = { "--pgdata" = "write", "-D" = "write", "--waldir" = "write" }

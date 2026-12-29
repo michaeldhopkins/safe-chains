@@ -4,6 +4,9 @@ description = "HashiCorp's tool for creating identical machine images (AMIs, Doc
 url = "https://developer.hashicorp.com/packer/docs/commands"
 bare_flags = ["--help", "--version", "-h"]
 
+[command.path_gate]
+flags = { "--var-file" = "read" }
+
 [[command.sub]]
 name = "validate"
 standalone = [

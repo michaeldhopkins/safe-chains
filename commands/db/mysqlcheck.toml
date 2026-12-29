@@ -39,3 +39,6 @@ valued = [
     "--ssl-key", "--ssl-mode", "--user",
     "-S", "-h", "-p", "-P", "-u",
 ]
+
+[command.path_gate]
+flags = { "--ssl-ca" = "read", "--ssl-capath" = "read_tree", "--ssl-cert" = "read", "--ssl-key" = "read" }

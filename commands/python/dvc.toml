@@ -17,7 +17,7 @@ examples_denied = [
 ]
 
 [command.path_gate]
-flags = { "--out" = "write", "-o" = "write" }
+flags = { "--out" = "write", "-o" = "write", "--file" = "write" }
 
 [[command.sub]]
 name = "version"

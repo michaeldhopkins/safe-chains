@@ -45,6 +45,9 @@ valued = [
     "-c",
 ]
 
+[command.path_gate]
+flags = { "--pgdata" = "write", "-D" = "write", "--waldir" = "write", "-X" = "write", "--pwfile" = "read" }
+
 [[command]]
 name = "pg_archivecleanup"
 description = "PostgreSQL — deletes WAL segment files from an archive directory older than a given keep file. Can be invoked as the cluster's archive_cleanup_command or as a standalone tool. Pure local-filesystem write (deletes files in the archive directory passed as the first positional argument). --dry-run reports what would be removed without deleting. Ships with the annual PostgreSQL major release."
@@ -119,6 +122,9 @@ valued = [
     "-d", "-h", "-p", "-s",
 ]
 
+[command.path_gate]
+flags = { "--directory" = "write", "-D" = "write" }
+
 [[command]]
 name = "pg_recvlogical"
 description = "PostgreSQL — controls logical decoding replication slots and streams decoded data from them to a local file. The --create-slot and --drop-slot modes would mutate server state; only --start is exposed here, which streams an existing slot's output to a local file. Ships with the annual PostgreSQL major release."
@@ -141,6 +147,9 @@ valued = [
     "-E", "-F", "-I", "-P", "-S", "-U",
     "-d", "-f", "-o", "-p", "-s",
 ]
+
+[command.path_gate]
+flags = { "--file" = "write", "-f" = "write" }
 
 [[command]]
 name = "pg_rewind"
@@ -187,3 +196,6 @@ valued = [
     "-B", "-D", "-O", "-P", "-U",
     "-b", "-d", "-j", "-o", "-p", "-s",
 ]
+
+[command.path_gate]
+flags = { "--new-datadir" = "write", "-D" = "write", "--socketdir" = "write", "-s" = "write", "--old-datadir" = "read", "-d" = "read", "--new-bindir" = "exec", "-B" = "exec", "--old-bindir" = "exec", "-b" = "exec" }

@@ -13,7 +13,7 @@ valued = ["--base", "--config", "--logLevel", "--mode", "-c", "-l", "-m"]
 # than data to read.
 [command.path_gate]
 positional = "exec"
-flags = { "--config" = "exec", "-c" = "exec", "--assetsDir" = "ignore", "--assetsInlineLimit" = "ignore", "--target" = "ignore", "--host" = "ignore", "--port" = "ignore", "--base" = "ignore", "--logLevel" = "ignore", "-l" = "ignore", "--mode" = "ignore", "-m" = "ignore" }
+flags = { "--config" = "exec", "-c" = "exec", "--assetsDir" = "write", "--assetsInlineLimit" = "ignore", "--target" = "ignore", "--host" = "ignore", "--port" = "ignore", "--base" = "ignore", "--logLevel" = "ignore", "-l" = "ignore", "--mode" = "ignore", "-m" = "ignore" }
 
 [[command.sub]]
 name = "build"

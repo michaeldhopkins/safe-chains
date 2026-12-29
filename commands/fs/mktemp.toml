@@ -15,3 +15,6 @@ valued = [
     "--suffix", "--tmpdir",
     "-p", "-t",
 ]
+
+[command.path_gate]
+flags = { "--tmpdir" = "write", "-p" = "write" }

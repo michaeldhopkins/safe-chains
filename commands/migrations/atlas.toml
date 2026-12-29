@@ -17,6 +17,9 @@ examples_denied = [
     "atlas schema plan",
 ]
 
+[command.path_gate]
+flags = { "--dir" = "write" }
+
 [[command.sub]]
 name = "version"
 standalone = ["--help", "-h"]
@@ -96,6 +99,7 @@ nested_bare = false
 
 [[command.sub.sub]]
 name = "diff"
+level = "SafeWrite"
 standalone = ["--dry-run", "--edit", "--exec", "--format", "--help", "--lock", "-h"]
 valued = ["--config", "--dev-url", "--dir", "--env", "--exclude", "--format", "--lock-timeout", "--qualifier", "--schema", "--to", "-c"]
 
@@ -106,6 +110,7 @@ valued = ["--config", "--dir", "--env", "--format", "--url", "-c", "-u"]
 
 [[command.sub.sub]]
 name = "hash"
+level = "SafeWrite"
 standalone = ["--force", "--help", "-h"]
 valued = ["--config", "--dir", "--env", "-c"]
 

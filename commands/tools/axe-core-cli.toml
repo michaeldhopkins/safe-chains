@@ -4,6 +4,7 @@ description = "Runs automated accessibility audits against web pages by launchin
 url = "https://github.com/dequelabs/axe-core-npm/tree/develop/packages/cli"
 level = "SafeRead"
 bare = false
+write_flags = ["--dir"]
 standalone = [
     "--help", "--no-color", "--verbose", "--version",
     "-h", "-v",
@@ -15,3 +16,6 @@ valued = [
     "--load-delay", "--rules", "--tags",
     "--timeout",
 ]
+
+[command.path_gate]
+flags = { "--dir" = "write", "--chromedriver-path" = "exec" }

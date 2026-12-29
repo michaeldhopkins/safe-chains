@@ -33,3 +33,6 @@ valued = [
     "--var-file", "--workspace",
 ]
 write_flags = ["--out"]
+
+[command.path_gate]
+flags = { "--tfvars-file" = "read", "--var-file" = "read", "--out" = "write" }

@@ -99,6 +99,9 @@ bare = true
 standalone = ["--help", "--version", "-?", "-V"]
 valued = ["--filename", "--secs-per-test", "-f", "-s"]
 
+[command.path_gate]
+flags = { "--filename" = "write", "-f" = "write" }
+
 [[command]]
 name = "oid2name"
 description = "PostgreSQL contrib utility — resolves PostgreSQL OIDs to relation, database, and tablespace names by connecting to the cluster and querying system catalogs. Pure read. Distributed as part of contrib; ships with the annual PostgreSQL major release."

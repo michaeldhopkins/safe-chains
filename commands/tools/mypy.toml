@@ -4,6 +4,7 @@ description = "Static type checker for Python that analyzes source code for type
 url = "https://mypy.readthedocs.io/en/stable/command_line.html"
 level = "SafeRead"
 bare = false
+write_flags = ["--cache-dir"]
 standalone = [
     "--help", "--no-error-summary", "--no-incremental",
     "--pretty", "--show-column-numbers", "--show-error-codes",
@@ -21,4 +22,4 @@ valued = [
 
 # mypy RUNS this interpreter to inspect the target environment, so the value is a program.
 [command.path_gate]
-flags = { "--python-executable" = "exec", "--config-file" = "exec" }
+flags = { "--python-executable" = "exec", "--config-file" = "exec", "--cache-dir" = "write" }

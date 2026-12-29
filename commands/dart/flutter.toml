@@ -60,8 +60,7 @@ standalone = ["--help", "-h"]
 name = "config"
 level = "Inert"
 bare = true
-standalone = ["--analytics", "--clear-features", "--clear-ios-signing-cert", "--enable-analytics", "--enable-android", "--enable-fuchsia", "--enable-ios", "--enable-linux-desktop", "--enable-macos-desktop", "--enable-native-assets", "--enable-web", "--enable-windows-desktop", "--help", "--list", "--no-analytics", "--no-enable-android", "--no-enable-fuchsia", "--no-enable-ios", "--no-enable-linux-desktop", "--no-enable-macos-desktop", "--no-enable-web", "--no-enable-windows-desktop", "--no-jdk-dir", "-h"]
-valued = ["--android-sdk", "--android-studio-dir", "--build-dir", "--jdk-dir", "--no-android-sdk", "--no-android-studio-dir", "--no-build-dir"]
+standalone = ["--help", "--list", "-h"]
 
 [[command.sub]]
 name = "version"

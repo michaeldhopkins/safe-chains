@@ -20,3 +20,6 @@ valued = [
     "--output", "--server-path",
     "--symstore", "--timeout", "-o",
 ]
+
+[command.path_gate]
+flags = { "--cache-directory" = "write" }

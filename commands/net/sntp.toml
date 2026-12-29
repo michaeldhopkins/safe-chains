@@ -17,3 +17,6 @@ valued = [
     "--uctimeout",
     "-B", "-D", "-g", "-k", "-M", "-n", "-o", "-t", "-u",
 ]
+
+[command.path_gate]
+flags = { "--keyfile" = "read", "-k" = "read" }

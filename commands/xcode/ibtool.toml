@@ -53,3 +53,6 @@ valued = [
     "--target-language",
     "--write",
 ]
+
+[command.path_gate]
+flags = { "--export-strings-file" = "write" }

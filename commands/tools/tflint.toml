@@ -26,3 +26,6 @@ valued = [
     "-v",
 ]
 write_flags = ["--fix"]
+
+[command.path_gate]
+flags = { "--var-file" = "read" }

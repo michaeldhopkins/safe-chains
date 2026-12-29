@@ -5,6 +5,9 @@ url = "https://prometheus.io/docs/prometheus/latest/command-line/promtool/"
 researched_version = "promtool 2.x"
 bare_flags = ["--help", "--version", "-h"]
 
+[command.path_gate]
+flags = { "--http.config.file" = "read" }
+
 [[command.sub]]
 name = "check"
 nested_bare = false

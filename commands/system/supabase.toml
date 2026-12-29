@@ -29,6 +29,9 @@ examples_denied = [
     "supabase projects delete abcdefgh",
 ]
 
+[command.path_gate]
+flags = { "--file" = "write", "-f" = "write", "--workdir" = "write" }
+
 [[command.sub]]
 name = "version"
 standalone = ["--help", "-h"]
@@ -133,6 +136,7 @@ valued = ["--exclude", "--password", "--project-ref", "--schema", "--workdir", "
 [[command.sub.sub]]
 name = "diff"
 profile = "remote-read"
+output_path_flags = ["-f", "--file"]
 fact = "Compares schemas (local containers or the linked remote database via --linked/--db-url) and prints the difference; read-only."
 source = "https://supabase.com/docs/reference/cli/supabase-db-diff"
 standalone = ["--linked", "--local", "--use-migra", "--use-pgadmin", "--use-pg-schema", "--debug", "--experimental", "--help", "-h"]

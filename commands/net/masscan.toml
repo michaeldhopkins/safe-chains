@@ -30,3 +30,6 @@ valued = [
     "-c", "-iL", "-iR", "-oG", "-oJ", "-oL", "-oU", "-oX",
     "-p", "-r", "-w",
 ]
+
+[command.path_gate]
+flags = { "--output-filename" = "write", "--rotate-dir" = "write" }

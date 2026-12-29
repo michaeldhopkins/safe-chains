@@ -36,3 +36,6 @@ valued = [
     "-set", "-time-file", "-top",
     "-w",
 ]
+
+[command.path_gate]
+flags = { "-native-output-dir" = "write", "-time-file" = "write" }

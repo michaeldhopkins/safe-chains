@@ -5,6 +5,7 @@ url = "https://mediaarea.net/en/MediaInfo"
 researched_version = "MediaInfo 24.x"
 level = "SafeRead"
 bare = false
+write_flags = ["--LogFile"]
 standalone = [
     "--Help", "--Help-Outputs", "--Info-Capacities",
     "--Info-Parameters", "--Info-Parameters_CSV",
@@ -19,3 +20,6 @@ valued = [
     "--Trace_Format", "--Trace_Level",
     "-i",
 ]
+
+[command.path_gate]
+flags = { "--LogFile" = "write" }

@@ -27,3 +27,6 @@ valued = [
     "/warn", "/warnaserror",
     "/win32icon", "/win32res",
 ]
+
+[command.path_gate]
+flags = { "/keyfile" = "read" }

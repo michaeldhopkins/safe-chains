@@ -16,7 +16,7 @@ valued = ["--config", "--name", "-c", "-n"]
 # not just settings — `exec`, which withholds `/tmp` as well as system and home paths.
 # (`-n`/`--name` selects a section within that ini; it is not a path.)
 [command.path_gate]
-flags = { "--config" = "exec", "-c" = "exec" }
+flags = { "--config" = "exec", "-c" = "exec", "--version-path" = "write" }
 
 [[command.sub]]
 name = "current"

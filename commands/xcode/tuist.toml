@@ -30,7 +30,7 @@ examples_denied = [
 ]
 
 [command.path_gate]
-flags = { "--destination" = "ignore", "--path" = "exec", "-p" = "exec" }
+flags = { "--destination" = "ignore", "--path" = "exec", "-p" = "exec", "--derived-data-path" = "write", "--result-bundle-path" = "write" }
 
 [[command.sub]]
 name = "dump"

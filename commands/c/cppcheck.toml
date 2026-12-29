@@ -43,7 +43,7 @@ valued = [
     "--xml-version",
     "-D", "-I", "-U", "-i", "-j", "-l",
 ]
-write_flags = ["--output-file"]
+write_flags = ["--output-file", "--cppcheck-build-dir"]
 
 [command.path_gate]
-flags = { "--output-file" = "write" }
+flags = { "--output-file" = "write", "--cppcheck-build-dir" = "write" }

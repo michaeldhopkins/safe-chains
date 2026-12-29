@@ -91,6 +91,9 @@ valued = [
     "--object-tool-path",
 ]
 
+[command.path_gate]
+flags = { "-object-tool-path" = "exec", "--object-tool-path" = "exec" }
+
 [[command]]
 name = "pagestuff"
 description = "Describes how a Mach-O or universal binary's structure (headers, segments, sections, symbol tables, code-signature blob) maps onto logical pages on the current host. -a prints every page; -p prints sections with offsets and lengths; bare page numbers print the contents of those specific pages. Read-only: takes one file argument; no writes, no network. Surface frozen since 2020."

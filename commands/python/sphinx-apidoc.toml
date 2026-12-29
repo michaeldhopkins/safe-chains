@@ -23,3 +23,6 @@ valued = [
     "--tocfile-name", "--templatedir", "--version",
     "-A", "-H", "-R", "-V", "-d",
 ]
+
+[command.path_gate]
+flags = { "--tocfile-name" = "write" }

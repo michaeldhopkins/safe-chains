@@ -21,11 +21,12 @@ examples_denied = [
 # `./out`) — a directory turbo populates, not a mode. `--out-dir` is the only spelling clap
 # declares (`#[clap(long = "out-dir")]`).
 [command.path_gate]
-flags = { "--out-dir" = "write" }
+flags = { "--out-dir" = "write", "--profile" = "write" }
 
 [[command.sub]]
 name = "run"
 level = "SafeRead"
+write_flags = ["--profile"]
 tolerate_unknown_short = true
 standalone = [
     "--affected", "--cache-dir", "--continue", "--dry-run",

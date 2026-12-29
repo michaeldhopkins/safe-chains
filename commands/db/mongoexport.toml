@@ -5,6 +5,7 @@ url = "https://www.mongodb.com/docs/database-tools/mongoexport/"
 researched_version = "MongoDB Database Tools 100.x"
 level = "SafeRead"
 bare = false
+write_flags = ["--out", "-o"]
 standalone = [
     "--assertExists", "--authenticationDatabase",
     "--authenticationMechanism", "--collection",
@@ -33,3 +34,6 @@ valued = [
     "--type", "--uri", "--username",
     "-c", "-d", "-f", "-h", "-o", "-p", "-q", "-u",
 ]
+
+[command.path_gate]
+flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read", "--fieldFile" = "read", "--queryFile" = "read" }

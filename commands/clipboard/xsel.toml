@@ -5,17 +5,20 @@ url = "https://github.com/kfish/xsel"
 researched_version = "xsel 1.x"
 level = "SafeRead"
 bare = true
-tolerate_unknown_short = true
+write_flags = ["--logfile", "-l"]
 standalone = [
     "--append", "--clear", "--clipboard",
     "--delete", "--display", "--exchange",
     "--follow", "--help", "--input",
-    "--keep", "--logfile", "--nodetach",
+    "--keep", "--nodetach",
     "--nodaemon", "--output", "--primary",
     "--secondary", "--selection-name",
     "--trailing-newline", "--verbose", "--version", "--zeroflush",
     "-?", "-a", "-b", "-c", "-d", "-f",
-    "-h", "-i", "-k", "-l", "-n",
+    "-h", "-i", "-k", "-n",
     "-o", "-p", "-r", "-s", "-t", "-v", "-x",
 ]
-valued = ["--display", "--logfile", "--selection-name"]
+valued = ["--display", "--logfile", "--selection-name", "-l"]
+
+[command.path_gate]
+flags = { "--logfile" = "write", "-l" = "write" }

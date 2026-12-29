@@ -38,3 +38,6 @@ valued = [
     "--watch.skipWrite",
     "-d", "-e", "-f", "-i", "-m", "-n", "-o", "-p",
 ]
+
+[command.path_gate]
+flags = { "--assetFileNames" = "write", "--chunkFileNames" = "write", "--entryFileNames" = "write" }

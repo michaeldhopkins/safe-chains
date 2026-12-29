@@ -5,6 +5,9 @@ url = "https://velero.io/docs/"
 researched_version = "velero 1.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+[command.path_gate]
+flags = { "--caCertFile" = "read" }
+
 [[command.sub]]
 name = "version"
 standalone = ["--client-only", "--help", "--timeout", "-h"]

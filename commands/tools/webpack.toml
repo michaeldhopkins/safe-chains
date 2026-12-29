@@ -30,4 +30,4 @@ valued = ["-c", "-o", "-t",
 # module graph's root. `-o` is the short form of `--output-path` (a write, including the central role).
 [command.path_gate]
 positional = "exec"
-flags = { "--output-path" = "write", "-o" = "write", "--config" = "exec", "-c" = "exec", "--entry" = "exec", "--config-name" = "ignore", "--merge" = "ignore", "--name" = "ignore", "--node-env" = "ignore", "--output-clean" = "ignore", "--output-filename" = "ignore", "--output-public-path" = "ignore", "--source-map" = "ignore", "--stats" = "ignore", "-t" = "ignore" }
+flags = { "--output-path" = "write", "-o" = "write", "--output-filename" = "write", "--config" = "exec", "-c" = "exec", "--entry" = "exec", "--config-name" = "ignore", "--merge" = "ignore", "--name" = "ignore", "--node-env" = "ignore", "--output-clean" = "ignore", "--output-public-path" = "ignore", "--source-map" = "ignore", "--stats" = "ignore", "-t" = "ignore" }

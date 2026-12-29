@@ -5,6 +5,9 @@ url = "https://docs.getdbt.com/reference/dbt-commands"
 researched_version = "dbt-core 1.x"
 bare_flags = ["--help", "--version", "-h", "-V"]
 
+[command.path_gate]
+flags = { "--profiles-dir" = "read_tree", "--target-path" = "write" }
+
 [[command.sub]]
 name = "version"
 standalone = ["--help", "-h"]
@@ -20,6 +23,7 @@ valued = ["--profile", "--project-dir", "--profiles-dir", "--target", "-t"]
 name = "compile"
 level = "SafeRead"
 bare = true
+write_flags = ["--target-path"]
 standalone = ["--cache-selected-only", "--debug", "--exclude-resource-type", "--full-refresh", "--help", "--inline", "--no-cache-selected-only", "--no-defer", "--no-favor-state", "--no-full-refresh", "--no-introspect", "--no-partial-parse", "--no-populate-cache", "--no-print", "--no-static-parser", "--no-version-check", "--profile", "--profiles-dir", "--quiet", "--show", "--target", "--target-path", "--threads", "--vars", "--warn-error", "-h", "-q"]
 valued = ["--exclude", "--inline", "--profile", "--profiles-dir", "--project-dir", "--resource-type", "--select", "--state", "--target", "--target-path", "--threads", "--vars", "-d", "-m", "-s", "-t"]
 
@@ -27,6 +31,7 @@ valued = ["--exclude", "--inline", "--profile", "--profiles-dir", "--project-dir
 name = "parse"
 level = "SafeRead"
 bare = true
+write_flags = ["--target-path"]
 standalone = ["--help", "--no-partial-parse", "--no-static-parser", "--no-version-check", "--quiet", "--show-hash", "--write-json", "-h", "-q"]
 valued = ["--profile", "--profiles-dir", "--project-dir", "--target", "--target-path", "--threads", "--vars", "-t"]
 

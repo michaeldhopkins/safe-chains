@@ -11,7 +11,7 @@ standalone = [
     "-deps", "-deps-", "-deps-out=",
     "-dvi", "-dvi-", "-dvilua", "-dvilua-",
     "-emulate-aux-dir", "-f", "-f-",
-    "-failure-cmd", "-g", "-gg",
+    "-g", "-gg",
     "-h", "-help", "-jobname=", "-l",
     "-l-", "-latex", "-latex=",
     "-latexoption=", "-list", "-logfilewarninglist",
@@ -37,10 +37,13 @@ valued = [
     "-deps-out", "-fdb-ext", "-jobname",
     "-output-directory",
     "--output-directory",
-    "-quote", "-shell-escape",
+    "-quote",
     "-no-shell-escape",
     "-output-format=",
     "-pretex",
     "-time",
     "-aux-directory",
 ]
+
+[command.path_gate]
+flags = { "-output-directory" = "write", "--output-directory" = "write", "-aux-directory" = "write", "-deps-out" = "write" }

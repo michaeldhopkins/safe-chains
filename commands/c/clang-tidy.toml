@@ -22,8 +22,11 @@ valued = [
     "--checks", "--config", "--config-file",
     "--export-fixes", "--header-filter",
     "--header-filter", "--line-filter",
-    "--load", "--p", "--source-filter",
+    "--p", "--source-filter",
     "--store-check-profile", "--vfsoverlay",
     "--warnings-as-errors",
 ]
-write_flags = ["--fix", "--fix-errors", "--fix-notes", "--export-fixes"]
+write_flags = ["--fix", "--fix-errors", "--fix-notes", "--export-fixes", "--store-check-profile"]
+
+[command.path_gate]
+flags = { "--export-fixes" = "write", "--store-check-profile" = "write" }

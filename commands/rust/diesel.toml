@@ -5,6 +5,9 @@ url = "https://diesel.rs/guides/getting-started"
 researched_version = "diesel-cli 2.x"
 bare_flags = ["--help", "--version", "-h", "-V"]
 
+[command.path_gate]
+flags = { "--migrations-dir" = "write" }
+
 [command.wrapper]
 valued = [
     "--config-file", "--database-url",
@@ -17,6 +20,7 @@ nested_bare = false
 
 [[command.sub.sub]]
 name = "generate"
+level = "SafeWrite"
 standalone = ["--help", "--no-down", "--no-up", "-h"]
 valued = ["--diff-schema", "--migrations-dir", "--sql", "--version"]
 

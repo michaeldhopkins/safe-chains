@@ -24,7 +24,7 @@ examples_denied = [
 # reaches the builder — but both are gated, because the kebab spelling is the one people type and
 # a switch to a normalizing parser (cac/yargs) would make it live without anyone noticing here.
 [command.path_gate]
-flags = { "--outDir" = "write", "--out-dir" = "write" }
+flags = { "--outDir" = "write", "--out-dir" = "write", "--cache-dir" = "write" }
 
 [[command.sub]]
 name = "init"

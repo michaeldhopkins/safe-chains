@@ -4,6 +4,9 @@ description = "Manages Java keystores and X.509 certificates. Keytool has both r
 url = "https://docs.oracle.com/en/java/javase/21/docs/specs/man/keytool.html"
 bare_flags = ["--help", "--version", "-V", "-h"]
 
+[command.path_gate]
+flags = { "-keystore" = "read", "-file" = "read", "-jarfile" = "read" }
+
 [[command.sub]]
 name = "-list"
 standalone = ["--help", "-h", "-rfc", "-v"]

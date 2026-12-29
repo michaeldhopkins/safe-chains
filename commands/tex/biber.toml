@@ -43,4 +43,4 @@ valued = [
 ]
 
 [command.path_gate]
-flags = { "--output-file" = "write" }
+flags = { "--output-file" = "write", "--output-directory" = "write", "--logfile" = "write" }
