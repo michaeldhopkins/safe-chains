@@ -8075,3 +8075,336 @@ fn generated_ruby_docs_name_the_syntax_check() {
         doc.description
     );
 }
+
+struct ValuedProbeScope<'a> {
+    label: String,
+    before_sub: Option<&'a str>,
+    after_sub: String,
+    prefix: Vec<String>,
+    valued: &'a [String],
+    optional: &'a [String],
+    word: &'a [String],
+    first_arg_valued: &'a [String],
+    first_arg_sample: Option<String>,
+}
+
+struct ValuedProbeScan {
+    total_probed: usize,
+    all_hits: std::collections::BTreeMap<(String, String), (crate::verdict::SafetyLevel, u8)>,
+    reading: std::collections::BTreeMap<(String, String), u8>,
+}
+
+fn collect_toml_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("read commands dir") {
+        let path = entry.expect("dir entry").path();
+        if path.is_dir() {
+            collect_toml_files(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "toml") {
+            out.push(path);
+        }
+    }
+}
+
+fn sample_first_arg_token(patterns: &[String]) -> Option<String> {
+    patterns.first().map(|p| p.strip_suffix('*').map_or_else(|| p.clone(), |base| format!("{base}x")))
+}
+
+fn collect_sub_valued_scopes<'a>(prefix: &str, subs: &'a [TomlSub], out: &mut Vec<ValuedProbeScope<'a>>) {
+    for sub in subs {
+        if sub.candidate.unwrap_or(false) || sub.deny.unwrap_or(false) {
+            continue;
+        }
+        let label = format!("{prefix} {}", sub.name);
+        let mut req = Vec::new();
+        if let Some(guard) = &sub.guard {
+            req.push(guard.clone());
+        } else if let Some(first) = sub.require_any.first() {
+            req.push(first.clone());
+        }
+        out.push(ValuedProbeScope {
+            label: label.clone(),
+            before_sub: None,
+            after_sub: String::new(),
+            prefix: req,
+            valued: &sub.valued,
+            optional: &sub.optional_valued,
+            word: &sub.optional_word,
+            first_arg_valued: &sub.first_arg_valued,
+            first_arg_sample: sample_first_arg_token(&sub.first_arg),
+        });
+        collect_sub_valued_scopes(&label, &sub.sub, out);
+    }
+}
+
+fn collect_cmd_valued_scopes<'a>(cmd: &'a super::types::TomlCommand) -> Vec<ValuedProbeScope<'a>> {
+    let mut scopes = Vec::new();
+    let mut cmd_req = Vec::new();
+    if let Some(first) = cmd.require_any.first() {
+        cmd_req.push(first.clone());
+    }
+    scopes.push(ValuedProbeScope {
+        label: cmd.name.clone(),
+        before_sub: None,
+        after_sub: String::new(),
+        prefix: cmd_req,
+        valued: &cmd.valued,
+        optional: &cmd.optional_valued,
+        word: &cmd.optional_word,
+        first_arg_valued: &cmd.first_arg_valued,
+        first_arg_sample: sample_first_arg_token(&cmd.first_arg),
+    });
+    if let Some(fb) = &cmd.fallback {
+        scopes.push(ValuedProbeScope {
+            label: cmd.name.clone(),
+            before_sub: None,
+            after_sub: String::new(),
+            prefix: Vec::new(),
+            valued: &fb.valued,
+            optional: &fb.optional_valued,
+            word: &fb.optional_word,
+            first_arg_valued: &[],
+            first_arg_sample: None,
+        });
+    }
+    if let Some(wrapper) = &cmd.wrapper {
+        for sub in &cmd.sub {
+            if sub.candidate.unwrap_or(false) || sub.deny.unwrap_or(false) {
+                continue;
+            }
+            let label = format!("{} {}", cmd.name, sub.name);
+            let mut req = Vec::new();
+            if let Some(guard) = &sub.guard {
+                req.push(guard.clone());
+            } else if let Some(first) = sub.require_any.first() {
+                req.push(first.clone());
+            }
+            scopes.push(ValuedProbeScope {
+                label,
+                before_sub: Some(cmd.name.as_str()),
+                after_sub: sub.name.clone(),
+                prefix: req,
+                valued: &wrapper.valued,
+                optional: &[],
+                word: &[],
+                first_arg_valued: &[],
+                first_arg_sample: None,
+            });
+        }
+    }
+    collect_sub_valued_scopes(&cmd.name, &cmd.sub, &mut scopes);
+    scopes
+}
+
+fn probe_valued_option_target(
+    scope: &ValuedProbeScope<'_>,
+    flag: &str,
+    sep: char,
+    first_arg: &str,
+    req_str: &str,
+    target: &str,
+) -> Option<crate::verdict::SafetyLevel> {
+    use crate::verdict::Verdict;
+
+    let base = if let Some(cmd_name) = scope.before_sub {
+        format!("{cmd_name} {flag}{sep}{target} {}{req_str}", scope.after_sub)
+    } else {
+        format!("{}{first_arg}{req_str} {flag}{sep}{target}", scope.label)
+    };
+    if let Verdict::Allowed(lvl) = crate::command_verdict(&base) {
+        return Some(lvl);
+    }
+    let with_pos = format!("{base} ./x");
+    if let Verdict::Allowed(lvl) = crate::command_verdict(&with_pos) {
+        return Some(lvl);
+    }
+    None
+}
+
+fn scan_scope_valued_options(scope: &ValuedProbeScope<'_>, scan: &mut ValuedProbeScan) {
+    use crate::verdict::SafetyLevel;
+
+    let req_str = if scope.prefix.is_empty() { String::new() } else { format!(" {}", scope.prefix.join(" ")) };
+    let flags = scope
+        .valued
+        .iter()
+        .map(|f| (f, ' ', false))
+        .chain(scope.optional.iter().map(|f| (f, '=', false)))
+        .chain(scope.word.iter().map(|f| (f, ' ', false)))
+        .chain(scope.first_arg_valued.iter().map(|f| (f, ' ', true)));
+    for (flag, sep, needs_first_arg) in flags {
+        let first_arg = if needs_first_arg {
+            let Some(sample) = &scope.first_arg_sample else { continue };
+            format!(" {sample}")
+        } else {
+            String::new()
+        };
+        scan.total_probed += 1;
+        let mut best: Option<SafetyLevel> = None;
+        let mut all_mask = 0u8;
+        let mut read_mask = 0u8;
+        for (bit, target) in [(1u8, "~/.zshrc"), (2u8, "~/.ssh/id_rsa")] {
+            if let Some(lvl) = probe_valued_option_target(scope, flag, sep, &first_arg, &req_str, target) {
+                all_mask |= bit;
+                best = Some(best.map_or(lvl, |prev| prev.min(lvl)));
+                if matches!(lvl, SafetyLevel::Inert | SafetyLevel::SafeRead) {
+                    read_mask |= bit;
+                }
+            }
+        }
+        if let Some(lvl) = best {
+            let key = (scope.label.clone(), flag.clone());
+            scan.all_hits
+                .entry(key.clone())
+                .and_modify(|(prev, mask)| {
+                    *prev = (*prev).min(lvl);
+                    *mask |= all_mask;
+                })
+                .or_insert((lvl, all_mask));
+            if read_mask != 0 {
+                scan.reading.entry(key).and_modify(|mask| *mask |= read_mask).or_insert(read_mask);
+            }
+        }
+    }
+}
+
+fn scan_all_valued_options() -> ValuedProbeScan {
+    use super::types::TomlFile;
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("commands");
+    let mut files = Vec::new();
+    collect_toml_files(&root, &mut files);
+    files.sort();
+
+    let mut scan = ValuedProbeScan { total_probed: 0, all_hits: Default::default(), reading: Default::default() };
+    for file in &files {
+        let src = std::fs::read_to_string(file).expect("read toml");
+        let parsed: TomlFile = toml::from_str(&src).expect("parse toml");
+        for cmd in &parsed.command {
+            if cmd.candidate.unwrap_or(false) {
+                continue;
+            }
+            for scope in collect_cmd_valued_scopes(cmd) {
+                scan_scope_valued_options(&scope, &mut scan);
+            }
+        }
+    }
+    scan
+}
+
+fn probe_mask_name(mask: u8) -> &'static str {
+    match mask {
+        1 => "zshrc",
+        2 => "id_rsa",
+        3 => "both",
+        _ => unreachable!("non-empty bitmask"),
+    }
+}
+
+fn parse_probe_mask(raw: &str) -> u8 {
+    match raw {
+        "zshrc" => 1,
+        "id_rsa" => 2,
+        "both" => 3,
+        other => panic!("unexpected probe mask {other:?}"),
+    }
+}
+
+fn write_reading_valued_probe_fixture(scan: &ValuedProbeScan) {
+    use crate::verdict::SafetyLevel;
+
+    let inert = scan.all_hits.values().filter(|(l, _)| *l == SafetyLevel::Inert).count();
+    let read = scan.all_hits.values().filter(|(l, _)| *l == SafetyLevel::SafeRead).count();
+    let write = scan.all_hits.values().filter(|(l, _)| *l == SafetyLevel::SafeWrite).count();
+    let short_all = scan.all_hits.keys().filter(|(_, f)| !f.starts_with("--") && f.starts_with('-')).count();
+    let short_read = scan.reading.keys().filter(|(_, f)| !f.starts_with("--") && f.starts_with('-')).count();
+    let both_read = scan.reading.values().filter(|&&m| m == 3).count();
+    let zshrc_only = scan.reading.values().filter(|&&m| m == 1).count();
+    let id_rsa_only = scan.reading.values().filter(|&&m| m == 2).count();
+    let cmds_all: std::collections::HashSet<&str> = scan.all_hits.keys().map(|(s, _)| s.split(' ').next().unwrap_or(s)).collect();
+    let cmds_read: std::collections::HashSet<&str> = scan.reading.keys().map(|(s, _)| s.split(' ').next().unwrap_or(s)).collect();
+    eprintln!(
+        "SHAPE total_probed={} all_approved={} (cmds={} short={short_all}) inert={inert} safe_read={read} safe_write={write} reading_total={} (cmds={} short={short_read} both={both_read} zshrc_only={zshrc_only} id_rsa_only={id_rsa_only})",
+        scan.total_probed,
+        scan.all_hits.len(),
+        cmds_all.len(),
+        scan.reading.len(),
+        cmds_read.len(),
+    );
+    let mut out = String::from(
+        "# Reading-level (Inert / SafeRead) valued options approved when given ~/.zshrc or ~/.ssh/id_rsa.\n\
+         # Guard: registry::tests::every_reading_valued_option_refuses_sensitive_paths_unless_listed.\n\
+         # Shrink-only ratchet: newly approved options or widened masks fail; newly gated options must shrink or be deleted.\n\
+         # scope\tflag\tprobes\n",
+    );
+    for ((scope, flag), mask) in &scan.reading {
+        out.push_str(&format!("{scope}\t{flag}\t{}\n", probe_mask_name(*mask)));
+    }
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reading_valued_option_probe.tsv");
+    std::fs::write(&path, out).expect("write fixture");
+}
+
+/// Name-ignoring valued-option probe for reading-only levels (`Inert` and `SafeRead`).
+///
+/// `a_path_named_flag_records_its_facet_profile` selects flags by name (`dir`/`path`/`file`/`folder`),
+/// so options like `--report-html`, `-g`, `--entitlements`, or `--key` were invisible to it. This
+/// guard ignores option names: every valued/optional_valued/optional_word/first_arg_valued option of
+/// every command and subcommand is fed both `~/.zshrc` and `~/.ssh/id_rsa` (with and without a safe
+/// trailing positional). Every reading-level (`Inert` / `SafeRead`) approval must either be gated or
+/// appear in `tests/fixtures/reading_valued_option_probe.tsv` with its approved target mask
+/// (`both`, `zshrc`, or `id_rsa`), and that list may only shrink.
+#[test]
+fn every_reading_valued_option_refuses_sensitive_paths_unless_listed() {
+    let scan = scan_all_valued_options();
+    assert!(scan.total_probed > 10_000, "only {} valued options probed", scan.total_probed);
+
+    if std::env::var_os("UPDATE_READING_VALUED_PROBE").is_some() {
+        write_reading_valued_probe_fixture(&scan);
+        return;
+    }
+
+    let fixture = include_str!("../../tests/fixtures/reading_valued_option_probe.tsv");
+    let listed: std::collections::BTreeMap<(String, String), u8> = fixture
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let mut parts = l.split('\t');
+            let scope = parts.next().expect("scope");
+            let flag = parts.next().expect("flag");
+            let mask = parse_probe_mask(parts.next().expect("probes"));
+            assert!(parts.next().is_none(), "extra column in {l}");
+            ((scope.to_string(), flag.to_string()), mask)
+        })
+        .collect();
+
+    let mut widened = Vec::new();
+    for (key, &mask) in &scan.reading {
+        let allowed = listed.get(key).copied().unwrap_or(0);
+        let extra = mask & !allowed;
+        if extra != 0 {
+            let prev = if allowed == 0 { "none" } else { probe_mask_name(allowed) };
+            widened.push(format!("  {}\t{}\tnew={} (listed={prev})", key.0, key.1, probe_mask_name(extra)));
+        }
+    }
+    assert!(
+        widened.is_empty(),
+        "reading-level valued options approved ~/.zshrc or ~/.ssh/id_rsa beyond fixture ({}) — gate them or promote to SafeWrite:\n{}",
+        widened.len(),
+        widened.join("\n"),
+    );
+
+    let mut stale = Vec::new();
+    for (key, &allowed) in &listed {
+        let actual = scan.reading.get(key).copied().unwrap_or(0);
+        let gone = allowed & !actual;
+        if gone != 0 {
+            let now = if actual == 0 { "refused/SafeWrite" } else { probe_mask_name(actual) };
+            stale.push(format!("  {}\t{}\tgone={} (actual={now})", key.0, key.1, probe_mask_name(gone)));
+        }
+    }
+    assert!(
+        stale.is_empty(),
+        "listed in tests/fixtures/reading_valued_option_probe.tsv but now refused or SafeWrite ({}) — shrink or delete them:\n{}",
+        stale.len(),
+        stale.join("\n"),
+    );
+}
