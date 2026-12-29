@@ -47,7 +47,9 @@ safe-chains is **allowlist-only**; what it EMITS for a given command depends on 
   config-level (a custom command / grant), not per-invocation.
 
 So we *do* actively deny on some harnesses (Codex) — the flip from the old "never deny" is
-deliberate and capability-driven; see the design doc + the per-target table below.
+deliberate and capability-driven; see the design doc + the per-target table below. When
+classification reaches its time limit, Claude, Gemini, Qwen, and Copilot receive no approval
+(empty stdout, exit 0) and ask as they do for any command safe-chains does not approve.
 
 ### Hook input that cannot be read
 
