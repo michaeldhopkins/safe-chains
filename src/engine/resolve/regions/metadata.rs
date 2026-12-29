@@ -43,6 +43,16 @@ pub(super) fn matches_hooks_config(path: &str, fold: bool) -> bool {
     }) || parts.last().is_some_and(|last| is_hooks_root_component(last))
 }
 
+fn is_only_home_claude(path: &str, fold: bool) -> bool {
+    super::home_spelling::shield_spellings(path).into_iter().any(|spelled| {
+        spelled.strip_prefix("~/").is_some_and(|rest| {
+            let mut comps = rest.split('/');
+            let first_is_claude = comps.next().is_some_and(|c| component_may_name(c, ".claude", fold));
+            first_is_claude && !comps.any(|c| component_may_name(c, ".claude", fold))
+        })
+    })
+}
+
 pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
     let fold = current_os() == "macos";
     let frozen = REGIONS
@@ -58,7 +68,8 @@ pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
     {
         return node.role;
     }
-    if matches_hooks_config(path, fold) && HOOKS_CONFIG_ROLE.write_locus > role.write_locus {
+    let nested_claude = !is_only_home_claude(path, fold) && path.split('/').any(|c| component_may_name(c, ".claude", fold));
+    if (matches_hooks_config(path, fold) || nested_claude) && HOOKS_CONFIG_ROLE.write_locus > role.write_locus {
         return HOOKS_CONFIG_ROLE;
     }
     role
@@ -66,7 +77,7 @@ pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
 
 /// The write-frozen names that apply on this system, as the region table spells them.
 pub(crate) fn frozen_names() -> Vec<&'static str> {
-    REGIONS
+    let mut names: Vec<&'static str> = REGIONS
         .nodes
         .iter()
         .filter(|n| n.applies_here() && n.role.write_locus == LocalLocus::WorktreeTrusted)
@@ -74,7 +85,9 @@ pub(crate) fn frozen_names() -> Vec<&'static str> {
             Matcher::Segment(seg) => Some(seg.as_str()),
             _ => None,
         })
-        .collect()
+        .collect();
+    names.push(".claude");
+    names
 }
 
 /// Whether `component` could open the folder `name`: a glob that may match a dot-name, a spelling

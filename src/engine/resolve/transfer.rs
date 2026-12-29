@@ -4,7 +4,7 @@ use super::capability::{Placing, breadth_scale, mutates, observes, observes_path
 use super::flags::{behavior_flag_present, walk_value};
 use super::link_mode::flag_region;
 use super::locus;
-use crate::engine::facet::{Capability, Profile, Scale};
+use crate::engine::facet::{Capability, LocalLocus, Profile, Scale};
 use crate::parse::Token;
 use crate::registry::types::TransferSpec;
 
@@ -123,7 +123,25 @@ pub(super) fn resolve_transfer(
         prof.capabilities
             .extend(through.map(|at| observes_path(&at, Scale::Unbounded, "a copy that follows links reads where they lead")));
     }
+    if t.source == TransferSource::Relocate && !t.rebinds_destination {
+        for source in &sources {
+            if is_relocated_dir(source) && crate::pathctx::on_the_link(|| super::frozen_reach::folder_holds_protected(source)) {
+                prof.capabilities.push(relocates(LocalLocus::WorktreeTrusted, Scale::Single));
+            }
+        }
+    }
     prof
+}
+
+fn is_relocated_dir(source: &str) -> bool {
+    if source.contains(['*', '?', '[']) || crate::cst::opaque::glob::is_active_extended_glob(source) {
+        return true;
+    }
+    let Some(path) = crate::pathctx::on_the_link(|| super::frozen_walk::on_disk(source)) else {
+        return false;
+    };
+    let meta = if source.ends_with('/') { std::fs::metadata(&path) } else { std::fs::symlink_metadata(&path) };
+    meta.is_ok_and(|m| m.is_dir())
 }
 
 /// A link makes its target reachable under the link's own name, so whatever later writes through
