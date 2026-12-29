@@ -483,9 +483,6 @@ flags = { "--write" = "write" }
 [roles."img2webp"]
 flags = { "-o" = "write" }
 
-[roles."iperf3"]
-flags = { "--logfile" = "write", "--pidfile" = "write", "-o" = "write" }
-
 [roles."jasper"]
 flags = { "--output" = "write", "-F" = "write" }
 

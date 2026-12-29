@@ -1,15 +1,16 @@
 [[command]]
 name = "iperf3"
-description = "Network throughput tester. -c HOST runs as client (network). -s runs as server (network listener, long-running). Diagnostic --version / --help / -h."
-url = "https://iperf.fr/iperf-doc.php"
-researched_version = "iperf3 3.x"
+description = "ESnet iperf3 network throughput measurement tool (distinct codebase from iperf 2). Client mode (-c/--client HOST) sends or receives TCP/UDP/SCTP benchmark traffic against a remote server. Server mode (-s/--server) binds a network listener and -D/--daemon backgrounds a persistent process (with --pidfile writing a PID file); both are inbound network listeners / background control rather than local observation. --logfile writes output to a local file. -F/--file transmits a local file's contents over the network (exfiltration surface) and --rsa-public-key-path/--rsa-private-key-path/--authorized-users-path read authentication keys and user files. Diagnostic --version / --help / -h exit without touching the network. Maintained by ESnet with periodic 3.17+ releases and a stable flag surface."
+url = "https://software.es.net/iperf/"
+researched_version = "iperf3 3.17"
 level = "SafeRead"
 bare = false
+write_flags = ["--logfile"]
 standalone = [
     "--help", "--version",
-    "-1", "-D", "-J", "-R", "-V", "-Z",
+    "-J", "-R", "-V", "-Z",
     "-d", "-h", "-k", "-n", "-r",
-    "-s", "-t", "-u", "-v",
+    "-t", "-u", "-v",
     "-w", "-x",
 ]
 valued = [
@@ -17,18 +18,30 @@ valued = [
     "--bandwidth", "--bind", "--client",
     "--congestion", "--connect-timeout",
     "--debug", "--extra-data",
-    "--fec", "--file", "--flowlabel",
+    "--fec", "--flowlabel",
     "--format", "--get-server-output",
-    "--idle-timeout", "--interval",
-    "--length", "--listen-port", "--logfile",
+    "--interval", "--length", "--logfile",
     "--mss", "--no-delay", "--omit",
-    "--parallel", "--pidfile", "--port",
-    "--reverse", "--sctp", "--server",
-    "--server-only", "--set-mss",
+    "--parallel", "--port",
+    "--reverse", "--sctp", "--set-mss",
     "--time", "--title", "--tos", "--udp",
     "--window", "--zerocopy",
-    "-A", "-B", "-C", "-F", "-K", "-L", "-M",
+    "-A", "-B", "-C", "-K", "-L", "-M",
     "-O", "-P", "-S", "-T", "-X",
     "-b", "-c", "-f", "-i", "-l",
-    "-o", "-p",
+    "-p",
 ]
+examples_safe = [
+    "iperf3 -c 127.0.0.1 -t",
+    "iperf3 -c 127.0.0.1 --logfile ./report.txt",
+]
+examples_denied = [
+    "iperf3 -s",
+    "iperf3 -s -D",
+    "iperf3 --server --daemon",
+    "iperf3 -c 127.0.0.1 --logfile ~/.zshrc",
+    "iperf3 -c 127.0.0.1 -F ~/.ssh/id_rsa",
+]
+
+[command.path_gate]
+flags = { "--logfile" = "write" }
