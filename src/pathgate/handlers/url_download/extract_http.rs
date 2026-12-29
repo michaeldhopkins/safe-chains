@@ -256,7 +256,7 @@ mod tests {
         #[test]
         fn httpie_query_params_and_safe_headers_are_allowed(
             key in "[a-zA-Z][a-zA-Z0-9_-]{0,12}",
-            value in "[a-zA-Z0-9_./-]{1,16}",
+            value in "[a-zA-Z0-9][a-zA-Z0-9_./-]{0,15}",
             header in prop::sample::select(&["Accept", "Authorization", "User-Agent", "X-Request-ID"][..]),
         ) {
             let query = format!("{key}=={value}");

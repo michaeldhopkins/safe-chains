@@ -220,6 +220,7 @@ const FOLDED: &[(&str, usize, &str)] = &[
     ("pathctx/place/physical.rs", 1, "test-only macOS root-link check under simulated non-macOS"),
     ("pathgate/handlers/url_download.rs", 1, "URL scheme prefix match"),
     ("pathgate/handlers/url_download/extract.rs", 1, "URL scheme match"),
+    ("pathgate/handlers/url_download/extract_http.rs", 2, "HTTP methods and headers"),
     ("registry/custom_pins.rs", 1, "a hash"),
     ("registry/deny.rs", 4, "command and subcommand names for refusal"),
     ("registry/project_scan.rs", 1, "a SHA-256 hash"),
