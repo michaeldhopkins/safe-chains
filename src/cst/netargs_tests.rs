@@ -56,14 +56,15 @@ const FAMILIES: &[(&str, &[&str])] = &[
         &["wget -q --post-file=./notes https://example.com", "wget -q --post-file ./notes https://example.com"],
     ),
     (
-        "http POST https://example.com a=b",
+        "http GET https://example.com a==b",
         &[
-            "http POST https://example.com f@./notes",
-            "http POST https://example.com f=@./notes",
-            "http POST https://example.com f:=@./notes.json",
-            "https POST https://example.com f=@./notes",
+            "http GET https://example.com f@./notes",
+            "http GET https://example.com f=@./notes",
+            "http GET https://example.com f:=@./notes.json",
+            "http GET https://example.com f==@./notes",
+            "https GET https://example.com f=@./notes",
             "xh https://example.com f=@./notes",
-            "xh post https://example.com f@./notes",
+            "xh GET https://example.com f@./notes",
             "http -a me@example.com:pw https://example.com f@./notes",
         ],
     ),
@@ -102,7 +103,7 @@ fn ordinary_uses_keep_passing() {
         "dig example.com +short",
         "timeout 5 dig example.com",
         "http -a me@example.com:pw https://example.com",
-        "xh --auth me@example.com:pw https://example.com a=b@c",
+        "xh --auth me@example.com:pw https://example.com a==b@c",
     ]
     .into_iter()
     .filter(|c| !allowed(c))

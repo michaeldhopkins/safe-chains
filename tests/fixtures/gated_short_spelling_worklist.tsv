@@ -50,10 +50,8 @@ flex	-h	--header-file
 flex	-s	--skel
 flex	-t	--tables-file
 frames	-s	--subfolder
-git	-c	--contents
 git	-i	--ignore-revs-file
 git	-p	--pathspec-from-file
-git	-r	--relative
 gnutls-certtool	-i	--infile
 hatch	-c	--cache-dir
 hatch	-c	--config
