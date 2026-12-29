@@ -474,9 +474,6 @@ flags = { "--output" = "write", "-o" = "write" }
 [roles."heif-enc"]
 flags = { "--output" = "write", "-o" = "write" }
 
-[roles."hurl"]
-flags = { "--output" = "write", "-o" = "write" }
-
 [roles."ibtool"]
 flags = { "--write" = "write" }
 
@@ -1038,7 +1035,19 @@ shape = "last_write"
 shape = "last_write"
 
 [roles."cargo"]
-flags = { "--target-dir" = "write", "--out-dir" = "write" }
+flags = { "--target-dir" = "write", "--out-dir" = "write", "--archive-file" = "write", "--lockfile-path" = "read", "--sync" = "read" }
+
+[roles."cargo vendor"]
+positional = "write"
+flags = { "--color" = "ignore", "--lockfile-path" = "read", "--manifest-path" = "read", "--sync" = "read", "-Z" = "ignore", "-s" = "read" }
+
+[roles."cargo new"]
+positional = "write"
+flags = { "--color" = "ignore", "--edition" = "ignore", "--name" = "ignore", "--registry" = "ignore", "--vcs" = "ignore", "-Z" = "ignore" }
+
+[roles."cargo init"]
+positional = "write"
+flags = { "--color" = "ignore", "--edition" = "ignore", "--lib-type" = "ignore", "--name" = "ignore", "--registry" = "ignore", "--vcs" = "ignore", "-Z" = "ignore" }
 
 [roles."webpack"]
 flags = { "-o" = "write", "--output-path" = "write" }
@@ -1428,6 +1437,9 @@ flags = { "--preload" = "exec", "--timeout" = "ignore", "-t" = "ignore" }
 [roles."coverage run"]
 positional = "exec"
 flags = { "--rcfile" = "exec", "--data-file" = "write", "--context" = "ignore", "--include" = "ignore", "--omit" = "ignore", "--source" = "ignore" }
+
+[roles."coverage combine"]
+flags = { "--data-file" = "write" }
 
 # .NET CLI (`https://learn.microsoft.com/en-us/dotnet/core/tools/`):
 # - build/publish/pack/clean/restore/test (`dotnet-build`, `dotnet-publish`, `dotnet-pack`,

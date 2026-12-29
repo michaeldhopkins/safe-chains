@@ -1,58 +1,55 @@
 [[command]]
 name = "hurl"
-description = "Hurl — runs HTTP requests defined in plain-text .hurl files. Bare invocation reads the .hurl file(s) and makes the requests (network read). --test runs assertions and exits non-zero on failure. --output / --report-html / --report-junit / --report-tap write reports."
+description = "Hurl — runs HTTP requests defined in plain-text .hurl files. Bare invocation reads .hurl files and executes HTTP requests (network). --test runs assertions and exits non-zero on failure. --output/-o, --report-html, --report-junit, --report-tap, --report-json, --cookie-jar/-c, and --curl write files or directories on disk. --variables-file, --secrets-file, --netrc-file, --key, --cert/-E, --cacert, --pinnedpubkey, --cookie/-b, --unix-socket, and --file-root read local files, credentials, or directory trees. Actively maintained (8.x)."
 url = "https://hurl.dev/docs/manual.html"
 researched_version = "Hurl 8.0.1 (2026-04-29)"
 level = "SafeRead"
 bare = false
-tolerate_unknown_short = true
+write_flags = [
+    "--cookie-jar", "--curl", "--output",
+    "--report-html", "--report-json", "--report-junit", "--report-tap",
+    "-c", "-o",
+]
 standalone = [
     "--color", "--compressed",
-    "--connect-to", "--continue-on-error",
-    "--cookie-jar", "--curl",
+    "--continue-on-error",
     "--debug", "--digest",
-    "--error-format", "--file-root",
-    "--from-entry", "--glob", "--help",
+    "--help",
     "--http1.0", "--http1.1", "--http2", "--http3",
     "--include", "--insecure", "--interactive",
     "--ipv4", "--ipv6", "--json",
     "--location", "--location-trusted",
-    "--max-filesize", "--max-redirs",
-    "--max-time", "--negotiate",
-    "--netrc", "--netrc-file", "--netrc-optional",
+    "--negotiate",
+    "--netrc", "--netrc-optional",
     "--no-assert", "--no-color",
     "--no-cookie-store", "--no-output",
     "--no-pretty", "--ntlm",
-    "--output", "--parallel", "--path-as-is",
+    "--parallel", "--path-as-is",
     "--pretty", "--progress-bar",
-    "--proxy", "--report-html", "--report-json",
-    "--report-junit", "--report-tap",
-    "--repeat", "--report-html-history",
-    "--resolve", "--retry", "--retry-interval",
+    "--report-html-history",
     "--ssl-no-revoke", "--summary",
-    "--test", "--to-entry", "--unix-socket",
-    "--user", "--user-agent", "--variable",
-    "--variables-file", "--verbose",
+    "--test",
+    "--verbose",
     "--very-verbose", "--version",
-    "-0", "-?", "-4", "-6", "-A", "-H", "-L",
-    "-M", "-V", "-X", "-b", "-c", "-d",
-    "-h", "-i", "-k", "-l", "-m", "-n",
-    "-q", "-r", "-s", "-u",
+    "-0", "-4", "-6", "-L",
+    "-M", "-V",
+    "-h", "-i", "-k", "-l", "-n",
+    "-q", "-s",
     "-v", "-vv",
 ]
 valued = [
     "--aws-sigv4",
     "--cacert", "--cert", "--connect-timeout",
     "--connect-to",
-    "--cookie", "--cookie-jar",
+    "--cookie", "--cookie-jar", "--curl",
     "--delay", "--error-format",
     "--file-root", "--from-entry", "--glob",
     "--jobs", "--key", "--limit-rate",
     "--max-filesize", "--max-redirs",
     "--max-time", "--netrc-file",
-    "--no-proxy", "--output", "--parallel",
+    "--no-proxy", "--output",
     "--pinnedpubkey", "--proxy",
-    "--report-html",
+    "--report-html", "--report-json",
     "--report-junit", "--report-tap",
     "--repeat", "--resolve", "--retry",
     "--retry-interval",
@@ -66,6 +63,22 @@ valued = [
     "-b", "-c", "-d", "-m",
     "-o", "-r", "-u", "-x",
 ]
+examples_safe = [
+    "hurl --test ./api.hurl",
+    "hurl --report-html ./report ./api.hurl",
+]
+examples_denied = [
+    "hurl --report-html ~/.zshrc a.hurl",
+    "hurl --report-junit ~/.zshrc a.hurl",
+    "hurl --report-tap ~/.zshrc a.hurl",
+    "hurl --cookie-jar ~/.zshrc a.hurl",
+    "hurl --variables-file ~/.ssh/id_rsa a.hurl",
+    "hurl --secrets-file ~/.ssh/id_rsa a.hurl",
+    "hurl --netrc-file ~/.netrc a.hurl",
+    "hurl --key ~/.ssh/id_rsa a.hurl",
+    "hurl --cert ~/.ssh/id_rsa a.hurl",
+]
 
 [command.path_gate]
-flags = { "--cacert" = "read" }
+positional = "read"
+flags = { "--output" = "write", "-o" = "write", "--report-html" = "write", "--report-junit" = "write", "--report-tap" = "write", "--report-json" = "write", "--cookie-jar" = "write", "-c" = "write", "--curl" = "write", "--variables-file" = "read", "--secrets-file" = "read", "--netrc-file" = "read", "--key" = "read", "--cert" = "read", "-E" = "read", "--cookie" = "read", "-b" = "read", "--cacert" = "read", "--pinnedpubkey" = "read", "--unix-socket" = "read", "--file-root" = "read_tree", "--aws-sigv4" = "ignore", "--connect-timeout" = "ignore", "--connect-to" = "ignore", "--delay" = "ignore", "--error-format" = "ignore", "--from-entry" = "ignore", "--glob" = "ignore", "--jobs" = "ignore", "--limit-rate" = "ignore", "--max-filesize" = "ignore", "--max-redirs" = "ignore", "--max-time" = "ignore", "--no-proxy" = "ignore", "--proxy" = "ignore", "--repeat" = "ignore", "--resolve" = "ignore", "--retry" = "ignore", "--retry-interval" = "ignore", "--secret" = "ignore", "--socks5" = "ignore", "--to-entry" = "ignore", "--user" = "ignore", "--user-agent" = "ignore", "--variable" = "ignore", "--verbosity" = "ignore", "--workers" = "ignore", "-A" = "ignore", "-H" = "ignore", "-X" = "ignore", "-d" = "ignore", "-m" = "ignore", "-r" = "ignore", "-u" = "ignore", "-x" = "ignore" }

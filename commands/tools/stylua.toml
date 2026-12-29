@@ -3,7 +3,7 @@ name = "@johnnymorganz/stylua-bin"
 description = "Opinionated Lua code formatter written in Rust. --check reports whether files are already formatted without modifying them; --verify re-parses after formatting to detect AST changes. Without --check or --verify (not exposed here), it rewrites files in place. `--search-parent-directories` is a boolean switch: search parent directories for a stylua.toml. Actively maintained; v2.7.0 shipped 2026-12-13. Source: https://github.com/JohnnyMorganz/StyLua/blob/v2.7.0/README.md."
 url = "https://github.com/JohnnyMorganz/StyLua"
 researched_version = "2.7.0"
-level = "Inert"
+level = "SafeRead"
 bare = false
 require_any = ["--check", "--verify"]
 standalone = [
@@ -25,4 +25,10 @@ examples_safe = [
 examples_denied = [
     "@johnnymorganz/stylua-bin --search-parent-directories --foo --check src",
     "npx @johnnymorganz/stylua-bin --search-parent-directories --foo --check src",
+    "npx @johnnymorganz/stylua-bin --check ~/.ssh/id_rsa",
+    "npx @johnnymorganz/stylua-bin --config-path ~/.ssh/id_rsa --check .",
 ]
+
+[command.path_gate]
+positional = "read"
+flags = { "--config-path" = "read", "-f" = "read", "--glob" = "ignore", "-g" = "ignore", "--num-threads" = "ignore", "--output-format" = "ignore" }

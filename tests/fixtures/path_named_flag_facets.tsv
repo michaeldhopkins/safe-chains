@@ -104,12 +104,6 @@ ansible-lint	--rulesdir	untriaged	-	-	-
 ansible-lint	--show-relpath	untriaged	-	-	-	
 apkanalyzer dex packages	--files	untriaged	-	-	-	
 apkanalyzer dex packages	--proguard-folder	untriaged	-	-	-	
-arduino-cli compile	--build-cache-path	untriaged	-	-	-	
-arduino-cli compile	--build-path	untriaged	-	-	-	
-arduino-cli compile	--config-file	untriaged	-	-	-	
-arduino-cli compile	--export-dir	untriaged	-	-	-	
-arduino-cli compile	--input-dir	untriaged	-	-	-	
-arduino-cli compile	--log-file	untriaged	-	-	-	
 arduino-cli compile	--profile	untriaged	-	-	-	
 argocd version	--grpc-web-root-path	untriaged	-	-	-	
 artisan migrate:status	--path	untriaged	-	-	-	
@@ -172,16 +166,13 @@ cargo audit	--file	untriaged	-	-	-
 cargo bench	--profile	untriaged	-	-	-	
 cargo build	--profile	untriaged	-	-	-	
 cargo check	--profile	untriaged	-	-	-	
-cargo clean	--lockfile-path	untriaged	-	-	-	
 cargo clean	--profile	untriaged	-	-	-	
 cargo clippy	--profile	untriaged	-	-	-	
 cargo criterion	--criterion-manifest-path	untriaged	-	-	-	
 cargo cyclonedx	--override-filename	untriaged	-	-	-	
 cargo doc	--profile	untriaged	-	-	-	
-cargo fetch	--lockfile-path	untriaged	-	-	-	
 cargo llvm-cov	--ignore-filename-regex	untriaged	-	-	-	
 cargo llvm-cov	--profile	untriaged	-	-	-	
-cargo nextest archive	--archive-file	untriaged	-	-	-	
 cargo nextest archive	--cargo-profile	untriaged	-	-	-	
 cargo nextest list	--profile	untriaged	-	-	-	
 cargo nextest run	--cargo-profile	untriaged	-	-	-	
@@ -190,7 +181,6 @@ cargo run	--profile	untriaged	-	-	-
 cargo semver-checks check-release	--config-path	untriaged	-	-	-	
 cargo test	--profile	untriaged	-	-	-	
 cargo udeps	--profile	untriaged	-	-	-	
-cargo vendor	--lockfile-path	untriaged	-	-	-	
 cdk diff	--profile	untriaged	-	-	-	
 cdk list	--profile	untriaged	-	-	-	
 cdk ls	--profile	untriaged	-	-	-	
@@ -216,10 +206,6 @@ copilot app ls	--profile	untriaged	-	-	-
 copilot app show	--profile	untriaged	-	-	-	
 coqc	-native-output-dir	untriaged	-	-	-	
 coqc	-time-file	untriaged	-	-	-	
-coverage combine	--data-file	untriaged	-	-	-	
-coverage html	--data-file	untriaged	-	-	-	
-coverage json	--data-file	untriaged	-	-	-	
-coverage report	--data-file	untriaged	-	-	-	
 cppcheck	--cppcheck-build-dir	untriaged	-	-	-	
 cppcheck	--includes-file	untriaged	-	-	-	
 cppcheck	--rule-file	untriaged	-	-	-	
@@ -341,18 +327,13 @@ helm lint	--set-file	untriaged	-	-	-
 helm show values	--jsonpath	untriaged	-	-	-	
 helm template	--set-file	untriaged	-	-	-	
 helmfile diff	--retain-values-files	untriaged	-	-	-	
-helmfile template	--output-dir-template	untriaged	-	-	-	
 hexo new	--path	untriaged	-	-	-	
 hlint	--cpp-file	untriaged	-	-	-	
 hlint	--data-dir	untriaged	-	-	-	
 hlint	--path	untriaged	-	-	-	
 huggingface-cli scan-cache	--dir	untriaged	-	-	-	
-hurl	--file-root	untriaged	-	-	-	
 hurl	--max-filesize	untriaged	-	-	-	
 hurl	--max-redirs	untriaged	-	-	-	
-hurl	--netrc-file	untriaged	-	-	-	
-hurl	--secrets-file	untriaged	-	-	-	
-hurl	--variables-file	untriaged	-	-	-	
 ibtool	--companion-strings-file	untriaged	-	-	-	
 ibtool	--export-strings-file	untriaged	-	-	-	
 ibtool	--import-strings-file	untriaged	-	-	-	

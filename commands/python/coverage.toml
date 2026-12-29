@@ -1,15 +1,21 @@
 [[command]]
 name = "coverage"
-description = "Code coverage measurement tool for Python. coverage run executes an arbitrary Python program while tracing which lines are hit, so it inherits all the safety characteristics of the program being measured. coverage report reads the .coverage data file and prints a text summary (read-only). coverage json and coverage html write report files to disk. coverage combine merges multiple .coverage data files into one, modifying the data file on disk. Does not make network requests. Mature, stable project with regular releases."
+description = "Code coverage measurement tool for Python (coverage.py). coverage run executes an arbitrary Python program while tracing which lines are hit and writes its SQLite data file (--data-file). coverage report reads the .coverage data file (--data-file) and prints a text summary (local read). coverage json (-o) and coverage html (-d/--directory) read --data-file and write report files to disk. coverage combine merges multiple .coverage data files into --data-file, overwriting it on disk. --rcfile loads coverage configuration including plugins. Does not make network requests. Mature, stable project with regular releases (7.x)."
 url = "https://coverage.readthedocs.io/"
+researched_version = "coverage.py 7.x"
 bare_flags = ["--help", "--version", "-h"]
 examples_safe = ["coverage report", "coverage json -o ./coverage.json", "coverage html -d ./htmlcov"]
+examples_denied = [
+    "coverage combine --data-file ~/.zshrc",
+    "coverage report --data-file ~/.ssh/id_rsa",
+]
 
 [command.path_gate]
-flags = { "--directory" = "write", "-d" = "write", "-o" = "write" }
+flags = { "--directory" = "write", "-d" = "write", "-o" = "write", "--data-file" = "read", "--rcfile" = "exec" }
 
 [[command.sub]]
 name = "report"
+level = "SafeRead"
 standalone = ["--help", "--ignore-errors", "--no-skip-covered", "--omit", "--show-missing", "--skip-covered", "--skip-empty", "-h", "-m"]
 valued = ["--data-file", "--fail-under", "--include", "--precision", "--sort"]
 

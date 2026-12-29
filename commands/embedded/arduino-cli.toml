@@ -6,7 +6,7 @@ researched_version = "arduino-cli 1.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
 [command.path_gate]
-flags = { "--input-file" = "read" }
+flags = { "--build-path" = "write", "--build-cache-path" = "write", "--export-dir" = "write", "--output-dir" = "write", "--log-file" = "write", "--config-file" = "read", "--input-file" = "read", "--input-dir" = "read_tree", "--libraries" = "read_tree", "--library" = "read_tree" }
 
 [[command.sub]]
 name = "version"
@@ -147,9 +147,8 @@ candidate = true
 name = "compile"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
 standalone = ["--clean", "--export-binaries", "--help", "--no-color", "--only-compilation-database", "--quiet", "--show-properties", "--verbose", "--warnings", "-h", "-q", "-v"]
-valued = ["--build-cache-path", "--build-path", "--build-property", "--config-file", "--encrypt-key", "--export-dir", "--fqbn", "--input-dir", "--input-file", "--keys-keychain", "--libraries", "--library", "--log-file", "--log-level", "--optimize-for-debug", "--port", "--profile", "--programmer", "--protocol", "--show-properties", "--sign-key", "--vid-pid", "--warnings", "--upload"]
+valued = ["--build-cache-path", "--build-path", "--build-property", "--config-file", "--export-dir", "--fqbn", "--input-dir", "--input-file", "--libraries", "--library", "--log-file", "--log-level", "--optimize-for-debug", "--port", "--profile", "--programmer", "--protocol", "--show-properties", "--vid-pid", "--warnings"]
 
 [[command.sub]]
 name = "completion"
