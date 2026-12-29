@@ -95,20 +95,120 @@ const readPathField = (obj, keys) => {
   return found;
 };
 
-const extractPatchTargets = (patchText) => {
-  if (typeof patchText !== "string") return null;
-  const prefixes = ["*** Add File:", "*** Update File:", "*** Delete File:", "*** Move to:"];
-  const targets = [];
-  for (const line of patchText.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    for (const prefix of prefixes) {
-      if (trimmed === prefix) return null;
-      if (trimmed.startsWith(`${prefix} `) || trimmed.startsWith(`${prefix}\t`)) {
-        const target = trimmed.slice(prefix.length).trim();
-        if (!target) return null;
-        targets.push(target);
+const stripPatchHeredoc = (text) =>
+  text.match(/^(?:cat\s+)?<<(['"]?)(\w+)\1\s*\n([\s\S]*?)\n\2\s*$/)?.[3] ?? text;
+
+const isPatchHeader = (line) =>
+  line === "*** End Patch" ||
+  line.startsWith("*** Add File: ") ||
+  line.startsWith("*** Delete File: ") ||
+  line.startsWith("*** Update File: ");
+
+const parseUpdateBody = (lines, start, end) => {
+  const chunks = [];
+  let idx = start;
+  let afterEndOfFile = false;
+  while (idx < end) {
+    const raw = lines[idx];
+    const trimmedEnd = raw.trimEnd();
+    if (afterEndOfFile) {
+      if (trimmedEnd === "") {
+        idx++;
+        continue;
+      }
+      if (trimmedEnd === "@@" || trimmedEnd.startsWith("@@ ")) {
+        afterEndOfFile = false;
+      } else if (isPatchHeader(trimmedEnd)) {
+        break;
+      } else {
+        return null;
       }
     }
+    if (trimmedEnd === "*** End of File") {
+      const last = chunks[chunks.length - 1];
+      if (last && last.count === 0) return null;
+      if (last) afterEndOfFile = true;
+      idx++;
+      continue;
+    }
+    if (isPatchHeader(trimmedEnd)) break;
+    if (trimmedEnd === "@@" || trimmedEnd.startsWith("@@ ")) {
+      const last = chunks[chunks.length - 1];
+      if (last && last.count === 0) return null;
+      chunks.push({ count: 0 });
+      idx++;
+      continue;
+    }
+    if (chunks.length === 0) chunks.push({ count: 0 });
+    const current = chunks[chunks.length - 1];
+    if (raw === "" || raw.startsWith(" ") || raw.startsWith("-") || raw.startsWith("+")) {
+      current.count++;
+      idx++;
+      continue;
+    }
+    return null;
+  }
+  if (chunks.length === 0 || chunks[chunks.length - 1].count === 0) return null;
+  return idx;
+};
+
+const extractPatchTargets = (patchText) => {
+  if (typeof patchText !== "string") return null;
+  const lines = stripPatchHeredoc(patchText.trim())
+    .split("\n")
+    .map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
+  if (lines.length < 2) return null;
+  if (lines[0]?.trim() !== "*** Begin Patch") return null;
+  const end = lines.length - 1;
+  if (lines[end]?.trim() !== "*** End Patch") return null;
+
+  const targets = [];
+  let idx = 1;
+  while (idx < end) {
+    const header = lines[idx].trim();
+    if (idx === 1 && header.startsWith("*** Environment ID:") && header.slice(19).trim()) {
+      idx++;
+      continue;
+    }
+    if (header.startsWith("*** Add File: ")) {
+      const filePath = header.slice(14).trim();
+      if (!filePath) return null;
+      targets.push(filePath);
+      idx++;
+      while (idx < end && !isPatchHeader(lines[idx].trim())) {
+        if (!lines[idx].startsWith("+")) return null;
+        idx++;
+      }
+      continue;
+    }
+    if (header.startsWith("*** Delete File: ")) {
+      const filePath = header.slice(17).trim();
+      if (!filePath) return null;
+      const next = lines[idx + 1]?.trim();
+      if (idx + 1 < end && next !== undefined && !isPatchHeader(next)) return null;
+      targets.push(filePath);
+      idx++;
+      continue;
+    }
+    if (header.startsWith("*** Update File: ")) {
+      const filePath = header.slice(17).trim();
+      if (!filePath) return null;
+      targets.push(filePath);
+      let body = idx + 1;
+      while (lines[body]?.trimEnd() === "*** End of File") body++;
+      const moveLine = lines[body]?.trimEnd();
+      if (moveLine === "*** Move to:" || moveLine?.startsWith("*** Move to: ")) {
+        const movePath = moveLine.slice(13).trim();
+        if (!movePath) return null;
+        targets.push(movePath);
+        body++;
+      }
+      const nextIdx = parseUpdateBody(lines, body, end);
+      if (nextIdx === null) return null;
+      idx = nextIdx;
+      continue;
+    }
+    return null;
   }
   return targets.length > 0 ? targets : null;
 };
