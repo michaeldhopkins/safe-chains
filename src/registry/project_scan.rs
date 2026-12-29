@@ -153,7 +153,15 @@ pub(crate) fn read_for_trust(folder: &Path) -> Result<(String, String), String> 
         Ok(data) => data,
         Err(kind) => return Err(describe_reject_for_trust(&shown, &kind)),
     };
-    super::project_policy::load_project_specs(&source)?;
+    let specs = super::project_policy::load_project_specs(&source)?;
+    for spec in &specs {
+        for word in std::iter::once(spec.name.as_str()).chain(spec.aliases.iter().map(String::as_str)) {
+            if super::hard_limits::blocks_custom_override(word) {
+                let name = crate::sanitize_display(word);
+                return Err(format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored"));
+            }
+        }
+    }
     Ok((canon_dir.to_string_lossy().into_owned(), sha256))
 }
 

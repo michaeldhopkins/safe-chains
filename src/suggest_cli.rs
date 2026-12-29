@@ -64,6 +64,12 @@ pub fn run_suggest(
             process::exit(1);
         }
         Outcome::Generated { entries, also_recognized } => {
+            for entry in &entries {
+                if let Err(err) = safe_chains::userconfig::check_entry_name(&entry.name) {
+                    eprintln!("{err}");
+                    process::exit(1);
+                }
+            }
             emit_suggestion(&entries, &also_recognized);
         }
     }

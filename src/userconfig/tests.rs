@@ -187,6 +187,7 @@ fn every_error_says_nothing_changed() {
         EditError::Unparseable,
         EditError::BuiltIn(vec!["gh".into(), "git".into()]),
         EditError::RunsAnAgent("goose".into()),
+        EditError::ElevatesPrivileges("sudo".into()),
         EditError::AlreadyHasEntry("x".into()),
         EditError::UnknownLevel("x".into()),
         EditError::NoAccess,
@@ -275,6 +276,19 @@ proptest! {
         let prefix = if absolute { home() } else { "~".to_string() };
         let path = guard::normalize_path(&format!("{prefix}/{store}{rest}")).unwrap();
         prop_assert!(matches!(guard::check_grant_path(&path), Err(EditError::Protected(_, Protected::Credential))), "{}", path);
+    }
+
+    #[test]
+    fn privilege_elevation_commands_are_refused_by_config_add(
+        wrapper in prop::sample::select(elevation_commands()),
+        upper in any::<bool>(),
+        with_path in any::<bool>(),
+    ) {
+        let spelled = if upper { wrapper.to_ascii_uppercase() } else { (*wrapper).to_string() };
+        let cmd_word = if with_path { format!("/usr/bin/{spelled}") } else { spelled };
+        let line = format!("{cmd_word} zztool");
+        let err = edit::add_entry("", &line, "SafeWrite").unwrap_err();
+        prop_assert!(matches!(err, EditError::ElevatesPrivileges(_) | EditError::BuiltIn(_)), "{} => {:?}", line, err);
     }
 }
 

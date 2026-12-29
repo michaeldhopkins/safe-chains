@@ -47,6 +47,7 @@ pub enum EditError {
     Unparseable,
     BuiltIn(Vec<String>),
     RunsAnAgent(String),
+    ElevatesPrivileges(String),
     AlreadyHasEntry(String),
     UnknownLevel(String),
     NoAccess,
@@ -98,6 +99,11 @@ impl std::fmt::Display for EditError {
                 f,
                 "`{name}` runs an AI coding agent, which can change its own approval settings. safe-chains \
                  will not add an entry that approves it. {unchanged}"
+            ),
+            EditError::ElevatesPrivileges(name) => write!(
+                f,
+                "`{name}` runs commands with elevated privileges. safe-chains will not add an entry that \
+                 approves it. {unchanged}"
             ),
             EditError::AlreadyHasEntry(name) => write!(
                 f,
@@ -216,12 +222,27 @@ pub fn step(step: Step<'_>) -> String {
 
 /// Whether `name` runs an AI coding agent, which no entry may approve.
 pub fn runs_an_agent(name: &str) -> bool {
-    guard::check_entry_name(name).is_err()
+    guard::AGENT_COMMANDS.contains(&guard::basename_lower(name).as_str())
 }
 
 /// The commands that run an AI coding agent.
 pub fn agent_commands() -> &'static [&'static str] {
     guard::AGENT_COMMANDS
+}
+
+/// Whether `name` runs commands with elevated or administrator privileges.
+pub fn elevates_privileges(name: &str) -> bool {
+    guard::ELEVATION_COMMANDS.contains(&guard::basename_lower(name).as_str())
+}
+
+/// The commands that run commands with elevated or administrator privileges.
+pub fn elevation_commands() -> &'static [&'static str] {
+    guard::ELEVATION_COMMANDS
+}
+
+/// Refuse command names that `config add` and `--suggest` must never add entries for.
+pub fn check_entry_name(name: &str) -> Result<(), EditError> {
+    guard::check_entry_name(name)
 }
 
 /// `path` as `safe-chains config grant` would write it, or why that command would refuse it.

@@ -55,6 +55,10 @@ pub enum Because {
     RunsAnAgent {
         name: String,
     },
+    /// A command that runs commands with elevated or administrator privileges.
+    ElevatesPrivileges {
+        name: String,
+    },
     Unparseable,
 }
 
@@ -102,6 +106,12 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
             let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
             if let Some(name) = names.iter().find(|n| crate::userconfig::runs_an_agent(n)) {
                 return Fix::Nothing(Because::RunsAnAgent { name: name.clone() });
+            }
+            if let Some(name) = names.iter().find(|n| crate::userconfig::elevates_privileges(n)) {
+                return Fix::Nothing(Because::ElevatesPrivileges { name: name.clone() });
+            }
+            if let Some(name) = names.iter().find(|n| crate::registry::custom::hard_limits::blocks_custom_override(n)) {
+                return Fix::Nothing(Because::BuiltInRule { names: vec![name.clone()] });
             }
             return Fix::AddEntry { names, command: subject.trim().to_string() };
         }
@@ -286,6 +296,10 @@ impl Because {
             Because::RunsAnAgent { name } => format!(
                 "`{}` runs an AI coding agent, which can change its own approval settings, so safe-chains will \
                  not add an entry that approves it.",
+                sanitize_display(name)
+            ),
+            Because::ElevatesPrivileges { name } => format!(
+                "`{}` runs commands with elevated privileges, so safe-chains will not add an entry that approves it.",
                 sanitize_display(name)
             ),
             Because::Unparseable => "safe-chains could not parse the command, so no entry or grant applies. Check its quoting.".to_string(),

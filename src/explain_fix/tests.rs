@@ -135,6 +135,7 @@ fn every_fix_reads_plainly_and_names_its_next_step() {
         Fix::Nothing(Because::TooWide { path: "/".into() }),
         Fix::Nothing(Because::RunsLater { path: "~/Library/LaunchAgents".into() }),
         Fix::Nothing(Because::RunsAnAgent { name: "goose".into() }),
+        Fix::Nothing(Because::ElevatesPrivileges { name: "sudo".into() }),
         Fix::Nothing(Because::Unparseable),
     ];
     for f in fixes {
@@ -179,6 +180,17 @@ proptest! {
             prop_assert!(with_hypothetical_grant(&path, read, write, || crate::is_safe_command(&command)), "{} on {}", command, path);
             prop_assert!(crate::userconfig::grantable_path(&path).is_ok());
         }
+    }
+
+    #[test]
+    fn privilege_elevation_and_agent_commands_never_get_add_entry_fix(
+        wrapper in prop::sample::select(crate::userconfig::elevation_commands()),
+        upper in any::<bool>(),
+    ) {
+        let name = if upper { wrapper.to_ascii_uppercase() } else { (*wrapper).to_string() };
+        let cmd = format!("{name} zzfixtool");
+        let got = fix(&cmd);
+        prop_assert!(!matches!(got, Fix::AddEntry { .. }), "{} => {:?}", cmd, got);
     }
 }
 

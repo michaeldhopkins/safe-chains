@@ -895,3 +895,27 @@ fn a_persons_entry_does_what_it_says() {
     // A runner the person wrote nothing for is judged as before.
     assert_ne!(check_cmd(&sb.home, &sb.workspace, "doas claude -p hi"), 0);
 }
+
+#[test]
+fn trust_refuses_entries_and_aliases_that_cannot_be_overridden() {
+    for (label, body, expected_name) in [
+        ("safe-chains", "[[command]]\nname = \"safe-chains\"\nbare = true\n", "safe-chains"),
+        ("safe-chains upper", "[[command]]\nname = \"SAFE-CHAINS\"\nbare = true\n", "SAFE-CHAINS"),
+        ("safe-chains path", "[[command]]\nname = \"/usr/local/bin/safe-chains\"\nbare = true\n", "/usr/local/bin/safe-chains"),
+        ("claude", "[[command]]\nname = \"claude\"\nbare = true\n", "claude"),
+        ("codex", "[[command]]\nname = \"codex\"\nbare = true\n", "codex"),
+        ("opencode", "[[command]]\nname = \"opencode\"\nbare = true\n", "opencode"),
+        ("alias to claude", "[[command]]\nname = \"myhelper\"\naliases = [\"claude\"]\nbare = true\n", "claude"),
+        ("alias to safe-chains", "[[command]]\nname = \"myhelper\"\naliases = [\"safe-chains\"]\nbare = true\n", "safe-chains"),
+    ] {
+        let sb = sandbox();
+        fs::write(sb.workspace.join(".safe-chains.toml"), body).expect("write project config");
+        let (stdout, stderr, code) = run_cli_in(&sb.home, &sb.outside, &["trust", sb.workspace.to_str().expect("utf8")]);
+        assert_ne!(code, 0, "{label}: trust must refuse ignored override; stdout={stdout}");
+        assert!(stdout.is_empty(), "{label}: trust must print no pin on refusal; stdout={stdout}");
+        assert!(
+            stderr.contains(expected_name) && stderr.contains("cannot be overridden and would be ignored"),
+            "{label}: unexpected stderr: {stderr}"
+        );
+    }
+}

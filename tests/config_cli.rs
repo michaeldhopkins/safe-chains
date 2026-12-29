@@ -131,3 +131,35 @@ fn over_mcp_the_next_step_names_a_tool() {
     assert!(run.stdout.contains("call add_command_entry with command \"zzcfgtool sync\""), "{}", run.stdout);
     assert!(!run.stdout.contains("safe-chains config add"), "{}", run.stdout);
 }
+
+#[test]
+fn privilege_elevation_commands_are_refused_by_config_add_explain_and_suggest() {
+    let home = tempfile::tempdir().unwrap();
+    let cwd = tempfile::tempdir().unwrap();
+    let (home, cwd) = (home.path(), cwd.path());
+    for command in [
+        "sudo zztool",
+        "sudo ls",
+        "SUDO zztool",
+        "/usr/bin/sudo zztool",
+        "doas zztool",
+        "su -c id",
+        "pkexec id",
+        "run0 id",
+        "osascript -e 'do shell script \"id\" with administrator privileges'",
+    ] {
+        let added = safe_chains(home, cwd, &["config", "add", command], None);
+        assert!(!added.ok, "config add must refuse `{command}`");
+        assert!(added.stderr.contains("elevated privileges"), "{command}: {}", added.stderr);
+        assert!(added.stderr.contains("Nothing was changed."), "{command}: {}", added.stderr);
+        assert!(config_file(home).is_empty(), "config file changed on `{command}`");
+
+        let explained = safe_chains(home, cwd, &["--explain", command], None);
+        assert!(!explained.ok, "--explain must refuse `{command}`");
+        assert!(!explained.stdout.contains("config add"), "--explain suggested config add for `{command}`:\n{}", explained.stdout);
+        assert!(explained.stdout.contains("elevated privileges"), "{command}:\n{}", explained.stdout);
+
+        let suggested = safe_chains(home, cwd, &["--suggest", command], None);
+        assert!(!suggested.ok, "--suggest must refuse `{command}`");
+    }
+}

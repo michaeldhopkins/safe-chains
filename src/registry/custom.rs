@@ -233,7 +233,7 @@ pub(crate) fn is_builtin_command(cmd: &str) -> bool {
     super::spec_by_name(cmd).is_some()
         || crate::handlers::is_built_in(cmd)
         || crate::docs::all_command_docs().iter().any(|d| d.name == cmd)
-        || matches!(cmd, "sudo" | "doas")
+        || crate::userconfig::elevates_privileges(cmd)
 }
 
 pub fn project_warning_text() -> Option<String> {

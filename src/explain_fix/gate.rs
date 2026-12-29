@@ -91,7 +91,7 @@ pub fn segment_kind(segment: &str, approved: &dyn Fn(&str) -> bool, approved_by_
     };
     let kind = match fix_for(segment, approved, approved_by_default) {
         Fix::Nothing(Because::ProtectedPath { reason, .. }) if is_boundary_reason(reason) => GateKind::Boundary,
-        Fix::Nothing(Because::RunsAnAgent { .. } | Because::Unconfined { .. }) => GateKind::Boundary,
+        Fix::Nothing(Because::RunsAnAgent { .. } | Because::ElevatesPrivileges { .. } | Because::Unconfined { .. }) => GateKind::Boundary,
         Fix::Nothing(Because::RunsLater { path }) => {
             if reads_only(segment, &path, approved) {
                 GateKind::NotYet

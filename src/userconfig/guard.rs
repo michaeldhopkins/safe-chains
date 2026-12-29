@@ -51,9 +51,26 @@ pub(crate) const AGENT_COMMANDS: &[&str] = &[
     "devin", "droid", "gemini", "goose", "gptme", "grok", "kiro", "kiro-cli", "openhands", "opencode", "plandex", "q", "qwen", "roo",
 ];
 
-pub(super) fn check_entry_name(name: &str) -> Result<(), EditError> {
-    if AGENT_COMMANDS.contains(&name) {
+/// Commands that run another command with elevated or administrator privileges.
+pub(crate) const ELEVATION_COMMANDS: &[&str] = &[
+    "doas", "dzdo", "gksu", "gksudo", "kdesu", "kdesudo", "ksu", "machinectl", "osascript", "pbrun", "pfexec", "pkexec", "run0",
+    "runuser", "su", "sudo", "sudoedit",
+];
+
+pub(super) fn basename_lower(name: &str) -> String {
+    name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase()
+}
+
+pub(crate) fn check_entry_name(name: &str) -> Result<(), EditError> {
+    let lower = basename_lower(name);
+    if AGENT_COMMANDS.contains(&lower.as_str()) {
         return Err(EditError::RunsAnAgent(name.to_string()));
+    }
+    if ELEVATION_COMMANDS.contains(&lower.as_str()) {
+        return Err(EditError::ElevatesPrivileges(name.to_string()));
+    }
+    if crate::registry::custom::hard_limits::blocks_custom_override(&lower) {
+        return Err(EditError::BuiltIn(vec![name.to_string()]));
     }
     Ok(())
 }
