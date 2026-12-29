@@ -634,3 +634,49 @@ fn plugin_link_walk_cap_asks_when_stopped_early() {
     assert_eq!(fixture.check(&[], "notes.txt"), "ask", "edit check must ask when plugin walk hits cap");
     assert_eq!(fixture.shell(&[], "echo x > notes.txt"), "ask", "shell write must ask when plugin walk hits cap");
 }
+
+#[test]
+fn folder_edit_targets_holding_protected_files_ask_as_rm_rf_does() {
+    let fixture = Fixture::new();
+    let sub_oc = fixture.project.join("sub_oc");
+    let sub_oc_json = fixture.project.join("sub_oc_json");
+    let sub_git = fixture.project.join("sub_git");
+    let sub_sc = fixture.project.join("sub_sc");
+    let sub_cfg = fixture.project.join("sub_cfg");
+    let sub_bin = fixture.project.join("sub_bin");
+    let sub_clean = fixture.project.join("sub_clean");
+    for d in [
+        fixture.project.join(".opencode/plugins"),
+        sub_oc.join(".opencode/plugins"),
+        sub_oc_json.clone(),
+        sub_git.join(".git"),
+        sub_sc.clone(),
+        sub_cfg.clone(),
+        sub_bin.clone(),
+        sub_clean.clone(),
+    ] {
+        std::fs::create_dir_all(&d).expect("mkdir");
+    }
+    std::fs::write(fixture.project.join("opencode.json"), "{}").expect("write");
+    std::fs::write(fixture.project.join(".safe-chains.toml"), "").expect("write");
+    std::fs::write(sub_oc.join(".opencode/plugins/p.js"), "").expect("write");
+    std::fs::write(sub_oc_json.join("opencode.json"), "{}").expect("write");
+    std::fs::write(sub_sc.join(".safe-chains.toml"), "").expect("write");
+    std::fs::write(sub_cfg.join("custom.json"), "{}").expect("write");
+    std::fs::write(sub_bin.join("safe-chains"), "#!/bin/sh\n").expect("write");
+    std::fs::write(sub_clean.join("notes.txt"), "hi").expect("write");
+
+    let custom_cfg = sub_cfg.join("custom.json");
+    let path_env = PathBuf::from(format!("{}:/usr/bin:/bin", sub_bin.display()));
+    let envs = [("OPENCODE_CONFIG", custom_cfg.as_path()), ("PATH", path_env.as_path())];
+
+    let proj = fixture.project.to_string_lossy().into_owned();
+    let proj_slash = format!("{proj}/");
+    let proj_dot = format!("{proj}/.");
+    for target in [proj.as_str(), proj_slash.as_str(), proj_dot.as_str(), ".", "sub_oc", "sub_oc_json", "sub_git", "sub_sc", "sub_cfg", "sub_bin"] {
+        assert_eq!(fixture.check(&envs, target), "ask", "edit check on `{target}` must ask");
+        assert_eq!(fixture.shell(&envs, &format!("rm -rf {target}")), "ask", "rm -rf `{target}` must ask");
+    }
+    assert_eq!(fixture.check(&envs, "sub_clean"), "allow", "clean folder must allow");
+    assert_eq!(fixture.shell(&envs, "rm -rf sub_clean"), "allow", "rm -rf clean folder must allow");
+}

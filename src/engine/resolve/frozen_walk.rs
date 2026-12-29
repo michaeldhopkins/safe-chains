@@ -116,6 +116,7 @@ pub(crate) fn reach_below(base: &str, walk: Walk) -> Vec<Reach> {
     let mut reached = reach_below_with(base, walk, &mut seen);
     if reached.iter().all(|r| super::write_target_verdict(r.path()).is_allowed()) {
         reached.extend(opencode_places::reached_below(base).into_iter().map(Reach::Found));
+        reached.extend(opencode_places::programs_below(base).into_iter().map(Reach::Found));
     }
     reached
 }

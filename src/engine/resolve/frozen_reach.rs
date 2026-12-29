@@ -230,6 +230,10 @@ pub(crate) fn frozen_below(base: &str, hidden: bool) -> Option<Reach> {
     reached.into_iter().nth(found)
 }
 
+pub(crate) fn folder_holds_protected(folder: &str) -> bool {
+    opencode_places::folder_holds_protected(folder) || frozen_below(folder, true).is_some()
+}
+
 /// Whether `name` could open a write-frozen folder, spelled in any case or with a character outside
 /// ASCII that the file system may fold to one.
 pub(crate) fn is_frozen(name: &str) -> bool {

@@ -184,6 +184,10 @@ fn classify_one_path(raw: &str, cwd: &Path, anchors: &ProtectedAnchors) -> Prote
     {
         return ProtectionKind::ProtectedRegion;
     }
+
+    if candidates.iter().any(|c| c.is_dir()) && crate::engine::resolve::frozen_reach::folder_holds_protected(raw) {
+        return ProtectionKind::ProtectedRegion;
+    }
     ProtectionKind::Safe
 }
 

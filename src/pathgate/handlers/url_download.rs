@@ -135,8 +135,7 @@ fn unknown_in_folder_denies(dest_dir: Option<&str>) -> bool {
     if is_root(placed.spelled()) || is_root(placed.judged()) {
         return true;
     }
-    crate::engine::resolve::regions::opencode_places::folder_holds_protected(folder)
-        || crate::engine::resolve::frozen_reach::frozen_below(folder, true).is_some()
+    crate::engine::resolve::frozen_reach::folder_holds_protected(folder)
 }
 
 fn resolve_remote_path(source: &str) -> WrittenName {
