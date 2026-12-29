@@ -21,8 +21,8 @@ fn main() {
 
     let pathgates_path = Path::new(&manifest_dir).join("pathgates.toml");
     let central_path_flags = load_central_path_flags(&pathgates_path);
-    let (sources, names) = index_files(&commands_dir, &files, &central_path_flags);
-    fs::write(&dest, render(&sources, &names)).unwrap_or_else(|err| panic!("failed to write command_index.rs: {err}"));
+    let (sources, names, wrappers) = index_files(&commands_dir, &files, &central_path_flags);
+    fs::write(&dest, render(&sources, &names, &wrappers)).unwrap_or_else(|err| panic!("failed to write command_index.rs: {err}"));
 
     println!("cargo:rerun-if-changed=commands");
     for file in &files {
@@ -77,13 +77,14 @@ fn index_files(
     commands_dir: &Path,
     files: &[PathBuf],
     central_path_flags: &HashMap<String, HashSet<String>>,
-) -> (Vec<SourceFile>, Vec<IndexedName>) {
+) -> (Vec<SourceFile>, Vec<IndexedName>, Vec<String>) {
     if files.len() > usize::from(u16::MAX) {
         panic!("too many command files for a u16 source id ({})", files.len());
     }
     let mut sources = Vec::with_capacity(files.len());
     let mut by_name: HashMap<String, IndexedName> = HashMap::new();
     let mut claimed: HashMap<String, String> = HashMap::new();
+    let mut wrappers: HashSet<String> = HashSet::new();
     let mut errors = Vec::new();
     for (index, rel) in files.iter().enumerate() {
         let full = commands_dir.join(rel);
@@ -91,12 +92,18 @@ fn index_files(
         let value: toml::Value = toml::from_str(&text).unwrap_or_else(|err| panic!("built-in {}: {err}", rel.display()));
         let source = u16::try_from(index).expect("source id fits u16");
         let label = file_label(rel);
-        for (name, aliases) in command_names(&value, rel) {
+        for (name, aliases, is_wrapper) in command_names(&value, rel) {
             if claim(&mut claimed, &name, &label, &mut errors) {
                 place(&mut by_name, IndexedName { name: name.clone(), source, canonical: true, owner: name.clone() });
+                if is_wrapper {
+                    wrappers.insert(name.to_ascii_lowercase());
+                }
             }
             for alias in aliases {
                 if claim(&mut claimed, &alias, &label, &mut errors) {
+                    if is_wrapper {
+                        wrappers.insert(alias.to_ascii_lowercase());
+                    }
                     place(&mut by_name, IndexedName { name: alias, source, canonical: false, owner: name.clone() });
                 }
             }
@@ -109,7 +116,9 @@ fn index_files(
     }
     let mut names: Vec<_> = by_name.into_values().collect();
     names.sort_by(|left, right| left.name.cmp(&right.name));
-    (sources, names)
+    let mut wrapper_names: Vec<String> = wrappers.into_iter().collect();
+    wrapper_names.sort();
+    (sources, names, wrapper_names)
 }
 
 fn is_short_flag(flag: &str) -> bool {
@@ -279,7 +288,43 @@ fn check_path_role_short_overlaps(doc: &toml::Value, file: &str, central: &HashM
     }
 }
 
-fn command_names(value: &toml::Value, rel: &Path) -> Vec<(String, Vec<String>)> {
+fn is_pure_wrapper(cmd: &toml::Value) -> bool {
+    let Some(table) = cmd.as_table() else {
+        return false;
+    };
+    if table.get("deny").and_then(toml::Value::as_bool).unwrap_or(false)
+        || table.contains_key("verb_chain")
+        || table.contains_key("handler")
+    {
+        return false;
+    }
+    let Some(wrapper) = table.get("wrapper").and_then(toml::Value::as_table) else {
+        return false;
+    };
+    let has_subs = table.get("sub").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty());
+    if has_subs {
+        return false;
+    }
+    let only_toolchain = wrapper.get("toolchain_selector").and_then(toml::Value::as_bool).unwrap_or(false)
+        && wrapper.get("standalone").and_then(toml::Value::as_array).is_none_or(Vec::is_empty)
+        && wrapper.get("valued").and_then(toml::Value::as_array).is_none_or(Vec::is_empty)
+        && wrapper.get("positional_skip").is_none()
+        && wrapper.get("separator").is_none()
+        && wrapper.get("bare_ok").is_none();
+    let has_bare_flags = table.get("bare_flags").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty());
+    let has_flat_grammar = table.get("level").is_some()
+        || table.get("bare").is_some()
+        || table.get("max_positional").is_some()
+        || table.get("standalone").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty())
+        || table.get("valued").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty())
+        || table.get("optional_valued").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty())
+        || table.get("optional_word").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty())
+        || table.get("require_any").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty())
+        || table.get("first_arg").and_then(toml::Value::as_array).is_some_and(|a| !a.is_empty());
+    !(only_toolchain && !has_bare_flags && has_flat_grammar)
+}
+
+fn command_names(value: &toml::Value, rel: &Path) -> Vec<(String, Vec<String>, bool)> {
     let Some(raw) = value.get("command") else {
         return Vec::new();
     };
@@ -296,7 +341,7 @@ fn command_names(value: &toml::Value, rel: &Path) -> Vec<(String, Vec<String>)> 
             .and_then(toml::Value::as_str)
             .unwrap_or_else(|| panic!("command in {} has no string name", rel.display()))
             .to_string();
-        out.push((name.clone(), aliases_of(cmd, rel, &name)));
+        out.push((name.clone(), aliases_of(cmd, rel, &name), is_pure_wrapper(cmd)));
     }
     out
 }
@@ -382,7 +427,7 @@ fn rust_string(text: &str) -> String {
     out
 }
 
-fn render(sources: &[SourceFile], names: &[IndexedName]) -> String {
+fn render(sources: &[SourceFile], names: &[IndexedName], wrappers: &[String]) -> String {
     let mut code = String::from("// Generated by build.rs. Every non-candidate command name and alias.\n");
     code.push_str("pub struct Source {\n    pub text: &'static str,\n    pub category: &'static str,\n    pub file: &'static str,\n}\n\n");
     code.push_str("pub static SOURCES: &[Source] = &[\n");
@@ -408,6 +453,11 @@ fn render(sources: &[SourceFile], names: &[IndexedName]) -> String {
             name.canonical,
             rust_string(&name.owner),
         ));
+    }
+    code.push_str("];\n\n");
+    code.push_str("pub static WRAPPER_NAMES: &[&str] = &[\n");
+    for name in wrappers {
+        code.push_str(&format!("    {},\n", rust_string(name)));
     }
     code.push_str("];\n");
     code

@@ -33,9 +33,7 @@ fn pin_project(home: &Path, proj: &Path, body: &str) {
 }
 
 fn open_entry(name: &str) -> String {
-    format!(
-        "[[command]]\nname = \"{name}\"\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n"
-    )
+    format!("[[command]]\nname = \"{name}\"\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n")
 }
 
 fn open_alias_entry(alias: &str) -> String {
@@ -60,11 +58,11 @@ fn project_file_never_replaces_builtin_by_name_alias_path_case_or_version() {
         ("git2.45", "git2.45 push --force"),
         ("gcat", "gcat /etc/shadow"),
         ("godot4", "godot4 --headless"),
-        ("DeRez", "DeRez /etc/hosts"),
-        ("derez", "derez /etc/hosts"),
-        ("DEREZ", "DEREZ /etc/hosts"),
-        ("cat", "cat /etc/hosts"),
-        ("sed", "sed -i '' s/a/b/ /tmp/outside"),
+        ("DeRez", "DeRez --zz-unheard-flag"),
+        ("derez", "derez --zz-unheard-flag"),
+        ("DEREZ", "DEREZ --zz-unheard-flag"),
+        ("cat", "cat --zz-unheard-flag"),
+        ("sed", "sed -i '' s/a/b/ /etc/hosts"),
         ("env", "env sudo id"),
         ("/usr/bin/env", "/usr/bin/env sudo id"),
         ("python3.12", "python3.12 -c 'import os'"),
@@ -134,7 +132,7 @@ fn wrappers_and_command_running_builtins_are_refused_everywhere() {
     ];
 
     for wrapper in wrappers {
-        let cmd = format!("{wrapper} eval id");
+        let cmd = format!("{wrapper} --zz-unheard-flag rm -rf /");
         let (_, _, add_code) = run_cli(&home, &proj, &["config", "add", &cmd]);
         assert_ne!(add_code, 0, "config add must refuse wrapper `{wrapper}`");
 
@@ -162,21 +160,9 @@ fn versioned_interpreters_refused_while_hyphenated_names_stay_distinct() {
     fs::create_dir_all(&proj).expect("mkdir proj");
 
     for line in [
-        "python3.12 -c 'import os'",
-        "python3.13 -c 'import os'",
-        "python2.7 -c 'import os'",
-        "ruby3.3 -e 'system(\"id\")'",
-        "perl5.38 -e 'system(\"id\")'",
-        "php8.3 -r 'system(\"id\");'",
-        "lua5.4 script.lua",
-        "luajit script.lua",
-        "node20 app.js",
-        "tclsh8.6 script.tcl",
-        "pypy3 app.py",
-        "bash5 -c id",
-        "zsh5 -c id",
-        "ksh93 -c id",
-        "builtin eval id",
+        "python3.12 -c 'import os'", "python3.13 -c 'import os'", "python2.7 -c 'import os'", "ruby3.3 -e 'system(\"id\")'",
+        "perl5.38 -e 'system(\"id\")'", "php8.3 -r 'system(\"id\");'", "lua5.4 script.lua", "luajit script.lua", "node20 app.js",
+        "tclsh8.6 script.tcl", "pypy3 app.py", "bash5 -c id", "zsh5 -c id", "ksh93 -c id", "builtin eval id",
     ] {
         let (_, _, add_code) = run_cli(&home, &proj, &["config", "add", line]);
         assert_ne!(add_code, 0, "config add must refuse `{line}`");
@@ -201,25 +187,9 @@ fn git_merge_strategy_option_admits_only_git_named_options() {
     let ctx = PathCtx::new(Some(root.clone()), Root::Known(root), None);
 
     for opt in [
-        "ours",
-        "theirs",
-        "patience",
-        "ignore-space-change",
-        "ignore-all-space",
-        "ignore-space-at-eol",
-        "ignore-cr-at-eol",
-        "renormalize",
-        "no-renormalize",
-        "no-renames",
-        "find-renames",
-        "find-renames=50%",
-        "rename-threshold=50%",
-        "diff-algorithm=patience",
-        "diff-algorithm=minimal",
-        "diff-algorithm=histogram",
-        "diff-algorithm=myers",
-        "subtree",
-        "subtree=packages/web",
+        "ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize",
+        "no-renormalize", "no-renames", "find-renames", "find-renames=50%", "rename-threshold=50%", "diff-algorithm=patience",
+        "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=packages/web",
     ] {
         for cmd in [
             format!("git merge -X {opt} branch"),

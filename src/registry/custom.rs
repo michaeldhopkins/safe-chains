@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 pub(crate) mod hard_limits;
 #[path = "custom_pins.rs"]
 mod pins;
+#[path = "program_word.rs"]
+pub(crate) mod program_word;
 #[path = "project_policy.rs"]
 pub(crate) mod project_policy;
 #[path = "project_refusal.rs"]
@@ -232,10 +234,7 @@ pub fn read_project_file_to_extend(folder: &Path) -> Result<String, String> {
 }
 
 pub(crate) fn is_builtin_command(cmd: &str) -> bool {
-    super::spec_by_name(cmd).is_some()
-        || crate::handlers::is_built_in(cmd)
-        || crate::docs::all_command_docs().iter().any(|d| d.name == cmd)
-        || crate::userconfig::elevates_privileges(cmd)
+    hard_limits::is_builtin_command(cmd)
 }
 
 pub fn project_warning_text() -> Option<String> {
@@ -291,11 +290,12 @@ pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
     use super::types::DispatchKind;
     use crate::verdict::SafetyLevel;
     let name = crate::sanitize_display(&spec.name);
-    if hard_limits::spec_blocked(hard_limits::EntrySource::Project, spec).is_some() {
-        return format!("  command {name}: ignored (protected command)");
+    if let Some((_, reason)) = hard_limits::spec_block(hard_limits::EntrySource::Project, spec) {
+        return match reason {
+            hard_limits::BlockReason::Restricted(_) => format!("  command {name}: ignored (protected command)"),
+            hard_limits::BlockReason::BuiltIn => format!("  command {name}: ignored (built-in command)"),
+        };
     }
-    let replaces = is_builtin_command(&spec.name) || spec.aliases.iter().any(|a| is_builtin_command(a));
-    let marker = if replaces { " (replaces built-in)" } else { "" };
     let level_label = |lvl: SafetyLevel| match lvl {
         SafetyLevel::Inert => "Inert",
         SafetyLevel::SafeRead => "SafeRead",
@@ -308,7 +308,7 @@ pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
         _ => Vec::new(),
     };
     if !subs_names.is_empty() {
-        return format!("  command {name}{marker}: subcommands {}", subs_names.join(", "));
+        return format!("  command {name}: subcommands {}", subs_names.join(", "));
     }
     let level = match &spec.kind {
         DispatchKind::Policy { level, .. }
@@ -327,7 +327,7 @@ pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
         DispatchKind::DelegateAfterSeparator(_) | DispatchKind::DelegateSkip { .. } | DispatchKind::Wrapper { .. } => "SafeRead",
         DispatchKind::Custom { fallback, .. } => fallback.as_ref().map_or("SafeRead", |f| level_label(f.level)),
     };
-    format!("  command {name}{marker}: {level}")
+    format!("  command {name}: {level}")
 }
 
 /// The project `.safe-chains.toml` this directory would use, and whether the user config trusts it

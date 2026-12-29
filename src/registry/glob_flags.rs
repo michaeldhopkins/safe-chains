@@ -54,7 +54,12 @@ pub(crate) fn flag_values(parent: &str, name: &str, toml: &TomlSub) -> Result<Ve
     Ok(out)
 }
 
-fn matched_flag<'a, 'b>(tokens: &'a [Token], idx: usize, values: &'b [(String, FlagValues)]) -> Option<(&'b FlagValues, Option<&'a str>)> {
+fn matched_flag<'a, 'b>(
+    tokens: &'a [Token],
+    idx: usize,
+    values: &'b [(String, FlagValues)],
+    valued: &[String],
+) -> Option<(&'b FlagValues, Option<&'a str>)> {
     let s = tokens[idx].as_str();
     for (flag, rule) in values {
         if s == flag {
@@ -74,6 +79,9 @@ fn matched_flag<'a, 'b>(tokens: &'a [Token], idx: usize, values: &'b [(String, F
             let value = if rest.is_empty() { tokens.get(idx + 1).map(Token::as_str) } else { Some(rest) };
             return Some((rule, value));
         }
+        if valued.iter().any(|f| f == &short) {
+            return None;
+        }
     }
     None
 }
@@ -85,12 +93,12 @@ fn allowed_value(v: &str, rule: &FlagValues) -> bool {
     }
 }
 
-pub(crate) fn value_outside(tokens: &[Token], values: &[(String, FlagValues)]) -> bool {
+pub(crate) fn value_outside(tokens: &[Token], values: &[(String, FlagValues)], valued: &[String]) -> bool {
     for idx in 0..tokens.len() {
         if tokens[idx] == "--" {
             break;
         }
-        if let Some((rule, value)) = matched_flag(tokens, idx, values)
+        if let Some((rule, value)) = matched_flag(tokens, idx, values, valued)
             && !value.is_some_and(|v| allowed_value(v, rule))
         {
             return true;
@@ -117,7 +125,11 @@ pub(crate) fn gated(
     sub: &super::types::SubSpec,
     dispatch: impl FnOnce() -> crate::verdict::Verdict,
 ) -> crate::verdict::Verdict {
-    if value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values) { crate::verdict::Verdict::Denied } else { dispatch() }
+    if value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values, &sub.allowed_valued) {
+        crate::verdict::Verdict::Denied
+    } else {
+        dispatch()
+    }
 }
 
 pub(crate) fn with_wrapper_flags(mut subs: Vec<TomlSub>, standalone: &[String], valued: &[String]) -> Vec<TomlSub> {
@@ -311,10 +323,10 @@ mod tests {
                 vec![lead.clone(), format!("--output={value}")],
             ];
             for form in &forms {
-                prop_assert_eq!(value_outside(&tokens(form), &choices), !listed, "{:?}", form);
+                prop_assert_eq!(value_outside(&tokens(form), &choices, &[]), !listed, "{:?}", form);
             }
-            prop_assert!(value_outside(&tokens(&[lead.clone(), "-o".to_string()]), &choices));
-            prop_assert!(!value_outside(&tokens(&[lead, "--".to_string(), "-o".to_string(), value]), &choices));
+            prop_assert!(value_outside(&tokens(&[lead.clone(), "-o".to_string()]), &choices, &[]));
+            prop_assert!(!value_outside(&tokens(&[lead, "--".to_string(), "-o".to_string(), value]), &choices, &[]));
         }
 
         /// An `ascii_letter_flags` value made only of ASCII letters passes in every spelling.
@@ -339,7 +351,7 @@ mod tests {
                 vec![lead.clone(), "--env".to_string(), word.clone()],
                 vec![lead, format!("--env={word}")],
             ] {
-                prop_assert!(!value_outside(&tokens(&form), &choices), "{:?}", form);
+                prop_assert!(!value_outside(&tokens(&form), &choices, &[]), "{:?}", form);
             }
             for cmd in [
                 format!("mise use -E {word} node@20"),
@@ -380,14 +392,14 @@ mod tests {
                     vec![lead.clone(), "--env".to_string(), v.to_string()],
                     vec![lead.clone(), format!("--env={v}")],
                 ] {
-                    prop_assert!(value_outside(&tokens(&form), &choices), "{:?}", form);
+                    prop_assert!(value_outside(&tokens(&form), &choices, &[]), "{:?}", form);
                 }
             }
             if !value.starts_with('=') {
-                prop_assert!(value_outside(&tokens(&[lead.clone(), format!("-E{value}")]), &choices), "-E{value}");
+                prop_assert!(value_outside(&tokens(&[lead.clone(), format!("-E{value}")]), &choices, &[]), "-E{value}");
                 prop_assert!(!crate::is_safe_command(&format!("mise use -E'{value}' node@20")), "mise use -E'{value}' node@20");
             }
-            prop_assert!(value_outside(&tokens(&[lead, format!("-fE{value}")]), &choices), "-fE{value}");
+            prop_assert!(value_outside(&tokens(&[lead, format!("-fE{value}")]), &choices, &[]), "-fE{value}");
             for cmd in [
                 format!("mise use -E '{value}' node@20"),
                 format!("mise use -fE'{value}' node@20"),

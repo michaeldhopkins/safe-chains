@@ -606,6 +606,7 @@ valued = [
     "--merge-base",
     "-X",
 ]
+flag_values = { "-X" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"] }
 
 [[command.sub]]
 name = "name-rev"
@@ -667,7 +668,7 @@ valued = [
     "--strategy", "--strategy-option",
     "-S", "-X", "-j", "-o", "-r", "-s",
 ]
-flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "--strategy-option" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"], "-X" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"] }
 
 [[command.sub]]
 name = "reflog"
@@ -1052,7 +1053,7 @@ source = "https://git-scm.com/docs/git-merge"
 judgment = "An ADDITIVE history operation — it creates a commit rather than making one unreachable — so it is a mutate, not a destroy, and lands alongside commit. The pre-merge state is recoverable via --abort or ORIG_HEAD. Left at the same tier as commit deliberately: `git pull` is fetch+merge, and it would be incoherent for the composite to sit below its own component."
 standalone = ["--abort", "--continue", "--ff", "--ff-only", "--help", "--no-commit", "--no-edit", "--no-ff", "--no-verify", "--quiet", "--squash", "--stat", "--verbose", "-h", "-q", "-v"]
 valued = ["--into-name", "--log", "--message", "--strategy", "--strategy-option", "-X", "-m", "-s"]
-flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "--strategy-option" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"], "-X" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"] }
 
 [[command.sub]]
 name = "rebase"
@@ -1063,4 +1064,4 @@ source = "https://git-scm.com/docs/git-rebase"
 judgment = "Classified as a DESTROY rather than a mutate: unlike merge it makes the previous commits unreachable, which is the facet that separates it from commit/merge and lifts it a tier. It is `recoverable` — not irreversible — because the reflog retains the originals, which is exactly the distinction from filter-branch (unbounded scale, and used precisely to make history unrecoverable). --exec/-x is omitted: it runs an arbitrary command per commit and needs delegation, not a blanket allow."
 standalone = ["--abort", "--autosquash", "--autostash", "--continue", "--edit-todo", "--fork-point", "--help", "--interactive", "--keep-base", "--no-autosquash", "--no-autostash", "--quiet", "--quit", "--root", "--skip", "--verbose", "-h", "-i", "-q", "-v"]
 valued = ["--onto", "--strategy", "--strategy-option", "-X", "-s"]
-flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "--strategy-option" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"], "-X" = ["ours", "theirs", "patience", "ignore-space-change", "ignore-all-space", "ignore-space-at-eol", "ignore-cr-at-eol", "renormalize", "no-renormalize", "no-renames", "find-renames", "find-renames=*", "rename-threshold=*", "diff-algorithm=patience", "diff-algorithm=minimal", "diff-algorithm=histogram", "diff-algorithm=myers", "subtree", "subtree=*"] }

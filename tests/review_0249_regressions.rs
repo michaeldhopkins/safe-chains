@@ -124,7 +124,7 @@ tolerate_unknown_long = true
 }
 
 #[test]
-fn red_a2_trust_names_replaced_builtins_before_printing_pin() {
+fn red_a2_trust_refuses_replaced_builtins() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let base = fs::canonicalize(tmp.path()).expect("canon");
     let home = base.join("home");
@@ -135,10 +135,9 @@ fn red_a2_trust_names_replaced_builtins_before_printing_pin() {
     fs::write(proj.join(".safe-chains.toml"), body).expect("write project file");
 
     let (stdout, stderr, code) = run_cli(&home, &proj, &["trust", "."]);
-    assert_eq!(code, 0, "trust must still allow replacing ordinary built-in `git`; stderr={stderr}");
-    assert!(stdout.contains("[[trusted]]"), "trust must print pin; stdout={stdout}");
-    let combined = format!("{stderr}\n{stdout}");
-    assert!(combined.contains("git") && combined.contains("replaces built-in"), "trust must warn `replaces built-in` for git: {combined}");
+    assert_ne!(code, 0, "trust must refuse replacing built-in `git`; stdout={stdout}");
+    assert!(stdout.is_empty(), "trust must print no pin for built-in `git`; stdout={stdout}");
+    assert!(stderr.contains("git") && stderr.contains("built-in"), "trust must name built-in `git` in refusal: {stderr}");
 }
 
 #[test]

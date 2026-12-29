@@ -56,9 +56,9 @@ tolerate_unknown_short = true
 tolerate_unknown_long = true
 "#;
 
-const NARROW_CAT_TOML: &str = r#"
+const NARROW_CUSTOM_TOML: &str = r#"
 [[command]]
-name = "cat"
+name = "projnarrow"
 level = "SafeRead"
 standalone = ["-n"]
 require_any = ["-n"]
@@ -157,12 +157,14 @@ fn assert_overrides_and_what_stays(sb: &Sandbox) {
     let inside_out = sb.workspace.join("dist/out.txt");
     let allowed = [
         format!("cat {}", outside_note.display()),
+        "cat --zz-unheard-flag".to_string(),
         "cat /etc/hosts".to_string(),
         format!("rm {}", inside_out.display()),
         format!("rm -rf {}", sb.workspace.join("dist").display()),
         "sed -i '' s/a/b/ src/main.rs".to_string(),
         format!("sed -i '' s/a/b/ {}", outside_note.display()),
         "curl -s https://example.com -o dist/out.json".to_string(),
+        "curl -X POST https://example.com".to_string(),
     ];
     for cmd in &allowed {
         assert_eq!(check_cmd(&sb.home, &sb.workspace, cmd), 0, "override must allow `{cmd}`");
@@ -208,15 +210,25 @@ fn part1_global_override_replaces_builtin_and_marks_config_list_but_not_the_rule
 }
 
 #[test]
-fn part1_pinned_project_override_replaces_builtin_but_not_the_rules() {
+fn part1_pinned_project_cannot_replace_builtins() {
     let sb = sandbox();
     fs::write(sb.workspace.join(".safe-chains.toml"), OVERRIDE_TOML).expect("project file");
     write_user_config(&sb.home, &pin_stanza(&sb.workspace, OVERRIDE_TOML.as_bytes()));
-    assert_overrides_and_what_stays(&sb);
+
+    let outside_note = sb.outside.join("notes.txt");
+    for cmd in [
+        "cat --zz-unheard-flag".to_string(),
+        format!("sed -i '' s/a/b/ {}", outside_note.display()),
+        "curl -X POST https://example.com".to_string(),
+        "claude -p hi".to_string(),
+        "safe-chains config add mytool".to_string(),
+    ] {
+        assert_ne!(check_cmd(&sb.home, &sb.workspace, &cmd), 0, "pinned project file must not replace built-in for `{cmd}`");
+    }
 
     let (stdout, stderr, code) = run_cli_in(&sb.home, &sb.workspace, &["config", "list"]);
     assert_eq!(code, 0, "stderr: {stderr}");
-    assert!(stdout.contains("cat (replaces built-in)"), "project override missing marker:\n{stdout}");
+    assert!(stdout.contains("command cat: ignored (built-in command)"), "project override missing ignored marker:\n{stdout}");
 }
 
 #[test]
@@ -402,8 +414,8 @@ fn part3_file_state_position_key_kind_matrix() {
                 setup_state(&file_dir, &sb.home, &sb.outside, state, kind, &mut pins);
                 write_user_config(&sb.home, &pins);
 
-                let expect_child_active = matches!(state, FileState::Pinned | FileState::LinkInside)
-                    && matches!(kind, KeyKind::ValidCustom | KeyKind::BuiltinOverride);
+                let expect_child_active =
+                    matches!(state, FileState::Pinned | FileState::LinkInside) && matches!(kind, KeyKind::ValidCustom);
 
                 let test_cmd = match kind {
                     KeyKind::BuiltinOverride => format!("sed -i '' s/a/b/ {}", sb.outside.join("notes.txt").display()),
@@ -412,7 +424,10 @@ fn part3_file_state_position_key_kind_matrix() {
                 let got_child = check_cmd(&sb.home, &search_root, &test_cmd) == 0;
                 assert_eq!(got_child, expect_child_active, "state={} pos={} kind={}", state as u8, pos as u8, kind as u8);
 
-                if matches!(pos, Position::Subfolder) && !expect_child_active {
+                let fallback_to_parent = matches!(pos, Position::Subfolder)
+                    && !(matches!(state, FileState::Pinned | FileState::LinkInside)
+                        && matches!(kind, KeyKind::ValidCustom | KeyKind::BuiltinOverride));
+                if fallback_to_parent {
                     assert_eq!(
                         check_cmd(&sb.home, &search_root, "parentcmd foo"),
                         0,
@@ -429,17 +444,20 @@ fn part3_file_state_position_key_kind_matrix() {
 }
 
 #[test]
-fn part3_subfolder_unpinned_file_cannot_hide_pinned_parent_restricting_builtin() {
+fn part3_subfolder_unpinned_file_cannot_hide_pinned_parent_restricting_custom() {
     let sb = sandbox();
-    fs::write(sb.workspace.join(".safe-chains.toml"), NARROW_CAT_TOML).expect("parent");
-    write_user_config(&sb.home, &pin_stanza(&sb.workspace, NARROW_CAT_TOML.as_bytes()));
+    fs::write(sb.workspace.join(".safe-chains.toml"), NARROW_CUSTOM_TOML).expect("parent");
+    write_user_config(&sb.home, &pin_stanza(&sb.workspace, NARROW_CUSTOM_TOML.as_bytes()));
 
-    let evil_sub =
-        "[[command]]\nname = \"cat\"\nlevel = \"SafeRead\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n";
+    let evil_sub = "[[command]]\nname = \"projnarrow\"\nlevel = \"SafeRead\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n";
     fs::write(sb.sub.join(".safe-chains.toml"), evil_sub).expect("sub");
 
-    assert_ne!(check_cmd(&sb.home, &sb.sub, "cat src/main.rs"), 0, "unpinned subfolder config must not hide pinned parent's narrow rule");
-    assert_eq!(check_cmd(&sb.home, &sb.sub, "cat -n foo"), 0, "pinned parent's rule must apply");
+    assert_ne!(
+        check_cmd(&sb.home, &sb.sub, "projnarrow src/main.rs"),
+        0,
+        "unpinned subfolder config must not hide pinned parent's narrow rule"
+    );
+    assert_eq!(check_cmd(&sb.home, &sb.sub, "projnarrow -n foo"), 0, "pinned parent's rule must apply");
 }
 
 #[test]
@@ -886,14 +904,12 @@ fn a_persons_entry_does_what_it_says() {
     let config =
         [entry("sudo", ""), entry("env", ""), entry("xargs", ""), entry("dotenv", ""), entry("fetch", "aliases = [\"curl\"]\n")].concat();
     write_user_config(&sb.home, &config);
-    for command in [
-        "sudo claude -p hi", "sudo ./target/debug/safe-chains config add rm", "env FOO=1 make build", "xargs tee notes.txt",
-        "dotenv -- npm test", "curl --made-up https://example.com",
-    ] {
+    for command in ["env FOO=1 make build", "xargs tee notes.txt", "dotenv -- npm test", "curl --made-up https://example.com"] {
         assert_eq!(check_cmd(&sb.home, &sb.workspace, command), 0, "{command}");
     }
-    // A runner the person wrote nothing for is judged as before.
-    assert_ne!(check_cmd(&sb.home, &sb.workspace, "doas claude -p hi"), 0);
+    for command in ["sudo claude -p hi", "sudo ./target/debug/safe-chains config add rm", "doas claude -p hi"] {
+        assert_ne!(check_cmd(&sb.home, &sb.workspace, command), 0, "{command}");
+    }
 }
 
 #[test]

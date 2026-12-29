@@ -50,8 +50,17 @@ pub(super) fn entry_for(word: &str) -> Option<&'static CommandSpec> {
 }
 
 pub(super) fn entry_for_token_with_source(token: &Token) -> Option<(custom::hard_limits::EntrySource, &'static CommandSpec)> {
-    entry_with_source(crate::engine::resolve::invocation_name(token))
-        .or_else(|| entry_with_source(custom::canonical_program(token.as_str())?.to_str()?))
+    let inv = crate::engine::resolve::invocation_name(token);
+    let canon = custom::canonical_program(token.as_str());
+    let canon_str = canon.as_deref().and_then(|p| p.to_str());
+    let (source, spec) = entry_with_source(inv).or_else(|| entry_with_source(canon_str?))?;
+    if custom::hard_limits::blocks_override(source, inv)
+        || canon_str.is_some_and(|c| custom::hard_limits::blocks_override(source, c))
+        || custom::hard_limits::spec_blocked(source, spec).is_some()
+    {
+        return None;
+    }
+    Some((source, spec))
 }
 
 pub(super) fn entry_for_token(token: &Token) -> Option<&'static CommandSpec> {

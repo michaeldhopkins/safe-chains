@@ -27,6 +27,11 @@ owed = [
 
 [pure]
 "src/registry/builtin_index.rs" = ["a_second_claim_of_the_same_name_names_both_files"]
+"src/registry/program_word.rs" = [
+  "path_case_and_version_reduce_known_programs_identically",
+  "hyphenated_suffixes_never_collapse_into_known_programs",
+  "unknown_names_keep_their_folded_basename_and_digits",
+]
 "src/registry/passthrough_gate.rs" = ["src/registry/tests.rs::a_passthrough_beside_any_non_policy_modifier_is_never_accepted"]
 "src/targets/declared/folders.rs" = ["src/targets/declared.rs::envelope_dirs_separates_model_and_harness_folders"]
 "src/targets/declared.rs" = [

@@ -217,19 +217,22 @@ pub fn step(step: Step<'_>) -> String {
     }
 }
 
-/// Whether `name` runs an AI coding agent, which no entry may approve.
 pub fn runs_an_agent(name: &str) -> bool {
-    guard::AGENT_COMMANDS.contains(&guard::basename_lower(name).as_str())
+    matches!(
+        crate::registry::custom::hard_limits::restricted_command(name),
+        Some(crate::registry::custom::hard_limits::RestrictedKind::Agent)
+    )
 }
 
-/// The commands that run an AI coding agent.
 pub fn agent_commands() -> &'static [&'static str] {
     guard::AGENT_COMMANDS
 }
 
-/// Whether `name` runs commands with elevated or administrator privileges.
 pub fn elevates_privileges(name: &str) -> bool {
-    guard::ELEVATION_COMMANDS.contains(&guard::basename_lower(name).as_str())
+    matches!(
+        crate::registry::custom::hard_limits::restricted_command(name),
+        Some(crate::registry::custom::hard_limits::RestrictedKind::Elevation)
+    )
 }
 
 pub fn elevation_commands() -> &'static [&'static str] {
@@ -237,11 +240,14 @@ pub fn elevation_commands() -> &'static [&'static str] {
 }
 
 pub fn runs_text(name: &str) -> bool {
-    crate::explain_fix::gate::SHELLS_AND_INTERPRETERS.contains(&guard::basename_lower(name).as_str())
+    matches!(
+        crate::registry::custom::hard_limits::restricted_command(name),
+        Some(crate::registry::custom::hard_limits::RestrictedKind::ShellOrInterpreter)
+    )
 }
 
 pub fn shell_and_interpreter_commands() -> &'static [&'static str] {
-    crate::explain_fix::gate::SHELLS_AND_INTERPRETERS
+    crate::registry::custom::program_word::all_runner_commands()
 }
 
 /// Refuse command names that `config add` and `--suggest` must never add entries for.

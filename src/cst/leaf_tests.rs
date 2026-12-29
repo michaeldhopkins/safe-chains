@@ -14,7 +14,7 @@ fn allowed_with(source: &str, command: &str) -> bool {
     with_test_commands(source, || crate::is_safe_command(command))
 }
 
-const WRAPPERS: &[&str] = &["sudo", "env", "xargs"];
+const WRAPPERS: &[&str] = &["env", "xargs"];
 
 /// Writes, deletes, secrets reads and words only a built-in reading would refuse.
 const PAYLOADS: &[&str] = &[
@@ -65,17 +65,18 @@ fn without_an_entry_the_built_in_reading_still_refuses() {
 /// and an entry that lists less does not cover what it leaves out.
 #[test]
 fn an_entry_covers_only_what_it_says() {
-    let any = entries(&["sudo"]);
-    for command in ["sudo ls > /etc/x", "LD_PRELOAD=/tmp/x.so sudo ls", "sudo ls && cat /etc/shadow", "echo $GITHUB_TOKEN | sudo tee x"] {
+    let any = entries(&["env"]);
+    for command in ["env ls > /etc/x", "LD_PRELOAD=/tmp/x.so env ls", "env ls && cat /etc/shadow", "echo $GITHUB_TOKEN | env tee x"] {
         assert!(!allowed_with(&any, command), "{command}");
     }
-    let narrow = "[[command]]\nname = \"sudo\"\n[[command.sub]]\nname = \"systemctl\"\nmax_positional = 2\n";
-    assert!(allowed_with(narrow, "sudo systemctl status nginx"));
-    for command in ["sudo cat /etc/shadow", "sudo rm -rf /", "sudo systemctl status nginx $GITHUB_TOKEN extra"] {
+    let narrow = "[[command]]\nname = \"env\"\n[[command.sub]]\nname = \"systemctl\"\nmax_positional = 2\n";
+    assert!(allowed_with(narrow, "env systemctl status nginx"));
+    for command in ["env cat /etc/shadow", "env rm -rf /", "env systemctl status nginx $GITHUB_TOKEN extra"] {
         assert!(!allowed_with(narrow, command), "{command}");
     }
-    let denying = "[[command]]\nname = \"sudo\"\ndeny = true\n";
-    assert!(!allowed_with(denying, "sudo ls"));
+    let denying = "[[command]]\nname = \"env\"\ndeny = true\n";
+    assert!(!allowed_with(denying, "env ls"));
+    assert!(!allowed_with(&entries(&["sudo"]), "sudo ls"));
 }
 
 proptest! {

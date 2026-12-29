@@ -301,13 +301,12 @@ fn full_registry() -> Vec<&'static CommandEntry> {
     entries
 }
 
-/// Whether safe-chains has a built-in rule for the command `name`: a handler or a TOML entry,
-/// leaving out the user's own entries. `suggest` and `safe-chains config add` ask this before
-/// drafting an entry, because an entry would replace the built-in rule (custom entries are
-/// consulted first). The docs list some handlers under combined names (`bash / sh`), so a name
-/// list missed them and `config add 'bash -c x'` drafted an override for bash.
-pub(crate) fn is_built_in(name: &str) -> bool {
-    let tokens = [Token::from_raw(name.to_string())];
+pub(crate) fn wrapper_handler_names() -> impl Iterator<Item = &'static str> {
+    wrappers::HANDLED_WRAPPERS.iter().chain(shell::HANDLED_WRAPPERS).copied()
+}
+
+pub(crate) fn has_builtin_handler(lower: &str) -> bool {
+    let tokens = [Token::from_raw(lower.to_string())];
     let cmd = crate::engine::resolve::invocation_name(&tokens[0]);
     shell::dispatch(cmd, &tokens).is_some()
         || wrappers::dispatch(cmd, &tokens).is_some()
@@ -319,7 +318,11 @@ pub(crate) fn is_built_in(name: &str) -> bool {
         || coreutils::dispatch(cmd, &tokens).is_some()
         || fuzzy::dispatch(cmd, &tokens).is_some()
         || vcs::dispatch(cmd, &tokens).is_some()
-        || crate::registry::toml_dispatch(&tokens).is_some()
+}
+
+#[cfg(test)]
+pub(crate) fn is_built_in(name: &str) -> bool {
+    crate::registry::custom::is_builtin_command(name)
 }
 #[cfg(test)]
 mod tests {

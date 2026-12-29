@@ -74,7 +74,7 @@ fn the_command_line_answers_and_reads_the_pinned_file() {
     assert_eq!(code, 0, "{stdout}{stderr}");
     let (stdout, stderr, _) = answer(&world, &["config", "list"], "");
     assert!(stdout.contains("command attest: SafeWrite"), "{stdout}{stderr}");
-    assert!(stdout.contains("command ls (replaces built-in): SafeRead"), "{stdout}{stderr}");
+    assert!(stdout.contains("command ls: ignored (built-in command)"), "{stdout}{stderr}");
     for args in [&["--explain", "attest"][..], &["--suggest", "unheard-of --x"], &["trust", "."], &["--list-tools"]] {
         answer(&world, args, "");
     }

@@ -316,6 +316,8 @@ pub fn is_safe_loop_control(tokens: &[Token]) -> Verdict {
     }
 }
 
+pub(crate) const HANDLED_WRAPPERS: &[&str] = &["xargs"];
+
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
     match cmd {
         "xargs" => Some(is_safe_xargs(tokens)),

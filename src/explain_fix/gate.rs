@@ -16,7 +16,7 @@ use crate::ReachReason;
 
 mod command_text;
 
-pub(crate) use command_text::SHELLS_AND_INTERPRETERS;
+pub(crate) use command_text::{EXTRA_COMMAND_RUNNERS, SHELLS_AND_INTERPRETERS};
 use command_text::{expand_home, names_a_hard_limit, path_parts, text_is_opaque, words, words_name_a_boundary};
 
 /// The kind of a gated command. See the module docs.

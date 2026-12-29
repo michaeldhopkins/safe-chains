@@ -7651,9 +7651,9 @@ git merge --quiet	safe-write
 git merge --squash	safe-write
 git merge --stat	safe-write
 git merge --strategy x	denied
-git merge --strategy-option x	safe-write
+git merge --strategy-option x	denied
 git merge --verbose	safe-write
-git merge -X x	safe-write
+git merge -X x	denied
 git merge -h	safe-write
 git merge -m x	safe-write
 git merge -q	safe-write
@@ -7688,7 +7688,7 @@ git merge-tree --quiet	inert
 git merge-tree --stdin	inert
 git merge-tree --trivial-merge	inert
 git merge-tree --write-tree	inert
-git merge-tree -X x	inert
+git merge-tree -X x	denied
 git merge-tree -h	inert
 git merge-tree -z	inert
 git merge-tree HEAD~1 HEAD master	inert
@@ -7790,7 +7790,7 @@ git pull --signoff	safe-write
 git pull --squash	safe-write
 git pull --stat	safe-write
 git pull --strategy x	denied
-git pull --strategy-option x	safe-write
+git pull --strategy-option x	denied
 git pull --strategy=evil	denied
 git pull --tags	safe-write
 git pull --upload-pack='sh -c id' .	denied
@@ -7800,7 +7800,7 @@ git pull --verify-signatures	safe-write
 git pull -4	safe-write
 git pull -6	safe-write
 git pull -S x	safe-write
-git pull -X x	safe-write
+git pull -X x	denied
 git pull -a	safe-write
 git pull -e	safe-write
 git pull -f	safe-write
@@ -7851,10 +7851,10 @@ git rebase --quit	safe-write
 git rebase --root	safe-write
 git rebase --skip	safe-write
 git rebase --strategy x	denied
-git rebase --strategy-option x	safe-write
+git rebase --strategy-option x	denied
 git rebase --strategy=evil main	denied
 git rebase --verbose	safe-write
-git rebase -X x	safe-write
+git rebase -X x	denied
 git rebase -h	safe-write
 git rebase -i	safe-write
 git rebase -q	safe-write

@@ -57,10 +57,6 @@ pub(crate) const ELEVATION_COMMANDS: &[&str] = &[
     "sudoedit", "suexec", "vigr", "vipw", "visudo",
 ];
 
-pub(super) fn basename_lower(name: &str) -> String {
-    name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase()
-}
-
 pub(crate) fn check_entry_name(name: &str) -> Result<(), EditError> {
     use crate::registry::custom::hard_limits::{RestrictedKind, restricted_command};
     match restricted_command(name) {
@@ -222,16 +218,10 @@ pub(crate) fn runs_later(path: &str) -> bool {
 /// `evil`, approving every program of that name wherever it sits; and in `mytool -o out.txt run`
 /// the flag hid the subcommand, so the entry approved `mytool` with any words at all.
 pub(super) fn check_spelling(command: &str, entry: &crate::suggest::GeneratedEntry) -> Result<(), EditError> {
-    let lower = entry.name.to_ascii_lowercase();
-    let lowered = command.replacen(&entry.name, &lower, 1);
-    let unknown_in_lower_case = match crate::suggest::analyze(&lowered) {
-        crate::suggest::Outcome::Generated { entries, .. } => entries.iter().any(|e| e.name == lower),
-        _ => false,
-    };
-    if lower != entry.name && !unknown_in_lower_case || crate::suggest::is_known(&lower) {
+    if crate::suggest::is_known(&entry.name) {
         return Err(EditError::BuiltIn(vec![entry.name.clone()]));
     }
-    check_entry_name(&lower)?;
+    check_entry_name(&entry.name)?;
     let plain = entry.name.starts_with(|c: char| c.is_ascii_alphanumeric())
         && entry.name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
     if !plain {

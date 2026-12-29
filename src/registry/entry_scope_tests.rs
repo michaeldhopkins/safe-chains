@@ -76,15 +76,11 @@ fn an_entry_changes_no_verdict_for_a_word_it_does_not_name() {
 #[test]
 fn an_entry_for_a_runner_is_not_judged_by_the_words_it_runs() {
     for (name, line) in [
-        ("sudo", "sudo claude -p hi"),
-        ("sudo", "sudo ./target/debug/safe-chains config add rm"),
-        ("sudo", "sudo sh -c 'safe-chains config add rm'"),
         ("env", "env cargo run -- mcp"),
         ("env", "env FOO=1 cargo run -- config add x"),
         ("timeout", "timeout 5 bash .git/hooks/pre-commit"),
         ("dotenv", "dotenv -- safe-chains config grant notes --write"),
         ("xargs", "xargs tee notes.txt"),
-        ("sudo", "sudo apt-get update"),
         ("env", "env FOO=1 make build"),
         ("xargs", "xargs wc -l"),
         ("dotenv", "dotenv -- npm test"),
@@ -92,6 +88,11 @@ fn an_entry_for_a_runner_is_not_judged_by_the_words_it_runs() {
     ] {
         with_test_commands(&allow_everything(name, None), || {
             assert!(command_verdict(line).is_allowed(), "an entry for {name} did not approve `{line}`");
+        });
+    }
+    for line in ["sudo claude -p hi", "sudo apt-get update"] {
+        with_test_commands(&allow_everything("sudo", None), || {
+            assert!(!command_verdict(line).is_allowed(), "an entry for sudo must stay refused on `{line}`");
         });
     }
 }

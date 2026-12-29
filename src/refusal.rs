@@ -65,7 +65,9 @@ impl Cause {
         let subject = target.as_deref().unwrap_or(command);
         let cause = Self::no_entry_single(subject);
         let Cause::NoEntry { command: resolved, .. } = &cause else { return cause };
-        if let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject) {
+        if !resolved.contains('/')
+            && let crate::suggest::Outcome::RecognizedButDenied { names } = crate::suggest::analyze(subject)
+        {
             let command =
                 if names.contains(resolved) { resolved.clone() } else { names.first().cloned().unwrap_or_else(|| resolved.clone()) };
             return Cause::KnownCommand { command };

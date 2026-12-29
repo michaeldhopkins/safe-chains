@@ -134,7 +134,6 @@ pub(crate) fn scan_from(start: &Path, trusted: &[TrustedEntry]) -> ProjectScan {
 pub struct TrustPlan {
     pub canon_dir: String,
     pub sha256: String,
-    pub replaces_builtin: Vec<String>,
 }
 
 pub(crate) fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
@@ -160,22 +159,20 @@ pub(crate) fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
         Err(kind) => return Err(describe_reject_for_trust(&shown, &kind)),
     };
     let specs = super::project_policy::load_project_specs(&source)?;
-    let mut replaces_builtin = Vec::new();
     for spec in &specs {
-        if let Some(word) = super::hard_limits::spec_blocked(super::hard_limits::EntrySource::Project, spec) {
+        if let Some((word, reason)) = super::hard_limits::spec_block(super::hard_limits::EntrySource::Project, spec) {
             let name = crate::sanitize_display(word);
-            return Err(format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored"));
-        }
-        for word in std::iter::once(spec.name.as_str()).chain(spec.aliases.iter().map(String::as_str)) {
-            if super::is_builtin_command(word) {
-                let shown_name = crate::sanitize_display(word);
-                if !replaces_builtin.contains(&shown_name) {
-                    replaces_builtin.push(shown_name);
+            return Err(match reason {
+                super::hard_limits::BlockReason::Restricted(_) => {
+                    format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored")
                 }
-            }
+                super::hard_limits::BlockReason::BuiltIn => {
+                    format!("refusing `{shown}`: `{name}` is a built-in command and cannot be replaced by a project config")
+                }
+            });
         }
     }
-    Ok(TrustPlan { canon_dir: canon_dir.to_string_lossy().into_owned(), sha256, replaces_builtin })
+    Ok(TrustPlan { canon_dir: canon_dir.to_string_lossy().into_owned(), sha256 })
 }
 
 fn describe_reject_for_trust(shown: &str, kind: &ProjectNoticeKind) -> String {

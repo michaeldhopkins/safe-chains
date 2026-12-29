@@ -14,12 +14,10 @@
 //! that rather than generating a bypass.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 
 use crate::cst::{self, Cmd, Script, SimpleCmd, Word, WordPart};
-use crate::registry;
 
 /// safe-chains cannot infer an unknown tool's real risk, so the generated entry defaults to the
 /// developer band's ceiling — it auto-approves at the default level and the user narrows it (to
@@ -247,22 +245,8 @@ fn collect_word<'a>(word: &'a Word, out: &mut Vec<&'a SimpleCmd>) {
     }
 }
 
-/// Whether safe-chains recognizes `name` (built-in handler or registry command, via its canonical
-/// spelling). Custom user commands that already ALLOW an invocation are caught earlier by the
-/// `AlreadyAllowed` check, so they need not be enumerated here.
 pub(crate) fn is_known(name: &str) -> bool {
-    known_names().contains(registry::builtin_name(name)) || crate::handlers::is_built_in(name)
-}
-
-fn known_names() -> &'static BTreeSet<String> {
-    static KNOWN: OnceLock<BTreeSet<String>> = OnceLock::new();
-    KNOWN.get_or_init(|| {
-        let mut set: BTreeSet<String> = crate::docs::all_command_docs().into_iter().map(|d| d.name).collect();
-        for name in registry::toml_command_names() {
-            set.insert(name.to_string());
-        }
-        set
-    })
+    crate::registry::custom::is_builtin_command(name)
 }
 
 /// Render the generated entries as `[[command]]` TOML blocks. Minimal and always valid — this is

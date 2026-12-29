@@ -70,9 +70,12 @@ fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
 const OPAQUE: &[char] = &['$', '`', '*', '?', '[', ']', '{', '}'];
 
 pub(crate) const SHELLS_AND_INTERPRETERS: &[&str] = &[
-    "ash", "awk", "bash", "bun", "csh", "dash", "deno", "eval", "exec", "fish", "gawk", "ksh", "lua", "mawk", "mksh", "nawk", "node",
-    "osascript", "perl", "php", "python", "python3", "ruby", "sh", "source", "tclsh", "tcsh", "zsh",
+    "ash", "awk", "bash", "bun", "csh", "dash", "deno", "eval", "exec", "expect", "fish", "gawk", "ksh", "lua", "luajit", "mawk", "mksh",
+    "nawk", "node", "osascript", "perl", "php", "powershell", "pwsh", "pypy", "python", "python3", "ruby", "sh", "source", "tclsh", "tcsh",
+    "wish", "zsh",
 ];
+
+pub(crate) const EXTRA_COMMAND_RUNNERS: &[&str] = &["builtin", "chronic", "gstdbuf", "gtime", "nocorrect", "noglob", "watch"];
 
 const OPAQUE_PROGRAMS: &[&str] = &[
     "cd", "pushd", "popd", "xargs", "env", "nohup", "timeout", "nice", "npx", "bunx", "pnpx", "uvx", "pipx", "dlx", "-exec", "-execdir",
@@ -98,7 +101,7 @@ pub(super) fn text_is_opaque(text: &str) -> bool {
             let name = word.rsplit('/').next().unwrap_or(&word);
             (word.starts_with('~') && word != "~" && !word.starts_with("~/"))
                 || OPAQUE_PROGRAMS.contains(&name)
-                || SHELLS_AND_INTERPRETERS.contains(&name)
+                || crate::userconfig::runs_text(&word)
                 || DIRECTORY_OPTIONS.contains(&word.as_str())
                 || DIRECTORY_PREFIXES.iter().any(|prefix| word.starts_with(prefix))
                 || keeps_absolute_names(&word)

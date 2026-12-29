@@ -4323,7 +4323,6 @@ git ls-tree	-C	zshrc
 git merge-base	-C	zshrc
 git merge-tree	--merge-base	both
 git merge-tree	-C	zshrc
-git merge-tree	-X	both
 git name-rev	--exclude	both
 git name-rev	--refs	both
 git name-rev	-C	zshrc

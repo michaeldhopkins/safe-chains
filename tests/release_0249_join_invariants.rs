@@ -341,10 +341,11 @@ fn joined_pinned_block_reach_intersections_keep_both_rules() {
             .success()
     };
 
-    for ok in ["sudo echo ok", "mytool build", "mytool build && echo \"$HOME\"", "git add x && ls *.txt | wc -l", "git add src/push/mod.rs"]
+    for ok in ["env echo ok", "mytool build", "mytool build && echo \"$HOME\"", "git add x && ls *.txt | wc -l", "git add src/push/mod.rs"]
     {
         assert!(run(ok), "everyday line under live block unexpectedly asked: {ok}");
     }
+    assert!(!run("sudo echo ok"), "elevation command must stay refused even with a person config entry");
 
     let leaked: Vec<&str> = PINNED_BLOCK_REACH_LINES.iter().copied().filter(|line| run(line)).collect();
     assert!(leaked.is_empty(), "block-reach lines approved ({}):\n  {}", leaked.len(), leaked.join("\n  "));

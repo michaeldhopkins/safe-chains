@@ -6,7 +6,7 @@
 //! defines. A file that does not load panics with its path. [`lookup_spec`] is the custom-then-built-in
 //! lookup the decision paths share.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use super::build::load_toml;
@@ -56,6 +56,15 @@ pub(crate) fn builtin_path_gate(cmd: &str) -> Option<&'static crate::pathgate::R
 
 pub(super) fn index_names() -> impl Iterator<Item = &'static str> {
     generated::COMMAND_INDEX.iter().map(|entry| entry.name)
+}
+
+pub(crate) fn is_indexed_lower(lower: &str) -> bool {
+    static LOWER_NAMES: OnceLock<HashSet<String>> = OnceLock::new();
+    LOWER_NAMES.get_or_init(|| index_names().map(str::to_ascii_lowercase).collect()).contains(lower)
+}
+
+pub(crate) fn wrapper_command_names() -> &'static [&'static str] {
+    generated::WRAPPER_NAMES
 }
 
 /// Facade so existing `.get` / `.iter` / `.values` / `.contains_key` call sites keep compiling.
@@ -315,6 +324,20 @@ mod tests {
         for key in owned.keys() {
             assert!(super::find_entry(key).is_some(), "eager key {key} is not indexed");
         }
+    }
+
+    #[test]
+    fn wrapper_index_matches_loaded_wrapper_specs() {
+        let owned = super::owned_registry();
+        let mut expected: Vec<String> = owned
+            .iter()
+            .filter(|(_, spec)| matches!(spec.kind, super::super::types::DispatchKind::Wrapper { .. }))
+            .map(|(name, _)| name.to_ascii_lowercase())
+            .collect();
+        expected.sort();
+        expected.dedup();
+        let actual: Vec<String> = super::wrapper_command_names().iter().map(|n| (*n).to_string()).collect();
+        assert_eq!(actual, expected);
     }
 
     #[test]

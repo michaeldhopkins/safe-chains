@@ -131,7 +131,7 @@ pub(crate) fn sub_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
 /// rather than "nothing permitted", so this tightens only where a list exists — the global
 /// enforcement of the empty case is staged separately (see the backfill guard).
 fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
-    if glob_flags::value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values) {
+    if glob_flags::value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values, &sub.allowed_valued) {
         return true;
     }
     let known = |f: &str| {

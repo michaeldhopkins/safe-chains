@@ -172,9 +172,8 @@ fn drafted(command: &str, level: &str, file: &Path) -> Result<Option<Draft>, Edi
     if entries.len() != 1 || Path::new(&entries[0].name).file_name().and_then(|s| s.to_str()) != Some(basename) {
         return Ok(None);
     }
-    guard::check_entry_name(basename)?;
-    guard::check_entry_name(&basename.to_ascii_lowercase())?;
-    if suggest::is_known(&basename.to_ascii_lowercase()) {
+    guard::check_entry_name(name)?;
+    if suggest::is_known(name) {
         return Err(EditError::BuiltIn(vec![basename.to_string()]));
     }
     if entries[0].subs.is_empty()

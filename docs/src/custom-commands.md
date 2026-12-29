@@ -5,7 +5,7 @@ safe-chains ships definitions for hundreds of tools. To add an in-house CLI or c
 - **`~/.config/safe-chains.toml`** applies everywhere.
 - **`.safe-chains.toml`**, in a repository or a folder above it, applies to that project once you pin it.
 
-A project's entries can add commands, replace a built-in command's rules (except the check on sensitive paths, [below](#an-entry-does-what-it-says)), or set `deny = true` so that safe-chains never auto-approves a command there. Where your own file and a project's name the same command, yours applies.
+A project's entries can add commands safe-chains does not ship, or set `deny = true` so that safe-chains never auto-approves a command there. A project file cannot replace or rename a built-in command; overrides of built-in commands belong in `~/.config/safe-chains.toml`. Where your own file and a project's name the same command, yours applies.
 
 ## Project files must be trusted
 
@@ -159,18 +159,18 @@ $ safe-chains trust .
 safe-chains trust: project config may not set `level`; only `[[command]]` entries are allowed
 ```
 
-Neither file can lift these limits directly. An entry for `safe-chains` or for a coding agent such as `claude` or `codex` is ignored, and an entry for a writing command does not approve a write to safe-chains' config or to a coding agent's settings (a broad entry for a runner such as `sudo` still approves whatever you let it run). `handler` and `handler_policy` are only for built-in definitions.
+Neither file can lift these limits directly. An entry for `safe-chains`, a privilege-elevation command such as `sudo` or `doas`, or a coding agent such as `claude` or `codex` is ignored, and an entry for a writing command does not approve a write to safe-chains' config or to a coding agent's settings (a broad entry in `~/.config/safe-chains.toml` for a runner such as `env` or `xargs` still approves whatever you let it run). A project file also cannot replace or rename any built-in command, shell, interpreter, or command wrapper, even when pinned; `safe-chains trust` refuses files that try. `handler` and `handler_policy` are only for built-in definitions.
 
 ## An entry does what it says
 
 An entry covers the name and aliases written in it, and no other word. For those it replaces the built-in rules: what it lists is approved, and what it leaves out asks.
 
-An entry for a command that runs others, such as `sudo`, `env` or `xargs`, covers those too. If yours lets `sudo` take any words, `sudo rm -rf /` and `sudo cat /etc/shadow` are approved, because you wrote that they may be.
+An entry in `~/.config/safe-chains.toml` for a command that runs others, such as `env` or `xargs`, covers those too. If yours lets `env` take any words, `env rm -rf /` and `env cat /etc/shadow` are approved, because you wrote that they may be.
 
 Three things still apply:
 
-- **A `deny` wins.** With `deny = true` on `rm`, no entry approves a line that could reach `rm`. This applies to an entry for a command that can start another, such as `sudo`, `env`, `xargs` or a tool safe-chains does not know. safe-chains reads the whole command line as text and does not work out what each command would do with it, so `sudo git rm x` asks too, as does a line holding a glob, a substitution, a variable, a letter-spelling escape, or input from a pipe or a file. A separate simple command that only reads or prints (or `cd` with a target), with no pipe, assignment or redirect, does not make another entry ask over a variable or glob, though blocked names in it still count. `sudo ls` is still approved. A block looks for the command's name in the line, so it does not catch script files, a name another program's code puts together (such as perl, awk or python), a copy of the program under another name, a shell pattern beside a digit, git's own spelling correction, git's hyphenated programs, or GNU sed's `1erm`. An entry for such a program is your trust in it.
-- **A secret file still asks.** An entry for a command does not let that command open a sensitive path: with an entry for `cat`, yours or a project's, `cat ~/.ssh/id_rsa` still asks, and so does `head ~/.aws/credentials` with an entry for `head`. An entry's own `path_gate` applies as well.
+- **A `deny` wins.** With `deny = true` on `rm`, no entry approves a line that could reach `rm`. This applies to an entry for a command that can start another, such as `env`, `xargs` or a tool safe-chains does not know. safe-chains reads the whole command line as text and does not work out what each command would do with it, so `env git rm x` asks too, as does a line holding a glob, a substitution, a variable, a letter-spelling escape, or input from a pipe or a file. A separate simple command that only reads or prints (or `cd` with a target), with no pipe, assignment or redirect, does not make another entry ask over a variable or glob, though blocked names in it still count. `env ls` is still approved. A block looks for the command's name in the line, so it does not catch script files, a name another program's code puts together (such as perl, awk or python), a copy of the program under another name, a shell pattern beside a digit, git's own spelling correction, git's hyphenated programs, or GNU sed's `1erm`. An entry for such a program is your trust in it.
+- **A secret file still asks.** An entry for a command does not let that command open a sensitive path: with an entry for `cat` in `~/.config/safe-chains.toml`, `cat ~/.ssh/id_rsa` still asks, and so does `head ~/.aws/credentials` with an entry for `head`. An entry's own `path_gate` applies as well.
 - **The rest of the line is judged as before**: a second command, a redirect, a variable set in front, a `$(...)`.
 
 ## Add a tool safe-chains doesn't know

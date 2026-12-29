@@ -117,7 +117,7 @@ Each change keeps the rest of the file as it was, comments included, and takes e
 
 These commands will not:
 
-- replace a built-in command's rules, or add an entry for a command that runs an AI coding agent, since such an agent can change its own approval settings;
+- replace a built-in command's rules, or add an entry for a privilege-elevation command, a shell, an interpreter, a command wrapper, or a command that runs an AI coding agent (including path, case, and versioned spellings such as `python3.12` or `bash5`);
 - grant a credential store such as `~/.ssh`, safe-chains' own config, the files that decide who may log in, or a device;
 - grant a place whose contents run later without anyone asking: a coding agent's settings, a shell or login startup file, `~/.gitconfig`, a launch agent folder, or a folder on PATH, or a folder above one of those;
 - grant `/`, your home folder, or a path with a wildcard;
@@ -128,4 +128,4 @@ A grant on a credential store can still be written into `~/.config/safe-chains.t
 
 ## Nobody approves themselves
 
-safe-chains does not auto-approve `config add`, `config remove`, `config grant` or `mcp` (unless you wrote a broad entry for a runner such as `sudo` that lets it run anything). An agent that runs one gets your harness's normal approval prompt, or a refusal on a harness that blocks. `config list` and `trust` write nothing, so both are approved like other reads.
+safe-chains does not auto-approve `config add`, `config remove`, `config grant` or `mcp` (unless you wrote a broad entry in `~/.config/safe-chains.toml` for a runner such as `env` or `xargs` that lets it run anything). An agent that runs one gets your harness's normal approval prompt, or a refusal on a harness that blocks. `config list` and `trust` write nothing, so both are approved like other reads.

@@ -54,7 +54,7 @@ fn a_new_process_never_sees_the_lines_functions() {
 
 #[test]
 fn a_child_shell_keeps_its_own_functions() {
-    approved(&["bash -c 'f(){ ls; }; f'", "g(){ :; }; bash -c 'f(){ ls; }; f'; g", "perl5.34(){ :; }; env ls; perl5.34"]);
+    approved(&["bash -c 'f(){ ls; }; f'", "g(){ :; }; bash -c 'f(){ ls; }; f'; g", "myhelper(){ :; }; env ls; myhelper"]);
 }
 
 #[test]

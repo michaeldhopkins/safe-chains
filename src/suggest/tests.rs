@@ -319,12 +319,10 @@ fn a_relative_path_is_named_by_its_invocation() {
     }
     for invocation in ["./cat", "./git", "bin/curl"] {
         let command = format!("{invocation} --flag");
-        match analyze(&command) {
-            Outcome::Generated { entries, .. } => {
-                assert!(entries.iter().any(|e| e.name == invocation), "{command}: {entries:?}");
-            }
-            other => panic!("{command} is its own program, got {other:?}"),
-        }
+        assert!(
+            matches!(analyze(&command), Outcome::RecognizedButDenied { .. }),
+            "{command} shares a built-in program name and must not generate an entry"
+        );
     }
 }
 

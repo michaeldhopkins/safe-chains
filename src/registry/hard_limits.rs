@@ -1,20 +1,16 @@
 //! What no entry does, however it is written. Everything else about the words an entry names is the
 //! entry's to decide.
 
+use super::program_word::{self, ProgramWord};
 use crate::engine::resolve::locus::url::file_url_local;
 use crate::engine::resolve::regions::{Frozen, classify_region, glob_reaches_frozen, names_hooks_config};
 use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 
-/// Commands that write files they are handed, wherever they stand on the line.
 const WRITERS: &[&str] = &[
     "rm", "rmdir", "chmod", "chown", "chgrp", "mv", "cp", "rsync", "ditto", "tar", "ln", "tee", "dd", "truncate", "shred", "unlink",
     "install", "mkdir", "touch", "mktemp", "sed", "curl",
 ];
-
-fn program(word: &str) -> &str {
-    word.rsplit('/').next().unwrap_or(word)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EntrySource {
@@ -30,34 +26,71 @@ pub(crate) enum RestrictedKind {
     ShellOrInterpreter,
 }
 
-pub(crate) fn restricted_command(word: &str) -> Option<RestrictedKind> {
-    let lower = program(word).to_ascii_lowercase();
-    if lower == "safe-chains" {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BlockReason {
+    Restricted(RestrictedKind),
+    BuiltIn,
+}
+
+pub(crate) fn restricted_program(program: &ProgramWord) -> Option<RestrictedKind> {
+    let name = program.as_str();
+    if name == "safe-chains" {
         Some(RestrictedKind::SafeChains)
-    } else if crate::userconfig::runs_an_agent(&lower) {
+    } else if crate::userconfig::agent_commands().contains(&name) {
         Some(RestrictedKind::Agent)
-    } else if crate::userconfig::elevates_privileges(&lower) {
+    } else if crate::userconfig::elevation_commands().contains(&name) {
         Some(RestrictedKind::Elevation)
-    } else if crate::userconfig::runs_text(&lower) {
+    } else if program_word::is_runner_exact(name) {
         Some(RestrictedKind::ShellOrInterpreter)
     } else {
         None
     }
 }
 
-pub(crate) fn blocks_override(source: EntrySource, word: &str) -> bool {
-    match (source, restricted_command(word)) {
-        (EntrySource::Person, Some(RestrictedKind::SafeChains | RestrictedKind::Agent)) => true,
-        (EntrySource::Person, _) => false,
-        (EntrySource::Project, Some(_)) => true,
-        (EntrySource::Project, None) => false,
+pub(crate) fn restricted_command(word: &str) -> Option<RestrictedKind> {
+    restricted_program(&ProgramWord::of(word))
+}
+
+pub(crate) fn is_builtin_program(program: &ProgramWord) -> bool {
+    program_word::is_builtin_exact(program.as_str())
+}
+
+pub(crate) fn is_builtin_command(word: &str) -> bool {
+    is_builtin_program(&ProgramWord::of(word))
+}
+
+pub(crate) fn block_reason(source: EntrySource, program: &ProgramWord) -> Option<BlockReason> {
+    match source {
+        EntrySource::Person => match restricted_program(program) {
+            Some(kind @ (RestrictedKind::SafeChains | RestrictedKind::Agent | RestrictedKind::Elevation)) => {
+                Some(BlockReason::Restricted(kind))
+            }
+            _ => None,
+        },
+        EntrySource::Project => {
+            if let Some(kind) = restricted_program(program) {
+                Some(BlockReason::Restricted(kind))
+            } else if is_builtin_program(program) {
+                Some(BlockReason::BuiltIn)
+            } else {
+                None
+            }
+        }
     }
 }
 
-pub(crate) fn spec_blocked(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<&str> {
+pub(crate) fn blocks_override(source: EntrySource, word: &str) -> bool {
+    block_reason(source, &ProgramWord::of(word)).is_some()
+}
+
+pub(crate) fn spec_block(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<(&str, BlockReason)> {
     std::iter::once(spec.name.as_str())
         .chain(spec.aliases.iter().map(String::as_str))
-        .find(|word| blocks_override(source, word))
+        .find_map(|word| block_reason(source, &ProgramWord::of(word)).map(|reason| (word, reason)))
+}
+
+pub(crate) fn spec_blocked(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<&str> {
+    spec_block(source, spec).map(|(word, _)| word)
 }
 
 pub(crate) fn evaluate_custom(
@@ -76,14 +109,15 @@ pub(crate) fn evaluate_custom(
     Some(if refused { Verdict::Denied } else { verdict })
 }
 
-/// Whether the line writes safe-chains' own config or a coding agent's settings.
 fn changes_the_rules(tokens: &[Token], verdict: Verdict) -> bool {
     let words: Vec<&str> = tokens.iter().map(Token::as_str).collect();
-    if words.first().is_some_and(|first| program(first) == "cargo") && crate::handlers::safe_chains::cargo_run_reaches_a_rule_change(tokens)
+    if words.first().is_some_and(|first| ProgramWord::of(first).as_str() == "cargo")
+        && crate::handlers::safe_chains::cargo_run_reaches_a_rule_change(tokens)
     {
         return true;
     }
-    let writes = verdict == Verdict::Allowed(SafetyLevel::SafeWrite) || words.iter().any(|w| WRITERS.contains(&program(w)));
+    let writes =
+        verdict == Verdict::Allowed(SafetyLevel::SafeWrite) || words.iter().any(|w| WRITERS.contains(&ProgramWord::of(w).as_str()));
     writes && words.iter().skip(1).any(|word| candidate_path_parts(word).into_iter().any(names_the_rules))
 }
 
@@ -153,16 +187,19 @@ mod tests {
             shell in prop::sample::select(crate::userconfig::shell_and_interpreter_commands()),
             folder in prop::sample::select(&["", "/tmp/x/", "./target/debug/"][..]),
         ) {
-            let [rules, other, elev, interp, plain] =
-                ["safe-chains", agent, elevation, shell, "cat"].map(|name| folder.to_string() + name);
+            let [rules, other, elev, interp, builtin, custom] =
+                ["safe-chains", agent, elevation, shell, "cat", "zzcustom"].map(|name| folder.to_string() + name);
             prop_assert!(blocks_override(EntrySource::Person, &rules));
             prop_assert!(blocks_override(EntrySource::Person, &other));
-            prop_assert!(!blocks_override(EntrySource::Person, &plain));
+            prop_assert!(blocks_override(EntrySource::Person, &elev));
+            prop_assert!(!blocks_override(EntrySource::Person, &builtin));
+            prop_assert!(!blocks_override(EntrySource::Person, &custom));
             prop_assert!(blocks_override(EntrySource::Project, &rules));
             prop_assert!(blocks_override(EntrySource::Project, &other));
             prop_assert!(blocks_override(EntrySource::Project, &elev));
             prop_assert!(blocks_override(EntrySource::Project, &interp));
-            prop_assert!(!blocks_override(EntrySource::Project, &plain));
+            prop_assert!(blocks_override(EntrySource::Project, &builtin));
+            prop_assert!(!blocks_override(EntrySource::Project, &custom));
         }
 
         /// However a writer is reached and the file is spelled, a write to the rules is seen.
@@ -238,7 +275,7 @@ mod tests {
         }
 
         for (name, probe, person_allows) in [
-            ("sudo", "sudo --zz-never-builtin-flag", true),
+            ("sudo", "sudo --zz-never-builtin-flag", false),
             ("bash", "bash --zz-never-builtin-flag", true),
             ("git", "git --zz-never-builtin-flag", true),
             ("claude", "claude --zz-never-builtin-flag", false),

@@ -169,6 +169,8 @@ fn trusted_inner_command(arg0: &str) -> bool {
     STD_BINS.iter().find_map(|p| arg0.strip_prefix(p)).is_some_and(is_plain_cmd_name)
 }
 
+pub(crate) const HANDLED_WRAPPERS: &[&str] = &["command", "env", "hyperfine"];
+
 pub(crate) fn dispatch(cmd: &str, tokens: &[Token]) -> Option<Verdict> {
     match cmd {
         "command" => Some(crate::cst::command_builtin_verdict(tokens)),
