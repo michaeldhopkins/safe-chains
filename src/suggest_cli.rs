@@ -148,10 +148,7 @@ fn emit_suggestion(entries: &[safe_chains::suggest::GeneratedEntry], also_recogn
 
     let dir = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
     let existing = safe_chains::registry::read_project_file_to_extend(dir).unwrap_or_else(|why| {
-        eprintln!(
-            "safe-chains: {why}, so safe-chains will not read it. Replace it with a plain file, \
-             then re-run. The block to add is:\n\n{block}"
-        );
+        eprintln!("safe-chains skipped `{shown}` ({why}). Fix or remove it, then re-run. The block to add is:\n\n{block}");
         process::exit(1);
     });
     let hash = suggest::config_hash(suggest::merged_content(&existing, entries).as_bytes());

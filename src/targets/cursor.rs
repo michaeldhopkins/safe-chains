@@ -135,11 +135,7 @@ impl HookFormat for CursorHookFormat {
     }
 
     fn folder_remedy(&self) -> Option<&'static str> {
-        Some(
-            "With no folder named, commands such as `cat config`, `grep -r KEY`, `touch x`, `git status` \
-             and `cargo build` are not approved, but listing names with `ls` or `find` still is. \
-             Run it again with the Shell tool's `working_directory` set to the folder.",
-        )
+        Some("No folder was named, so safe-chains did not approve this here. Run it again with `working_directory` set.")
     }
 
     fn render_deny(&self, reason: &str) -> HookResponse {
@@ -196,8 +192,8 @@ fn fail_open_note(settings: &Value) -> Option<&'static str> {
     safe_chains_entries(settings)
         .any(|entry| entry.get("failClosed").and_then(Value::as_bool) != Some(true))
         .then_some(
-            "without \"failClosed\": true, Cursor runs the command when the hook fails. \
-             Add \"failClosed\": true to the safe-chains entry under hooks.beforeShellExecution.",
+            "lacks \"failClosed\": true, so Cursor will run commands if the hook fails. \
+             Add \"failClosed\": true under hooks.beforeShellExecution.",
         )
 }
 

@@ -69,12 +69,9 @@ impl EntryNameError {
             Self::LinkOutsideProject(name) => {
                 format!("`{}` is a link to somewhere outside this project, so an entry cannot approve it.", show(name))
             }
-            Self::SubAfterFlags { name, sub } => format!(
-                "A flag comes before `{}` in `{}`, so an entry would approve `{}` with any words in its place.",
-                show(sub),
-                show(name),
-                show(name)
-            ),
+            Self::SubAfterFlags { name, sub } => {
+                format!("A flag comes before `{}`, so safe-chains cannot scope `{}` to that subcommand.", show(sub), show(name))
+            }
         }
     }
 

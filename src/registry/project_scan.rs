@@ -38,14 +38,14 @@ impl ProjectNotice {
                 "Warning: ignoring edited project config `{file}` (pin mismatch). Run `safe-chains trust {dir}` and replace its old `[[trusted]]` lines in ~/.config/safe-chains.toml with the new ones."
             ),
             ProjectNoticeKind::LinkOutside => {
-                format!("Warning: ignoring project config `{file}` because symlink points outside pinned folder.")
+                format!("Warning: ignoring `{file}` (symlink points outside the pinned folder).")
             }
             ProjectNoticeKind::TooLarge => format!("Warning: ignoring project config `{file}` because it exceeds the 1 MiB size limit."),
             ProjectNoticeKind::Unreadable => {
                 format!("Warning: ignoring unreadable project config `{file}`.")
             }
             ProjectNoticeKind::Rejected { reason } => {
-                format!("Warning: ignoring rejected project config `{file}` ({reason}).")
+                format!("Warning: ignoring `{file}` ({reason}).")
             }
         }
     }
@@ -158,7 +158,13 @@ pub fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
         Ok(data) => data,
         Err(kind) => return Err(describe_reject_for_trust(&shown, &kind)),
     };
-    let entries = super::project_policy::load_project_entries(&source, Some(&canon_dir))?;
+    let entries = match super::project_policy::load_project_entries(&source, Some(&canon_dir)) {
+        Ok(entries) => entries,
+        Err(reason) => {
+            let reason = super::project_policy::explain_refusal(&source, reason);
+            return Err(format!("refusing `{shown}`: {reason}"));
+        }
+    };
     if let Some(bad) = entries.refused.first() {
         return Err(format!("refusing `{shown}`: {}", bad.reason));
     }

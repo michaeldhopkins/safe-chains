@@ -204,6 +204,10 @@ impl ReachReason {
                 Some(cwd) => format!("it reaches `{path}`, outside the working directory `{cwd}`"),
                 None => format!("it reaches `{path}`, outside the working directory"),
             },
+            ReachReason::UnknownProject => match pathctx::display_cwd().map(|c| sanitize_display(&c)) {
+                Some(cwd) => format!("it reaches `{path}` in `{cwd}`, a folder safe-chains does not know as a project"),
+                None => format!("it reaches `{path}`, a folder safe-chains does not know as a project"),
+            },
             ReachReason::ForeignTemp => format!(
                 "it runs code from `{path}`, a temporary directory that is not this session's \
                  scratchpad. Reading and writing temp files is fine. Running code from there is \
@@ -390,6 +394,7 @@ pub(crate) mod tests {
             ReachReason::OtherUsersHome,
             ReachReason::RawDevice,
             ReachReason::OutsideWorkspace,
+            ReachReason::UnknownProject,
             ReachReason::ForeignTemp,
             ReachReason::RepositoryFolder,
             ReachReason::FrozenTrustFile,
@@ -410,6 +415,20 @@ pub(crate) mod tests {
         let device = ReachReason::RawDevice.message("/dev/mem");
         assert!(device.contains("safe-chains.toml"), "the ordinary device reason still names the grant");
         assert!(!ReachReason::RawDevice.for_boundary("/dev/mem").contains("safe-chains.toml"));
+    }
+
+    #[test]
+    fn an_unknown_project_inside_a_boundary_names_the_folder_and_offers_no_grant() {
+        let _guard = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some("/work/app".into()), crate::pathctx::Root::Unknown, None));
+        let bounded = ReachReason::UnknownProject.for_boundary("notes.txt");
+        assert!(bounded.contains("it reaches `notes.txt` in `/work/app`"), "{bounded}");
+        assert!(!bounded.contains("safe-chains.toml"), "{bounded}");
+        assert!(!bounded.contains("To allow"), "{bounded}");
+        assert!(!bounded.contains("If you do want"), "{bounded}");
+        assert!(!bounded.contains("relaunch"), "{bounded}");
+        let ordinary = ReachReason::UnknownProject.message("notes.txt");
+        assert!(ordinary.contains("in `/work/app`"), "{ordinary}");
+        assert!(ordinary.contains("grant that path"), "{ordinary}");
     }
 
     pub(crate) const ALL: &[ReachReason] = &[

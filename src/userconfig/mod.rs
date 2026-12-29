@@ -63,8 +63,9 @@ pub enum EditError {
     LevelInCommand,
     Declined,
     NeedsPerson(String),
-    NotPinned { shown: String },
+    NotPinned { shown: String, dir: String },
     ProjectDoesNotLoad { shown: String, why: String },
+    AlongsideAnother(String),
     ProjectHasEntry { shown: String, name: String },
     ProjectUnreadable { shown: String, why: String },
     ProjectWriteFailed { shown: String, why: String },
@@ -141,6 +142,11 @@ impl std::fmt::Display for EditError {
                 f,
                 "safe-chains could not make this change without rewriting other parts of {SHOWN_PATH}, so it \
                  left the file alone. Make the change by hand. {unchanged}"
+            ),
+            EditError::AlongsideAnother(path) => write!(
+                f,
+                "`{}` cannot be added alongside another command. Add one project script at a time. {unchanged}",
+                crate::sanitize_display(path)
             ),
             _ => write!(f, "{unchanged}"),
         }
@@ -321,6 +327,9 @@ pub fn add_entry(command: &str, level: &str) -> Result<String, EditError> {
             return project::write_project_entry(start, command, entries, also_recognized, level, None);
         }
         let first_file = entries.iter().find(|e| e.name.is_file()).map_or("", |e| e.name.as_str());
+        if entries.len() != 1 {
+            return Err(EditError::AlongsideAnother(first_file.to_string()));
+        }
         return Err(EditError::EntryName(EntryNameError::PathOutsideProject(first_file.to_string())));
     }
     update(|existing| edit::add_entries(existing, entries, also_recognized, level))

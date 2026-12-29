@@ -90,9 +90,7 @@ impl InstallOutcome {
             InstallOutcome::OutOfDate { path } => {
                 format!("{target_display}: {} has local changes, so setup left it alone", path.display())
             }
-            InstallOutcome::NeedsAttention { path, note } => {
-                format!("{target_display}: already configured at {}, {note}", path.display())
-            }
+            InstallOutcome::NeedsAttention { path, note } => format!("{target_display}: {} {note}", path.display()),
             InstallOutcome::Skipped { reason } => format!("{target_display}: skipped, {reason}"),
         }
     }

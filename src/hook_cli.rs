@@ -56,14 +56,19 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
         }
         let format = target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format);
         arm_failure_deny(format);
-        let invalid = "safe-chains: file edit had invalid or missing paths; confirm before running.";
         let response = match hook_stdin::read_hook_stdin() {
-            HookStdin::Empty | HookStdin::Unreadable => render_gated(format, invalid),
+            HookStdin::Empty | HookStdin::Unreadable => {
+                let invalid = edit_refusal(format, opts.deny_unapproved);
+                render_gated(format, &invalid)
+            }
             HookStdin::Text(buf) => {
                 let format = target.hook_format_for_mode(&buf, opts.deny_unapproved).unwrap_or(default_format);
                 match target.check_edit_paths(&buf, opts.root.as_deref(), opts.deny_unapproved) {
                     Ok(Some(resp)) => resp,
-                    Ok(None) => render_gated(format, invalid),
+                    Ok(None) => {
+                        let invalid = edit_refusal(format, opts.deny_unapproved);
+                        render_gated(format, &invalid)
+                    }
                     Err(err) => render_gated(format, &err.message),
                 }
             }
@@ -128,6 +133,11 @@ fn panic_if_the_classify_seam_is_set(command: &str) {
     if std::env::var_os("SAFE_CHAINS_TEST_PANIC_CLASSIFY").is_some() {
         panic!("classification panicked: {command}");
     }
+}
+
+fn edit_refusal(format: &dyn HookFormat, deny_unapproved: bool) -> String {
+    let stopped = deny_unapproved && format.gated_policy() == targets::GatedPolicy::Deny;
+    safe_chains::targets::opencode::invalid_edit_message(stopped)
 }
 
 fn render_gated(format: &dyn HookFormat, reason: &str) -> targets::HookResponse {

@@ -146,12 +146,34 @@ fn suggest_does_not_read_a_link_out_of_the_folder() {
 
         let said = printed(&out);
         assert!(!out.status.success(), "{link_target:?}: {said}");
-        assert!(said.contains("so safe-chains will not read it"), "{link_target:?}: {said}");
+        assert!(said.contains("skipped"), "{link_target:?}: {said}");
+        assert!(said.contains("Fix or remove it"), "{link_target:?}: {said}");
+        assert!(!said.contains("Replace it with a plain file"), "{link_target:?}: {said}");
+        assert!(!said.contains("so safe-chains will not read it"), "{link_target:?}: {said}");
         assert!(!said.contains("sha256"), "{link_target:?} was pinned: {said}");
     }
 
     let proj = project(tmp.path());
     std::fs::create_dir(proj.join(".safe-chains.toml")).expect("mkdir");
     let out = suggest_in(&proj);
-    assert!(printed(&out).contains("so safe-chains will not read it"), "{}", printed(&out));
+    let said = printed(&out);
+    assert!(said.contains("skipped"), "{said}");
+    assert!(said.contains("Fix or remove it"), "{said}");
+    assert!(!said.contains("Replace it with a plain file"), "{said}");
+    assert!(!said.contains("so safe-chains will not read it"), "{said}");
+}
+
+#[test]
+fn suggest_does_not_tell_you_to_replace_an_oversized_file_with_a_plain_file() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let proj = project(tmp.path());
+    std::fs::write(proj.join(".safe-chains.toml"), vec![b'\n'; 1024 * 1024 + 1]).expect("write");
+    let out = suggest_in(&proj);
+    let said = printed(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("skipped"), "{said}");
+    assert!(said.contains("Fix or remove it"), "{said}");
+    assert!(said.contains("1 MiB"), "{said}");
+    assert!(!said.contains("Replace it with a plain file"), "{said}");
+    assert!(!said.contains("so safe-chains will not read it"), "{said}");
 }

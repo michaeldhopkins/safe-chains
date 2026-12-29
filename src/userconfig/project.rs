@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use super::trust::{needs_trust, not_pinned};
+use super::trust::{needs_trust, not_pinned, pasteable_folder};
 use super::{EditError, SHOWN_PATH, edit, surgery};
 use crate::registry::custom::project_file_from;
 use crate::suggest::{self, GeneratedEntry};
@@ -191,12 +191,8 @@ pub(super) fn message(error: &EditError) -> Option<String> {
             show(command),
             super::step(super::Step::Add(command))
         )),
-        EditError::NotPinned { shown } => Some(format!("{} {unchanged}", not_pinned(&show(shown)))),
-        EditError::ProjectDoesNotLoad { shown, why } => Some(format!(
-            "`{}` is not valid TOML ({}), so adding to it would leave a file safe-chains could not load. {unchanged}",
-            show(shown),
-            show(why)
-        )),
+        EditError::NotPinned { shown, dir } => Some(format!("{} {unchanged}", not_pinned(&show(shown), dir))),
+        EditError::ProjectDoesNotLoad { shown, why } => Some(format!("`{}` does not load ({}). {unchanged}", show(shown), show(why))),
         EditError::ProjectHasEntry { shown, name } => {
             Some(format!("`{}` already has an entry for `{}`. {unchanged}", show(shown), show(name)))
         }
@@ -215,7 +211,7 @@ fn pinned_user(project_file: &Path, existing: &[u8], merged: &str, dir: &str, sh
     let user_source = super::read_existing(&user_path)?;
     edit::check_loads(&user_source)?;
     if needs_trust(project_file, existing, &user_source) {
-        return Err(EditError::NotPinned { shown: shown.to_string() });
+        return Err(EditError::NotPinned { shown: shown.to_string(), dir: pasteable_folder(Path::new(dir)) });
     }
     let pin = suggest::pin_block(dir, &suggest::config_hash(merged.as_bytes()));
     let user_text = surgery::append(&user_source, &pin);

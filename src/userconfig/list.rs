@@ -75,10 +75,10 @@ fn format_skipped_status(kind: &crate::registry::custom::project_scan::ProjectNo
         ProjectNoticeKind::Edited => {
             format!("edited since pinned, so safe-chains ignores it. Run `safe-chains trust {dir_shown}` to refresh its pin")
         }
-        ProjectNoticeKind::LinkOutside => "refused: symlink points outside the pinned folder; ignored".to_string(),
-        ProjectNoticeKind::TooLarge => "refused: file exceeds the 1 MiB size limit; ignored".to_string(),
-        ProjectNoticeKind::Unreadable => "refused: unreadable or non-regular file; ignored".to_string(),
-        ProjectNoticeKind::Rejected { reason } => format!("refused: {reason}; ignored"),
+        ProjectNoticeKind::LinkOutside => "ignored: symlink points outside the pinned folder".to_string(),
+        ProjectNoticeKind::TooLarge => "ignored: file exceeds the 1 MiB size limit".to_string(),
+        ProjectNoticeKind::Unreadable => "ignored: unreadable or non-regular file".to_string(),
+        ProjectNoticeKind::Rejected { reason } => format!("ignored: {reason}"),
     }
 }
 

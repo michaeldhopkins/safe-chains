@@ -1319,8 +1319,8 @@ const EXPECT = {
   A2: "safe-chains: OpenCode reused a call ID; confirm before running.",
   A3: "safe-chains: OpenCode did not provide a session for this call; confirm before running.",
   A4: "safe-chains: the session's directory changed after OpenCode started; confirm before running.",
-  A5: "safe-chains: file edit had invalid or missing paths; confirm before running.",
-  A6: "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.",
+  A5: "safe-chains did not approve this edit: it had invalid or missing paths.",
+  A6: "safe-chains did not approve this edit: it changes OpenCode's settings or plugins, which could turn safe-chains off.",
   E1: "safe-chains did not respond; confirm before running this command.",
   E2: "safe-chains: shell call had invalid or missing command arguments; confirm before running.",
   E3: "safe-chains: OpenCode did not provide a valid project directory; confirm before running.",
@@ -2089,7 +2089,7 @@ fn capture_edit_opencode_json_a6(fx: &ScreenFixture, opencode: &Path) {
     let after_no_screen = screen.render_text();
     finish_pty(session);
     let raw_str = String::from_utf8_lossy(&raw).into_owned();
-    let a6 = "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
+    let a6 = "safe-chains did not approve this edit: it changes OpenCode's settings or plugins, which could turn safe-chains off.";
     let saw_a6 = raw_str.contains(a6) || raw_str.contains("turn safe-chains off") || raw_str.contains("confirm before running");
     if !saw_a6 {
         eprintln!("NOTE: OpenCode v2.3.0 TUI hid A6 on edit opencode.json prompt");
@@ -3404,7 +3404,7 @@ try {
   );
   assert.equal(directPerms.length, 1, `direct execute move must prompt: ${JSON.stringify(directPerms)}`);
   assert.equal(directPerms[0].action, "execute");
-  assert.ok(String(directPerms[0].message ?? "").includes("move this session"), `unexpected msg: ${JSON.stringify(directPerms[0])}`);
+  assert.ok(String(directPerms[0].message ?? "").includes("bypass safe-chains"), `unexpected msg: ${JSON.stringify(directPerms[0])}`);
   const afterDirect = (await api("GET", `/api/session/${sess.id}`)).json.data;
   assert.equal(afterDirect.location.directory, projA, "session must not move when execute is rejected");
 

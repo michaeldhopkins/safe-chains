@@ -682,3 +682,67 @@ fn folder_edit_targets_holding_protected_files_ask_as_rm_rf_does() {
     assert_eq!(fixture.check(&envs, "sub_clean"), "allow", "clean folder must allow");
     assert_eq!(fixture.shell(&envs, "rm -rf sub_clean"), "allow", "rm -rf clean folder must allow");
 }
+
+fn edit_answer(fixture: &Fixture, deny: bool, envelope: &str) -> serde_json::Value {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_safe-chains"));
+    command.args(["hook", "opencode", "--check-edit"]);
+    if deny {
+        command.arg("--deny-unapproved");
+    }
+    command
+        .current_dir(&fixture.project)
+        .env_clear()
+        .env("HOME", &fixture.home)
+        .env("PATH", "/usr/bin:/bin")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().expect("spawn");
+    child.stdin.take().expect("stdin").write_all(envelope.as_bytes()).expect("write");
+    let output = child.wait_with_output().expect("wait");
+    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
+        panic!("{err}: stdout={} stderr={}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
+    })
+}
+
+#[test]
+fn a_hard_deny_stops_the_edit_and_an_ask_does_not_say_to_confirm() {
+    let fixture = Fixture::new();
+    let envelope = |paths: &[&str]| serde_json::json!({ "cwd": fixture.project, "root": fixture.project, "paths": paths }).to_string();
+    let ask = edit_answer(&fixture, false, &envelope(&[".git/hooks/pre-commit"]));
+    let ask_msg = ask["message"].as_str().expect("ask message");
+    assert_eq!(ask["effect"], "ask");
+    assert!(ask_msg.starts_with("safe-chains did not approve this edit:"), "{ask_msg}");
+    assert!(ask_msg.contains("it targets a protected path."), "{ask_msg}");
+    assert!(!ask_msg.contains("confirm before running"), "{ask_msg}");
+
+    let deny = edit_answer(&fixture, true, &envelope(&[".git/hooks/pre-commit"]));
+    let deny_msg = deny["message"].as_str().expect("deny message");
+    assert_eq!(deny["effect"], "deny");
+    assert!(deny_msg.starts_with("safe-chains stopped this edit:"), "{deny_msg}");
+    assert!(deny_msg.contains("it targets a protected path."), "{deny_msg}");
+    assert!(!deny_msg.contains("confirm before running"), "{deny_msg}");
+
+    let settings = edit_answer(&fixture, false, &envelope(&["opencode.json"]));
+    let settings_msg = settings["message"].as_str().expect("settings message");
+    assert!(settings_msg.contains("it changes OpenCode's settings or plugins, which could turn safe-chains off."), "{settings_msg}");
+    let rules = edit_answer(&fixture, false, &envelope(&[".safe-chains.toml"]));
+    let rules_msg = rules["message"].as_str().expect("rules message");
+    assert!(rules_msg.contains("it changes safe-chains' rules or program."), "{rules_msg}");
+
+    let invalid = serde_json::json!({ "cwd": "relative", "root": fixture.project, "paths": ["x"] }).to_string();
+    for stopped in [false, true] {
+        let body = edit_answer(&fixture, stopped, &invalid);
+        let msg = body["message"].as_str().expect("invalid message");
+        let prefix = if stopped { "safe-chains stopped this edit:" } else { "safe-chains did not approve this edit:" };
+        assert_eq!(body["effect"], if stopped { "deny" } else { "ask" });
+        assert!(msg.starts_with(prefix), "{msg}");
+        assert!(msg.contains("it had invalid or missing paths."), "{msg}");
+        assert!(!msg.contains("confirm before running"), "{msg}");
+    }
+    let broken = edit_answer(&fixture, true, "not json");
+    let broken_msg = broken["message"].as_str().expect("broken message");
+    assert!(broken_msg.starts_with("safe-chains stopped this edit:"), "{broken_msg}");
+    assert!(broken_msg.contains("it had invalid or missing paths."), "{broken_msg}");
+    assert!(!broken_msg.contains("confirm before running"), "{broken_msg}");
+}

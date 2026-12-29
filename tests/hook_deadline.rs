@@ -56,7 +56,10 @@ fn cursor_setup_writes_fail_closed_and_tells_about_an_entry_without_it() {
     let old = r#"{"version":1,"hooks":{"beforeShellExecution":[{"command":"safe-chains hook cursor","timeout":30}]}}"#;
     std::fs::write(&path, old).expect("write the old entry");
     let (stdout, stderr, _) = setup();
-    assert!(format!("{stdout}{stderr}").contains("\"failClosed\": true"), "not told: {stdout}{stderr}");
+    let told = format!("{stdout}{stderr}");
+    assert!(told.contains("lacks \"failClosed\": true"), "not told: {told}");
+    assert!(told.contains("Cursor will run commands if the hook fails"), "not told: {told}");
+    assert!(!told.contains("already configured"), "a fail-open entry is not already configured: {told}");
     assert_eq!(std::fs::read_to_string(&path).expect("read"), old, "the person's file is theirs");
 }
 

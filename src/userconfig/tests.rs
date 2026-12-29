@@ -204,6 +204,7 @@ fn every_error_says_nothing_changed() {
         EditError::WriteFailed("x".into()),
         EditError::CannotEditCleanly,
         EditError::LevelInCommand,
+        EditError::AlongsideAnother("bin/dev".into()),
     ];
     for e in errors {
         let text = e.to_string();

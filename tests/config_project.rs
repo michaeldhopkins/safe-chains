@@ -105,7 +105,8 @@ fn a_stale_pin_changes_nothing() {
     std::fs::write(home.path().join(".config/safe-chains.toml"), &user_bytes).unwrap();
     let run = safe_chains(home.path(), proj.path(), &["config", "add", "bin/dev"]);
     assert!(!run.ok, "{}", run.stdout);
-    assert!(run.stderr.contains("safe-chains trust"), "{}", run.stderr);
+    assert!(run.stderr.contains(&format!("safe-chains trust {dir}")), "{}", run.stderr);
+    assert!(!run.stderr.contains("as it stands"), "{}", run.stderr);
     assert!(run.stderr.contains("Nothing was changed."));
     assert_eq!(std::fs::read(proj.path().join(".safe-chains.toml")).unwrap(), project_bytes);
     assert_eq!(std::fs::read(home.path().join(".config/safe-chains.toml")).unwrap(), user_bytes.as_bytes());
@@ -118,10 +119,13 @@ fn a_project_file_nobody_pinned_is_neither_added_to_nor_offered_a_pin() {
     stand_in(proj.path());
     let planted = b"[[command]]\nname = \"zzplanted\"\ntolerate_unknown_long = true\n";
     std::fs::write(proj.path().join(".safe-chains.toml"), planted).unwrap();
+    let dir = std::fs::canonicalize(proj.path()).unwrap();
+    let dir = dir.to_str().unwrap();
     for args in [&["config", "add", "bin/dev"][..], &["--suggest", "zznewtool run"][..]] {
         let run = safe_chains(home.path(), proj.path(), args);
         assert!(!run.ok, "{}", run.stdout);
-        assert!(run.stderr.contains("safe-chains trust"), "{}", run.stderr);
+        assert!(run.stderr.contains(&format!("safe-chains trust {dir}")), "{}", run.stderr);
+        assert!(!run.stderr.contains("as it stands"), "{}", run.stderr);
         assert!(!run.stdout.contains("[[trusted]]"), "{}", run.stdout);
     }
     assert_eq!(std::fs::read(proj.path().join(".safe-chains.toml")).unwrap(), planted);
@@ -197,6 +201,47 @@ fn a_link_out_of_a_linked_project_is_still_refused() {
     assert!(run.stderr.contains("Nothing was changed."));
     assert_eq!(project(&proj), "");
     assert_eq!(user_config(home.path()), "");
+}
+
+#[test]
+fn two_project_scripts_are_not_called_outside_the_project() {
+    let home = tempfile::tempdir().unwrap();
+    let proj = tempfile::tempdir().unwrap();
+    stand_in(proj.path());
+    std::fs::write(proj.path().join("bin/other"), "#!/bin/sh\n").unwrap();
+    let run = safe_chains(home.path(), proj.path(), &["config", "add", "bin/dev && bin/other"]);
+    assert!(!run.ok, "{}", run.stdout);
+    assert!(run.stderr.contains("cannot be added alongside another command"), "{}", run.stderr);
+    assert!(run.stderr.contains("Add one project script at a time"), "{}", run.stderr);
+    assert!(!run.stderr.contains("outside this project"), "{}", run.stderr);
+    assert!(run.stderr.contains("Nothing was changed."));
+    assert_eq!(project(proj.path()), "");
+    assert_eq!(user_config(home.path()), "");
+}
+
+#[test]
+fn a_valid_toml_file_with_a_bad_shape_is_not_called_invalid_toml() {
+    let home = tempfile::tempdir().unwrap();
+    let proj = tempfile::tempdir().unwrap();
+    stand_in(proj.path());
+    std::fs::write(proj.path().join(".safe-chains.toml"), "command = \"foo\"\n").unwrap();
+    let run = safe_chains(home.path(), proj.path(), &["config", "add", "bin/dev"]);
+    assert!(!run.ok, "{}", run.stdout);
+    assert!(run.stderr.contains("does not load"), "{}", run.stderr);
+    assert!(run.stderr.contains("`command` must be a list of [[command]] tables"), "{}", run.stderr);
+    assert!(!run.stderr.contains("not valid TOML"), "{}", run.stderr);
+    assert!(run.stderr.contains("Nothing was changed."));
+}
+
+#[test]
+fn config_add_help_defaults_level_to_developer() {
+    let home = tempfile::tempdir().unwrap();
+    let proj = tempfile::tempdir().unwrap();
+    let run = safe_chains(home.path(), proj.path(), &["config", "add", "--help"]);
+    let text = format!("{}{}", run.stdout, run.stderr);
+    assert!(run.ok, "{text}");
+    assert!(text.contains("[default: developer]"), "{text}");
+    assert!(!text.contains("[default: safe-write]"), "{text}");
 }
 
 #[test]

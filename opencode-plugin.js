@@ -18,9 +18,9 @@ const MSG_REPEATED_CALL_ID = "safe-chains: OpenCode reused a call ID; confirm be
 const MSG_MISSING_SESSION = "safe-chains: OpenCode did not provide a session for this call; confirm before running.";
 const MSG_SESSION_MOVED = "safe-chains: the session's directory changed after OpenCode started; confirm before running.";
 const MSG_UNCONFIRMED_ORIGIN = "safe-chains: could not confirm where this session started; confirm before running.";
-const MSG_INVALID_EDIT = "safe-chains: file edit had invalid or missing paths; confirm before running.";
-const MSG_PROTECTED_EDIT = "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
-const MSG_EXECUTE_CODE_MODE = "safe-chains: execute runs JavaScript that can move this session out of safe-chains; confirm before running.";
+const MSG_INVALID_EDIT = "safe-chains did not approve this edit: it had invalid or missing paths.";
+const MSG_PROTECTED_EDIT = "safe-chains did not approve this edit: it changes OpenCode's settings or plugins, which could turn safe-chains off.";
+const MSG_EXECUTE_CODE_MODE = "safe-chains: execute runs JavaScript that can bypass safe-chains; confirm before running.";
 const MSG_COMMAND_CHANGED = "safe-chains: the command changed after safe-chains checked it; confirm before running.";
 
 const EDIT_TOOLS = new Set([

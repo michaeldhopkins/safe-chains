@@ -259,6 +259,15 @@ fn project_config_unknown_keys_are_refused_with_file_key_and_line() {
         assert!(res.stderr.contains(".safe-chains.toml"), "{label}: stderr missing `.safe-chains.toml`:\n{}", res.stderr);
         assert!(res.stderr.contains(bad_key), "{label}: stderr missing key `{bad_key}`:\n{}", res.stderr);
         assert!(res.stderr.contains(&format!("line {line_num}")), "{label}: stderr missing `line {line_num}`:\n{}", res.stderr);
+        assert!(res.stderr.contains("Warning: ignoring `"), "{label}: stderr missing warning:\n{}", res.stderr);
+        assert!(!res.stderr.contains("ignoring rejected project config"), "{label}: {}", res.stderr);
+
+        let trust = run_cli(home.path(), proj.path(), &["trust", "."]);
+        assert!(!trust.ok, "{label}: trust must refuse the project config: {}", trust.stdout);
+        assert!(trust.stderr.contains("safe-chains trust:"), "{label}: {}", trust.stderr);
+        assert!(trust.stderr.contains("refusing"), "{label}: {}", trust.stderr);
+        assert!(trust.stderr.contains(bad_key), "{label}: trust missing key `{bad_key}`:\n{}", trust.stderr);
+        assert!(trust.stderr.contains(&format!("line {line_num}")), "{label}: trust missing line:\n{}", trust.stderr);
 
         let list_res = run_cli(home.path(), proj.path(), &["config", "list"]);
         assert!(!list_res.ok, "{label}: config list must refuse the project config: {}", list_res.stdout);
@@ -267,6 +276,8 @@ fn project_config_unknown_keys_are_refused_with_file_key_and_line() {
             "{label}: config list must report project config error:\n{}",
             list_res.stdout
         );
+        assert!(list_res.stdout.contains("ignored:"), "{label}: {}", list_res.stdout);
+        assert!(!list_res.stdout.contains("refused:"), "{label}: {}", list_res.stdout);
 
         let suggest_res = run_cli(home.path(), proj.path(), &["--suggest", "zzother"]);
         assert!(!suggest_res.ok, "{label}: --suggest must refuse project config with unknown key");

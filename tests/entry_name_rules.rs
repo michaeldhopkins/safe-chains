@@ -172,6 +172,7 @@ fn dot_builtin_sub_after_flags_exe_suffixes_and_package_runners_are_refused() {
     assert_ne!(exp_code, 0, "--explain must refuse SubAfterFlags");
     assert!(!exp_out.contains("config add"), "--explain must not advise config add for SubAfterFlags:\n{exp_out}");
     let shared = sug_err.trim();
+    assert!(shared.contains("cannot scope"), "shared sentence: {shared}");
     assert!(add_err.contains(shared), "config add and --suggest must share sentence:\nadd={add_err}\nsug={sug_err}");
     assert!(exp_out.contains(shared), "--explain and --suggest must share sentence:\nexp={exp_out}\nsug={sug_err}");
 }

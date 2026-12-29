@@ -264,22 +264,33 @@ const NAMED_ALLOWED_IN_SENTENCE: &[&str] = &["ls", "find"];
 
 const WRITES_IN_THE_FOLDER: &[&str] = &["echo x > notes.md", "touch notes.md", "mkdir sub", "cargo build", "git commit -am x"];
 
+const FOLDER_REMEDY: &str = "No folder was named, so safe-chains did not approve this here. Run it again with `working_directory` set.";
+
 #[test]
 fn docs_and_refusal_share_the_same_truthful_unknown_folder_sentence() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let safety = std::fs::read_to_string(root.join("docs/src/safety-levels.md")).expect("read safety-levels.md");
+    assert!(safety.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "safety-levels.md missing the `none` sentence");
     for rel in ["docs/src/configuration.md", "docs/src/security.md", "docs/src/safety-levels.md"] {
         let content = std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("read {rel}: {e}"));
-        assert!(content.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "{rel} missing shared sentence");
         assert!(!content.contains("approves nothing that reads or writes"), "{rel} still overclaims");
         assert!(!content.contains("nothing that reads or writes in an unnamed folder"), "{rel} still overclaims");
         assert!(!content.contains("Nothing that reads or writes in the folder"), "{rel} still overclaims");
         assert!(!content.contains("reading or writing files there is not approved"), "{rel} still overclaims");
     }
     let config_doc = std::fs::read_to_string(root.join("docs/src/configuration.md")).expect("read configuration.md");
+    assert!(!config_doc.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "configuration.md states the `none` list as general Cursor behavior");
+    assert!(config_doc.contains(FOLDER_REMEDY), "docs/src/configuration.md missing folder remedy");
     assert!(config_doc.contains(CONFIG_REMEDY_SENTENCE), "docs/src/configuration.md missing remedy sentence");
+    let security = std::fs::read_to_string(root.join("docs/src/security.md")).expect("read security.md");
+    assert!(!security.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "security.md states the `none` list as general Cursor behavior");
+    assert!(!security.contains("`cat config`"), "security.md still claims `cat config` is unapproved");
+    assert!(!security.contains("`grep -r KEY`"), "security.md still claims `grep -r KEY` is unapproved");
+    assert!(!security.contains("`git status`"), "security.md still claims `git status` is unapproved");
     let cursor = safe_chains::targets::find("cursor").expect("cursor target");
     let remedy = cursor.hook_format().expect("cursor format").folder_remedy().expect("cursor folder remedy");
-    assert!(remedy.contains(SHARED_UNKNOWN_FOLDER_SENTENCE), "cursor folder_remedy missing shared sentence: {remedy}");
+    assert!(remedy.contains(FOLDER_REMEDY), "cursor folder_remedy missing shared sentence: {remedy}");
+    assert!(!remedy.contains("`cat config`") && !remedy.contains("`git status`") && !remedy.contains("`grep -r KEY`"), "{remedy}");
     assert!(!remedy.contains("reading or writing files there is not approved"), "cursor folder_remedy still overclaims: {remedy}");
 
     let fixture = Fixture::new();
@@ -356,6 +367,25 @@ fn working_directory_remedy_appears_only_when_the_unnamed_folder_caused_the_refu
         assert!(!agent.contains("working_directory"), "`{other_reason}` must not offer working_directory: {agent}");
         assert!(!user.contains("working_directory"), "`{other_reason}` user_message must not offer working_directory: {user}");
     }
+}
+
+#[test]
+fn an_unnamed_folder_write_at_reads_does_not_claim_reads_are_unapproved() {
+    let fixture = Fixture::new();
+    let (stdout, stderr, code) = hooks::run_hook_in(
+        &["hook", "cursor", "--unknown-folder=reads"],
+        &fixture.envelope("touch x").to_string(),
+        Some(&fixture.project),
+        Some(fixture.home.path()),
+    );
+    assert_eq!(code, 0, "{stderr}");
+    let body: Value = serde_json::from_str(stdout.trim()).unwrap_or_else(|e| panic!("{e}: {stdout}"));
+    assert_eq!(body["permission"], "deny", "{body}");
+    let agent = body["agent_message"].as_str().unwrap_or_default();
+    assert!(agent.contains(FOLDER_REMEDY), "{agent}");
+    assert!(!agent.contains("git status"), "{agent}");
+    assert!(!agent.contains("cat config"), "{agent}");
+    assert!(!agent.contains("grep -r KEY"), "{agent}");
 }
 
 fn run_cursor_with_deadline(

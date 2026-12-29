@@ -193,7 +193,7 @@ pub enum ConfigAction {
         #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]
         command: Vec<String>,
         /// How much the command may do: paranoid, reader, editor or developer. The older names inert, safe-read and safe-write still work.
-        #[arg(long, default_value = "safe-write")]
+        #[arg(long, default_value = "developer")]
         level: String,
     },
     /// Remove a command entry or a grant from ~/.config/safe-chains.toml.

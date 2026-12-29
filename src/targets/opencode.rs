@@ -76,6 +76,10 @@ impl Target for OpenCodeTarget {
     }
 }
 
+pub fn invalid_edit_message(deny: bool) -> String {
+    edit::invalid_edit_sentence(deny)
+}
+
 const PLUGIN_SOURCE: &str = include_str!("../../opencode-plugin.js");
 
 const LEGACY_PLUGIN_SHA256: &[&str] = &[
@@ -314,6 +318,17 @@ mod tests {
         let outcome = target().install(dir.path()).unwrap();
         assert!(matches!(outcome, InstallOutcome::Skipped { .. }));
         assert!(!dir.path().join(".config/opencode").exists());
+    }
+
+    #[test]
+    fn the_plugin_asks_with_the_edit_sentences_and_names_an_execute_bypass() {
+        assert!(PLUGIN_SOURCE.contains("safe-chains did not approve this edit: it had invalid or missing paths."));
+        assert!(PLUGIN_SOURCE.contains(
+            "safe-chains did not approve this edit: it changes OpenCode's settings or plugins, which could turn safe-chains off."
+        ));
+        assert!(PLUGIN_SOURCE.contains("safe-chains: execute runs JavaScript that can bypass safe-chains; confirm before running."));
+        assert!(!PLUGIN_SOURCE.contains("move this session"));
+        assert!(!PLUGIN_SOURCE.contains("file edit had invalid or missing paths; confirm before running."));
     }
 
     #[test]

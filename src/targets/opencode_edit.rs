@@ -10,12 +10,18 @@ use crate::engine::resolve::{locus, regions};
 use crate::pathctx;
 use crate::targets::{GatedPolicy, HookDirs, HookFormat, HookInput, HookResponse, ParseError, hook_dirs};
 
-pub(crate) const MSG_INVALID_EDIT: &str = "safe-chains: file edit had invalid or missing paths; confirm before running.";
-pub(crate) const MSG_PROTECTED_OPENCODE_EDIT: &str =
-    "safe-chains: this edit changes OpenCode's settings or plugins, which could turn safe-chains off; confirm before running.";
-pub(crate) const MSG_PROTECTED_SAFE_CHAINS_EDIT: &str =
-    "safe-chains: this edit changes safe-chains' rules or program; confirm before running.";
-pub(crate) const MSG_PROTECTED_REGION_EDIT: &str = "safe-chains: this edit targets a protected path; confirm before running.";
+const INVALID_PATHS: &str = "it had invalid or missing paths.";
+const OPENCODE_SETTINGS: &str = "it changes OpenCode's settings or plugins, which could turn safe-chains off.";
+const SAFE_CHAINS_RULES: &str = "it changes safe-chains' rules or program.";
+const PROTECTED_PATH: &str = "it targets a protected path.";
+
+pub(crate) fn edit_sentence(reason: &str, deny: bool) -> String {
+    if deny { format!("safe-chains stopped this edit: {reason}") } else { format!("safe-chains did not approve this edit: {reason}") }
+}
+
+pub(crate) fn invalid_edit_sentence(deny: bool) -> String {
+    edit_sentence(INVALID_PATHS, deny)
+}
 
 const OPENCODE_SEGMENT_NAMES: &[&str] = &["opencode.json", "opencode.jsonc", ".opencode"];
 
@@ -28,12 +34,12 @@ pub(crate) enum ProtectionKind {
 }
 
 impl ProtectionKind {
-    fn message(self) -> &'static str {
+    fn reason(self) -> &'static str {
         match self {
             ProtectionKind::Safe => "",
-            ProtectionKind::OpenCode => MSG_PROTECTED_OPENCODE_EDIT,
-            ProtectionKind::SafeChains => MSG_PROTECTED_SAFE_CHAINS_EDIT,
-            ProtectionKind::ProtectedRegion => MSG_PROTECTED_REGION_EDIT,
+            ProtectionKind::OpenCode => OPENCODE_SETTINGS,
+            ProtectionKind::SafeChains => SAFE_CHAINS_RULES,
+            ProtectionKind::ProtectedRegion => PROTECTED_PATH,
         }
     }
 }
@@ -197,7 +203,8 @@ pub(crate) fn check_edit_paths(
     explicit_root: Option<&str>,
     deny_unapproved: bool,
 ) -> Result<Option<HookResponse>, ParseError> {
-    let env: CheckEditEnvelope = super::super::envelope(stdin).map_err(|_| ParseError::unparseable(MSG_INVALID_EDIT))?;
+    let deny = deny_unapproved && format.gated_policy() == GatedPolicy::Deny;
+    let env: CheckEditEnvelope = super::super::envelope(stdin).map_err(|_| ParseError::unparseable(invalid_edit_sentence(deny)))?;
     let Some(cwd_str) = env.cwd.as_deref().filter(|c| !c.is_empty() && Path::new(c).is_absolute()) else {
         return Ok(None);
     };
@@ -231,12 +238,8 @@ pub(crate) fn check_edit_paths(
     if worst == ProtectionKind::Safe {
         return Ok(Some(HookResponse { stdout: serde_json::json!({ "effect": "allow" }).to_string(), exit_code: 0 }));
     }
-    let msg = worst.message();
-    if deny_unapproved && format.gated_policy() == GatedPolicy::Deny {
-        Ok(Some(format.render_deny(msg)))
-    } else {
-        Ok(Some(format.render_ask(msg)))
-    }
+    let msg = edit_sentence(worst.reason(), deny);
+    if deny { Ok(Some(format.render_deny(&msg))) } else { Ok(Some(format.render_ask(&msg))) }
 }
 
 #[cfg(test)]
@@ -288,6 +291,24 @@ mod tests {
         let fmt = OpenCodeTarget.hook_format().expect("fmt");
         let bad = check_edit_paths(fmt, r#"{"cwd":"rel","paths":["a"]}"#, None, false).expect("check");
         assert!(bad.is_none());
+    }
+
+    #[test]
+    fn an_edit_safe_chains_will_not_approve_uses_one_sentence_for_ask_and_one_for_deny() {
+        let reasons = [
+            "it had invalid or missing paths.",
+            "it changes OpenCode's settings or plugins, which could turn safe-chains off.",
+            "it changes safe-chains' rules or program.",
+            "it targets a protected path.",
+        ];
+        for reason in reasons {
+            let ask = edit_sentence(reason, false);
+            let deny = edit_sentence(reason, true);
+            assert_eq!(ask, format!("safe-chains did not approve this edit: {reason}"));
+            assert_eq!(deny, format!("safe-chains stopped this edit: {reason}"));
+            assert!(!ask.contains(';') && !deny.contains(';'), "{ask} {deny}");
+            assert!(!ask.contains("confirm before running") && !deny.contains("confirm before running"));
+        }
     }
 
     proptest! {
