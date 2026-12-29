@@ -242,25 +242,41 @@ pub(super) fn check_spelling(command: &str, entry: &crate::suggest::GeneratedEnt
         }
         return Err(EditError::OddName(entry.name.clone()));
     }
-    let words = shell_words::split(command).unwrap_or_default();
-    for (at, word) in words.iter().enumerate() {
-        let names_it = word == &entry.name || word.ends_with(&format!("/{}", entry.name));
-        if !names_it || at > 0 && !matches!(words[at - 1].as_str(), "|" | "&&" | "||" | ";") {
+    let suffix = format!("/{}", entry.name);
+    for words in crate::suggest::simple_command_words(command) {
+        let Some((head, rest)) = words.split_first() else { continue };
+        if head != &entry.name && !head.ends_with(&suffix) {
             continue;
         }
-        if word.contains('/') {
-            return Err(EditError::PathSpelled(word.clone()));
+        if head.contains('/') {
+            return Err(EditError::PathSpelled(head.clone()));
         }
-        let rest = &words[at + 1..];
-        let hidden = rest.first().is_some_and(|w| w.starts_with('-'))
-            && rest
-                .iter()
-                .take_while(|w| !matches!(w.as_str(), "|" | "&&" | "||" | ";"))
-                .any(|w| crate::suggest::is_sub_word(w));
-        if hidden && entry.subs.is_empty() {
-            let sub = rest.iter().find(|w| crate::suggest::is_sub_word(w)).cloned().unwrap_or_default();
+        if entry.subs.is_empty()
+            && let Some(sub) = hidden_sub_in_args(rest)
+        {
             return Err(EditError::SubAfterFlags(entry.name.clone(), sub));
         }
     }
     Ok(())
+}
+
+pub(super) fn hidden_sub(command: &str, name: &str) -> Option<String> {
+    let suffix = format!("/{name}");
+    for words in crate::suggest::simple_command_words(command) {
+        let Some((head, rest)) = words.split_first() else { continue };
+        if head != name && !head.ends_with(&suffix) {
+            continue;
+        }
+        if let Some(sub) = hidden_sub_in_args(rest) {
+            return Some(sub);
+        }
+    }
+    None
+}
+
+fn hidden_sub_in_args(rest: &[String]) -> Option<String> {
+    if !rest.first().is_some_and(|w| w.starts_with('-')) {
+        return None;
+    }
+    rest.iter().find(|w| crate::suggest::is_sub_word(w)).cloned()
 }

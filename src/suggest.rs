@@ -132,6 +132,17 @@ fn entry_for(name: String, uses: &[Observed]) -> GeneratedEntry {
     GeneratedEntry { name, standalone: Vec::new(), max_positional: 0, level, subs }
 }
 
+/// Every simple command's evaluated words (leading env assignments already stripped by the CST
+/// parser), in order across pipelines, chains, compound blocks, and substitutions.
+pub(crate) fn simple_command_words(command: &str) -> Vec<Vec<String>> {
+    let Some(script) = cst::parse(command) else {
+        return Vec::new();
+    };
+    let mut simples = Vec::new();
+    collect_script(&script, &mut simples);
+    simples.into_iter().map(|sc| sc.words.iter().map(Word::eval).collect()).collect()
+}
+
 /// A word that reads as a subcommand name: lower-case letters, digits, `-`, `_` and `:`, starting
 /// with a letter. A path, a number, a URL, or anything with a dot or a space is an argument.
 pub(crate) fn is_sub_word(word: &str) -> bool {

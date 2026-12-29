@@ -383,6 +383,10 @@ fn an_entry_approves_no_more_than_the_command_shown() {
         ("/usr/bin/zzevil build", "PathSpelled"),
         ("zzmytool -o out.txt run", "SubAfterFlags"),
         ("zzmytool --config x.toml sync", "SubAfterFlags"),
+        ("FOO=1 zzmytool -f destroy", "SubAfterFlags"),
+        ("FOO=1 BAR=2 zzmytool --config x.toml sync", "SubAfterFlags"),
+        ("echo ok && FOO=1 zzmytool -f destroy", "SubAfterFlags"),
+        ("FOO=1 /usr/bin/zzevil build", "PathSpelled"),
         ("", "Unparseable"),
     ] {
         let err = edit::add_entry("", command, "SafeWrite").unwrap_err();

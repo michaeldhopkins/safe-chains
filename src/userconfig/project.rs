@@ -83,35 +83,11 @@ fn project_file(start: &Path, command: &str) -> Result<Option<PathBuf>, EditErro
 }
 
 fn program_words(command: &str) -> Vec<String> {
-    let Ok(words) = shell_words::split(command) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    let mut at_program = true;
-    for word in words {
-        if matches!(word.as_str(), "|" | "&&" | "||" | ";" | "&") {
-            at_program = true;
-            continue;
-        }
-        if !at_program {
-            continue;
-        }
-        if is_assignment(&word) {
-            continue;
-        }
-        if word.contains('/') {
-            out.push(word);
-        }
-        at_program = false;
-    }
-    out
-}
-
-fn is_assignment(word: &str) -> bool {
-    let Some((name, _)) = word.split_once('=') else {
-        return false;
-    };
-    !name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    suggest::simple_command_words(command)
+        .into_iter()
+        .filter_map(|words| words.into_iter().next())
+        .filter(|word| word.contains('/'))
+        .collect()
 }
 
 enum Place {
@@ -202,33 +178,13 @@ fn drafted(command: &str, level: &str, file: &Path) -> Result<Option<Draft>, Edi
         return Err(EditError::BuiltIn(vec![basename.to_string()]));
     }
     if entries[0].subs.is_empty()
-        && let Some(sub) = hidden_sub(command, basename)
+        && let Some(sub) = guard::hidden_sub(command, basename)
     {
         return Err(EditError::SubAfterFlags(basename.to_string(), sub));
     }
     entries[0].name = name.to_string();
     entries[0].level = level.to_string();
     Ok(Some(Draft { entries, also }))
-}
-
-fn hidden_sub(command: &str, basename: &str) -> Option<String> {
-    let words = shell_words::split(command).ok()?;
-    for (at, word) in words.iter().enumerate() {
-        let names_it = word == basename || word.ends_with(&format!("/{basename}"));
-        if !names_it || at > 0 && !matches!(words[at - 1].as_str(), "|" | "&&" | "||" | ";") {
-            continue;
-        }
-        let rest = &words[at + 1..];
-        let hidden = rest.first().is_some_and(|w| w.starts_with('-'))
-            && rest
-                .iter()
-                .take_while(|w| !matches!(w.as_str(), "|" | "&&" | "||" | ";"))
-                .any(|w| suggest::is_sub_word(w));
-        if hidden {
-            return rest.iter().find(|w| suggest::is_sub_word(w)).cloned();
-        }
-    }
-    None
 }
 
 fn prepare(start: &Path, entries: &[GeneratedEntry], also: &[String]) -> Result<Prepared, EditError> {
