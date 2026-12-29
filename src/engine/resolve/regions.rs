@@ -933,9 +933,9 @@ mod tests {
         // No workspace context → no adjacency (fail-closed).
         assert_ne!(classify_text("~/projects/branchdiff/src/main.rs").read_locus, LocalLocus::Adjacent);
 
-        // A workspace under a hidden state dir (e.g. ~/.purview/upkeep/foo/workspace) has no adjacent peers,
+        // A workspace under a hidden state dir (e.g. ~/.state/jobs/foo/workspace) has no adjacent peers,
         // while ~/.worktrees/<name> keeps peer adjacency.
-        assert_ne!(ws("~/.purview/upkeep/foo-deps/workspace", "~/.purview/upkeep/foo-deps/recheck").write_locus, LocalLocus::Adjacent);
+        assert_ne!(ws("~/.state/jobs/foo-deps/workspace", "~/.state/jobs/foo-deps/recheck").write_locus, LocalLocus::Adjacent);
         assert_eq!(ws("~/.worktrees/a", "~/.worktrees/b/src/lib.rs").write_locus, LocalLocus::Adjacent);
     }
 

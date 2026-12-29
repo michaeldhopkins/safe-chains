@@ -313,10 +313,10 @@ mod tests {
         assert_eq!(w.eval(), "__SAFE_CHAINS_CMDSUB__");
     }
 
-    /// P9744. The classifier's stand-in must not be a string a substitution can produce.
+    /// The classifier's stand-in must not be a string a substitution can produce.
     /// `/$(cmd)` evaluates to `/` plus [`UNPINNABLE`], which used to be the stand-in itself.
     #[test]
-    fn p9744_the_path_stand_in_is_not_a_substitution() {
+    fn the_path_stand_in_is_not_a_substitution() {
         assert_ne!(PATH_STANDIN, format!("/{UNPINNABLE}"));
         assert!(!PATH_STANDIN.contains(UNPINNABLE));
         assert!(argument_hides_a_substitution(&format!("/{UNPINNABLE}")));

@@ -46,7 +46,7 @@ fn relative_from(dir: &Path, target: &str) -> String {
 
 const TARGETS: [&str; 8] = [
     "@/src/a.txt", "@/src/new.txt", "@/.git/hooks/pre-commit", "@/.git/config", "/etc/hosts", "/etc/ssh/ssh_config", "/usr/bin/true",
-    "/etc/p213-missing",
+    "/etc/sym-missing",
 ];
 
 const COMMANDS: [&str; 7] = ["cat {}", "echo x > {}", "head -n 1 {}", "cp src/a.txt {}", "chmod 644 {}", "touch {}", "wc -l {}"];
@@ -105,7 +105,7 @@ fn a_write_through_a_link_out_of_the_project_is_refused() {
     let p = project();
     symlink("/etc/hosts", format!("{}/rc", p.root)).expect("link");
     symlink("/etc", format!("{}/sys", p.root)).expect("link");
-    for cmd in ["echo x > rc", "cp src/a.txt rc", "touch sys/p213-new", "echo x > ./sys/../etc/hosts"] {
+    for cmd in ["echo x > rc", "cp src/a.txt rc", "touch sys/sym-new", "echo x > ./sys/../etc/hosts"] {
         assert!(!at(&p, cmd).is_allowed(), "{cmd} was approved");
     }
 }
@@ -194,7 +194,7 @@ fn a_glob_matching_a_link_out_of_the_project_is_judged_through_it() {
 #[test]
 fn a_dangling_link_out_of_the_project_is_judged_at_its_target() {
     let p = project();
-    symlink("/etc/p213-missing", format!("{}/w", p.root)).expect("link");
+    symlink("/etc/sym-missing", format!("{}/w", p.root)).expect("link");
     assert!(!at(&p, "echo x > w").is_allowed());
 }
 

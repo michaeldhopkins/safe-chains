@@ -4,12 +4,12 @@ fn check(cmd: &str) -> bool {
     is_safe_command(cmd)
 }
 
-/// Review of P9744. awk ends a `#` comment at the newline whatever precedes it, but the literal
+/// awk ends a `#` comment at the newline whatever precedes it, but the literal
 /// scanner reads a `"` or `/` inside the comment as opening a literal and `\` as escaping the
 /// newline, so it blanked the next line. `/usr/bin/awk` runs the `system` call. A backslash
 /// before a newline, and a `#` that cannot be proved a plain comment, make the program unreadable.
 #[test]
-fn review_p9744_a_comment_cannot_hide_the_next_line_from_the_awk_checks() {
+fn a_comment_cannot_hide_the_next_line_from_the_awk_checks() {
     for cmd in [
         "awk 'BEGIN { # \"\\\\\\\nsystem(\"echo RAN\") }'",
         "awk '# \"\\\\\\\nBEGIN { system(\"echo RAN\") }'",
@@ -25,10 +25,10 @@ fn review_p9744_a_comment_cannot_hide_the_next_line_from_the_awk_checks() {
     assert!(check("awk '{ print $1 } # first column' file"));
 }
 
-/// Review of P9744. `node --check` prints the offending source line of the file it parses, the
+/// `node --check` prints the offending source line of the file it parses, the
 /// same leak as `ruby -c`, so its operand is put through the secret check, as is `deno check`'s.
 #[test]
-fn review_p9744_node_check_does_not_read_a_secret() {
+fn node_check_does_not_read_a_secret() {
     for cmd in [
         "node --check ~/.ssh/id_ed25519", "node -c ~/.ssh/id_ed25519", "node --check ~/.netrc", "node --check /root/.aws/credentials",
         "node -c ./sshdir/id_ed25519", "node --check .env", "node --check=~/.netrc", "node -c~/.netrc",
@@ -49,13 +49,13 @@ fn review_p9744_node_check_does_not_read_a_secret() {
     }
 }
 
-/// P9744. An awk program is refused when the spelled or the shell-unescaped text runs a command,
+/// An awk program is refused when the spelled or the shell-unescaped text runs a command,
 /// and when the word is the untagged substitution placeholder. Ruby's script operand is a read,
 /// with or without `-c`, including when `-c` is clustered or the operand follows `--`. A syntax
 /// check is refused when any option sits outside the closed allowlist (`-C`, `-X`, `-x`, and a
 /// directory glued onto `-c`).
 #[test]
-fn p9744_a_syntax_check_does_not_run_code_or_read_a_secret() {
+fn a_syntax_check_does_not_run_code_or_read_a_secret() {
     const REFUSED: &[&str] = &[
         r#"awk 'BEGIN{system("x")}'"#, r#"awk 'BEGIN{ system ("x") }'"#, r#"awk 'BEGIN{print | "sh"}'"#,
         r#"awk 'BEGIN{"date" | getline}'"#, r#"awk BEGIN{system\(\"echo\ RAN\"\)}"#, r#"awk 'BEGIN{sys\tem("x")}'"#,
@@ -83,10 +83,10 @@ fn p9744_a_syntax_check_does_not_run_code_or_read_a_secret() {
     assert!(check("ruby ./rakefile.rb"));
 }
 
-/// P9744. `/$(cmd)` evaluates to the old path stand-in. That word is a real substitution, so echo
+/// `/$(cmd)` evaluates to the old path stand-in. That word is a real substitution, so echo
 /// judges it the same way it judges `$(cmd)`.
 #[test]
-fn p9744_a_prefixed_substitution_is_not_the_path_stand_in() {
+fn a_prefixed_substitution_is_not_the_path_stand_in() {
     assert!(crate::cst::eval::argument_hides_a_substitution("/__SAFE_CHAINS_CMDSUB__"));
     let prefixed = crate::command_verdict("echo /$(hostname)");
     let bare = crate::command_verdict("echo $(hostname)");
@@ -95,7 +95,7 @@ fn p9744_a_prefixed_substitution_is_not_the_path_stand_in() {
     assert!(bare.is_allowed(), "echo $(hostname) is data: {bare:?}");
 }
 
-/// P9744. One rule for every handler: an untagged substitution may land in plain data, and it
+/// One rule for every handler: an untagged substitution may land in plain data, and it
 /// may not land where the word is code, a program, a path, or a command.
 ///
 /// The substitution is `$(echo …)` or another command whose output cannot begin with `-`. A word

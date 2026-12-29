@@ -236,11 +236,11 @@ mod tests {
             .collect()
     }
 
-    /// Review of P9744. After `--` git reads every word as a pathspec, `-m` included, so no word
+    /// After `--` git reads every word as a pathspec, `-m` included, so no word
     /// there is a message. The CLI allowed `git commit -- -m "$(cat x)"` while it refused
     /// `git commit -- "$(cat x)"`.
     #[test]
-    fn review_p9744_a_message_flag_after_double_dash_is_a_pathspec() {
+    fn a_message_flag_after_double_dash_is_a_pathspec() {
         assert_eq!(row(git_slot, &["git", "commit", "--", "-m", "x"]), "UUUU");
         assert_eq!(row(git_slot, &["git", "commit", "-m", "x", "--", "-m", "y"]), "UUDUUU");
     }

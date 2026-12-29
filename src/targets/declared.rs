@@ -458,7 +458,7 @@ mod tests {
             bad in "(\\.\\./[a-z]{1,8}|[a-z]{1,8}|/[a-z]{1,8}/\\$[A-Z]+|/nonexistent/[a-z]{1,8})"
         ) {
             let base = tempfile::tempdir().expect("tempdir");
-            let ws = base.path().join(".purview/upkeep/p7842-prop/workspace");
+            let ws = base.path().join(".state/jobs/root-auth-prop/workspace");
             std::fs::create_dir_all(&ws).expect("mkdir ws");
             let ws_str = ws.to_str().expect("utf8");
             let fmt = super::super::agy::AntigravityTarget.hook_format().expect("agy format");
@@ -528,11 +528,11 @@ mod tests {
     fn hook_dirs_enforces_explicit_root_and_rejects_escapes_missing_unreadable_and_dotdirs() {
         let base = tempfile::tempdir().expect("tempdir");
         let home = base.path().canonicalize().expect("canon home");
-        let ws = home.join(".purview/upkeep/test-sc-p7842/workspace");
+        let ws = home.join(".state/jobs/test-sc-root-auth/workspace");
         let ws_sub = ws.join("crates/foo");
         let dot_dir = ws.join(".jj");
         let agents_dir = ws.join("_agent");
-        let other = home.join("projects/test-sc-p7842-other-repo");
+        let other = home.join("projects/test-sc-other-repo");
         let file = ws.join("Cargo.toml");
         for dir in [&ws, &ws_sub, &dot_dir, &agents_dir, &other] {
             std::fs::create_dir_all(dir).expect("mkdir");

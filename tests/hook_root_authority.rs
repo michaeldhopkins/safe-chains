@@ -138,7 +138,7 @@ const ENVELOPE_CASES: &[EnvelopeCase] = &[
 fn hostile_cwd_outside_root_never_leaks_to_reported_cwd_or_decision_log() {
     let base = tempfile::tempdir().expect("tempdir");
     let home = base.path().canonicalize().expect("canon home");
-    let ws = home.join(".purview/upkeep/p7842-table/workspace");
+    let ws = home.join(".state/jobs/root-auth-table/workspace");
     let hostile = home.join("outside-hostile-secret-dir");
     std::fs::create_dir_all(&ws).expect("mkdir ws");
     std::fs::create_dir_all(&hostile).expect("mkdir hostile");
@@ -191,7 +191,7 @@ fn hostile_cwd_outside_root_never_leaks_to_reported_cwd_or_decision_log() {
 fn explicit_root_refuses_missing_unreadable_dotdir_and_outside_cwds_even_for_reads() {
     let base = tempfile::tempdir().expect("tempdir");
     let home = base.path().canonicalize().expect("canon home");
-    let ws = home.join(".purview/upkeep/p7842-modes/workspace");
+    let ws = home.join(".state/jobs/root-auth-modes/workspace");
     let dot_dir = ws.join(".jj");
     let outside = home.join("outside-dir");
     let ssh_dir = home.join(".ssh");
@@ -291,7 +291,7 @@ fn explicit_root_refuses_missing_unreadable_dotdir_and_outside_cwds_even_for_rea
 fn print_cwd_uses_single_hook_dirs_decision_for_antigravity_envelopes() {
     let base = tempfile::tempdir().expect("tempdir");
     let home = base.path().canonicalize().expect("canon home");
-    let ws = home.join(".purview/upkeep/p7842-print/workspace");
+    let ws = home.join(".state/jobs/root-auth-print/workspace");
     let sub = ws.join("crates/core");
     let dot_dir = ws.join(".jj");
     let outside = home.join("outside-dir");

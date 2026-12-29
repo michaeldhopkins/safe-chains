@@ -431,7 +431,7 @@ installed binary's changelog includes `1.5.31`, `1.5.32`, and `1.6.0`).
     ]
   }
   ```
-  Key envelope facts for `cwd` / root handling (P7842):
+  Key envelope facts for `cwd` / root handling:
   - Top-level `cwd` (added v1.5.4) is the agent's default working directory where `run_command`
     runs, not the hook process's `pwd`. It is empty when a conversation has no workspace (since
     v1.5.31 workspace-less conversations run commands and hooks in the conversation's `scratch/`
@@ -571,7 +571,7 @@ Tested: agy 1.6.4 2026-12-25
   }
   ```
 
-  Field notes (relevant to P7958 and future envelope work):
+  Field notes (relevant to future envelope work):
   - `session_id`: per-session UUID.
   - `transcript_path`: path to the session JSONL under the harness's per-project transcript folder, named `<session_id>.jsonl`, written asynchronously.
   - `cwd`: absolute path; in v2.1.355 on macOS, arrived as `/var/folders/...` on the first call and canonicalized `/private/var/folders/...` on subsequent calls while `CLAUDE_PROJECT_DIR` was canonicalized `/private/var/folders/...` throughout.
