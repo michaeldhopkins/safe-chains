@@ -631,6 +631,11 @@ proptest! {
             let c = if upper[idx] { ch.to_ascii_uppercase() } else { ch };
             mangled.push(c);
         }
+        // `aa=` alone sets a variable. It never runs `aa`, so the block has nothing to say about it.
+        let sets_a_variable = after == "="
+            && matches!(before, "" | " ")
+            && mangled.replace("\\\n", "").chars().all(|c| c.is_ascii_alphabetic());
+        prop_assume!(!sets_a_variable);
         let inner = format!("{before}{mangled}{after}");
         let line = format!("env sh -c {}", shell_words::quote(&inner));
         let block = format!("[[command]]\nname = \"{name}\"\ndeny = true\n\n");
