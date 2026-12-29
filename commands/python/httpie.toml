@@ -1,19 +1,19 @@
 [[command]]
 name = "http"
 aliases = ["https"]
-description = "Httpie — modern HTTP client with a colorised, JSON-aware UI. Each invocation makes an HTTP(S) request to the given URL (network) and prints the response. Does not execute server-supplied code. The --download flag writes the response body to a file (output filename derived from URL or controlled by --output). --auth supplies credentials; --session and --session-read-only persist or load named credential bundles to ~/.httpie/. Active maintenance."
+description = "HTTPie — modern HTTP client with a colorised, JSON-aware UI. Makes an HTTP(S) network request to the given URL and prints the response; does not execute server-supplied code. Without an explicit HTTP method, defaults to GET unless request data items (`key=val`, `key:=json`, `key@file`, `key=@file`, `key:=@file`) or body flags (`--raw`, `--json`/`-j`, `--form`/`-f`, `--multipart`/`-m`, `--chunked`, `--compress`/`-x`) are supplied, which send a request body and default to POST; `key==@file` and `Header:@file` read local files into query parameters or headers; `key==val` adds a URL query parameter and `Header:Val` sets an HTTP header. Explicit methods such as POST, PUT, PATCH, and DELETE mutate remote resources. The --download flag writes the response body to a file (output filename derived from URL or controlled by --output). --auth supplies credentials; --session and --session-read-only persist or load named credential bundles to ~/.httpie/. Maintained (3.2.4 on 2024-11-01; source: https://github.com/httpie/cli/blob/3.2.4/httpie/cli/constants.py)."
 url = "https://httpie.io/docs/cli"
-researched_version = "httpie 3.x"
+researched_version = "HTTPie 3.2.4 (2024-11-01)"
 level = "SafeRead"
 bare = false
 standalone = [
-    "--all", "--body", "--check-status", "--chunked", "--compress",
-    "--continue", "--debug", "--download", "--follow", "--form",
-    "--headers", "--help", "--ignore-netrc", "--ignore-stdin", "--json",
-    "--meta", "--multipart", "--offline", "--overwrite", "--path-as-is",
+    "--all", "--body", "--check-status",
+    "--continue", "--debug", "--download", "--follow",
+    "--headers", "--help", "--ignore-netrc", "--ignore-stdin",
+    "--meta", "--offline", "--overwrite", "--path-as-is",
     "--quiet", "--stream", "--traceback", "--verbose", "--version",
-    "-F", "-I", "-S", "-b", "-c", "-d", "-f",
-    "-h", "-j", "-m", "-q", "-v", "-x",
+    "-F", "-I", "-S", "-b", "-c", "-d",
+    "-h", "-q", "-v",
 ]
 valued = [
     "--auth", "--auth-type", "--cert", "--cert-key", "--cert-key-pass",
@@ -30,6 +30,13 @@ examples_safe = [
     "https GET https://example.com/api",
 ]
 examples_denied = [
+    "http POST https://example.com",
+    "https DELETE https://example.com/item/1",
+    "http https://example.com a=b",
+    "http https://example.com a:=1",
+    "http https://example.com a@secret.txt",
+    "http --json https://example.com",
+    "http --form https://example.com",
     "http -d -o ~/.zshrc https://example.com/x",
     "http --session ~/.zshrc https://example.com/x",
     "http --cert ~/.ssh/id_rsa https://example.com/x",

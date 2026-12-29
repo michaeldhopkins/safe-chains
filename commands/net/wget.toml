@@ -1,8 +1,8 @@
 [[command]]
 name = "wget"
-description = "Non-interactive HTTP/HTTPS/FTP downloader. Network read; writes downloaded files locally (project-local SafeWrite). Many flags control mirror / continuation / cookies / ssl / proxies. Mature, ubiquitous tool."
+description = "Non-interactive HTTP/HTTPS/FTP downloader. Issues GET/HEAD network requests and writes downloaded files locally (project-local). --post-data, --post-file, --body-data, --body-file, and --method send request bodies or non-GET HTTP methods to remote endpoints. Many flags control mirror / continuation / cookies / ssl / proxies. Mature, ubiquitous tool (GNU Wget 1.25.0)."
 url = "https://www.gnu.org/software/wget/"
-researched_version = "GNU Wget 1.x"
+researched_version = "GNU Wget 1.25.0"
 level = "SafeWrite"
 bare = false
 standalone = [
@@ -35,7 +35,7 @@ valued = [
     "--hsts-file", "--http-password", "--http-user", "--ignore-tags",
     "--include-directories", "--level", "--limit-rate", "--load-cookies",
     "--local-encoding", "--max-redirect", "--output-document", "--output-file",
-    "--password", "--post-data", "--prefer-family", "--preferred-location",
+    "--password", "--prefer-family", "--preferred-location",
     "--private-key", "--private-key-type", "--progress", "--proxy-password",
     "--proxy-user", "--quota", "--random-file", "--read-timeout", "--referer",
     "--regex-type", "--reject", "--reject-regex", "--rejected-log", "--remote-encoding",
@@ -61,4 +61,9 @@ examples_denied = [
     "wget --private-key ~/.ssh/id_rsa https://example.com",
     "wget --use-askpass /tmp/evil.sh https://example.com",
     "wget --warc-dedup ~/.ssh/id_rsa --warc-file=./w https://example.com",
+    "wget --post-data 'a=b' https://example.com",
+    "wget --post-file ./data.txt https://example.com",
+    "wget --body-data 'a=b' https://example.com",
+    "wget --body-file ./data.txt https://example.com",
+    "wget --method=POST https://example.com",
 ]

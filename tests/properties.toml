@@ -788,6 +788,9 @@ owed = [
 "src/pathgate/handlers/url_download/extract_http.rs" = [
   "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",
   "src/pathgate/handlers/url_download.rs::ordinary_url_filenames_remain_allowed_for_curl_and_wget",
+  "httpie_request_items_refuse_all_body_and_file_separators",
+  "httpie_methods_match_curl_read_only_methods",
+  "httpie_query_params_and_safe_headers_are_allowed",
 ]
 "src/pathgate/handlers/url_download/extract_remote.rs" = [
   "src/pathgate/handlers/url_download.rs::every_downloader_entry_asks_for_any_url_naming_a_protected_file",

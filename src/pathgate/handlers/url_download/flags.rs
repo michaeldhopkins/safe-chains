@@ -133,7 +133,7 @@ pub(crate) const WGET: FlagTable = FlagTable {
     valued: &[
         "--append-output", "--certificate", "--certificate-type", "--ciphers", "--connect-timeout", "--crl-file", "--directory-prefix",
         "--dns-timeout", "--ftp-password", "--ftp-user", "--header", "--hsts-file", "--http-password", "--http-user", "--limit-rate",
-        "--load-cookies", "--max-redirect", "--output-document", "--output-file", "--password", "--post-data", "--prefer-family",
+        "--load-cookies", "--max-redirect", "--output-document", "--output-file", "--password", "--prefer-family",
         "--private-key", "--private-key-type", "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer",
         "--retry-on-http-error", "--secure-protocol", "--start-pos", "--timeout", "--tries", "--user", "--user-agent", "--wait",
         "--waitretry", "-O", "-P", "-Q", "-T", "-U", "-a", "-o", "-t", "-w",
@@ -172,9 +172,9 @@ pub(crate) const ARIA2C: FlagTable = FlagTable {
 
 pub(crate) const HTTPIE: FlagTable = FlagTable {
     standalone: &[
-        "--all", "--body", "--check-status", "--chunked", "--compress", "--continue", "--debug", "--download", "--follow", "--form",
-        "--headers", "--ignore-netrc", "--ignore-stdin", "--json", "--meta", "--multipart", "--offline", "--overwrite", "--path-as-is",
-        "--quiet", "--stream", "--traceback", "--verbose", "-F", "-I", "-S", "-b", "-c", "-d", "-f", "-h", "-j", "-m", "-q", "-v", "-x",
+        "--all", "--body", "--check-status", "--continue", "--debug", "--download", "--follow", "--headers", "--ignore-netrc",
+        "--ignore-stdin", "--meta", "--offline", "--overwrite", "--path-as-is", "--quiet", "--stream", "--traceback", "--verbose", "-F",
+        "-I", "-S", "-b", "-c", "-d", "-h", "-q", "-v",
     ],
     valued: &[
         "--auth", "--auth-type", "--cert", "--cert-key", "--cert-key-pass", "--default-scheme", "--format-options", "--max-headers",
@@ -188,12 +188,12 @@ pub(crate) const HTTPIE: FlagTable = FlagTable {
 
 pub(crate) const XH: FlagTable = FlagTable {
     standalone: &[
-        "--all", "--body", "--check-status", "--continue", "--curl", "--curl-long", "--debug", "--download", "--follow", "--form",
-        "--headers", "--ignore-netrc", "--ignore-stdin", "--json", "--multipart", "--offline", "--overwrite", "--quiet", "--stream",
-        "--verbose", "-F", "-I", "-S", "-b", "-c", "-d", "-f", "-h", "-j", "-m", "-q", "-v",
+        "--all", "--body", "--check-status", "--continue", "--curl", "--curl-long", "--debug", "--download", "--follow", "--headers",
+        "--ignore-netrc", "--ignore-stdin", "--offline", "--overwrite", "--quiet", "--stream", "--verbose", "-F", "-I", "-S", "-b", "-c",
+        "-d", "-h", "-q", "-v",
     ],
     valued: &[
-        "--auth", "--auth-type", "--bearer", "--cert", "--cert-key", "--max-redirects", "--output", "--print", "--proxy", "--raw",
+        "--auth", "--auth-type", "--bearer", "--cert", "--cert-key", "--max-redirects", "--output", "--print", "--proxy",
         "--session-read-only", "--ssl", "--style", "--timeout", "--verify", "-A", "-a", "-o", "-p", "-s",
     ],
     optional_valued: &[],

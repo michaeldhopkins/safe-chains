@@ -1,30 +1,37 @@
 [[command]]
 name = "xh"
-description = "Httpie alternative in Rust — fast, friendly HTTP client. Bare invocation makes a request (network). --download / --output write to file; --session creates or updates a session file; --cert / --cert-key / --session-read-only / --verify read files."
+description = "Friendly HTTP client inspired by HTTPie. Makes an HTTP(S) network request to the given URL and prints the response; does not execute server-supplied code. Without an explicit HTTP method, defaults to GET unless data items (`key=val`, `key:=json`, `key@file`, `key=@file`, `key:=@file`) or body flags (`--raw`, `--json`/`-j`, `--form`/`-f`, `--multipart`/`-m`) are supplied, which send a request body and default to POST; `key==@file` and `Header:@file` read local files into query parameters or headers; `key==val` adds a URL query parameter and `Header:Val` sets an HTTP header. Explicit methods such as POST, PUT, PATCH, and DELETE mutate remote resources. --download / --output write to a file; --session creates or updates a session file; --cert / --cert-key / --session-read-only / --verify read local files. Actively maintained (v0.26.3 on 2026-10-21; source: https://github.com/ducaale/xh/blob/v0.26.3/src/cli.rs and src/request_items.rs)."
 url = "https://github.com/ducaale/xh"
-researched_version = "xh 0.x"
+researched_version = "xh v0.26.3 (2026-10-21)"
 level = "SafeRead"
 writes_cwd = "named"
 bare = false
 standalone = [
     "--all", "--body", "--check-status", "--continue", "--curl", "--curl-long",
-    "--debug", "--download", "--follow", "--form", "--headers", "--help",
-    "--ignore-netrc", "--ignore-stdin", "--json", "--multipart", "--offline",
+    "--debug", "--download", "--follow", "--headers", "--help",
+    "--ignore-netrc", "--ignore-stdin", "--offline",
     "--overwrite", "--quiet", "--stream", "--verbose", "--version",
-    "-F", "-I", "-S", "-b", "-c", "-d", "-f", "-h", "-j", "-m", "-q", "-v",
+    "-F", "-I", "-S", "-b", "-c", "-d", "-h", "-q", "-v",
 ]
 valued = [
     "--auth", "--auth-type", "--bearer", "--cert", "--cert-key", "--max-redirects",
-    "--output", "--print", "--proxy", "--raw", "--session", "--session-read-only",
+    "--output", "--print", "--proxy", "--session", "--session-read-only",
     "--ssl", "--style", "--timeout", "--verify",
     "-A", "-a", "-o", "-p", "-s",
 ]
 write_flags = ["--download", "--output", "--session", "-d", "-o"]
 examples_safe = [
     "xh https://example.com",
+    "xh GET https://example.com page==1 Accept:application/json",
     "xh -d -o out.json https://example.com/data.json",
 ]
 examples_denied = [
+    "xh POST https://example.com",
+    "xh https://example.com a=b",
+    "xh https://example.com a:=1",
+    "xh https://example.com a@secret.txt",
+    "xh --raw 'data' https://example.com",
+    "xh --json https://example.com",
     "xh -o ~/.zshrc https://example.com/x",
     "xh --session ~/.zshrc https://example.com/x",
     "xh --cert ~/.ssh/id_rsa https://example.com/x",
@@ -32,4 +39,4 @@ examples_denied = [
 
 [command.path_gate]
 download = "httpie"
-flags = { "--output" = "write", "-o" = "write", "--session" = "write", "--cert" = "read", "--cert-key" = "read", "--session-read-only" = "read", "--verify" = "read", "--auth" = "ignore", "-a" = "ignore", "--auth-type" = "ignore", "-A" = "ignore", "--bearer" = "ignore", "--max-redirects" = "ignore", "--print" = "ignore", "-p" = "ignore", "--proxy" = "ignore", "--raw" = "ignore", "--ssl" = "ignore", "--style" = "ignore", "-s" = "ignore", "--timeout" = "ignore" }
+flags = { "--output" = "write", "-o" = "write", "--session" = "write", "--cert" = "read", "--cert-key" = "read", "--session-read-only" = "read", "--verify" = "read", "--auth" = "ignore", "-a" = "ignore", "--auth-type" = "ignore", "-A" = "ignore", "--bearer" = "ignore", "--max-redirects" = "ignore", "--print" = "ignore", "-p" = "ignore", "--proxy" = "ignore", "--ssl" = "ignore", "--style" = "ignore", "-s" = "ignore", "--timeout" = "ignore" }

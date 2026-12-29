@@ -1490,7 +1490,6 @@ xctest	description,examples
 xctrace	description,examples,profiled
 xgettext	description,examples,no-tolerance
 xgettext.pl	description,examples
-xh	description
 xip	description,examples
 xmake	description,examples,no-tolerance,profiled
 xmlcatalog	description,examples,no-tolerance

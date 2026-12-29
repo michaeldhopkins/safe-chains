@@ -117,8 +117,9 @@ pub(super) fn extract_aria2c<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
     DownloadPlan::Check { explicit_writes, batches: vec![DownloadBatch { dest_dir: dir.map(Cow::Borrowed), sources }] }
 }
 
-fn is_http_method(word: &str) -> bool {
-    matches!(word.to_ascii_uppercase().as_str(), "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "TRACE" | "CONNECT")
+fn is_safe_http_method(word: &str) -> bool {
+    let methods = crate::registry::handler_policy_flag_sets("curl", "methods").map_or(&[][..], |(s, _)| s);
+    methods.iter().any(|method| method.eq_ignore_ascii_case(word))
 }
 
 fn is_httpie_url(word: &str) -> bool {
@@ -130,8 +131,30 @@ fn is_httpie_url(word: &str) -> bool {
         || is_bare_host_url(word)
 }
 
-fn is_httpie_item(word: &str) -> bool {
-    word.contains('=') || (word.contains(':') && !word.contains("://"))
+fn is_safe_httpie_item(word: &str) -> bool {
+    if word.contains(['\r', '\n']) {
+        return false;
+    }
+    let Some(pos) = word.find(['=', ':', '@', ';']) else {
+        return false;
+    };
+    let key = &word[..pos];
+    if key.is_empty() || key.contains('\\') {
+        return false;
+    }
+    let rest = &word[pos..];
+    if let Some(after_eq) = rest.strip_prefix("==") {
+        return !after_eq.starts_with('@');
+    }
+    if let Some(after_colon) = rest.strip_prefix(':') {
+        if after_colon.starts_with(['=', '@', ':']) || rest.starts_with("://") {
+            return false;
+        }
+        let headers = crate::registry::handler_policy_flag_sets("curl", "headers").map_or(&[][..], |(s, _)| s);
+        let trimmed = key.trim();
+        return headers.iter().any(|header| trimmed.eq_ignore_ascii_case(header));
+    }
+    false
 }
 
 pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
@@ -178,11 +201,11 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
         i += step;
     }
     let (url, items) = match positionals.as_slice() {
-        [first, second, rest @ ..] if is_http_method(first) => (*second, rest),
-        [first, rest @ ..] if !is_http_method(first) => (*first, rest),
+        [first, second, rest @ ..] if is_safe_http_method(first) => (*second, rest),
+        [first, rest @ ..] if !is_safe_http_method(first) => (*first, rest),
         _ => return DownloadPlan::Deny,
     };
-    if !is_httpie_url(url) || items.iter().any(|item| !is_httpie_item(item)) {
+    if !is_httpie_url(url) || items.iter().any(|item| !is_safe_httpie_item(item)) {
         return DownloadPlan::Deny;
     }
     if !download && explicit_out.is_none() {
@@ -203,5 +226,43 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             dest_dir: None,
             sources: vec![(url, SourceKind::Url(UrlOptions::HTTPIE)), ("", SourceKind::Unknown)],
         }],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        #[test]
+        fn httpie_request_items_refuse_all_body_and_file_separators(
+            key in "[a-zA-Z][a-zA-Z0-9_-]{0,12}",
+            separator in prop::sample::select(&["=", ":=", "@", "=@", ":=@", "==@", ":@", ";"][..]),
+            value in "[a-zA-Z0-9_./-]{0,16}",
+        ) {
+            let item = format!("{key}{separator}{value}");
+            prop_assert!(!is_safe_httpie_item(&item), "{}", item);
+        }
+
+        #[test]
+        fn httpie_methods_match_curl_read_only_methods(
+            method in prop::sample::select(&["POST", "PUT", "PATCH", "DELETE", "TRACE", "CONNECT", "PROPFIND", "MKCOL", "post", "delete"][..]),
+        ) {
+            prop_assert!(!is_safe_http_method(method), "{}", method);
+        }
+
+        #[test]
+        fn httpie_query_params_and_safe_headers_are_allowed(
+            key in "[a-zA-Z][a-zA-Z0-9_-]{0,12}",
+            value in "[a-zA-Z0-9_./-]{1,16}",
+            header in prop::sample::select(&["Accept", "Authorization", "User-Agent", "X-Request-ID"][..]),
+        ) {
+            let query = format!("{key}=={value}");
+            let header_item = format!("{header}:{value}");
+            prop_assert!(is_safe_httpie_item(&query), "{}", query);
+            prop_assert!(is_safe_httpie_item(&header_item), "{}", header_item);
+        }
     }
 }
