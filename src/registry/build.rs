@@ -24,11 +24,7 @@ macro_rules! fail {
 
 /// `assert!` for the same checks: the condition must hold or the definition is rejected.
 macro_rules! ensure {
-    ($cond:expr, $($arg:tt)*) => {
-        if !($cond) {
-            return Err(format!($($arg)*));
-        }
-    };
+    ($cond:expr, $($arg:tt)*) => { if !($cond) { return Err(format!($($arg)*)); } };
 }
 
 #[path = "build_archetype_flags.rs"]
@@ -275,7 +271,6 @@ pub(super) fn build_sub_kind_unchecked(
             first_arg_valued: toml.first_arg_valued,
             first_arg_loopback_valued: toml.first_arg_loopback_valued,
             credential_first_arg: toml.credential_first_arg,
-            // A nested sub level; the selector is only ever leading, so it belongs to the command.
             toolchain_selector: false,
             write_flags: toml.write_flags,
         });
@@ -607,7 +602,6 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
                 first_arg_valued: toml.first_arg_valued,
                 first_arg_loopback_valued: toml.first_arg_loopback_valued,
                 credential_first_arg: toml.credential_first_arg,
-                // Declared on `[command.wrapper]`, which this arm is the no-wrapper case of.
                 toolchain_selector: false,
                 write_flags: toml.write_flags,
             },

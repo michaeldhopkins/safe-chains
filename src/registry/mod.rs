@@ -134,10 +134,6 @@ fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
     if glob_flags::value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values) {
         return true;
     }
-    // A flag declared as an escalating `[[command.sub.flag]]` IS declared — it just carries a
-    // capability rather than sitting on the plain allowlist. Omitting it here would deny the very
-    // invocations the escalation exists to classify (`npm ci --ignore-scripts`, whose whole point is
-    // that its PRESENCE is the safe form).
     let known = |f: &str| {
         sub.allowed_standalone.iter().any(|a| a == f)
             || sub.allowed_valued.iter().any(|a| a == f)
@@ -183,8 +179,7 @@ fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
         if tolerated {
             continue;
         }
-        // A single-dash multi-char token may be clustered shorts (`-abc` = `-a -b -c`).
-        if !s.starts_with("--") && s.len() > 2 && s[1..].chars().all(|c| known(&format!("-{c}"))) {
+        if !s.starts_with("--") && s.len() > 2 && glob_flags::short_cluster_matches(s, &sub.allowed_valued, &known) {
             continue;
         }
         return true;

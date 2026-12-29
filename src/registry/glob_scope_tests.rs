@@ -228,20 +228,23 @@ fn every_listed_flag_value_is_the_only_one_admitted() {
             .iter()
             .map(|(f, c)| (f, c[0].trim_end_matches('*')))
             .chain(sub.ascii_letter_flags.iter().map(|f| (f, "staging")));
+        let check = |words: &[String]| {
+            if sub.profile.is_some() { crate::command_verdict(&words.join(" ")) } else { verdict(words) }
+        };
         for (flag, good) in pairs {
             for spelled in spellings(flag, good) {
-                if !verdict(&line(path, &[&arg, &spelled])).is_allowed() {
+                if !check(&line(path, &[&arg, &spelled])).is_allowed() {
                     failures.push(format!("  {} {} {}: a listed value is refused", path.join(" "), arg.join(" "), spelled.join(" ")));
                 }
             }
             for spelled in spellings(flag, "go-template-file=/etc/zq") {
                 for words in [line(path, &[&arg, &spelled]), line(path, &[&spelled, &arg])] {
-                    if verdict(&words).is_allowed() {
+                    if check(&words).is_allowed() {
                         failures.push(format!("  {}: an unlisted value is approved", words.join(" ")));
                     }
                 }
             }
-            if verdict(&line(path, &[&arg, std::slice::from_ref(flag)])).is_allowed() {
+            if check(&line(path, &[&arg, std::slice::from_ref(flag)])).is_allowed() {
                 failures.push(format!("  {} {flag}: a listed flag with no value is approved", path.join(" ")));
             }
         }

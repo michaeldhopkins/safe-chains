@@ -99,13 +99,13 @@ pub(crate) fn value_outside(tokens: &[Token], values: &[(String, FlagValues)]) -
     false
 }
 
-fn short_cluster_known(s: &str, standalone: &[String], valued: &[String]) -> bool {
+pub(super) fn short_cluster_matches(s: &str, valued: &[String], known: impl Fn(&str) -> bool) -> bool {
     for c in s[1..].chars() {
         let flag = format!("-{c}");
-        if valued.contains(&flag) {
+        if valued.iter().any(|v| v == &flag) {
             return true;
         }
-        if !standalone.contains(&flag) {
+        if !known(&flag) {
             return false;
         }
     }
@@ -179,7 +179,7 @@ pub(crate) fn glob_presents_unlisted_flag(
         if known(head) {
             continue;
         }
-        if !s.starts_with("--") && short_cluster_known(s, standalone, valued) {
+        if !s.starts_with("--") && short_cluster_matches(s, valued, |f| standalone.iter().any(|a| a == f)) {
             continue;
         }
         return true;

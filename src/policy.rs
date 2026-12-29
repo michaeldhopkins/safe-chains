@@ -242,7 +242,7 @@ pub(crate) fn flag_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tolerance: FlagTolerance,
     wanted: &[String],
 ) -> bool {
-    walk::flag_given(tokens, standalone, valued, tolerance, wanted)
+    walk::flag_present(tokens, standalone, valued, tolerance, wanted, false)
 }
 
 pub(crate) fn flag_may_be_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
@@ -252,7 +252,7 @@ pub(crate) fn flag_may_be_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tolerance: FlagTolerance,
     wanted: &[String],
 ) -> bool {
-    walk::flag_may_be_given(tokens, standalone, valued, tolerance, wanted)
+    walk::flag_present(tokens, standalone, valued, tolerance, wanted, true)
 }
 
 #[cfg(test)]

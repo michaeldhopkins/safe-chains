@@ -313,7 +313,7 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
         }
     }
 
-    fn flag_given(&self, tokens: &[Token], wanted: &[String]) -> bool {
+    fn flag_present(&self, tokens: &[Token], wanted: &[String], any_parse: bool) -> bool {
         let mut i = 1;
         while i < tokens.len() {
             let t = tokens[i].as_str();
@@ -327,31 +327,7 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
                 Step::EndOfOptions | Step::Refused => return false,
                 Step::Positional => i += 1,
                 Step::Next(words) => i += words,
-                Step::Either => return self.flag_given_from_either(tokens, i, wanted),
-            }
-        }
-        false
-    }
-
-    fn flag_given_from_either(&self, tokens: &[Token], split: usize, wanted: &[String]) -> bool {
-        self.flag_from_either(tokens, split, wanted, false)
-    }
-
-    fn flag_may_be_given(&self, tokens: &[Token], wanted: &[String]) -> bool {
-        let mut i = 1;
-        while i < tokens.len() {
-            let t = tokens[i].as_str();
-            if t == "--" {
-                return false;
-            }
-            if self.token_matches_wanted(t, wanted) {
-                return true;
-            }
-            match self.step_one(tokens, i) {
-                Step::EndOfOptions | Step::Refused => return false,
-                Step::Positional => i += 1,
-                Step::Next(words) => i += words,
-                Step::Either => return self.flag_from_either(tokens, i, wanted, true),
+                Step::Either => return self.flag_from_either(tokens, i, wanted, any_parse),
             }
         }
         false
@@ -387,8 +363,7 @@ pub(super) fn scan_positionals<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tolerance: FlagTolerance,
     mut accept: impl FnMut(&str) -> bool,
 ) -> Option<PositionalScan> {
-    let walk = FlagWalk { standalone, valued, tolerance };
-    walk.scan(tokens, &mut accept)
+    FlagWalk { standalone, valued, tolerance }.scan(tokens, &mut accept)
 }
 
 pub(super) fn first_positionals<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
@@ -397,8 +372,7 @@ pub(super) fn first_positionals<'a, S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     valued: &V,
     tolerance: FlagTolerance,
 ) -> Vec<(usize, &'a str)> {
-    let walk = FlagWalk { standalone, valued, tolerance };
-    walk.first_positionals(tokens)
+    FlagWalk { standalone, valued, tolerance }.first_positionals(tokens)
 }
 
 pub(super) fn has_unvalued_flag<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
@@ -410,22 +384,13 @@ pub(super) fn has_unvalued_flag<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     FlagWalk { standalone, valued, tolerance }.has_unvalued_flag(tokens)
 }
 
-pub(super) fn flag_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+pub(super) fn flag_present<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     tokens: &[Token],
     standalone: &S,
     valued: &V,
     tolerance: FlagTolerance,
     wanted: &[String],
+    any_parse: bool,
 ) -> bool {
-    FlagWalk { standalone, valued, tolerance }.flag_given(tokens, wanted)
-}
-
-pub(super) fn flag_may_be_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
-    tokens: &[Token],
-    standalone: &S,
-    valued: &V,
-    tolerance: FlagTolerance,
-    wanted: &[String],
-) -> bool {
-    FlagWalk { standalone, valued, tolerance }.flag_may_be_given(tokens, wanted)
+    FlagWalk { standalone, valued, tolerance }.flag_present(tokens, wanted, any_parse)
 }
