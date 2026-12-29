@@ -120,6 +120,8 @@
 
 - `git-cliff --bump --no-exec`
 - `git-cliff --bump major --no-exec`
+- `git-cliff --no-exec --config ./cliff.toml`
+- `git-cliff --no-exec -r . -w .`
 
 ### `git-lfs`
 <p class="cmd-url"><a href="https://git-lfs.com/">https://git-lfs.com/</a></p>

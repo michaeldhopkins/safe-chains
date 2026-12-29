@@ -15,6 +15,7 @@ examples_safe = [
     "just --summary",
     "just --variables",
     "just --list --list-submodules",
+    "just --evaluate",
     "just -f ./justfile --evaluate",
 ]
 examples_denied = [

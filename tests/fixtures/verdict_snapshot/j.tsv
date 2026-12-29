@@ -2768,42 +2768,22 @@ jupytext x	safe-read
 just	denied
 just --color x	denied
 just --dump	inert
-just --dump --color x	inert
-just --dump --dump	inert
-just --dump --dump-format x	inert
-just --dump --evaluate	inert
-just --dump --help	inert
-just --dump --justfile x	inert
-just --dump --list	inert
-just --dump --list-heading x	inert
-just --dump --list-prefix x	inert
-just --dump --list-submodules	inert
-just --dump --summary	inert
-just --dump --unsorted	inert
-just --dump --variables	inert
-just --dump --version	inert
-just --dump -f x	inert
-just --dump -l	inert
-just --dump -u	inert
-just --dump x	inert
 just --dump-format x	denied
-just --evaluate	inert
+just --evaluate	safe-write
 just --help	inert
 just --justfile x	denied
 just --list	inert
+just --list --list-submodules	inert
 just --list-heading x	denied
 just --list-prefix x	denied
 just --list-submodules	denied
 just --summary	inert
-just --unsorted	denied
 just --variables	inert
 just --version	denied
 just -f - --evaluate	denied
-just -f ./justfile --evaluate	inert
+just -f ./justfile --evaluate	safe-write
 just -f /tmp/evil --evaluate	denied
 just -f x	denied
-just -l	inert
-just -u	denied
 just .. --evaluate	denied
 just /tmp/evil/ --evaluate	denied
 just x	denied

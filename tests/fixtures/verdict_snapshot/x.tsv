@@ -820,14 +820,12 @@ xh --curl-long	denied
 xh --debug	denied
 xh --download	denied
 xh --follow	denied
-xh --form	denied
 xh --headers	denied
 xh --help	safe-read
 xh --ignore-netrc	denied
 xh --ignore-stdin	denied
-xh --json	denied
+xh --json https://example.com	denied
 xh --max-redirects x	denied
-xh --multipart	denied
 xh --offline	denied
 xh --output	denied
 xh --output x	denied
@@ -835,7 +833,7 @@ xh --overwrite	denied
 xh --print x	denied
 xh --proxy x	denied
 xh --quiet	denied
-xh --raw x	denied
+xh --raw 'data' https://example.com	denied
 xh --session	denied
 xh --session x	denied
 xh --session ~/.zshrc https://example.com/x	denied
@@ -856,10 +854,7 @@ xh -b	denied
 xh -c	denied
 xh -d	denied
 xh -d -o out.json https://example.com/data.json	safe-write
-xh -f	denied
 xh -h	safe-read
-xh -j	denied
-xh -m	denied
 xh -o	denied
 xh -o x	denied
 xh -o ~/.zshrc https://example.com/x	denied
@@ -868,7 +863,12 @@ xh -p x	denied
 xh -q	denied
 xh -s x	denied
 xh -v	denied
+xh GET https://example.com page==1 Accept:application/json	safe-read
+xh POST https://example.com	denied
 xh https://example.com	safe-read
+xh https://example.com a:=1	denied
+xh https://example.com a=b	denied
+xh https://example.com a@secret.txt	denied
 xh x	denied
 xip	denied
 xip --expand ./a.xip	denied

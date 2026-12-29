@@ -944,13 +944,18 @@ Aliases: `g++`, `cc`, `c++`
 ### `just`
 <p class="cmd-url"><a href="https://just.systems/man/en/">https://just.systems/man/en/</a></p>
 
-- Requires --dump, --evaluate, --list, --summary, --variables, -l.
-- Allowed standalone flags: --dump, --evaluate, --help, --list, --list-submodules, --summary, --unsorted, --variables, --version, -l, -u
-- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, -f
+- Inspection modes: `--dump`, `--list`, `-l`, `--summary`, `--variables` (with optional `--list-submodules`, `--unsorted`, `-u`, `--color`, `--dump-format`, `--list-heading`, `--list-prefix`, `-f`, `--justfile`)
+- Project evaluation: `--evaluate` (with the same options, evaluated as project code)
+- Bare `--help`
 
 **Examples:**
 
 - `just --list`
+- `just --dump`
+- `just --summary`
+- `just --variables`
+- `just --list --list-submodules`
+- `just --evaluate`
 - `just -f ./justfile --evaluate`
 
 ### `knex`

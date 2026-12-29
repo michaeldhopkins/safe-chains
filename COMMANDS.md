@@ -6596,6 +6596,8 @@ Aliases: `g++`, `cc`, `c++`
 
 - `git-cliff --bump --no-exec`
 - `git-cliff --bump major --no-exec`
+- `git-cliff --no-exec --config ./cliff.toml`
+- `git-cliff --no-exec -r . -w .`
 
 ### `git-lfs`
 <p class="cmd-url"><a href="https://git-lfs.com/">https://git-lfs.com/</a></p>
@@ -7507,7 +7509,7 @@ Aliases: `ghead`
 
 Aliases: `https`
 
-- Allowed standalone flags: --all, --body, --check-status, --chunked, --compress, --continue, --debug, --download, --follow, --form, --headers, --help, --ignore-netrc, --ignore-stdin, --json, --meta, --multipart, --offline, --overwrite, --path-as-is, --quiet, --stream, --traceback, --verbose, --version, -F, -I, -S, -b, -c, -d, -f, -h, -j, -m, -q, -v, -x
+- Allowed standalone flags: --all, --body, --check-status, --continue, --debug, --download, --follow, --headers, --help, --ignore-netrc, --ignore-stdin, --meta, --offline, --overwrite, --path-as-is, --quiet, --stream, --traceback, --verbose, --version, -F, -I, -S, -b, -c, -d, -h, -q, -v
 - Allowed valued flags: --auth, --auth-type, --cert, --cert-key, --cert-key-pass, --default-scheme, --format-options, --max-headers, --max-redirects, --output, --pretty, --print, --proxy, --response-charset, --response-mime, --session, --session-read-only, --ssl, --style, --timeout, --verify, -A, -a, -o, -p, -s
 
 **Examples:**
@@ -8389,13 +8391,18 @@ Aliases: `nbconvert`
 ### `just`
 <p class="cmd-url"><a href="https://just.systems/man/en/">https://just.systems/man/en/</a></p>
 
-- Requires --dump, --evaluate, --list, --summary, --variables, -l.
-- Allowed standalone flags: --dump, --evaluate, --help, --list, --list-submodules, --summary, --unsorted, --variables, --version, -l, -u
-- Allowed valued flags: --color, --dump-format, --justfile, --list-heading, --list-prefix, -f
+- Inspection modes: `--dump`, `--list`, `-l`, `--summary`, `--variables` (with optional `--list-submodules`, `--unsorted`, `-u`, `--color`, `--dump-format`, `--list-heading`, `--list-prefix`, `-f`, `--justfile`)
+- Project evaluation: `--evaluate` (with the same options, evaluated as project code)
+- Bare `--help`
 
 **Examples:**
 
 - `just --list`
+- `just --dump`
+- `just --summary`
+- `just --variables`
+- `just --list --list-submodules`
+- `just --evaluate`
 - `just -f ./justfile --evaluate`
 
 ### `k6`
@@ -17972,7 +17979,7 @@ Aliases: `vi`, `view`, `rvim`, `vimdiff`, `rview`, `ex`
 <p class="cmd-url"><a href="https://www.gnu.org/software/wget/">https://www.gnu.org/software/wget/</a></p>
 
 - Allowed standalone flags: --ask-password, --auth-no-challenge, --background, --backup-converted, --cache, --check-certificate, --continue, --convert-file-only, --convert-links, --debug, --delete-after, --dns-cache, --dont-remove-listing, --follow-ftp, --force-directories, --force-html, --ftp-stmlf, --help, --hsts, --html-extension, --http-keep-alive, --ignore-case, --ignore-length, --inet4-only, --inet6-only, --keep-session-cookies, --mirror, --no-check-certificate, --no-clobber, --no-config, --no-cookies, --no-directories, --no-dns-cache, --no-glob, --no-host-directories, --no-hsts, --no-http-keep-alive, --no-iri, --no-parent, --no-passive-ftp, --no-proxy, --no-remove-listing, --no-use-server-timestamps, --no-verbose, --no-warc-compression, --no-warc-digests, --no-warc-keep-log, --page-requisites, --passive-ftp, --preserve-permissions, --protocol-directories, --proxy, --quiet, --random-wait, --recursive, --relative, --retr-symlinks, --retry-connrefused, --save-headers, --server-response, --show-progress, --span-hosts, --spider, --strict-comments, --timestamping, --unlink, --use-server-timestamps, --verbose, --version, --warc-cdx, --xattr, -4, -6, -E, -F, -H, -K, -L, -N, -S, -V, -b, -c, -d, -h, -k, -m, -nH, -nc, -nd, -np, -nv, -p, -q, -r, -v, -x, --backups, --cookies, --report-speed, --restrict-file-names
-- Allowed valued flags: --append-output, --certificate, --certificate-type, --ciphers, --connect-timeout, --crl-file, --cut-dirs, --directory-prefix, --dns-servers, --dns-timeout, --domains, --egd-file, --exclude-directories, --exclude-domains, --follow-tags, --ftp-password, --ftp-user, --header, --hsts-file, --http-password, --http-user, --ignore-tags, --include-directories, --level, --limit-rate, --load-cookies, --local-encoding, --max-redirect, --output-document, --output-file, --password, --post-data, --prefer-family, --preferred-location, --private-key, --private-key-type, --progress, --proxy-password, --proxy-user, --quota, --random-file, --read-timeout, --referer, --regex-type, --reject, --reject-regex, --rejected-log, --remote-encoding, --retry-on-http-error, --save-cookies, --secure-protocol, --start-pos, --timeout, --tries, --user, --user-agent, --wait, --waitretry, --warc-dedup, --warc-file, --warc-header, --warc-max-size, --warc-tempdir, -A, -B, -D, -I, -O, -P, -Q, -R, -T, -U, -X, -a, -l, -o, -t, -w, --backups, --cookies, --report-speed, --restrict-file-names
+- Allowed valued flags: --append-output, --certificate, --certificate-type, --ciphers, --connect-timeout, --crl-file, --cut-dirs, --directory-prefix, --dns-servers, --dns-timeout, --domains, --egd-file, --exclude-directories, --exclude-domains, --follow-tags, --ftp-password, --ftp-user, --header, --hsts-file, --http-password, --http-user, --ignore-tags, --include-directories, --level, --limit-rate, --load-cookies, --local-encoding, --max-redirect, --output-document, --output-file, --password, --prefer-family, --preferred-location, --private-key, --private-key-type, --progress, --proxy-password, --proxy-user, --quota, --random-file, --read-timeout, --referer, --regex-type, --reject, --reject-regex, --rejected-log, --remote-encoding, --retry-on-http-error, --save-cookies, --secure-protocol, --start-pos, --timeout, --tries, --user, --user-agent, --wait, --waitretry, --warc-dedup, --warc-file, --warc-header, --warc-max-size, --warc-tempdir, -A, -B, -D, -I, -O, -P, -Q, -R, -T, -U, -X, -a, -l, -o, -t, -w, --backups, --cookies, --report-speed, --restrict-file-names
 
 **Examples:**
 
@@ -18300,12 +18307,13 @@ Aliases: `gwhoami`
 ### `xh`
 <p class="cmd-url"><a href="https://github.com/ducaale/xh">https://github.com/ducaale/xh</a></p>
 
-- Allowed standalone flags: --all, --body, --check-status, --continue, --curl, --curl-long, --debug, --download, --follow, --form, --headers, --help, --ignore-netrc, --ignore-stdin, --json, --multipart, --offline, --overwrite, --quiet, --stream, --verbose, --version, -F, -I, -S, -b, -c, -d, -f, -h, -j, -m, -q, -v
-- Allowed valued flags: --auth, --auth-type, --bearer, --cert, --cert-key, --max-redirects, --output, --print, --proxy, --raw, --session, --session-read-only, --ssl, --style, --timeout, --verify, -A, -a, -o, -p, -s
+- Allowed standalone flags: --all, --body, --check-status, --continue, --curl, --curl-long, --debug, --download, --follow, --headers, --help, --ignore-netrc, --ignore-stdin, --offline, --overwrite, --quiet, --stream, --verbose, --version, -F, -I, -S, -b, -c, -d, -h, -q, -v
+- Allowed valued flags: --auth, --auth-type, --bearer, --cert, --cert-key, --max-redirects, --output, --print, --proxy, --session, --session-read-only, --ssl, --style, --timeout, --verify, -A, -a, -o, -p, -s
 
 **Examples:**
 
 - `xh https://example.com`
+- `xh GET https://example.com page==1 Accept:application/json`
 - `xh -d -o out.json https://example.com/data.json`
 
 ### `xip`

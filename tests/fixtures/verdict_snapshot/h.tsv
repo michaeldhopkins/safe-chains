@@ -3810,24 +3810,21 @@ http --cert ~/.ssh/id_rsa https://example.com/x	denied
 http --cert-key x	denied
 http --cert-key-pass x	denied
 http --check-status	denied
-http --chunked	denied
-http --compress	denied
 http --continue	denied
 http --debug	denied
 http --default-scheme x	denied
 http --download	denied
 http --follow	denied
-http --form	denied
+http --form https://example.com	denied
 http --format-options x	denied
 http --headers	denied
 http --help	safe-read
 http --ignore-netrc	denied
 http --ignore-stdin	denied
-http --json	denied
+http --json https://example.com	denied
 http --max-headers x	denied
 http --max-redirects x	denied
 http --meta	denied
-http --multipart	denied
 http --offline	denied
 http --output	denied
 http --output x	denied
@@ -3861,18 +3858,18 @@ http -c	denied
 http -d	denied
 http -d -o out.json https://example.com/data.json	safe-write
 http -d -o ~/.zshrc https://example.com/x	denied
-http -f	denied
 http -h	safe-read
-http -j	denied
-http -m	denied
 http -o	denied
 http -o x	denied
 http -p x	denied
 http -q	denied
 http -s x	denied
 http -v	denied
-http -x	denied
+http POST https://example.com	denied
 http https://example.com	safe-read
+http https://example.com a:=1	denied
+http https://example.com a=b	denied
+http https://example.com a@secret.txt	denied
 http x	denied
 http-server	denied
 http-server --help	inert
@@ -3894,24 +3891,19 @@ https --cert x	denied
 https --cert-key x	denied
 https --cert-key-pass x	denied
 https --check-status	denied
-https --chunked	denied
-https --compress	denied
 https --continue	denied
 https --debug	denied
 https --default-scheme x	denied
 https --download	denied
 https --follow	denied
-https --form	denied
 https --format-options x	denied
 https --headers	denied
 https --help	safe-read
 https --ignore-netrc	denied
 https --ignore-stdin	denied
-https --json	denied
 https --max-headers x	denied
 https --max-redirects x	denied
 https --meta	denied
-https --multipart	denied
 https --offline	denied
 https --output	denied
 https --output x	denied
@@ -3942,17 +3934,14 @@ https -a x	denied
 https -b	denied
 https -c	denied
 https -d	denied
-https -f	denied
 https -h	safe-read
-https -j	denied
-https -m	denied
 https -o	denied
 https -o x	denied
 https -p x	denied
 https -q	denied
 https -s x	denied
 https -v	denied
-https -x	denied
+https DELETE https://example.com/item/1	denied
 https GET https://example.com/api	safe-read
 https x	denied
 httpyac	denied

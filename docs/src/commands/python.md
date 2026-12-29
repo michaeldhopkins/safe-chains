@@ -163,7 +163,7 @@
 
 Aliases: `https`
 
-- Allowed standalone flags: --all, --body, --check-status, --chunked, --compress, --continue, --debug, --download, --follow, --form, --headers, --help, --ignore-netrc, --ignore-stdin, --json, --meta, --multipart, --offline, --overwrite, --path-as-is, --quiet, --stream, --traceback, --verbose, --version, -F, -I, -S, -b, -c, -d, -f, -h, -j, -m, -q, -v, -x
+- Allowed standalone flags: --all, --body, --check-status, --continue, --debug, --download, --follow, --headers, --help, --ignore-netrc, --ignore-stdin, --meta, --offline, --overwrite, --path-as-is, --quiet, --stream, --traceback, --verbose, --version, -F, -I, -S, -b, -c, -d, -h, -q, -v
 - Allowed valued flags: --auth, --auth-type, --cert, --cert-key, --cert-key-pass, --default-scheme, --format-options, --max-headers, --max-redirects, --output, --pretty, --print, --proxy, --response-charset, --response-mime, --session, --session-read-only, --ssl, --style, --timeout, --verify, -A, -a, -o, -p, -s
 
 **Examples:**

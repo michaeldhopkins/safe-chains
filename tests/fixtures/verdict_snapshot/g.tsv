@@ -8377,11 +8377,14 @@ git-cliff --no-exec --body x	inert
 git-cliff --no-exec --bump	inert
 git-cliff --no-exec --bump x	inert
 git-cliff --no-exec --bumped-version	inert
+git-cliff --no-exec --config ./cliff.toml	inert
 git-cliff --no-exec --config x	inert
+git-cliff --no-exec --config ~/.ssh/id_rsa	denied
 git-cliff --no-exec --count-tags x	inert
 git-cliff --no-exec --current	inert
 git-cliff --no-exec --exclude-path x	inert
 git-cliff --no-exec --from-context x	inert
+git-cliff --no-exec --from-context ~/.ssh/id_rsa	denied
 git-cliff --no-exec --help	inert
 git-cliff --no-exec --ignore-tags x	inert
 git-cliff --no-exec --include-path x	inert
@@ -8389,6 +8392,7 @@ git-cliff --no-exec --latest	inert
 git-cliff --no-exec --no-exec	inert
 git-cliff --no-exec --offline	inert
 git-cliff --no-exec --repository x	inert
+git-cliff --no-exec --repository ~	denied
 git-cliff --no-exec --skip-commit x	inert
 git-cliff --no-exec --skip-tags x	inert
 git-cliff --no-exec --sort x	inert
@@ -8403,11 +8407,13 @@ git-cliff --no-exec --version	inert
 git-cliff --no-exec --with-commit x	inert
 git-cliff --no-exec --with-tag-message x	inert
 git-cliff --no-exec --workdir x	inert
+git-cliff --no-exec --workdir ~	denied
 git-cliff --no-exec -V	inert
 git-cliff --no-exec -b x	inert
 git-cliff --no-exec -c x	inert
 git-cliff --no-exec -h	inert
 git-cliff --no-exec -l	inert
+git-cliff --no-exec -r . -w .	inert
 git-cliff --no-exec -r x	inert
 git-cliff --no-exec -s x	inert
 git-cliff --no-exec -t x	inert

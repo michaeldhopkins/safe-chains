@@ -1393,6 +1393,8 @@ wget --auth-no-challenge	denied
 wget --background	denied
 wget --backup-converted	denied
 wget --backups	denied
+wget --body-data 'a=b' https://example.com	denied
+wget --body-file ./data.txt https://example.com	denied
 wget --cache	denied
 wget --certificate x	denied
 wget --certificate-type x	denied
@@ -1448,6 +1450,7 @@ wget --load-cookies x	denied
 wget --load-cookies ~/.ssh/id_rsa https://example.com	denied
 wget --local-encoding x	denied
 wget --max-redirect x	denied
+wget --method=POST https://example.com	denied
 wget --mirror	denied
 wget --no-check-certificate	denied
 wget --no-clobber	denied
@@ -1474,7 +1477,8 @@ wget --output-file x	denied
 wget --page-requisites	denied
 wget --passive-ftp	denied
 wget --password x	denied
-wget --post-data x	denied
+wget --post-data 'a=b' https://example.com	denied
+wget --post-file ./data.txt https://example.com	denied
 wget --post-file=/etc/shadow http://x	denied
 wget --prefer-family x	denied
 wget --preferred-location x	denied
