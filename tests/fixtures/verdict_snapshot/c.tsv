@@ -7,8 +7,10 @@ c++ -v	inert
 c++ x	denied
 c8	denied
 c8 --help	inert
+c8 --help --reports-dir x	denied
 c8 --help --version	denied
 c8 --help x	denied
+c8 --reports-dir x	denied
 c8 --version	inert
 c8 -h	inert
 c8 -v	inert
@@ -35,7 +37,8 @@ c8 report --allowExternal	safe-read
 c8 report --clean	safe-read
 c8 report --help	safe-read
 c8 report --reporter x	safe-read
-c8 report --reports-dir x	safe-read
+c8 report --reports-dir	safe-write
+c8 report --reports-dir x	safe-write
 c8 report --temp-directory x	safe-read
 c8 report -h	safe-read
 c8 report -r x	safe-read
@@ -161,7 +164,9 @@ cabal user-config -h	safe-read
 cabal user-config x	safe-read
 cabal x	denied
 caddy	denied
+caddy --directory x	denied
 caddy --help	inert
+caddy --help --directory x	denied
 caddy --help --version	denied
 caddy --help x	denied
 caddy --version	inert
@@ -2823,9 +2828,13 @@ cdk watch	denied
 cdk watch x	denied
 cdk x	denied
 certbot	denied
+certbot --config x	denied
+certbot --config-dir x	denied
 certbot --help	inert
+certbot --help --config x	denied
 certbot --help --version	denied
 certbot --help x	denied
+certbot --logs-dir x	denied
 certbot --version	inert
 certbot -h	inert
 certbot -v	inert
@@ -2835,9 +2844,10 @@ certbot certificates --config x	safe-read
 certbot certificates --config-dir x	safe-read
 certbot certificates --help	safe-read
 certbot certificates --help --cert-name x	safe-read
-certbot certificates --help --no-color	safe-read
+certbot certificates --help --logs-dir	safe-write
 certbot certificates --help x	safe-read
-certbot certificates --logs-dir x	safe-read
+certbot certificates --logs-dir	safe-write
+certbot certificates --logs-dir x	safe-write
 certbot certificates --no-color	safe-read
 certbot certificates -h	safe-read
 certbot certificates x	safe-read
@@ -3499,12 +3509,12 @@ clang-tidy --help-list	safe-read
 clang-tidy --help-list-hidden	safe-read
 clang-tidy --line-filter x	safe-read
 clang-tidy --list-checks	safe-read
-clang-tidy --load x	safe-read
 clang-tidy --no-output	safe-read
 clang-tidy --p x	safe-read
 clang-tidy --quiet	safe-read
 clang-tidy --source-filter x	safe-read
-clang-tidy --store-check-profile x	safe-read
+clang-tidy --store-check-profile	safe-write
+clang-tidy --store-check-profile x	safe-write
 clang-tidy --system-headers	safe-read
 clang-tidy --use-color	safe-read
 clang-tidy --verify-config	safe-read
@@ -4812,8 +4822,8 @@ code --disable-lcd-text	safe-read
 code --disable-telemetry	safe-read
 code --enable-proposed-api	safe-write
 code --enable-proposed-api x	safe-write
-code --extensions-dir	safe-read
-code --extensions-dir x	safe-read
+code --extensions-dir	safe-write
+code --extensions-dir x	safe-write
 code --goto	safe-read
 code --goto x	safe-read
 code --help	safe-read
@@ -4858,8 +4868,8 @@ code --transient	safe-read
 code --uninstall-extension	safe-write
 code --uninstall-extension x	safe-write
 code --update-extensions	denied
-code --user-data-dir	safe-read
-code --user-data-dir x	safe-read
+code --user-data-dir	safe-write
+code --user-data-dir x	safe-write
 code --verbose	safe-read
 code --version	safe-read
 code --wait	safe-read
@@ -4894,8 +4904,8 @@ code-insiders --disable-lcd-text	safe-read
 code-insiders --disable-telemetry	safe-read
 code-insiders --enable-proposed-api	safe-write
 code-insiders --enable-proposed-api x	safe-write
-code-insiders --extensions-dir	safe-read
-code-insiders --extensions-dir x	safe-read
+code-insiders --extensions-dir	safe-write
+code-insiders --extensions-dir x	safe-write
 code-insiders --goto	safe-read
 code-insiders --goto x	safe-read
 code-insiders --help	safe-read
@@ -4940,8 +4950,8 @@ code-insiders --transient	safe-read
 code-insiders --uninstall-extension	safe-write
 code-insiders --uninstall-extension x	safe-write
 code-insiders --update-extensions	denied
-code-insiders --user-data-dir	safe-read
-code-insiders --user-data-dir x	safe-read
+code-insiders --user-data-dir	safe-write
+code-insiders --user-data-dir x	safe-write
 code-insiders --verbose	safe-read
 code-insiders --version	safe-read
 code-insiders --wait	safe-read
@@ -4962,21 +4972,7 @@ codesign --deep --display	inert
 codesign --deep --entitlements x	denied
 codesign --deep x	denied
 codesign --display	inert
-codesign --display --deep	inert
-codesign --display --display	inert
-codesign --display --entitlements x	inert
-codesign --display --help	inert
-codesign --display --requirements x	inert
-codesign --display --test-requirement x	inert
-codesign --display --verbose	inert
-codesign --display --verify	inert
 codesign --display --verify MyApp.app	inert
-codesign --display --xml	inert
-codesign --display -R x	inert
-codesign --display -d	inert
-codesign --display -h	inert
-codesign --display -r x	inert
-codesign --display -v	inert
 codesign --entitlements x	denied
 codesign --help	inert
 codesign --remove-signature MyApp.app	denied
@@ -4995,15 +4991,20 @@ codesign -R --verify x	denied
 codesign -R x	denied
 codesign -d	inert
 codesign -d --entitlements - MyApp.app	inert
+codesign -d --entitlements ./ent.plist MyApp.app	safe-write
 codesign -d --entitlements :- MyApp.app	inert
+codesign -d --entitlements ~/.zshrc MyApp.app	denied
 codesign -d --requirements - MyApp.app	inert
+codesign -d --requirements ~/.zshrc MyApp.app	denied
 codesign -d --xml --entitlements - MyApp.app	inert
+codesign -d -r ~/.zshrc MyApp.app	denied
 codesign -dv --verbose=4 MyApp.app	inert
 codesign -dv MyApp.app	inert
 codesign -h	inert
 codesign -r x	denied
 codesign -s ident MyApp.app	denied
 codesign -v	inert
+codesign -v -R ~/.ssh/id_rsa MyApp.app	denied
 codesign x	denied
 codesign_allocate	denied
 codesign_allocate --help	denied
@@ -5171,8 +5172,8 @@ codium --disable-lcd-text	safe-read
 codium --disable-telemetry	safe-read
 codium --enable-proposed-api	safe-write
 codium --enable-proposed-api x	safe-write
-codium --extensions-dir	safe-read
-codium --extensions-dir x	safe-read
+codium --extensions-dir	safe-write
+codium --extensions-dir x	safe-write
 codium --goto	safe-read
 codium --goto x	safe-read
 codium --help	safe-read
@@ -5217,8 +5218,8 @@ codium --transient	safe-read
 codium --uninstall-extension	safe-write
 codium --uninstall-extension x	safe-write
 codium --update-extensions	denied
-codium --user-data-dir	safe-read
-codium --user-data-dir x	safe-read
+codium --user-data-dir	safe-write
+codium --user-data-dir x	safe-write
 codium --verbose	safe-read
 codium --version	safe-read
 codium --wait	safe-read
@@ -5966,9 +5967,11 @@ config_data x	inert
 consul	denied
 consul --help	inert
 consul --help --version	denied
+consul --help -token-file x	denied
 consul --help x	denied
 consul --version	inert
 consul -h	inert
+consul -token-file x	denied
 consul -v	inert
 consul acl	denied
 consul acl x	denied
@@ -6441,11 +6444,13 @@ cosign version -h	inert
 cosign version x	inert
 cosign x	denied
 coverage	denied
+coverage --data-file x	denied
 coverage --directory x	denied
 coverage --help	inert
-coverage --help --directory x	denied
+coverage --help --data-file x	denied
 coverage --help --version	denied
 coverage --help x	denied
+coverage --rcfile x	denied
 coverage --version	inert
 coverage -d x	denied
 coverage -h	inert
@@ -6456,6 +6461,7 @@ coverage combine --append --data-file x	safe-write
 coverage combine --append --help	safe-write
 coverage combine --append x	safe-write
 coverage combine --data-file x	safe-write
+coverage combine --data-file ~/.zshrc	denied
 coverage combine --help	safe-write
 coverage combine --keep	safe-write
 coverage combine -a	safe-write
@@ -6496,25 +6502,26 @@ coverage json -h	safe-write
 coverage json -o ./coverage.json	safe-write
 coverage json -o x	safe-write
 coverage json x	safe-write
-coverage report	inert
-coverage report --data-file x	inert
-coverage report --fail-under x	inert
-coverage report --help	inert
-coverage report --help --data-file x	inert
-coverage report --help --ignore-errors	inert
-coverage report --help x	inert
-coverage report --ignore-errors	inert
-coverage report --include x	inert
-coverage report --no-skip-covered	inert
-coverage report --omit	inert
-coverage report --precision x	inert
-coverage report --show-missing	inert
-coverage report --skip-covered	inert
-coverage report --skip-empty	inert
-coverage report --sort x	inert
-coverage report -h	inert
-coverage report -m	inert
-coverage report x	inert
+coverage report	safe-read
+coverage report --data-file x	safe-read
+coverage report --data-file ~/.ssh/id_rsa	denied
+coverage report --fail-under x	safe-read
+coverage report --help	safe-read
+coverage report --help --data-file x	safe-read
+coverage report --help --ignore-errors	safe-read
+coverage report --help x	safe-read
+coverage report --ignore-errors	safe-read
+coverage report --include x	safe-read
+coverage report --no-skip-covered	safe-read
+coverage report --omit	safe-read
+coverage report --precision x	safe-read
+coverage report --show-missing	safe-read
+coverage report --skip-covered	safe-read
+coverage report --skip-empty	safe-read
+coverage report --sort x	safe-read
+coverage report -h	safe-read
+coverage report -m	safe-read
+coverage report x	safe-read
 coverage run	safe-read
 coverage run --append	safe-read
 coverage run --append --branch	safe-read
@@ -6750,7 +6757,8 @@ cppcheck --check-library	safe-read
 cppcheck --checkers-report	safe-read
 cppcheck --config-exclude	safe-read
 cppcheck --config-exclude x	safe-read
-cppcheck --cppcheck-build-dir x	safe-read
+cppcheck --cppcheck-build-dir	safe-write
+cppcheck --cppcheck-build-dir x	safe-write
 cppcheck --debug	safe-read
 cppcheck --debug-symdb	safe-read
 cppcheck --debug-warnings	safe-read

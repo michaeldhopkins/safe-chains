@@ -1324,7 +1324,6 @@ iperf --bind x	safe-read
 iperf --cca x	safe-read
 iperf --client x	safe-read
 iperf --compatibility	safe-read
-iperf --daemon	safe-read
 iperf --dscp x	safe-read
 iperf --dualtest	safe-read
 iperf --enhanced	safe-read
@@ -1340,7 +1339,8 @@ iperf --mss x	safe-read
 iperf --nodelay	safe-read
 iperf --num x	safe-read
 iperf --omit x	safe-read
-iperf --output x	safe-read
+iperf --output	safe-write
+iperf --output x	safe-write
 iperf --parallel x	safe-read
 iperf --peer-detect	safe-read
 iperf --port x	safe-read
@@ -1349,7 +1349,7 @@ iperf --realtime	safe-read
 iperf --reportexclude x	safe-read
 iperf --reportstyle x	safe-read
 iperf --reverse	safe-read
-iperf --server	safe-read
+iperf --server --daemon	denied
 iperf --single_udp	safe-read
 iperf --singleclient	safe-read
 iperf --ssm-host x	safe-read
@@ -1365,13 +1365,11 @@ iperf --udp	safe-read
 iperf --utc	safe-read
 iperf --version	safe-read
 iperf --window x	safe-read
-iperf -1	safe-read
 iperf -4	safe-read
 iperf -6	safe-read
 iperf -A	safe-read
 iperf -B x	safe-read
 iperf -C	safe-read
-iperf -D	safe-read
 iperf -H x	safe-read
 iperf -L x	safe-read
 iperf -M x	safe-read
@@ -1386,7 +1384,11 @@ iperf -W	safe-read
 iperf -X	safe-read
 iperf -Z x	safe-read
 iperf -b x	safe-read
+iperf -c 127.0.0.1 --output /etc/passwd	denied
 iperf -c 127.0.0.1 -F ./secret.txt	denied
+iperf -c 127.0.0.1 -X-o /etc/passwd	denied
+iperf -c 127.0.0.1 -o ./report.txt	safe-write
+iperf -c 127.0.0.1 -o /etc/passwd	denied
 iperf -c 127.0.0.1 -t 5	safe-read
 iperf -c x	safe-read
 iperf -d	safe-read
@@ -1397,15 +1399,12 @@ iperf -i x	safe-read
 iperf -l x	safe-read
 iperf -m	safe-read
 iperf -n x	safe-read
-iperf -o x	safe-read
+iperf -o	safe-write
+iperf -o x	safe-write
 iperf -p x	safe-read
 iperf -r	safe-read
-iperf -s	safe-read
-iperf -s --output /etc/passwd	denied
-iperf -s -X	safe-read
-iperf -s -X-o /etc/passwd	denied
-iperf -s -o ./report.txt	safe-read
-iperf -s -o /etc/passwd	denied
+iperf -s	denied
+iperf -s -D	denied
 iperf -t x	safe-read
 iperf -u	safe-read
 iperf -v	safe-read
@@ -1426,29 +1425,25 @@ iperf3 --debug x	safe-read
 iperf3 --dscp x	safe-read
 iperf3 --extra-data x	safe-read
 iperf3 --fec x	safe-read
-iperf3 --file x	denied
 iperf3 --flowlabel x	safe-read
 iperf3 --format x	safe-read
 iperf3 --get-server-output x	safe-read
 iperf3 --help	safe-read
 iperf3 --help --bandwidth x	safe-read
-iperf3 --help --version	safe-read
+iperf3 --help --logfile	safe-write
 iperf3 --help x	safe-read
-iperf3 --idle-timeout x	safe-read
 iperf3 --interval x	safe-read
 iperf3 --length x	safe-read
-iperf3 --listen-port x	safe-read
-iperf3 --logfile x	safe-read
+iperf3 --logfile	safe-write
+iperf3 --logfile x	safe-write
 iperf3 --mss x	safe-read
 iperf3 --no-delay x	safe-read
 iperf3 --omit x	safe-read
 iperf3 --parallel x	safe-read
-iperf3 --pidfile x	safe-read
 iperf3 --port x	safe-read
 iperf3 --reverse x	safe-read
 iperf3 --sctp x	safe-read
-iperf3 --server x	safe-read
-iperf3 --server-only x	safe-read
+iperf3 --server --daemon	denied
 iperf3 --set-mss x	safe-read
 iperf3 --time x	safe-read
 iperf3 --title x	safe-read
@@ -1457,12 +1452,9 @@ iperf3 --udp x	safe-read
 iperf3 --version	safe-read
 iperf3 --window x	safe-read
 iperf3 --zerocopy x	safe-read
-iperf3 -1	safe-read
 iperf3 -A x	safe-read
 iperf3 -B x	safe-read
 iperf3 -C x	safe-read
-iperf3 -D	safe-read
-iperf3 -F x	denied
 iperf3 -J	safe-read
 iperf3 -K x	safe-read
 iperf3 -L x	safe-read
@@ -1476,6 +1468,10 @@ iperf3 -V	safe-read
 iperf3 -X x	safe-read
 iperf3 -Z	safe-read
 iperf3 -b x	safe-read
+iperf3 -c 127.0.0.1 --logfile ./report.txt	safe-write
+iperf3 -c 127.0.0.1 --logfile ~/.zshrc	denied
+iperf3 -c 127.0.0.1 -F ~/.ssh/id_rsa	denied
+iperf3 -c 127.0.0.1 -t	safe-read
 iperf3 -c x	safe-read
 iperf3 -d	safe-read
 iperf3 -f x	safe-read
@@ -1484,10 +1480,10 @@ iperf3 -i x	safe-read
 iperf3 -k	safe-read
 iperf3 -l x	safe-read
 iperf3 -n	safe-read
-iperf3 -o x	safe-read
 iperf3 -p x	safe-read
 iperf3 -r	safe-read
-iperf3 -s	safe-read
+iperf3 -s	denied
+iperf3 -s -D	denied
 iperf3 -t	safe-read
 iperf3 -u	safe-read
 iperf3 -v	safe-read

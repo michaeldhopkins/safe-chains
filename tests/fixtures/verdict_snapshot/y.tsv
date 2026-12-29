@@ -1036,7 +1036,8 @@ ytt --output-directory	safe-write
 ytt --output-directory x	safe-write
 ytt --output-files	safe-write
 ytt --output-files x	safe-write
-ytt --output-multi-files x	safe-read
+ytt --output-multi-files	safe-write
+ytt --output-multi-files x	safe-write
 ytt --quiet	safe-read
 ytt --strict	safe-read
 ytt --symlink-allow	safe-read

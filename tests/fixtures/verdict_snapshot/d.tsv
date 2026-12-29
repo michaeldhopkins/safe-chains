@@ -518,8 +518,11 @@ dbmate wait x	denied
 dbmate x	denied
 dbt	denied
 dbt --help	inert
+dbt --help --profiles-dir x	denied
 dbt --help --version	denied
 dbt --help x	denied
+dbt --profiles-dir x	denied
+dbt --target-path x	denied
 dbt --version	inert
 dbt -V	inert
 dbt -h	inert
@@ -576,8 +579,8 @@ dbt compile --show	safe-read
 dbt compile --state x	safe-read
 dbt compile --target	safe-read
 dbt compile --target x	safe-read
-dbt compile --target-path	safe-read
-dbt compile --target-path x	safe-read
+dbt compile --target-path	safe-write
+dbt compile --target-path x	safe-write
 dbt compile --threads	safe-read
 dbt compile --threads x	safe-read
 dbt compile --vars	safe-read
@@ -710,7 +713,8 @@ dbt parse --project-dir x	safe-read
 dbt parse --quiet	safe-read
 dbt parse --show-hash	safe-read
 dbt parse --target x	safe-read
-dbt parse --target-path x	safe-read
+dbt parse --target-path	safe-write
+dbt parse --target-path x	safe-write
 dbt parse --threads x	safe-read
 dbt parse --vars x	safe-read
 dbt parse --write-json	safe-read
@@ -1628,17 +1632,24 @@ devicectl	denied
 devicectl --device x	denied
 devicectl --help	inert
 devicectl --help --device x	inert
-devicectl --help --quiet	inert
+devicectl --help --json-output	safe-write
 devicectl --help x	denied
+devicectl --json-output	denied
+devicectl --json-output ./devices.json list devices	safe-write
 devicectl --json-output x	denied
+devicectl --json-output ~/.zshrc list devices	denied
+devicectl --log-output	denied
 devicectl --log-output x	denied
+devicectl --log-output ~/.zshrc list devices	denied
 devicectl --quiet	denied
 devicectl --timeout x	denied
 devicectl --verbose	denied
 devicectl --version	inert
 devicectl -d x	denied
 devicectl -h	inert
+devicectl -j	denied
 devicectl -j x	denied
+devicectl -l	denied
 devicectl -l x	denied
 devicectl -q	denied
 devicectl -t x	denied
@@ -1690,6 +1701,7 @@ devicectl diagnose	denied
 devicectl diagnose x	denied
 devicectl list	inert
 devicectl list devices	inert
+devicectl list devices --json-output ~/.zshrc	denied
 devicectl list devices x	inert
 devicectl list preferredDDI	inert
 devicectl list preferredDDI x	inert
@@ -1807,6 +1819,7 @@ diesel --help --config-file x	inert
 diesel --help --version	denied
 diesel --help x	denied
 diesel --locked-schema x	denied
+diesel --migrations-dir x	denied
 diesel --version	inert
 diesel -V	inert
 diesel -h	inert
@@ -1821,19 +1834,19 @@ diesel database x	denied
 diesel help	inert
 diesel help x	inert
 diesel migration	denied
-diesel migration generate	inert
-diesel migration generate --diff-schema x	inert
-diesel migration generate --help	inert
-diesel migration generate --help --diff-schema x	inert
-diesel migration generate --help --no-down	inert
-diesel migration generate --help x	inert
-diesel migration generate --migrations-dir x	inert
-diesel migration generate --no-down	inert
-diesel migration generate --no-up	inert
-diesel migration generate --sql x	inert
-diesel migration generate --version x	inert
-diesel migration generate -h	inert
-diesel migration generate x	inert
+diesel migration generate	safe-write
+diesel migration generate --diff-schema x	safe-write
+diesel migration generate --help	safe-write
+diesel migration generate --help --diff-schema x	safe-write
+diesel migration generate --help --no-down	safe-write
+diesel migration generate --help x	safe-write
+diesel migration generate --migrations-dir x	safe-write
+diesel migration generate --no-down	safe-write
+diesel migration generate --no-up	safe-write
+diesel migration generate --sql x	safe-write
+diesel migration generate --version x	safe-write
+diesel migration generate -h	safe-write
+diesel migration generate x	safe-write
 diesel migration list	inert
 diesel migration list --help	inert
 diesel migration list --help --migrations-dir x	inert
@@ -2472,10 +2485,12 @@ dns-sd -q	inert
 dns-sd -q example.com	inert
 dns-sd x	denied
 docfx	denied
+docfx --changesFile x	denied
 docfx --help	inert
-docfx --help --output x	denied
+docfx --help --changesFile x	denied
 docfx --help --version	denied
 docfx --help x	denied
+docfx --logFile x	denied
 docfx --output x	denied
 docfx --version	inert
 docfx -h	inert
@@ -2557,7 +2572,8 @@ docfx metadata --filter x	safe-read
 docfx metadata --force	safe-read
 docfx metadata --globalNamespaceId x	safe-read
 docfx metadata --help	safe-read
-docfx metadata --logFile x	safe-read
+docfx metadata --logFile	safe-write
+docfx metadata --logFile x	safe-write
 docfx metadata --logLevel x	safe-read
 docfx metadata --memberLayout x	safe-read
 docfx metadata --namespaceLayout	safe-read
@@ -3824,9 +3840,10 @@ dotenv ls	inert
 dotenv rm -rf /	denied
 dotenv x	denied
 dotnet	denied
+dotnet --configfile x	denied
 dotnet --help	inert
+dotnet --help --configfile x	denied
 dotnet --help --info	denied
-dotnet --help --output x	denied
 dotnet --help x	denied
 dotnet --info	inert
 dotnet --list-runtimes	inert
@@ -5821,8 +5838,9 @@ dust -w x	inert
 dust -z x	inert
 dust x	inert
 dvc	denied
+dvc --file x	denied
 dvc --help	inert
-dvc --help --out x	denied
+dvc --help --file x	denied
 dvc --help --version	denied
 dvc --help x	denied
 dvc --out x	denied

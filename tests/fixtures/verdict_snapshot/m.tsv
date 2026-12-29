@@ -924,8 +924,8 @@ mediainfo --Info-Parameters	safe-read
 mediainfo --Info-Parameters_CSV	safe-read
 mediainfo --Info-Version	safe-read
 mediainfo --Inform x	safe-read
-mediainfo --LogFile	safe-read
-mediainfo --LogFile x	safe-read
+mediainfo --LogFile	safe-write
+mediainfo --LogFile x	safe-write
 mediainfo --Output	safe-read
 mediainfo --Output x	safe-read
 mediainfo --ParseSpeed x	safe-read
@@ -2741,7 +2741,8 @@ mongoexport --jsonFormat x	safe-read
 mongoexport --limit x	safe-read
 mongoexport --noHeaderLine	safe-read
 mongoexport --objcheck	safe-read
-mongoexport --out x	safe-read
+mongoexport --out	safe-write
+mongoexport --out x	safe-write
 mongoexport --password	safe-read
 mongoexport --password x	safe-read
 mongoexport --port	safe-read
@@ -2778,7 +2779,8 @@ mongoexport -f	safe-read
 mongoexport -f x	safe-read
 mongoexport -h	safe-read
 mongoexport -h x	safe-read
-mongoexport -o x	safe-read
+mongoexport -o	safe-write
+mongoexport -o x	safe-write
 mongoexport -p	safe-read
 mongoexport -p x	safe-read
 mongoexport -q	safe-read
@@ -3973,14 +3975,14 @@ mycli -V	inert
 mycli -h	inert
 mycli x	denied
 mypy	denied
-mypy --cache-dir x	safe-read
+mypy --cache-dir	safe-write
+mypy --cache-dir --cache-dir x	safe-write
+mypy --cache-dir --help	safe-write
+mypy --cache-dir x	safe-write
 mypy --config-file x	safe-read
 mypy --exclude x	safe-read
 mypy --follow-imports x	safe-read
 mypy --help	safe-read
-mypy --help --cache-dir x	safe-read
-mypy --help --no-error-summary	safe-read
-mypy --help x	safe-read
 mypy --ignore-missing-imports x	safe-read
 mypy --module x	safe-read
 mypy --namespace-packages x	safe-read
@@ -4283,7 +4285,8 @@ mysqldump --opt	safe-read
 mysqldump --order-by-primary	safe-read
 mysqldump --password	safe-read
 mysqldump --password x	safe-read
-mysqldump --pid-file x	safe-read
+mysqldump --pid-file	safe-write
+mysqldump --pid-file x	safe-write
 mysqldump --pipe	safe-read
 mysqldump --plugin-dir x	safe-read
 mysqldump --port	safe-read
@@ -4293,7 +4296,8 @@ mysqldump --protocol x	safe-read
 mysqldump --quick	safe-read
 mysqldump --quote-names	safe-read
 mysqldump --replace	safe-read
-mysqldump --result-file x	safe-read
+mysqldump --result-file	safe-write
+mysqldump --result-file x	safe-write
 mysqldump --routines	safe-read
 mysqldump --secure-auth x	safe-read
 mysqldump --server-public-key-path x	safe-read
@@ -4325,8 +4329,8 @@ mysqldump --ssl-cipher x	safe-read
 mysqldump --ssl-fips-mode x	safe-read
 mysqldump --ssl-key x	safe-read
 mysqldump --ssl-mode x	safe-read
-mysqldump --tab	safe-read
-mysqldump --tab x	safe-read
+mysqldump --tab	safe-write
+mysqldump --tab x	safe-write
 mysqldump --triggers	safe-read
 mysqldump --tz-utc	safe-read
 mysqldump --user	safe-read
@@ -4363,8 +4367,8 @@ mysqldump -l	safe-read
 mysqldump -n	safe-read
 mysqldump -p x	safe-read
 mysqldump -q	safe-read
-mysqldump -r	safe-read
-mysqldump -r x	safe-read
+mysqldump -r	safe-write
+mysqldump -r x	safe-write
 mysqldump -t	safe-read
 mysqldump -u	safe-read
 mysqldump -u x	safe-read

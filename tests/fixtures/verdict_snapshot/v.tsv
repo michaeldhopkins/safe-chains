@@ -643,7 +643,9 @@ vegeta report -h	safe-read
 vegeta report x	safe-read
 vegeta x	denied
 velero	denied
+velero --caCertFile x	denied
 velero --help	inert
+velero --help --caCertFile x	denied
 velero --help --version	denied
 velero --help x	denied
 velero --version	inert
@@ -1069,8 +1071,9 @@ vite serve	denied
 vite serve x	denied
 vite x	denied
 vitepress	denied
+vitepress --cache-dir x	denied
 vitepress --help	inert
-vitepress --help --out-dir x	denied
+vitepress --help --cache-dir x	denied
 vitepress --help --version	denied
 vitepress --help x	denied
 vitepress --out-dir x	denied

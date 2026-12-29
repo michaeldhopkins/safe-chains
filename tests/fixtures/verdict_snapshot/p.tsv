@@ -53,8 +53,10 @@ p11tool -v x	inert
 p11tool x	inert
 packer	denied
 packer --help	inert
+packer --help --var-file x	denied
 packer --help --version	denied
 packer --help x	denied
+packer --var-file x	denied
 packer --version	inert
 packer -h	inert
 packer fmt	denied
@@ -796,7 +798,10 @@ parallel_test -t x	denied
 parallel_test test -o '--verbose'	safe-read
 parallel_test x	safe-read
 parcel	denied
+parcel --cache-dir x	denied
+parcel --dist-dir x	denied
 parcel --help	inert
+parcel --help --cache-dir x	denied
 parcel --help --version	denied
 parcel --help x	denied
 parcel --version	inert
@@ -1741,7 +1746,6 @@ pdflatex --progname x	safe-write
 pdflatex --recorder	safe-write
 pdflatex --recorder x	safe-write
 pdflatex --restricted-shell-escape	safe-write
-pdflatex --shell-escape x	safe-write
 pdflatex --shell-restricted	safe-write
 pdflatex --shell-restricted x	safe-write
 pdflatex --show-version	safe-write
@@ -2111,8 +2115,11 @@ pee x	denied
 periphery	denied
 periphery --help	inert
 periphery --help --version	denied
+periphery --help --write-baseline x	denied
 periphery --help x	denied
 periphery --version	inert
+periphery --write-baseline x	denied
+periphery --write-results x	denied
 periphery -V	inert
 periphery -h	inert
 periphery check-update	inert
@@ -2179,8 +2186,10 @@ periphery scan --skip-schemes-validation	safe-read
 periphery scan --strict	safe-read
 periphery scan --superfluous-ignore-comments	safe-read
 periphery scan --verbose	safe-read
-periphery scan --write-baseline x	safe-read
-periphery scan --write-results x	safe-read
+periphery scan --write-baseline	safe-write
+periphery scan --write-baseline x	safe-write
+periphery scan --write-results	safe-write
+periphery scan --write-results x	safe-write
 periphery scan -h	safe-read
 periphery scan x	safe-read
 periphery version	inert
@@ -2417,10 +2426,11 @@ perl x	denied
 pest	safe-read
 pest --bail	safe-read
 pest --bail --bootstrap x	safe-read
-pest --bail --cache-result	safe-read
+pest --bail --cache-directory	safe-write
 pest --bail x	safe-read
 pest --bootstrap x	safe-read
-pest --cache-directory x	safe-read
+pest --cache-directory	safe-write
+pest --cache-directory x	safe-write
 pest --cache-result	safe-read
 pest --ci	safe-read
 pest --colors x	safe-read
@@ -2428,14 +2438,21 @@ pest --columns x	safe-read
 pest --compact	safe-read
 pest --configuration x	safe-read
 pest --coverage x	safe-read
-pest --coverage-clover x	safe-read
-pest --coverage-cobertura x	safe-read
-pest --coverage-crap4j x	safe-read
+pest --coverage-clover	safe-write
+pest --coverage-clover x	safe-write
+pest --coverage-cobertura	safe-write
+pest --coverage-cobertura x	safe-write
+pest --coverage-crap4j	safe-write
+pest --coverage-crap4j x	safe-write
 pest --coverage-filter x	safe-read
-pest --coverage-html x	safe-read
-pest --coverage-php x	safe-read
-pest --coverage-text x	safe-read
-pest --coverage-xml x	safe-read
+pest --coverage-html	safe-write
+pest --coverage-html x	safe-write
+pest --coverage-php	safe-write
+pest --coverage-php x	safe-write
+pest --coverage-text	safe-write
+pest --coverage-text x	safe-write
+pest --coverage-xml	safe-write
+pest --coverage-xml x	safe-write
 pest --covers x	safe-read
 pest --debug	safe-read
 pest --default-time-limit x	safe-read
@@ -2465,7 +2482,8 @@ pest --fail-on-warning	safe-read
 pest --filter UserTest --bail	safe-read
 pest --filter x	safe-read
 pest --flaky	safe-read
-pest --generate-baseline x	safe-read
+pest --generate-baseline	safe-write
+pest --generate-baseline x	safe-write
 pest --globals-backup	safe-read
 pest --group x	safe-read
 pest --help	safe-read
@@ -2474,10 +2492,14 @@ pest --list-groups	safe-read
 pest --list-suites	safe-read
 pest --list-test-files	safe-read
 pest --list-tests	safe-read
-pest --log-events-text x	safe-read
-pest --log-events-verbose-text x	safe-read
-pest --log-junit x	safe-read
-pest --log-teamcity x	safe-read
+pest --log-events-text	safe-write
+pest --log-events-text x	safe-write
+pest --log-events-verbose-text	safe-write
+pest --log-events-verbose-text x	safe-write
+pest --log-junit	safe-write
+pest --log-junit x	safe-write
+pest --log-teamcity	safe-write
+pest --log-teamcity x	safe-write
 pest --mutate	safe-read
 pest --no-configuration	safe-read
 pest --no-coverage	safe-read
@@ -2513,9 +2535,11 @@ pest --teamcity	safe-read
 pest --test-directory x	safe-read
 pest --test-suffix x	safe-read
 pest --testdox	safe-read
-pest --testdox-html x	safe-read
+pest --testdox-html	safe-write
+pest --testdox-html x	safe-write
 pest --testdox-summary	safe-read
-pest --testdox-text x	safe-read
+pest --testdox-text	safe-write
+pest --testdox-text x	safe-write
 pest --testsuite x	safe-read
 pest --todos	safe-read
 pest --use-baseline x	safe-read
@@ -2660,7 +2684,6 @@ pg_basebackup --waldir x	safe-write
 pg_basebackup --write-recovery-conf	safe-write
 pg_basebackup -?	safe-write
 pg_basebackup -C	safe-write
-pg_basebackup -D	safe-write
 pg_basebackup -D x	safe-write
 pg_basebackup -F	safe-write
 pg_basebackup -F x	safe-write
@@ -4611,11 +4634,11 @@ pip show -v	inert
 pip show x	inert
 pip x	denied
 pip-audit	inert
-pip-audit --cache-dir x	inert
+pip-audit --cache-dir	safe-write
+pip-audit --cache-dir --cache-dir x	safe-write
+pip-audit --cache-dir --desc	safe-write
+pip-audit --cache-dir x	safe-write
 pip-audit --desc	inert
-pip-audit --desc --cache-dir x	inert
-pip-audit --desc --dry-run	inert
-pip-audit --desc x	inert
 pip-audit --dry-run	inert
 pip-audit --exclude x	inert
 pip-audit --format x	inert
@@ -4625,7 +4648,8 @@ pip-audit --index-url x	inert
 pip-audit --json	inert
 pip-audit --local	inert
 pip-audit --no-deps	inert
-pip-audit --output x	inert
+pip-audit --output	safe-write
+pip-audit --output x	safe-write
 pip-audit --path x	inert
 pip-audit --requirement x	inert
 pip-audit --skip-editable	inert
@@ -4638,7 +4662,8 @@ pip-audit -f x	inert
 pip-audit -h	inert
 pip-audit -i x	inert
 pip-audit -l	inert
-pip-audit -o x	inert
+pip-audit -o	safe-write
+pip-audit -o x	safe-write
 pip-audit -r x	inert
 pip-audit -s	inert
 pip-audit -v	inert
@@ -7171,8 +7196,10 @@ platformio upgrade x	denied
 platformio x	denied
 please	denied
 please --help	inert
+please --help --path x	denied
 please --help --version	denied
 please --help x	denied
+please --path x	denied
 please --version	inert
 please -V	inert
 please -h	inert
@@ -9624,8 +9651,10 @@ productutil -h	inert
 productutil x	inert
 promtool	denied
 promtool --help	inert
+promtool --help --http.config.file x	denied
 promtool --help --version	denied
 promtool --help x	denied
+promtool --http.config.file x	denied
 promtool --version	inert
 promtool -h	inert
 promtool check	denied
@@ -9821,11 +9850,12 @@ protoc -h	inert
 protoc x	denied
 prove	safe-read
 prove --QUIET	safe-read
-prove --QUIET --archive x	safe-read
-prove --QUIET --blib	safe-read
+prove --QUIET --archive	safe-write
+prove --QUIET --archive x	safe-write
 prove --QUIET x	safe-read
-prove --archive results.tgz t/	safe-read
-prove --archive x	safe-read
+prove --archive	safe-write
+prove --archive results.tgz t/	safe-write
+prove --archive x	safe-write
 prove --blib	safe-read
 prove --color	safe-read
 prove --comments	safe-read
@@ -9856,7 +9886,8 @@ prove --rules x	safe-read
 prove --shuffle	safe-read
 prove --source x	safe-read
 prove --state x	safe-read
-prove --statefile x	safe-read
+prove --statefile	safe-write
+prove --statefile x	safe-write
 prove --timer	safe-read
 prove --trap	safe-read
 prove --verbose	safe-read
@@ -9871,7 +9902,8 @@ prove -Q	safe-read
 prove -T	safe-read
 prove -V	safe-read
 prove -W	safe-read
-prove -a x	safe-read
+prove -a	safe-write
+prove -a x	safe-write
 prove -b	safe-read
 prove -c	safe-read
 prove -e x	safe-read
@@ -10268,9 +10300,10 @@ ptx -r	inert
 ptx -w x	inert
 ptx x	inert
 pulumi	denied
+pulumi --config-file x	denied
 pulumi --cwd x	denied
 pulumi --help	inert
-pulumi --help --cwd x	denied
+pulumi --help --config-file x	denied
 pulumi --help -h	denied
 pulumi --help x	denied
 pulumi --version	denied

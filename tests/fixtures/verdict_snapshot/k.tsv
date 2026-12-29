@@ -555,10 +555,14 @@ kextstat x	inert
 keytool	denied
 keytool --help	inert
 keytool --help --version	denied
+keytool --help -file x	denied
 keytool --help x	denied
 keytool --version	inert
 keytool -V	inert
+keytool -file x	denied
 keytool -h	inert
+keytool -jarfile x	denied
+keytool -keystore x	denied
 keytool -list	inert
 keytool -list --help	inert
 keytool -list --help -alias x	inert

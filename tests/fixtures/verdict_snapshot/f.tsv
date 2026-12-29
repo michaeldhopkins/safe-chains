@@ -1249,39 +1249,10 @@ flutter channel x	inert
 flutter clean	denied
 flutter clean x	denied
 flutter config	inert
-flutter config --analytics	inert
-flutter config --analytics --android-sdk x	inert
-flutter config --analytics --clear-features	inert
-flutter config --analytics x	inert
-flutter config --android-sdk x	inert
-flutter config --android-studio-dir x	inert
-flutter config --build-dir x	inert
-flutter config --clear-features	inert
-flutter config --clear-ios-signing-cert	inert
-flutter config --enable-analytics	inert
-flutter config --enable-android	inert
-flutter config --enable-fuchsia	inert
-flutter config --enable-ios	inert
-flutter config --enable-linux-desktop	inert
-flutter config --enable-macos-desktop	inert
-flutter config --enable-native-assets	inert
-flutter config --enable-web	inert
-flutter config --enable-windows-desktop	inert
 flutter config --help	inert
-flutter config --jdk-dir x	inert
+flutter config --help --list	inert
+flutter config --help x	inert
 flutter config --list	inert
-flutter config --no-analytics	inert
-flutter config --no-android-sdk x	inert
-flutter config --no-android-studio-dir x	inert
-flutter config --no-build-dir x	inert
-flutter config --no-enable-android	inert
-flutter config --no-enable-fuchsia	inert
-flutter config --no-enable-ios	inert
-flutter config --no-enable-linux-desktop	inert
-flutter config --no-enable-macos-desktop	inert
-flutter config --no-enable-web	inert
-flutter config --no-enable-windows-desktop	inert
-flutter config --no-jdk-dir	inert
 flutter config -h	inert
 flutter config x	inert
 flutter create	denied

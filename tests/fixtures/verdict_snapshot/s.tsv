@@ -2551,9 +2551,14 @@ seq -w	inert
 seq 1 10	inert
 seq x	inert
 sequelize	denied
+sequelize --config-path x	denied
 sequelize --help	inert
+sequelize --help --config-path x	denied
 sequelize --help --version	denied
 sequelize --help x	denied
+sequelize --migrations-path x	denied
+sequelize --models-path x	denied
+sequelize --seeders-path x	denied
 sequelize --version	inert
 sequelize -h	inert
 sequelize -v	inert
@@ -3932,9 +3937,11 @@ skaffold version -o {{.Version}}	inert
 skaffold version x	inert
 skaffold x	denied
 skopeo	denied
+skopeo --authfile x	denied
+skopeo --cert-dir x	denied
 skopeo --command-timeout x	denied
 skopeo --debug	denied
-skopeo --debug --command-timeout x	denied
+skopeo --debug --authfile x	denied
 skopeo --debug --help	inert
 skopeo --debug x	denied
 skopeo --help	inert
@@ -6937,6 +6944,7 @@ steep --help x	denied
 steep --output x	denied
 steep --save-expectations x	denied
 steep --steep-command x	denied
+steep --steepfile x	denied
 steep --version	inert
 steep -h	inert
 steep -o x	denied
@@ -7521,10 +7529,14 @@ sum -r	inert
 sum -s	inert
 sum x	inert
 supabase	denied
+supabase --file x	denied
 supabase --help	inert
+supabase --help --file x	denied
 supabase --help --version	denied
 supabase --help x	denied
 supabase --version	inert
+supabase --workdir x	denied
+supabase -f x	denied
 supabase -h	inert
 supabase -v	inert
 supabase bootstrap	denied
@@ -7695,10 +7707,10 @@ supabase db	inert
 supabase db diff	safe-read
 supabase db diff --debug	safe-read
 supabase db diff --debug --experimental	safe-read
-supabase db diff --debug --file x	safe-read
+supabase db diff --debug --file x	safe-write
 supabase db diff --debug x	safe-read
 supabase db diff --experimental	safe-read
-supabase db diff --file x	safe-read
+supabase db diff --file x	safe-write
 supabase db diff --help	safe-read
 supabase db diff --linked	safe-read
 supabase db diff --local	safe-read
@@ -7708,7 +7720,7 @@ supabase db diff --use-migra	safe-read
 supabase db diff --use-pg-schema	safe-read
 supabase db diff --use-pgadmin	safe-read
 supabase db diff --workdir x	safe-read
-supabase db diff -f x	safe-read
+supabase db diff -f x	safe-write
 supabase db diff -h	safe-read
 supabase db diff -s x	safe-read
 supabase db diff x	safe-read
@@ -9488,8 +9500,9 @@ swc -q	safe-write
 swc -w	safe-write
 swc x	safe-write
 swift	denied
+swift --build-path x	denied
 swift --help	inert
-swift --help --package-path x	denied
+swift --help --build-path x	denied
 swift --help --version	denied
 swift --help x	denied
 swift --package-path x	denied

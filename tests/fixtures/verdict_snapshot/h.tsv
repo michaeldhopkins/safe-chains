@@ -1191,6 +1191,7 @@ helm --output-dir x	denied
 helm --registry-config x	denied
 helm --repository-cache x	denied
 helm --repository-config x	denied
+helm --set-file x	denied
 helm --version	denied
 helm -h	inert
 helm -n x	denied
@@ -1471,10 +1472,9 @@ helm version x	inert
 helm x	denied
 helmfile	denied
 helmfile --allow-no-matching-release	denied
-helmfile --allow-no-matching-release --args x	denied
+helmfile --allow-no-matching-release --color x	denied
 helmfile --allow-no-matching-release --debug	denied
 helmfile --allow-no-matching-release x	denied
-helmfile --args x	denied
 helmfile --color x	denied
 helmfile --debug	denied
 helmfile --disable-force-update	denied
@@ -1485,12 +1485,16 @@ helmfile --helm-binary x	denied
 helmfile --helmfile x	denied
 helmfile --help	inert
 helmfile --kube-context x	denied
+helmfile --kubeconfig x	denied
 helmfile --log-level x	denied
 helmfile --namespace x	denied
 helmfile --no-color	denied
 helmfile --output-dir x	denied
+helmfile --output-dir-template x	denied
 helmfile --quiet	denied
+helmfile --state-values-file x	denied
 helmfile --strict-parsing	denied
+helmfile --values x	denied
 helmfile --version	inert
 helmfile -b x	denied
 helmfile -e x	denied
@@ -1530,10 +1534,9 @@ helmfile deps x	denied
 helmfile destroy	denied
 helmfile destroy x	denied
 helmfile diff	safe-read
-helmfile diff --args x	safe-read
 helmfile diff --concurrency x	safe-read
 helmfile diff --context	safe-read
-helmfile diff --context --args x	safe-read
+helmfile diff --context --concurrency x	safe-read
 helmfile diff --context --detailed-exitcode	safe-read
 helmfile diff --context x	safe-read
 helmfile diff --detailed-exitcode	safe-read
@@ -1547,7 +1550,6 @@ helmfile diff --retain-values-files x	safe-read
 helmfile diff --selector x	safe-read
 helmfile diff --set x	safe-read
 helmfile diff --show-only x	safe-read
-helmfile diff --show-secrets	safe-read
 helmfile diff --skip-cleanup	safe-read
 helmfile diff --skip-deps	safe-read
 helmfile diff --skip-needs	safe-read
@@ -1576,10 +1578,9 @@ helmfile help x	inert
 helmfile init	denied
 helmfile init x	denied
 helmfile lint	safe-read
-helmfile lint --args x	safe-read
 helmfile lint --concurrency x	safe-read
 helmfile lint --help	safe-read
-helmfile lint --help --args x	safe-read
+helmfile lint --help --concurrency x	safe-read
 helmfile lint --help --include-transitive-needs	safe-read
 helmfile lint --help x	safe-read
 helmfile lint --include-transitive-needs	safe-read
@@ -1587,6 +1588,7 @@ helmfile lint --selector x	safe-read
 helmfile lint --skip-deps	safe-read
 helmfile lint --skip-needs	safe-read
 helmfile lint --values x	safe-read
+helmfile lint --values ~/.ssh/id_rsa	denied
 helmfile lint -h	safe-read
 helmfile lint -l x	safe-read
 helmfile lint x	safe-read
@@ -1608,10 +1610,9 @@ helmfile repos x	denied
 helmfile rollback	denied
 helmfile rollback x	denied
 helmfile status	safe-read
-helmfile status --args x	safe-read
 helmfile status --concurrency x	safe-read
 helmfile status --help	safe-read
-helmfile status --help --args x	safe-read
+helmfile status --help --concurrency x	safe-read
 helmfile status --help -h	safe-read
 helmfile status --help x	safe-read
 helmfile status --selector x	safe-read
@@ -1621,10 +1622,10 @@ helmfile status x	safe-read
 helmfile sync	denied
 helmfile sync x	denied
 helmfile template	safe-read
-helmfile template --args x	safe-read
+helmfile template --args='--post-renderer sh'	denied
 helmfile template --concurrency x	safe-read
 helmfile template --debug	safe-read
-helmfile template --debug --args x	safe-read
+helmfile template --debug --concurrency x	safe-read
 helmfile template --debug --help	safe-read
 helmfile template --debug x	safe-read
 helmfile template --help	safe-read
@@ -1632,8 +1633,11 @@ helmfile template --include-crds	safe-read
 helmfile template --include-needs	safe-read
 helmfile template --include-transitive-needs	safe-read
 helmfile template --no-hooks	safe-read
-helmfile template --output-dir x	safe-read
-helmfile template --output-dir-template x	safe-read
+helmfile template --output-dir	safe-write
+helmfile template --output-dir ./out	safe-write
+helmfile template --output-dir x	safe-write
+helmfile template --output-dir-template	safe-write
+helmfile template --output-dir-template x	safe-write
 helmfile template --selector x	safe-read
 helmfile template --set x	safe-read
 helmfile template --show-only x	safe-read
@@ -1643,6 +1647,7 @@ helmfile template --skip-needs	safe-read
 helmfile template --skip-tests	safe-read
 helmfile template --validate	safe-read
 helmfile template --values x	safe-read
+helmfile template --values ~/.ssh/id_rsa	denied
 helmfile template -h	safe-read
 helmfile template -l x	safe-read
 helmfile template x	safe-read
@@ -1891,6 +1896,7 @@ hexo --help --output x	denied
 hexo --help --version	denied
 hexo --help x	denied
 hexo --output x	denied
+hexo --path x	denied
 hexo --version	inert
 hexo -h	inert
 hexo -o x	denied
@@ -4320,29 +4326,27 @@ hurl	denied
 hurl --aws-sigv4 x	safe-read
 hurl --cacert x	safe-read
 hurl --cert x	safe-read
+hurl --cert ~/.ssh/id_rsa a.hurl	denied
 hurl --color	safe-read
 hurl --color --aws-sigv4 x	safe-read
 hurl --color --compressed	safe-read
 hurl --color x	safe-read
 hurl --compressed	safe-read
 hurl --connect-timeout x	safe-read
-hurl --connect-to	safe-read
 hurl --connect-to x	safe-read
 hurl --continue-on-error	safe-read
 hurl --cookie x	safe-read
-hurl --cookie-jar	safe-read
-hurl --cookie-jar x	safe-read
-hurl --curl	safe-read
+hurl --cookie-jar	safe-write
+hurl --cookie-jar x	safe-write
+hurl --cookie-jar ~/.zshrc a.hurl	denied
+hurl --curl	safe-write
+hurl --curl x	safe-write
 hurl --debug	safe-read
 hurl --delay x	safe-read
 hurl --digest	safe-read
-hurl --error-format	safe-read
 hurl --error-format x	safe-read
-hurl --file-root	safe-read
 hurl --file-root x	safe-read
-hurl --from-entry	safe-read
 hurl --from-entry x	safe-read
-hurl --glob	safe-read
 hurl --glob x	safe-read
 hurl --help	safe-read
 hurl --http1.0	safe-read
@@ -4357,19 +4361,17 @@ hurl --ipv6	safe-read
 hurl --jobs x	safe-read
 hurl --json	safe-read
 hurl --key x	safe-read
+hurl --key ~/.ssh/id_rsa a.hurl	denied
 hurl --limit-rate x	safe-read
 hurl --location	safe-read
 hurl --location-trusted	safe-read
-hurl --max-filesize	safe-read
 hurl --max-filesize x	safe-read
-hurl --max-redirs	safe-read
 hurl --max-redirs x	safe-read
-hurl --max-time	safe-read
 hurl --max-time x	safe-read
 hurl --negotiate	safe-read
 hurl --netrc	safe-read
-hurl --netrc-file	safe-read
 hurl --netrc-file x	safe-read
+hurl --netrc-file ~/.netrc a.hurl	denied
 hurl --netrc-optional	safe-read
 hurl --no-assert	safe-read
 hurl --no-color	safe-read
@@ -4378,50 +4380,46 @@ hurl --no-output	safe-read
 hurl --no-pretty	safe-read
 hurl --no-proxy x	safe-read
 hurl --ntlm	safe-read
-hurl --output	safe-read
-hurl --output x	safe-read
+hurl --output	safe-write
+hurl --output x	safe-write
 hurl --parallel	safe-read
-hurl --parallel x	safe-read
 hurl --path-as-is	safe-read
 hurl --pinnedpubkey x	safe-read
 hurl --pretty	safe-read
 hurl --progress-bar	safe-read
-hurl --proxy	safe-read
 hurl --proxy x	safe-read
-hurl --repeat	safe-read
 hurl --repeat x	safe-read
-hurl --report-html	safe-read
-hurl --report-html x	safe-read
+hurl --report-html	safe-write
+hurl --report-html ./report ./api.hurl	safe-write
+hurl --report-html x	safe-write
+hurl --report-html ~/.zshrc a.hurl	denied
 hurl --report-html-history	safe-read
-hurl --report-json	safe-read
-hurl --report-junit	safe-read
-hurl --report-junit x	safe-read
-hurl --report-tap	safe-read
-hurl --report-tap x	safe-read
-hurl --resolve	safe-read
+hurl --report-json	safe-write
+hurl --report-json x	safe-write
+hurl --report-junit	safe-write
+hurl --report-junit x	safe-write
+hurl --report-junit ~/.zshrc a.hurl	denied
+hurl --report-tap	safe-write
+hurl --report-tap x	safe-write
+hurl --report-tap ~/.zshrc a.hurl	denied
 hurl --resolve x	safe-read
-hurl --retry	safe-read
 hurl --retry x	safe-read
-hurl --retry-interval	safe-read
 hurl --retry-interval x	safe-read
 hurl --secret x	safe-read
 hurl --secrets-file x	safe-read
+hurl --secrets-file ~/.ssh/id_rsa a.hurl	denied
 hurl --socks5 x	safe-read
 hurl --ssl-no-revoke	safe-read
 hurl --summary	safe-read
 hurl --test	safe-read
-hurl --to-entry	safe-read
+hurl --test ./api.hurl	safe-read
 hurl --to-entry x	safe-read
-hurl --unix-socket	safe-read
 hurl --unix-socket x	safe-read
-hurl --user	safe-read
 hurl --user x	safe-read
-hurl --user-agent	safe-read
 hurl --user-agent x	safe-read
-hurl --variable	safe-read
 hurl --variable x	safe-read
-hurl --variables-file	safe-read
 hurl --variables-file x	safe-read
+hurl --variables-file ~/.ssh/id_rsa a.hurl	denied
 hurl --verbose	safe-read
 hurl --verbosity x	safe-read
 hurl --version	safe-read
@@ -4430,36 +4428,28 @@ hurl --workers x	safe-read
 hurl -0	safe-read
 hurl -4	safe-read
 hurl -6	safe-read
-hurl -?	safe-read
-hurl -A	safe-read
 hurl -A x	safe-read
 hurl -E x	safe-read
-hurl -H	safe-read
 hurl -H x	safe-read
 hurl -L	safe-read
 hurl -M	safe-read
 hurl -V	safe-read
-hurl -X	safe-read
 hurl -X x	safe-read
-hurl -b	safe-read
 hurl -b x	safe-read
-hurl -c	safe-read
-hurl -c x	safe-read
-hurl -d	safe-read
+hurl -c	safe-write
+hurl -c x	safe-write
 hurl -d x	safe-read
 hurl -h	safe-read
 hurl -i	safe-read
 hurl -k	safe-read
 hurl -l	safe-read
-hurl -m	safe-read
 hurl -m x	safe-read
 hurl -n	safe-read
-hurl -o x	safe-read
+hurl -o	safe-write
+hurl -o x	safe-write
 hurl -q	safe-read
-hurl -r	safe-read
 hurl -r x	safe-read
 hurl -s	safe-read
-hurl -u	safe-read
 hurl -u x	safe-read
 hurl -v	safe-read
 hurl -vv	safe-read

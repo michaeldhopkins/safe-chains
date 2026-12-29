@@ -331,7 +331,6 @@ latex --progname x	safe-write
 latex --recorder	safe-write
 latex --recorder x	safe-write
 latex --restricted-shell-escape	safe-write
-latex --shell-escape x	safe-write
 latex --shell-restricted	safe-write
 latex --shell-restricted x	safe-write
 latex --show-version	safe-write
@@ -376,7 +375,6 @@ latexmk -dvilua-	safe-write
 latexmk -emulate-aux-dir	safe-write
 latexmk -f	safe-write
 latexmk -f-	safe-write
-latexmk -failure-cmd	safe-write
 latexmk -fdb-ext x	safe-write
 latexmk -g	safe-write
 latexmk -gg	safe-write
@@ -431,7 +429,6 @@ latexmk -recorder	safe-write
 latexmk -recorder-	safe-write
 latexmk -rules	safe-write
 latexmk -rules-	safe-write
-latexmk -shell-escape x	safe-write
 latexmk -showextraoptions	safe-write
 latexmk -silent	safe-write
 latexmk -stdtexinputs	safe-write
@@ -3532,7 +3529,6 @@ lualatex --progname x	safe-write
 lualatex --recorder	safe-write
 lualatex --recorder x	safe-write
 lualatex --restricted-shell-escape	safe-write
-lualatex --shell-escape x	safe-write
 lualatex --shell-restricted	safe-write
 lualatex --shell-restricted x	safe-write
 lualatex --show-version	safe-write

@@ -2717,7 +2717,9 @@ getconf -v x	inert
 getconf PAGE_SIZE	inert
 getconf x	inert
 geth	denied
+geth --datadir x	denied
 geth --help	inert
+geth --help --datadir x	denied
 geth --help --version	denied
 geth --help x	denied
 geth --version	inert
@@ -7354,6 +7356,25 @@ git grep -z	inert
 git grep pattern	inert
 git grep x	inert
 git help	inert
+git help --aliases	inert
+git help --aliases --all	inert
+git help --aliases x	inert
+git help --all	inert
+git help --config	inert
+git help --developer-interfaces	inert
+git help --external-commands	inert
+git help --guides	inert
+git help --help	inert
+git help --no-aliases	inert
+git help --no-external-commands	inert
+git help --no-verbose	inert
+git help --user-interfaces	inert
+git help --verbose	inert
+git help -a	inert
+git help -c	denied
+git help -g	inert
+git help -h	inert
+git help -v	inert
 git help log	inert
 git help x	inert
 git init	safe-write
@@ -7527,6 +7548,7 @@ git ls-files --eol	inert
 git ls-files --error-unmatch	inert
 git ls-files --exclude x	inert
 git ls-files --exclude-from x	inert
+git ls-files --exclude-from ~/.ssh/id_rsa	denied
 git ls-files --exclude-per-directory x	inert
 git ls-files --exclude-standard	inert
 git ls-files --format x	inert
@@ -7626,14 +7648,15 @@ git merge --no-verify	safe-write
 git merge --quiet	safe-write
 git merge --squash	safe-write
 git merge --stat	safe-write
-git merge --strategy x	safe-write
+git merge --strategy x	denied
 git merge --strategy-option x	safe-write
 git merge --verbose	safe-write
 git merge -X x	safe-write
 git merge -h	safe-write
 git merge -m x	safe-write
 git merge -q	safe-write
-git merge -s x	safe-write
+git merge -s evil branch	denied
+git merge -s x	denied
 git merge -v	safe-write
 git merge x	safe-write
 git merge-base	denied
@@ -7764,10 +7787,11 @@ git pull --show-forced-updates	safe-write
 git pull --signoff	safe-write
 git pull --squash	safe-write
 git pull --stat	safe-write
-git pull --strategy x	safe-write
+git pull --strategy x	denied
 git pull --strategy-option x	safe-write
+git pull --strategy=evil	denied
 git pull --tags	safe-write
-git pull --upload-pack x	safe-write
+git pull --upload-pack='sh -c id' .	denied
 git pull --verbose	safe-write
 git pull --verify	safe-write
 git pull --verify-signatures	safe-write
@@ -7786,7 +7810,7 @@ git pull -o x	safe-write
 git pull -p	safe-write
 git pull -q	safe-write
 git pull -r x	safe-write
-git pull -s x	safe-write
+git pull -s x	denied
 git pull -t	safe-write
 git pull -v	safe-write
 git pull x	safe-write
@@ -7824,14 +7848,15 @@ git rebase --quiet	safe-write
 git rebase --quit	safe-write
 git rebase --root	safe-write
 git rebase --skip	safe-write
-git rebase --strategy x	safe-write
+git rebase --strategy x	denied
 git rebase --strategy-option x	safe-write
+git rebase --strategy=evil main	denied
 git rebase --verbose	safe-write
 git rebase -X x	safe-write
 git rebase -h	safe-write
 git rebase -i	safe-write
 git rebase -q	safe-write
-git rebase -s x	safe-write
+git rebase -s x	denied
 git rebase -v	safe-write
 git rebase x	safe-write
 git reflog	inert
@@ -8166,6 +8191,7 @@ git show --word-diff x	inert
 git show --word-diff-regex x	inert
 git show -G x	inert
 git show -O x	inert
+git show -O ~/.ssh/id_rsa HEAD	denied
 git show -S x	inert
 git show -h	inert
 git show -p	inert
@@ -8188,20 +8214,99 @@ git stash clear x	denied
 git stash drop	denied
 git stash drop x	denied
 git stash list	inert
+git stash list --abbrev x	inert
+git stash list --abbrev-commit	inert
+git stash list --abbrev-commit --abbrev x	inert
+git stash list --abbrev-commit --compact-summary	inert
+git stash list --abbrev-commit x	inert
+git stash list --color x	inert
+git stash list --compact-summary	inert
+git stash list --date x	inert
+git stash list --format x	inert
+git stash list --graph	inert
+git stash list --help	inert
+git stash list --max-count x	inert
+git stash list --name-only	inert
+git stash list --name-status	inert
+git stash list --no-color	inert
+git stash list --no-ext-diff	inert
+git stash list --no-patch	inert
+git stash list --no-textconv	inert
+git stash list --numstat	inert
+git stash list --oneline	inert
+git stash list --output=~/.zshrc	denied
+git stash list --patch	inert
+git stash list --pretty x	inert
+git stash list --raw	inert
+git stash list --relative-date	inert
+git stash list --reverse	inert
+git stash list --shortstat	inert
+git stash list --stat	inert
+git stash list --summary	inert
+git stash list -0	inert
+git stash list -1	inert
+git stash list -2	inert
+git stash list -3	inert
+git stash list -4	inert
+git stash list -5	inert
+git stash list -6	inert
+git stash list -7	inert
+git stash list -8	inert
+git stash list -9	inert
+git stash list -h	inert
+git stash list -n x	inert
+git stash list -p	inert
+git stash list -q	inert
+git stash list -s	inert
+git stash list -u	inert
+git stash list -w	inert
 git stash list x	inert
 git stash pop	denied
 git stash pop x	denied
 git stash push	denied
 git stash push x	denied
 git stash show	inert
+git stash show --abbrev x	inert
+git stash show --color x	inert
+git stash show --color-moved x	inert
+git stash show --color-words	inert
+git stash show --color-words --abbrev x	inert
+git stash show --color-words --compact-summary	inert
+git stash show --color-words x	inert
+git stash show --compact-summary	inert
+git stash show --diff-algorithm x	inert
+git stash show --diff-filter x	inert
 git stash show --help	inert
-git stash show --help --patch	inert
-git stash show --help x	inert
+git stash show --ignore-all-space	inert
+git stash show --ignore-blank-lines	inert
+git stash show --ignore-space-at-eol	inert
+git stash show --ignore-space-change	inert
+git stash show --include-untracked	inert
+git stash show --minimal	inert
+git stash show --name-only	inert
+git stash show --name-status	inert
+git stash show --no-color	inert
+git stash show --no-ext-diff	inert
+git stash show --no-patch	inert
+git stash show --no-textconv	inert
+git stash show --numstat	inert
+git stash show --only-untracked	inert
+git stash show --output=~/.zshrc	denied
 git stash show --patch	inert
+git stash show --raw	inert
+git stash show --shortstat	inert
 git stash show --stat	inert
+git stash show --summary	inert
+git stash show --unified x	inert
+git stash show --word-diff x	inert
+git stash show --word-diff-regex x	inert
+git stash show -U x	inert
 git stash show -h	inert
 git stash show -p	inert
+git stash show -q	inert
+git stash show -s	inert
 git stash show -u	inert
+git stash show -w	inert
 git stash show x	inert
 git stash x	denied
 git status	inert
@@ -12540,9 +12645,10 @@ goose version x	inert
 goose x	denied
 goreleaser	denied
 goreleaser --help	inert
-goreleaser --help --output x	denied
+goreleaser --help --load-env-files x	denied
 goreleaser --help --version	denied
 goreleaser --help x	denied
+goreleaser --load-env-files x	denied
 goreleaser --output x	denied
 goreleaser --version	inert
 goreleaser -h	inert
@@ -12593,13 +12699,15 @@ goreleaser init -h	safe-write
 goreleaser init x	safe-write
 goreleaser jsonschema	inert
 goreleaser jsonschema --help	inert
-goreleaser jsonschema --help --output x	inert
-goreleaser jsonschema --help -h	inert
+goreleaser jsonschema --help --output	safe-write
+goreleaser jsonschema --help --output x	safe-write
 goreleaser jsonschema --help x	inert
-goreleaser jsonschema --output ./schema.json	inert
-goreleaser jsonschema --output x	inert
+goreleaser jsonschema --output	safe-write
+goreleaser jsonschema --output ./schema.json	safe-write
+goreleaser jsonschema --output x	safe-write
 goreleaser jsonschema -h	inert
-goreleaser jsonschema -o x	inert
+goreleaser jsonschema -o	safe-write
+goreleaser jsonschema -o x	safe-write
 goreleaser jsonschema x	inert
 goreleaser publish	denied
 goreleaser publish x	denied
@@ -12607,13 +12715,15 @@ goreleaser release	denied
 goreleaser release x	denied
 goreleaser schema	inert
 goreleaser schema --help	inert
-goreleaser schema --help --output x	inert
-goreleaser schema --help -h	inert
+goreleaser schema --help --output	safe-write
+goreleaser schema --help --output x	safe-write
 goreleaser schema --help x	inert
-goreleaser schema --output x	inert
+goreleaser schema --output	safe-write
+goreleaser schema --output x	safe-write
 goreleaser schema -h	inert
-goreleaser schema -o ./goreleaser.schema.json	inert
-goreleaser schema -o x	inert
+goreleaser schema -o	safe-write
+goreleaser schema -o ./goreleaser.schema.json	safe-write
+goreleaser schema -o x	safe-write
 goreleaser schema x	inert
 goreleaser subscribe	denied
 goreleaser subscribe x	denied

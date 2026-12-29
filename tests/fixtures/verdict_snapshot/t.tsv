@@ -3291,12 +3291,17 @@ todoist today x	inert
 todoist x	denied
 tofu	denied
 tofu --help	inert
+tofu --help --plugin-dir x	denied
 tofu --help --version	denied
 tofu --help x	denied
+tofu --plugin-dir x	denied
+tofu --var-file x	denied
 tofu --version	inert
 tofu -V	inert
 tofu -h	inert
 tofu -help	inert
+tofu -plugin-dir x	denied
+tofu -var-file x	denied
 tofu -version	inert
 tofu apply	denied
 tofu apply --auto-approve	denied
@@ -4618,12 +4623,14 @@ tty -h	inert
 tty -s	inert
 tty x	denied
 tuist	denied
+tuist --derived-data-path x	denied
 tuist --destination x	denied
 tuist --help	inert
-tuist --help --destination x	denied
+tuist --help --derived-data-path x	denied
 tuist --help --version	denied
 tuist --help x	denied
 tuist --path x	denied
+tuist --result-bundle-path x	denied
 tuist --version	inert
 tuist -V	inert
 tuist -h	inert
@@ -4929,6 +4936,7 @@ turbo --help --out-dir x	denied
 turbo --help --version	denied
 turbo --help x	denied
 turbo --out-dir x	denied
+turbo --profile x	denied
 turbo --version	inert
 turbo -h	inert
 turbo daemon	denied
@@ -4997,7 +5005,8 @@ turbo run --no-daemon	safe-read
 turbo run --output-logs	safe-read
 turbo run --output-logs x	safe-read
 turbo run --parallel	safe-read
-turbo run --profile x	safe-read
+turbo run --profile	safe-write
+turbo run --profile x	safe-write
 turbo run --remote-only x	safe-read
 turbo run --scope x	safe-read
 turbo run --summarize	safe-read

@@ -2073,6 +2073,7 @@ rbs --help --out-dir x	denied
 rbs --help --version	denied
 rbs --help x	denied
 rbs --out-dir x	denied
+rbs --vendor-dir x	denied
 rbs --version	inert
 rbs -h	inert
 rbs ancestors	denied
@@ -2614,7 +2615,8 @@ rdfind -h	safe-read
 rdfind -ignoreempty x	safe-read
 rdfind -makehardlinks	safe-write
 rdfind -makehardlinks x	safe-write
-rdfind -makeresultsfile x	safe-read
+rdfind -makeresultsfile	safe-write
+rdfind -makeresultsfile x	safe-write
 rdfind -makesymlinks	safe-write
 rdfind -makesymlinks x	safe-write
 rdfind -maxsize x	safe-read
@@ -3964,6 +3966,7 @@ redis-benchmark --enable-tracking	safe-read
 redis-benchmark --help	safe-read
 redis-benchmark --idle	safe-read
 redis-benchmark --insecure	safe-read
+redis-benchmark --key x	denied
 redis-benchmark --keyspacelen	safe-read
 redis-benchmark --keyspacelen x	safe-read
 redis-benchmark --latency	safe-read

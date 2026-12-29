@@ -151,6 +151,7 @@ ab -A x	safe-read
 ab -B x	safe-read
 ab -C x	safe-read
 ab -E x	safe-read
+ab -E ~/.ssh/id_rsa https://example.com/	denied
 ab -H x	safe-read
 ab -P x	safe-read
 ab -S	safe-read
@@ -161,21 +162,27 @@ ab -Z x	safe-read
 ab -b x	safe-read
 ab -c x	safe-read
 ab -d	safe-read
-ab -e	safe-read
+ab -e	safe-write
+ab -e ./out.csv https://example.com/	safe-write
+ab -e x	safe-write
+ab -e ~/.zshrc https://example.com/	denied
 ab -f x	safe-read
-ab -g x	safe-read
+ab -g	safe-write
+ab -g ./out.tsv https://example.com/	safe-write
+ab -g x	safe-write
+ab -g ~/.zshrc https://example.com/	denied
 ab -h	safe-read
 ab -i	safe-read
 ab -k	safe-read
 ab -l	safe-read
-ab -m x	safe-read
+ab -m DELETE https://example.com/	denied
+ab -n 10 -c 2 https://example.com/	safe-read
 ab -n x	safe-read
-ab -p x	denied
+ab -p ./body.json https://example.com/	denied
 ab -q	safe-read
 ab -r	safe-read
 ab -s x	safe-read
 ab -t x	safe-read
-ab -u x	denied
 ab -v	safe-read
 ab -w	safe-read
 ab -z x	safe-read
@@ -866,6 +873,7 @@ alembic --name x	denied
 alembic --quiet	denied
 alembic --raiseerr	denied
 alembic --version	inert
+alembic --version-path x	denied
 alembic -c ./alembic.ini current	safe-read
 alembic -c /etc/a.ini current	denied
 alembic -c x	denied
@@ -1221,7 +1229,9 @@ amplify update	denied
 amplify update x	denied
 amplify x	denied
 amtool	denied
+amtool --config.file x	denied
 amtool --help	inert
+amtool --help --config.file x	denied
 amtool --help --version	denied
 amtool --help x	denied
 amtool --version	inert
@@ -3503,11 +3513,20 @@ archiveutil extractXcodeAEA	denied
 archiveutil extractXcodeAEA x	safe-write
 archiveutil x	denied
 arduino-cli	denied
+arduino-cli --build-cache-path x	denied
+arduino-cli --build-path x	denied
+arduino-cli --config-file x	denied
+arduino-cli --export-dir x	denied
 arduino-cli --help	inert
-arduino-cli --help --input-file x	denied
+arduino-cli --help --build-cache-path x	denied
 arduino-cli --help --version	denied
 arduino-cli --help x	denied
+arduino-cli --input-dir x	denied
 arduino-cli --input-file x	denied
+arduino-cli --libraries x	denied
+arduino-cli --library x	denied
+arduino-cli --log-file x	denied
+arduino-cli --output-dir x	denied
 arduino-cli --version	inert
 arduino-cli -h	inert
 arduino-cli -v	inert
@@ -3566,14 +3585,12 @@ arduino-cli compile --clean --build-cache-path x	safe-write
 arduino-cli compile --clean --export-binaries	safe-write
 arduino-cli compile --clean x	safe-write
 arduino-cli compile --config-file x	safe-write
-arduino-cli compile --encrypt-key x	safe-write
 arduino-cli compile --export-binaries	safe-write
 arduino-cli compile --export-dir x	safe-write
 arduino-cli compile --fqbn x	safe-write
 arduino-cli compile --help	safe-write
 arduino-cli compile --input-dir x	safe-write
 arduino-cli compile --input-file x	safe-write
-arduino-cli compile --keys-keychain x	safe-write
 arduino-cli compile --libraries x	safe-write
 arduino-cli compile --library x	safe-write
 arduino-cli compile --log-file x	safe-write
@@ -3588,8 +3605,6 @@ arduino-cli compile --protocol x	safe-write
 arduino-cli compile --quiet	safe-write
 arduino-cli compile --show-properties	safe-write
 arduino-cli compile --show-properties x	safe-write
-arduino-cli compile --sign-key x	safe-write
-arduino-cli compile --upload x	safe-write
 arduino-cli compile --verbose	safe-write
 arduino-cli compile --vid-pid x	safe-write
 arduino-cli compile --warnings	safe-write
@@ -4805,7 +4820,9 @@ at -t 202601010000	denied
 at now	denied
 at x	denied
 atlas	denied
+atlas --dir x	denied
 atlas --help	inert
+atlas --help --dir x	denied
 atlas --help --version	denied
 atlas --help x	denied
 atlas --version	inert
@@ -4847,45 +4864,45 @@ atlas migrate apply --url postgres://...	denied
 atlas migrate apply x	denied
 atlas migrate checksum	denied
 atlas migrate checksum x	denied
-atlas migrate diff	inert
-atlas migrate diff --config x	inert
-atlas migrate diff --dev-url x	inert
-atlas migrate diff --dir x	inert
-atlas migrate diff --dry-run	inert
-atlas migrate diff --dry-run --config x	inert
-atlas migrate diff --dry-run --edit	inert
-atlas migrate diff --dry-run x	inert
-atlas migrate diff --edit	inert
-atlas migrate diff --env x	inert
-atlas migrate diff --exclude x	inert
-atlas migrate diff --exec	inert
-atlas migrate diff --format	inert
-atlas migrate diff --format x	inert
-atlas migrate diff --help	inert
-atlas migrate diff --lock	inert
-atlas migrate diff --lock-timeout x	inert
-atlas migrate diff --qualifier x	inert
-atlas migrate diff --schema x	inert
-atlas migrate diff --to x	inert
-atlas migrate diff -c x	inert
-atlas migrate diff -h	inert
-atlas migrate diff x	inert
+atlas migrate diff	safe-write
+atlas migrate diff --config x	safe-write
+atlas migrate diff --dev-url x	safe-write
+atlas migrate diff --dir x	safe-write
+atlas migrate diff --dry-run	safe-write
+atlas migrate diff --dry-run --config x	safe-write
+atlas migrate diff --dry-run --edit	safe-write
+atlas migrate diff --dry-run x	safe-write
+atlas migrate diff --edit	safe-write
+atlas migrate diff --env x	safe-write
+atlas migrate diff --exclude x	safe-write
+atlas migrate diff --exec	safe-write
+atlas migrate diff --format	safe-write
+atlas migrate diff --format x	safe-write
+atlas migrate diff --help	safe-write
+atlas migrate diff --lock	safe-write
+atlas migrate diff --lock-timeout x	safe-write
+atlas migrate diff --qualifier x	safe-write
+atlas migrate diff --schema x	safe-write
+atlas migrate diff --to x	safe-write
+atlas migrate diff -c x	safe-write
+atlas migrate diff -h	safe-write
+atlas migrate diff x	safe-write
 atlas migrate down	denied
 atlas migrate down x	denied
 atlas migrate edit	denied
 atlas migrate edit x	denied
-atlas migrate hash	inert
-atlas migrate hash --config x	inert
-atlas migrate hash --dir x	inert
-atlas migrate hash --env x	inert
-atlas migrate hash --force	inert
-atlas migrate hash --force --config x	inert
-atlas migrate hash --force --help	inert
-atlas migrate hash --force x	inert
-atlas migrate hash --help	inert
-atlas migrate hash -c x	inert
-atlas migrate hash -h	inert
-atlas migrate hash x	inert
+atlas migrate hash	safe-write
+atlas migrate hash --config x	safe-write
+atlas migrate hash --dir x	safe-write
+atlas migrate hash --env x	safe-write
+atlas migrate hash --force	safe-write
+atlas migrate hash --force --config x	safe-write
+atlas migrate hash --force --help	safe-write
+atlas migrate hash --force x	safe-write
+atlas migrate hash --help	safe-write
+atlas migrate hash -c x	safe-write
+atlas migrate hash -h	safe-write
+atlas migrate hash x	safe-write
 atlas migrate import	denied
 atlas migrate import x	denied
 atlas migrate lint	inert

@@ -344,7 +344,9 @@ xcodebuild -xctestrun x	safe-write
 xcodebuild build	safe-write
 xcodebuild x	safe-write
 xcodegen	denied
+xcodegen --cache-path x	denied
 xcodegen --help	inert
+xcodegen --help --cache-path x	denied
 xcodegen --help --version	denied
 xcodegen --help x	denied
 xcodegen --version	inert
@@ -732,7 +734,6 @@ xelatex --progname x	safe-write
 xelatex --recorder	safe-write
 xelatex --recorder x	safe-write
 xelatex --restricted-shell-escape	safe-write
-xelatex --shell-escape x	safe-write
 xelatex --shell-restricted	safe-write
 xelatex --shell-restricted x	safe-write
 xelatex --show-version	safe-write
@@ -1112,8 +1113,8 @@ xsel --follow	safe-read
 xsel --help	safe-read
 xsel --input	safe-read
 xsel --keep	safe-read
-xsel --logfile	safe-read
-xsel --logfile x	safe-read
+xsel --logfile	safe-write
+xsel --logfile x	safe-write
 xsel --nodaemon	safe-read
 xsel --nodetach	safe-read
 xsel --output	safe-read
@@ -1134,7 +1135,8 @@ xsel -f	safe-read
 xsel -h	safe-read
 xsel -i	safe-read
 xsel -k	safe-read
-xsel -l	safe-read
+xsel -l	safe-write
+xsel -l x	safe-write
 xsel -n	safe-read
 xsel -o	safe-read
 xsel -p	safe-read
