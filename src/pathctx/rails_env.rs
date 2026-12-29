@@ -13,7 +13,13 @@ pub(crate) fn setting_is_safe(name: &str, value: &str, mode: RubySettingsMode) -
     let (base, appends) = name.strip_suffix('+').map_or((name, false), |s| (s, true));
     let opaque = crate::cst::check::is_opaque_value(value) || value.contains("__SAFE_CHAINS_");
     if matches!(base, "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL") {
-        return mode == RubySettingsMode::General || (!appends && !opaque && base != "DATABASE_URL" && value == "test");
+        if appends || opaque || base == "DATABASE_URL" {
+            return false;
+        }
+        return match mode {
+            RubySettingsMode::TestOrTestDb => value == "test",
+            RubySettingsMode::General => matches!(value, "development" | "test"),
+        };
     }
     if crate::envvars::shape_of(base).is_some() {
         return crate::envvars::assignment_verdict(name, value).is_allowed();
@@ -285,12 +291,13 @@ pub(crate) fn enter_statement(
 }
 
 fn inherited_env_is_dangerous(mode: RubySettingsMode, mut get: impl FnMut(&str) -> Option<String>) -> bool {
+    let env_allowed = |v: &str| match mode {
+        RubySettingsMode::TestOrTestDb => v == "test",
+        RubySettingsMode::General => matches!(v, "development" | "test"),
+    };
     get("RAKEOPT").as_deref().is_some_and(|v| !v.is_empty())
-        || (mode == RubySettingsMode::TestOrTestDb
-            && (["RAILS_ENV", "RACK_ENV"]
-                .into_iter()
-                .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && v != "test"))
-                || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty())))
+        || ["RAILS_ENV", "RACK_ENV"].into_iter().any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && !env_allowed(v)))
+        || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty())
 }
 
 pub(crate) fn settings_are_safe(extra: &[(&str, &str)], mode: RubySettingsMode) -> bool {

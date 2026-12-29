@@ -3,7 +3,7 @@ use proptest::prelude::*;
 
 proptest! {
     #[test]
-    fn database_url_denies_test_mode_and_allows_general_mode(
+    fn database_url_denies_both_test_and_general_modes(
         rails_val in proptest::option::of(prop::sample::select(vec!["test", "production", "development", ""])),
         db_val in "[a-zA-Z0-9:/_.-]{0,20}",
         before in any::<bool>(),
@@ -19,20 +19,21 @@ proptest! {
             env.apply("DATABASE_URL", &db_val);
         }
         prop_assert!(!env.is_safe_for(&[], RubySettingsMode::TestOrTestDb));
-        prop_assert!(env.is_safe_for(&[], RubySettingsMode::General));
+        prop_assert!(!env.is_safe_for(&[], RubySettingsMode::General));
     }
 
     #[test]
-    fn rails_env_approves_test_mode_only_when_exact_test(
+    fn rails_env_approves_test_mode_only_when_exact_test_and_general_only_when_dev_or_test(
         value in "[a-zA-Z0-9_.-]{0,16}",
         appends in any::<bool>(),
     ) {
         let mut env = RailsDbEnv::default();
         let key = if appends { "RAILS_ENV+" } else { "RAILS_ENV" };
         env.apply(key, &value);
-        let expected = !appends && value == "test";
-        prop_assert_eq!(env.is_safe_for(&[], RubySettingsMode::TestOrTestDb), expected);
-        prop_assert!(env.is_safe_for(&[], RubySettingsMode::General));
+        let expected_test = !appends && value == "test";
+        let expected_general = !appends && matches!(value.as_str(), "development" | "test");
+        prop_assert_eq!(env.is_safe_for(&[], RubySettingsMode::TestOrTestDb), expected_test);
+        prop_assert_eq!(env.is_safe_for(&[], RubySettingsMode::General), expected_general);
     }
 
     #[test]
@@ -86,12 +87,16 @@ proptest! {
 }
 
 #[test]
-fn inherited_env_rules_scope_rails_env_and_db_to_test_mode() {
+fn inherited_env_rules_refuse_non_local_rails_env_and_database_url_in_both_modes() {
     assert!(!inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |_| None));
     assert!(!inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |k| (k == "RAILS_ENV").then(|| "test".to_string())));
     assert!(inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |k| (k == "RAILS_ENV").then(|| "production".to_string())));
+    assert!(inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |k| (k == "RAILS_ENV").then(|| "development".to_string())));
     assert!(!inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RAILS_ENV").then(|| "development".to_string())));
+    assert!(!inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RAILS_ENV").then(|| "test".to_string())));
+    assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RAILS_ENV").then(|| "production".to_string())));
+    assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RACK_ENV").then(|| "staging".to_string())));
     assert!(inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |k| (k == "DATABASE_URL").then(|| "postgres://prod".to_string())));
-    assert!(!inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "DATABASE_URL").then(|| "postgres://dev".to_string())));
+    assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "DATABASE_URL").then(|| "postgres://dev".to_string())));
     assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RAKEOPT").then(|| "-f/tmp/x".to_string())));
 }

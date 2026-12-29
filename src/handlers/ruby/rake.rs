@@ -128,11 +128,38 @@ pub(crate) fn rails_settings_refused(tokens: &[Token]) -> bool {
     let trailing: Vec<(&str, &str)> = tokens[1..]
         .iter()
         .map(Token::as_str)
-        .take_while(|w| *w != "--")
         .filter(|w| !w.starts_with('-'))
         .filter_map(|w| w.split_once('='))
         .collect();
-    !settings_are_safe(&trailing, mode) || rails_test_flags_refused(sub, tokens)
+    !settings_are_safe(&trailing, mode) || rails_env_flag_refused(tokens, mode) || rails_test_flags_refused(sub, tokens)
+}
+
+fn rails_env_flag_refused(tokens: &[Token], mode: RubySettingsMode) -> bool {
+    let allowed = |val: &str| match mode {
+        RubySettingsMode::TestOrTestDb => val == "test",
+        RubySettingsMode::General => matches!(val, "development" | "test"),
+    };
+    let mut i = 2;
+    while i < tokens.len() {
+        let t = tokens[i].as_str();
+        if t == "--" {
+            break;
+        }
+        if matches!(t, "-e" | "--environment") {
+            if !tokens.get(i + 1).is_some_and(|v| allowed(v.as_str())) {
+                return true;
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(val) = t.strip_prefix("--environment=").or_else(|| t.strip_prefix("-e=")).or_else(|| t.strip_prefix("-e"))
+            && !allowed(val)
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 fn name_filter_reads_like_path(value: &str) -> bool {

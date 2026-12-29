@@ -66,14 +66,19 @@ fn inherited_rails_and_rake_env_vars_refuse_dangerous_values() {
         "rake -T", "rake -P", "rake routes", "rails --version", "rails routes", "rails about", "rails generate model User",
         "bundle exec rake -T", "bundle exec rails routes",
     ];
-    let test_db_envs: &[(&str, &str)] =
-        &[("RAILS_ENV", "production"), ("RAILS_ENV", "development"), ("RACK_ENV", "production"), ("DATABASE_URL", "postgres://prod/app")];
-    for &(key, val) in test_db_envs {
+    let test_only_envs: &[(&str, &str)] = &[("RAILS_ENV", "development"), ("RACK_ENV", "development")];
+    let non_local_envs: &[(&str, &str)] = &[("RAILS_ENV", "production"), ("RACK_ENV", "production"), ("DATABASE_URL", "postgres://prod/app")];
+    for &(key, val) in test_only_envs {
         for cmd in test_commands {
             assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");
         }
         for cmd in general_commands {
             assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 0, "inherited {key}={val} must allow `{cmd}`");
+        }
+    }
+    for &(key, val) in non_local_envs {
+        for cmd in test_commands.into_iter().chain(general_commands) {
+            assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");
         }
     }
     for cmd in test_commands.into_iter().chain(general_commands) {

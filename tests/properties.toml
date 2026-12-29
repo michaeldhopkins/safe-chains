@@ -583,8 +583,8 @@ owed = [
   "code_glob_refuses_outside_alternative_in_comma_or_braces",
 ]
 "src/pathctx/rails_env.rs" = [
-  "src/pathctx/rails_env_tests.rs::database_url_denies_test_mode_and_allows_general_mode",
-  "src/pathctx/rails_env_tests.rs::rails_env_approves_test_mode_only_when_exact_test",
+  "src/pathctx/rails_env_tests.rs::database_url_denies_both_test_and_general_modes",
+  "src/pathctx/rails_env_tests.rs::rails_env_approves_test_mode_only_when_exact_test_and_general_only_when_dev_or_test",
   "src/pathctx/rails_env_tests.rs::plain_word_passes_under_any_unlisted_name_and_metachars_deny",
   "src/pathctx/rails_env_tests.rs::testopts_accepts_only_listed_verbose_seed_and_name_flags",
   "src/pathctx/rails_env_tests.rs::nested_guards_restore_outer_state_on_drop",

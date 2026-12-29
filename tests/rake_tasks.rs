@@ -324,10 +324,10 @@ fn ruby_runners_allow_plain_word_and_safe_settings() {
         "RUBYOPT=-W0 bundle exec rspec",
         "PATH=/opt/homebrew/bin:$PATH bundle exec rspec",
         "RAILS_ENV=development rails routes",
-        "RAILS_ENV=production rails about",
+        "RAILS_ENV=development rails about",
         "RAILS_ENV=development rails db:migrate",
         "rails db:migrate VERSION=20240101",
-        "DATABASE_URL=postgres://localhost/dev rails routes",
+        "RAILS_ENV=test rails routes",
         "RAILS_ENV=development rake -T",
         "RAILS_ENV=development rake routes",
         "f=spec/a_spec.rb; bundle exec rspec $f",
@@ -404,5 +404,67 @@ fn ruby_runner_code_operands_allow_project_files() {
     ];
     for cmd in allowed {
         assert!(verdict_in_project(cmd).is_allowed(), "must allow: {cmd}");
+    }
+}
+
+#[test]
+fn non_local_rails_env_rack_env_and_database_url_refuse_mutating_and_general_tasks() {
+    let tasks = [
+        "rake db:migrate",
+        "rails db:migrate",
+        "rake db:prepare",
+        "rails db:prepare",
+        "rake db:schema:load",
+        "rails db:schema:load",
+        "rake assets:clobber",
+        "rails assets:clobber",
+        "rake assets:precompile",
+        "rails assets:precompile",
+        "rake tmp:clear",
+        "rails cache:clear",
+        "rake compile",
+        "rails generate model User",
+        "bundle exec rake db:migrate",
+        "bundle exec rails db:migrate",
+    ];
+    for task in tasks {
+        for setting in [
+            "RAILS_ENV=production",
+            "RAILS_ENV=staging",
+            "RACK_ENV=production",
+            "RACK_ENV=staging",
+            "DATABASE_URL=postgres://prod/db",
+            "DATABASE_URL=",
+        ] {
+            for form in [
+                format!("{setting} {task}"),
+                format!("env {setting} {task}"),
+                format!("export {setting}; {task}"),
+                format!("export {setting} && {task}"),
+                format!("{task} {setting}"),
+            ] {
+                assert_eq!(verdict_in_project(&form), Verdict::Denied, "must deny: {form}");
+            }
+        }
+        for local in ["RAILS_ENV=development", "RAILS_ENV=test", "RACK_ENV=development", "RACK_ENV=test"] {
+            assert!(verdict_in_project(&format!("{local} {task}")).is_allowed(), "must allow: {local} {task}");
+            assert!(verdict_in_project(&format!("env {local} {task}")).is_allowed(), "must allow: env {local} {task}");
+            assert!(verdict_in_project(&format!("export {local}; {task}")).is_allowed(), "must allow: export {local}; {task}");
+        }
+    }
+    for bad_flag in [
+        "rails generate model User -e production",
+        "rails generate model User --environment production",
+        "rails g model User --environment=staging",
+        "rails g model User -eproduction",
+    ] {
+        assert_eq!(verdict_in_project(bad_flag), Verdict::Denied, "must deny: {bad_flag}");
+    }
+    for ok_flag in [
+        "rails generate model User -e development",
+        "rails generate model User --environment=test",
+        "rails g model User -etest",
+    ] {
+        assert!(verdict_in_project(ok_flag).is_allowed(), "must allow: {ok_flag}");
     }
 }
