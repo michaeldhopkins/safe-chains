@@ -11,19 +11,16 @@ use super::{CMD_HANDLERS, SUB_HANDLERS};
 
 type HandlerMap = std::collections::HashMap<&'static str, super::HandlerFn>;
 
+const RAILS_DEFAULT_DATABASES: &[&str] = &["primary", "cache", "queue", "cable"];
+
 /// The `per_database` sub that `arg` is a variant of: `arg` is `<sub.name>:<dbname>`.
 ///
-/// The suffix must be ONE plain identifier — the shape of a key in `config/database.yml`. That is
-/// what keeps this from degenerating into "ignore anything after a colon": a further `:` names
-/// another task, and a suffix with a `/`, a space or a substitution is no database name at all.
+/// Uses the same four default Rails database names that `db:migrate` enumerates (`primary`,
+/// `cache`, `queue`, `cable`) so an environment-named suffix like `:production` or `:staging`
+/// cannot piggyback on a `per_database` task.
 fn per_database_variant<'a>(subs: &'a [SubSpec], arg: &str) -> Option<&'a SubSpec> {
     let (base, dbname) = arg.rsplit_once(':')?;
-    let plain = !dbname.is_empty() && dbname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    // The character test alone is not enough, and failing to say so was a fail-open in the first
-    // cut of this: a substitution reaches dispatch already rewritten to `__SAFE_CHAINS_CMDSUB__`,
-    // which is alphanumeric-and-underscore and sailed straight through as a "plain identifier".
-    // `db:migrate:$(anything)` was admitted as a per-database variant.
-    if !plain || crate::cst::check::is_opaque_value(dbname) {
+    if !RAILS_DEFAULT_DATABASES.contains(&dbname) {
         return None;
     }
     subs.iter().find(|s| s.name_match == NameMatch::WithDatabaseSuffix && s.name == base)

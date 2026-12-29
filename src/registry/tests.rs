@@ -2214,20 +2214,15 @@ fn a_per_database_variant_matches_its_base_and_nothing_else() {
 
     for (cmd, base) in &opted_in {
         let bare = crate::command_verdict(&format!("{cmd} {base}"));
-        // A real database name inherits the base's answer, whatever that answer is: an
-        // allowed base stays allowed and a denied one (db:drop, db:rollback) stays denied.
-        for db in ["primary", "cache", "queue", "cable", "analytics", "reporting_2"] {
+        // The four default Rails database names inherit the base's answer, matching `db:migrate`.
+        for db in ["primary", "cache", "queue", "cable"] {
             assert_eq!(crate::command_verdict(&format!("{cmd} {base}:{db}")), bare, "`{cmd} {base}:{db}` must classify as `{cmd} {base}`");
         }
-        // …and the suffix is ONE plain identifier, not "anything after a colon". A
-        // substitution reaches dispatch already rewritten to the CMDSUB sentinel, which is
-        // alphanumeric-and-underscore and passed the character test on its own — so an opaque
-        // value must be rejected explicitly or `db:migrate:$(x)` rides in as a variant.
-        for hostile in ["$(id)", "`id`", "$DB", "../etc", "a/b", "nope:extra", ""] {
+        for hostile in ["production", "staging", "analytics", "reporting_2", "$(id)", "`id`", "$DB", "../etc", "a/b", "nope:extra", ""] {
             assert_eq!(
                 crate::command_verdict(&format!("{cmd} {base}:{hostile}")),
                 crate::verdict::Verdict::Denied,
-                "`{cmd} {base}:{hostile}` is not a database name and must not inherit the base"
+                "`{cmd} {base}:{hostile}` must not inherit the base"
             );
         }
     }

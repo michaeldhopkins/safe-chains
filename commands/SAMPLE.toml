@@ -252,13 +252,14 @@
 # per_database — one arbitrary trailing `:segment`, inheriting this sub
 # ─────────────────────────────────────────────────────────────────────
 #
-# `per_database = true` makes a sub ALSO match `name:<segment>` for one plain identifier
-# ([A-Za-z0-9_-]+), classified exactly as the bare sub is.
+# `per_database = true` makes a sub ALSO match `name:<dbname>` for the four default Rails database
+# names (`primary`, `cache`, `queue`, `cable`), classified exactly as the bare sub is.
 #
-# It exists for Rails' per-database rake tasks. A Rails 8 app has four databases out of the box
-# (solid_cache, solid_queue, solid_cable), and rake generates a variant of each schema task per
-# database — `db:create:cache`, `db:schema:dump:queue`. The trailing segment is a key out of the
-# app's own config/database.yml, so it cannot be enumerated: another app has `db:migrate:analytics`.
+# It exists for Rails' per-database rake tasks. A Rails 8 app has those four databases out of the
+# box (primary plus solid_cache, solid_queue, solid_cable), and rake generates a variant of each
+# schema task per database — `db:create:cache`, `db:schema:dump:queue`. Limiting the suffix to the
+# same four names that `db:migrate` enumerates keeps environment-named targets (`:production`,
+# `:staging`) from riding in on a `per_database` task.
 #
 # ONLY set this where the variant is strictly NARROWER than the base, which is what makes
 # inheriting the classification safe rather than a widening: `db:drop:cache` drops one of the

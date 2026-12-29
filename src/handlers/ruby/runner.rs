@@ -109,7 +109,7 @@ pub(crate) fn is_ruby_tool_var(name: &str) -> bool {
             | "SCHEMA"
             | "FIXTURES_PATH"
             | "N"
-    )
+    ) || crate::pathctx::rails_env::is_db_client_var(name)
 }
 
 pub(crate) fn is_digits(value: &str) -> bool {

@@ -9,6 +9,21 @@ pub(crate) enum RubySettingsMode {
     TestOrTestDb,
 }
 
+pub(crate) const DB_HOST_VARS: &[&str] = &["PGHOST", "PGHOSTADDR", "MYSQL_HOST"];
+
+pub(crate) const DB_CLIENT_OVERRIDE_VARS: &[&str] = &[
+    "PGPORT", "PGDATABASE", "PGUSER", "PGOPTIONS", "PGSERVICE", "PGSERVICEFILE", "PGPASSFILE", "PGPASSWORD", "MYSQL_TCP_PORT", "MYSQL_PWD",
+    "MYSQL_UNIX_PORT", "MYSQL_DEFAULTS_FILE",
+];
+
+fn is_local_db_host(value: &str) -> bool {
+    value.is_empty() || value == "::1" || (!value.contains(['/', '\\', '?', '#', '@']) && crate::netloc::is_loopback(value))
+}
+
+pub(crate) fn is_db_client_var(name: &str) -> bool {
+    DB_HOST_VARS.contains(&name) || DB_CLIENT_OVERRIDE_VARS.contains(&name)
+}
+
 pub(crate) fn setting_is_safe(name: &str, value: &str, mode: RubySettingsMode) -> bool {
     let (base, appends) = name.strip_suffix('+').map_or((name, false), |s| (s, true));
     let opaque = crate::cst::check::is_opaque_value(value) || value.contains("__SAFE_CHAINS_");
@@ -20,6 +35,12 @@ pub(crate) fn setting_is_safe(name: &str, value: &str, mode: RubySettingsMode) -
             RubySettingsMode::TestOrTestDb => value == "test",
             RubySettingsMode::General => matches!(value, "development" | "test"),
         };
+    }
+    if DB_HOST_VARS.contains(&base) {
+        return !appends && !opaque && is_local_db_host(value);
+    }
+    if DB_CLIENT_OVERRIDE_VARS.contains(&base) {
+        return !appends && !opaque && value.is_empty();
     }
     if crate::envvars::shape_of(base).is_some() {
         return crate::envvars::assignment_verdict(name, value).is_allowed();
@@ -300,6 +321,8 @@ fn inherited_env_is_dangerous(mode: RubySettingsMode, mut get: impl FnMut(&str) 
             .into_iter()
             .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && !env_allowed(v)))
         || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty())
+        || DB_HOST_VARS.iter().any(|n| get(n).as_deref().is_some_and(|v| !is_local_db_host(v)))
+        || DB_CLIENT_OVERRIDE_VARS.iter().any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty()))
 }
 
 pub(crate) fn settings_are_safe(extra: &[(&str, &str)], mode: RubySettingsMode) -> bool {

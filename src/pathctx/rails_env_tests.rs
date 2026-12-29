@@ -43,6 +43,7 @@ proptest! {
         bad_char in prop::sample::select(vec![' ', ';', '$', '`', '~', '\'', '"', '|', '&']),
     ) {
         prop_assume!(!matches!(name.as_str(), "RAILS_ENV" | "RACK_ENV" | "DATABASE_URL" | "TEST" | "SPEC" | "TESTOPTS" | "SPEC_OPTS" | "N"));
+        prop_assume!(!is_db_client_var(&name));
         prop_assume!(crate::envvars::shape_of(&name).is_none());
         prop_assume!(!plain.contains(".."));
         prop_assert!(setting_is_safe(&name, &plain, RubySettingsMode::TestOrTestDb), "{name}={plain}");
@@ -99,4 +100,19 @@ fn inherited_env_rules_refuse_non_local_rails_env_and_database_url_in_both_modes
     assert!(inherited_env_is_dangerous(RubySettingsMode::TestOrTestDb, |k| (k == "DATABASE_URL").then(|| "postgres://prod".to_string())));
     assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "DATABASE_URL").then(|| "postgres://dev".to_string())));
     assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == "RAKEOPT").then(|| "-f/tmp/x".to_string())));
+    for host_var in DB_HOST_VARS {
+        assert!(!inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == *host_var).then(|| "localhost".to_string())));
+        assert!(!inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == *host_var).then(|| "127.0.0.1".to_string())));
+        assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == *host_var).then(|| "prod.internal".to_string())));
+        assert!(setting_is_safe(host_var, "localhost", RubySettingsMode::General));
+        assert!(setting_is_safe(host_var, "127.0.0.1", RubySettingsMode::General));
+        assert!(setting_is_safe(host_var, "::1", RubySettingsMode::General));
+        assert!(!setting_is_safe(host_var, "prod.internal", RubySettingsMode::General));
+        assert!(!setting_is_safe(host_var, "localhost,prod.internal", RubySettingsMode::General));
+    }
+    for var in DB_CLIENT_OVERRIDE_VARS {
+        assert!(inherited_env_is_dangerous(RubySettingsMode::General, |k| (k == *var).then(|| "prod".to_string())));
+        assert!(!setting_is_safe(var, "prod", RubySettingsMode::General));
+        assert!(!setting_is_safe(var, "5432", RubySettingsMode::TestOrTestDb));
+    }
 }
