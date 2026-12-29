@@ -91,7 +91,7 @@ valued = [
     "--object-tool-path",
 ]
 
-examples_safe = ["llvm-otool -L ./app"]
+examples_safe = ["llvm-otool --object-tool-path ./tool -h"]
 
 [command.path_gate]
 flags = { "-object-tool-path" = "exec", "--object-tool-path" = "exec" }

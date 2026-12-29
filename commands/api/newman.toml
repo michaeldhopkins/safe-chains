@@ -4,7 +4,7 @@ description = "Postman command-line collection runner. `run COLLECTION_FILE` exe
 url = "https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/"
 researched_version = "newman 6.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
-examples_safe = ["newman run ./collection.json", "newman run --export-environment ./env.json ./collection.json"]
+examples_safe = ["newman run --export-environment ./env.json"]
 
 [[command.sub]]
 name = "version"

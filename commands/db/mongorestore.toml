@@ -50,7 +50,7 @@ valued = [
     "-c", "-d", "-h", "-j", "-p", "-u",
 ]
 
-examples_safe = ["mongorestore ./dump"]
+examples_safe = ["mongorestore --config ./mongo.conf"]
 
 [command.path_gate]
 flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read" }

@@ -1259,7 +1259,6 @@ amtool check-config --help	safe-read
 amtool check-config --help -h	safe-read
 amtool check-config --help x	safe-read
 amtool check-config -h	safe-read
-amtool check-config ./alertmanager.yml	safe-read
 amtool check-config x	safe-read
 amtool cluster	inert
 amtool cluster show	inert
@@ -1278,6 +1277,7 @@ amtool config routes show --help x	inert
 amtool config routes show -h	inert
 amtool config routes show x	inert
 amtool config routes test	inert
+amtool config routes test --config.file ./am.yml	inert
 amtool config routes test --config.file x	inert
 amtool config routes test --help	inert
 amtool config routes test --help --config.file x	inert

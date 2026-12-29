@@ -473,12 +473,12 @@ Aliases: `pip3`
 ### `sphinx-apidoc`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/en/master/man/sphinx-apidoc.html">https://www.sphinx-doc.org/en/master/man/sphinx-apidoc.html</a></p>
 
-- Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -o, -q, -s, -t
-- Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d
+- Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -q, -s, -t
+- Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d, -o
 
 **Examples:**
 
-- `sphinx-apidoc -o ./docs ./src`
+- `sphinx-apidoc -o ./docs`
 
 ### `sphinx-build`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>

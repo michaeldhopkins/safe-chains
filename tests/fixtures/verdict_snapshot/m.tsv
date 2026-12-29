@@ -746,7 +746,6 @@ mcs --version	safe-write
 mcs -?	safe-write
 mcs -help	safe-write
 mcs -langversion	safe-write
-mcs ./Program.cs	safe-write
 mcs /checked	safe-write
 mcs /checked-	safe-write
 mcs /codepage:auto	safe-write
@@ -758,6 +757,7 @@ mcs /define x	safe-write
 mcs /doc x	safe-write
 mcs /help	safe-write
 mcs /keycontainer x	safe-write
+mcs /keyfile ./key.snk	safe-write
 mcs /keyfile x	safe-write
 mcs /l x	safe-write
 mcs /lib x	safe-write
@@ -926,7 +926,7 @@ mediainfo --Info-Parameters_CSV	safe-read
 mediainfo --Info-Version	safe-read
 mediainfo --Inform x	safe-read
 mediainfo --LogFile	safe-write
-mediainfo --LogFile ./info.txt ./clip.mp4	safe-write
+mediainfo --LogFile ./info.txt	safe-write
 mediainfo --LogFile x	safe-write
 mediainfo --Output	safe-read
 mediainfo --Output x	safe-read
@@ -2887,6 +2887,7 @@ mongorestore --authenticationMechanism x	safe-write
 mongorestore --bypassDocumentValidation	safe-write
 mongorestore --collection	safe-write
 mongorestore --collection x	safe-write
+mongorestore --config ./mongo.conf	safe-write
 mongorestore --config x	safe-write
 mongorestore --convertLegacyIndexes	safe-write
 mongorestore --db	safe-write
@@ -2967,7 +2968,6 @@ mongorestore -p x	safe-write
 mongorestore -u	safe-write
 mongorestore -u x	safe-write
 mongorestore -v	safe-write
-mongorestore ./dump	safe-write
 mongorestore x	safe-write
 mongosh	denied
 mongosh --help	inert
@@ -3320,7 +3320,6 @@ msbuild -warnAsMessage	safe-write
 msbuild -warnAsMessage x	safe-write
 msbuild -warnNotAsError	safe-write
 msbuild -warnNotAsError x	safe-write
-msbuild ./App.sln	safe-write
 msbuild /?	safe-write
 msbuild /binaryLogger	safe-write
 msbuild /binaryLogger x	safe-write
@@ -3339,6 +3338,7 @@ msbuild /dl	safe-write
 msbuild /ds	safe-write
 msbuild /fileLogger	safe-write
 msbuild /fileLogger x	safe-write
+msbuild /fileLoggerParameters ./build.log	safe-write
 msbuild /fileLoggerParameters x	safe-write
 msbuild /fl	safe-write
 msbuild /flp x	safe-write

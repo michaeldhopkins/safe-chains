@@ -22,7 +22,7 @@ valued = [
     "-i",
 ]
 
-examples_safe = ["mediainfo --LogFile ./info.txt ./clip.mp4"]
+examples_safe = ["mediainfo --LogFile ./info.txt"]
 
 [command.path_gate]
 flags = { "--LogFile" = "write" }

@@ -5,7 +5,7 @@ url = "https://prometheus.io/docs/alerting/latest/clients/"
 researched_version = "alertmanager 0.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
-examples_safe = ["amtool check-config ./alertmanager.yml"]
+examples_safe = ["amtool config routes test --config.file ./am.yml"]
 
 [command.path_gate]
 flags = { "--config.file" = "read" }

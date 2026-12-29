@@ -7427,7 +7427,6 @@ please starter-kit:export --clear --help	safe-write
 please starter-kit:export --clear x	safe-write
 please starter-kit:export --help	safe-write
 please starter-kit:export -h	safe-write
-please starter-kit:export ./kit	safe-write
 please starter-kit:export x	safe-write
 please starter-kit:init	safe-write
 please starter-kit:init --description x	safe-write
@@ -9678,13 +9677,13 @@ promtool check config --lint x	inert
 promtool check config --lint-fatal x	inert
 promtool check config --syntax-only	inert
 promtool check config -h	inert
-promtool check config ./prometheus.yml	inert
 promtool check config x	inert
 promtool check healthy	inert
 promtool check healthy --help	inert
 promtool check healthy --help --http.config.file x	inert
 promtool check healthy --help -h	inert
 promtool check healthy --help x	inert
+promtool check healthy --http.config.file ./http.yml	inert
 promtool check healthy --http.config.file x	inert
 promtool check healthy --url x	inert
 promtool check healthy -h	inert

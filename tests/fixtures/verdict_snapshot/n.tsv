@@ -2978,7 +2978,7 @@ newman run --export-collection x	safe-write
 newman run --export-cookie-jar	safe-write
 newman run --export-cookie-jar x	safe-write
 newman run --export-environment	safe-write
-newman run --export-environment ./env.json ./collection.json	safe-write
+newman run --export-environment ./env.json	safe-write
 newman run --export-environment x	safe-write
 newman run --export-globals	safe-write
 newman run --export-globals x	safe-write
@@ -3020,7 +3020,6 @@ newman run -k x	safe-read
 newman run -n x	safe-read
 newman run -r x	safe-read
 newman run -v	safe-read
-newman run ./collection.json	safe-read
 newman run x	safe-read
 newman version	inert
 newman version --help	inert

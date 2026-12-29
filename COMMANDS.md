@@ -505,7 +505,7 @@ Aliases: `muse`
 
 **Examples:**
 
-- `amtool check-config ./alertmanager.yml`
+- `amtool config routes test --config.file ./am.yml`
 
 ### `anchor`
 <p class="cmd-url"><a href="https://www.anchor-lang.com/docs/cli">https://www.anchor-lang.com/docs/cli</a></p>
@@ -5888,7 +5888,7 @@ Aliases: `gfold`
 
 **Examples:**
 
-- `fpm --workdir ./tmp ./pkg`
+- `fpm --workdir ./tmp`
 
 ### `frames`
 <p class="cmd-url"><a href="https://github.com/viticci/frames-cli">https://github.com/viticci/frames-cli</a></p>
@@ -9523,7 +9523,7 @@ Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 
 **Examples:**
 
-- `llvm-otool -L ./app`
+- `llvm-otool --object-tool-path ./tool -h`
 
 ### `llvm-pdbutil`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-pdbutil.html">https://llvm.org/docs/CommandGuide/llvm-pdbutil.html</a></p>
@@ -10075,7 +10075,7 @@ Aliases: `lunzip`, `plzip`
 
 **Examples:**
 
-- `mcs ./Program.cs`
+- `mcs /keyfile ./key.snk`
 
 ### `md5`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/md5sum.1.html">https://man7.org/linux/man-pages/man1/md5sum.1.html</a></p>
@@ -10125,7 +10125,7 @@ Aliases: `gmd5sum`
 
 **Examples:**
 
-- `mediainfo --LogFile ./info.txt ./clip.mp4`
+- `mediainfo --LogFile ./info.txt`
 
 ### `mesg`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/mesg.1.html">https://keith.github.io/xcode-man-pages/mesg.1.html</a></p>
@@ -10469,7 +10469,7 @@ Aliases: `gmktemp`
 
 **Examples:**
 
-- `mongorestore ./dump`
+- `mongorestore --config ./mongo.conf`
 
 ### `mongosh`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/mongodb-shell/">https://www.mongodb.com/docs/mongodb-shell/</a></p>
@@ -10559,7 +10559,8 @@ Aliases: `gmktemp`
 
 **Examples:**
 
-- `msbuild ./App.sln`
+- `msbuild`
+- `msbuild /fileLoggerParameters ./build.log`
 
 ### `msgattrib`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/msgattrib-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/msgattrib-Invocation.html</a></p>
@@ -11012,8 +11013,7 @@ Aliases: `neonctl`
 
 **Examples:**
 
-- `newman run ./collection.json`
-- `newman run --export-environment ./env.json ./collection.json`
+- `newman run --export-environment ./env.json`
 
 ### `newrelic`
 <p class="cmd-url"><a href="https://github.com/newrelic/newrelic-cli">https://github.com/newrelic/newrelic-cli</a></p>
@@ -12954,7 +12954,6 @@ Aliases: `upsun`
 **Examples:**
 
 - `please list`
-- `please starter-kit:export ./kit`
 
 ### `plenv`
 <p class="cmd-url"><a href="https://github.com/tokuhirom/plenv">https://github.com/tokuhirom/plenv</a></p>
@@ -13370,7 +13369,7 @@ Aliases: `gprintf`
 
 **Examples:**
 
-- `promtool check config ./prometheus.yml`
+- `promtool check healthy --http.config.file ./http.yml`
 
 ### `protoc`
 <p class="cmd-url"><a href="https://protobuf.dev/programming-guides/proto3/">https://protobuf.dev/programming-guides/proto3/</a></p>
@@ -15722,12 +15721,12 @@ Aliases: `gsort`
 ### `sphinx-apidoc`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/en/master/man/sphinx-apidoc.html">https://www.sphinx-doc.org/en/master/man/sphinx-apidoc.html</a></p>
 
-- Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -o, -q, -s, -t
-- Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d
+- Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -q, -s, -t
+- Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d, -o
 
 **Examples:**
 
-- `sphinx-apidoc -o ./docs ./src`
+- `sphinx-apidoc -o ./docs`
 
 ### `sphinx-build`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>

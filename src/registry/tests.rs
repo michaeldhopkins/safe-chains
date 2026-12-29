@@ -4438,23 +4438,19 @@ fn examples_appear_before_nested_tables_in_every_toml() {
         let Some(cmds) = parsed.get("command").and_then(|v| v.as_array()) else {
             continue;
         };
-        for cmd in cmds {
-            let Some(name) = cmd.get("name").and_then(|v| v.as_str()) else {
-                continue;
-            };
-            if source.contains("examples_safe") && cmd.get("examples_safe").is_none() {
+        for key in ["examples_safe", "examples_denied"] {
+            let assigned = source
+                .lines()
+                .filter(|line| {
+                    let t = line.trim_start();
+                    t.strip_prefix(key).is_some_and(|rest| rest.trim_start().starts_with('='))
+                })
+                .count();
+            let attached = cmds.iter().filter(|cmd| cmd.get(key).is_some()).count();
+            if assigned > attached {
                 failures.push(format!(
-                    "{}: command `{name}` — `examples_safe` text in file but \
-                         not attached to [[command]] (move it above any \
-                         [[command.sub]] / [command.fallback] table)",
-                    path.display(),
-                ));
-            }
-            if source.contains("examples_denied") && cmd.get("examples_denied").is_none() {
-                failures.push(format!(
-                    "{}: command `{name}` — `examples_denied` text in file \
-                         but not attached to [[command]] (move it above any \
-                         [[command.sub]] / [command.fallback] table)",
+                    "{}: `{key}` assigned {assigned} time(s) in file but attached to only {attached} \
+                     [[command]] table(s) (move it above any [[command.sub]] / [command.fallback] / [command.path_gate] table)",
                     path.display(),
                 ));
             }

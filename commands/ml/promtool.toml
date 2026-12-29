@@ -5,7 +5,7 @@ url = "https://prometheus.io/docs/prometheus/latest/command-line/promtool/"
 researched_version = "promtool 2.x"
 bare_flags = ["--help", "--version", "-h"]
 
-examples_safe = ["promtool check config ./prometheus.yml"]
+examples_safe = ["promtool check healthy --http.config.file ./http.yml"]
 
 [command.path_gate]
 flags = { "--http.config.file" = "read" }

@@ -15,16 +15,16 @@ standalone = [
     "--quiet", "--remove-old", "--separate",
     "--tocfile", "--version",
     "-E", "-F", "-M", "-T", "-e", "-f", "-h", "-l", "-n",
-    "-o", "-q", "-s", "-t",
+    "-q", "-s", "-t",
 ]
 valued = [
     "--author", "--dot", "--extension",
     "--maxdepth", "--release", "--suffix",
     "--tocfile-name", "--templatedir", "--version",
-    "-A", "-H", "-R", "-V", "-d",
+    "-A", "-H", "-R", "-V", "-d", "-o",
 ]
 
-examples_safe = ["sphinx-apidoc -o ./docs ./src"]
+examples_safe = ["sphinx-apidoc -o ./docs"]
 
 [command.path_gate]
-flags = { "--tocfile-name" = "write" }
+flags = { "--tocfile-name" = "write", "-o" = "write" }

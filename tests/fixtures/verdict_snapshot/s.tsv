@@ -5603,8 +5603,8 @@ sphinx-apidoc -f	safe-write
 sphinx-apidoc -h	safe-write
 sphinx-apidoc -l	safe-write
 sphinx-apidoc -n	safe-write
-sphinx-apidoc -o	safe-write
-sphinx-apidoc -o ./docs ./src	safe-write
+sphinx-apidoc -o ./docs	safe-write
+sphinx-apidoc -o x	safe-write
 sphinx-apidoc -q	safe-write
 sphinx-apidoc -s	safe-write
 sphinx-apidoc -t	safe-write

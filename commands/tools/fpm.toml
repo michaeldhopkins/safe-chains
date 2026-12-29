@@ -30,7 +30,7 @@ valued = [
     "-t", "-v", "-x",
 ]
 
-examples_safe = ["fpm --workdir ./tmp ./pkg"]
+examples_safe = ["fpm --workdir ./tmp"]
 
 [command.path_gate]
 flags = { "--workdir" = "write" }

@@ -2374,9 +2374,9 @@ llvm-otool --help	inert
 llvm-otool --help --object-tool-path x	inert
 llvm-otool --help -h	inert
 llvm-otool --help x	inert
+llvm-otool --object-tool-path ./tool -h	inert
 llvm-otool --object-tool-path x	inert
 llvm-otool --version	denied
-llvm-otool -L ./app	inert
 llvm-otool -h	inert
 llvm-otool -objdump	inert
 llvm-otool -object-tool-path x	inert

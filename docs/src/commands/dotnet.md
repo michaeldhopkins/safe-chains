@@ -158,7 +158,7 @@ Aliases: `dotnet-fsi`
 
 **Examples:**
 
-- `mcs ./Program.cs`
+- `mcs /keyfile ./key.snk`
 
 ### `mono`
 <p class="cmd-url"><a href="https://www.mono-project.com/docs/about-mono/">https://www.mono-project.com/docs/about-mono/</a></p>
@@ -175,7 +175,8 @@ Aliases: `dotnet-fsi`
 
 **Examples:**
 
-- `msbuild ./App.sln`
+- `msbuild`
+- `msbuild /fileLoggerParameters ./build.log`
 
 ### `nuget`
 <p class="cmd-url"><a href="https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference">https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference</a></p>

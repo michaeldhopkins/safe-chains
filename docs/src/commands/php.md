@@ -156,5 +156,4 @@
 **Examples:**
 
 - `please list`
-- `please starter-kit:export ./kit`
 

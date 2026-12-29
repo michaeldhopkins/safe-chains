@@ -654,7 +654,7 @@ Aliases: `erblint`
 
 **Examples:**
 
-- `fpm --workdir ./tmp ./pkg`
+- `fpm --workdir ./tmp`
 
 ### `frames`
 <p class="cmd-url"><a href="https://github.com/viticci/frames-cli">https://github.com/viticci/frames-cli</a></p>
