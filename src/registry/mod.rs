@@ -131,6 +131,9 @@ pub(crate) fn sub_archetypes(tokens: &[Token]) -> Option<Vec<&'static str>> {
 /// rather than "nothing permitted", so this tightens only where a list exists — the global
 /// enforcement of the empty case is staged separately (see the backfill guard).
 fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
+    if glob_flags::value_outside(tokens.get(1..).unwrap_or_default(), &sub.flag_values) {
+        return true;
+    }
     // A flag declared as an escalating `[[command.sub.flag]]` IS declared — it just carries a
     // capability rather than sitting on the plain allowlist. Omitting it here would deny the very
     // invocations the escalation exists to classify (`npm ci --ignore-scripts`, whose whole point is

@@ -230,6 +230,7 @@ pub(super) fn build_sub(
     // sub from its archetype without ever running the legacy flag walk, so these are the only copy
     // that survives, and `sub_archetypes` validates against them.
     let (allowed_standalone, allowed_valued) = (toml.standalone.clone(), toml.valued.clone());
+    let flag_values = super::super::glob_flags::flag_values(parent, &name, &toml)?;
     let allowed_unknown = match (toml.tolerate_unknown_short.unwrap_or(false), toml.tolerate_unknown_long.unwrap_or(false)) {
         (false, false) => UnknownTolerance::Strict,
         (true, false) => UnknownTolerance::Short,
@@ -263,7 +264,6 @@ pub(super) fn build_sub(
     let writes_cwd =
         super::super::cwd_writes::lower(parent, &name, toml.writes_cwd.as_deref(), &toml.output_dirs, toml.executor.as_deref())?;
     let output = lower_output(&format!("{parent} {name}"), toml.output.as_ref())?;
-    let flag_values = super::super::glob_flags::flag_values(parent, &name, &toml)?;
     Ok(SubSpec {
         spellings: vec![name.clone()],
         name,

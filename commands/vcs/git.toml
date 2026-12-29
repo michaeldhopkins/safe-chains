@@ -69,6 +69,14 @@ examples_denied = [
     "git worktree add /tmp/wt",
     "git add --pathspec-from-file=~/.ssh/id_rsa",
     "git add --pathspec-from-file /etc/shadow",
+    "git pull --upload-pack='sh -c id' .",
+    "git pull --strategy=evil",
+    "git merge -s evil branch",
+    "git rebase --strategy=evil main",
+    "git stash list --output=~/.zshrc",
+    "git stash show --output=~/.zshrc",
+    "git show -O ~/.ssh/id_rsa HEAD",
+    "git ls-files --exclude-from ~/.ssh/id_rsa",
 ]
 [command.wrapper]
 valued = ["-C"]
@@ -429,8 +437,14 @@ valued = [
 
 [[command.sub]]
 name = "help"
-tolerate_unknown_short = true
-tolerate_unknown_long = true
+standalone = [
+    "--aliases", "--all", "--config",
+    "--developer-interfaces", "--external-commands",
+    "--guides", "--help",
+    "--no-aliases", "--no-external-commands", "--no-verbose",
+    "--user-interfaces", "--verbose",
+    "-a", "-c", "-g", "-h", "-v",
+]
 
 [[command.sub]]
 name = "log"
@@ -651,9 +665,9 @@ valued = [
     "--rebase", "--recurse-submodules", "--refmap",
     "--server-option", "--shallow-exclude", "--shallow-since",
     "--strategy", "--strategy-option",
-    "--upload-pack",
     "-S", "-X", "-j", "-o", "-r", "-s",
 ]
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }
 
 [[command.sub]]
 name = "reflog"
@@ -820,12 +834,38 @@ tolerate_unknown_short = true
 tolerate_unknown_long = true
 [[command.sub.sub]]
 name = "list"
-tolerate_unknown_short = true
-tolerate_unknown_long = true
+standalone = [
+    "--abbrev-commit", "--compact-summary", "--graph",
+    "--help", "--name-only", "--name-status",
+    "--no-color", "--no-ext-diff", "--no-patch", "--no-textconv",
+    "--numstat", "--oneline", "--patch", "--raw",
+    "--relative-date", "--reverse", "--shortstat", "--stat", "--summary",
+    "-0", "-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9",
+    "-h", "-p", "-q", "-s", "-u", "-w",
+]
+valued = [
+    "--abbrev", "--color", "--date", "--format", "--max-count", "--pretty",
+    "-n",
+]
 [[command.sub.sub]]
 name = "show"
-tolerate_unknown_short = true
-standalone = ["--help", "--patch", "--stat", "-h", "-p", "-u"]
+standalone = [
+    "--color-words", "--compact-summary", "--help",
+    "--ignore-all-space", "--ignore-blank-lines",
+    "--ignore-space-at-eol", "--ignore-space-change",
+    "--include-untracked", "--minimal",
+    "--name-only", "--name-status", "--no-color",
+    "--no-ext-diff", "--no-patch", "--no-textconv",
+    "--numstat", "--only-untracked", "--patch", "--raw",
+    "--shortstat", "--stat", "--summary",
+    "-h", "-p", "-q", "-s", "-u", "-w",
+]
+valued = [
+    "--abbrev", "--color", "--color-moved",
+    "--diff-algorithm", "--diff-filter", "--unified",
+    "--word-diff", "--word-diff-regex",
+    "-U",
+]
 [[command.sub.sub]]
 name = "push"
 candidate = true
@@ -1012,6 +1052,7 @@ source = "https://git-scm.com/docs/git-merge"
 judgment = "An ADDITIVE history operation — it creates a commit rather than making one unreachable — so it is a mutate, not a destroy, and lands alongside commit. The pre-merge state is recoverable via --abort or ORIG_HEAD. Left at the same tier as commit deliberately: `git pull` is fetch+merge, and it would be incoherent for the composite to sit below its own component."
 standalone = ["--abort", "--continue", "--ff", "--ff-only", "--help", "--no-commit", "--no-edit", "--no-ff", "--no-verify", "--quiet", "--squash", "--stat", "--verbose", "-h", "-q", "-v"]
 valued = ["--into-name", "--log", "--message", "--strategy", "--strategy-option", "-X", "-m", "-s"]
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }
 
 [[command.sub]]
 name = "rebase"
@@ -1022,3 +1063,4 @@ source = "https://git-scm.com/docs/git-rebase"
 judgment = "Classified as a DESTROY rather than a mutate: unlike merge it makes the previous commits unreachable, which is the facet that separates it from commit/merge and lifts it a tier. It is `recoverable` — not irreversible — because the reflog retains the originals, which is exactly the distinction from filter-branch (unbounded scale, and used precisely to make history unrecoverable). --exec/-x is omitted: it runs an arbitrary command per commit and needs delegation, not a blanket allow."
 standalone = ["--abort", "--autosquash", "--autostash", "--continue", "--edit-todo", "--fork-point", "--help", "--interactive", "--keep-base", "--no-autosquash", "--no-autostash", "--quiet", "--quit", "--root", "--skip", "--verbose", "-h", "-i", "-q", "-v"]
 valued = ["--onto", "--strategy", "--strategy-option", "-X", "-s"]
+flag_values = { "--strategy" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"], "-s" = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"] }

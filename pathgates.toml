@@ -926,6 +926,15 @@ flags = { "-F" = "read", "--file" = "read" }
 [roles."git config"]
 flags = { "-f" = "read", "--file" = "read" }
 
+[roles."git show"]
+flags = { "-O" = "read" }
+
+[roles."git diff-tree"]
+flags = { "-O" = "read" }
+
+[roles."git ls-files"]
+flags = { "--exclude-from" = "read", "-X" = "read" }
+
 [roles."git fsck"]
 positional = "read"
 
