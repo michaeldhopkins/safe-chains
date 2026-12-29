@@ -221,7 +221,7 @@ fn a_nested_symlink_is_not_a_reason_to_refuse_removal() {
     link("../other", format!("{root}/src/link"));
     dir(format!("{root}/repo/.git"));
     file(format!("{root}/repo/readme"));
-    expect(&root, &[("rm -rf src", true), ("mv repo dest", true), ("rm -rf repo", false)]);
+    expect(&root, &[("rm -rf src", true), ("mv src dest", true), ("mv repo dest", false), ("rm -rf repo", false)]);
 }
 
 const GLOB_KINDS: &[(&str, &str)] = &[("foo[bar]", "foob"), ("[abc]", "b"), ("pre[xyz]", "prex")];

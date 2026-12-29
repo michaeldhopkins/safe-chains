@@ -4,8 +4,8 @@
 
 use std::collections::{HashSet, VecDeque};
 
-pub(crate) use super::frozen_reach::is_frozen;
 use super::frozen_reach::{Reach, Sight, cut_short, fold_sight, reads_a_secret, sight_of, stops_before_matches};
+pub(crate) use super::frozen_reach::{is_frozen, is_protected_child};
 use super::regions::opencode_places;
 use crate::pathctx::{Root, target_is_remote};
 use listing::{Opened, open_dir, same_place};
@@ -239,7 +239,7 @@ impl Walker<'_> {
                 if self.walk.skip.pruned(&shown, &name, is_dir && (!is_link || self.walk.links == WalkLinks::Follow)) {
                     continue;
                 }
-                if is_frozen(&name) {
+                if is_protected_child(&name) {
                     self.frozen(&shown, &name, is_dir);
                     if self.walk.links == WalkLinks::Ignore && !self.reached.is_empty() {
                         return self.reached;
@@ -353,7 +353,7 @@ fn through_glob(base: &str, walk: Walk, seen: &mut usize, walked: Option<&str>) 
         if walked.is_some_and(|dir| same_place(dir, &listed)) {
             continue;
         }
-        let frozen = is_frozen(&name);
+        let frozen = is_protected_child(&name);
         let each = if parent == "." { name } else { format!("{}/{name}", parent.trim_end_matches('/')) };
         if frozen {
             reached.push(Reach::Found(format!("{each}/f")));

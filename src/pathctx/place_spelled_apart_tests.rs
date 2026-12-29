@@ -58,8 +58,7 @@ fn a_whole_project_command_gets_the_same_answer_however_the_root_and_folder_are_
     for template in WHOLE_PROJECT {
         let command = template.replace("{p}", real);
         let plain = verdict_from(real, real, &command).is_allowed();
-        // Moving the whole project is one command to undo, so it is approved however it is spelled.
-        assert_eq!(plain, template.starts_with("mv "), "{command} with the real root");
+        assert!(!plain, "{command} with the real root");
         for cwd in &spellings {
             for root in &spellings {
                 if verdict_from(cwd, root, &command).is_allowed() != plain {

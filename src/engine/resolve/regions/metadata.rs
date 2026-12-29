@@ -77,7 +77,7 @@ pub(super) fn frozen_metadata_wins(path: &str, role: Role) -> Role {
 
 /// The write-frozen names that apply on this system, as the region table spells them.
 pub(crate) fn frozen_names() -> Vec<&'static str> {
-    let mut names: Vec<&'static str> = REGIONS
+    REGIONS
         .nodes
         .iter()
         .filter(|n| n.applies_here() && n.role.write_locus == LocalLocus::WorktreeTrusted)
@@ -85,9 +85,7 @@ pub(crate) fn frozen_names() -> Vec<&'static str> {
             Matcher::Segment(seg) => Some(seg.as_str()),
             _ => None,
         })
-        .collect();
-    names.push(".claude");
-    names
+        .collect()
 }
 
 /// Whether `component` could open the folder `name`: a glob that may match a dot-name, a spelling

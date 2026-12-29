@@ -120,7 +120,7 @@ pub(crate) fn landed(source: &str, dest: &str, follow: bool) -> Vec<String> {
 
 fn landed_names(source: &str, dest: &str, follow: bool) -> Vec<String> {
     let dest = dest.trim_end_matches('/');
-    let own = source.rsplit('/').next().filter(|name| !source.ends_with('/') && is_frozen(name));
+    let own = source.rsplit('/').next().filter(|name| !source.ends_with('/') && is_protected_child(name));
     if let Some(name) = own {
         return vec![format!("{dest}/{name}/f")];
     }
@@ -239,6 +239,13 @@ pub(crate) fn folder_holds_protected(folder: &str) -> bool {
 pub(crate) fn is_frozen(name: &str) -> bool {
     let fold = cfg!(target_os = "macos");
     super::regions::metadata::frozen_names().iter().any(|n| component_may_name(name, n, fold))
+}
+
+/// Whether `name` is a protected child inside a folder being deleted, moved, copied, or walked
+/// recursively: every write-frozen directory plus nested `.claude` settings directories.
+pub(crate) fn is_protected_child(name: &str) -> bool {
+    let fold = cfg!(target_os = "macos");
+    is_frozen(name) || component_may_name(name, ".claude", fold)
 }
 
 /// Whether `name` could open the folder a package manager installs into (`node_modules`), spelled as
