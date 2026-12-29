@@ -47,6 +47,7 @@ pub(in crate::registry) enum DispatchKind {
         /// Accept one leading rustup toolchain selector (`cargo +nightly build`), stripped before
         /// sub dispatch. From `[command.wrapper] toolchain_selector = true`.
         toolchain_selector: bool,
+        write_flags: Vec<String>,
     },
     WriteFlagged {
         policy: OwnedPolicy,

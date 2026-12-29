@@ -142,22 +142,26 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
             first_arg_loopback_valued,
             credential_first_arg,
             toolchain_selector,
-        } => dispatch_branching(
-            tokens,
-            subs,
-            bare_flags,
-            *bare_ok,
-            (pre_standalone, pre_valued),
-            *toolchain_selector,
-            &GlobArm {
-                patterns: first_arg,
-                level: *first_arg_level,
-                standalone: first_arg_standalone,
-                valued: first_arg_valued,
-                loopback_valued: first_arg_loopback_valued,
-                credential: credential_first_arg,
-            },
-        ),
+            write_flags,
+        } => {
+            let verdict = dispatch_branching(
+                tokens,
+                subs,
+                bare_flags,
+                *bare_ok,
+                (pre_standalone, pre_valued),
+                *toolchain_selector,
+                &GlobArm {
+                    patterns: first_arg,
+                    level: *first_arg_level,
+                    standalone: first_arg_standalone,
+                    valued: first_arg_valued,
+                    loopback_valued: first_arg_loopback_valued,
+                    credential: credential_first_arg,
+                },
+            );
+            promote_branching_write_flags(tokens, pre_valued, write_flags, verdict)
+        }
         DispatchKind::WriteFlagged { policy, base_level, write_flags } => {
             if !check_owned(tokens, policy) {
                 return Verdict::Denied;
@@ -351,9 +355,23 @@ pub(super) fn dispatch_fallback(tokens: &[Token], spec: &FallbackSpec) -> Verdic
     write_flagged(tokens, &spec.policy, spec.level, &spec.write_flags)
 }
 
+fn promote_branching_write_flags(tokens: &[Token], valued: &[String], write_flags: &[String], verdict: Verdict) -> Verdict {
+    let Verdict::Allowed(base) = verdict else {
+        return verdict;
+    };
+    if write_flags.is_empty() || base >= SafetyLevel::SafeWrite {
+        return verdict;
+    }
+    if has_write_flag(tokens, valued, write_flags) { Verdict::Allowed(SafetyLevel::SafeWrite) } else { verdict }
+}
+
 /// `base`, or `SafeWrite` when any of `write_flags` is present (bare, `--flag=value`, glued
 /// `-oFILE`, or inside a short flag cluster like `-Xo FILE`).
 fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, write_flags: &[String]) -> Verdict {
+    Verdict::Allowed(if has_write_flag(tokens, &policy.valued, write_flags) { SafetyLevel::SafeWrite } else { base })
+}
+
+fn has_write_flag(tokens: &[Token], valued: &[String], write_flags: &[String]) -> bool {
     let mut skip_next = false;
     for t in &tokens[1..] {
         if skip_next {
@@ -365,11 +383,11 @@ fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, writ
             break;
         }
         if write_flags.iter().any(|f| s == f || s.starts_with(&format!("{f}="))) {
-            return Verdict::Allowed(SafetyLevel::SafeWrite);
+            return true;
         }
         if s.starts_with("--") {
             let head = s.split_once('=').map_or(s, |(h, _)| h);
-            if !s.contains('=') && policy.valued.contains_flag(head) {
+            if !s.contains('=') && valued.contains_flag(head) {
                 skip_next = true;
             }
             continue;
@@ -379,9 +397,9 @@ fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, writ
             while let Some(c) = chars.next() {
                 let short = format!("-{c}");
                 if write_flags.iter().any(|f| f == &short) {
-                    return Verdict::Allowed(SafetyLevel::SafeWrite);
+                    return true;
                 }
-                if policy.valued.contains_flag(&short) {
+                if valued.contains_flag(&short) {
                     if chars.peek().is_none() {
                         skip_next = true;
                     }
@@ -390,7 +408,7 @@ fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, writ
             }
         }
     }
-    Verdict::Allowed(base)
+    false
 }
 
 #[cfg(test)]
