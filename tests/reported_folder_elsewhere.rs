@@ -291,6 +291,9 @@ struct MatrixTarget {
 
 const MATRIX_TARGETS: &[MatrixTarget] = &[
     MatrixTarget { name: "cursor", harness: "cursor", env_var: None, kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "antigravity", harness: "antigravity", env_var: None, kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "copilot", harness: "copilot", env_var: Some("COPILOT_PROJECT_DIR"), kind: MatrixKind::ModelTopLevel },
+    MatrixTarget { name: "opencode", harness: "opencode", env_var: None, kind: MatrixKind::ModelTopLevel },
     MatrixTarget { name: "grok_cwd", harness: "grok", env_var: Some("GROK_WORKSPACE_ROOT"), kind: MatrixKind::ModelTopLevel },
     MatrixTarget { name: "grok_arg", harness: "grok", env_var: Some("GROK_WORKSPACE_ROOT"), kind: MatrixKind::GrokArg },
     MatrixTarget { name: "droid", harness: "droid", env_var: Some("FACTORY_PROJECT_DIR"), kind: MatrixKind::ModelTopLevel },
@@ -308,6 +311,23 @@ fn matrix_payload(target: &MatrixTarget, command: &str, root: &Path, folder_b: &
             "command": command,
             "cwd": folder_b,
             "workspace_roots": [root],
+        }),
+        "antigravity" => serde_json::json!({
+            "toolCall": { "name": "run_command", "args": { "CommandLine": command } },
+            "workspacePaths": [root],
+            "cwd": folder_b,
+        }),
+        "copilot" => serde_json::json!({
+            "toolName": "bash",
+            "toolArgs": { "command": command },
+            "cwd": folder_b,
+        }),
+        "opencode" => serde_json::json!({
+            "tool": "shell",
+            "action": "shell",
+            "command": command,
+            "root": root,
+            "cwd": folder_b,
         }),
         "grok" => match target.kind {
             MatrixKind::GrokArg => serde_json::json!({
@@ -366,6 +386,12 @@ fn collect_matrix_failures(home: &Path, app: &Path, other: &Path, sub: &Path, te
     let cases = matrix_cases(home, app, other, sub, temp);
     let commands = ["rm -rf sub", "bash x.sh", "cargo build", "touch x"];
     let mut failures = Vec::new();
+    for target in safe_chains::targets::registry() {
+        if target.hook_format().is_some() && target.name() != "codex" && !MATRIX_TARGETS.iter().any(|entry| entry.harness == target.name())
+        {
+            failures.push(format!("hook target `{}` missing from MATRIX_TARGETS", target.name()));
+        }
+    }
     for target in MATRIX_TARGETS {
         let env: Vec<(&str, &Path)> = target.env_var.map_or_else(Vec::new, |k| vec![(k, app)]);
         for (case_name, folder_b) in &cases {
