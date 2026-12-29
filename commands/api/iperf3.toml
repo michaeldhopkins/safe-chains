@@ -1,5 +1,6 @@
 [[command]]
 name = "iperf3"
+writes_cwd = "named"
 description = "ESnet iperf3 network throughput measurement tool (distinct codebase from iperf 2). Client mode (-c/--client HOST) sends or receives TCP/UDP/SCTP benchmark traffic against a remote server. Server mode (-s/--server) binds a network listener and -D/--daemon backgrounds a persistent process (with --pidfile writing a PID file); both are inbound network listeners / background control rather than local observation. --logfile writes output to a local file. -F/--file transmits a local file's contents over the network (exfiltration surface) and --rsa-public-key-path/--rsa-private-key-path/--authorized-users-path read authentication keys and user files. Diagnostic --version / --help / -h exit without touching the network. Maintained by ESnet with periodic 3.17+ releases and a stable flag surface."
 url = "https://software.es.net/iperf/"
 researched_version = "iperf3 3.17"
@@ -44,4 +45,4 @@ examples_denied = [
 ]
 
 [command.path_gate]
-flags = { "--logfile" = "write" }
+flags = { "--logfile" = "write", "-o" = "write" }

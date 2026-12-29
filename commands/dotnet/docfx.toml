@@ -7,12 +7,13 @@ bare_flags = ["--help", "--version", "-h", "-v"]
 examples_safe = ["docfx build --output ./_site", "docfx metadata -o ./api"]
 
 [command.path_gate]
-flags = { "--output" = "write", "-o" = "write", "--logFile" = "write", "--changesFile" = "write" }
+flags = { "--output" = "write", "-o" = "write", "--logFile" = "write", "-l" = "write", "--changesFile" = "write" }
 
 [[command.sub]]
 name = "metadata"
 level = "SafeRead"
-write_flags = ["--logFile"]
+writes_cwd = "named"
+write_flags = ["--logFile", "-l"]
 bare = true
 tolerate_unknown_short = true
 standalone = ["--disableDefaultFilter", "--disableGitFeatures", "--force", "--help", "--namespaceLayout", "--shouldSkipMarkup", "-?", "-h"]

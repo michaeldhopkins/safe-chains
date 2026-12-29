@@ -1053,8 +1053,10 @@ mod tests {
         assert!(should_deny("ssh-keygen", &toks(&["ssh-keygen", "-f", "/etc/evil", "-t", "rsa"])));
         assert!(should_deny("age", &toks(&["age", "-o", "/etc/evil", "-e", "x"])));
         assert!(should_deny("csplit", &toks(&["csplit", "-f", "/etc/evil", "file.txt", "/1/"])));
-        // an -i identity, a /regex/ split pattern, and worktree outputs are NOT gated
-        assert!(!should_deny("age", &toks(&["age", "-d", "-i", "~/.ssh/key", "in"])));
+        // a private key under ~/.ssh is refused by the credential gate; a workspace key, a /regex/
+        // split pattern, and worktree outputs are allowed
+        assert!(should_deny("age", &toks(&["age", "-d", "-i", "~/.ssh/key", "in"])));
+        assert!(!should_deny("age", &toks(&["age", "-d", "-i", "./key", "in"])));
         assert!(!should_deny("csplit", &toks(&["csplit", "-f", "./out", "file.txt", "/1/"])));
         assert!(!should_deny("ssh-keygen", &toks(&["ssh-keygen", "-f", "./key", "-t", "rsa"])));
     }

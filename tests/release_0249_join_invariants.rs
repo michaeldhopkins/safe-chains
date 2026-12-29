@@ -140,11 +140,10 @@ fn five_older_holes_ask_and_everyday_forms_approve() {
         "raw2tiff -w 1 -l 1 ./in.raw ./out.tif",
         "raw2tiff ./in.raw ./out.tif",
         "raw2tiff -w 640 -l 480 -b 3 -c lzw ./in.raw ./out.tif",
-        "iperf3 -s --logfile ./iperf.log",
-        "iperf3 -s --pidfile ./iperf.pid",
+        "iperf3 -c 127.0.0.1 --logfile ./iperf.log",
         "iperf3 -c 127.0.0.1",
-        "IPERF_OUTPUT=./report.txt iperf -s",
-        "iperf -s -o ./report.txt",
+        "IPERF_OUTPUT=./report.txt iperf -c 127.0.0.1",
+        "iperf -c 127.0.0.1 -o ./report.txt",
         "tcpdump -r ./a",
         "tcpdump -r ./a -w ./out.pcap",
         "tcpdump -n -r ./a -w ./out.pcap",
@@ -313,7 +312,7 @@ fn joined_download_and_rsync_intersections_keep_both_rules() {
     let must_approve = [
         "cat docs/\u{66F8}\u{985E}.md", "rsync -aM--fake-super src/ dst/", "rsync -e 'ssh -p 22' h:a downloads/",
         "fd -x echo {} \\; -x cat {}", "borg --rsh ssh check repo", "borg --remote-path ./transport.sh check repo",
-        "iperf -s -o ./report.txt", "hurl --include ./req.hurl", "xxd --include ./in.raw", "coverage report --include 'src/*'",
+        "iperf -c 127.0.0.1 -o ./report.txt", "hurl --include ./req.hurl", "xxd --include ./in.raw", "coverage report --include 'src/*'",
         "zip -r out.zip src --include '*.rs'",
     ];
     let asking: Vec<&str> = must_approve.into_iter().filter(|line| !fx.approves(line)).collect();

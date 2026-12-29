@@ -31,7 +31,6 @@ standalone = [
     "-use-make", "-use-make-",
     "-v", "-verbose", "-version",
     "-view=", "-Werror", "-x", "-xelatex", "-xelatex-",
-    "--",
 ]
 valued = [
     "-deps-out", "-fdb-ext", "-jobname",
@@ -44,6 +43,8 @@ valued = [
     "-time",
     "-aux-directory",
 ]
+
+examples_safe = ["latexmk -pdf -output-directory ./build main.tex"]
 
 [command.path_gate]
 flags = { "-output-directory" = "write", "--output-directory" = "write", "-aux-directory" = "write", "-deps-out" = "write" }

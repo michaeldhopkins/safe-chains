@@ -12,7 +12,7 @@ standalone = [
     "--includefile", "--ping", "--rate",
     "--randomize-hosts", "--reason", "--retries",
     "--source-ip", "--source-port",
-    "--ttl", "--user-agent", "--version",
+    "--ttl", "--version",
     "--wait",
     "-?", "-c", "-d", "-h", "-iL", "-iR",
     "-oG", "-oJ", "-oL", "-oU", "-oX",
@@ -30,6 +30,8 @@ valued = [
     "-c", "-iL", "-iR", "-oG", "-oJ", "-oL", "-oU", "-oX",
     "-p", "-r", "-w",
 ]
+
+examples_safe = ["masscan -p80 --output-filename ./scan.txt 127.0.0.1"]
 
 [command.path_gate]
 flags = { "--output-filename" = "write", "--rotate-dir" = "write" }

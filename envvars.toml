@@ -2621,8 +2621,8 @@ measured = false
 [env.IPERF_OUTPUT]
 shape = "data-write"
 single_value = true
-twin_flag = "iperf -s -o {v}"
-twin_base = "iperf -s"
+twin_flag = "iperf -c 127.0.0.1 -o {v}"
+twin_base = "iperf -c 127.0.0.1"
 because = "iperf2 appends report output to this file, the environment spelling of -o/--output"
 measured = false
 [env.IPERF_FILE_INPUT]

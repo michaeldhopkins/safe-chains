@@ -76,13 +76,13 @@ local = [
 # network command with write capability must declare `download = "..."` in its path gate;
 # `every_network_file_writer_declares_its_download_filename_source` fails on any unclassified writer.
 not_downloaders = [
-  "artillery", "bsqldb", "bsqlodbc", "cdk", "clever", "clusterdb", "codex",
+  "ab", "artillery", "bsqldb", "bsqlodbc", "cdk", "certbot", "clever", "clusterdb", "codex",
   "create-next-app", "create-react-app", "create-vite", "createdb", "createuser", "defncopy",
   "dropdb", "dropuser", "hurl", "iperf", "iperf3", "jira", "k6", "kgetcred", "kinit",
-  "koyeb", "masscan", "mc", "mongodump", "mongoexport", "mongoimport", "mongorestore", "mysqlcheck",
-  "nix-prefetch-url", "nomad", "northflank", "oras", "pg_basebackup",
+  "koyeb", "masscan", "mc", "mongodump", "mongoexport", "mongoimport", "mongorestore", "mysqlcheck", "mysqldump",
+  "newman", "nix-prefetch-url", "nomad", "northflank", "oras", "pg_basebackup",
   "pg_receivewal", "pg_recvlogical", "pg_rewind", "pgbench", "railway",
-  "rclone", "reindexdb", "render", "safety", "scalingo", "sentry-cli",
+  "rclone", "reindexdb", "render", "safety", "scalingo", "sentry-cli", "skopeo",
   "ssh-copy-id", "stapler", "supabase", "tailscale", "vacuumdb", "vegeta", "weasyprint", "wkhtmltopdf",
 ]
 
