@@ -704,6 +704,7 @@ velero get -l x	safe-read
 velero get -n x	safe-read
 velero get -o	safe-read
 velero get -o x	safe-read
+velero get backups	safe-read
 velero get x	safe-read
 velero help	inert
 velero help x	inert

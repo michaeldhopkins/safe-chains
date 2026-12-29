@@ -345,11 +345,10 @@ latex -help	safe-write
 latex -version	safe-write
 latex x	safe-write
 latexmk	safe-write
-latexmk --	safe-write
-latexmk -- --help	safe-write
-latexmk -- --output-directory x	safe-write
-latexmk -- x	safe-write
 latexmk --help	safe-write
+latexmk --help --output-directory x	safe-write
+latexmk --help --version	safe-write
+latexmk --help x	safe-write
 latexmk --output-directory x	safe-write
 latexmk --version	safe-write
 latexmk -C	safe-write
@@ -407,6 +406,7 @@ latexmk -norc	safe-write
 latexmk -output-directory x	safe-write
 latexmk -output-format= x	safe-write
 latexmk -pdf	safe-write
+latexmk -pdf -output-directory ./build main.tex	safe-write
 latexmk -pdf-	safe-write
 latexmk -pdfdvi	safe-write
 latexmk -pdflua	safe-write
@@ -2376,6 +2376,7 @@ llvm-otool --help -h	inert
 llvm-otool --help x	inert
 llvm-otool --object-tool-path x	inert
 llvm-otool --version	denied
+llvm-otool -L ./app	inert
 llvm-otool -h	inert
 llvm-otool -objdump	inert
 llvm-otool -object-tool-path x	inert

@@ -2733,6 +2733,7 @@ geth console x	denied
 geth db	denied
 geth db x	denied
 geth dump	denied
+geth dump --datadir ./chaindata 0	safe-read
 geth dump --datadir x	safe-read
 geth dump --help	safe-read
 geth dump --help --datadir x	safe-read
@@ -2795,6 +2796,7 @@ gettextize --dry-run x	safe-write
 gettextize --force	safe-write
 gettextize --help	safe-write
 gettextize --no-changelog	safe-write
+gettextize --po-dir ./po	safe-write
 gettextize --po-dir x	safe-write
 gettextize --symlink	safe-write
 gettextize --version	safe-write

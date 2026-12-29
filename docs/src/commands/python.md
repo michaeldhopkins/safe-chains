@@ -101,6 +101,10 @@
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
 
+**Examples:**
+
+- `dbt compile --target-path ./target`
+
 ### `deptry`
 <p class="cmd-url"><a href="https://deptry.com/">https://deptry.com/</a></p>
 
@@ -471,6 +475,10 @@ Aliases: `pip3`
 
 - Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -o, -q, -s, -t
 - Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d
+
+**Examples:**
+
+- `sphinx-apidoc -o ./docs ./src`
 
 ### `sphinx-build`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>

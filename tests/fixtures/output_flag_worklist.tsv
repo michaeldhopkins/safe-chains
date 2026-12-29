@@ -504,8 +504,6 @@ weasyprint	-o
 wrjpgcom	-o
 xattr	-d
 xattr	-w
-ytt	--output
-ytt	-o
 jj backout	--destination
 jj duplicate	--destination
 jj duplicate	-o

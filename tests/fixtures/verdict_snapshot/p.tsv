@@ -87,6 +87,7 @@ packer validate --no-warn-undeclared-var	inert
 packer validate --only x	inert
 packer validate --syntax-only	inert
 packer validate --var x	inert
+packer validate --var-file ./vars.pkrvars.hcl .	inert
 packer validate --var-file x	inert
 packer validate -e x	inert
 packer validate -h	inert
@@ -815,6 +816,7 @@ parcel build --detailed-report	safe-write
 parcel build --detailed-report --cache-dir x	safe-write
 parcel build --detailed-report --help	safe-write
 parcel build --detailed-report x	safe-write
+parcel build --dist-dir ./dist	safe-write
 parcel build --dist-dir x	safe-write
 parcel build --help	safe-write
 parcel build --log-level x	safe-write
@@ -1738,6 +1740,7 @@ pdflatex --no-parse-first-line	safe-write
 pdflatex --no-shell-escape	safe-write
 pdflatex --no-shell-escape x	safe-write
 pdflatex --output-comment x	safe-write
+pdflatex --output-directory ./build main.tex	safe-write
 pdflatex --output-directory x	safe-write
 pdflatex --output-format x	safe-write
 pdflatex --parse-first-line	safe-write
@@ -2189,6 +2192,7 @@ periphery scan --verbose	safe-read
 periphery scan --write-baseline	safe-write
 periphery scan --write-baseline x	safe-write
 periphery scan --write-results	safe-write
+periphery scan --write-results ./unused.txt	safe-write
 periphery scan --write-results x	safe-write
 periphery scan -h	safe-read
 periphery scan x	safe-read
@@ -2497,6 +2501,7 @@ pest --log-events-text x	safe-write
 pest --log-events-verbose-text	safe-write
 pest --log-events-verbose-text x	safe-write
 pest --log-junit	safe-write
+pest --log-junit ./junit.xml	safe-write
 pest --log-junit x	safe-write
 pest --log-teamcity	safe-write
 pest --log-teamcity x	safe-write
@@ -2684,6 +2689,7 @@ pg_basebackup --waldir x	safe-write
 pg_basebackup --write-recovery-conf	safe-write
 pg_basebackup -?	safe-write
 pg_basebackup -C	safe-write
+pg_basebackup -D ./backup	safe-write
 pg_basebackup -D x	safe-write
 pg_basebackup -F	safe-write
 pg_basebackup -F x	safe-write
@@ -3034,6 +3040,7 @@ pg_receivewal --username x	safe-write
 pg_receivewal --verbose	safe-write
 pg_receivewal --version	safe-write
 pg_receivewal -?	safe-write
+pg_receivewal -D ./wal	safe-write
 pg_receivewal -D x	safe-write
 pg_receivewal -E x	safe-write
 pg_receivewal -S x	safe-write
@@ -3086,6 +3093,7 @@ pg_recvlogical -U x	safe-write
 pg_recvlogical -V	safe-write
 pg_recvlogical -W	safe-write
 pg_recvlogical -d x	safe-write
+pg_recvlogical -f ./changes.sql	safe-write
 pg_recvlogical -f x	safe-write
 pg_recvlogical -n	safe-write
 pg_recvlogical -o x	safe-write
@@ -3207,6 +3215,7 @@ pg_test_fsync --secs-per-test x	safe-write
 pg_test_fsync --version	safe-write
 pg_test_fsync -?	safe-write
 pg_test_fsync -V	safe-write
+pg_test_fsync -f ./test_fsync.out	safe-write
 pg_test_fsync -f x	safe-write
 pg_test_fsync -s x	safe-write
 pg_test_fsync x	safe-write
@@ -3260,6 +3269,7 @@ pg_upgrade -U x	safe-write
 pg_upgrade -V	safe-write
 pg_upgrade -b x	safe-write
 pg_upgrade -c	safe-write
+pg_upgrade -d ./old -D ./new	safe-write
 pg_upgrade -d x	safe-write
 pg_upgrade -j x	safe-write
 pg_upgrade -k	safe-write
@@ -7417,6 +7427,7 @@ please starter-kit:export --clear --help	safe-write
 please starter-kit:export --clear x	safe-write
 please starter-kit:export --help	safe-write
 please starter-kit:export -h	safe-write
+please starter-kit:export ./kit	safe-write
 please starter-kit:export x	safe-write
 please starter-kit:init	safe-write
 please starter-kit:init --description x	safe-write
@@ -9667,6 +9678,7 @@ promtool check config --lint x	inert
 promtool check config --lint-fatal x	inert
 promtool check config --syntax-only	inert
 promtool check config -h	inert
+promtool check config ./prometheus.yml	inert
 promtool check config x	inert
 promtool check healthy	inert
 promtool check healthy --help	inert
@@ -9854,6 +9866,7 @@ prove --QUIET --archive	safe-write
 prove --QUIET --archive x	safe-write
 prove --QUIET x	safe-read
 prove --archive	safe-write
+prove --archive ./results.tgz t/	safe-write
 prove --archive results.tgz t/	safe-write
 prove --archive x	safe-write
 prove --blib	safe-read

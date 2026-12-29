@@ -2591,6 +2591,7 @@ sequelize init --force --config-path x	safe-write
 sequelize init --force --help	safe-write
 sequelize init --force x	safe-write
 sequelize init --help	safe-write
+sequelize init --migrations-path ./migrations	safe-write
 sequelize init --migrations-path x	safe-write
 sequelize init --models-path x	safe-write
 sequelize init --seeders-path x	safe-write
@@ -3951,6 +3952,7 @@ skopeo --override-os x	denied
 skopeo --override-variant x	denied
 skopeo --policy x	denied
 skopeo --registries.d x	denied
+skopeo --tmpdir ./tmp inspect docker://alpine:latest	inert
 skopeo --tmpdir x	denied
 skopeo --version	inert
 skopeo -h	inert
@@ -4810,6 +4812,7 @@ sntp -b	inert
 sntp -c	inert
 sntp -d	inert
 sntp -g x	inert
+sntp -k ./keys pool.ntp.org	inert
 sntp -k x	inert
 sntp -n x	inert
 sntp -o x	inert
@@ -5601,6 +5604,7 @@ sphinx-apidoc -h	safe-write
 sphinx-apidoc -l	safe-write
 sphinx-apidoc -n	safe-write
 sphinx-apidoc -o	safe-write
+sphinx-apidoc -o ./docs ./src	safe-write
 sphinx-apidoc -q	safe-write
 sphinx-apidoc -s	safe-write
 sphinx-apidoc -t	safe-write

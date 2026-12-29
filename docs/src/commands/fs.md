@@ -369,6 +369,11 @@ Aliases: `gmktemp`
 - Allowed valued flags: --suffix, --tmpdir, -p, -t
 - Bare invocation allowed
 
+**Examples:**
+
+- `mktemp`
+- `mktemp -p ./tmp`
+
 ### `mtree`
 <p class="cmd-url"><a href="https://man.freebsd.org/cgi/man.cgi?mtree">https://man.freebsd.org/cgi/man.cgi?mtree</a></p>
 

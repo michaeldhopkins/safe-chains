@@ -64,6 +64,10 @@ Aliases: `7zz`, `7za`
 - Allowed standalone flags: --help, --no-color, --verbose, --version, -h, -v
 - Allowed valued flags: --browser, --browser-arg, --chromedriver-path, --dir, --disable, --exclude, --exit, --include, --load-delay, --rules, --tags, --timeout
 
+**Examples:**
+
+- `@axe-core/cli --dir ./out https://example.com`
+
 ### `@changesets/cli`
 <p class="cmd-url"><a href="https://github.com/changesets/changesets/blob/main/docs/command-line-options.md">https://github.com/changesets/changesets/blob/main/docs/command-line-options.md</a></p>
 
@@ -498,6 +502,10 @@ Aliases: `muse`
 - **template render**: Flags: --help, -h. Valued: --data, --template.glob, --template.text, --type
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `amtool check-config ./alertmanager.yml`
 
 ### `anchor`
 <p class="cmd-url"><a href="https://www.anchor-lang.com/docs/cli">https://www.anchor-lang.com/docs/cli</a></p>
@@ -2718,6 +2726,10 @@ Aliases: `bunzip2`, `bzcat`, `bzip2recover`
 - **report**: Flags: --all, --allowExternal, --clean, --help, -h. Valued: --reporter, --reports-dir, --temp-directory, -r
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `c8 report --reports-dir ./coverage`
+
 ### `c89`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/c89.1.html">https://keith.github.io/xcode-man-pages/c89.1.html</a></p>
 
@@ -2757,6 +2769,10 @@ Aliases: `bunzip2`, `bzcat`, `bzip2recover`
 - **validate**: Flags: --config, --help, -h. Valued: --adapter, --config
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `caddy manpage --directory ./man`
 
 ### `caffeinate`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/caffeinate.8.html">https://keith.github.io/xcode-man-pages/caffeinate.8.html</a></p>
@@ -3048,6 +3064,10 @@ Aliases: `gcat`
 - **plugins**: Flags: --authenticators, --help, --init, --installers, --prepare, -h. Valued: --config-dir
 - **show_account**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `certbot certificates --logs-dir ./logs`
 
 ### `cf`
 <p class="cmd-url"><a href="https://cli.cloudfoundry.org/en-US/v8/">https://cli.cloudfoundry.org/en-US/v8/</a></p>
@@ -3365,6 +3385,11 @@ Aliases: `code-insiders`, `codium`
 - Allowed valued flags: --add, --add-mcp, --category, --diff, --disable-extension, --enable-proposed-api, --extensions-dir, --goto, --inspect-brk-extensions, --inspect-extensions, --install-extension, --locale, --log, --max-memory, --merge, --open-url, --port, --profile, --remove, --show-versions, --sync, --uninstall-extension, --user-data-dir
 - Bare invocation allowed
 
+**Examples:**
+
+- `code --list-extensions`
+- `code --user-data-dir ./profile`
+
 ### `codesign`
 <p class="cmd-url"><a href="https://ss64.com/mac/codesign.html">https://ss64.com/mac/codesign.html</a></p>
 
@@ -3571,6 +3596,10 @@ Aliases: `uncompress`
 - **validate**: Flags: --help, --quiet, -h, -quiet. Valued: -config-format. Positional args accepted
 - **version**: Flags: --help, -format, -h. Valued: -format
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `consul members -token-file ./token`
 
 ### `convert`
 <p class="cmd-url"><a href="https://imagemagick.org/script/convert.php">https://imagemagick.org/script/convert.php</a></p>
@@ -4054,6 +4083,10 @@ Aliases: `gdate`
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -V
 
+**Examples:**
+
+- `dbt compile --target-path ./target`
+
 ### `dc`
 <p class="cmd-url"><a href="https://www.gnu.org/software/bc/manual/dc-1.05/html_mono/dc.html">https://www.gnu.org/software/bc/manual/dc-1.05/html_mono/dc.html</a></p>
 
@@ -4344,6 +4377,10 @@ Aliases: `gdf`
 - **migration pending**: Flags: --help, -h. Valued: --migrations-dir
 - **print-schema**: Flags: --help, --with-docs, --with-docs-config, -h. Valued: --except-tables, --filter, --import-types, --only-tables, --patch-file, --schema, -s
 - Allowed standalone flags: --help, --version, -h, -V
+
+**Examples:**
+
+- `diesel migration generate --migrations-dir ./migrations init`
 
 ### `diff`
 <p class="cmd-url"><a href="https://www.gnu.org/software/diffutils/manual/diffutils.html">https://www.gnu.org/software/diffutils/manual/diffutils.html</a></p>
@@ -5849,6 +5886,10 @@ Aliases: `gfold`
 - Allowed standalone flags: --debug, --debug-workspace, --force, --help, --no-auto-depends, --no-depends, --source-date-epoch-from-changelog, --template-scripts, --verbose, --version, -f, -h
 - Allowed valued flags: --after-install, --after-remove, --after-upgrade, --architecture, --before-install, --before-remove, --before-upgrade, --category, --chdir, --config-files, --conflicts, --depends, --description, --directories, --epoch, --exclude, --exclude-file, --fpm-options-file, --input-type, --inputs, --iteration, --license, --log, --maintainer, --name, --output-type, --package, --package-name-suffix, --prefix, --provides, --replaces, --source-date-epoch-default, --template-value, --url, --vendor, --version, --workdir, -C, -S, -a, -d, -m, -n, -p, -s, -t, -v, -x
 
+**Examples:**
+
+- `fpm --workdir ./tmp ./pkg`
+
 ### `frames`
 <p class="cmd-url"><a href="https://github.com/viticci/frames-cli">https://github.com/viticci/frames-cli</a></p>
 
@@ -6384,6 +6425,10 @@ Aliases: `g++`, `cc`, `c++`
 - **version**: Positional args accepted
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `geth dump --datadir ./chaindata 0`
+
 ### `gettext`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/gettext-Invocation.html</a></p>
 
@@ -6396,6 +6441,10 @@ Aliases: `g++`, `cc`, `c++`
 - Allowed standalone flags: --dry-run, --force, --help, --no-changelog, --symlink, --version, -f, -n
 - Allowed valued flags: --po-dir
 - Bare invocation allowed
+
+**Examples:**
+
+- `gettextize --po-dir ./po`
 
 ### `gfortran`
 <p class="cmd-url"><a href="https://gcc.gnu.org/onlinedocs/gfortran/">https://gcc.gnu.org/onlinedocs/gfortran/</a></p>
@@ -8544,6 +8593,10 @@ Aliases: `nbconvert`
 - **-printcert**: Flags: --help, -h, -rfc, -v. Valued: -file, -jarfile
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `keytool -list -keystore ./keystore.jks`
+
 ### `kgetcred`
 <p class="cmd-url"><a href="https://www.h5l.org/manual/HEAD/info/heimdal/kgetcred.html">https://www.h5l.org/manual/HEAD/info/heimdal/kgetcred.html</a></p>
 
@@ -8976,9 +9029,13 @@ Aliases: `nbconvert`
 ### `latexmk`
 <p class="cmd-url"><a href="https://mg.readthedocs.io/latexmk.html">https://mg.readthedocs.io/latexmk.html</a></p>
 
-- Allowed standalone flags: --help, --version, -CA, -c, -C, -cd, -cd-, -commands, -dependents, -deps, -deps-, -deps-out=, -dvi, -dvi-, -dvilua, -dvilua-, -emulate-aux-dir, -f, -f-, -g, -gg, -h, -help, -jobname=, -l, -l-, -latex, -latex=, -latexoption=, -list, -logfilewarninglist, -lualatex, -lualatex-, -make, -MF, -makeindexfudge, -makeindexfudge-, -MP, -MT, -new-viewer, -new-viewer-, -norc, -nodependents, -nofileline-error-, -nofileline-error, -nopdf-, -nodeps, -nodeps-, -pdf, -pdfdvi, -pdflua, -pdfps, -pdfxe, -pdf-, -print=, -pretex=, -ps, -ps-, -pv, -pv-, -pvc, -pvc-, -pvctimeout, -quiet, -r, -recorder, -recorder-, -rules, -rules-, -showextraoptions, -silent, -stdtexinputs, -time, -use-make, -use-make-, -v, -verbose, -version, -view=, -Werror, -x, -xelatex, -xelatex-, --
+- Allowed standalone flags: --help, --version, -CA, -c, -C, -cd, -cd-, -commands, -dependents, -deps, -deps-, -deps-out=, -dvi, -dvi-, -dvilua, -dvilua-, -emulate-aux-dir, -f, -f-, -g, -gg, -h, -help, -jobname=, -l, -l-, -latex, -latex=, -latexoption=, -list, -logfilewarninglist, -lualatex, -lualatex-, -make, -MF, -makeindexfudge, -makeindexfudge-, -MP, -MT, -new-viewer, -new-viewer-, -norc, -nodependents, -nofileline-error-, -nofileline-error, -nopdf-, -nodeps, -nodeps-, -pdf, -pdfdvi, -pdflua, -pdfps, -pdfxe, -pdf-, -print=, -pretex=, -ps, -ps-, -pv, -pv-, -pvc, -pvc-, -pvctimeout, -quiet, -r, -recorder, -recorder-, -rules, -rules-, -showextraoptions, -silent, -stdtexinputs, -time, -use-make, -use-make-, -v, -verbose, -version, -view=, -Werror, -x, -xelatex, -xelatex-
 - Allowed valued flags: -deps-out, -fdb-ext, -jobname, -output-directory, --output-directory, -quote, -no-shell-escape, -output-format=, -pretex, -time, -aux-directory
 - Bare invocation allowed
+
+**Examples:**
+
+- `latexmk -pdf -output-directory ./build main.tex`
 
 ### `launchctl`
 <p class="cmd-url"><a href="https://ss64.com/mac/launchctl.html">https://ss64.com/mac/launchctl.html</a></p>
@@ -9463,6 +9520,10 @@ Aliases: `ld.lld`, `ld64.lld`, `lld-link`, `wasm-ld`
 - Allowed standalone flags: -objdump, -show-objdump-command, --help, -h
 - Allowed valued flags: -object-tool-path, --object-tool-path
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `llvm-otool -L ./app`
 
 ### `llvm-pdbutil`
 <p class="cmd-url"><a href="https://llvm.org/docs/CommandGuide/llvm-pdbutil.html">https://llvm.org/docs/CommandGuide/llvm-pdbutil.html</a></p>
@@ -9975,9 +10036,13 @@ Aliases: `lunzip`, `plzip`
 ### `masscan`
 <p class="cmd-url"><a href="https://github.com/robertdavidgraham/masscan">https://github.com/robertdavidgraham/masscan</a></p>
 
-- Allowed standalone flags: --echo, --echo-cidr, --exclude, --excludefile, --help, --http-user-agent, --includefile, --ping, --rate, --randomize-hosts, --reason, --retries, --source-ip, --source-port, --ttl, --user-agent, --version, --wait, -?, -c, -d, -h, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -v
+- Allowed standalone flags: --echo, --echo-cidr, --exclude, --excludefile, --help, --http-user-agent, --includefile, --ping, --rate, --randomize-hosts, --reason, --retries, --source-ip, --source-port, --ttl, --version, --wait, -?, -c, -d, -h, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -v
 - Allowed valued flags: --banners, --config, --exclude, --excludefile, --http-user-agent, --includefile, --output-filename, --output-format, --rate, --readscan, --retries, --rotate, --rotate-dir, --source-ip, --source-port, --ttl, --wait, -c, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -r, -w
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `masscan -p80 --output-filename ./scan.txt 127.0.0.1`
 
 ### `mc`
 <p class="cmd-url"><a href="https://min.io/docs/minio/linux/reference/minio-mc.html">https://min.io/docs/minio/linux/reference/minio-mc.html</a></p>
@@ -10007,6 +10072,10 @@ Aliases: `lunzip`, `plzip`
 
 - Allowed standalone flags: --help, --version, -help, /checked-, /checked, /codepage:auto, /debug, /debug+, /debug-, /help, /nologo, /noconfig, /nostdlib, /nowarn, /optimize, /optimize+, /optimize-, /recurse, /target:exe, /target:library, /target:winexe, /target:module, /unsafe, /unsafe+, /unsafe-, /v, /warnaserror, /warnaserror+, /warnaserror-, -?, -help, -langversion
 - Allowed valued flags: /d, /define, /doc, /keycontainer, /keyfile, /l, /lib, /main, /out, /pkg, /r, /recurse, /reference, /target, /warn, /warnaserror, /win32icon, /win32res
+
+**Examples:**
+
+- `mcs ./Program.cs`
 
 ### `md5`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/md5sum.1.html">https://man7.org/linux/man-pages/man1/md5sum.1.html</a></p>
@@ -10053,6 +10122,10 @@ Aliases: `gmd5sum`
 
 - Allowed standalone flags: --Help, --Help-Outputs, --Info-Capacities, --Info-Parameters, --Info-Parameters_CSV, --Info-OutputFormats, --Info-Version, --LogFile, --Output, --Version, -f, -h
 - Allowed valued flags: --BlockMethod, --Inform, --LogFile, --Output, --ParseSpeed, --ReadByHuman, --Trace_Format, --Trace_Level, -i
+
+**Examples:**
+
+- `mediainfo --LogFile ./info.txt ./clip.mp4`
 
 ### `mesg`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/mesg.1.html">https://keith.github.io/xcode-man-pages/mesg.1.html</a></p>
@@ -10315,6 +10388,11 @@ Aliases: `gmktemp`
 - Allowed valued flags: --suffix, --tmpdir, -p, -t
 - Bare invocation allowed
 
+**Examples:**
+
+- `mktemp`
+- `mktemp -p ./tmp`
+
 ### `mlflow`
 <p class="cmd-url"><a href="https://mlflow.org/docs/latest/cli.html">https://mlflow.org/docs/latest/cli.html</a></p>
 
@@ -10379,11 +10457,19 @@ Aliases: `gmktemp`
 - Allowed standalone flags: --authenticationDatabase, --authenticationMechanism, --bypassDocumentValidation, --collection, --columnsHaveTypes, --db, --drop, --file, --headerline, --help, --ignoreBlanks, --ipv6, --jsonArray, --legacy, --maintainInsertionOrder, --mode, --numInsertionWorkers, --objcheck, --password, --port, --quiet, --readPreference, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --stopOnError, --type, --upsert, --upsertFields, --username, --verbose, --version, --writeConcern, -c, -d, -f, -h, -j, -p, -u, -v
 - Allowed valued flags: --authenticationDatabase, --authenticationMechanism, --collection, --columnsHaveTypes, --config, --db, --file, --fields, --fieldFile, --gssapiHostName, --gssapiServiceName, --host, --mode, --numInsertionWorkers, --parseGrace, --password, --port, --query, --readPreference, --sslCAFile, --sslCRLFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsCertificateKeyFile, --tlsCAFile, --type, --upsertFields, --uri, --username, --writeConcern, -c, -d, -f, -h, -j, -p, -u
 
+**Examples:**
+
+- `mongoimport --file ./data.json`
+
 ### `mongorestore`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/database-tools/mongorestore/">https://www.mongodb.com/docs/database-tools/mongorestore/</a></p>
 
 - Allowed standalone flags: --archive, --authenticationDatabase, --authenticationMechanism, --bypassDocumentValidation, --collection, --convertLegacyIndexes, --db, --drop, --dryRun, --gzip, --help, --ipv6, --keepIndexVersion, --maintainInsertionOrder, --noIndexRestore, --noOptionsRestore, --nsExclude, --nsFrom, --nsInclude, --nsTo, --numInsertionWorkersPerCollection, --numParallelCollections, --objcheck, --oplogLimit, --oplogReplay, --oplogFile, --password, --port, --preserveUUID, --quiet, --readPreference, --restoreDbUsersAndRoles, --ssl, --sslAllowInvalidCertificates, --sslAllowInvalidHostnames, --sslCAFile, --sslPEMKeyFile, --sslPEMKeyPassword, --stopOnError, --temp-dbpath, --temp-port, --tlsInsecure, --useArrayIndexFields, --username, --verbose, --version, --writeConcern, -c, -d, -h, -j, -p, -u, -v
 - Allowed valued flags: --archive, --authenticationDatabase, --authenticationMechanism, --collection, --config, --db, --gzip, --host, --nsExclude, --nsFrom, --nsInclude, --nsTo, --numInsertionWorkers, --numInsertionWorkersPerCollection, --numParallelCollections, --objcheck, --oplogLimit, --password, --port, --readPreference, --sslCAFile, --sslCRLFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsCertificateKeyFile, --tlsCAFile, --uri, --username, --writeConcern, -c, -d, -h, -j, -p, -u
+
+**Examples:**
+
+- `mongorestore ./dump`
 
 ### `mongosh`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/mongodb-shell/">https://www.mongodb.com/docs/mongodb-shell/</a></p>
@@ -10398,6 +10484,10 @@ Aliases: `gmktemp`
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `mongostat --config ./mongo.conf`
+
 ### `mongotop`
 <p class="cmd-url"><a href="https://www.mongodb.com/docs/database-tools/mongotop/">https://www.mongodb.com/docs/database-tools/mongotop/</a></p>
 
@@ -10405,6 +10495,10 @@ Aliases: `gmktemp`
 - Allowed valued flags: --authenticationDatabase, --authenticationMechanism, --config, --host, --password, --port, --rowcount, --sslCAFile, --sslCRLFile, --sslPEMKeyFile, --sslPEMKeyPassword, --tlsCertificateKeyFile, --tlsCAFile, --uri, --username, -h, -n, -p, -u
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `mongotop --config ./mongo.conf`
 
 ### `mono`
 <p class="cmd-url"><a href="https://www.mono-project.com/docs/about-mono/">https://www.mono-project.com/docs/about-mono/</a></p>
@@ -10462,6 +10556,10 @@ Aliases: `gmktemp`
 - Allowed valued flags: /binaryLogger, /clp, /consoleLoggerParameters, /distributedFileLogger, /distributedlogger, /fileLogger, /fileLoggerParameters, /flp, /getProperty, /getItem, /getTargetResult, /inputResultsCaches, /logger, /maxcpucount, /nodeReuse, /outputResultsCache, /p, /preprocess, /profileEvaluation, /property, /restore, /target, /terminalLogger, /toolsVersion, /tv, /verbosity, /warnAsError, /warnAsMessage, /warnNotAsError, -binaryLogger, -clp, -consoleLoggerParameters, -distributedFileLogger, -distributedlogger, -fileLogger, -fileLoggerParameters, -flp, -getProperty, -getItem, -getTargetResult, -inputResultsCaches, -logger, -maxcpucount, -nodeReuse, -outputResultsCache, -p, -preprocess, -profileEvaluation, -property, -restore, -target, -terminalLogger, -toolsVersion, -tv, -verbosity, -warnAsError, -warnAsMessage, -warnNotAsError
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `msbuild ./App.sln`
 
 ### `msgattrib`
 <p class="cmd-url"><a href="https://www.gnu.org/software/gettext/manual/html_node/msgattrib-Invocation.html">https://www.gnu.org/software/gettext/manual/html_node/msgattrib-Invocation.html</a></p>
@@ -10639,6 +10737,10 @@ Aliases: `mariadb`
 - Allowed valued flags: --character-sets-dir, --connect-timeout, --count, --default-auth, --default-character-set, --host, --login-path, --login-timeout, --password, --port, --protocol, --shutdown-timeout, --socket, --sleep, --ssl-ca, --ssl-capath, --ssl-cert, --ssl-cipher, --ssl-key, --ssl-mode, --user, -S, -c, -h, -i, -p, -P, -u
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `mysqladmin --ssl-ca ./ca.pem ping`
+
 ### `mysqlcheck`
 <p class="cmd-url"><a href="https://dev.mysql.com/doc/refman/8.4/en/mysqlcheck.html">https://dev.mysql.com/doc/refman/8.4/en/mysqlcheck.html</a></p>
 
@@ -10646,11 +10748,19 @@ Aliases: `mariadb`
 - Allowed valued flags: --databases, --default-auth, --default-character-set, --host, --login-path, --password, --port, --protocol, --socket, --ssl-ca, --ssl-capath, --ssl-cert, --ssl-cipher, --ssl-key, --ssl-mode, --user, -S, -h, -p, -P, -u
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `mysqlcheck --ssl-ca ./ca.pem mydb`
+
 ### `mysqldump`
 <p class="cmd-url"><a href="https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html">https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html</a></p>
 
 - Allowed standalone flags: --add-drop-database, --add-drop-table, --add-drop-trigger, --add-locks, --all-databases, --allow-keywords, --apply-replica-statements, --apply-slave-statements, --compatible, --complete-insert, --compact, --compress, --create-options, --databases, --debug, --debug-check, --debug-info, --default-character-set, --delayed-insert, --delete-master-logs, --disable-keys, --dump-date, --dump-replica, --dump-slave, --events, --extended-insert, --fields-enclosed-by, --fields-escaped-by, --fields-optionally-enclosed-by, --fields-terminated-by, --flush-logs, --flush-privileges, --force, --help, --hex-blob, --host, --ignore-error, --ignore-table, --include-master-host-port, --insert-ignore, --lines-terminated-by, --lock-all-tables, --lock-tables, --log-error, --login-path, --master-data, --max-allowed-packet, --mysqld-long-query-time, --net-buffer-length, --no-autocommit, --no-create-db, --no-create-info, --no-data, --no-set-names, --no-tablespaces, --opt, --order-by-primary, --password, --pipe, --port, --protocol, --quick, --quote-names, --replace, --routines, --set-charset, --set-gtid-purged, --single-transaction, --show-create-skip-secondary-engine, --skip-add-drop-table, --skip-add-locks, --skip-comments, --skip-compact, --skip-disable-keys, --skip-extended-insert, --skip-lock-tables, --skip-opt, --skip-quick, --skip-quote-names, --skip-set-charset, --skip-triggers, --skip-tz-utc, --socket, --ssl, --tab, --triggers, --tz-utc, --user, --verbose, --version, --where, --xml, -?, -A, -B, -C, -D, -E, -F, -K, -N, -O, -Q, -R, -T, -V, -X, -c, -d, -e, -f, -h, -l, -n, -q, -t, -u, -v, -w, -x
 - Allowed valued flags: --character-sets-dir, --compatible, --databases, --default-character-set, --default-auth, --enable-cleartext-plugin, --exclude-gtids, --fields-enclosed-by, --fields-escaped-by, --fields-optionally-enclosed-by, --fields-terminated-by, --flushlog, --gtid-purged, --host, --ignore-error, --ignore-table, --init-command, --lines-terminated-by, --login-path, --max-allowed-packet, --mysqld-long-query-time, --net-buffer-length, --password, --pid-file, --plugin-dir, --port, --protocol, --result-file, --secure-auth, --server-public-key-path, --set-gtid-purged, --socket, --ssl-ca, --ssl-capath, --ssl-cert, --ssl-cipher, --ssl-fips-mode, --ssl-key, --ssl-mode, --tab, --user, --where, -S, -h, -p, -P, -r, -u, -w
+
+**Examples:**
+
+- `mysqldump -r ./dump.sql mydb`
 
 ### `mythril`
 <p class="cmd-url"><a href="https://mythril-classic.readthedocs.io/en/master/">https://mythril-classic.readthedocs.io/en/master/</a></p>
@@ -10899,6 +11009,11 @@ Aliases: `neonctl`
 - **run**: Flags: --bail, --color, --delay-request, --disable-unicode, --export-cookie-jar, --export-environment, --export-globals, --ignore-redirects, --insecure, --insecure-file-read, --no-color, --no-summary, --reporter, --reporters, --ssl-extra-ca-certs, --suppress-exit-code, --timeout, --timeout-request, --timeout-script, --verbose, --working-dir, -h, -v. Valued: --cookie-jar, --delay-request, --environment, --export-collection, --export-cookie-jar, --export-environment, --export-globals, --folder, --global-var, --globals, --iteration-count, --iteration-data, --reporter, --reporters, --ssl-client-cert, --ssl-client-cert-list, --ssl-client-key, --ssl-client-passphrase, --ssl-extra-ca-certs, --timeout, --timeout-request, --timeout-script, --working-dir, -d, -e, -g, -k, -n, -r. Positional args accepted
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `newman run ./collection.json`
+- `newman run --export-environment ./env.json ./collection.json`
 
 ### `newrelic`
 <p class="cmd-url"><a href="https://github.com/newrelic/newrelic-cli">https://github.com/newrelic/newrelic-cli</a></p>
@@ -11351,6 +11466,10 @@ Aliases: `run-p`, `run-s`
 - **verify**: Flags: --help, -?, -All, -Signatures, -help. Valued: -CertificateFingerprint, -ConfigFile, -Verbosity. Positional args accepted
 - Allowed standalone flags: --help, -?, -h, -help
 
+**Examples:**
+
+- `nuget list -ConfigFile ./NuGet.Config`
+
 ### `nuke`
 <p class="cmd-url"><a href="https://nuke.build/docs/getting-started/setup/">https://nuke.build/docs/getting-started/setup/</a></p>
 
@@ -11406,6 +11525,10 @@ Aliases: `gnumfmt`
 - **show**: Flags: --help, --json, -h. Valued: --projects, --type, --web
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `nx graph --file ./graph.json`
+
 ### `nyc`
 <p class="cmd-url"><a href="https://github.com/istanbuljs/nyc">https://github.com/istanbuljs/nyc</a></p>
 
@@ -11415,6 +11538,10 @@ Aliases: `gnumfmt`
 - **merge**: Flags: --help, -h. Positional args accepted
 - **report**: Flags: --all, --clean, --help, -h. Valued: --reporter, --report-dir, --temp-directory, -r
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `nyc report --report-dir ./coverage`
 
 ### `objdump`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/objdump.1.html">https://man7.org/linux/man-pages/man1/objdump.1.html</a></p>
@@ -11874,6 +12001,10 @@ Aliases: `god`
 - **validate**: Flags: --help, --no-warn-undeclared-var, --syntax-only, -h. Valued: --except, --only, --var, --var-file, -e, -o
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `packer validate --var-file ./vars.pkrvars.hcl .`
+
 ### `packwerk`
 <p class="cmd-url"><a href="https://github.com/Shopify/packwerk">https://github.com/Shopify/packwerk</a></p>
 
@@ -11997,6 +12128,10 @@ Aliases: `parallel_rspec`, `parallel_cucumber`, `parallel_spinach`
 - **help**: Positional args accepted
 - **watch**: Flags: --help, -h. Valued: --cache-dir, --config, --dist-dir, --target
 - Allowed standalone flags: --help, --version, -h, -v, -V
+
+**Examples:**
+
+- `parcel build --dist-dir ./dist`
 
 ### `parl`
 <p class="cmd-url"><a href="https://metacpan.org/pod/parl">https://metacpan.org/pod/parl</a></p>
@@ -12174,6 +12309,10 @@ Aliases: `xelatex`, `lualatex`, `latex`
 - Allowed standalone flags: --cnf-line, --draftmode, --enc, --etex, --file-line-error, --file-line-error-style, --fmt, --halt-on-error, --help, --ini, --initialize, --interaction, --ipc, --ipc-start, --mktex, --no-cnf, --no-file-line-error, --no-mktex, --no-parse-first-line, --no-shell-escape, --parse-first-line, --progname, --recorder, --restricted-shell-escape, --shell-restricted, --show-version, --src-specials, --synctex, --translate-file, --version, -help, -version
 - Allowed valued flags: --cnf-line, --enc, --fmt, --halt-on-error, --interaction, --jobname, --kanji, --kanji-internal, --mktex, --mltex, --no-mktex, --no-shell-escape, --output-comment, --output-directory, --output-format, --progname, --recorder, --shell-restricted, --src-specials, --synctex, --translate-file
 
+**Examples:**
+
+- `pdflatex --output-directory ./build main.tex`
+
 ### `pdfseparate`
 <p class="cmd-url"><a href="https://manpages.ubuntu.com/manpages/jammy/en/man1/pdfseparate.1.html">https://manpages.ubuntu.com/manpages/jammy/en/man1/pdfseparate.1.html</a></p>
 
@@ -12259,6 +12398,10 @@ Aliases: `xelatex`, `lualatex`, `latex`
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `periphery scan --write-results ./unused.txt`
+
 ### `perl`
 <p class="cmd-url"><a href="https://perldoc.perl.org/perlrun">https://perldoc.perl.org/perlrun</a></p>
 
@@ -12277,6 +12420,11 @@ Aliases: `xelatex`, `lualatex`, `latex`
 - Allowed standalone flags: --bail, --cache-result, --ci, --compact, --debug, --dirty, --display-deprecations, --display-errors, --display-incomplete, --display-notices, --display-phpunit-deprecations, --display-skipped, --display-warnings, --do-not-cache-result, --dont-report-useless-tests, --enforce-time-limit, --fail-on-deprecation, --fail-on-empty-test-suite, --fail-on-incomplete, --fail-on-notice, --fail-on-phpunit-deprecation, --fail-on-risky, --fail-on-skipped, --fail-on-warning, --flaky, --globals-backup, --help, --list-groups, --list-suites, --list-test-files, --list-tests, --mutate, --no-configuration, --no-coverage, --no-extensions, --no-logging, --no-output, --no-progress, --no-results, --notes, --parallel, --path-coverage, --profile, --retry, --reverse-list, --static-backup, --stderr, --stop-on-defect, --stop-on-deprecation, --stop-on-error, --stop-on-failure, --stop-on-incomplete, --stop-on-notice, --stop-on-risky, --stop-on-skipped, --stop-on-warning, --strict-coverage, --strict-global-state, --teamcity, --testdox, --testdox-summary, --todos, --warm-coverage-cache, -h
 - Allowed valued flags: --bootstrap, --cache-directory, --colors, --columns, --configuration, --coverage, --coverage-clover, --coverage-cobertura, --coverage-crap4j, --coverage-filter, --coverage-html, --coverage-php, --coverage-text, --coverage-xml, --covers, --default-time-limit, --exclude-filter, --exclude-group, --exclude-testsuite, --extension, --filter, --generate-baseline, --group, --include-path, --log-events-text, --log-events-verbose-text, --log-junit, --log-teamcity, --order-by, --random-order-seed, --requires-php-extension, --shard, --test-directory, --test-suffix, --testdox-html, --testdox-text, --testsuite, --use-baseline, --uses, -c, -d
 - Bare invocation allowed
+
+**Examples:**
+
+- `pest`
+- `pest --log-junit ./junit.xml`
 
 ### `pf2afm`
 <p class="cmd-url"><a href="https://ghostscript.readthedocs.io/en/latest/">https://ghostscript.readthedocs.io/en/latest/</a></p>
@@ -12306,6 +12454,10 @@ Aliases: `xelatex`, `lualatex`, `latex`
 
 - Allowed standalone flags: --checkpoint, --checksum, --compress, --create-slot, --format, --gzip, --help, --max-rate, --no-clean, --no-estimate-size, --no-manifest, --no-password, --no-slot, --no-sync, --no-verify-checksums, --password, --progress, --pgdata, --quiet, --target, --verbose, --version, --waldir, --write-recovery-conf, --wal-method, -?, -C, -F, -N, -P, -R, -S, -T, -V, -X, -Z, -c, -d, -h, -l, -n, -p, -r, -s, -t, -U, -v, -w, -W, -z
 - Allowed valued flags: --checkpoint, --compress, --create-slot, --dbname, --format, --manifest-checksums, --manifest-force-encode, --max-rate, --pgdata, --slot, --target, --tablespace-mapping, --username, --waldir, -c, -D, -F, -T, -d, -h, -l, -p, -S, -r, -s, -t, -U, -Z
+
+**Examples:**
+
+- `pg_basebackup -D ./backup`
 
 ### `pg_checksums`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgchecksums.html">https://www.postgresql.org/docs/current/app-pgchecksums.html</a></p>
@@ -12367,11 +12519,19 @@ Aliases: `xelatex`, `lualatex`, `latex`
 - Allowed standalone flags: --help, --if-not-exists, --no-loop, --no-password, --no-sync, --synchronous, --verbose, --version, -?, -V, -n, -v, -w, -W
 - Allowed valued flags: --compress, --dbname, --directory, --endpos, --host, --port, --slot, --status-interval, --username, -D, -E, -S, -U, -Z, -d, -h, -p, -s
 
+**Examples:**
+
+- `pg_receivewal -D ./wal`
+
 ### `pg_recvlogical`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgrecvlogical.html">https://www.postgresql.org/docs/current/app-pgrecvlogical.html</a></p>
 
 - Allowed standalone flags: --enable-failover, --enable-two-phase, --help, --if-not-exists, --no-loop, --no-password, --start, --two-phase, --verbose, --version, -?, -V, -n, -t, -v, -w, -W
 - Allowed valued flags: --dbname, --endpos, --file, --fsync-interval, --host, --option, --plugin, --port, --slot, --startpos, --status-interval, --username, -E, -F, -I, -P, -S, -U, -d, -f, -o, -p, -s
+
+**Examples:**
+
+- `pg_recvlogical -f ./changes.sql`
 
 ### `pg_restore`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgrestore.html">https://www.postgresql.org/docs/current/app-pgrestore.html</a></p>
@@ -12392,6 +12552,10 @@ Aliases: `xelatex`, `lualatex`, `latex`
 - Allowed valued flags: --filename, --secs-per-test, -f, -s
 - Bare invocation allowed
 
+**Examples:**
+
+- `pg_test_fsync -f ./test_fsync.out`
+
 ### `pg_test_timing`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/pgtesttiming.html">https://www.postgresql.org/docs/current/pgtesttiming.html</a></p>
 
@@ -12404,6 +12568,10 @@ Aliases: `xelatex`, `lualatex`, `latex`
 
 - Allowed standalone flags: --check, --clone, --copy, --copy-file-range, --help, --link, --no-statistics, --no-sync, --retain, --swap, --verbose, --version, -?, -N, -V, -c, -k, -r, -v
 - Allowed valued flags: --jobs, --new-bindir, --new-datadir, --new-options, --new-port, --old-bindir, --old-datadir, --old-options, --old-port, --set-char-signedness, --socketdir, --sync-method, --username, -B, -D, -O, -P, -U, -b, -d, -j, -o, -p, -s
+
+**Examples:**
+
+- `pg_upgrade -d ./old -D ./new`
 
 ### `pg_verifybackup`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgverifybackup.html">https://www.postgresql.org/docs/current/app-pgverifybackup.html</a></p>
@@ -12782,6 +12950,11 @@ Aliases: `upsun`
 - **support:details**: Flags: --help, --json, -h. Valued: --only
 - **support:zip-blueprint**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -V, -h
+
+**Examples:**
+
+- `please list`
+- `please starter-kit:export ./kit`
 
 ### `plenv`
 <p class="cmd-url"><a href="https://github.com/tokuhirom/plenv">https://github.com/tokuhirom/plenv</a></p>
@@ -13195,6 +13368,10 @@ Aliases: `gprintf`
 - **tsdb list**: Flags: --help, --human-readable, -h, -r
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `promtool check config ./prometheus.yml`
+
 ### `protoc`
 <p class="cmd-url"><a href="https://protobuf.dev/programming-guides/proto3/">https://protobuf.dev/programming-guides/proto3/</a></p>
 
@@ -13206,6 +13383,11 @@ Aliases: `gprintf`
 - Allowed standalone flags: --QUIET, --blib, --color, --comments, --count, --directives, --dry, --failures, --help, --ignore-exit, --lib, --man, --merge, --nocolor, --nocount, --norc, --normalize, --parse, --quiet, --recurse, --reverse, --shuffle, --timer, --trap, --verbose, --version, -?, -D, -H, -Q, -T, -V, -W, -b, -c, -f, -h, -l, -m, -o, -p, -q, -r, -s, -t, -v, -w
 - Allowed valued flags: --archive, --exec, --ext, --formatter, --harness, --jobs, --rc, --rules, --source, --state, --statefile, -I, -M, -P, -a, -e, -j
 - Bare invocation allowed
+
+**Examples:**
+
+- `prove`
+- `prove --archive ./results.tgz t/`
 
 ### `pry`
 <p class="cmd-url"><a href="https://github.com/pry/pry">https://github.com/pry/pry</a></p>
@@ -14898,6 +15080,10 @@ Aliases: `gseq`
 - **seed:generate**: Flags: --help, -h. Valued: --name
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `sequelize init --migrations-path ./migrations`
+
 ### `serve`
 <p class="cmd-url"><a href="https://github.com/vercel/serve">https://github.com/vercel/serve</a></p>
 
@@ -15222,6 +15408,10 @@ Aliases: `gshuf`
 - **manifest-digest**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `skopeo --tmpdir ./tmp inspect docker://alpine:latest`
+
 ### `sleep`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#sleep-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#sleep-invocation</a></p>
 
@@ -15378,6 +15568,10 @@ Aliases: `serverless`
 - Allowed standalone flags: --help, --version, --ipv4, --ipv6, --authentication, --broadcast, --concurrent, --usereservedport, --wait, -?, -4, -6, -a, -b, -c, -d, -r
 - Allowed valued flags: --bctimeout, --debug-level, --set-debug-level, --gap, --keyfile, --ntpversion, --steplimit, --uctimeout, -B, -D, -g, -k, -M, -n, -o, -t, -u
 
+**Examples:**
+
+- `sntp -k ./keys pool.ntp.org`
+
 ### `snyk`
 <p class="cmd-url"><a href="https://docs.snyk.io/snyk-cli">https://docs.snyk.io/snyk-cli</a></p>
 
@@ -15530,6 +15724,10 @@ Aliases: `gsort`
 
 - Allowed standalone flags: --ext-autodoc, --ext-coverage, --ext-doctest, --ext-githubpages, --ext-ifconfig, --ext-mathjax, --ext-viewcode, --follow-links, --force, --help, --implicit-namespaces, --include-private, --module-first, --no-headings, --no-toc, --quiet, --remove-old, --separate, --tocfile, --version, -E, -F, -M, -T, -e, -f, -h, -l, -n, -o, -q, -s, -t
 - Allowed valued flags: --author, --dot, --extension, --maxdepth, --release, --suffix, --tocfile-name, --templatedir, --version, -A, -H, -R, -V, -d
+
+**Examples:**
+
+- `sphinx-apidoc -o ./docs ./src`
 
 ### `sphinx-build`
 <p class="cmd-url"><a href="https://www.sphinx-doc.org/">https://www.sphinx-doc.org/</a></p>
@@ -17592,6 +17790,10 @@ Aliases: `gusers`
 - **version**: Flags: --client-only, --help, --timeout, -h. Valued: --namespace, --timeout, -n
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `velero get backups`
+
 ### `vercel`
 <p class="cmd-url"><a href="https://vercel.com/docs/cli">https://vercel.com/docs/cli</a></p>
 
@@ -18391,6 +18593,11 @@ Aliases: `gwhoami`
 - Allowed standalone flags: --append, --clear, --clipboard, --delete, --display, --exchange, --follow, --help, --input, --keep, --nodetach, --nodaemon, --output, --primary, --secondary, --selection-name, --trailing-newline, --verbose, --version, --zeroflush, -?, -a, -b, -c, -d, -f, -h, -i, -k, -n, -o, -p, -r, -s, -t, -v, -x
 - Allowed valued flags: --display, --logfile, --selection-name, -l
 - Bare invocation allowed
+
+**Examples:**
+
+- `xsel -o`
+- `xsel -l ./xsel.log -o`
 
 ### `xsltproc`
 <p class="cmd-url"><a href="https://gitlab.gnome.org/GNOME/libxslt">https://gitlab.gnome.org/GNOME/libxslt</a></p>

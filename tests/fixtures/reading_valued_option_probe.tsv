@@ -3044,7 +3044,6 @@ docfx metadata	--namespaceLayout	both
 docfx metadata	--outputFormat	both
 docfx metadata	--property	both
 docfx metadata	--repositoryRoot	both
-docfx metadata	-l	both
 docfx metadata	-p	both
 docker compose config	--format	both
 docker compose config	--output	both

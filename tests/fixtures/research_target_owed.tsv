@@ -539,7 +539,6 @@ httpyac	examples
 huggingface-cli	examples,profiled
 hugo	description,no-overlap,no-tolerance,profiled
 hunspell	description,examples
-hurl	no-overlap
 husky	description,examples
 hx	examples
 hygen	description,examples

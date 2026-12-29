@@ -150,6 +150,10 @@
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `periphery scan --write-results ./unused.txt`
+
 ### `pkgutil`
 <p class="cmd-url"><a href="https://ss64.com/mac/pkgutil.html">https://ss64.com/mac/pkgutil.html</a></p>
 

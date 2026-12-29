@@ -475,7 +475,6 @@ masscan --source-port	safe-write
 masscan --source-port x	safe-write
 masscan --ttl	safe-write
 masscan --ttl x	safe-write
-masscan --user-agent	safe-write
 masscan --version	safe-write
 masscan --wait	safe-write
 masscan --wait x	safe-write
@@ -500,6 +499,7 @@ masscan -oX	safe-write
 masscan -oX x	safe-write
 masscan -p	safe-write
 masscan -p x	safe-write
+masscan -p80 --output-filename ./scan.txt 127.0.0.1	safe-write
 masscan -r x	safe-write
 masscan -v	safe-write
 masscan -w x	safe-write
@@ -746,6 +746,7 @@ mcs --version	safe-write
 mcs -?	safe-write
 mcs -help	safe-write
 mcs -langversion	safe-write
+mcs ./Program.cs	safe-write
 mcs /checked	safe-write
 mcs /checked-	safe-write
 mcs /codepage:auto	safe-write
@@ -925,6 +926,7 @@ mediainfo --Info-Parameters_CSV	safe-read
 mediainfo --Info-Version	safe-read
 mediainfo --Inform x	safe-read
 mediainfo --LogFile	safe-write
+mediainfo --LogFile ./info.txt ./clip.mp4	safe-write
 mediainfo --LogFile x	safe-write
 mediainfo --Output	safe-read
 mediainfo --Output x	safe-read
@@ -2233,6 +2235,7 @@ mktemp --tmpdir	safe-write
 mktemp --tmpdir x	safe-write
 mktemp --version	safe-write
 mktemp -d	safe-write
+mktemp -p ./tmp	safe-write
 mktemp -p x	safe-write
 mktemp -q	safe-write
 mktemp -t	safe-write
@@ -2808,6 +2811,7 @@ mongoimport --drop	safe-write
 mongoimport --fieldFile x	safe-write
 mongoimport --fields x	safe-write
 mongoimport --file	safe-write
+mongoimport --file ./data.json	safe-write
 mongoimport --file x	safe-write
 mongoimport --gssapiHostName x	safe-write
 mongoimport --gssapiServiceName x	safe-write
@@ -2963,6 +2967,7 @@ mongorestore -p x	safe-write
 mongorestore -u	safe-write
 mongorestore -u x	safe-write
 mongorestore -v	safe-write
+mongorestore ./dump	safe-write
 mongorestore x	safe-write
 mongosh	denied
 mongosh --help	inert
@@ -2980,6 +2985,7 @@ mongostat --authenticationDatabase	safe-read
 mongostat --authenticationDatabase x	safe-read
 mongostat --authenticationMechanism	safe-read
 mongostat --authenticationMechanism x	safe-read
+mongostat --config ./mongo.conf	safe-read
 mongostat --config x	safe-read
 mongostat --discover	safe-read
 mongostat --help	safe-read
@@ -3028,6 +3034,7 @@ mongotop --authenticationDatabase --authenticationMechanism	safe-read
 mongotop --authenticationDatabase x	safe-read
 mongotop --authenticationMechanism	safe-read
 mongotop --authenticationMechanism x	safe-read
+mongotop --config ./mongo.conf	safe-read
 mongotop --config x	safe-read
 mongotop --help	safe-read
 mongotop --host x	safe-read
@@ -3313,6 +3320,7 @@ msbuild -warnAsMessage	safe-write
 msbuild -warnAsMessage x	safe-write
 msbuild -warnNotAsError	safe-write
 msbuild -warnNotAsError x	safe-write
+msbuild ./App.sln	safe-write
 msbuild /?	safe-write
 msbuild /binaryLogger	safe-write
 msbuild /binaryLogger x	safe-write
@@ -4059,6 +4067,7 @@ mysqladmin --sleep x	safe-read
 mysqladmin --socket	safe-read
 mysqladmin --socket x	safe-read
 mysqladmin --ssl	safe-read
+mysqladmin --ssl-ca ./ca.pem ping	safe-read
 mysqladmin --ssl-ca x	safe-read
 mysqladmin --ssl-capath x	safe-read
 mysqladmin --ssl-cert x	safe-read
@@ -4155,6 +4164,7 @@ mysqlcheck --skip-database	safe-write
 mysqlcheck --socket	safe-write
 mysqlcheck --socket x	safe-write
 mysqlcheck --ssl	safe-write
+mysqlcheck --ssl-ca ./ca.pem mydb	safe-write
 mysqlcheck --ssl-ca x	safe-write
 mysqlcheck --ssl-capath x	safe-write
 mysqlcheck --ssl-cert x	safe-write
@@ -4368,6 +4378,7 @@ mysqldump -n	safe-read
 mysqldump -p x	safe-read
 mysqldump -q	safe-read
 mysqldump -r	safe-write
+mysqldump -r ./dump.sql mydb	safe-write
 mysqldump -r x	safe-write
 mysqldump -t	safe-read
 mysqldump -u	safe-read

@@ -48,6 +48,10 @@
 - **version**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `caddy manpage --directory ./man`
+
 ### `curl`
 <p class="cmd-url"><a href="https://curl.se/docs/manpage.html">https://curl.se/docs/manpage.html</a></p>
 
@@ -259,9 +263,13 @@
 ### `masscan`
 <p class="cmd-url"><a href="https://github.com/robertdavidgraham/masscan">https://github.com/robertdavidgraham/masscan</a></p>
 
-- Allowed standalone flags: --echo, --echo-cidr, --exclude, --excludefile, --help, --http-user-agent, --includefile, --ping, --rate, --randomize-hosts, --reason, --retries, --source-ip, --source-port, --ttl, --user-agent, --version, --wait, -?, -c, -d, -h, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -v
+- Allowed standalone flags: --echo, --echo-cidr, --exclude, --excludefile, --help, --http-user-agent, --includefile, --ping, --rate, --randomize-hosts, --reason, --retries, --source-ip, --source-port, --ttl, --version, --wait, -?, -c, -d, -h, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -v
 - Allowed valued flags: --banners, --config, --exclude, --excludefile, --http-user-agent, --includefile, --output-filename, --output-format, --rate, --readscan, --retries, --rotate, --rotate-dir, --source-ip, --source-port, --ttl, --wait, -c, -iL, -iR, -oG, -oJ, -oL, -oU, -oX, -p, -r, -w
 - Hyphen-prefixed positional arguments accepted
+
+**Examples:**
+
+- `masscan -p80 --output-filename ./scan.txt 127.0.0.1`
 
 ### `mdfind`
 <p class="cmd-url"><a href="https://ss64.com/mac/mdfind.html">https://ss64.com/mac/mdfind.html</a></p>
@@ -446,6 +454,10 @@
 
 - Allowed standalone flags: --help, --version, --ipv4, --ipv6, --authentication, --broadcast, --concurrent, --usereservedport, --wait, -?, -4, -6, -a, -b, -c, -d, -r
 - Allowed valued flags: --bctimeout, --debug-level, --set-debug-level, --gap, --keyfile, --ntpversion, --steplimit, --uctimeout, -B, -D, -g, -k, -M, -n, -o, -t, -u
+
+**Examples:**
+
+- `sntp -k ./keys pool.ntp.org`
 
 ### `ss`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man8/ss.8.html">https://man7.org/linux/man-pages/man8/ss.8.html</a></p>

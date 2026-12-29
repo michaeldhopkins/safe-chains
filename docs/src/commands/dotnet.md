@@ -156,6 +156,10 @@ Aliases: `dotnet-fsi`
 - Allowed standalone flags: --help, --version, -help, /checked-, /checked, /codepage:auto, /debug, /debug+, /debug-, /help, /nologo, /noconfig, /nostdlib, /nowarn, /optimize, /optimize+, /optimize-, /recurse, /target:exe, /target:library, /target:winexe, /target:module, /unsafe, /unsafe+, /unsafe-, /v, /warnaserror, /warnaserror+, /warnaserror-, -?, -help, -langversion
 - Allowed valued flags: /d, /define, /doc, /keycontainer, /keyfile, /l, /lib, /main, /out, /pkg, /r, /recurse, /reference, /target, /warn, /warnaserror, /win32icon, /win32res
 
+**Examples:**
+
+- `mcs ./Program.cs`
+
 ### `mono`
 <p class="cmd-url"><a href="https://www.mono-project.com/docs/about-mono/">https://www.mono-project.com/docs/about-mono/</a></p>
 
@@ -169,6 +173,10 @@ Aliases: `dotnet-fsi`
 - Bare invocation allowed
 - Hyphen-prefixed positional arguments accepted
 
+**Examples:**
+
+- `msbuild ./App.sln`
+
 ### `nuget`
 <p class="cmd-url"><a href="https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference">https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference</a></p>
 
@@ -181,6 +189,10 @@ Aliases: `dotnet-fsi`
 - **spec**: Flags: --help, -?, -Force, -help. Valued: -AssemblyPath. Positional args accepted
 - **verify**: Flags: --help, -?, -All, -Signatures, -help. Valued: -CertificateFingerprint, -ConfigFile, -Verbosity. Positional args accepted
 - Allowed standalone flags: --help, -?, -h, -help
+
+**Examples:**
+
+- `nuget list -ConfigFile ./NuGet.Config`
 
 ### `nuke`
 <p class="cmd-url"><a href="https://nuke.build/docs/getting-started/setup/">https://nuke.build/docs/getting-started/setup/</a></p>

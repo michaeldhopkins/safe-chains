@@ -106,6 +106,10 @@ Aliases: `gradlew`
 - **-printcert**: Flags: --help, -h, -rfc, -v. Valued: -file, -jarfile
 - Allowed standalone flags: --help, --version, -V, -h
 
+**Examples:**
+
+- `keytool -list -keystore ./keystore.jks`
+
 ### `kotlinc`
 <p class="cmd-url"><a href="https://kotlinlang.org/docs/command-line.html">https://kotlinlang.org/docs/command-line.html</a></p>
 

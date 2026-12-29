@@ -161,6 +161,10 @@
 - **print-schema**: Flags: --help, --with-docs, --with-docs-config, -h. Valued: --except-tables, --filter, --import-types, --only-tables, --patch-file, --schema, -s
 - Allowed standalone flags: --help, --version, -h, -V
 
+**Examples:**
+
+- `diesel migration generate --migrations-dir ./migrations init`
+
 ### `rustup`
 <p class="cmd-url"><a href="https://rust-lang.github.io/rustup/">https://rust-lang.github.io/rustup/</a></p>
 

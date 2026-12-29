@@ -38,6 +38,7 @@ c8 report --clean	safe-read
 c8 report --help	safe-read
 c8 report --reporter x	safe-read
 c8 report --reports-dir	safe-write
+c8 report --reports-dir ./coverage	safe-write
 c8 report --reports-dir x	safe-write
 c8 report --temp-directory x	safe-read
 c8 report -h	safe-read
@@ -235,6 +236,7 @@ caddy list-modules --versions	inert
 caddy list-modules -h	inert
 caddy list-modules x	inert
 caddy manpage	denied
+caddy manpage --directory ./man	safe-write
 caddy manpage --directory x	safe-write
 caddy manpage --help	safe-write
 caddy manpage --help --directory x	safe-write
@@ -2847,6 +2849,7 @@ certbot certificates --help --cert-name x	safe-read
 certbot certificates --help --logs-dir	safe-write
 certbot certificates --help x	safe-read
 certbot certificates --logs-dir	safe-write
+certbot certificates --logs-dir ./logs	safe-write
 certbot certificates --logs-dir x	safe-write
 certbot certificates --no-color	safe-read
 certbot certificates -h	safe-read
@@ -4869,6 +4872,7 @@ code --uninstall-extension	safe-write
 code --uninstall-extension x	safe-write
 code --update-extensions	denied
 code --user-data-dir	safe-write
+code --user-data-dir ./profile	safe-write
 code --user-data-dir x	safe-write
 code --verbose	safe-read
 code --version	safe-read
@@ -6031,6 +6035,7 @@ consul members -h	safe-read
 consul members -http-addr x	safe-read
 consul members -status x	safe-read
 consul members -token x	safe-read
+consul members -token-file ./token	safe-read
 consul members -token-file x	safe-read
 consul members -wan	safe-read
 consul members x	safe-read

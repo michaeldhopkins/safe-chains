@@ -208,6 +208,10 @@
 - **show**: Flags: --help, --json, -h. Valued: --projects, --type, --web
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `nx graph --file ./graph.json`
+
 ### `pnpm`
 <p class="cmd-url"><a href="https://pnpm.io/pnpm-cli">https://pnpm.io/pnpm-cli</a></p>
 

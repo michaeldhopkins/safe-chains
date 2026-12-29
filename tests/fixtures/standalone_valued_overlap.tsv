@@ -355,41 +355,6 @@ hg grep	-r
 hg id	-r
 hlint	-c
 hugo gen autocomplete	--type
-hurl	--connect-to
-hurl	--cookie-jar
-hurl	--error-format
-hurl	--file-root
-hurl	--from-entry
-hurl	--glob
-hurl	--max-filesize
-hurl	--max-redirs
-hurl	--max-time
-hurl	--netrc-file
-hurl	--output
-hurl	--parallel
-hurl	--proxy
-hurl	--repeat
-hurl	--report-html
-hurl	--report-junit
-hurl	--report-tap
-hurl	--resolve
-hurl	--retry
-hurl	--retry-interval
-hurl	--to-entry
-hurl	--unix-socket
-hurl	--user
-hurl	--user-agent
-hurl	--variable
-hurl	--variables-file
-hurl	-A
-hurl	-b
-hurl	-c
-hurl	-d
-hurl	-H
-hurl	-m
-hurl	-r
-hurl	-u
-hurl	-X
 istioctl analyze	--failure-threshold
 istioctl analyze	--meshConfigFile
 istioctl analyze	--output
@@ -707,7 +672,6 @@ mysqldump	--tab
 mysqldump	--user
 mysqldump	--where
 mysqldump	-h
-mysqldump	-r
 mysqldump	-u
 mysqldump	-w
 mythril	--quick
@@ -801,7 +765,6 @@ pg_basebackup	--target
 pg_basebackup	--waldir
 pg_basebackup	-c
 pg_basebackup	-d
-pg_basebackup	-D
 pg_basebackup	-F
 pg_basebackup	-h
 pg_basebackup	-l
@@ -1204,7 +1167,6 @@ xclip	-display
 xclip	-loops
 xclip	-target
 xsel	--display
-xsel	--logfile
 xsel	--selection-name
 xz	--check
 xz	--files

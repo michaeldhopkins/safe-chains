@@ -2795,6 +2795,7 @@ fpm --vendor x	safe-write
 fpm --verbose	safe-write
 fpm --version	safe-write
 fpm --version x	safe-write
+fpm --workdir ./tmp ./pkg	safe-write
 fpm --workdir x	safe-write
 fpm -C x	safe-write
 fpm -S x	safe-write

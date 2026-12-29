@@ -1480,6 +1480,7 @@ iperf3 -i x	safe-read
 iperf3 -k	safe-read
 iperf3 -l x	safe-read
 iperf3 -n	safe-read
+iperf3 -o x	denied
 iperf3 -p x	safe-read
 iperf3 -r	safe-read
 iperf3 -s	denied

@@ -570,6 +570,7 @@ keytool -list --help -h	inert
 keytool -list --help x	denied
 keytool -list -alias x	inert
 keytool -list -h	inert
+keytool -list -keystore ./keystore.jks	inert
 keytool -list -keystore x	inert
 keytool -list -rfc	inert
 keytool -list -storepass x	inert

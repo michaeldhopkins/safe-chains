@@ -145,7 +145,15 @@ git shortlog	-s
 git show	-s
 git show	-u
 git show	-w
+# right: git help -c is --config (list all config variable names), a boolean
+git help	-c
+# right: git stash list/show inherit diff booleans (-s=--no-patch, -u=-p/--patch, -w=--ignore-all-space)
+git stash list	-s
+git stash list	-u
+git stash list	-w
+git stash show	-s
 git stash show	-u
+git stash show	-w
 git status	-b
 git status	-s
 git switch	-t

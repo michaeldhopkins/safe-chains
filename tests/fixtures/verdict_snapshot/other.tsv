@@ -160,6 +160,7 @@ ${cmd} log	denied
 @axe-core/cli --dir	safe-write
 @axe-core/cli --dir --browser x	safe-write
 @axe-core/cli --dir --help	safe-write
+@axe-core/cli --dir ./out https://example.com	safe-write
 @axe-core/cli --dir x	safe-write
 @axe-core/cli --disable x	safe-read
 @axe-core/cli --exclude x	safe-read

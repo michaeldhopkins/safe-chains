@@ -1136,6 +1136,7 @@ xsel -h	safe-read
 xsel -i	safe-read
 xsel -k	safe-read
 xsel -l	safe-write
+xsel -l ./xsel.log -o	safe-write
 xsel -l x	safe-write
 xsel -n	safe-read
 xsel -o	safe-read

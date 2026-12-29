@@ -1470,6 +1470,10 @@ Aliases: `neonctl`
 - **validate**: Flags: --help, --no-warn-undeclared-var, --syntax-only, -h. Valued: --except, --only, --var, --var-file, -e, -o
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `packer validate --var-file ./vars.pkrvars.hcl .`
+
 ### `pg_dump`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgdump.html">https://www.postgresql.org/docs/current/app-pgdump.html</a></p>
 

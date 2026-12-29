@@ -6,6 +6,8 @@
 # also on the worklist.
 #
 # FORMAT: <scope>\t<flag>\t<why the declaration is right>
+dvc add	--glob	dvc add --glob is a boolean switch enabling shell-style wildcards in targets (DVC 3.x reference)
+git help	--config	git help -c/--config takes no value: it prints all configuration variable names (git-help(1))
 hurl	--include	hurl -i/--include takes no value: it includes HTTP response headers in the output (Hurl 8.0.1 manual)
 pgbench	--log	pgbench -l/--log takes no value: it turns on the per-transaction log, whose file name --log-prefix sets (PostgreSQL 18 pgbench reference)
 railway unlink	--service	railway unlink --help shows -s, --service "Unlink a service", a switch with no value

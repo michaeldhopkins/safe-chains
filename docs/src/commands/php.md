@@ -83,6 +83,11 @@
 - Allowed valued flags: --bootstrap, --cache-directory, --colors, --columns, --configuration, --coverage, --coverage-clover, --coverage-cobertura, --coverage-crap4j, --coverage-filter, --coverage-html, --coverage-php, --coverage-text, --coverage-xml, --covers, --default-time-limit, --exclude-filter, --exclude-group, --exclude-testsuite, --extension, --filter, --generate-baseline, --group, --include-path, --log-events-text, --log-events-verbose-text, --log-junit, --log-teamcity, --order-by, --random-order-seed, --requires-php-extension, --shard, --test-directory, --test-suffix, --testdox-html, --testdox-text, --testsuite, --use-baseline, --uses, -c, -d
 - Bare invocation allowed
 
+**Examples:**
+
+- `pest`
+- `pest --log-junit ./junit.xml`
+
 ### `phpstan`
 <p class="cmd-url"><a href="https://phpstan.org/user-guide/command-line-usage">https://phpstan.org/user-guide/command-line-usage</a></p>
 
@@ -147,4 +152,9 @@
 - **support:details**: Flags: --help, --json, -h. Valued: --only
 - **support:zip-blueprint**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -V, -h
+
+**Examples:**
+
+- `please list`
+- `please starter-kit:export ./kit`
 

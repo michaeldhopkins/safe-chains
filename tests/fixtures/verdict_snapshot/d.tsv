@@ -580,6 +580,7 @@ dbt compile --state x	safe-read
 dbt compile --target	safe-read
 dbt compile --target x	safe-read
 dbt compile --target-path	safe-write
+dbt compile --target-path ./target	safe-write
 dbt compile --target-path x	safe-write
 dbt compile --threads	safe-read
 dbt compile --threads x	safe-read
@@ -1840,6 +1841,7 @@ diesel migration generate --help	safe-write
 diesel migration generate --help --diff-schema x	safe-write
 diesel migration generate --help --no-down	safe-write
 diesel migration generate --help x	safe-write
+diesel migration generate --migrations-dir ./migrations init	safe-write
 diesel migration generate --migrations-dir x	safe-write
 diesel migration generate --no-down	safe-write
 diesel migration generate --no-up	safe-write
@@ -2494,6 +2496,7 @@ docfx --logFile x	denied
 docfx --output x	denied
 docfx --version	inert
 docfx -h	inert
+docfx -l x	denied
 docfx -o x	denied
 docfx -v	inert
 docfx build	safe-write
@@ -2585,7 +2588,8 @@ docfx metadata --repositoryRoot x	safe-read
 docfx metadata --shouldSkipMarkup	safe-read
 docfx metadata -?	safe-read
 docfx metadata -h	safe-read
-docfx metadata -l x	safe-read
+docfx metadata -l	safe-write
+docfx metadata -l x	safe-write
 docfx metadata -o ./api	safe-read
 docfx metadata -o x	safe-read
 docfx metadata -p x	safe-read

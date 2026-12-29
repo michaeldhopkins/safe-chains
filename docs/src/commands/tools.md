@@ -32,6 +32,10 @@
 - Allowed standalone flags: --help, --no-color, --verbose, --version, -h, -v
 - Allowed valued flags: --browser, --browser-arg, --chromedriver-path, --dir, --disable, --exclude, --exit, --include, --load-delay, --rules, --tags, --timeout
 
+**Examples:**
+
+- `@axe-core/cli --dir ./out https://example.com`
+
 ### `@changesets/cli`
 <p class="cmd-url"><a href="https://github.com/changesets/changesets/blob/main/docs/command-line-options.md">https://github.com/changesets/changesets/blob/main/docs/command-line-options.md</a></p>
 
@@ -349,6 +353,10 @@ Aliases: `bundle-audit`
 - **report**: Flags: --all, --allowExternal, --clean, --help, -h. Valued: --reporter, --reports-dir, --temp-directory, -r
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `c8 report --reports-dir ./coverage`
+
 ### `chronic`
 <p class="cmd-url"><a href="https://joeyh.name/code/moreutils/">https://joeyh.name/code/moreutils/</a></p>
 
@@ -387,6 +395,10 @@ Aliases: `clang++`
 - **validate**: Flags: --help, --quiet, -h, -quiet. Valued: -config-format. Positional args accepted
 - **version**: Flags: --help, -format, -h. Valued: -format
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `consul members -token-file ./token`
 
 ### `convert`
 <p class="cmd-url"><a href="https://imagemagick.org/script/convert.php">https://imagemagick.org/script/convert.php</a></p>
@@ -639,6 +651,10 @@ Aliases: `erblint`
 
 - Allowed standalone flags: --debug, --debug-workspace, --force, --help, --no-auto-depends, --no-depends, --source-date-epoch-from-changelog, --template-scripts, --verbose, --version, -f, -h
 - Allowed valued flags: --after-install, --after-remove, --after-upgrade, --architecture, --before-install, --before-remove, --before-upgrade, --category, --chdir, --config-files, --conflicts, --depends, --description, --directories, --epoch, --exclude, --exclude-file, --fpm-options-file, --input-type, --inputs, --iteration, --license, --log, --maintainer, --name, --output-type, --package, --package-name-suffix, --prefix, --provides, --replaces, --source-date-epoch-default, --template-value, --url, --vendor, --version, --workdir, -C, -S, -a, -d, -m, -n, -p, -s, -t, -v, -x
+
+**Examples:**
+
+- `fpm --workdir ./tmp ./pkg`
 
 ### `frames`
 <p class="cmd-url"><a href="https://github.com/viticci/frames-cli">https://github.com/viticci/frames-cli</a></p>
@@ -1184,6 +1200,10 @@ Aliases: `run-p`, `run-s`
 - **report**: Flags: --all, --clean, --help, -h. Valued: --reporter, --report-dir, --temp-directory, -r
 - Allowed standalone flags: --help, --version, -h, -v
 
+**Examples:**
+
+- `nyc report --report-dir ./coverage`
+
 ### `objdump`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man1/objdump.1.html">https://man7.org/linux/man-pages/man1/objdump.1.html</a></p>
 
@@ -1282,6 +1302,10 @@ Aliases: `run-p`, `run-s`
 - **help**: Positional args accepted
 - **watch**: Flags: --help, -h. Valued: --cache-dir, --config, --dist-dir, --target
 - Allowed standalone flags: --help, --version, -h, -v, -V
+
+**Examples:**
+
+- `parcel build --dist-dir ./dist`
 
 ### `pass`
 <p class="cmd-url"><a href="https://www.passwordstore.org/">https://www.passwordstore.org/</a></p>
@@ -1734,6 +1758,10 @@ Aliases: `python`
 - **model:generate**: Flags: --force, --help, -h. Valued: --attributes, --name, --underscored
 - **seed:generate**: Flags: --help, -h. Valued: --name
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `sequelize init --migrations-path ./migrations`
 
 ### `serve`
 <p class="cmd-url"><a href="https://github.com/vercel/serve">https://github.com/vercel/serve</a></p>

@@ -508,6 +508,10 @@
 - **manifest-digest**: Flags: --help, -h
 - Allowed standalone flags: --help, --version, -h
 
+**Examples:**
+
+- `skopeo --tmpdir ./tmp inspect docker://alpine:latest`
+
 ### `stern`
 <p class="cmd-url"><a href="https://github.com/stern/stern">https://github.com/stern/stern</a></p>
 
@@ -546,6 +550,10 @@ Aliases: `toolbx`
 - **logs**: Flags: --help, -h, --insecure-skip-tls-verify. Valued: -n, --namespace, --kubeconfig, --kubecontext, --timeout, --caCertFile. Positional args accepted
 - **version**: Flags: --client-only, --help, --timeout, -h. Valued: --namespace, --timeout, -n
 - Allowed standalone flags: --help, --version, -h, -v
+
+**Examples:**
+
+- `velero get backups`
 
 ### `ytt`
 <p class="cmd-url"><a href="https://carvel.dev/ytt/">https://carvel.dev/ytt/</a></p>
