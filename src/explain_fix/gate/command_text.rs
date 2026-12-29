@@ -44,9 +44,10 @@ fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
                 crossed |=
                     at.starts_with(root) && at != root && std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink());
                 if at != root
-                    && at
-                        .to_str()
-                        .is_some_and(|text| std::path::Path::new(&crate::pathctx::physical_directory(text)) == root)
+                    && at.to_str().is_some_and(|text| {
+                        let phys = crate::engine::resolve::regions::Spelled::of(&crate::pathctx::physical_directory(text));
+                        root.to_str().is_some_and(|r| phys == crate::engine::resolve::regions::Spelled::of(r))
+                    })
                 {
                     at = root.to_path_buf();
                 }

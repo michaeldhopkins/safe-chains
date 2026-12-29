@@ -736,3 +736,18 @@ fn a_working_folder_that_is_a_link_out_of_the_project_leads_out() {
         assert!(leads_out_through_a_link("hosts"));
     });
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_link_is_met_when_the_workspace_path_uses_the_private_firmlink_spelling() {
+    in_linked_workspace(|root| {
+        let short = crate::pathctx::system_spelling(root.to_string());
+        if let Some(private) = ["/var/", "/tmp/"].iter().find(|p| short.starts_with(*p)).map(|_| format!("/private{short}")) {
+            in_project(short.clone(), || {
+                assert!(leads_out_through_a_link(&format!("{private}/key")), "key via /private spelling");
+                assert!(leads_out_through_a_link(&format!("{private}/out/hosts")), "out/hosts via /private spelling");
+                assert!(!leads_out_through_a_link(&format!("{private}/a.txt")), "ordinary file via /private spelling");
+            });
+        }
+    });
+}

@@ -449,7 +449,7 @@ fn claude_settings_read_grants(home: &std::path::Path) -> Vec<Grant> {
 /// The matcher(s) for a grant path: the path as written, PLUS the other spelling of a home path
 /// so a `~/` grant and a `/Users/you/` grant both cover a home file however the agent spells it.
 fn grant_matchers(path: &str) -> Vec<Matcher> {
-    let mut out = vec![Matcher::from_path(&as_subtree(path))];
+    let mut out = vec![Matcher::from_path(&as_subtree(Spelled::of(path).as_str()))];
     if let Some(rest) = path.strip_prefix('~') {
         if let Some(home) = spelled_home() {
             out.push(Matcher::from_path(&as_subtree(&format!("{}{rest}", home.as_str()))));

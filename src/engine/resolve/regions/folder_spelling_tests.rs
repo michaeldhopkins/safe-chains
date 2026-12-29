@@ -155,4 +155,29 @@ proptest::proptest! {
             Ok(())
         })?;
     }
+
+    #[test]
+    fn a_private_firmlink_grant_matches_its_short_spelling_on_macos_only(
+        stem in proptest::sample::select(vec!["var", "tmp"]),
+        tail in "/[a-z]{2,8}/[a-z]{2,8}",
+    ) {
+        let short = format!("/{stem}{tail}");
+        let private = format!("/private{short}");
+        let file = format!("{short}/out.txt");
+        let private_file = format!("/private{file}");
+        with_os("macos", || {
+            crate::engine::resolve::regions::with_grants(&[(&private, true, true)], || {
+                proptest::prop_assert!(crate::engine::resolve::regions::granted_for_writing(&file));
+                proptest::prop_assert!(crate::engine::resolve::regions::granted_for_writing(&private_file));
+                Ok(())
+            })
+        })?;
+        with_os("linux", || {
+            crate::engine::resolve::regions::with_grants(&[(&private, true, true)], || {
+                proptest::prop_assert!(!crate::engine::resolve::regions::granted_for_writing(&file));
+                proptest::prop_assert!(crate::engine::resolve::regions::granted_for_writing(&private_file));
+                Ok(())
+            })
+        })?;
+    }
 }
