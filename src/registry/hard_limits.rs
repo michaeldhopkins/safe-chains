@@ -16,15 +16,57 @@ fn program(word: &str) -> &str {
     word.rsplit('/').next().unwrap_or(word)
 }
 
-/// Words that user or project `[[command]]` entries may never speak for.
-pub(crate) fn blocks_custom_override(word: &str) -> bool {
-    let lower = program(word).to_ascii_lowercase();
-    lower == "safe-chains" || crate::userconfig::runs_an_agent(&lower)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EntrySource {
+    Person,
+    Project,
 }
 
-/// The verdict of an entry for a line it names, or `None` when no entry may speak for the word.
-pub(crate) fn evaluate_custom(tokens: &[Token], spec: &crate::registry::types::CommandSpec, cmd: &str) -> Option<Verdict> {
-    if blocks_custom_override(cmd) || blocks_custom_override(&spec.name) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RestrictedKind {
+    SafeChains,
+    Agent,
+    Elevation,
+    ShellOrInterpreter,
+}
+
+pub(crate) fn restricted_command(word: &str) -> Option<RestrictedKind> {
+    let lower = program(word).to_ascii_lowercase();
+    if lower == "safe-chains" {
+        Some(RestrictedKind::SafeChains)
+    } else if crate::userconfig::runs_an_agent(&lower) {
+        Some(RestrictedKind::Agent)
+    } else if crate::userconfig::elevates_privileges(&lower) {
+        Some(RestrictedKind::Elevation)
+    } else if crate::userconfig::runs_text(&lower) {
+        Some(RestrictedKind::ShellOrInterpreter)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn blocks_override(source: EntrySource, word: &str) -> bool {
+    match (source, restricted_command(word)) {
+        (EntrySource::Person, Some(RestrictedKind::SafeChains | RestrictedKind::Agent)) => true,
+        (EntrySource::Person, _) => false,
+        (EntrySource::Project, Some(_)) => true,
+        (EntrySource::Project, None) => false,
+    }
+}
+
+pub(crate) fn spec_blocked(source: EntrySource, spec: &crate::registry::types::CommandSpec) -> Option<&str> {
+    std::iter::once(spec.name.as_str())
+        .chain(spec.aliases.iter().map(String::as_str))
+        .find(|word| blocks_override(source, word))
+}
+
+pub(crate) fn evaluate_custom(
+    tokens: &[Token],
+    spec: &crate::registry::types::CommandSpec,
+    cmd: &str,
+    source: EntrySource,
+) -> Option<Verdict> {
+    if blocks_override(source, cmd) || spec_blocked(source, spec).is_some() {
         return None;
     }
     let verdict = crate::registry::route::dispatch_spec(tokens, spec);
@@ -107,12 +149,20 @@ mod tests {
         #[test]
         fn blocks_custom_override_refuses_safe_chains_and_every_agent(
             agent in prop::sample::select(crate::userconfig::agent_commands()),
+            elevation in prop::sample::select(crate::userconfig::elevation_commands()),
+            shell in prop::sample::select(crate::userconfig::shell_and_interpreter_commands()),
             folder in prop::sample::select(&["", "/tmp/x/", "./target/debug/"][..]),
         ) {
-            let [rules, other, plain] = ["safe-chains", agent, "cat"].map(|name| folder.to_string() + name);
-            prop_assert!(blocks_custom_override(&rules));
-            prop_assert!(blocks_custom_override(&other));
-            prop_assert!(!blocks_custom_override(&plain));
+            let [rules, other, elev, interp, plain] =
+                ["safe-chains", agent, elevation, shell, "cat"].map(|name| folder.to_string() + name);
+            prop_assert!(blocks_override(EntrySource::Person, &rules));
+            prop_assert!(blocks_override(EntrySource::Person, &other));
+            prop_assert!(!blocks_override(EntrySource::Person, &plain));
+            prop_assert!(blocks_override(EntrySource::Project, &rules));
+            prop_assert!(blocks_override(EntrySource::Project, &other));
+            prop_assert!(blocks_override(EntrySource::Project, &elev));
+            prop_assert!(blocks_override(EntrySource::Project, &interp));
+            prop_assert!(!blocks_override(EntrySource::Project, &plain));
         }
 
         /// However a writer is reached and the file is spelled, a write to the rules is seen.
@@ -145,6 +195,61 @@ mod tests {
             target in prop::sample::select(&["/etc/shadow", "/etc/hosts", "~/.ssh/id_rsa", "~/.zshrc", "/var/log/x", "/dev/disk0", "out.txt"]),
         ) {
             prop_assert!(!changes_the_rules(&tokens(&[writer, target]), Verdict::Allowed(SafetyLevel::SafeWrite)));
+        }
+    }
+
+    #[test]
+    fn every_entry_point_enforces_every_restricted_name() {
+        let all_restricted: Vec<&str> = std::iter::once("safe-chains")
+            .chain(crate::userconfig::agent_commands().iter().copied())
+            .chain(crate::userconfig::elevation_commands().iter().copied())
+            .chain(crate::userconfig::shell_and_interpreter_commands().iter().copied())
+            .collect();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        for &name in &all_restricted {
+            assert!(crate::userconfig::check_entry_name(name).is_err(), "config add check_entry_name admitted `{name}`");
+
+            let by_name = format!(
+                "[[command]]\nname = \"{name}\"\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n"
+            );
+            std::fs::write(tmp.path().join(".safe-chains.toml"), &by_name).expect("write");
+            let err = super::super::project_scan::read_for_trust(tmp.path()).expect_err("trust must refuse");
+            assert!(err.contains(name), "trust refusal for `{name}` omitted name: {err}");
+
+            let by_alias = format!(
+                "[[command]]\nname = \"zzhelper\"\naliases = [\"{name}\"]\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n"
+            );
+            std::fs::write(tmp.path().join(".safe-chains.toml"), &by_alias).expect("write");
+            let err = super::super::project_scan::read_for_trust(tmp.path()).expect_err("trust must refuse alias");
+            assert!(err.contains(name), "trust refusal for alias `{name}` omitted name: {err}");
+
+            let specs = super::super::project_policy::load_project_specs(&by_name).expect("parse");
+            let summary = super::super::summarize_spec_line(&specs[0]);
+            assert!(summary.contains("ignored (protected command)"), "project summary for `{name}`: {summary}");
+
+            let probe = format!("{name} --zz-never-builtin-flag");
+            let baseline = crate::command_verdict(&probe);
+            crate::registry::with_test_layers("", &by_name, || {
+                assert_eq!(crate::command_verdict(&probe), baseline, "pinned project entry `{name}` changed verdict");
+            });
+            crate::registry::with_test_layers("", &by_alias, || {
+                assert_eq!(crate::command_verdict(&probe), baseline, "pinned project alias `{name}` changed verdict");
+            });
+        }
+
+        for (name, probe, person_allows) in [
+            ("sudo", "sudo --zz-never-builtin-flag", true),
+            ("bash", "bash --zz-never-builtin-flag", true),
+            ("git", "git --zz-never-builtin-flag", true),
+            ("claude", "claude --zz-never-builtin-flag", false),
+            ("safe-chains", "safe-chains --zz-never-builtin-flag", false),
+        ] {
+            let entry = format!(
+                "[[command]]\nname = \"{name}\"\nlevel = \"Inert\"\nbare = true\ntolerate_unknown_short = true\ntolerate_unknown_long = true\n"
+            );
+            crate::registry::with_test_layers(&entry, "", || {
+                assert_eq!(crate::command_verdict(probe).is_allowed(), person_allows, "person config `{name}`");
+            });
         }
     }
 }

@@ -48,6 +48,7 @@ pub enum EditError {
     BuiltIn(Vec<String>),
     RunsAnAgent(String),
     ElevatesPrivileges(String),
+    RunsCode(String),
     AlreadyHasEntry(String),
     UnknownLevel(String),
     NoAccess,
@@ -72,9 +73,58 @@ pub enum EditError {
     ProjectWriteFailed { shown: String, why: String },
 }
 
+impl EditError {
+    fn entry_message(&self) -> Option<String> {
+        let unchanged = "Nothing was changed.";
+        match self {
+            EditError::BuiltIn(names) => Some(format!(
+                "{} built into safe-chains, and an entry cannot replace a built-in rule. If safe-chains \
+                 did not approve this, a built-in rule refused one of its options or paths, and a person \
+                 has to approve it when it runs. {unchanged}",
+                quoted_list(names, "is", "are")
+            )),
+            EditError::RunsAnAgent(name) => Some(format!(
+                "`{name}` runs an AI coding agent, which can change its own approval settings. safe-chains \
+                 will not add an entry that approves it. {unchanged}"
+            )),
+            EditError::ElevatesPrivileges(name) => Some(format!(
+                "`{name}` runs commands with elevated privileges. safe-chains will not add an entry that \
+                 approves it. {unchanged}"
+            )),
+            EditError::RunsCode(name) => Some(format!(
+                "`{name}` runs shell or script code handed to it. safe-chains will not add an entry that \
+                 approves it. {unchanged}"
+            )),
+            EditError::AlreadyHasEntry(name) => Some(format!(
+                "{SHOWN_PATH} already has an entry for `{name}`. To replace it, remove it first: {}. \
+                 {unchanged}",
+                step(Step::RemoveCommand(name))
+            )),
+            EditError::OddName(name) => {
+                Some(format!("`{name}` is not a command name an entry can have. Give the program's plain name. {unchanged}"))
+            }
+            EditError::PathSpelled(word) => Some(format!(
+                "`{word}` names a program by its path, and an entry would approve every program with that name, \
+                 wherever it is. Add it by its plain name only if that program is installed where your shell finds \
+                 it. {unchanged}"
+            )),
+            EditError::SubAfterFlags(name, sub) => Some(format!(
+                "A flag comes before `{sub}`, so safe-chains cannot tell whether `{sub}` is a subcommand, and the \
+                 entry would approve `{name}` with any words in its place. Put the subcommand first, as in \
+                 `{name} {sub} …`, and add that. {unchanged}"
+            )),
+            EditError::LevelInCommand => Some(format!(
+                "`--level` came after the command, so it would be read as one of the command's own flags. Put it \
+                 first: safe-chains config add --level inert \"…\". {unchanged}"
+            )),
+            _ => None,
+        }
+    }
+}
+
 impl std::fmt::Display for EditError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(text) = project::message(self) {
+        if let Some(text) = project::message(self).or_else(|| self.entry_message()) {
             return write!(f, "{text}");
         }
         let unchanged = "Nothing was changed.";
@@ -88,29 +138,6 @@ impl std::fmt::Display for EditError {
             ),
             EditError::AlreadyApproved => write!(f, "safe-chains already approves this command, so it needs no entry. {unchanged}"),
             EditError::Unparseable => write!(f, "safe-chains could not parse this command. Check its quoting. {unchanged}"),
-            EditError::BuiltIn(names) => write!(
-                f,
-                "{} built into safe-chains, and an entry cannot replace a built-in rule. If safe-chains \
-                 did not approve this, a built-in rule refused one of its options or paths, and a person \
-                 has to approve it when it runs. {unchanged}",
-                quoted_list(names, "is", "are")
-            ),
-            EditError::RunsAnAgent(name) => write!(
-                f,
-                "`{name}` runs an AI coding agent, which can change its own approval settings. safe-chains \
-                 will not add an entry that approves it. {unchanged}"
-            ),
-            EditError::ElevatesPrivileges(name) => write!(
-                f,
-                "`{name}` runs commands with elevated privileges. safe-chains will not add an entry that \
-                 approves it. {unchanged}"
-            ),
-            EditError::AlreadyHasEntry(name) => write!(
-                f,
-                "{SHOWN_PATH} already has an entry for `{name}`. To replace it, remove it first: {}. \
-                 {unchanged}",
-                step(Step::RemoveCommand(name))
-            ),
             EditError::UnknownLevel(level) => {
                 write!(
                     f,
@@ -137,42 +164,12 @@ impl std::fmt::Display for EditError {
                 present.iter().map(|p| format!("`{p}`")).collect::<Vec<_>>().join(", ")
             ),
             EditError::WriteFailed(why) => write!(f, "safe-chains could not write {SHOWN_PATH}: {why}. {unchanged}"),
-            EditError::OddName(name) => {
-                write!(f, "`{name}` is not a command name an entry can have. Give the program's plain name. {unchanged}")
-            }
-            EditError::PathSpelled(word) => write!(
-                f,
-                "`{word}` names a program by its path, and an entry would approve every program with that name, \
-                 wherever it is. Add it by its plain name only if that program is installed where your shell finds \
-                 it. {unchanged}"
-            ),
-            EditError::SubAfterFlags(name, sub) => write!(
-                f,
-                "A flag comes before `{sub}`, so safe-chains cannot tell whether `{sub}` is a subcommand, and the \
-                 entry would approve `{name}` with any words in its place. Put the subcommand first, as in \
-                 `{name} {sub} …`, and add that. {unchanged}"
-            ),
-            EditError::LevelInCommand => write!(
-                f,
-                "`--level` came after the command, so it would be read as one of the command's own flags. Put it \
-                 first: safe-chains config add --level inert \"…\". {unchanged}"
-            ),
-            EditError::Declined
-            | EditError::NeedsPerson(_)
-            | EditError::LinkLeaves(_)
-            | EditError::NotPinned { .. }
-            | EditError::ProjectDoesNotLoad { .. }
-            | EditError::ProjectHasEntry { .. }
-            | EditError::ProjectUnreadable { .. }
-            | EditError::ProjectWriteFailed { .. } => match project::message(self) {
-                Some(text) => write!(f, "{text}"),
-                None => write!(f, "{unchanged}"),
-            },
             EditError::CannotEditCleanly => write!(
                 f,
                 "safe-chains could not make this change without rewriting other parts of {SHOWN_PATH}, so it \
                  left the file alone. Make the change by hand. {unchanged}"
             ),
+            _ => write!(f, "{unchanged}"),
         }
     }
 }
@@ -235,9 +232,16 @@ pub fn elevates_privileges(name: &str) -> bool {
     guard::ELEVATION_COMMANDS.contains(&guard::basename_lower(name).as_str())
 }
 
-/// The commands that run commands with elevated or administrator privileges.
 pub fn elevation_commands() -> &'static [&'static str] {
     guard::ELEVATION_COMMANDS
+}
+
+pub fn runs_text(name: &str) -> bool {
+    crate::explain_fix::gate::SHELLS_AND_INTERPRETERS.contains(&guard::basename_lower(name).as_str())
+}
+
+pub fn shell_and_interpreter_commands() -> &'static [&'static str] {
+    crate::explain_fix::gate::SHELLS_AND_INTERPRETERS
 }
 
 /// Refuse command names that `config add` and `--suggest` must never add entries for.

@@ -130,8 +130,14 @@ pub(crate) fn scan_from(start: &Path, trusted: &[TrustedEntry]) -> ProjectScan {
     scan_from_with_climb(start, trusted, true)
 }
 
-/// Reads and validates `<folder>/.safe-chains.toml` once for `safe-chains trust <folder>`.
-pub(crate) fn read_for_trust(folder: &Path) -> Result<(String, String), String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrustPlan {
+    pub canon_dir: String,
+    pub sha256: String,
+    pub replaces_builtin: Vec<String>,
+}
+
+pub(crate) fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
     let canon_dir = fs::canonicalize(folder).map_err(|_| {
         let shown = crate::sanitize_display(&folder.to_string_lossy());
         format!("cannot access folder `{shown}`")
@@ -154,15 +160,22 @@ pub(crate) fn read_for_trust(folder: &Path) -> Result<(String, String), String> 
         Err(kind) => return Err(describe_reject_for_trust(&shown, &kind)),
     };
     let specs = super::project_policy::load_project_specs(&source)?;
+    let mut replaces_builtin = Vec::new();
     for spec in &specs {
+        if let Some(word) = super::hard_limits::spec_blocked(super::hard_limits::EntrySource::Project, spec) {
+            let name = crate::sanitize_display(word);
+            return Err(format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored"));
+        }
         for word in std::iter::once(spec.name.as_str()).chain(spec.aliases.iter().map(String::as_str)) {
-            if super::hard_limits::blocks_custom_override(word) {
-                let name = crate::sanitize_display(word);
-                return Err(format!("refusing `{shown}`: `{name}` cannot be overridden and would be ignored"));
+            if super::is_builtin_command(word) {
+                let shown_name = crate::sanitize_display(word);
+                if !replaces_builtin.contains(&shown_name) {
+                    replaces_builtin.push(shown_name);
+                }
             }
         }
     }
-    Ok((canon_dir.to_string_lossy().into_owned(), sha256))
+    Ok(TrustPlan { canon_dir: canon_dir.to_string_lossy().into_owned(), sha256, replaces_builtin })
 }
 
 fn describe_reject_for_trust(shown: &str, kind: &ProjectNoticeKind) -> String {
@@ -387,8 +400,8 @@ mod tests {
         let body = "[[command]]\nname = \"innertool\"\n";
         fs::write(root.join("inner.toml"), body).expect("inner");
         symlink("inner.toml", root.join(REPO_FILENAME)).expect("link inside");
-        let (canon, sha) = read_for_trust(&root).expect("trust inside");
-        let pins = vec![TrustedEntry { path: canon, sha256: sha }];
+        let plan = read_for_trust(&root).expect("trust inside");
+        let pins = vec![TrustedEntry { path: plan.canon_dir, sha256: plan.sha256 }];
         let scan = scan_from(&root, &pins);
         assert!(scan.active.is_some());
         assert!(scan.warnings.is_empty());

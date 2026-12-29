@@ -188,6 +188,7 @@ fn every_error_says_nothing_changed() {
         EditError::BuiltIn(vec!["gh".into(), "git".into()]),
         EditError::RunsAnAgent("goose".into()),
         EditError::ElevatesPrivileges("sudo".into()),
+        EditError::RunsCode("mksh".into()),
         EditError::AlreadyHasEntry("x".into()),
         EditError::UnknownLevel("x".into()),
         EditError::NoAccess,
@@ -371,7 +372,7 @@ fn every_supported_harness_is_an_agent_command() {
 #[test]
 fn an_entry_approves_no_more_than_the_command_shown() {
     for (command, expected) in [
-        ("Bash -c x", "BuiltIn"),
+        ("Bash -c x", "RunsCode"),
         ("RM -rf x", "BuiltIn"),
         ("Claude -p hi", "agent"),
         ("CODEX exec x", "agent"),
@@ -388,6 +389,7 @@ fn an_entry_approves_no_more_than_the_command_shown() {
         let kind = match &err {
             EditError::BuiltIn(_) => "BuiltIn",
             EditError::RunsAnAgent(_) => "agent",
+            EditError::RunsCode(_) => "RunsCode",
             EditError::OddName(_) => "OddName",
             EditError::PathSpelled(_) => "PathSpelled",
             EditError::AlreadyApproved => "AlreadyApproved",
@@ -395,7 +397,7 @@ fn an_entry_approves_no_more_than_the_command_shown() {
             EditError::Unparseable => "Unparseable",
             other => panic!("{command}: {other:?}"),
         };
-        let either = expected == "agent" && kind == "BuiltIn";
+        let either = matches!(expected, "agent" | "RunsCode") && kind == "BuiltIn";
         assert!(kind == expected || either, "{command}: {err}");
     }
     let (flag_only, _) = edit::add_entry("", "zzmytool --verbose", "SafeWrite").expect("a flag-only command is fine");

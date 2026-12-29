@@ -51,10 +51,10 @@ pub(crate) const AGENT_COMMANDS: &[&str] = &[
     "devin", "droid", "gemini", "goose", "gptme", "grok", "kiro", "kiro-cli", "openhands", "opencode", "plandex", "q", "qwen", "roo",
 ];
 
-/// Commands that run another command with elevated or administrator privileges.
 pub(crate) const ELEVATION_COMMANDS: &[&str] = &[
-    "doas", "dzdo", "gksu", "gksudo", "kdesu", "kdesudo", "ksu", "machinectl", "osascript", "pbrun", "pfexec", "pkexec", "run0", "runuser",
-    "su", "sudo", "sudoedit",
+    "authopen", "doas", "doasedit", "dzdo", "gksu", "gksudo", "gsudo", "kdesu", "kdesudo", "ksu", "machinectl", "newgrp", "opendoas",
+    "osascript", "pbrun", "pfexec", "pkexec", "please", "pleaseedit", "pmrun", "run0", "runuser", "sesu", "sg", "su", "sudo", "sudo-rs",
+    "sudoedit", "suexec", "vigr", "vipw", "visudo",
 ];
 
 pub(super) fn basename_lower(name: &str) -> String {
@@ -62,17 +62,14 @@ pub(super) fn basename_lower(name: &str) -> String {
 }
 
 pub(crate) fn check_entry_name(name: &str) -> Result<(), EditError> {
-    let lower = basename_lower(name);
-    if AGENT_COMMANDS.contains(&lower.as_str()) {
-        return Err(EditError::RunsAnAgent(name.to_string()));
+    use crate::registry::custom::hard_limits::{RestrictedKind, restricted_command};
+    match restricted_command(name) {
+        Some(RestrictedKind::Agent) => Err(EditError::RunsAnAgent(name.to_string())),
+        Some(RestrictedKind::Elevation) => Err(EditError::ElevatesPrivileges(name.to_string())),
+        Some(RestrictedKind::ShellOrInterpreter) => Err(EditError::RunsCode(name.to_string())),
+        Some(RestrictedKind::SafeChains) => Err(EditError::BuiltIn(vec![name.to_string()])),
+        None => Ok(()),
     }
-    if ELEVATION_COMMANDS.contains(&lower.as_str()) {
-        return Err(EditError::ElevatesPrivileges(name.to_string()));
-    }
-    if crate::registry::custom::hard_limits::blocks_custom_override(&lower) {
-        return Err(EditError::BuiltIn(vec![name.to_string()]));
-    }
-    Ok(())
 }
 
 /// The path as it will be written: absolute, `~/` for anything under the home directory, with no

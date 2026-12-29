@@ -158,7 +158,15 @@ fn command_rules(source: &str) -> String {
     for command in tables(&doc, "command") {
         let raw_name = command.get("name").and_then(toml::Value::as_str).unwrap_or("");
         let name = crate::sanitize_display(if raw_name.is_empty() { "(no name)" } else { raw_name });
-        if !raw_name.is_empty() && crate::registry::custom::hard_limits::blocks_custom_override(raw_name) {
+        let blocked_person = |word: &str| {
+            crate::registry::custom::hard_limits::blocks_override(crate::registry::custom::hard_limits::EntrySource::Person, word)
+        };
+        let blocked = (!raw_name.is_empty() && blocked_person(raw_name))
+            || command
+                .get("aliases")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|arr| arr.iter().filter_map(toml::Value::as_str).any(blocked_person));
+        if blocked {
             let _ = writeln!(out, "  command {name}: ignored (protected command)");
             continue;
         }

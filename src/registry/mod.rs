@@ -19,7 +19,7 @@ static CUSTOM_STATE: LazyLock<([entries::Table; 2], Vec<deny::DenyRule>)> = Lazy
 static CUSTOM_REGISTRY: LazyLock<&'static [entries::Table; 2]> = LazyLock::new(|| &CUSTOM_STATE.0);
 pub(crate) use custom::inspect_project_config;
 pub use custom::{
-    ProjectRoot, fuzz_load_config, install_project_search, pinned_project_rejection, project_warning_text, read_for_trust,
+    ProjectRoot, TrustPlan, fuzz_load_config, install_project_search, pinned_project_rejection, project_warning_text, read_for_trust,
     read_project_file_to_extend,
 };
 pub(crate) use cwd_writes::cwd_writes;
@@ -77,18 +77,17 @@ pub(crate) fn command_path_gate(token: &Token) -> Option<&'static crate::pathgat
     spec_for(token).and_then(|spec| spec.path_gate.as_ref())
 }
 
-/// The verdict of the entry that names this line, if one does.
 pub fn custom_dispatch(tokens: &[Token]) -> Option<Verdict> {
     if denied_as_spelled(tokens) {
         return Some(Verdict::Denied);
     }
     let first = tokens.first()?;
     let cmd = crate::engine::resolve::invocation_name(first);
-    let spec = entries::entry_for_token(first)?;
+    let (source, spec) = entries::entry_for_token_with_source(first)?;
     if crate::cst::block_reach::refuses(tokens) {
         return None;
     }
-    custom::hard_limits::evaluate_custom(tokens, spec, cmd)
+    custom::hard_limits::evaluate_custom(tokens, spec, cmd, source)
 }
 
 /// The command's declarative facet behavior (`[command.behavior]`), if any — the engine's

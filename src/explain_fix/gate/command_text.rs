@@ -69,13 +69,14 @@ fn leads_out_from(full: &std::path::Path, root: &std::path::Path) -> bool {
 /// Characters after which the shell, not the text, decides what a word names.
 const OPAQUE: &[char] = &['$', '`', '*', '?', '[', ']', '{', '}'];
 
-/// Programs that change the directory later words are read against, run code handed to them, or
-/// run a program named by their input or by a package.
+pub(crate) const SHELLS_AND_INTERPRETERS: &[&str] = &[
+    "ash", "awk", "bash", "bun", "csh", "dash", "deno", "eval", "exec", "fish", "gawk", "ksh", "lua", "mawk", "mksh", "nawk", "node",
+    "osascript", "perl", "php", "python", "python3", "ruby", "sh", "source", "tclsh", "tcsh", "zsh",
+];
+
 const OPAQUE_PROGRAMS: &[&str] = &[
-    "cd", "pushd", "popd", "eval", "source", "exec", "sh", "bash", "zsh", "dash", "ksh", "mksh", "fish", "csh", "tcsh", "python",
-    "python3", "perl", "ruby", "node", "deno", "bun", "php", "lua", "osascript", "tclsh", "xargs", "env", "nohup", "timeout", "nice",
-    "awk", "gawk", "mawk", "nawk", "npx", "bunx", "pnpx", "uvx", "pipx", "dlx", "-exec", "-execdir", "-ok", "-okdir", "-P",
-    "--absolute-names",
+    "cd", "pushd", "popd", "xargs", "env", "nohup", "timeout", "nice", "npx", "bunx", "pnpx", "uvx", "pipx", "dlx", "-exec", "-execdir",
+    "-ok", "-okdir", "-P", "--absolute-names",
 ];
 
 /// Option prefixes, attached or not, that change the directory later words are read against.
@@ -97,6 +98,7 @@ pub(super) fn text_is_opaque(text: &str) -> bool {
             let name = word.rsplit('/').next().unwrap_or(&word);
             (word.starts_with('~') && word != "~" && !word.starts_with("~/"))
                 || OPAQUE_PROGRAMS.contains(&name)
+                || SHELLS_AND_INTERPRETERS.contains(&name)
                 || DIRECTORY_OPTIONS.contains(&word.as_str())
                 || DIRECTORY_PREFIXES.iter().any(|prefix| word.starts_with(prefix))
                 || keeps_absolute_names(&word)

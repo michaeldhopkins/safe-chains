@@ -36,22 +36,31 @@ fn layers() -> &'static [Table; 2] {
     &CUSTOM_REGISTRY
 }
 
-/// The entry that names exactly this word: the person's, else a pinned project's.
-pub(super) fn entry_for(word: &str) -> Option<&'static CommandSpec> {
-    layers().iter().find_map(|layer| layer.get(word)).copied()
+fn entry_with_source(word: &str) -> Option<(custom::hard_limits::EntrySource, &'static CommandSpec)> {
+    let sources = [custom::hard_limits::EntrySource::Person, custom::hard_limits::EntrySource::Project];
+    layers().iter().zip(sources).find_map(|(layer, source)| {
+        let spec = *layer.get(word)?;
+        (!custom::hard_limits::blocks_override(source, word) && custom::hard_limits::spec_blocked(source, spec).is_none())
+            .then_some((source, spec))
+    })
 }
 
-/// The entry that names this invocation: the word as written wins. A path that names no entry is
-/// then the file it leads to, and only an entry stored under that exact path matches it.
+pub(super) fn entry_for(word: &str) -> Option<&'static CommandSpec> {
+    entry_with_source(word).map(|(_, spec)| spec)
+}
+
+pub(super) fn entry_for_token_with_source(token: &Token) -> Option<(custom::hard_limits::EntrySource, &'static CommandSpec)> {
+    entry_with_source(crate::engine::resolve::invocation_name(token))
+        .or_else(|| entry_with_source(custom::canonical_program(token.as_str())?.to_str()?))
+}
+
 pub(super) fn entry_for_token(token: &Token) -> Option<&'static CommandSpec> {
-    entry_for(crate::engine::resolve::invocation_name(token)).or_else(|| entry_for(custom::canonical_program(token.as_str())?.to_str()?))
+    entry_for_token_with_source(token).map(|(_, spec)| spec)
 }
 
 #[cfg(not(test))]
 use super::custom;
 
-/// The definition that speaks for this invocation: an entry naming it, else the built-in one. A
-/// lookup never goes by another command's canonical name.
 pub(crate) fn spec_for(token: &Token) -> Option<&'static CommandSpec> {
     entry_for_token(token).or_else(|| builtin_spec(token.command_name()))
 }

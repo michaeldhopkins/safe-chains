@@ -104,14 +104,22 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
         suggest::Outcome::Unparseable => return Fix::Nothing(Because::Unparseable),
         suggest::Outcome::Generated { entries, .. } => {
             let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
-            if let Some(name) = names.iter().find(|n| crate::userconfig::runs_an_agent(n)) {
-                return Fix::Nothing(Because::RunsAnAgent { name: name.clone() });
-            }
-            if let Some(name) = names.iter().find(|n| crate::userconfig::elevates_privileges(n)) {
-                return Fix::Nothing(Because::ElevatesPrivileges { name: name.clone() });
-            }
-            if let Some(name) = names.iter().find(|n| crate::registry::custom::hard_limits::blocks_custom_override(n)) {
-                return Fix::Nothing(Because::BuiltInRule { names: vec![name.clone()] });
+            for name in &names {
+                match crate::registry::custom::hard_limits::restricted_command(name) {
+                    Some(crate::registry::custom::hard_limits::RestrictedKind::Agent) => {
+                        return Fix::Nothing(Because::RunsAnAgent { name: name.clone() });
+                    }
+                    Some(crate::registry::custom::hard_limits::RestrictedKind::Elevation) => {
+                        return Fix::Nothing(Because::ElevatesPrivileges { name: name.clone() });
+                    }
+                    Some(
+                        crate::registry::custom::hard_limits::RestrictedKind::SafeChains
+                        | crate::registry::custom::hard_limits::RestrictedKind::ShellOrInterpreter,
+                    ) => {
+                        return Fix::Nothing(Because::BuiltInRule { names: vec![name.clone()] });
+                    }
+                    None => {}
+                }
             }
             return Fix::AddEntry { names, command: subject.trim().to_string() };
         }

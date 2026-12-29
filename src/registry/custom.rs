@@ -221,7 +221,9 @@ fn skip(path: &Path, why: &str) {
     let _ = (path, why);
 }
 
-pub fn read_for_trust(folder: &Path) -> Result<(String, String), String> {
+pub use project_scan::TrustPlan;
+
+pub fn read_for_trust(folder: &Path) -> Result<TrustPlan, String> {
     project_scan::read_for_trust(folder)
 }
 
@@ -289,7 +291,7 @@ pub(crate) fn summarize_spec_line(spec: &CommandSpec) -> String {
     use super::types::DispatchKind;
     use crate::verdict::SafetyLevel;
     let name = crate::sanitize_display(&spec.name);
-    if hard_limits::blocks_custom_override(&spec.name) {
+    if hard_limits::spec_blocked(hard_limits::EntrySource::Project, spec).is_some() {
         return format!("  command {name}: ignored (protected command)");
     }
     let replaces = is_builtin_command(&spec.name) || spec.aliases.iter().any(|a| is_builtin_command(a));

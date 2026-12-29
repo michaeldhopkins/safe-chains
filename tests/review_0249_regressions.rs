@@ -1,3 +1,6 @@
+#[path = "support/isolate_home.rs"]
+mod isolate_home;
+
 use std::fs;
 use std::io::Write;
 use std::path::Path;
