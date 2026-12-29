@@ -179,7 +179,7 @@ fn presents_unlisted_flag(tokens: &[Token], sub: &types::SubSpec) -> bool {
         if tolerated {
             continue;
         }
-        if !s.starts_with("--") && s.len() > 2 && glob_flags::short_cluster_matches(s, &sub.allowed_valued, &known) {
+        if !s.starts_with("--") && s.len() > 2 && glob_flags::short_cluster_matches(s, &sub.allowed_valued, known) {
             continue;
         }
         return true;

@@ -257,11 +257,12 @@ mod tests {
     #[test]
     fn a_short_cluster_is_known_only_when_every_letter_is_declared_up_to_a_valued_one() {
         let (standalone, valued) = (strings(&["-a", "-b"]), strings(&["-v"]));
-        assert!(short_cluster_known("-ab", &standalone, &valued));
-        assert!(short_cluster_known("-av", &standalone, &valued));
-        assert!(short_cluster_known("-avzzz", &standalone, &valued));
-        assert!(!short_cluster_known("-abz", &standalone, &valued));
-        assert!(!short_cluster_known("-zv", &standalone, &valued));
+        let check = |s: &str| short_cluster_matches(s, &valued, |f| standalone.iter().any(|a| a == f));
+        assert!(check("-ab"));
+        assert!(check("-av"));
+        assert!(check("-avzzz"));
+        assert!(!check("-abz"));
+        assert!(!check("-zv"));
     }
 
     #[test]
