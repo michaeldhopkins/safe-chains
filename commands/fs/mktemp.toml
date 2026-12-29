@@ -16,5 +16,7 @@ valued = [
     "-p", "-t",
 ]
 
+examples_safe = ["mktemp", "mktemp -p ./tmp"]
+
 [command.path_gate]
 flags = { "--tmpdir" = "write", "-p" = "write" }

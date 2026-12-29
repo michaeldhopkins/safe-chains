@@ -5,6 +5,8 @@ url = "https://velero.io/docs/"
 researched_version = "velero 1.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["velero get backups"]
+
 [command.path_gate]
 flags = { "--caCertFile" = "read" }
 

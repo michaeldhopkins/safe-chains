@@ -33,5 +33,7 @@ valued = [
     "-S", "-r", "-s", "-t", "-U", "-Z",
 ]
 
+examples_safe = ["pg_basebackup -D ./backup"]
+
 [command.path_gate]
 flags = { "--pgdata" = "write", "-D" = "write", "--waldir" = "write" }

@@ -18,5 +18,7 @@ valued = [
     "-B", "-D", "-g", "-k", "-M", "-n", "-o", "-t", "-u",
 ]
 
+examples_safe = ["sntp -k ./keys pool.ntp.org"]
+
 [command.path_gate]
 flags = { "--keyfile" = "read", "-k" = "read" }

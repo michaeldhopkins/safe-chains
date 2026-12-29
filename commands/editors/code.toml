@@ -43,5 +43,7 @@ write_flags = [
     "--user-data-dir",
 ]
 
+examples_safe = ["code --list-extensions", "code --user-data-dir ./profile"]
+
 [command.path_gate]
 flags = { "--extensions-dir" = "write", "--user-data-dir" = "write" }

@@ -41,5 +41,7 @@ valued = [
     "-c", "-d", "-f", "-h", "-j", "-p", "-u",
 ]
 
+examples_safe = ["mongoimport --file ./data.json"]
+
 [command.path_gate]
 flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read", "--fieldFile" = "read", "--file" = "read" }

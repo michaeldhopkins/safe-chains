@@ -40,5 +40,7 @@ valued = [
     "-S", "-h", "-p", "-P", "-u",
 ]
 
+examples_safe = ["mysqlcheck --ssl-ca ./ca.pem mydb"]
+
 [command.path_gate]
 flags = { "--ssl-ca" = "read", "--ssl-capath" = "read_tree", "--ssl-cert" = "read", "--ssl-key" = "read" }

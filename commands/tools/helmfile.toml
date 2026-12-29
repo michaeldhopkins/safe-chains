@@ -36,6 +36,7 @@ valued = ["--concurrency", "--selector", "--values", "-l"]
 [[command.sub]]
 name = "template"
 level = "SafeRead"
+writes_cwd = "named"
 bare = true
 write_flags = ["--output-dir", "--output-dir-template"]
 standalone = ["--debug", "--help", "--include-crds", "--include-needs", "--include-transitive-needs", "--no-hooks", "--skip-cleanup", "--skip-deps", "--skip-needs", "--skip-tests", "--validate", "-h"]

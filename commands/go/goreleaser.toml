@@ -40,6 +40,7 @@ valued = ["--config", "-f"]
 [[command.sub]]
 name = "schema"
 level = "Inert"
+writes_cwd = "named"
 bare = true
 write_flags = ["--output", "-o"]
 standalone = ["--help", "-h"]
@@ -55,6 +56,7 @@ standalone = ["--help", "-h"]
 [[command.sub]]
 name = "jsonschema"
 level = "Inert"
+writes_cwd = "named"
 bare = true
 write_flags = ["--output", "-o"]
 standalone = ["--help", "-h"]

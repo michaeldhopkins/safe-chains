@@ -1,5 +1,6 @@
 [[command]]
 name = "xsel"
+writes_cwd = "named"
 description = "Linux X11 selection tool. -i / -o reads / writes the X selection. Pure clipboard I/O."
 url = "https://github.com/kfish/xsel"
 researched_version = "xsel 1.x"
@@ -19,6 +20,8 @@ standalone = [
     "-o", "-p", "-r", "-s", "-t", "-v", "-x",
 ]
 valued = ["--display", "--logfile", "--selection-name", "-l"]
+
+examples_safe = ["xsel -o", "xsel -l ./xsel.log -o"]
 
 [command.path_gate]
 flags = { "--logfile" = "write", "-l" = "write" }

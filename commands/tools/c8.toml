@@ -5,11 +5,14 @@ url = "https://github.com/bcoe/c8"
 researched_version = "c8 10.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["c8 report --reports-dir ./coverage"]
+
 [command.path_gate]
 flags = { "--reports-dir" = "write" }
 
 [[command.sub]]
 name = "report"
+writes_cwd = "named"
 level = "SafeRead"
 bare = true
 write_flags = ["--reports-dir"]

@@ -5,6 +5,8 @@ url = "https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference
 researched_version = "NuGet 6.x"
 bare_flags = ["--help", "-?", "-h", "-help"]
 
+examples_safe = ["nuget list -ConfigFile ./NuGet.Config"]
+
 [command.path_gate]
 flags = { "-ConfigFile" = "read" }
 

@@ -5,6 +5,8 @@ url = "https://docs.getdbt.com/reference/dbt-commands"
 researched_version = "dbt-core 1.x"
 bare_flags = ["--help", "--version", "-h", "-V"]
 
+examples_safe = ["dbt compile --target-path ./target"]
+
 [command.path_gate]
 flags = { "--profiles-dir" = "read_tree", "--target-path" = "write" }
 
@@ -21,6 +23,8 @@ valued = ["--profile", "--project-dir", "--profiles-dir", "--target", "-t"]
 
 [[command.sub]]
 name = "compile"
+writes_cwd = "output"
+output_dirs = ["target"]
 level = "SafeRead"
 bare = true
 write_flags = ["--target-path"]
@@ -29,6 +33,8 @@ valued = ["--exclude", "--inline", "--profile", "--profiles-dir", "--project-dir
 
 [[command.sub]]
 name = "parse"
+writes_cwd = "output"
+output_dirs = ["target"]
 level = "SafeRead"
 bare = true
 write_flags = ["--target-path"]

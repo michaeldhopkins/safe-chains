@@ -4,11 +4,14 @@ description = "Monorepo build orchestrator and task runner for JavaScript/TypeSc
 url = "https://nx.dev/reference/commands"
 bare_flags = ["--help", "--version", "-h"]
 
+examples_safe = ["nx graph --file ./graph.json"]
+
 [command.path_gate]
 flags = { "--file" = "write" }
 
 [[command.sub]]
 name = "graph"
+writes_cwd = "named"
 write_flags = ["--file"]
 standalone = ["--affected", "--help", "--open", "--watch", "-h"]
 valued = ["--file", "--focus", "--groupByFolder", "--host", "--port", "--targets", "--view"]

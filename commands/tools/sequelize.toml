@@ -5,6 +5,8 @@ url = "https://github.com/sequelize/cli"
 researched_version = "sequelize-cli 6.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["sequelize init --migrations-path ./migrations"]
+
 [command.path_gate]
 flags = { "--config-path" = "write", "--migrations-path" = "write", "--models-path" = "write", "--seeders-path" = "write" }
 

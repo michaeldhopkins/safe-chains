@@ -24,5 +24,7 @@ valued = [
     "-A", "-H", "-R", "-V", "-d",
 ]
 
+examples_safe = ["sphinx-apidoc -o ./docs ./src"]
+
 [command.path_gate]
 flags = { "--tocfile-name" = "write" }

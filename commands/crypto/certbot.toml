@@ -5,11 +5,14 @@ url = "https://eff-certbot.readthedocs.io/en/stable/cli-help.html"
 researched_version = "certbot 2.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["certbot certificates --logs-dir ./logs"]
+
 [command.path_gate]
 flags = { "--config" = "read", "--config-dir" = "read_tree", "--logs-dir" = "write" }
 
 [[command.sub]]
 name = "certificates"
+writes_cwd = "named"
 level = "SafeRead"
 bare = true
 write_flags = ["--logs-dir"]

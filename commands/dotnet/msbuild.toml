@@ -61,5 +61,7 @@ valued = [
     "-warnAsError", "-warnAsMessage", "-warnNotAsError",
 ]
 
+examples_safe = ["msbuild ./App.sln"]
+
 [command.path_gate]
 flags = { "/binaryLogger" = "write", "-binaryLogger" = "write", "/distributedFileLogger" = "write", "-distributedFileLogger" = "write", "/fileLogger" = "write", "-fileLogger" = "write", "/fileLoggerParameters" = "write", "-fileLoggerParameters" = "write", "/flp" = "write", "-flp" = "write", "/outputResultsCache" = "write", "-outputResultsCache" = "write", "/preprocess" = "write", "-preprocess" = "write", "/profileEvaluation" = "write", "-profileEvaluation" = "write", "/logger" = "exec", "-logger" = "exec", "/distributedlogger" = "exec", "-distributedlogger" = "exec" }

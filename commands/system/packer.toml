@@ -4,6 +4,8 @@ description = "HashiCorp's tool for creating identical machine images (AMIs, Doc
 url = "https://developer.hashicorp.com/packer/docs/commands"
 bare_flags = ["--help", "--version", "-h"]
 
+examples_safe = ["packer validate --var-file ./vars.pkrvars.hcl ."]
+
 [command.path_gate]
 flags = { "--var-file" = "read" }
 

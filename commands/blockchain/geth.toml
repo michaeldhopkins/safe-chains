@@ -5,6 +5,8 @@ url = "https://geth.ethereum.org/docs/fundamentals/command-line-options"
 researched_version = "Geth 1.x"
 bare_flags = ["--help", "--version", "-h"]
 
+examples_safe = ["geth dump --datadir ./chaindata 0"]
+
 [command.path_gate]
 flags = { "--datadir" = "read_tree" }
 

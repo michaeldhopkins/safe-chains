@@ -5,11 +5,14 @@ url = "https://github.com/istanbuljs/nyc"
 researched_version = "nyc 17.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["nyc report --report-dir ./coverage"]
+
 [command.path_gate]
 flags = { "--report-dir" = "write" }
 
 [[command.sub]]
 name = "report"
+writes_cwd = "named"
 level = "SafeRead"
 bare = true
 write_flags = ["--report-dir"]

@@ -1,5 +1,6 @@
 [[command]]
 name = "mediainfo"
+writes_cwd = "named"
 description = "Reads media file metadata and reports format, codec, duration, bitrate, etc. Output goes to stdout in plain / HTML / JSON / XML format. Pure read."
 url = "https://mediaarea.net/en/MediaInfo"
 researched_version = "MediaInfo 24.x"
@@ -20,6 +21,8 @@ valued = [
     "--Trace_Format", "--Trace_Level",
     "-i",
 ]
+
+examples_safe = ["mediainfo --LogFile ./info.txt ./clip.mp4"]
 
 [command.path_gate]
 flags = { "--LogFile" = "write" }

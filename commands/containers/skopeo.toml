@@ -4,6 +4,8 @@ description = "CLI for performing operations on container images and registries 
 url = "https://github.com/containers/skopeo"
 bare_flags = ["--help", "--version", "-h"]
 
+examples_safe = ["skopeo --tmpdir ./tmp inspect docker://alpine:latest"]
+
 [command.path_gate]
 flags = { "--authfile" = "read", "--cert-dir" = "read_tree", "--policy" = "read", "--registries.d" = "read_tree", "--tmpdir" = "write" }
 

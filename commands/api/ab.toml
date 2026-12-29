@@ -1,5 +1,6 @@
 [[command]]
 name = "ab"
+writes_cwd = "named"
 description = "Apache HTTP server benchmarking tool (Apache 2.4). Sends HTTP GET (or HEAD with -i) requests to the target URL. -g filename writes gnuplot data and -e filename writes a CSV percentages file (both overwrite local files). -E certfile reads a client certificate chain and private key. -p postfile and -u putfile upload local files via POST/PUT, and -m method selects arbitrary HTTP methods (e.g., DELETE). -C sets a literal Cookie header attribute, not a file path. Diagnostic -h / -V print usage or version. Stable Apache httpd utility."
 url = "https://httpd.apache.org/docs/current/programs/ab.html"
 researched_version = "Apache httpd 2.4 (ab)"

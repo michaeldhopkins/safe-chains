@@ -35,5 +35,7 @@ valued = [
     "--src-specials", "--synctex", "--translate-file",
 ]
 
+examples_safe = ["pdflatex --output-directory ./build main.tex"]
+
 [command.path_gate]
 flags = { "--output-directory" = "write" }

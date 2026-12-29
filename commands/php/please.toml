@@ -4,6 +4,8 @@ description = "Statamic's CLI, an extension of Laravel's Artisan console kernel.
 url = "https://statamic.dev/cli"
 bare_flags = ["--help", "--version", "-V", "-h"]
 
+examples_safe = ["please list", "please starter-kit:export ./kit"]
+
 [command.path_gate]
 flags = { "--path" = "write" }
 

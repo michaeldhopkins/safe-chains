@@ -1,5 +1,6 @@
 [[command]]
 name = "mongoexport"
+writes_cwd = "named"
 description = "MongoDB export utility. Reads from the cluster (network) and writes JSON/CSV to stdout (or to --out)."
 url = "https://www.mongodb.com/docs/database-tools/mongoexport/"
 researched_version = "MongoDB Database Tools 100.x"

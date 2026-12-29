@@ -1,5 +1,6 @@
 [[command]]
 name = "mysqldump"
+writes_cwd = "named"
 description = "MySQL/MariaDB — dumps databases / tables to SQL. Network read of the server; writes the dump to stdout (or to file via shell redirection). Connection target via -h/-u/-p flags."
 url = "https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html"
 researched_version = "MySQL 8.x / MariaDB 11.x"
@@ -78,6 +79,8 @@ valued = [
     "--user", "--where",
     "-S", "-h", "-p", "-P", "-r", "-u", "-w",
 ]
+
+examples_safe = ["mysqldump -r ./dump.sql mydb"]
 
 [command.path_gate]
 flags = { "--pid-file" = "write", "--result-file" = "write", "-r" = "write", "--tab" = "write", "--plugin-dir" = "exec", "--server-public-key-path" = "read", "--ssl-ca" = "read", "--ssl-capath" = "read_tree", "--ssl-cert" = "read", "--ssl-key" = "read" }

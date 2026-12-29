@@ -28,5 +28,7 @@ valued = [
     "/win32icon", "/win32res",
 ]
 
+examples_safe = ["mcs ./Program.cs"]
+
 [command.path_gate]
 flags = { "/keyfile" = "read" }

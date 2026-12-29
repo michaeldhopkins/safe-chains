@@ -122,6 +122,8 @@ valued = [
     "-d", "-h", "-p", "-s",
 ]
 
+examples_safe = ["pg_receivewal -D ./wal"]
+
 [command.path_gate]
 flags = { "--directory" = "write", "-D" = "write" }
 
@@ -147,6 +149,8 @@ valued = [
     "-E", "-F", "-I", "-P", "-S", "-U",
     "-d", "-f", "-o", "-p", "-s",
 ]
+
+examples_safe = ["pg_recvlogical -f ./changes.sql"]
 
 [command.path_gate]
 flags = { "--file" = "write", "-f" = "write" }
@@ -196,6 +200,8 @@ valued = [
     "-B", "-D", "-O", "-P", "-U",
     "-b", "-d", "-j", "-o", "-p", "-s",
 ]
+
+examples_safe = ["pg_upgrade -d ./old -D ./new"]
 
 [command.path_gate]
 flags = { "--new-datadir" = "write", "-D" = "write", "--socketdir" = "write", "-s" = "write", "--old-datadir" = "read", "-d" = "read", "--new-bindir" = "exec", "-B" = "exec", "--old-bindir" = "exec", "-b" = "exec" }

@@ -29,5 +29,7 @@ valued = [
     "-h", "-n", "-o", "-p", "-u",
 ]
 
+examples_safe = ["mongostat --config ./mongo.conf"]
+
 [command.path_gate]
 flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read" }

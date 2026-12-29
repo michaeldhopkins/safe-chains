@@ -5,6 +5,8 @@ url = "https://developer.hashicorp.com/consul/commands"
 researched_version = "Consul 1.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["consul members -token-file ./token"]
+
 [command.path_gate]
 flags = { "-token-file" = "read" }
 

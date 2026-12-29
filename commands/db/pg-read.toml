@@ -99,6 +99,8 @@ bare = true
 standalone = ["--help", "--version", "-?", "-V"]
 valued = ["--filename", "--secs-per-test", "-f", "-s"]
 
+examples_safe = ["pg_test_fsync -f ./test_fsync.out"]
+
 [command.path_gate]
 flags = { "--filename" = "write", "-f" = "write" }
 

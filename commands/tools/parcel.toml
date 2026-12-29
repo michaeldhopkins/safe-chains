@@ -5,6 +5,8 @@ url = "https://parceljs.org/"
 researched_version = "parcel 2.x"
 bare_flags = ["--help", "--version", "-h", "-v", "-V"]
 
+examples_safe = ["parcel build --dist-dir ./dist"]
+
 [command.path_gate]
 flags = { "--cache-dir" = "write", "--dist-dir" = "write" }
 

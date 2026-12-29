@@ -28,5 +28,7 @@ valued = [
     "-h", "-n", "-p", "-u",
 ]
 
+examples_safe = ["mongotop --config ./mongo.conf"]
+
 [command.path_gate]
 flags = { "--sslCAFile" = "read", "--sslCRLFile" = "read", "--sslPEMKeyFile" = "read", "--tlsCAFile" = "read", "--tlsCertificateKeyFile" = "read", "--config" = "read" }

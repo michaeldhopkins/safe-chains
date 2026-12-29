@@ -5,6 +5,8 @@ url = "https://caddyserver.com/docs/command-line"
 researched_version = "caddy 2.x"
 bare_flags = ["--help", "--version", "-h", "-v"]
 
+examples_safe = ["caddy manpage --directory ./man"]
+
 [command.path_gate]
 flags = { "--directory" = "write" }
 

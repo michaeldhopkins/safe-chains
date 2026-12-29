@@ -3,10 +3,12 @@ name = "periphery"
 description = "Static analysis tool that identifies unused code in Swift projects. The scan subcommand invokes xcodebuild or swift build to produce an index store, then analyzes it for unreferenced declarations — this means scan executes arbitrary build scripts, build phases, and package plugins unless --skip-build is used. Periphery never modifies source code and has no auto-removal feature. check-update makes a GitHub API call. clear-cache deletes Periphery's local cache directory. --write-baseline and --write-results write report files to user-specified paths. Actively maintained with roughly monthly releases."
 url = "https://github.com/peripheryapp/periphery"
 bare_flags = ["--help", "--version", "-V", "-h"]
+examples_safe = ["periphery scan --write-results ./unused.txt"]
 
 [[command.sub]]
 name = "scan"
 level = "SafeRead"
+writes_cwd = "named"
 write_flags = ["--write-baseline", "--write-results"]
 standalone = [
     "--bazel", "--bazel-check-visibility",

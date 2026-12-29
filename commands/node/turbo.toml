@@ -26,6 +26,7 @@ flags = { "--out-dir" = "write", "--profile" = "write" }
 [[command.sub]]
 name = "run"
 level = "SafeRead"
+writes_cwd = "named"
 write_flags = ["--profile"]
 tolerate_unknown_short = true
 standalone = [

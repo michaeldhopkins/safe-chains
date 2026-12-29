@@ -100,6 +100,7 @@ nested_bare = false
 [[command.sub.sub]]
 name = "diff"
 level = "SafeWrite"
+writes_cwd = "source"
 standalone = ["--dry-run", "--edit", "--exec", "--format", "--help", "--lock", "-h"]
 valued = ["--config", "--dev-url", "--dir", "--env", "--exclude", "--format", "--lock-timeout", "--qualifier", "--schema", "--to", "-c"]
 
@@ -111,6 +112,7 @@ valued = ["--config", "--dir", "--env", "--format", "--url", "-c", "-u"]
 [[command.sub.sub]]
 name = "hash"
 level = "SafeWrite"
+writes_cwd = "source"
 standalone = ["--force", "--help", "-h"]
 valued = ["--config", "--dir", "--env", "-c"]
 

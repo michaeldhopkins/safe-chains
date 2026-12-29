@@ -1,5 +1,6 @@
 [[command]]
 name = "hurl"
+writes_cwd = "named"
 description = "Hurl — runs HTTP requests defined in plain-text .hurl files. Bare invocation reads .hurl files and executes HTTP requests (network). --test runs assertions and exits non-zero on failure. --output/-o, --report-html, --report-junit, --report-tap, --report-json, --cookie-jar/-c, and --curl write files or directories on disk. --variables-file, --secrets-file, --netrc-file, --key, --cert/-E, --cacert, --pinnedpubkey, --cookie/-b, --unix-socket, and --file-root read local files, credentials, or directory trees. Actively maintained (8.x)."
 url = "https://hurl.dev/docs/manual.html"
 researched_version = "Hurl 8.0.1 (2026-04-29)"
