@@ -245,6 +245,16 @@ pub(crate) fn flag_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     walk::flag_given(tokens, standalone, valued, tolerance, wanted)
 }
 
+pub(crate) fn flag_may_be_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &[Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+    wanted: &[String],
+) -> bool {
+    walk::flag_may_be_given(tokens, standalone, valued, tolerance, wanted)
+}
+
 #[cfg(test)]
 mod spelling_tests;
 

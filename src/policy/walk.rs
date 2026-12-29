@@ -334,6 +334,30 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
     }
 
     fn flag_given_from_either(&self, tokens: &[Token], split: usize, wanted: &[String]) -> bool {
+        self.flag_from_either(tokens, split, wanted, false)
+    }
+
+    fn flag_may_be_given(&self, tokens: &[Token], wanted: &[String]) -> bool {
+        let mut i = 1;
+        while i < tokens.len() {
+            let t = tokens[i].as_str();
+            if t == "--" {
+                return false;
+            }
+            if self.token_matches_wanted(t, wanted) {
+                return true;
+            }
+            match self.step_one(tokens, i) {
+                Step::EndOfOptions | Step::Refused => return false,
+                Step::Positional => i += 1,
+                Step::Next(words) => i += words,
+                Step::Either => return self.flag_from_either(tokens, i, wanted, true),
+            }
+        }
+        false
+    }
+
+    fn flag_from_either(&self, tokens: &[Token], split: usize, wanted: &[String], any_parse: bool) -> bool {
         let n = tokens.len();
         let mut dp = vec![false; n + 1];
         for k in (split + 1..n).rev() {
@@ -347,11 +371,12 @@ impl<S: FlagSet + ?Sized, V: FlagSet + ?Sized> FlagWalk<'_, S, V> {
                     Step::EndOfOptions | Step::Refused => false,
                     Step::Positional => dp[k + 1],
                     Step::Next(words) => dp[(k + words).min(n)],
+                    Step::Either if any_parse => dp[k + 1] || dp[(k + 2).min(n)],
                     Step::Either => dp[k + 1] && dp[(k + 2).min(n)],
                 }
             };
         }
-        dp[split + 1] && dp[(split + 2).min(n)]
+        if any_parse { dp[split + 1] || dp[(split + 2).min(n)] } else { dp[split + 1] && dp[(split + 2).min(n)] }
     }
 }
 
@@ -393,4 +418,14 @@ pub(super) fn flag_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
     wanted: &[String],
 ) -> bool {
     FlagWalk { standalone, valued, tolerance }.flag_given(tokens, wanted)
+}
+
+pub(super) fn flag_may_be_given<S: FlagSet + ?Sized, V: FlagSet + ?Sized>(
+    tokens: &[Token],
+    standalone: &S,
+    valued: &V,
+    tolerance: FlagTolerance,
+    wanted: &[String],
+) -> bool {
+    FlagWalk { standalone, valued, tolerance }.flag_may_be_given(tokens, wanted)
 }

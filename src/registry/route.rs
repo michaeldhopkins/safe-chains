@@ -1,5 +1,5 @@
 use crate::parse::Token;
-use crate::policy::FlagSet;
+use crate::policy::{FlagTolerance, UnknownTolerance};
 use crate::verdict::{SafetyLevel, Verdict};
 mod credential_args;
 pub(super) mod delegate;
@@ -160,7 +160,7 @@ fn dispatch_kind(tokens: &[Token], kind: &DispatchKind, handlers: &HandlerMap) -
                     credential: credential_first_arg,
                 },
             );
-            promote_branching_write_flags(tokens, pre_valued, write_flags, verdict)
+            promote_branching_write_flags(tokens, pre_standalone, pre_valued, write_flags, verdict)
         }
         DispatchKind::WriteFlagged { policy, base_level, write_flags } => {
             if !check_owned(tokens, policy) {
@@ -355,60 +355,30 @@ pub(super) fn dispatch_fallback(tokens: &[Token], spec: &FallbackSpec) -> Verdic
     write_flagged(tokens, &spec.policy, spec.level, &spec.write_flags)
 }
 
-fn promote_branching_write_flags(tokens: &[Token], valued: &[String], write_flags: &[String], verdict: Verdict) -> Verdict {
+fn promote_branching_write_flags(
+    tokens: &[Token],
+    standalone: &[String],
+    valued: &[String],
+    write_flags: &[String],
+    verdict: Verdict,
+) -> Verdict {
     let Verdict::Allowed(base) = verdict else {
         return verdict;
     };
     if write_flags.is_empty() || base >= SafetyLevel::SafeWrite {
         return verdict;
     }
-    if has_write_flag(tokens, valued, write_flags) { Verdict::Allowed(SafetyLevel::SafeWrite) } else { verdict }
-}
-
-/// `base`, or `SafeWrite` when any of `write_flags` is present (bare, `--flag=value`, glued
-/// `-oFILE`, or inside a short flag cluster like `-Xo FILE`).
-fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, write_flags: &[String]) -> Verdict {
-    Verdict::Allowed(if has_write_flag(tokens, &policy.valued, write_flags) { SafetyLevel::SafeWrite } else { base })
-}
-
-fn has_write_flag(tokens: &[Token], valued: &[String], write_flags: &[String]) -> bool {
-    let mut skip_next = false;
-    for t in &tokens[1..] {
-        if skip_next {
-            skip_next = false;
-            continue;
-        }
-        let s = t.as_str();
-        if s == "--" {
-            break;
-        }
-        if write_flags.iter().any(|f| s == f || s.starts_with(&format!("{f}="))) {
-            return true;
-        }
-        if s.starts_with("--") {
-            let head = s.split_once('=').map_or(s, |(h, _)| h);
-            if !s.contains('=') && valued.contains_flag(head) {
-                skip_next = true;
-            }
-            continue;
-        }
-        if let Some(cluster) = s.strip_prefix('-').filter(|c| !c.is_empty()) {
-            let mut chars = cluster.chars().peekable();
-            while let Some(c) = chars.next() {
-                let short = format!("-{c}");
-                if write_flags.iter().any(|f| f == &short) {
-                    return true;
-                }
-                if valued.contains_flag(&short) {
-                    if chars.peek().is_none() {
-                        skip_next = true;
-                    }
-                    break;
-                }
-            }
-        }
+    let tolerance = FlagTolerance { unknown: UnknownTolerance::Both, ..FlagTolerance::strict() };
+    if crate::policy::flag_may_be_given(tokens, standalone, valued, tolerance, write_flags) {
+        Verdict::Allowed(SafetyLevel::SafeWrite)
+    } else {
+        verdict
     }
-    false
+}
+
+/// `base`, or `SafeWrite` when any of `write_flags` may be present under any parse of the flags.
+fn write_flagged(tokens: &[Token], policy: &OwnedPolicy, base: SafetyLevel, write_flags: &[String]) -> Verdict {
+    Verdict::Allowed(if super::policy::flag_may_be_given(tokens, policy, write_flags) { SafetyLevel::SafeWrite } else { base })
 }
 
 #[cfg(test)]

@@ -362,6 +362,12 @@ pub(super) fn flag_given(tokens: &[Token], policy: &OwnedPolicy, wanted: &[Strin
     crate::policy::flag_given(tokens, policy.standalone.as_slice(), policy.valued.as_slice(), policy.tolerance, wanted)
 }
 
+pub(super) fn flag_may_be_given(tokens: &[Token], policy: &OwnedPolicy, wanted: &[String]) -> bool {
+    let attached = super::optional_word::with_attached_count(tokens, &policy.optional_word);
+    let tokens = attached.as_deref().unwrap_or(tokens);
+    crate::policy::flag_may_be_given(tokens, policy.standalone.as_slice(), policy.valued.as_slice(), policy.tolerance, wanted)
+}
+
 /// Returns the first non-flag token after `tokens[0]`, treating the
 /// policy's `valued` flags as consuming the next argument and its
 /// `standalone` flags as zero-arg. `--` ends flag scanning. `-` is a
@@ -692,6 +698,18 @@ mod flag_given_tests {
         assert!(!flag_given(&toks(&["-statsonly"]), &words, &want("-s")));
         assert!(flag_given(&toks(&["-", "bash"]), &jj_like(None), &want("-")));
         assert!(!flag_given(&toks(&["--", "-"]), &jj_like(None), &want("-")));
+    }
+
+    #[test]
+    fn flag_may_be_given_detects_write_flags_past_dual_and_optional_flags() {
+        use crate::verdict::{SafetyLevel, Verdict};
+        assert_eq!(crate::command_verdict("code --add --add-mcp"), Verdict::Allowed(SafetyLevel::SafeWrite));
+        assert_eq!(
+            crate::command_verdict("gotestsum --rerun-fails --rerun-fails-report ./rerun.txt"),
+            Verdict::Allowed(SafetyLevel::SafeWrite),
+        );
+        assert_eq!(crate::command_verdict("ab -g./out.tsv https://example.com/"), Verdict::Allowed(SafetyLevel::SafeWrite));
+        assert_eq!(crate::command_verdict("ab -kg ./out.tsv https://example.com/"), Verdict::Allowed(SafetyLevel::SafeWrite));
     }
 
     #[test]
