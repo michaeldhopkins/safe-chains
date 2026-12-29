@@ -661,6 +661,10 @@ owed = [
   "a_store_inside_parentheses_is_refused_unless_they_close_a_time_conversion",
   "no_format_makes_the_scan_panic",
 ]
+"src/handlers/codesign.rs" = [
+  "src/handlers/codesign.rs::output_options_never_write_outside_workspace_or_stay_inert",
+  "src/handlers/codesign.rs::worktree_output_options_promote_to_safe_write",
+]
 "src/handlers/tilt.rs" = [
   "get_with_random_resource_is_safe_read",
   "describe_with_random_resource_is_safe_read",

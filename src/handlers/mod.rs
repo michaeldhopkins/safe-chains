@@ -25,6 +25,7 @@ mod ancestor_code;
 pub mod android;
 mod cargo_doc_config;
 mod cargo_runs_this;
+pub mod codesign;
 pub(crate) mod compile;
 pub mod coreutils;
 pub mod df;
@@ -90,6 +91,7 @@ pub fn custom_cmd_handlers() -> HashMap<&'static str, HandlerFn> {
         ("hadolint", hadolint::check_hadolint as HandlerFn),
         ("just", just::check_just as HandlerFn),
         ("awk", coreutils::awk::check_awk as HandlerFn),
+        ("codesign", codesign::check_codesign as HandlerFn),
         ("curl", network::is_safe_curl as HandlerFn),
         ("df", df::check_df as HandlerFn),
         ("fd", fd::check_fd as HandlerFn),
