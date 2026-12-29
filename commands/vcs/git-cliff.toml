@@ -5,8 +5,19 @@ url = "https://git-cliff.org/"
 researched_version = "2.14.0"
 require_any = ["--no-exec"]
 optional_word = ["--bump"]
-examples_safe = ["git-cliff --bump --no-exec", "git-cliff --bump major --no-exec"]
-examples_denied = ["git-cliff --bump --output --no-exec"]
+examples_safe = [
+    "git-cliff --bump --no-exec",
+    "git-cliff --bump major --no-exec",
+    "git-cliff --no-exec --config ./cliff.toml",
+    "git-cliff --no-exec -r . -w .",
+]
+examples_denied = [
+    "git-cliff --bump --output --no-exec",
+    "git-cliff --no-exec --config ~/.ssh/id_rsa",
+    "git-cliff --no-exec --from-context ~/.ssh/id_rsa",
+    "git-cliff --no-exec --repository ~",
+    "git-cliff --no-exec --workdir ~",
+]
 standalone = [
     "--bumped-version", "--current",
     "--help", "--latest",
@@ -30,3 +41,7 @@ valued = [
     "--workdir",
     "-b", "-c", "-r", "-s", "-t", "-w",
 ]
+
+[command.path_gate]
+positional = "read_tree"
+flags = { "--config" = "read", "-c" = "read", "--from-context" = "read", "--repository" = "read_tree", "-r" = "read_tree", "--workdir" = "read_tree", "-w" = "read_tree", "--body" = "ignore", "-b" = "ignore", "--count-tags" = "ignore", "--exclude-path" = "ignore", "--ignore-tags" = "ignore", "--include-path" = "ignore", "--skip-commit" = "ignore", "--skip-tags" = "ignore", "--sort" = "ignore", "--strip" = "ignore", "-s" = "ignore", "--tag" = "ignore", "-t" = "ignore", "--tag-pattern" = "ignore", "--with-commit" = "ignore", "--with-tag-message" = "ignore" }

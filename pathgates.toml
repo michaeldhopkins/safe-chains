@@ -933,6 +933,10 @@ positional = "read"
 positional = "write"
 flags = { "-b" = "ignore", "--initial-branch" = "ignore", "--object-format" = "ignore", "--ref-format" = "ignore" }
 
+[roles."git cliff"]
+positional = "read_tree"
+flags = { "--config" = "read", "-c" = "read", "--from-context" = "read", "--repository" = "read_tree", "-r" = "read_tree", "--workdir" = "read_tree", "-w" = "read_tree", "--body" = "ignore", "-b" = "ignore", "--count-tags" = "ignore", "--exclude-path" = "ignore", "--ignore-tags" = "ignore", "--include-path" = "ignore", "--skip-commit" = "ignore", "--skip-tags" = "ignore", "--sort" = "ignore", "--strip" = "ignore", "-s" = "ignore", "--tag" = "ignore", "-t" = "ignore", "--tag-pattern" = "ignore", "--with-commit" = "ignore", "--with-tag-message" = "ignore" }
+
 [roles."swift-format format"]
 positional = "write"
 flags = { "--assume-filename" = "read", "--configuration" = "read", "--enable-experimental-feature" = "ignore", "--lines" = "ignore", "--offsets" = "ignore" }
