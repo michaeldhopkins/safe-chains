@@ -52,12 +52,16 @@ fn just_search_directory_operands_and_env_vars_are_judged_as_code() {
         ("just --list", SafetyLevel::Inert),
         ("just --list --list-submodules", SafetyLevel::Inert),
         ("just --list-submodules --list", SafetyLevel::Inert),
-        ("just --evaluate", SafetyLevel::Inert),
-        ("just --evaluate foo", SafetyLevel::Inert),
-        ("just --evaluate PREFIX=/usr/local", SafetyLevel::Inert),
-        ("just PREFIX=/usr/local --evaluate", SafetyLevel::Inert),
-        ("just --evaluate FOO=bar BAR=/opt/pkg", SafetyLevel::Inert),
-        ("just -f ./justfile --evaluate", SafetyLevel::Inert),
+        ("just --dump", SafetyLevel::Inert),
+        ("just --summary", SafetyLevel::Inert),
+        ("just --variables", SafetyLevel::Inert),
+        ("just --evaluate", SafetyLevel::SafeWrite),
+        ("just --evaluate foo", SafetyLevel::SafeWrite),
+        ("just --evaluate PREFIX=/usr/local", SafetyLevel::SafeWrite),
+        ("just PREFIX=/usr/local --evaluate", SafetyLevel::SafeWrite),
+        ("just --evaluate FOO=bar BAR=/opt/pkg", SafetyLevel::SafeWrite),
+        ("just -f ./justfile --evaluate", SafetyLevel::SafeWrite),
+        ("just --dump --evaluate", SafetyLevel::SafeWrite),
         ("just ./sub/ --list", SafetyLevel::Inert),
         ("JUST_JUSTFILE=./justfile just --list", SafetyLevel::SafeWrite),
         ("JUST_WORKING_DIRECTORY=./sub just --list", SafetyLevel::SafeWrite),
@@ -67,4 +71,38 @@ fn just_search_directory_operands_and_env_vars_are_judged_as_code() {
     for (cmd, expected) in allowed {
         assert_eq!(in_project(cmd), Verdict::Allowed(expected), "must allow: {cmd}");
     }
+}
+
+#[test]
+fn just_evaluate_does_not_approve_at_paranoid_reader_or_editor_levels() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path().canonicalize().expect("canon");
+    let proj = home.join("projects/app");
+    std::fs::create_dir_all(&proj).expect("mkdir proj");
+    let proj_str = proj.to_string_lossy().into_owned();
+
+    let run = |level: &str, cmd: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_safe-chains"))
+            .env_clear()
+            .env("HOME", &home)
+            .env("PATH", "/usr/bin:/bin")
+            .current_dir(&proj)
+            .args(["--level", level, "--cwd", &proj_str, "--root", &proj_str, cmd])
+            .output()
+            .expect("run safe-chains")
+            .status
+            .code()
+            .unwrap_or(-1)
+    };
+
+    for level in ["paranoid", "reader", "editor"] {
+        for cmd in ["just --evaluate", "just -f ./justfile --evaluate", "just --dump --evaluate"] {
+            assert_ne!(run(level, cmd), 0, "`{cmd}` must not approve at --level {level}");
+        }
+    }
+    assert_eq!(run("developer", "just --evaluate"), 0);
+    for cmd in ["just --list", "just --list --list-submodules", "just --dump", "just --summary", "just --variables"] {
+        assert_eq!(run("paranoid", cmd), 0, "`{cmd}` must still approve at paranoid");
+    }
+    assert_ne!(run("developer", "just --list-submodules"), 0);
 }

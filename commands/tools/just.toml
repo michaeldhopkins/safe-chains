@@ -1,11 +1,32 @@
 [[command]]
 name = "just"
-description = "A command runner that reads recipes from a justfile and runs them as shell commands. A recipe runs arbitrary code with the user's permissions. A backtick assignment is shell too, and just runs it when evaluating variables: --evaluate prints those values, so it runs the shell rather than only displaying the file. Per casey/just v1.60.0 src/positional.rs and src/arguments.rs, a positional equal to `.`, `..`, or containing `/` sets the search directory (everything up to and including the last `/`) where just looks for a justfile; -f/--justfile (and `-` for stdin) and -d/--working-directory also select the justfile or directory. The JUST_* environment variables from src/arguments.rs that select code, a folder, a binary, or a write directory are JUST_JUSTFILE, JUST_WORKING_DIRECTORY, JUST_GLOBAL_FALLBACK_JUSTFILE, JUST_JUSTFILE_NAME, JUST_DOTENV_COMMAND, JUST_CHOOSER, JUST_CYGPATH, and JUST_TEMPDIR (other JUST_* variables control formatting, verbosity, or cap upward search). just does not use the network. Releases are frequent, roughly every one to two weeks and now at v1.60.0, with new flags added regularly."
+description = "A command runner that reads recipes from a justfile and runs them as shell commands. A recipe runs arbitrary code with the user's permissions. Per casey/just v1.60.0 src/subcommand.rs, src/compiler.rs, src/evaluator.rs, src/justfile.rs, src/positional.rs, and src/arguments.rs: Subcommand::Evaluate (--evaluate) calls justfile.run -> evaluate_scopes -> Evaluator::evaluate_assignments with an ExecutionContext, which executes backtick assignments, shell() and read() functions, and dotenv loading. By contrast, Subcommand::Dump (--dump), Subcommand::List (--list/-l, with --list-submodules expanding submodule listings in list_module), Subcommand::Summary (--summary), and Subcommand::Variables (--variables) only run Compiler::compile, where Evaluator::evaluate_const_assignments runs with context: None and Expression::Backtick and Expression::Call immediately fail with ConstError, so none of those four subcommands can run a backtick, function call, or recipe; they only read and parse the justfile and its imported/module files. --list-submodules is a modifier flag rather than a subcommand, so passing it alone falls through to Subcommand::Run and runs the default recipe. A positional equal to `.`, `..`, or containing `/` sets the search directory (everything up to and including the last `/`) where just looks for a justfile; -f/--justfile (and `-` for stdin) and -d/--working-directory also select the justfile or directory. The JUST_* environment variables from src/arguments.rs that select code, a folder, a binary, or a write directory are JUST_JUSTFILE, JUST_WORKING_DIRECTORY, JUST_GLOBAL_FALLBACK_JUSTFILE, JUST_JUSTFILE_NAME, JUST_DOTENV_COMMAND, JUST_CHOOSER, JUST_CYGPATH, and JUST_TEMPDIR (other JUST_* variables control formatting, verbosity, or cap upward search). just does not use the network. Releases are frequent, roughly every one to two weeks and now at v1.60.0, with new flags added regularly."
 url = "https://just.systems/man/en/"
-researched_version = "just v1.60.0 (casey/just src/arguments.rs, src/positional.rs)"
-level = "Inert"
+researched_version = "just v1.60.0 (casey/just src/subcommand.rs, src/compiler.rs, src/evaluator.rs, src/arguments.rs, src/positional.rs)"
+handler = "just"
+doc_body = """
+- Inspection modes: `--dump`, `--list`, `-l`, `--summary`, `--variables` (with optional `--list-submodules`, `--unsorted`, `-u`, `--color`, `--dump-format`, `--list-heading`, `--list-prefix`, `-f`, `--justfile`)
+- Project evaluation: `--evaluate` (with the same options, evaluated as project code)
+- Bare `--help`
+"""
+examples_safe = [
+    "just --list",
+    "just --dump",
+    "just --summary",
+    "just --variables",
+    "just --list --list-submodules",
+    "just -f ./justfile --evaluate",
+]
+examples_denied = [
+    "just --list-submodules",
+    "just /tmp/evil/ --evaluate",
+    "just .. --evaluate",
+    "just -f /tmp/evil --evaluate",
+    "just -f - --evaluate",
+]
+
+[command.handler_policy.policy]
 bare = false
-require_any = ["--dump", "--evaluate", "--list", "--summary", "--variables", "-l"]
 standalone = [
     "--dump", "--evaluate", "--help", "--list", "--list-submodules",
     "--summary", "--unsorted", "--variables", "--version",
@@ -16,16 +37,12 @@ valued = [
     "--list-prefix",
     "-f",
 ]
-examples_safe = [
-    "just --list",
-    "just -f ./justfile --evaluate",
-]
-examples_denied = [
-    "just /tmp/evil/ --evaluate",
-    "just .. --evaluate",
-    "just -f /tmp/evil --evaluate",
-    "just -f - --evaluate",
-]
+
+[command.handler_policy.read_modes]
+standalone = ["--dump", "--list", "--summary", "--variables", "-l"]
+
+[command.handler_policy.exec_modes]
+standalone = ["--evaluate"]
 
 [command.path_gate]
 positional = "exec"

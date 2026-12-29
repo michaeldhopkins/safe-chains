@@ -494,6 +494,10 @@ owed = [
   "appending_a_non_history_token_keeps_has_history",
 ]
 "src/handlers/interpreter.rs" = ["src/handler_property_tests.rs::interpreter_commands_deny_shell_escapes"]
+"src/handlers/just.rs" = [
+  "evaluate_always_requires_developer_and_never_approves_below_it",
+  "inspection_modes_without_evaluate_stay_inert",
+]
 "src/handlers/jvm/jar.rs" = [
   "a_short_flag_containing_a_forbidden_letter_is_not_list_mode",
   "a_long_flag_is_list_mode_only_when_it_equals_dash_dash_list",

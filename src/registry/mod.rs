@@ -528,6 +528,22 @@ pub fn check_handler_policy(cmd_name: &str, key: &str, tokens: &[Token]) -> bool
     route::check_handler_policy_owned(tokens, policy)
 }
 
+pub fn handler_policy_flag_given(cmd_name: &str, policy_key: &str, flags_key: &str, tokens: &[Token]) -> bool {
+    let Some(spec) = spec_by_name(cmd_name) else {
+        return false;
+    };
+    let DispatchKind::Custom { handler_policies, .. } = &spec.kind else {
+        return false;
+    };
+    let Some(policy) = handler_policies.get(policy_key) else {
+        return false;
+    };
+    let Some(wanted) = handler_policies.get(flags_key) else {
+        return false;
+    };
+    policy::flag_given(tokens, policy, &wanted.standalone)
+}
+
 /// Returns true iff this invocation is tagged eval-safe — meaning its
 /// stdout is documented shell-init code that can safely be substituted
 /// inside `eval "$(...)"`.
