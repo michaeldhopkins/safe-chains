@@ -348,11 +348,11 @@ const PLAIN_VALUE_FLAGS: &[(&str, &[&str])] = &[
             "--backups", "--certificate-type", "--ciphers", "--connect-timeout", "--cookies", "--cut-dirs", "--dns-servers",
             "--dns-timeout", "--domains", "--exclude-directories", "--exclude-domains", "--follow-tags", "--ftp-password", "--ftp-user",
             "--header", "--http-password", "--http-user", "--ignore-tags", "--include-directories", "--level", "--limit-rate",
-            "--local-encoding", "--max-redirect", "--password", "--prefer-family", "--preferred-location",
-            "--private-key-type", "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer",
-            "--regex-type", "--reject", "--reject-regex", "--remote-encoding", "--report-speed", "--restrict-file-names",
-            "--retry-on-http-error", "--secure-protocol", "--start-pos", "--timeout", "--tries", "--user", "--user-agent", "--wait",
-            "--waitretry", "--warc-header", "--warc-max-size", "-A", "-B", "-D", "-I", "-Q", "-R", "-T", "-U", "-X", "-l", "-t", "-w",
+            "--local-encoding", "--max-redirect", "--password", "--prefer-family", "--preferred-location", "--private-key-type",
+            "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer", "--regex-type", "--reject",
+            "--reject-regex", "--remote-encoding", "--report-speed", "--restrict-file-names", "--retry-on-http-error", "--secure-protocol",
+            "--start-pos", "--timeout", "--tries", "--user", "--user-agent", "--wait", "--waitretry", "--warc-header", "--warc-max-size",
+            "-A", "-B", "-D", "-I", "-Q", "-R", "-T", "-U", "-X", "-l", "-t", "-w",
         ],
     ),
     (
@@ -390,8 +390,8 @@ const PLAIN_VALUE_FLAGS: &[(&str, &[&str])] = &[
     (
         "xh",
         &[
-            "--auth", "--auth-type", "--bearer", "--max-redirects", "--print", "--proxy", "--ssl", "--style", "--timeout", "-A",
-            "-a", "-p", "-s",
+            "--auth", "--auth-type", "--bearer", "--max-redirects", "--print", "--proxy", "--ssl", "--style", "--timeout", "-A", "-a",
+            "-p", "-s",
         ],
     ),
     ("scp", &["-J", "-P", "-X", "-c", "-l"]),
@@ -454,7 +454,10 @@ const FILE_OR_FOLDER_WRITE_FLAGS: &[(&str, &[&str])] = &[
 const PROGRAM_FLAGS_REMOVED: &[(&str, &[&str])] = &[
     (
         "wget",
-        &["--use-askpass", "--config", "-e", "--execute", "-i", "--input-file", "--input-metalink", "--post-data", "--post-file", "--body-data", "--body-file", "--method"],
+        &[
+            "--use-askpass", "--config", "-e", "--execute", "-i", "--input-file", "--input-metalink", "--post-data", "--post-file",
+            "--body-data", "--body-file", "--method",
+        ],
     ),
     ("xh", &["--raw", "--method"]),
     ("http", &["--raw"]),

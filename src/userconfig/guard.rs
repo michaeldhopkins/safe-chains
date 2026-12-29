@@ -53,8 +53,8 @@ pub(crate) const AGENT_COMMANDS: &[&str] = &[
 
 /// Commands that run another command with elevated or administrator privileges.
 pub(crate) const ELEVATION_COMMANDS: &[&str] = &[
-    "doas", "dzdo", "gksu", "gksudo", "kdesu", "kdesudo", "ksu", "machinectl", "osascript", "pbrun", "pfexec", "pkexec", "run0",
-    "runuser", "su", "sudo", "sudoedit",
+    "doas", "dzdo", "gksu", "gksudo", "kdesu", "kdesudo", "ksu", "machinectl", "osascript", "pbrun", "pfexec", "pkexec", "run0", "runuser",
+    "su", "sudo", "sudoedit",
 ];
 
 pub(super) fn basename_lower(name: &str) -> String {

@@ -133,8 +133,8 @@ pub(crate) const WGET: FlagTable = FlagTable {
     valued: &[
         "--append-output", "--certificate", "--certificate-type", "--ciphers", "--connect-timeout", "--crl-file", "--directory-prefix",
         "--dns-timeout", "--ftp-password", "--ftp-user", "--header", "--hsts-file", "--http-password", "--http-user", "--limit-rate",
-        "--load-cookies", "--max-redirect", "--output-document", "--output-file", "--password", "--prefer-family",
-        "--private-key", "--private-key-type", "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer",
+        "--load-cookies", "--max-redirect", "--output-document", "--output-file", "--password", "--prefer-family", "--private-key",
+        "--private-key-type", "--progress", "--proxy-password", "--proxy-user", "--quota", "--read-timeout", "--referer",
         "--retry-on-http-error", "--secure-protocol", "--start-pos", "--timeout", "--tries", "--user", "--user-agent", "--wait",
         "--waitretry", "-O", "-P", "-Q", "-T", "-U", "-a", "-o", "-t", "-w",
     ],

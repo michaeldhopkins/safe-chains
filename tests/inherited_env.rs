@@ -67,7 +67,8 @@ fn inherited_rails_and_rake_env_vars_refuse_dangerous_values() {
         "bundle exec rake -T", "bundle exec rails routes",
     ];
     let test_only_envs: &[(&str, &str)] = &[("RAILS_ENV", "development"), ("RACK_ENV", "development")];
-    let non_local_envs: &[(&str, &str)] = &[("RAILS_ENV", "production"), ("RACK_ENV", "production"), ("DATABASE_URL", "postgres://prod/app")];
+    let non_local_envs: &[(&str, &str)] =
+        &[("RAILS_ENV", "production"), ("RACK_ENV", "production"), ("DATABASE_URL", "postgres://prod/app")];
     for &(key, val) in test_only_envs {
         for cmd in test_commands {
             assert_eq!(run_cli(home.path(), &proj, &[(key, Some(val))], cmd), 1, "inherited {key}={val} must ask on `{cmd}`");

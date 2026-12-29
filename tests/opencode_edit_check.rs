@@ -673,7 +673,9 @@ fn folder_edit_targets_holding_protected_files_ask_as_rm_rf_does() {
     let proj = fixture.project.to_string_lossy().into_owned();
     let proj_slash = format!("{proj}/");
     let proj_dot = format!("{proj}/.");
-    for target in [proj.as_str(), proj_slash.as_str(), proj_dot.as_str(), ".", "sub_oc", "sub_oc_json", "sub_git", "sub_sc", "sub_cfg", "sub_bin"] {
+    for target in
+        [proj.as_str(), proj_slash.as_str(), proj_dot.as_str(), ".", "sub_oc", "sub_oc_json", "sub_git", "sub_sc", "sub_cfg", "sub_bin"]
+    {
         assert_eq!(fixture.check(&envs, target), "ask", "edit check on `{target}` must ask");
         assert_eq!(fixture.shell(&envs, &format!("rm -rf {target}")), "ask", "rm -rf `{target}` must ask");
     }

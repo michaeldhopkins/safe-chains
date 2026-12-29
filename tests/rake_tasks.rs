@@ -410,30 +410,13 @@ fn ruby_runner_code_operands_allow_project_files() {
 #[test]
 fn non_local_rails_env_rack_env_and_database_url_refuse_mutating_and_general_tasks() {
     let tasks = [
-        "rake db:migrate",
-        "rails db:migrate",
-        "rake db:prepare",
-        "rails db:prepare",
-        "rake db:schema:load",
-        "rails db:schema:load",
-        "rake assets:clobber",
-        "rails assets:clobber",
-        "rake assets:precompile",
-        "rails assets:precompile",
-        "rake tmp:clear",
-        "rails cache:clear",
-        "rake compile",
-        "rails generate model User",
-        "bundle exec rake db:migrate",
-        "bundle exec rails db:migrate",
+        "rake db:migrate", "rails db:migrate", "rake db:prepare", "rails db:prepare", "rake db:schema:load", "rails db:schema:load",
+        "rake assets:clobber", "rails assets:clobber", "rake assets:precompile", "rails assets:precompile", "rake tmp:clear",
+        "rails cache:clear", "rake compile", "rails generate model User", "bundle exec rake db:migrate", "bundle exec rails db:migrate",
     ];
     for task in tasks {
         for setting in [
-            "RAILS_ENV=production",
-            "RAILS_ENV=staging",
-            "RACK_ENV=production",
-            "RACK_ENV=staging",
-            "DATABASE_URL=postgres://prod/db",
+            "RAILS_ENV=production", "RAILS_ENV=staging", "RACK_ENV=production", "RACK_ENV=staging", "DATABASE_URL=postgres://prod/db",
             "DATABASE_URL=",
         ] {
             for form in [
@@ -460,11 +443,8 @@ fn non_local_rails_env_rack_env_and_database_url_refuse_mutating_and_general_tas
     ] {
         assert_eq!(verdict_in_project(bad_flag), Verdict::Denied, "must deny: {bad_flag}");
     }
-    for ok_flag in [
-        "rails generate model User -e development",
-        "rails generate model User --environment=test",
-        "rails g model User -etest",
-    ] {
+    for ok_flag in ["rails generate model User -e development", "rails generate model User --environment=test", "rails g model User -etest"]
+    {
         assert!(verdict_in_project(ok_flag).is_allowed(), "must allow: {ok_flag}");
     }
 }

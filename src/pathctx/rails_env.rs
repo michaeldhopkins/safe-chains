@@ -296,7 +296,9 @@ fn inherited_env_is_dangerous(mode: RubySettingsMode, mut get: impl FnMut(&str) 
         RubySettingsMode::General => matches!(v, "development" | "test"),
     };
     get("RAKEOPT").as_deref().is_some_and(|v| !v.is_empty())
-        || ["RAILS_ENV", "RACK_ENV"].into_iter().any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && !env_allowed(v)))
+        || ["RAILS_ENV", "RACK_ENV"]
+            .into_iter()
+            .any(|n| get(n).as_deref().is_some_and(|v| !v.is_empty() && !env_allowed(v)))
         || get("DATABASE_URL").as_deref().is_some_and(|v| !v.is_empty())
 }
 
