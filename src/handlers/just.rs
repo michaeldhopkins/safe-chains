@@ -1,6 +1,17 @@
 use crate::parse::Token;
+use crate::policy;
 use crate::registry;
 use crate::verdict::{SafetyLevel, Verdict};
+
+fn mode_given(tokens: &[Token], key: &str) -> bool {
+    let Some((standalone, valued)) = registry::handler_policy_flag_sets("just", "policy") else {
+        return false;
+    };
+    let Some((wanted, _)) = registry::handler_policy_flag_sets("just", key) else {
+        return false;
+    };
+    policy::flag_given(tokens, standalone, valued, policy::FlagTolerance::strict(), wanted)
+}
 
 pub fn check_just(tokens: &[Token]) -> Verdict {
     if tokens.len() == 2 && tokens[1] == "--help" {
@@ -9,10 +20,10 @@ pub fn check_just(tokens: &[Token]) -> Verdict {
     if !registry::check_handler_policy("just", "policy", tokens) {
         return Verdict::Denied;
     }
-    if registry::handler_policy_flag_given("just", "policy", "exec_modes", tokens) {
+    if mode_given(tokens, "exec_modes") {
         return crate::engine::resolve::execute_project_verdict();
     }
-    if registry::handler_policy_flag_given("just", "policy", "read_modes", tokens) {
+    if mode_given(tokens, "read_modes") {
         return Verdict::Allowed(SafetyLevel::Inert);
     }
     Verdict::Denied
