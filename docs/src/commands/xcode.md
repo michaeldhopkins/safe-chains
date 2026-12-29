@@ -32,7 +32,9 @@
 ### `codesign`
 <p class="cmd-url"><a href="https://ss64.com/mac/codesign.html">https://ss64.com/mac/codesign.html</a></p>
 
-- Requires --display, --verify, -d, -v.
+- Display (-d/--display) and verify (-v/--verify) modes; --entitlements (- or :- for stdout, local file for write), -r/--requirements (- for stdout, local file for write), -R/--test-requirement, --deep, --xml, --verbose.
+
+- **Without a subcommand:**
 - Allowed standalone flags: --deep, --display, --verify, --xml, -d, -v, --help, -h, --verbose
 - Allowed valued flags: --entitlements, --requirements, --test-requirement, -R, -r, --verbose
 
@@ -48,6 +50,7 @@
 - `codesign -dv --verbose=4 MyApp.app`
 - `codesign --verbose --verify x`
 - `codesign --verify -R requirement x`
+- `codesign -d --entitlements ./ent.plist MyApp.app`
 
 ### `devicectl`
 <p class="cmd-url"><a href="https://theapplewiki.com/wiki/Devicectl">https://theapplewiki.com/wiki/Devicectl</a></p>
@@ -67,6 +70,7 @@
 
 - `devicectl list devices`
 - `devicectl list preferredDDI`
+- `devicectl --json-output ./devices.json list devices`
 - `devicectl device info details --device 00008132-0001`
 - `devicectl device info apps -d 00008132-0001`
 - `devicectl device info processes --device 00008132-0001`

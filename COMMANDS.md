@@ -205,8 +205,14 @@ Aliases: `7zz`, `7za`
 ### `ab`
 <p class="cmd-url"><a href="https://httpd.apache.org/docs/current/programs/ab.html">https://httpd.apache.org/docs/current/programs/ab.html</a></p>
 
-- Allowed standalone flags: --help, -?, -S, -V, -d, -e, -h, -i, -k, -l, -q, -r, -v, -w
-- Allowed valued flags: -A, -B, -C, -E, -H, -P, -T, -X, -Z, -b, -c, -f, -g, -m, -n, -p, -s, -t, -u, -z
+- Allowed standalone flags: --help, -?, -S, -V, -d, -h, -i, -k, -l, -q, -r, -v, -w
+- Allowed valued flags: -A, -B, -C, -E, -H, -P, -T, -X, -Z, -b, -c, -e, -f, -g, -n, -s, -t, -z
+
+**Examples:**
+
+- `ab -n 10 -c 2 https://example.com/`
+- `ab -g ./out.tsv https://example.com/`
+- `ab -e ./out.csv https://example.com/`
 
 ### `ack`
 <p class="cmd-url"><a href="https://beyondgrep.com/documentation/">https://beyondgrep.com/documentation/</a></p>
@@ -839,7 +845,7 @@ Aliases: `whatis`
 - **board list**: Flags: --help, --watch, -h, -w. Valued: --discovery-timeout, --format
 - **board listall**: Flags: --help, -h. Valued: --format
 - **board search**: Flags: --help, --show-hidden, -h. Valued: --format
-- **compile**: Flags: --clean, --export-binaries, --help, --no-color, --only-compilation-database, --quiet, --show-properties, --verbose, --warnings, -h, -q, -v. Valued: --build-cache-path, --build-path, --build-property, --config-file, --encrypt-key, --export-dir, --fqbn, --input-dir, --input-file, --keys-keychain, --libraries, --library, --log-file, --log-level, --optimize-for-debug, --port, --profile, --programmer, --protocol, --show-properties, --sign-key, --vid-pid, --warnings, --upload. Positional args accepted
+- **compile**: Flags: --clean, --export-binaries, --help, --no-color, --only-compilation-database, --quiet, --show-properties, --verbose, --warnings, -h, -q, -v. Valued: --build-cache-path, --build-path, --build-property, --config-file, --export-dir, --fqbn, --input-dir, --input-file, --libraries, --library, --log-file, --log-level, --optimize-for-debug, --port, --profile, --programmer, --protocol, --show-properties, --vid-pid, --warnings
 - **completion**: Flags: --help, -h. Positional args accepted
 - **config dump**: Flags: --help, -h. Valued: --format
 - **config get**: Flags: --help, -h
@@ -2389,8 +2395,11 @@ Aliases: `@biomejs/biome`
 <p class="cmd-url"><a href="https://github.com/codesenberg/bombardier">https://github.com/codesenberg/bombardier</a></p>
 
 - Allowed standalone flags: --help, --no-print, --version, -h, -k, -l, -q, -v
-- Allowed valued flags: --body, --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --method, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -m, -n, -o, -p, -r, -t
-- Hyphen-prefixed positional arguments accepted
+- Allowed valued flags: --body-file, --cert, --connections, --duration, --fasthttp, --format, --header, --http, --insecure, --key, --latencies, --print, --rate, --requests, --timeout, -H, -T, -c, -d, -f, -i, -n, -o, -p, -r, -t
+
+**Examples:**
+
+- `bombardier -c 10 -n 100 https://example.com/`
 
 ### `borg`
 <p class="cmd-url"><a href="https://borgbackup.readthedocs.io/en/stable/usage/general.html">https://borgbackup.readthedocs.io/en/stable/usage/general.html</a></p>
@@ -3180,7 +3189,7 @@ Aliases: `clang++`
 <p class="cmd-url"><a href="https://clang.llvm.org/extra/clang-tidy/">https://clang.llvm.org/extra/clang-tidy/</a></p>
 
 - Allowed standalone flags: --allow-enabling-analyzer-alpha-checkers, --allow-no-checks, --dump-config, --enable-check-profile, --explain-config, --extra-arg, --extra-arg-before, --fix, --fix-errors, --fix-notes, --format-style, --help, --help-list, --help-list-hidden, --list-checks, --no-output, --quiet, --system-headers, --use-color, --verify-config, --version
-- Allowed valued flags: --checks, --config, --config-file, --export-fixes, --header-filter, --header-filter, --line-filter, --load, --p, --source-filter, --store-check-profile, --vfsoverlay, --warnings-as-errors
+- Allowed valued flags: --checks, --config, --config-file, --export-fixes, --header-filter, --header-filter, --line-filter, --p, --source-filter, --store-check-profile, --vfsoverlay, --warnings-as-errors
 
 ### `claude`
 <p class="cmd-url"><a href="https://docs.anthropic.com/en/docs/claude-code">https://docs.anthropic.com/en/docs/claude-code</a></p>
@@ -3359,7 +3368,9 @@ Aliases: `code-insiders`, `codium`
 ### `codesign`
 <p class="cmd-url"><a href="https://ss64.com/mac/codesign.html">https://ss64.com/mac/codesign.html</a></p>
 
-- Requires --display, --verify, -d, -v.
+- Display (-d/--display) and verify (-v/--verify) modes; --entitlements (- or :- for stdout, local file for write), -r/--requirements (- for stdout, local file for write), -R/--test-requirement, --deep, --xml, --verbose.
+
+- **Without a subcommand:**
 - Allowed standalone flags: --deep, --display, --verify, --xml, -d, -v, --help, -h, --verbose
 - Allowed valued flags: --entitlements, --requirements, --test-requirement, -R, -r, --verbose
 
@@ -3375,6 +3386,7 @@ Aliases: `code-insiders`, `codium`
 - `codesign -dv --verbose=4 MyApp.app`
 - `codesign --verbose --verify x`
 - `codesign --verify -R requirement x`
+- `codesign -d --entitlements ./ent.plist MyApp.app`
 
 ### `codesign_allocate`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/codesign_allocate.1.html">https://keith.github.io/xcode-man-pages/codesign_allocate.1.html</a></p>
@@ -4284,6 +4296,7 @@ Aliases: `dependency-cruise`
 
 - `devicectl list devices`
 - `devicectl list preferredDDI`
+- `devicectl --json-output ./devices.json list devices`
 - `devicectl device info details --device 00008132-0001`
 - `devicectl device info apps -d 00008132-0001`
 - `devicectl device info processes --device 00008132-0001`
@@ -5651,7 +5664,7 @@ Aliases: `flang-new`
 
 - **analyze**: Flags: --congratulate, --current-package, --fatal-infos, --fatal-warnings, --help, --machine, --no-fatal-infos, --no-fatal-warnings, --no-pub, --preamble, --watch, -h. Valued: --cache, --exit-code, --write. Positional args accepted
 - **channel**: Flags: --help, -h. Positional args accepted
-- **config**: Flags: --analytics, --clear-features, --clear-ios-signing-cert, --enable-analytics, --enable-android, --enable-fuchsia, --enable-ios, --enable-linux-desktop, --enable-macos-desktop, --enable-native-assets, --enable-web, --enable-windows-desktop, --help, --list, --no-analytics, --no-enable-android, --no-enable-fuchsia, --no-enable-ios, --no-enable-linux-desktop, --no-enable-macos-desktop, --no-enable-web, --no-enable-windows-desktop, --no-jdk-dir, -h. Valued: --android-sdk, --android-studio-dir, --build-dir, --jdk-dir, --no-android-sdk, --no-android-studio-dir, --no-build-dir
+- **config**: Flags: --help, --list, -h
 - **devices**: Flags: --help, --machine, -h. Valued: --device-discovery-timeout, --device-id, --device-timeout, -d
 - **doctor**: Flags: --help, --android-licenses, --check-for-remote-artifacts, --verbose, -v, -h
 - **emulators**: Flags: --help, -h. Valued: --launch, --name
@@ -6517,7 +6530,7 @@ Aliases: `g++`, `cc`, `c++`
 - **for-each-ref**: Flags: --help, --ignore-case, --include-root-refs, --omit-empty, --perl, --python, --shell, --stdin, --tcl, -h, -p, -s. Valued: --color, --contains, --count, --exclude, --format, --merged, --no-contains, --no-merged, --points-at, --sort
 - **fsck**: Flags: --cache, --connectivity-only, --dangling, --full, --help, --name-objects, --no-cache, --no-connectivity-only, --no-dangling, --no-full, --no-lost-found, --no-name-objects, --no-progress, --no-references, --no-reflogs, --no-root, --no-strict, --no-tags, --no-unreachable, --no-verbose, --progress, --references, --reflogs, --root, --strict, --tags, --unreachable, --verbose, -h, -v
 - **grep**: Flags: --all-match, --and, --basic-regexp, --break, --cached, --column, --count, --exclude-standard, --extended-regexp, --files-with-matches, --files-without-match, --fixed-strings, --full-name, --function-context, --heading, --help, --ignore-case, --index, --invert-match, --line-number, --name-only, --no-color, --null, --only-matching, --perl-regexp, --quiet, --recurse-submodules, --recursive, --show-function, --text, --textconv, --untracked, --word-regexp, -E, -F, -G, -H, -I, -L, -P, -W, -a, -c, -h, -i, -l, -n, -o, -p, -q, -r, -v, -w, -z. Valued: --after-context, --before-context, --color, --context, --file, --max-count, --max-depth, --threads, -A, -B, -C, -e, -f, -m
-- **help**: Positional args accepted
+- **help**: Flags: --aliases, --all, --config, --developer-interfaces, --external-commands, --guides, --help, --no-aliases, --no-external-commands, --no-verbose, --user-interfaces, --verbose, -a, -c, -g, -h, -v
 - **init**: Flags: --bare, --help, --quiet, -h, -q. Valued: -b, --initial-branch, --object-format, --ref-format
 - **log**: Flags: --abbrev-commit, --all, --ancestry-path, --author-date-order, --bisect, --boundary, --branches, --cherry, --cherry-mark, --cherry-pick, --children, --clear-decorations, --compact-summary, --cumulative, --date-order, --dense, --do-walk, --early-output, --first-parent, --follow, --full-diff, --full-history, --graph, --help, --ignore-missing, --invert-grep, --left-only, --left-right, --log-size, --mailmap, --merges, --minimal, --name-only, --name-status, --no-abbrev-commit, --no-color, --no-decorate, --no-expand-tabs, --no-ext-diff, --no-merges, --no-notes, --no-patch, --no-prefix, --no-renames, --no-walk, --numstat, --oneline, --parents, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --reflog, --regexp-ignore-case, --relative-date, --remotes, --reverse, --shortstat, --show-linear-break, --show-notes, --show-pulls, --show-signature, --simplify-by-decoration, --simplify-merges, --source, --sparse, --stat, --stdin, --summary, --tags, --text, --topo-order, --use-mailmap, -0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -h, -i, -p, -q, -s, -u. Valued: --abbrev, --after, --author, --before, --color, --committer, --date, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --exclude, --format, --glob, --grep, --max-count, --max-parents, --min-parents, --pretty, --since, --skip, --until, -G, -L, -S, -n
 - **ls-files**: Flags: --cached, --debug, --deduplicate, --deleted, --directory, --empty-directory, --eol, --error-unmatch, --exclude-standard, --full-name, --help, --ignored, --killed, --modified, --no-empty-directory, --others, --recurse-submodules, --resolve-undo, --sparse, --stage, --unmerged, -c, -d, -f, -h, -i, -k, -m, -o, -r, -s, -t, -u, -v, -z. Valued: --abbrev, --exclude, --exclude-from, --exclude-per-directory, --format, --with-tree, -X, -x
@@ -6532,7 +6545,7 @@ Aliases: `g++`, `cc`, `c++`
 - **notes -h**
 - **notes list**
 - **notes show**
-- **pull**: Flags: --all, --allow-unrelated-histories, --append, --autostash, --commit, --compact-summary, --dry-run, --edit, --ff, --ff-only, --force, --help, --ipv4, --ipv6, --keep, --no-autostash, --no-commit, --no-edit, --no-ff, --no-gpg-sign, --no-log, --no-rebase, --no-recurse-submodules, --no-show-forced-updates, --no-signoff, --no-squash, --no-stat, --no-tags, --no-verify, --no-verify-signatures, --progress, --prune, --quiet, --set-upstream, --show-forced-updates, --signoff, --squash, --stat, --tags, --verbose, --verify, --verify-signatures, -4, -6, -a, -e, -f, -h, -k, -n, -p, -q, -t, -v. Valued: --cleanup, --depth, --deepen, --filter, --gpg-sign, --jobs, --log, --rebase, --recurse-submodules, --refmap, --server-option, --shallow-exclude, --shallow-since, --strategy, --strategy-option, --upload-pack, -S, -X, -j, -o, -r, -s
+- **pull**: Flags: --all, --allow-unrelated-histories, --append, --autostash, --commit, --compact-summary, --dry-run, --edit, --ff, --ff-only, --force, --help, --ipv4, --ipv6, --keep, --no-autostash, --no-commit, --no-edit, --no-ff, --no-gpg-sign, --no-log, --no-rebase, --no-recurse-submodules, --no-show-forced-updates, --no-signoff, --no-squash, --no-stat, --no-tags, --no-verify, --no-verify-signatures, --progress, --prune, --quiet, --set-upstream, --show-forced-updates, --signoff, --squash, --stat, --tags, --verbose, --verify, --verify-signatures, -4, -6, -a, -e, -f, -h, -k, -n, -p, -q, -t, -v. Valued: --cleanup, --depth, --deepen, --filter, --gpg-sign, --jobs, --log, --rebase, --recurse-submodules, --refmap, --server-option, --shallow-exclude, --shallow-since, --strategy, --strategy-option, -S, -X, -j, -o, -r, -s
 - **push**
 - **rebase**
 - **reflog**: Flags: --abbrev-commit, --all, --ancestry-path, --author-date-order, --bisect, --boundary, --branches, --cherry, --cherry-mark, --cherry-pick, --children, --clear-decorations, --compact-summary, --cumulative, --date-order, --dense, --do-walk, --early-output, --first-parent, --follow, --full-diff, --full-history, --graph, --help, --ignore-missing, --invert-grep, --left-only, --left-right, --log-size, --mailmap, --merges, --minimal, --name-only, --name-status, --no-abbrev-commit, --no-color, --no-decorate, --no-expand-tabs, --no-ext-diff, --no-merges, --no-notes, --no-patch, --no-prefix, --no-renames, --no-walk, --numstat, --oneline, --parents, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --reflog, --regexp-ignore-case, --relative-date, --remotes, --reverse, --shortstat, --show-linear-break, --show-notes, --show-pulls, --show-signature, --simplify-by-decoration, --simplify-merges, --source, --sparse, --stat, --stdin, --summary, --tags, --text, --topo-order, --use-mailmap, -0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -h, -i, -p, -q, -s, -u. Valued: --abbrev, --after, --author, --before, --color, --committer, --date, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --exclude, --format, --glob, --grep, --max-count, --max-parents, --min-parents, --pretty, --since, --skip, --until, -G, -L, -S, -n
@@ -6544,8 +6557,8 @@ Aliases: `g++`, `cc`, `c++`
 - **show**: Flags: --abbrev-commit, --cc, --color-words, --combined-all-paths, --compact-summary, --cumulative, --expand-tabs, --find-copies, --find-renames, --full-index, --help, --histogram, --ignore-all-space, --ignore-blank-lines, --ignore-space-at-eol, --ignore-space-change, --mailmap, --minimal, --name-only, --name-status, --no-color, --no-ext-diff, --no-notes, --no-patch, --no-prefix, --no-renames, --no-textconv, --numstat, --oneline, --patch, --patch-with-raw, --patch-with-stat, --patience, --pickaxe-all, --pickaxe-regex, --raw, --shortstat, --show-notes, --show-signature, --source, --stat, --summary, --text, --textconv, --use-mailmap, -h, -p, -q, -s, -u, -w. Valued: --abbrev, --color, --color-moved, --decorate, --decorate-refs, --decorate-refs-exclude, --diff-algorithm, --diff-filter, --diff-merges, --encoding, --format, --notes, --pretty, --stat-count, --stat-graph-width, --stat-name-width, --submodule, --word-diff, --word-diff-regex, -G, -O, -S
 - **stash --help**: Positional args accepted
 - **stash -h**: Positional args accepted
-- **stash list**: Positional args accepted
-- **stash show**: Flags: --help, --patch, --stat, -h, -p, -u. Positional args accepted
+- **stash list**: Flags: --abbrev-commit, --compact-summary, --graph, --help, --name-only, --name-status, --no-color, --no-ext-diff, --no-patch, --no-textconv, --numstat, --oneline, --patch, --raw, --relative-date, --reverse, --shortstat, --stat, --summary, -0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -h, -p, -q, -s, -u, -w. Valued: --abbrev, --color, --date, --format, --max-count, --pretty, -n
+- **stash show**: Flags: --color-words, --compact-summary, --help, --ignore-all-space, --ignore-blank-lines, --ignore-space-at-eol, --ignore-space-change, --include-untracked, --minimal, --name-only, --name-status, --no-color, --no-ext-diff, --no-patch, --no-textconv, --numstat, --only-untracked, --patch, --raw, --shortstat, --stat, --summary, -h, -p, -q, -s, -u, -w. Valued: --abbrev, --color, --color-moved, --diff-algorithm, --diff-filter, --unified, --word-diff, --word-diff-regex, -U
 - **status**: Flags: --ahead-behind, --branch, --help, --ignore-submodules, --long, --no-ahead-behind, --no-renames, --null, --renames, --short, --show-stash, --verbose, -b, -h, -s, -v, -z. Valued: --column, --find-renames, --ignored, --porcelain, --untracked-files, -M, -u
 - **switch**
 - **symbolic-ref**: Flags: --help, --no-recurse, --quiet, --recurse, --short, -h, -q
@@ -7286,13 +7299,13 @@ Aliases: `ghead`
 
 - **cache info**: Flags: --help, -h
 - **cache list**: Flags: --help, -h
-- **diff**: Flags: --context, --detailed-exitcode, --help, --include-needs, --include-tests, --include-transitive-needs, --no-hooks, --show-secrets, --skip-cleanup, --skip-deps, --skip-needs, --suppress-diff, --suppress-secrets, --three-way-merge, -h. Valued: --args, --concurrency, --reset-values, --retain-values-files, --selector, --set, --show-only, --values, -l
+- **diff**: Flags: --context, --detailed-exitcode, --help, --include-needs, --include-tests, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --suppress-diff, --suppress-secrets, --three-way-merge, -h. Valued: --concurrency, --reset-values, --retain-values-files, --selector, --set, --show-only, --values, -l
 - **fetch**: Flags: --help, --skip-cleanup, --skip-deps, -h. Valued: --concurrency, --output-dir, --selector, -l
 - **help**: Positional args accepted
-- **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --args, --concurrency, --selector, --values, -l
+- **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --concurrency, --selector, --values, -l
 - **list**: Flags: --help, --keep-temp-dir, --output, --skip-charts, -h. Valued: --output, --selector, -l
-- **status**: Flags: --help, -h. Valued: --args, --concurrency, --selector, -l
-- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
+- **status**: Flags: --help, -h. Valued: --concurrency, --selector, -l
+- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
 - **version**: Flags: --full, --help, --output, -h. Valued: --output, -o
 - Allowed standalone flags: --help, --version, -h, -v
 
@@ -7300,6 +7313,7 @@ Aliases: `ghead`
 
 - `helmfile list`
 - `helmfile -f ./helmfile.yaml list`
+- `helmfile template --output-dir ./out`
 
 ### `herb`
 <p class="cmd-url"><a href="https://herb-tools.dev">https://herb-tools.dev</a></p>
@@ -7580,9 +7594,13 @@ Aliases: `hf`
 ### `hurl`
 <p class="cmd-url"><a href="https://hurl.dev/docs/manual.html">https://hurl.dev/docs/manual.html</a></p>
 
-- Allowed standalone flags: --color, --compressed, --connect-to, --continue-on-error, --cookie-jar, --curl, --debug, --digest, --error-format, --file-root, --from-entry, --glob, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --max-filesize, --max-redirs, --max-time, --negotiate, --netrc, --netrc-file, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --output, --parallel, --path-as-is, --pretty, --progress-bar, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --report-html-history, --resolve, --retry, --retry-interval, --ssl-no-revoke, --summary, --test, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbose, --very-verbose, --version, -0, -?, -4, -6, -A, -H, -L, -M, -V, -X, -b, -c, -d, -h, -i, -k, -l, -m, -n, -q, -r, -s, -u, -v, -vv
-- Allowed valued flags: --aws-sigv4, --cacert, --cert, --connect-timeout, --connect-to, --cookie, --cookie-jar, --delay, --error-format, --file-root, --from-entry, --glob, --jobs, --key, --limit-rate, --max-filesize, --max-redirs, --max-time, --netrc-file, --no-proxy, --output, --parallel, --pinnedpubkey, --proxy, --report-html, --report-junit, --report-tap, --repeat, --resolve, --retry, --retry-interval, --secret, --secrets-file, --socks5, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbosity, --workers, -A, -E, -H, -X, -b, -c, -d, -m, -o, -r, -u, -x
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --color, --compressed, --continue-on-error, --debug, --digest, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --negotiate, --netrc, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --parallel, --path-as-is, --pretty, --progress-bar, --report-html-history, --ssl-no-revoke, --summary, --test, --verbose, --very-verbose, --version, -0, -4, -6, -L, -M, -V, -h, -i, -k, -l, -n, -q, -s, -v, -vv
+- Allowed valued flags: --aws-sigv4, --cacert, --cert, --connect-timeout, --connect-to, --cookie, --cookie-jar, --curl, --delay, --error-format, --file-root, --from-entry, --glob, --jobs, --key, --limit-rate, --max-filesize, --max-redirs, --max-time, --netrc-file, --no-proxy, --output, --pinnedpubkey, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --resolve, --retry, --retry-interval, --secret, --secrets-file, --socks5, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbosity, --workers, -A, -E, -H, -X, -b, -c, -d, -m, -o, -r, -u, -x
+
+**Examples:**
+
+- `hurl --test ./api.hurl`
+- `hurl --report-html ./report ./api.hurl`
 
 ### `husky`
 <p class="cmd-url"><a href="https://typicode.github.io/husky/">https://typicode.github.io/husky/</a></p>
@@ -7914,20 +7932,24 @@ Aliases: `hf`
 ### `iperf`
 <p class="cmd-url"><a href="https://sourceforge.net/projects/iperf2/">https://sourceforge.net/projects/iperf2/</a></p>
 
-- Allowed standalone flags: --awdl, --compatibility, --daemon, --dualtest, --enhanced, --full-duplex, --help, --hide-ips, --ipv6_domain, --nodelay, --peer-detect, --print_mss, --realtime, --reverse, --server, --single_udp, --singleclient, --suggest_win_size, --sum-only, --tradeoff, --trip-times, --udp, --utc, --version, -1, -4, -6, -A, -C, -D, -N, -R, -U, -V, -W, -X, -d, -e, -h, -m, -r, -s, -u, -v, -z
+- Allowed standalone flags: --awdl, --compatibility, --dualtest, --enhanced, --full-duplex, --help, --hide-ips, --ipv6_domain, --nodelay, --peer-detect, --print_mss, --realtime, --reverse, --single_udp, --singleclient, --suggest_win_size, --sum-only, --tradeoff, --trip-times, --udp, --utc, --version, -4, -6, -A, -C, -N, -R, -U, -V, -W, -X, -d, -e, -h, -m, -r, -u, -v, -z
 - Allowed valued flags: --bandwidth, --bind, --cca, --client, --dscp, --format, --interval, --len, --listenport, --mss, --num, --omit, --output, --parallel, --port, --reportexclude, --reportstyle, --ssm-host, --tcp-congestion, --time, --tos, --ttl, --window, -B, -H, -L, -M, -P, -S, -T, -Z, -b, -c, -f, -i, -l, -n, -o, -p, -t, -w, -x, -y
 
 **Examples:**
 
-- `iperf -s -X`
 - `iperf -c 127.0.0.1 -t 5`
-- `iperf -s -o ./report.txt`
+- `iperf -c 127.0.0.1 -o ./report.txt`
 
 ### `iperf3`
-<p class="cmd-url"><a href="https://iperf.fr/iperf-doc.php">https://iperf.fr/iperf-doc.php</a></p>
+<p class="cmd-url"><a href="https://software.es.net/iperf/">https://software.es.net/iperf/</a></p>
 
-- Allowed standalone flags: --help, --version, -1, -D, -J, -R, -V, -Z, -d, -h, -k, -n, -r, -s, -t, -u, -v, -w, -x
-- Allowed valued flags: --bidir, --cport, --dscp, --bandwidth, --bind, --client, --congestion, --connect-timeout, --debug, --extra-data, --fec, --file, --flowlabel, --format, --get-server-output, --idle-timeout, --interval, --length, --listen-port, --logfile, --mss, --no-delay, --omit, --parallel, --pidfile, --port, --reverse, --sctp, --server, --server-only, --set-mss, --time, --title, --tos, --udp, --window, --zerocopy, -A, -B, -C, -F, -K, -L, -M, -O, -P, -S, -T, -X, -b, -c, -f, -i, -l, -o, -p
+- Allowed standalone flags: --help, --version, -J, -R, -V, -Z, -d, -h, -k, -n, -r, -t, -u, -v, -w, -x
+- Allowed valued flags: --bidir, --cport, --dscp, --bandwidth, --bind, --client, --congestion, --connect-timeout, --debug, --extra-data, --fec, --flowlabel, --format, --get-server-output, --interval, --length, --logfile, --mss, --no-delay, --omit, --parallel, --port, --reverse, --sctp, --set-mss, --time, --title, --tos, --udp, --window, --zerocopy, -A, -B, -C, -K, -L, -M, -O, -P, -S, -T, -X, -b, -c, -f, -i, -l, -p
+
+**Examples:**
+
+- `iperf3 -c 127.0.0.1 -t`
+- `iperf3 -c 127.0.0.1 --logfile ./report.txt`
 
 ### `ipfs`
 <p class="cmd-url"><a href="https://docs.ipfs.tech/reference/kubo/cli/">https://docs.ipfs.tech/reference/kubo/cli/</a></p>
@@ -8954,8 +8976,8 @@ Aliases: `nbconvert`
 ### `latexmk`
 <p class="cmd-url"><a href="https://mg.readthedocs.io/latexmk.html">https://mg.readthedocs.io/latexmk.html</a></p>
 
-- Allowed standalone flags: --help, --version, -CA, -c, -C, -cd, -cd-, -commands, -dependents, -deps, -deps-, -deps-out=, -dvi, -dvi-, -dvilua, -dvilua-, -emulate-aux-dir, -f, -f-, -failure-cmd, -g, -gg, -h, -help, -jobname=, -l, -l-, -latex, -latex=, -latexoption=, -list, -logfilewarninglist, -lualatex, -lualatex-, -make, -MF, -makeindexfudge, -makeindexfudge-, -MP, -MT, -new-viewer, -new-viewer-, -norc, -nodependents, -nofileline-error-, -nofileline-error, -nopdf-, -nodeps, -nodeps-, -pdf, -pdfdvi, -pdflua, -pdfps, -pdfxe, -pdf-, -print=, -pretex=, -ps, -ps-, -pv, -pv-, -pvc, -pvc-, -pvctimeout, -quiet, -r, -recorder, -recorder-, -rules, -rules-, -showextraoptions, -silent, -stdtexinputs, -time, -use-make, -use-make-, -v, -verbose, -version, -view=, -Werror, -x, -xelatex, -xelatex-, --
-- Allowed valued flags: -deps-out, -fdb-ext, -jobname, -output-directory, --output-directory, -quote, -shell-escape, -no-shell-escape, -output-format=, -pretex, -time, -aux-directory
+- Allowed standalone flags: --help, --version, -CA, -c, -C, -cd, -cd-, -commands, -dependents, -deps, -deps-, -deps-out=, -dvi, -dvi-, -dvilua, -dvilua-, -emulate-aux-dir, -f, -f-, -g, -gg, -h, -help, -jobname=, -l, -l-, -latex, -latex=, -latexoption=, -list, -logfilewarninglist, -lualatex, -lualatex-, -make, -MF, -makeindexfudge, -makeindexfudge-, -MP, -MT, -new-viewer, -new-viewer-, -norc, -nodependents, -nofileline-error-, -nofileline-error, -nopdf-, -nodeps, -nodeps-, -pdf, -pdfdvi, -pdflua, -pdfps, -pdfxe, -pdf-, -print=, -pretex=, -ps, -ps-, -pv, -pv-, -pvc, -pvc-, -pvctimeout, -quiet, -r, -recorder, -recorder-, -rules, -rules-, -showextraoptions, -silent, -stdtexinputs, -time, -use-make, -use-make-, -v, -verbose, -version, -view=, -Werror, -x, -xelatex, -xelatex-, --
+- Allowed valued flags: -deps-out, -fdb-ext, -jobname, -output-directory, --output-directory, -quote, -no-shell-escape, -output-format=, -pretex, -time, -aux-directory
 - Bare invocation allowed
 
 ### `launchctl`
@@ -10627,7 +10649,7 @@ Aliases: `mariadb`
 ### `mysqldump`
 <p class="cmd-url"><a href="https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html">https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html</a></p>
 
-- Allowed standalone flags: --add-drop-database, --add-drop-table, --add-drop-trigger, --add-locks, --all-databases, --allow-keywords, --apply-replica-statements, --apply-slave-statements, --compatible, --complete-insert, --compact, --compress, --create-options, --databases, --debug, --debug-check, --debug-info, --default-character-set, --delayed-insert, --delete-master-logs, --disable-keys, --dump-date, --dump-replica, --dump-slave, --events, --extended-insert, --fields-enclosed-by, --fields-escaped-by, --fields-optionally-enclosed-by, --fields-terminated-by, --flush-logs, --flush-privileges, --force, --help, --hex-blob, --host, --ignore-error, --ignore-table, --include-master-host-port, --insert-ignore, --lines-terminated-by, --lock-all-tables, --lock-tables, --log-error, --login-path, --master-data, --max-allowed-packet, --mysqld-long-query-time, --net-buffer-length, --no-autocommit, --no-create-db, --no-create-info, --no-data, --no-set-names, --no-tablespaces, --opt, --order-by-primary, --password, --pipe, --port, --protocol, --quick, --quote-names, --replace, --routines, --set-charset, --set-gtid-purged, --single-transaction, --show-create-skip-secondary-engine, --skip-add-drop-table, --skip-add-locks, --skip-comments, --skip-compact, --skip-disable-keys, --skip-extended-insert, --skip-lock-tables, --skip-opt, --skip-quick, --skip-quote-names, --skip-set-charset, --skip-triggers, --skip-tz-utc, --socket, --ssl, --tab, --triggers, --tz-utc, --user, --verbose, --version, --where, --xml, -?, -A, -B, -C, -D, -E, -F, -K, -N, -O, -Q, -R, -T, -V, -X, -c, -d, -e, -f, -h, -l, -n, -q, -r, -t, -u, -v, -w, -x
+- Allowed standalone flags: --add-drop-database, --add-drop-table, --add-drop-trigger, --add-locks, --all-databases, --allow-keywords, --apply-replica-statements, --apply-slave-statements, --compatible, --complete-insert, --compact, --compress, --create-options, --databases, --debug, --debug-check, --debug-info, --default-character-set, --delayed-insert, --delete-master-logs, --disable-keys, --dump-date, --dump-replica, --dump-slave, --events, --extended-insert, --fields-enclosed-by, --fields-escaped-by, --fields-optionally-enclosed-by, --fields-terminated-by, --flush-logs, --flush-privileges, --force, --help, --hex-blob, --host, --ignore-error, --ignore-table, --include-master-host-port, --insert-ignore, --lines-terminated-by, --lock-all-tables, --lock-tables, --log-error, --login-path, --master-data, --max-allowed-packet, --mysqld-long-query-time, --net-buffer-length, --no-autocommit, --no-create-db, --no-create-info, --no-data, --no-set-names, --no-tablespaces, --opt, --order-by-primary, --password, --pipe, --port, --protocol, --quick, --quote-names, --replace, --routines, --set-charset, --set-gtid-purged, --single-transaction, --show-create-skip-secondary-engine, --skip-add-drop-table, --skip-add-locks, --skip-comments, --skip-compact, --skip-disable-keys, --skip-extended-insert, --skip-lock-tables, --skip-opt, --skip-quick, --skip-quote-names, --skip-set-charset, --skip-triggers, --skip-tz-utc, --socket, --ssl, --tab, --triggers, --tz-utc, --user, --verbose, --version, --where, --xml, -?, -A, -B, -C, -D, -E, -F, -K, -N, -O, -Q, -R, -T, -V, -X, -c, -d, -e, -f, -h, -l, -n, -q, -t, -u, -v, -w, -x
 - Allowed valued flags: --character-sets-dir, --compatible, --databases, --default-character-set, --default-auth, --enable-cleartext-plugin, --exclude-gtids, --fields-enclosed-by, --fields-escaped-by, --fields-optionally-enclosed-by, --fields-terminated-by, --flushlog, --gtid-purged, --host, --ignore-error, --ignore-table, --init-command, --lines-terminated-by, --login-path, --max-allowed-packet, --mysqld-long-query-time, --net-buffer-length, --password, --pid-file, --plugin-dir, --port, --protocol, --result-file, --secure-auth, --server-public-key-path, --set-gtid-purged, --socket, --ssl-ca, --ssl-capath, --ssl-cert, --ssl-cipher, --ssl-fips-mode, --ssl-key, --ssl-mode, --tab, --user, --where, -S, -h, -p, -P, -r, -u, -w
 
 ### `mythril`
@@ -12150,7 +12172,7 @@ Aliases: `pcretest`
 Aliases: `xelatex`, `lualatex`, `latex`
 
 - Allowed standalone flags: --cnf-line, --draftmode, --enc, --etex, --file-line-error, --file-line-error-style, --fmt, --halt-on-error, --help, --ini, --initialize, --interaction, --ipc, --ipc-start, --mktex, --no-cnf, --no-file-line-error, --no-mktex, --no-parse-first-line, --no-shell-escape, --parse-first-line, --progname, --recorder, --restricted-shell-escape, --shell-restricted, --show-version, --src-specials, --synctex, --translate-file, --version, -help, -version
-- Allowed valued flags: --cnf-line, --enc, --fmt, --halt-on-error, --interaction, --jobname, --kanji, --kanji-internal, --mktex, --mltex, --no-mktex, --no-shell-escape, --output-comment, --output-directory, --output-format, --progname, --recorder, --shell-escape, --shell-restricted, --src-specials, --synctex, --translate-file
+- Allowed valued flags: --cnf-line, --enc, --fmt, --halt-on-error, --interaction, --jobname, --kanji, --kanji-internal, --mktex, --mltex, --no-mktex, --no-shell-escape, --output-comment, --output-directory, --output-format, --progname, --recorder, --shell-restricted, --src-specials, --synctex, --translate-file
 
 ### `pdfseparate`
 <p class="cmd-url"><a href="https://manpages.ubuntu.com/manpages/jammy/en/man1/pdfseparate.1.html">https://manpages.ubuntu.com/manpages/jammy/en/man1/pdfseparate.1.html</a></p>
@@ -12282,7 +12304,7 @@ Aliases: `xelatex`, `lualatex`, `latex`
 ### `pg_basebackup`
 <p class="cmd-url"><a href="https://www.postgresql.org/docs/current/app-pgbasebackup.html">https://www.postgresql.org/docs/current/app-pgbasebackup.html</a></p>
 
-- Allowed standalone flags: --checkpoint, --checksum, --compress, --create-slot, --format, --gzip, --help, --max-rate, --no-clean, --no-estimate-size, --no-manifest, --no-password, --no-slot, --no-sync, --no-verify-checksums, --password, --progress, --pgdata, --quiet, --target, --verbose, --version, --waldir, --write-recovery-conf, --wal-method, -?, -C, -D, -F, -N, -P, -R, -S, -T, -V, -X, -Z, -c, -d, -h, -l, -n, -p, -r, -s, -t, -U, -v, -w, -W, -z
+- Allowed standalone flags: --checkpoint, --checksum, --compress, --create-slot, --format, --gzip, --help, --max-rate, --no-clean, --no-estimate-size, --no-manifest, --no-password, --no-slot, --no-sync, --no-verify-checksums, --password, --progress, --pgdata, --quiet, --target, --verbose, --version, --waldir, --write-recovery-conf, --wal-method, -?, -C, -F, -N, -P, -R, -S, -T, -V, -X, -Z, -c, -d, -h, -l, -n, -p, -r, -s, -t, -U, -v, -w, -W, -z
 - Allowed valued flags: --checkpoint, --compress, --create-slot, --dbname, --format, --manifest-checksums, --manifest-force-encode, --max-rate, --pgdata, --slot, --target, --tablespace-mapping, --username, --waldir, -c, -D, -F, -T, -d, -h, -l, -p, -S, -r, -s, -t, -U, -Z
 
 ### `pg_checksums`
@@ -18366,10 +18388,9 @@ Aliases: `gwhoami`
 ### `xsel`
 <p class="cmd-url"><a href="https://github.com/kfish/xsel">https://github.com/kfish/xsel</a></p>
 
-- Allowed standalone flags: --append, --clear, --clipboard, --delete, --display, --exchange, --follow, --help, --input, --keep, --logfile, --nodetach, --nodaemon, --output, --primary, --secondary, --selection-name, --trailing-newline, --verbose, --version, --zeroflush, -?, -a, -b, -c, -d, -f, -h, -i, -k, -l, -n, -o, -p, -r, -s, -t, -v, -x
-- Allowed valued flags: --display, --logfile, --selection-name
+- Allowed standalone flags: --append, --clear, --clipboard, --delete, --display, --exchange, --follow, --help, --input, --keep, --nodetach, --nodaemon, --output, --primary, --secondary, --selection-name, --trailing-newline, --verbose, --version, --zeroflush, -?, -a, -b, -c, -d, -f, -h, -i, -k, -n, -o, -p, -r, -s, -t, -v, -x
+- Allowed valued flags: --display, --logfile, --selection-name, -l
 - Bare invocation allowed
-- Hyphen-prefixed positional arguments accepted
 
 ### `xsltproc`
 <p class="cmd-url"><a href="https://gitlab.gnome.org/GNOME/libxslt">https://gitlab.gnome.org/GNOME/libxslt</a></p>

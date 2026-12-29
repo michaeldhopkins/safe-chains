@@ -137,9 +137,13 @@
 ### `hurl`
 <p class="cmd-url"><a href="https://hurl.dev/docs/manual.html">https://hurl.dev/docs/manual.html</a></p>
 
-- Allowed standalone flags: --color, --compressed, --connect-to, --continue-on-error, --cookie-jar, --curl, --debug, --digest, --error-format, --file-root, --from-entry, --glob, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --max-filesize, --max-redirs, --max-time, --negotiate, --netrc, --netrc-file, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --output, --parallel, --path-as-is, --pretty, --progress-bar, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --report-html-history, --resolve, --retry, --retry-interval, --ssl-no-revoke, --summary, --test, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbose, --very-verbose, --version, -0, -?, -4, -6, -A, -H, -L, -M, -V, -X, -b, -c, -d, -h, -i, -k, -l, -m, -n, -q, -r, -s, -u, -v, -vv
-- Allowed valued flags: --aws-sigv4, --cacert, --cert, --connect-timeout, --connect-to, --cookie, --cookie-jar, --delay, --error-format, --file-root, --from-entry, --glob, --jobs, --key, --limit-rate, --max-filesize, --max-redirs, --max-time, --netrc-file, --no-proxy, --output, --parallel, --pinnedpubkey, --proxy, --report-html, --report-junit, --report-tap, --repeat, --resolve, --retry, --retry-interval, --secret, --secrets-file, --socks5, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbosity, --workers, -A, -E, -H, -X, -b, -c, -d, -m, -o, -r, -u, -x
-- Hyphen-prefixed positional arguments accepted
+- Allowed standalone flags: --color, --compressed, --continue-on-error, --debug, --digest, --help, --http1.0, --http1.1, --http2, --http3, --include, --insecure, --interactive, --ipv4, --ipv6, --json, --location, --location-trusted, --negotiate, --netrc, --netrc-optional, --no-assert, --no-color, --no-cookie-store, --no-output, --no-pretty, --ntlm, --parallel, --path-as-is, --pretty, --progress-bar, --report-html-history, --ssl-no-revoke, --summary, --test, --verbose, --very-verbose, --version, -0, -4, -6, -L, -M, -V, -h, -i, -k, -l, -n, -q, -s, -v, -vv
+- Allowed valued flags: --aws-sigv4, --cacert, --cert, --connect-timeout, --connect-to, --cookie, --cookie-jar, --curl, --delay, --error-format, --file-root, --from-entry, --glob, --jobs, --key, --limit-rate, --max-filesize, --max-redirs, --max-time, --netrc-file, --no-proxy, --output, --pinnedpubkey, --proxy, --report-html, --report-json, --report-junit, --report-tap, --repeat, --resolve, --retry, --retry-interval, --secret, --secrets-file, --socks5, --to-entry, --unix-socket, --user, --user-agent, --variable, --variables-file, --verbosity, --workers, -A, -E, -H, -X, -b, -c, -d, -m, -o, -r, -u, -x
+
+**Examples:**
+
+- `hurl --test ./api.hurl`
+- `hurl --report-html ./report ./api.hurl`
 
 ### `ifconfig`
 <p class="cmd-url"><a href="https://man7.org/linux/man-pages/man8/ifconfig.8.html">https://man7.org/linux/man-pages/man8/ifconfig.8.html</a></p>

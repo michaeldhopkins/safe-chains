@@ -768,13 +768,13 @@ Aliases: `g++`, `cc`, `c++`
 
 - **cache info**: Flags: --help, -h
 - **cache list**: Flags: --help, -h
-- **diff**: Flags: --context, --detailed-exitcode, --help, --include-needs, --include-tests, --include-transitive-needs, --no-hooks, --show-secrets, --skip-cleanup, --skip-deps, --skip-needs, --suppress-diff, --suppress-secrets, --three-way-merge, -h. Valued: --args, --concurrency, --reset-values, --retain-values-files, --selector, --set, --show-only, --values, -l
+- **diff**: Flags: --context, --detailed-exitcode, --help, --include-needs, --include-tests, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --suppress-diff, --suppress-secrets, --three-way-merge, -h. Valued: --concurrency, --reset-values, --retain-values-files, --selector, --set, --show-only, --values, -l
 - **fetch**: Flags: --help, --skip-cleanup, --skip-deps, -h. Valued: --concurrency, --output-dir, --selector, -l
 - **help**: Positional args accepted
-- **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --args, --concurrency, --selector, --values, -l
+- **lint**: Flags: --help, --include-transitive-needs, --skip-deps, --skip-needs, -h. Valued: --concurrency, --selector, --values, -l
 - **list**: Flags: --help, --keep-temp-dir, --output, --skip-charts, -h. Valued: --output, --selector, -l
-- **status**: Flags: --help, -h. Valued: --args, --concurrency, --selector, -l
-- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --args, --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
+- **status**: Flags: --help, -h. Valued: --concurrency, --selector, -l
+- **template**: Flags: --debug, --help, --include-crds, --include-needs, --include-transitive-needs, --no-hooks, --skip-cleanup, --skip-deps, --skip-needs, --skip-tests, --validate, -h. Valued: --concurrency, --output-dir, --output-dir-template, --selector, --set, --show-only, --values, -l
 - **version**: Flags: --full, --help, --output, -h. Valued: --output, -o
 - Allowed standalone flags: --help, --version, -h, -v
 
@@ -782,6 +782,7 @@ Aliases: `g++`, `cc`, `c++`
 
 - `helmfile list`
 - `helmfile -f ./helmfile.yaml list`
+- `helmfile template --output-dir ./out`
 
 ### `herb`
 <p class="cmd-url"><a href="https://herb-tools.dev">https://herb-tools.dev</a></p>
