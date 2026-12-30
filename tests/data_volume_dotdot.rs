@@ -371,6 +371,7 @@ struct LinkFixture {
     _tmp: tempfile::TempDir,
     home: PathBuf,
     root: String,
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "only the macOS cases read it"))]
     unknown_root: String,
     parent_linked_root: String,
     _locked_guard: ModeGuard,
