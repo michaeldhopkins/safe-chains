@@ -1,5 +1,7 @@
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
+#[path = "support/outside_dir.rs"]
+mod outside_dir;
 
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -7,8 +9,14 @@ use std::process::{Command, Stdio};
 
 use proptest::prelude::*;
 
+/// A file in another user's home: no read of it is approved, wherever this tree sits. It need not
+/// exist, so the tests can link to it.
+const CLOSED_FILE: &str =
+    if cfg!(target_os = "macos") { "/Users/safe-chains-no-such-user/file" } else { "/home/safe-chains-no-such-user/file" };
+
 struct Harness {
     _base: tempfile::TempDir,
+    _outside: tempfile::TempDir,
     home: PathBuf,
     proj: PathBuf,
     sub: PathBuf,
@@ -23,7 +31,12 @@ impl Harness {
         let ssh = home.join(".ssh");
         let proj = root.join("proj");
         let sub = proj.join("sub");
-        let outside = root.join("outside");
+        // Not a sibling of the project: under `cargo mutants` the whole tree is a copy under the
+        // temporary folder, where a sibling is scratch space rather than outside.
+        let Some(outside_base) = outside_dir::writable_outside() else {
+            outside_dir::uncovered();
+        };
+        let outside = outside_base.path().canonicalize().expect("canonical outside");
         let out_dir = outside.join("dir");
         let in_dir = proj.join("dir");
         for dir in [&ssh, &sub, &out_dir, &in_dir] {
@@ -42,8 +55,11 @@ impl Harness {
         symlink(&in_dir, outside.join("out_ind")).expect("out_ind");
         symlink(outside.join("out_file"), outside.join("out_out")).expect("out_out");
         symlink(proj.join("in_file"), ssh.join("ssh_in")).expect("ssh_in");
+        symlink(outside.join("out_file"), ssh.join("ssh_out")).expect("ssh_out");
+        symlink(CLOSED_FILE, proj.join("in_closed")).expect("in_closed");
+        symlink(proj.join("not_yet"), outside.join("out_dangling")).expect("out_dangling");
 
-        Self { _base: base, home, proj, sub, outside }
+        Self { _base: base, _outside: outside_base, home, proj, sub, outside }
     }
 
     fn approves_from(&self, cwd: &Path, command: &str) -> bool {
@@ -72,6 +88,9 @@ impl Harness {
             "out_ind" => self.outside.join("out_ind"),
             "out_out" => self.outside.join("out_out"),
             "ssh_in" => self.home.join(".ssh/ssh_in"),
+            "ssh_out" => self.home.join(".ssh/ssh_out"),
+            "in_closed" => self.proj.join("in_closed"),
+            "out_dangling" => self.outside.join("out_dangling"),
             other => panic!("unknown link kind {other}"),
         }
         .to_string_lossy()
@@ -90,6 +109,10 @@ fn table_of_no_dereference_verbs_across_link_placements() {
     let out_ind = h.link_path("out_ind");
     let out_out = h.link_path("out_out");
     let ssh_in = h.link_path("ssh_in");
+    let ssh_out = h.link_path("ssh_out");
+    let in_closed = h.link_path("in_closed");
+    let out_dangling = h.link_path("out_dangling");
+    let closed = CLOSED_FILE.to_string();
     let copy = h.proj.join("copy_dest");
     let copy = copy.to_str().expect("utf8 copy");
     let in_file = h.proj.join("in_file");
@@ -152,19 +175,41 @@ fn table_of_no_dereference_verbs_across_link_placements() {
         }
     }
 
+    // Without the flag each of these reaches the link's target, so the approvals below are the
+    // flag's doing wherever this tree sits.
+    for cmd in [format!("touch {in_out}"), format!("chmod 644 {in_out}"), format!("cp {in_closed} {copy}")] {
+        assert!(!h.approves_from(&h.proj, &cmd), "following the link must refuse: `{cmd}`");
+    }
+
+    // Reads are open well beyond the project, temporary folders included, so a link in a plain
+    // folder outside is copied like any file there. A link is refused to a reader for sitting in a
+    // closed place, whatever it points to. `rsync -a` is a recursive read, which never leaves the
+    // project, so it alone refuses the plain folder.
+    assert!(h.approves_from(&h.proj, &format!("cat {}", h.outside.join("out_file").display())), "control: an open read");
     for prefix in ["cp -P", "cp -d", "cp --no-dereference", "rsync -a"] {
-        for (kind, path, want) in
-            [("in_in", &in_in, true), ("in_out", &in_out, true), ("ssh_in", &ssh_in, false), ("out_out", &out_out, false)]
-        {
+        for (kind, path, want) in [
+            ("in_in", &in_in, true),
+            ("in_out", &in_out, true),
+            ("in_closed", &in_closed, true),
+            ("out_out", &out_out, prefix != "rsync -a"),
+            ("ssh_in", &ssh_in, false),
+            ("ssh_out", &ssh_out, false),
+            ("closed", &closed, false),
+        ] {
             let cmd = format!("{prefix} {path} {copy}");
             assert_eq!(h.approves_from(&h.proj, &cmd), want, "{prefix} kind={kind}: `{cmd}`");
         }
     }
     assert!(!h.approves_from(&h.proj, &format!("gcp -P {in_in} {copy}")), "gcp is left out as an oh-my-zsh git alias");
 
-    for (kind, path, want) in
-        [("in_in", &in_in, true), ("in_ssh", &in_ssh, false), ("ssh_in", &ssh_in, false), ("out_out", &out_out, false)]
-    {
+    for (kind, path, want) in [
+        ("in_in", &in_in, true),
+        ("out_out", &out_out, true),
+        ("in_ssh", &in_ssh, false),
+        ("in_closed", &in_closed, false),
+        ("ssh_in", &ssh_in, false),
+        ("ssh_out", &ssh_out, false),
+    ] {
         let cmd = format!("diff --no-dereference {path} {in_file}");
         assert_eq!(h.approves_from(&h.proj, &cmd), want, "diff kind={kind}: `{cmd}`");
     }
@@ -182,6 +227,22 @@ fn table_of_no_dereference_verbs_across_link_placements() {
     ] {
         assert_eq!(h.approves_from(&h.proj, &cmd), want, "`{cmd}`");
     }
+
+    // Without the flag `mv` enters a folder named through a link. Over any other link, or with the
+    // flag, the rename replaces the link itself, so the folder holding it must take the write too.
+    for (cmd, want) in [
+        (format!("mv {in_file} {in_in}"), true),
+        (format!("mv {in_file} {out_ind}"), true),
+        (format!("mv {in_file} {out_in}"), false),
+        (format!("mv -f {in_file} {out_in}"), false),
+        (format!("mv {in_file} {out_dangling}"), false),
+        (format!("mv -T {in_file} {out_ind}"), false),
+        (format!("mv --no-target-directory {in_file} {out_ind}"), false),
+        (format!("gmv -T {in_file} {out_ind}"), false),
+        (format!("mv {in_file} -h {out_ind}"), false),
+    ] {
+        assert_eq!(h.approves_from(&h.proj, &cmd), want, "`{cmd}`");
+    }
 }
 
 #[test]
@@ -192,6 +253,8 @@ fn touch_and_siblings_handle_after_operand_double_dash_and_ref_strictly() {
     let in_outd = h.link_path("in_outd");
     let in_ssh = h.link_path("in_ssh");
     let out_in = h.link_path("out_in");
+    let ssh_in = h.link_path("ssh_in");
+    let in_closed = h.link_path("in_closed");
     let in_file = h.proj.join("in_file").to_string_lossy().into_owned();
     let copy = h.proj.join("copy_dest").to_string_lossy().into_owned();
     let ssh_secret = h.home.join(".ssh/id_ed25519").to_string_lossy().into_owned();
@@ -204,7 +267,7 @@ fn touch_and_siblings_handle_after_operand_double_dash_and_ref_strictly() {
         format!("chmod 644 -h {out_in}"),
         format!("chmod 644 {out_in} -h"),
         format!("gchmod 644 {out_in} -h"),
-        format!("cp {out_in} {copy} -P"),
+        format!("cp {ssh_in} {copy} -P"),
         format!("xattr -w user.k v {out_in} -s"),
         format!("touch {in_out} -h"),
         format!("touch -c {in_out} -h"),
@@ -213,7 +276,7 @@ fn touch_and_siblings_handle_after_operand_double_dash_and_ref_strictly() {
         format!("chmod 644 -h {in_out}"),
         format!("chmod 644 {in_out} -h"),
         format!("gchmod 644 {in_out} -h"),
-        format!("cp {in_out} {copy} -P"),
+        format!("cp {in_closed} {copy} -P"),
         format!("xattr -w user.k v {in_out} -s"),
         format!("ln -sf {in_file} {in_outd} -n"),
         format!("gln -sf {in_file} {in_outd} -n"),
@@ -222,11 +285,12 @@ fn touch_and_siblings_handle_after_operand_double_dash_and_ref_strictly() {
     }
     assert!(h.approves_from(&h.proj, &format!("touch {in_in} -h")));
     assert!(h.approves_from(&h.proj, &format!("chmod 644 -h {in_in}")));
+    assert!(h.approves_from(&h.proj, &format!("cp -P {in_closed} {copy}")), "the flag before the operand copies the link");
 
     for cmd in [
         format!("touch -- -h {in_out}"),
         format!("chmod 644 -- -h {in_out}"),
-        format!("cp -- -P {in_out} {copy}"),
+        format!("cp -- -P {in_closed} {copy}"),
         format!("xattr -w user.k v -- -s {in_out}"),
         format!("touch -h -- {out_in}"),
         format!("touch -r -h {in_out}"),
