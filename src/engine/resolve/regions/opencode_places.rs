@@ -348,10 +348,14 @@ pub(crate) fn shell_write_reaches(placed: &pathctx::Placed, moves: bool) -> bool
     [placed.spelled(), placed.judged()]
         .into_iter()
         .filter_map(|form| absolute(form, &folders))
-        .any(|path| {
+        .flat_map(|path| {
+            // A linked file's target is held in its system spelling (`/var`, not `/private/var`),
+            // while the word, the folder and a link itself may be spelled either way.
             let lexical = normalize_lexical(&path);
-            places.covers(&lexical, fold, asked) || programs.covers(&lexical, fold, asked)
+            let system = lexical.to_str().map(|text| PathBuf::from(pathctx::system_spelling(text.to_string())));
+            [Some(lexical), system].into_iter().flatten()
         })
+        .any(|path| places.covers(&path, fold, asked) || programs.covers(&path, fold, asked))
 }
 
 fn placed_folder_pair(base: &str, folders: &[PathBuf]) -> Option<(PathBuf, PathBuf)> {
