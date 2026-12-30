@@ -130,7 +130,21 @@ pub(super) fn resolve_transfer(
             }
         }
     }
+    if t.source == TransferSource::Relocate && !dest_is_container {
+        prof.capabilities.extend(replaced_link_write(dest, &set, no_clobber));
+    }
     prof
+}
+
+/// The write a rename over a link makes: it replaces the link, so the folder holding the link takes
+/// the write, not only the place it points. A link to a folder is entered instead, unless a flag
+/// says otherwise.
+fn replaced_link_write(dest: &str, set: &[(String, bool)], no_clobber: bool) -> Option<Capability> {
+    let no_deref = set.iter().any(|(f, _)| matches!(f.as_str(), "-h" | "-T" | "--no-target-directory"));
+    let path = crate::pathctx::on_the_link(|| super::frozen_walk::on_disk(dest))?;
+    let is_link = std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
+    let replaced = is_link && !dest.ends_with('/') && (no_deref || !std::fs::metadata(&path).is_ok_and(|m| m.is_dir()));
+    replaced.then(|| crate::pathctx::on_the_link(|| overwrites(locus::rebind_locus(dest), Scale::Single, no_clobber)))
 }
 
 fn is_relocated_dir(source: &str) -> bool {
