@@ -201,11 +201,28 @@ fn word_hits_hard_limit(pos: crate::engine::resolve::locus::WordPosition<'_>, wo
     }
     let name = word.rsplit('/').next().unwrap_or(word);
     name == "safe-chains"
-        || crate::userconfig::runs_an_agent(name)
+        || agent_command_in_command_position(pos, name)
         || names_an_agent_package(word)
         || path_parts(word).any(names_a_protected_place)
         || path_parts(word).any(names_a_place_that_runs_later_here)
         || path_parts(word).chain(option_cluster_suffixes(word)).any(leads_out_through_a_link)
+}
+
+/// The agent-command rule applies to the first word of a segment, and to every later word when
+/// that first word is a program that runs its arguments. An argument of any other program is not
+/// that command.
+fn agent_command_in_command_position(pos: crate::engine::resolve::locus::WordPosition<'_>, name: &str) -> bool {
+    use crate::engine::resolve::locus::WordPosition;
+    let in_command_position = match pos {
+        WordPosition::CommandWord { verb, .. } => runner_starts_its_arguments(verb),
+        WordPosition::Local | WordPosition::Flag { .. } => true,
+    };
+    in_command_position && crate::userconfig::runs_an_agent(name)
+}
+
+fn runner_starts_its_arguments(verb: &str) -> bool {
+    let word = crate::registry::custom::program_word::ProgramWord::of(verb);
+    crate::registry::custom::program_word::is_runner_exact(word.as_str())
 }
 
 fn word_hits_boundary(pos: crate::engine::resolve::locus::WordPosition<'_>, word: &str) -> bool {

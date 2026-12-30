@@ -702,6 +702,9 @@ owed = [
   "src/explain_fix/gate/tests.rs::a_write_to_a_runs_later_place_is_a_boundary_whatever_the_command_or_spelling",
   "src/explain_fix/gate/tests.rs::an_agent_a_person_may_allow_is_never_a_boundary",
   "src/explain_fix/gate/tests.rs::a_boundary_is_what_no_config_lifts_and_a_lift_is_never_a_boundary",
+  "src/explain_fix/gate/tests.rs::an_agent_argument_keeps_the_verdict_and_a_runner_still_names_the_hard_limit",
+  "src/explain_fix/gate/tests.rs::any_agent_name_as_a_plain_argument_keeps_the_verdict",
+  "src/explain_fix/gate/tests.rs::an_unknown_program_does_not_run_an_agent_named_as_an_argument",
 ]
 "src/lib.rs" = [
   "src/handler_property_tests.rs::arbitrary_command_strings_never_panic",

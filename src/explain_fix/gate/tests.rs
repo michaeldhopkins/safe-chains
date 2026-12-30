@@ -113,6 +113,29 @@ fn disguise(place: &str, how: usize, at: usize) -> String {
     }
 }
 
+/// Agent commands a package word does not hold: `names_an_agent_package` only looks for names of
+/// length 5 or more. These are the ones an argument can clear without touching that check.
+const SHORT_AGENT_NAMES: &[&str] = &["agy", "amp", "grok", "kiro", "q", "qwen", "roo"];
+
+const PLAIN_ARGUMENT_BASES: &[&str] =
+    &["grep pattern file", "ls notes", "echo hello", "cat notes.txt", "zztool sync", "mytool delegation add --pool work"];
+
+const HARD_LIMIT_WORDS: &str = "This boundary is deliberate. Nothing you can rewrite, work around, or change in config will lift it.";
+
+fn command_is_safe(command: &str) -> bool {
+    in_gate_probe(|| crate::is_safe_command(command))
+}
+
+/// The deliberate-boundary sentence, which a refused `Boundary` command is told.
+fn yields_the_hard_limit_words(command: &str) -> bool {
+    if command_is_safe(command) || kind(command) != GateKind::Boundary {
+        return false;
+    }
+    crate::refusal::Refusal { outcome: crate::refusal::Outcome::Boundary, cause: crate::refusal::Cause::for_command(command) }
+        .render()
+        .contains(HARD_LIMIT_WORDS)
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
@@ -168,6 +191,53 @@ proptest! {
     #[test]
     fn a_boundary_is_what_no_config_lifts_and_a_lift_is_never_a_boundary(command in prop::sample::select(SPLIT_CORPUS)) {
         prop_assert_eq!(split_failure(command), None, "{}", command);
+    }
+
+    /// A plain argument keeps the verdict and does not gain the hard-limit words. The same name
+    /// after a program that runs its arguments still names the limit.
+    #[test]
+    fn an_agent_argument_keeps_the_verdict_and_a_runner_still_names_the_hard_limit(
+        agent in prop::sample::select(SHORT_AGENT_NAMES),
+        base in prop::sample::select(PLAIN_ARGUMENT_BASES),
+        runner in prop::sample::select(crate::registry::custom::program_word::all_runner_commands()),
+    ) {
+        let with_agent = format!("{base} {agent}");
+        let with_inert = format!("{base} zznotagent");
+        prop_assert_eq!(crate::command_verdict(&with_agent), crate::command_verdict(&with_inert), "{}", with_agent);
+        prop_assert!(!names_a_hard_limit(&with_agent), "{}", with_agent);
+        prop_assert!(!yields_the_hard_limit_words(&with_agent), "{}", with_agent);
+        prop_assert_eq!(kind(&with_agent), kind(&with_inert), "{}", with_agent);
+        let wrapped = format!("{runner} {agent}");
+        prop_assert!(names_a_hard_limit(&wrapped), "{}", wrapped);
+        let flagged = format!("{runner} -c {agent}");
+        prop_assert!(names_a_hard_limit(&flagged), "{}", flagged);
+    }
+
+    /// A longer agent name can still match as a package word. The verdict stays the one the
+    /// command had with an inert argument.
+    #[test]
+    fn any_agent_name_as_a_plain_argument_keeps_the_verdict(
+        agent in prop::sample::select(crate::userconfig::agent_commands()),
+        base in prop::sample::select(PLAIN_ARGUMENT_BASES),
+    ) {
+        let with_agent = format!("{base} {agent}");
+        let with_inert = format!("{base} zznotagent");
+        prop_assert_eq!(crate::command_verdict(&with_agent), crate::command_verdict(&with_inert), "{}", with_agent);
+    }
+
+    #[test]
+    fn an_unknown_program_does_not_run_an_agent_named_as_an_argument(
+        name in "zz[a-z]{4,10}",
+        agent in prop::sample::select(SHORT_AGENT_NAMES),
+    ) {
+        let word = crate::registry::custom::program_word::ProgramWord::of(&name);
+        prop_assume!(!crate::registry::custom::program_word::is_runner_exact(word.as_str()));
+        let with_agent = format!("{name} {agent}");
+        let with_inert = format!("{name} zznotagent");
+        prop_assert_eq!(crate::command_verdict(&with_agent), crate::command_verdict(&with_inert), "{}", with_agent);
+        prop_assert!(!names_a_hard_limit(&with_agent), "{}", with_agent);
+        prop_assert!(!yields_the_hard_limit_words(&with_agent), "{}", with_agent);
+        prop_assert_eq!(kind(&with_agent), kind(&with_inert), "{}", with_agent);
     }
 }
 
@@ -326,6 +396,58 @@ fn without_a_workspace_a_parent_path_is_read_as_written() {
 fn a_segment_that_runs_an_agent_is_a_boundary_whatever_the_rest_of_the_command_says() {
     assert_eq!(segment("gptme hi"), GateKind::Opaque);
     assert_eq!(segment("zzgatetool sync"), GateKind::NotYet);
+}
+
+#[test]
+fn short_agent_names_are_every_agent_a_package_word_skips() {
+    let live: Vec<&str> = crate::userconfig::agent_commands().iter().copied().filter(|name| name.len() < 5).collect();
+    assert_eq!(live, SHORT_AGENT_NAMES);
+}
+
+#[test]
+fn an_agent_name_used_only_as_an_argument_is_not_a_hard_limit() {
+    for command in ["grep grok notes.txt", "ls grok", "echo grok", "mytool delegation add --pool grok", "zztool grok"] {
+        assert!(!names_a_hard_limit(command), "{command}");
+        assert!(!yields_the_hard_limit_words(command), "{command}");
+    }
+    assert_eq!(kind("mytool delegation add --pool grok"), kind("mytool delegation add --pool"));
+    assert_eq!(kind("mytool delegation add --pool grok"), GateKind::NotYet);
+    assert_eq!(kind("zztool grok"), kind("zztool"));
+    assert_eq!(crate::command_verdict("grep grok notes.txt"), crate::command_verdict("grep zznotagent notes.txt"));
+    assert_eq!(crate::command_verdict("ls grok"), crate::command_verdict("ls zznotagent"));
+    assert_eq!(
+        crate::command_verdict("mytool delegation add --pool grok"),
+        crate::command_verdict("mytool delegation add --pool zznotagent")
+    );
+}
+
+#[test]
+fn an_agent_name_after_a_runner_names_a_hard_limit() {
+    for runner in crate::registry::custom::program_word::all_runner_commands() {
+        for agent in SHORT_AGENT_NAMES {
+            let command = format!("{runner} {agent}");
+            assert!(names_a_hard_limit(&command), "{command}");
+            let flagged = format!("{runner} -c {agent}");
+            assert!(names_a_hard_limit(&flagged), "{flagged}");
+        }
+    }
+    for command in [
+        "env grok", "nohup grok", "xargs grok", "time grok", "npx grok", "sh -c grok", "sh -c 'grep grok notes'", "/usr/bin/env grok",
+        "ENV grok", "bash5 grok", "Python3 grok",
+    ] {
+        assert!(names_a_hard_limit(command), "{command}");
+    }
+}
+
+/// A package word holds an agent name wherever it sits. Moving the command check must not drop these.
+#[test]
+fn an_agent_package_word_is_a_hard_limit_in_an_argument_too() {
+    for command in [
+        "cat docs/gemini", "grep claude notes.txt", "ls claude", "echo claude", "npm install @anthropic-ai/claude-code",
+        "pip install aider-chat", "pnpm dlx @google/gemini-cli", "uvx aider-chat", "claude-code",
+    ] {
+        assert!(names_a_hard_limit(command), "{command}");
+    }
 }
 
 #[test]
