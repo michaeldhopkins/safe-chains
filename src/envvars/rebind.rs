@@ -15,8 +15,7 @@ fn listed_loop_verdict(var: &str, items: &[Word]) -> Verdict {
     }
     items
         .iter()
-        .map(Word::eval)
-        .map(|v| item_verdict(var, &v))
+        .map(|item| if crate::cst::opaque::glob::word_has_extended_glob(item) { Verdict::Denied } else { item_verdict(var, &item.eval()) })
         .fold(Verdict::Allowed(SafetyLevel::Inert), Verdict::combine)
 }
 

@@ -160,12 +160,14 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     let multiword = value.chars().any(char::is_whitespace);
+    let zsh_extended_glob = value.char_indices().any(|(i, c)| c == '^' || (c == '~' && i > 0 && i + c.len_utf8() < value.len()));
     for (left, right) in EQUIVALENT {
         // The pairs that differ only by SHELL QUOTING (`cat {v}` vs `cat '{v}'`) are about quoting
-        // itself, so a value containing a space genuinely makes their two sides different commands —
-        // one word versus two. Skipping them for multi-word values keeps a real mismatch meaningful
-        // instead of reporting the filter's own artifact.
-        if multiword && [left, right].iter().any(|t| t.contains('\'') || t.contains('"')) {
+        // itself: a space splits an unquoted value into two words, and under zsh `EXTENDED_GLOB` an
+        // unquoted `^` (negation) or interior `~` (exclusion) expands as a glob whereas quoting
+        // makes it literal. Skipping only those quoting pairs keeps flag and env-twin comparisons
+        // running on `^` and `~` without reporting a real shell difference as a mismatch.
+        if (multiword || zsh_extended_glob) && [left, right].iter().any(|t| t.contains('\'') || t.contains('"')) {
             continue;
         }
         let spliced = if multiword { format!("'{value}'") } else { value.to_string() };

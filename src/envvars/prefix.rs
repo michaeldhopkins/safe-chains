@@ -105,9 +105,32 @@ pub(crate) fn unset_verdict(name: &str) -> Verdict {
     Verdict::Allowed(SafetyLevel::Inert)
 }
 
+fn extended_glob_env_values(value: &Word) -> Vec<String> {
+    let words = crate::cst::opaque::glob::extended_glob_words(value);
+    if words.is_empty() {
+        return words;
+    }
+    let empty_prefix = crate::cst::opaque::glob::starts_with_empty_quote(value);
+    let mut out = words.clone();
+    for word in &words {
+        if word.contains(':') {
+            for part in word.split(':') {
+                if !part.is_empty()
+                    && crate::cst::opaque::glob::text_has_extended_glob(part, empty_prefix)
+                    && !out.iter().any(|existing| existing == part)
+                {
+                    out.push(part.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
 pub(crate) fn eager_env(env: &[(String, Word)], lasting: bool) -> Verdict {
     env.iter()
         .map(|(name, value)| {
+            let _extended = crate::cst::opaque::glob::enter_extended_globs(extended_glob_env_values(value));
             let evaluated = value.eval();
             if !lasting && is_git_config_disable(name, &evaluated) {
                 Verdict::Allowed(SafetyLevel::Inert)
@@ -228,5 +251,35 @@ mod tests {
         ) {
             prop_assert_eq!(unset_verdict(name), Verdict::Denied);
         }
+
+        #[test]
+        fn unquoted_extended_glob_in_env_assignment_agrees_with_flag_twin_and_refuses_loop(
+            prefix in "[a-z0-9./]{1,5}",
+            op in prop::sample::select(vec!["^", "#", "~"]),
+            suffix in "[a-z0-9.]{1,5}",
+        ) {
+            let value = format!("{prefix}{op}{suffix}");
+            let flag_cmd = format!("borg --remote-path {value} list repo");
+            let env_cmd = format!("BORG_REMOTE_PATH={value} borg list repo");
+            let quoted_flag = format!("borg --remote-path '{value}' list repo");
+            let quoted_env = format!("BORG_REMOTE_PATH='{value}' borg list repo");
+            prop_assert_eq!(crate::is_safe_command(&flag_cmd), crate::is_safe_command(&env_cmd), "{} vs {}", flag_cmd, env_cmd);
+            prop_assert!(!crate::is_safe_command(&env_cmd), "unquoted extended glob approved in env prefix: {}", env_cmd);
+            prop_assert_eq!(crate::is_safe_command(&quoted_flag), crate::is_safe_command(&quoted_env), "{} vs {}", quoted_flag, quoted_env);
+            let list_env = format!("PYTHONPATH={value}:./ok echo hi");
+            prop_assert!(!crate::is_safe_command(&list_env), "unquoted extended glob approved in list env: {}", list_env);
+            let loop_cmd = format!("for BORG_REMOTE_PATH in {value}; do echo hi; done");
+            prop_assert!(!crate::is_safe_command(&loop_cmd), "unquoted extended glob approved in loop: {}", loop_cmd);
+        }
+    }
+
+    #[test]
+    fn borg_remote_path_caret_extended_glob_agrees_between_flag_and_env() {
+        assert!(!crate::is_safe_command("borg --remote-path .4/ircri^.rs list repo"));
+        assert!(!crate::is_safe_command("BORG_REMOTE_PATH=.4/ircri^.rs borg list repo"));
+        assert_eq!(
+            crate::is_safe_command("borg --remote-path '.4/ircri^.rs' list repo"),
+            crate::is_safe_command("BORG_REMOTE_PATH='.4/ircri^.rs' borg list repo")
+        );
     }
 }
