@@ -371,7 +371,7 @@ struct LinkFixture {
     _tmp: tempfile::TempDir,
     home: PathBuf,
     root: String,
-    #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "only the macOS cases read it"))]
+    #[cfg(target_os = "macos")]
     unknown_root: String,
     parent_linked_root: String,
     _locked_guard: ModeGuard,
@@ -431,7 +431,15 @@ impl LinkFixture {
         perms.set_mode(0o000);
         std::fs::set_permissions(&locked, perms).expect("chmod 000");
 
-        Self { _tmp: tmp, home, root, unknown_root, parent_linked_root: format!("{link_parent}/app"), _locked_guard: ModeGuard(locked) }
+        Self {
+            _tmp: tmp,
+            home,
+            root,
+            #[cfg(target_os = "macos")]
+            unknown_root,
+            parent_linked_root: format!("{link_parent}/app"),
+            _locked_guard: ModeGuard(locked),
+        }
     }
 
     fn cli_allows(&self, root: &str, cmd: &str) -> bool {
