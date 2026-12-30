@@ -31,6 +31,8 @@ struct Bed {
     name: &'static str,
     home: PathBuf,
     config: PathBuf,
+    is_json: bool,
+    initial: Vec<u8>,
 }
 
 struct Prepared {
@@ -48,6 +50,11 @@ fn beds() -> &'static Vec<Bed> {
 }
 
 fn prepare() -> Prepared {
+    // OpenCode honors these variables ahead of `home/.config/opencode`; clear them before setup
+    // so the fuzzer stays inside its scratch root regardless of the host environment.
+    for var in ["OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT"] {
+        std::env::remove_var(var);
+    }
     let tmp = std::env::temp_dir();
     // Sweep any directory left by a prior SIGKILLed run.
     remove_dead_setup_dirs(&tmp);
@@ -65,7 +72,10 @@ fn prepare() -> Prepared {
             let _ = std::fs::create_dir_all(&dir);
         }
         if let Ok(safe_chains::targets::InstallOutcome::Installed { path }) = target.install(&home) {
-            beds.push(Bed { name: target.name(), home, config: path });
+            assert!(path.starts_with(&home), "{}: installed outside scratch home: {}", target.name(), path.display());
+            let is_json = path.extension().and_then(|e| e.to_str()) == Some("json");
+            let initial = std::fs::read(&path).unwrap_or_default();
+            beds.push(Bed { name: target.name(), home, config: path, is_json, initial });
         }
     }
     Prepared { _root: root, beds }
@@ -89,13 +99,30 @@ fuzz_target!(|data: &[u8]| {
 
         let after = std::fs::read(&bed.config).unwrap_or_default();
         match outcome {
-            Err(_) => assert!(before == after, "{}: refused the merge but still rewrote the file", bed.name),
-            Ok(_) => assert!(
+            // `OutOfDate` (e.g. OpenCode seeing local edits in `safe-chains.js`) and `Skipped`
+            // deliberately leave the user's file untouched, just like `Err`.
+            Err(_) | Ok(safe_chains::targets::InstallOutcome::OutOfDate { .. } | safe_chains::targets::InstallOutcome::Skipped { .. }) => {
+                assert!(before == after, "{}: refused or left the file alone but still rewrote it", bed.name);
+            }
+            // JSON targets must leave a parseable JSON document; non-JSON plugin targets (OpenCode's
+            // `safe-chains.js`) are not JSON and must match the installed plugin bytes.
+            Ok(
+                safe_chains::targets::InstallOutcome::Installed { .. }
+                | safe_chains::targets::InstallOutcome::Updated { .. }
+                | safe_chains::targets::InstallOutcome::AlreadyConfigured { .. }
+                | safe_chains::targets::InstallOutcome::NeedsAttention { .. },
+            ) if bed.is_json => assert!(
                 serde_json::from_slice::<serde_json::Value>(&after).is_ok(),
                 "{}: merge produced a file the harness cannot parse:\n{}",
                 bed.name,
                 String::from_utf8_lossy(&after)
             ),
+            Ok(
+                safe_chains::targets::InstallOutcome::Installed { .. }
+                | safe_chains::targets::InstallOutcome::Updated { .. }
+                | safe_chains::targets::InstallOutcome::AlreadyConfigured { .. }
+                | safe_chains::targets::InstallOutcome::NeedsAttention { .. },
+            ) => assert!(after == bed.initial, "{}: plugin install left unexpected bytes", bed.name),
         }
     }
 });
