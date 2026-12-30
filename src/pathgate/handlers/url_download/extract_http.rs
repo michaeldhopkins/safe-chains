@@ -43,8 +43,11 @@ fn parse_aria2c_short<'a>(
     explicit_out: &mut Option<Option<&'a str>>,
     dir: &mut Option<&'a str>,
 ) -> usize {
-    for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-        let rest = &cluster[idx + 1..];
+    for (idx, ch) in cluster.char_indices() {
+        if !ch.is_ascii() {
+            continue;
+        }
+        let (b, rest) = (ch as u8, &cluster[idx + 1..]);
         let val = if rest.is_empty() { next } else { Some(rest) };
         let step = 1 + usize::from(rest.is_empty() && next.is_some());
         if b == b'o' {
@@ -181,8 +184,11 @@ pub(super) fn extract_httpie<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             1 + usize::from(!t.contains('=') && flag_consumes_next(t, standalone, valued))
         } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
             let mut advance = 1;
-            for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-                let rest = &cluster[idx + 1..];
+            for (idx, ch) in cluster.char_indices() {
+                if !ch.is_ascii() {
+                    continue;
+                }
+                let (b, rest) = (ch as u8, &cluster[idx + 1..]);
                 if b == b'd' {
                     download = true;
                 } else if table.short_takes_value(b) {

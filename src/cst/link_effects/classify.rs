@@ -132,10 +132,11 @@ const CP_PLAIN_LONG: &[&str] = &[
 ];
 
 fn step_short(cluster: &str, valued: &[u8], mut on_letter: impl FnMut(u8, &str)) -> usize {
-    for (at, b) in cluster.bytes().enumerate() {
-        let rest = &cluster[at + 1..];
+    for (at, ch) in cluster.char_indices() {
+        let rest = &cluster[at + ch.len_utf8()..];
+        let b = if ch.is_ascii() { ch as u8 } else { 0xff };
         on_letter(b, rest);
-        if valued.contains(&b) {
+        if ch.is_ascii() && valued.contains(&b) {
             return if rest.is_empty() { 2 } else { 1 };
         }
     }
@@ -469,5 +470,22 @@ mod tests {
                 }
             }
         }
+
+        #[test]
+        fn non_ascii_short_clusters_never_panic_any_transfer_classifier(
+            cmd in prop::sample::select(vec!["ln", "mv", "cp", "rsync", "ditto", "pax", "cpio", "scp", "install", "touch"]),
+            prefix in prop::sample::select(vec!["", "r", "p", "t"]),
+            non_ascii in prop::sample::select(vec!["\u{fffd}", "\u{fffd}\u{fffd}", "é", "日"]),
+            tail in prop::sample::select(vec!["", "~/.ssh/key", "r", "w", "t/x"]),
+        ) {
+            let flag = format!("-{prefix}{non_ascii}{tail}");
+            let words: Vec<String> = vec![cmd.into(), flag, "src".into(), "dst".into()];
+            let _ = classify_words(&words, true);
+        }
+    }
+
+    #[test]
+    fn scp_non_ascii_short_cluster_is_denied_without_panicking() {
+        assert!(!crate::is_safe_command("scp -\u{fffd}\u{fffd}~/.ssh/key host:f ./"));
     }
 }

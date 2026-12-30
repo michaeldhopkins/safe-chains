@@ -106,8 +106,11 @@ fn extract_curl<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             1 + usize::from(flags::CURL.long_takes_value(t))
         } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
             let mut advance = 1;
-            for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-                let rest = &cluster[idx + 1..];
+            for (idx, ch) in cluster.char_indices() {
+                if !ch.is_ascii() {
+                    continue;
+                }
+                let (b, rest) = (ch as u8, &cluster[idx + 1..]);
                 if b == b'O' {
                     outputs.push(CurlOutput::RemoteName);
                 } else if flags::CURL.short_takes_value(b) {
@@ -162,21 +165,27 @@ fn scan_wget_short<'a>(
             idx += 2;
             continue;
         }
-        let (b, rest) = (bytes[idx], &cluster[idx + 1..]);
-        match b {
-            b'O' => {
-                *explicit_output = Some(if rest.is_empty() { next } else { Some(rest) });
-                return Ok(1 + usize::from(rest.is_empty()));
+        let Some(ch) = cluster[idx..].chars().next() else {
+            break;
+        };
+        let rest = &cluster[idx + ch.len_utf8()..];
+        if ch.is_ascii() {
+            let b = ch as u8;
+            match b {
+                b'O' => {
+                    *explicit_output = Some(if rest.is_empty() { next } else { Some(rest) });
+                    return Ok(1 + usize::from(rest.is_empty()));
+                }
+                b'P' => {
+                    *dir_prefix = Some(if rest.is_empty() { next.ok_or(())? } else { rest });
+                    return Ok(1 + usize::from(rest.is_empty()));
+                }
+                b'r' => *recursive = true,
+                _ if flags::WGET.short_takes_value(b) => return Ok(1 + usize::from(rest.is_empty())),
+                _ => {}
             }
-            b'P' => {
-                *dir_prefix = Some(if rest.is_empty() { next.ok_or(())? } else { rest });
-                return Ok(1 + usize::from(rest.is_empty()));
-            }
-            b'r' => *recursive = true,
-            _ if flags::WGET.short_takes_value(b) => return Ok(1 + usize::from(rest.is_empty())),
-            _ => {}
         }
-        idx += 1;
+        idx += ch.len_utf8();
     }
     Ok(1)
 }

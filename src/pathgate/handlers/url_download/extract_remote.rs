@@ -361,8 +361,11 @@ pub(super) fn extract_yt_dlp<'a>(tokens: &'a [Token]) -> DownloadPlan<'a> {
             1 + usize::from(flags::YT_DLP.long_takes_value(t))
         } else if let Some(cluster) = t.strip_prefix('-').filter(|c| !c.is_empty()) {
             let mut advance = 1;
-            for (idx, &b) in cluster.as_bytes().iter().enumerate() {
-                let rest = &cluster[idx + 1..];
+            for (idx, ch) in cluster.char_indices() {
+                if !ch.is_ascii() {
+                    continue;
+                }
+                let (b, rest) = (ch as u8, &cluster[idx + 1..]);
                 let val = if rest.is_empty() { next } else { Some(rest) };
                 if b == b'o' {
                     if parse_yt_dlp_output(val, &mut out_n, &mut explicit_out).is_err() {

@@ -529,6 +529,29 @@ mod tests {
                 "rsync allowed remote `{remote}` (dry_run={dry_run})"
             );
         }
+
+        #[test]
+        fn non_ascii_short_cluster_never_panics_any_downloader(
+            idx in 0usize..9,
+            prefix in prop::sample::select(vec!["", "r", "d", "O"]),
+            non_ascii in prop::sample::select(vec!["\u{fffd}", "\u{fffd}\u{fffd}", "é", "日"]),
+            tail in prop::sample::select(vec!["", "~/.ssh/key", "o/tmp/x"]),
+        ) {
+            let cases: &[(&str, DownloadSource, &str)] = &[
+                ("curl", DownloadSource::Curl, "https://example.com/a.tgz"),
+                ("wget", DownloadSource::Wget, "https://example.com/a.tgz"),
+                ("aria2c", DownloadSource::Aria2c, "https://example.com/a.tgz"),
+                ("http", DownloadSource::Httpie, "https://example.com/a.tgz"),
+                ("xh", DownloadSource::Httpie, "https://example.com/a.tgz"),
+                ("scp", DownloadSource::Scp, "host:a.tgz"),
+                ("rsync", DownloadSource::Rsync, "host:a.tgz"),
+                ("yt-dlp", DownloadSource::YtDlp, "https://example.com/v"),
+                ("degit", DownloadSource::Degit, "user/repo"),
+            ];
+            let (cmd, source, url) = cases[idx];
+            let flag = format!("-{prefix}{non_ascii}{tail}");
+            prop_assert!(check_download(source, &toks(&[cmd, &flag, url, "."])));
+        }
     }
 
     #[test]
