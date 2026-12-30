@@ -631,15 +631,19 @@ proptest! {
             let c = if upper[idx] { ch.to_ascii_uppercase() } else { ch };
             mangled.push(c);
         }
-        // `aa=` alone sets a variable. It never runs `aa`, so the block has nothing to say about it.
-        let sets_a_variable = after == "="
-            && matches!(before, "" | " ")
-            && mangled.replace("\\\n", "").chars().all(|c| c.is_ascii_alphabetic());
-        prop_assume!(!sets_a_variable);
-        // `:aa()a=` defines a function called `:aa` in zsh and is a syntax error elsewhere. The name
-        // is split between the function's name and its body, so no shell ever runs it.
+        // `aa=` alone or after whitespace sets a variable in sh, bash, and zsh; `;aa=` sets it in
+        // zsh and is a syntax error in sh and bash. None of the three shells runs `aa` (the other
+        // START_BOUNDARIES either run a different command name such as `!aa=`/`:aa=`/`/aa=` or fail
+        // to parse as an unclosed quote/subshell, so safe-chains asks on all of them).
         let joined = mangled.replace("\\\n", "");
-        let defines_a_function = before == ":"
+        let sets_a_variable = after == "="
+            && matches!(before, "" | " " | ";")
+            && joined.chars().all(|c| c.is_ascii_alphabetic());
+        prop_assume!(!sets_a_variable);
+        // `a()a=`, ` a()a=`, `;a()a=`, `:a()a=`, and `/a()a=` define a function whose body is the
+        // assignment `a=` in zsh and are syntax errors in sh and bash. The blocked name is split
+        // between the function's name and its body, so no shell ever runs it.
+        let defines_a_function = matches!(before, "" | " " | ";" | ":" | "/")
             && after == "="
             && joined.split_once("()").is_some_and(|(head, body)| {
                 !head.is_empty() && head.chars().chain(body.chars()).all(|c| c.is_ascii_alphabetic())

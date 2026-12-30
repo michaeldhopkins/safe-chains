@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 2c3509b6740cdea34e2d360bdaa40ccd4133739bab43291217d859738428bf6b # shrinks to name = "aaa", upper = [false, false, false, false, false, false, false], gaps = [[], ["(", ")"], [], [], [], []], before = ":", after = "="
+cc 457c1518c9048a2336c3d40c802422bcf750584932da06aeb445939b85d7819a # shrinks to name = "aa", upper = [false, false, false, false, false, false, false], gaps = [[], [], [], [], [], []], before = ";", after = "="

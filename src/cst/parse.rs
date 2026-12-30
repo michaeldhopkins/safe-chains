@@ -8,10 +8,10 @@ use super::{dollar, double_paren, heredoc_place, heredocs};
 use dollar_lit::dollar_lit;
 use function::function_def;
 use winnow::ModalResult;
-use winnow::combinator::{alt, delimited, not, opt, preceded, repeat, separated, terminated};
+use winnow::combinator::{alt, delimited, not, opt, peek, preceded, repeat, separated, terminated};
 use winnow::error::{ContextError, ErrMode};
 use winnow::prelude::*;
-use winnow::token::{any, take_while};
+use winnow::token::{any, one_of, take_while};
 
 pub fn parse(input: &str) -> Option<Script> {
     heredocs::reset();
@@ -193,7 +193,7 @@ fn pipeline(input: &mut &str) -> ModalResult<Pipeline> {
     if at_script_stop(input) {
         return backtrack();
     }
-    let bang = opt(terminated('!', ws)).parse_next(input)?.is_some();
+    let bang = opt(('!', peek(one_of([' ', '\t', '('])), ws)).parse_next(input)?.is_some();
     opt_time_keyword_before_compound(input);
     let commands: Vec<Cmd> = separated(1.., command, pipe_sep).parse_next(input)?;
     Ok(Pipeline { bang, commands })
@@ -1656,6 +1656,23 @@ mod tests {
     #[test]
     fn negation() {
         assert!(p("! echo hello").0[0].pipeline.bang);
+        assert!(p("!(echo hello)").0[0].pipeline.bang);
+        assert!(!p("!ls").0[0].pipeline.bang);
+        assert_eq!(simple(&p("!ls")).words[0].eval(), "!ls");
+        assert!(!p("!aa=").0[0].pipeline.bang);
+        assert_eq!(simple(&p("!aa=")).words[0].eval(), "!aa=");
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn bang_requires_blank_or_subshell_delimiter(word in "[a-z]{1,8}(=)?") {
+            proptest::prop_assume!(parse(&word).is_some());
+            let unspaced = p(&format!("!{word}"));
+            proptest::prop_assert!(!unspaced.0[0].pipeline.bang);
+            proptest::prop_assert_eq!(simple(&unspaced).words[0].eval(), format!("!{word}"));
+            let spaced = p(&format!("! {word}"));
+            proptest::prop_assert!(spaced.0[0].pipeline.bang);
+        }
     }
 
     #[test]
