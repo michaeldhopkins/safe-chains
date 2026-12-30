@@ -25,6 +25,7 @@ enum Tool {
     Copilot,
     Qwen,
     Droid,
+    OpenCode,
 }
 
 struct Run {
@@ -57,6 +58,8 @@ const RUNS: &[Run] = &[
     run(Tool::Copilot, "copilot"),
     run(Tool::Qwen, "qwen"),
     run(Tool::Droid, "droid"),
+    run(Tool::OpenCode, "opencode"),
+    Run { tool: Tool::OpenCode, target: "opencode", flags: DENY, mode: None },
 ];
 
 fn envelope(run: &Run, command: &str, cwd: &str) -> String {
@@ -74,6 +77,7 @@ fn envelope(run: &Run, command: &str, cwd: &str) -> String {
             json!({ "toolCall": { "name": "run_command", "args": { "CommandLine": command, "Cwd": cwd } }, "workspacePaths": [cwd] })
         }
         Tool::Cursor => json!({ "command": command, "cwd": cwd, "workspace_roots": [cwd] }),
+        Tool::OpenCode => json!({ "tool": "shell", "action": "shell", "command": command, "cwd": cwd, "root": cwd }),
         Tool::Grok => {
             let mut event = json!({ "toolName": "run_terminal_command", "toolInput": { "command": command }, "cwd": cwd });
             if let Some(mode) = run.mode {
@@ -114,6 +118,8 @@ impl Answer {
             // Grok reads the nested field ahead of `decision`, so an ask is not a deny.
             Tool::Grok => exit_two || (nested != "ask" && self.at("/decision") == "deny"),
             Tool::Copilot => exit_two || self.at("/permissionDecision") == "deny",
+            // The plugin asks when the hook exits without an answer, so only its own effect denies.
+            Tool::OpenCode => self.at("/effect") == "deny",
         }
     }
 
@@ -125,7 +131,7 @@ impl Answer {
     fn has_words(&self) -> bool {
         const FIELDS: &[&str] = &[
             "/hookSpecificOutput/permissionDecisionReason", "/hookSpecificOutput/decision/message", "/permissionDecisionReason",
-            "/agent_message", "/reason",
+            "/agent_message", "/reason", "/message",
         ];
         !self.stderr.trim().is_empty() || FIELDS.iter().any(|field| !self.at(field).trim().is_empty())
     }
@@ -236,5 +242,23 @@ fn every_hook_target_is_driven() {
         if target.hook_format().is_some() {
             assert!(RUNS.iter().any(|run| run.target == target.name()), "{} is not driven here", target.name());
         }
+    }
+}
+
+#[test]
+fn a_chain_too_large_to_read_that_leaves_the_workspace_is_denied_not_asked() {
+    let home = tempfile::tempdir().expect("home");
+    let cwd = env!("CARGO_MANIFEST_DIR");
+    let grok = Run { tool: Tool::Grok, target: "grok", flags: &[], mode: Some("default") };
+    let too_large = vec!["fd -x zzz"; 120].join(" && ");
+    let alone = drive(&grok, &envelope(&grok, &too_large, cwd), home.path(), None);
+    assert!(!alone.denies(Tool::Grok), "{}", alone.stdout);
+    for command in [
+        format!("cat /opt/sc/a/f && {too_large}"),
+        format!("{too_large} && cat /opt/sc/a/f"),
+        format!("frobnicate /opt/sc/x && {too_large}"),
+    ] {
+        let answer = drive(&grok, &envelope(&grok, &command, cwd), home.path(), None);
+        assert!(answer.denies(Tool::Grok), "{command}: {}", answer.stdout);
     }
 }

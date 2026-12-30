@@ -991,6 +991,18 @@ mod tests {
                     }
                 }
             }
+
+            let stops = matches!(outcome, Outcome::DidNotRun | Outcome::Boundary);
+            let subject = "mytool".to_string();
+            let from_known = Refusal { outcome, cause: Cause::KnownCommand { command: subject.clone() } }.render();
+            let entries = vec!["mytool list".to_string()];
+            let from_unlisted =
+                Refusal { outcome, cause: Cause::UnlistedSub { path: subject.clone(), entries: entries.clone() } }.render();
+            let lead = unlisted::unlisted_lead(outcome, &subject, &entries);
+            for text in [&from_known, &from_unlisted, &lead] {
+                proptest::prop_assert_eq!(text.contains("did not run") || text.contains("stopped"), stops,
+                    "{:?} may say the command was stopped only when it was: {}", outcome, text);
+            }
         }
 
         // ORACLE / DIFFERENTIAL (the assignment swallowed the program name). The whole reason
