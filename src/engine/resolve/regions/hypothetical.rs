@@ -23,15 +23,22 @@ pub(super) fn with_extra<T>(f: impl FnOnce(&[Grant]) -> T) -> T {
 ///
 /// The grant is gone when `f` returns or unwinds, so it cannot outlive the question it answers.
 pub(crate) fn with_hypothetical_grant<T>(path: &str, read: bool, write: bool, f: impl FnOnce() -> T) -> T {
+    with_hypothetical_grants(&[(path, read, write)], f)
+}
+
+/// [`with_hypothetical_grant`] with several entries at once.
+pub(crate) fn with_hypothetical_grants<T>(entries: &[(&str, bool, bool)], f: impl FnOnce() -> T) -> T {
     struct Clear;
     impl Drop for Clear {
         fn drop(&mut self) {
             EXTRA.with(|extra| extra.borrow_mut().clear());
         }
     }
-    let grants = grant_matchers(path)
-        .into_iter()
-        .map(|matcher| Grant { matcher, read, write, source: GrantSource::UserConfig });
+    let grants = entries.iter().flat_map(|&(path, read, write)| {
+        grant_matchers(path)
+            .into_iter()
+            .map(move |matcher| Grant { matcher, read, write, source: GrantSource::UserConfig })
+    });
     EXTRA.with(|extra| *extra.borrow_mut() = grants.collect());
     let _clear = Clear;
     f()

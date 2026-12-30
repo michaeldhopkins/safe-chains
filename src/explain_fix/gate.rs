@@ -193,7 +193,7 @@ fn grant_would_lift(command: &str) -> bool {
             }
         }
     }
-    unchecked
+    unchecked || super::grants_together(command, &|c| crate::is_safe_command(c)).is_some()
 }
 
 fn program_name(command: &str) -> Option<String> {

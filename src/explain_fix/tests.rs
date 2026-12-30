@@ -276,3 +276,34 @@ fn a_pipeline_or_chain_fix_targets_the_first_refused_stage() {
         Fix::AddEntry { names: vec![entry_name("zzfixtool")], command: "zzfixtool --flag".into() }
     );
 }
+
+#[test]
+fn two_places_that_each_need_a_grant_are_both_named() {
+    let command = "rsync -a /opt/sc/a/ /srv/sc/b/";
+    let approved = |c: &str| crate::is_safe_command(c);
+    let got = fix(command);
+    let project = format!("{}/projects/fixprobe", home());
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
+    let both = vec![("/opt/sc/a".to_string(), Access::Read), ("/srv/sc/b".to_string(), Access::Write)];
+    assert_eq!(got, Fix::Grants(both.clone()));
+    assert!(approves_with(command, &both, &approved));
+    for (path, access) in &both {
+        assert!(!approves_with(command, &[(path.clone(), *access)], &approved), "{path} alone approves");
+        let one = Fix::Grant { path: path.clone(), access: *access }.render();
+        assert!(got.render().contains(&one), "{}", got.render());
+    }
+    assert_ne!(gate::segment_kind(command, &approved, false), gate::GateKind::Boundary);
+}
+
+/// `--explain` asks after it has already read the whole line, so what that reading left behind must
+/// not decide what a grant would do.
+#[test]
+fn the_explain_output_names_both_places_too() {
+    let command = "rsync -a /opt/sc/a/ /srv/sc/b/";
+    let project = format!("{}/projects/fixprobe", home());
+    let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
+    let out = fixes_for(command, &crate::cst::explain(command), None);
+    for place in ["config grant /opt/sc/a --read", "config grant /srv/sc/b --write"] {
+        assert!(out.contains(place), "{out}");
+    }
+}
