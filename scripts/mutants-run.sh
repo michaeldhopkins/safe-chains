@@ -57,6 +57,7 @@ outside_dev=""
 outside_dev_file=""
 outside_vol=""
 outside_dir=""
+# shellcheck disable=SC2329 # run by the EXIT trap below
 cleanup_outside() {
   local dev="$outside_dev"
   if [ -z "$dev" ] && [ -n "$outside_dev_file" ] && [ -s "$outside_dev_file" ]; then
@@ -139,7 +140,8 @@ miner=$!
     sleep 1
   done
   kill -KILL "$miner" 2>/dev/null
-) &
+# Stopped before it has reset its traps, bash prints two warnings of its own.
+) 2>/dev/null &
 watcher=$!
 
 wait "$miner"

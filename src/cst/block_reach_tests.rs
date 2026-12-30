@@ -636,6 +636,15 @@ proptest! {
             && matches!(before, "" | " ")
             && mangled.replace("\\\n", "").chars().all(|c| c.is_ascii_alphabetic());
         prop_assume!(!sets_a_variable);
+        // `:aa()a=` defines a function called `:aa` in zsh and is a syntax error elsewhere. The name
+        // is split between the function's name and its body, so no shell ever runs it.
+        let joined = mangled.replace("\\\n", "");
+        let defines_a_function = before == ":"
+            && after == "="
+            && joined.split_once("()").is_some_and(|(head, body)| {
+                !head.is_empty() && head.chars().chain(body.chars()).all(|c| c.is_ascii_alphabetic())
+            });
+        prop_assume!(!defines_a_function);
         let inner = format!("{before}{mangled}{after}");
         let line = format!("env sh -c {}", shell_words::quote(&inner));
         let block = format!("[[command]]\nname = \"{name}\"\ndeny = true\n\n");

@@ -90,7 +90,10 @@ fn unknown_script_redirect_names_missing_entry_not_foreign_temp() {
         assert!(!claude_out.contains("outside the working directory"), "claude hook must not blame ~/scripts: {claude_out}");
 
         let explain = explain_in(home, cwd, &command);
-        assert!(explain.contains("add an entry for `~/scripts/task/run.sh`"), "explain missing AddEntry:\n{explain}");
+        assert!(
+            explain.contains("`~/scripts/task/run.sh` names a program by a path outside this project, so an entry cannot approve it."),
+            "explain must say why no entry fits:\n{explain}"
+        );
         assert!(!explain.contains("it runs code from"), "explain must not blame redirect target:\n{explain}");
         assert!(!explain.contains("outside the working directory"), "explain must not blame ~/scripts:\n{explain}");
     }
