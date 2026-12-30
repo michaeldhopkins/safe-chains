@@ -1,4 +1,4 @@
-use super::{WordPart, backtick_command, dq_escape, escaped, heredoc_line, only_continuations, plain_at, skip_continuation};
+use super::{KEYWORDS, WordPart, backtick_command, dq_escape, escaped, heredoc_line, only_continuations, plain_at, skip_continuation};
 use proptest::prelude::*;
 
 #[test]
@@ -191,11 +191,22 @@ proptest! {
     /// would make a token that was not written.
     #[test]
     fn a_continuation_is_plain_in_a_word_and_not_inside_a_token(left in "[a-z]{1,6}", right in "[a-z]{1,6}") {
+        prop_assume!(!KEYWORDS.contains(&format!("{left}{right}").as_str()));
         let word = format!("{left}\\\n{right}");
         prop_assert!(plain_at(word.as_bytes(), left.len()));
         for (head, rest) in [("$", "(ls)"), ("&", "& ls"), ("|", "| ls"), (">", "> f")] {
             let split = format!("{left} {head}\\\n{rest}");
             prop_assert!(!plain_at(split.as_bytes(), left.len() + 2), "{split:?}");
+        }
+    }
+}
+
+#[test]
+fn a_keyword_split_anywhere_is_not_plain() {
+    for keyword in KEYWORDS {
+        for at in 1..keyword.len() {
+            let split = format!("{}\\\n{}", &keyword[..at], &keyword[at..]);
+            assert!(!plain_at(split.as_bytes(), at), "{split:?}");
         }
     }
 }

@@ -166,6 +166,10 @@ fn span_around(b: &[u8], at: usize) -> (usize, usize, Option<u8>, Option<u8>) {
     (start, end, start.checked_sub(1).map(|j| b[j]), b.get(end).copied())
 }
 
+const KEYWORDS: [&str; 17] = [
+    "if", "then", "elif", "else", "fi", "for", "in", "do", "done", "while", "until", "case", "esac", "function", "select", "time", "coproc",
+];
+
 /// Whether the plain run touching `b[start..end]` is a parameter name, a shell keyword, an
 /// assignment name, a function header or a redirection descriptor, which the parser reads raw.
 fn splits_syntax_token(b: &[u8], start: usize, end: usize) -> bool {
@@ -209,26 +213,7 @@ fn splits_syntax_token(b: &[u8], start: usize, end: usize) -> bool {
             i += 1;
         }
     }
-    matches!(
-        word.as_slice(),
-        b"if"
-            | b"then"
-            | b"elif"
-            | b"else"
-            | b"fi"
-            | b"for"
-            | b"in"
-            | b"do"
-            | b"done"
-            | b"while"
-            | b"until"
-            | b"case"
-            | b"esac"
-            | b"function"
-            | b"select"
-            | b"time"
-            | b"coproc"
-    )
+    KEYWORDS.iter().any(|keyword| keyword.as_bytes() == word.as_slice())
 }
 
 /// The heredoc body line starting at `start`: where it ends, and its text. In a body that expands,
