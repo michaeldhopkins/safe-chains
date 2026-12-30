@@ -103,20 +103,8 @@ fn table_of_no_dereference_verbs_across_link_placements() {
     let h = Harness::new();
     let in_in = h.link_path("in_in");
     let in_out = h.link_path("in_out");
-    let in_outd = h.link_path("in_outd");
-    let in_ssh = h.link_path("in_ssh");
     let out_in = h.link_path("out_in");
-    let out_ind = h.link_path("out_ind");
     let out_out = h.link_path("out_out");
-    let ssh_in = h.link_path("ssh_in");
-    let ssh_out = h.link_path("ssh_out");
-    let in_closed = h.link_path("in_closed");
-    let out_dangling = h.link_path("out_dangling");
-    let closed = CLOSED_FILE.to_string();
-    let copy = h.proj.join("copy_dest");
-    let copy = copy.to_str().expect("utf8 copy");
-    let in_file = h.proj.join("in_file");
-    let in_file = in_file.to_str().expect("utf8 in_file");
 
     let touch_verbs: &[(&str, &str)] = &[
         ("touch -h", ""),
@@ -174,6 +162,21 @@ fn table_of_no_dereference_verbs_across_link_placements() {
             assert!(!h.approves_from(&h.proj, &cmd), "unhandled verb must refuse: `{cmd}`");
         }
     }
+}
+
+#[test]
+fn reading_verbs_take_a_link_without_following_it() {
+    let h = Harness::new();
+    let in_in = h.link_path("in_in");
+    let in_out = h.link_path("in_out");
+    let in_ssh = h.link_path("in_ssh");
+    let out_out = h.link_path("out_out");
+    let ssh_in = h.link_path("ssh_in");
+    let ssh_out = h.link_path("ssh_out");
+    let in_closed = h.link_path("in_closed");
+    let closed = CLOSED_FILE.to_string();
+    let copy = h.proj.join("copy_dest").to_string_lossy().into_owned();
+    let in_file = h.proj.join("in_file").to_string_lossy().into_owned();
 
     // Without the flag each of these reaches the link's target, so the approvals below are the
     // flag's doing wherever this tree sits.
@@ -213,6 +216,18 @@ fn table_of_no_dereference_verbs_across_link_placements() {
         let cmd = format!("diff --no-dereference {path} {in_file}");
         assert_eq!(h.approves_from(&h.proj, &cmd), want, "diff kind={kind}: `{cmd}`");
     }
+}
+
+#[test]
+fn ln_and_mv_replace_a_link_where_it_is() {
+    let h = Harness::new();
+    let in_in = h.link_path("in_in");
+    let in_outd = h.link_path("in_outd");
+    let out_in = h.link_path("out_in");
+    let out_ind = h.link_path("out_ind");
+    let out_out = h.link_path("out_out");
+    let out_dangling = h.link_path("out_dangling");
+    let in_file = h.proj.join("in_file").to_string_lossy().into_owned();
 
     for (cmd, want) in [
         (format!("ln -sfn {in_file} {in_in}"), true),
