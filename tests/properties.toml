@@ -696,6 +696,7 @@ owed = [
   "src/explain_fix/tests.rs::command_text_cannot_add_a_line",
   "src/explain_fix/tests.rs::privilege_elevation_and_agent_commands_never_get_add_entry_fix",
 ]
+"src/explain_fix/grants.rs" = ["src/explain_fix/tests.rs::an_offered_grant_always_works"]
 "src/explain_fix/gate.rs" = [
   "src/explain_fix/gate/tests.rs::one_boundary_segment_makes_the_whole_chain_a_boundary",
   "src/explain_fix/gate/tests.rs::a_write_to_a_runs_later_place_is_a_boundary_whatever_the_command_or_spelling",

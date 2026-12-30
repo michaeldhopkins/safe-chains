@@ -39,6 +39,9 @@ impl Drop for InAnswerGuard {
 
 pub(crate) fn arm(format: &dyn HookFormat) {
     arm_answers(format.render_failure(RefusalCause::Crashed), format.render_failure(RefusalCause::TooSlow));
+    if deadline().is_zero() {
+        answer_too_slow();
+    }
 }
 
 pub(crate) fn arm_exit_two() {
@@ -69,7 +72,7 @@ fn deadline() -> Duration {
 fn start_the_clock() {
     let deadline = deadline();
     if deadline.is_zero() {
-        answer_too_slow();
+        return;
     }
     let _ = DEADLINE_AT.set(Instant::now() + deadline);
     let clock = std::thread::Builder::new().spawn(move || {

@@ -36,7 +36,13 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("engine/resolve/regions/glob_protection.rs", 1, 8, 0, "refusal-only glob overlap against home and frozen roots"),
     ("engine/resolve/regions/home_spelling.rs", 1, 0, 0, "reads the user name out of the home"),
     ("engine/resolve/regions/metadata.rs", 0, 2, 0, "one folder name against another, not a path"),
-    ("engine/resolve/regions/opencode_places.rs", 1, 0, 0, "gathers home to build protected OpenCode config paths"),
+    (
+        "engine/resolve/regions/opencode_places.rs",
+        1,
+        0,
+        1,
+        "gathers home to build protected OpenCode config paths; a path is matched as written and in its system spelling",
+    ),
     (
         "engine/resolve/regions/protection.rs",
         2,

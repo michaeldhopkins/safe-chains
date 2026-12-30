@@ -24,11 +24,9 @@ pub enum Outcome {
     /// Vague about CONSEQUENCE, exact about CAUSE. A confident "this was blocked" that turns out
     /// false costs the reader's trust in the cause as well, which is the part they can act on.
     Unknown,
-    /// A limit no config lifts, on a command we emit `deny` for. Nothing the agent can rewrite or
-    /// put in config changes that, so the note tells it to stop and tell the user.
+    /// A limit no config lifts, on a command we `deny`. The note tells the agent to stop.
     Boundary,
-    /// The same limit where we emit no `deny`: the harness asks, or decides by itself, and the
-    /// command may run. The note may not say it was stopped.
+    /// The same limit with no `deny`: the command may run, so no word says it was stopped.
     BoundaryNotStopped,
 }
 

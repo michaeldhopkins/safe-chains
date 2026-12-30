@@ -1,3 +1,4 @@
+use super::grants::approves_with;
 use super::*;
 use crate::engine::resolve::regions::hypothetical::with_hypothetical_grant;
 use crate::pathctx::{PathCtx, enter};
