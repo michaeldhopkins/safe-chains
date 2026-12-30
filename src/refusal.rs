@@ -24,9 +24,12 @@ pub enum Outcome {
     /// Vague about CONSEQUENCE, exact about CAUSE. A confident "this was blocked" that turns out
     /// false costs the reader's trust in the cause as well, which is the part they can act on.
     Unknown,
-    /// A limit no config lifts. The command did not run. Nothing the agent can rewrite or put in
-    /// config changes that, so the note tells it to stop and tell the user.
+    /// A limit no config lifts, on a command we emit `deny` for. Nothing the agent can rewrite or
+    /// put in config changes that, so the note tells it to stop and tell the user.
     Boundary,
+    /// The same limit where we emit no `deny`: the harness asks, or decides by itself, and the
+    /// command may run. The note may not say it was stopped.
+    BoundaryNotStopped,
 }
 
 /// Why safe-chains did not approve the command.
@@ -195,7 +198,7 @@ impl Refusal {
                             .to_string()
                     }
                     Outcome::Unknown => "safe-chains could not read the hook input, so it did not auto-approve this.".to_string(),
-                    Outcome::Boundary => self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary | Outcome::BoundaryNotStopped => self.boundary_text().unwrap_or_default(),
                 };
             }
             Cause::KnownCommand { command } => {
@@ -211,7 +214,7 @@ impl Refusal {
                         "safe-chains did not approve this use of `{command}`. The tool that ran safe-chains decides \
                          what happens next."
                     ),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary | Outcome::BoundaryNotStopped => return self.boundary_text().unwrap_or_default(),
                 };
                 return format!(
                     "{lead} Rewriting the command to get around the check is not the fix. Run `safe-chains --explain` \
@@ -232,7 +235,7 @@ impl Refusal {
                         "safe-chains has no entry for the command `{command}`, so it did not \
                          approve it."
                     ),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary | Outcome::BoundaryNotStopped => return self.boundary_text().unwrap_or_default(),
                 });
                 out.push(' ');
                 out.push_str(self.not_a_rating());
@@ -251,7 +254,7 @@ impl Refusal {
                         format!("safe-chains did not auto-approve this, so please confirm. {why}.")
                     }
                     Outcome::Unknown => format!("safe-chains did not approve this. {why}."),
-                    Outcome::Boundary => return self.boundary_text().unwrap_or_default(),
+                    Outcome::Boundary | Outcome::BoundaryNotStopped => return self.boundary_text().unwrap_or_default(),
                 });
             }
         }
@@ -289,6 +292,7 @@ pub fn render_many(outcome: Outcome, fixes: &str) -> String {
 pub fn render_many_with_remedy(outcome: Outcome, fixes: &str, remedy: Option<&str>) -> String {
     let lead = match outcome {
         Outcome::Boundary => return boundary_sentence_for_the_command(),
+        Outcome::BoundaryNotStopped => return format!("safe-chains did not auto-approve this command. {BOUNDARY_SENTENCE}"),
         Outcome::DidNotRun => "safe-chains did not approve this, and the command did not run.",
         Outcome::GoesToHuman => "safe-chains did not auto-approve this, so you will be asked as usual.",
         Outcome::Unknown => "safe-chains did not approve this. The tool that ran safe-chains decides what happens next.",
@@ -325,8 +329,10 @@ fn boundary_sentence_for_the_command() -> String {
 
 impl Refusal {
     fn boundary_text(&self) -> Option<String> {
-        if self.outcome != Outcome::Boundary {
-            return None;
+        match self.outcome {
+            Outcome::Boundary => {}
+            Outcome::BoundaryNotStopped => return Some(self.boundary_text_not_stopped()),
+            Outcome::DidNotRun | Outcome::GoesToHuman | Outcome::Unknown => return None,
         }
         let sentence = boundary_sentence();
         Some(match &self.cause {
@@ -344,6 +350,17 @@ impl Refusal {
                 format!("safe-chains could not read the hook input, and the command did not run. {sentence}")
             }
         })
+    }
+
+    fn boundary_text_not_stopped(&self) -> String {
+        let what = match &self.cause {
+            Cause::KnownCommand { command } => format!("this use of `{command}`."),
+            Cause::NoEntry { command, .. } => format!("`{command}`."),
+            Cause::UnlistedSub { path, .. } => format!("`{path}`."),
+            Cause::Reach(why) => format!("this command. {why}."),
+            Cause::UnreadableInput => "this command. safe-chains could not read the hook input.".to_string(),
+        };
+        format!("safe-chains did not auto-approve {what} {BOUNDARY_SENTENCE}")
     }
 
     /// Said once, plainly. An agent that reads a refusal as a verdict goes looking for a spelling
@@ -834,7 +851,7 @@ mod tests {
             Outcome::GoesToHuman => format!(" {RATING_OTHER} The normal approval prompt follows. {EXPLAIN_HINT}"),
             Outcome::Unknown => format!(" {RATING_UNKNOWN} {EXPLAIN_HINT}"),
             Outcome::DidNotRun => format!(" {RATING_OTHER} {EXPLAIN_HINT}"),
-            Outcome::Boundary => format!(" {BOUNDARY_SENTENCE}"),
+            Outcome::Boundary | Outcome::BoundaryNotStopped => format!(" {BOUNDARY_SENTENCE}"),
         }
     }
 
@@ -916,6 +933,7 @@ mod tests {
                 Outcome::GoesToHuman,
                 Outcome::Unknown,
                 Outcome::Boundary,
+                Outcome::BoundaryNotStopped,
             ]),
         ) {
             // The `Reach` arm is exercised by a separate cause so the property covers BOTH branches
@@ -950,6 +968,12 @@ mod tests {
                             "we cannot know that: {text}");
                         proptest::prop_assert!(!text.contains("approval prompt follows"),
                             "we cannot know that either: {text}");
+                    }
+                    Outcome::BoundaryNotStopped => {
+                        proptest::prop_assert!(!text.contains("did not run") && !text.contains("stopped"),
+                            "nothing was stopped: {text}");
+                        proptest::prop_assert!(text.contains("Stop and tell the user"),
+                            "{outcome:?} output must tell the agent to stop: {text}");
                     }
                     Outcome::Boundary => {
                         proptest::prop_assert!(text.contains("did not run"),

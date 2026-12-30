@@ -61,6 +61,10 @@ impl Target for OpenCodeTarget {
         vec![&OPENCODE_ASK, &OPENCODE_DENY]
     }
 
+    fn format_depends_on_event(&self) -> bool {
+        false
+    }
+
     fn hook_format_for_mode(&self, _stdin: &str, deny_unapproved: bool) -> Option<&dyn HookFormat> {
         Some(if deny_unapproved { &OPENCODE_DENY } else { &OPENCODE_ASK })
     }

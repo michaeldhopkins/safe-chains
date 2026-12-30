@@ -75,6 +75,10 @@ pub trait Target: Send + Sync {
         self.hook_format().into_iter().collect()
     }
 
+    fn format_depends_on_event(&self) -> bool {
+        self.hook_formats().len() > 1
+    }
+
     fn hook_format_for_mode(&self, stdin: &str, deny_unapproved: bool) -> Option<&dyn HookFormat> {
         self.hook_format_for(stdin)
             .filter(|f| !deny_unapproved || (f.gated_policy() == GatedPolicy::Deny && !f.splits_by_kind()))

@@ -24,48 +24,22 @@ pub(super) fn gated_response(
     let overreach_why = overreach
         .as_ref()
         .map(|(path, reason)| if boundary { reason.for_boundary(path) } else { reason.message(path) });
-    let speak = |emitted| {
-        if boundary { safe_chains::refusal::Outcome::Boundary } else { emitted }
-    };
-    drop(budget);
-    match gated_policy(ctx.format, kind, input.permission_mode.as_deref()) {
-        safe_chains::targets::GatedPolicy::Deny => {
-            let remedy = folder_remedy_for(ctx, input, confined_unknown, boundary);
-            let reason = refusal_message(
-                speak(safe_chains::refusal::Outcome::DidNotRun),
-                overreach_why.as_deref(),
-                &input.command,
-                explanation,
-                ctx.engine_level,
-                confined_unknown,
-                remedy,
-            );
-            return ctx.format.render_deny(&reason);
-        }
-        safe_chains::targets::GatedPolicy::Ask => {
-            if ctx.opts.deny_unapproved {
-                return targets::HookResponse { stdout: String::new(), exit_code: 1 };
-            }
-            let remedy = folder_remedy_for(ctx, input, confined_unknown, boundary);
-            let reason = refusal_message(
-                speak(safe_chains::refusal::Outcome::GoesToHuman),
-                overreach_why.as_deref(),
-                &input.command,
-                explanation,
-                ctx.engine_level,
-                confined_unknown,
-                remedy,
-            );
-            return ctx.format.render_ask(&reason);
-        }
-        safe_chains::targets::GatedPolicy::Defer => {
-            if ctx.opts.deny_unapproved {
-                return targets::HookResponse { stdout: String::new(), exit_code: 1 };
-            }
-        }
+    let policy = gated_policy(ctx.format, kind, input.permission_mode.as_deref());
+    if ctx.opts.deny_unapproved && policy != safe_chains::targets::GatedPolicy::Deny {
+        return targets::HookResponse { stdout: String::new(), exit_code: 1 };
     }
-
-    finish_deferred(ctx.format, &input.command, explanation, ctx.engine_level, overreach, boundary, overreach_why.as_deref())
+    drop(budget);
+    if policy == safe_chains::targets::GatedPolicy::Defer && !boundary {
+        return finish_deferred(ctx.format, &input.command, explanation, ctx.engine_level, overreach);
+    }
+    // No `HOW_IT_WORKS_URL` appended. The builder already closes with the issues link for an
+    // unknown command, and two trailing URLs read as boilerplate, so the reader skips both. The
+    // reach cause carries its own remedy in `ReachReason::message`, except a boundary, whose reason
+    // does not suggest a config change.
+    let remedy = folder_remedy_for(ctx, input, confined_unknown, boundary);
+    answer(ctx.format, policy, boundary, |outcome| {
+        refusal_message(outcome, overreach_why.as_deref(), &input.command, explanation, ctx.engine_level, confined_unknown, remedy)
+    })
 }
 
 fn folder_remedy_for(
@@ -93,6 +67,24 @@ fn folder_remedy_for(
     all_approve.then_some(remedy)
 }
 
+/// The one place a refusal's words and its decision are chosen, from the same value: only the arm
+/// that emits a deny can ask for words that say the command did not run. See
+/// docs/design/refusal-copy.md rule 1.
+fn answer(
+    format: &dyn HookFormat,
+    policy: targets::GatedPolicy,
+    boundary: bool,
+    words: impl FnOnce(safe_chains::refusal::Outcome) -> String,
+) -> targets::HookResponse {
+    use safe_chains::refusal::Outcome;
+    let not_stopped = if boundary { Outcome::BoundaryNotStopped } else { Outcome::GoesToHuman };
+    match policy {
+        targets::GatedPolicy::Deny => format.render_deny(&words(if boundary { Outcome::Boundary } else { Outcome::DidNotRun })),
+        targets::GatedPolicy::Ask => format.render_ask(&words(not_stopped)),
+        targets::GatedPolicy::Defer => format.render_context(&words(not_stopped)),
+    }
+}
+
 /// A Defer harness does not veto. Several refused segments are named here, each with its own fix.
 /// One refused segment keeps the checklist, then the overreach nudge, that already shipped.
 fn finish_deferred(
@@ -101,19 +93,14 @@ fn finish_deferred(
     explanation: &safe_chains::cst::Explanation,
     engine_level: Option<&'static safe_chains::engine::level::Level>,
     overreach: Option<(String, safe_chains::ReachReason)>,
-    boundary: bool,
-    boundary_why: Option<&str>,
 ) -> targets::HookResponse {
-    if boundary {
-        let reason =
-            refusal_message(safe_chains::refusal::Outcome::Boundary, boundary_why, command, explanation, engine_level, false, None);
-        return format.render_context(&reason);
-    }
+    // Every segment refused used to stay silent, and a mixed chain named the allowed segment
+    // without a fix. Several refused segments are what the reader can act on.
     if several_refused(explanation) {
-        let reason = refusal_message(safe_chains::refusal::Outcome::GoesToHuman, None, command, explanation, engine_level, false, None);
-        return format.render_context(&reason);
+        return answer(format, targets::GatedPolicy::Defer, false, |outcome| {
+            refusal_message(outcome, None, command, explanation, engine_level, false, None)
+        });
     }
-
     if explanation.should_surface() {
         return format.render_context(&explanation.render_context());
     }

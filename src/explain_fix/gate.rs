@@ -48,9 +48,13 @@ pub fn gate_kind(
     let Some(_guard) = crate::cst::check::ClassifyGuard::enter(command.len()) else {
         return GateKind::Opaque;
     };
-    if text_is_opaque(command) || words_name_a_boundary(command) || reaches_a_boundary(command) {
+    if text_is_opaque(command) || names_a_hard_limit(command) || reaches_a_boundary(command) {
         return decide(command, GateKind::Boundary);
     }
+    // A path outside the workspace is one a grant may open, so each refused segment answers for its
+    // own. Asking the whole chain tries one change at a time, and calls a chain that needs a grant
+    // and an entry a limit nothing lifts. The text still floors the answer at `Opaque`.
+    let leaves_the_workspace = words_name_a_boundary(command);
     let refused: Vec<&str> = explanation
         .segments
         .iter()
@@ -76,9 +80,9 @@ pub fn gate_kind(
     }
     if boundary {
         GateKind::Boundary
-    } else if crate::cst::classify_budget::classify_budget_spent() {
+    } else if crate::cst::classify_budget::classify_budget_spent() && !leaves_the_workspace {
         GateKind::TooLarge
-    } else if opaque {
+    } else if opaque || leaves_the_workspace {
         GateKind::Opaque
     } else {
         GateKind::NotYet

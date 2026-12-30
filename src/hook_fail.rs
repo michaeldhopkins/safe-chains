@@ -38,12 +38,21 @@ impl Drop for InAnswerGuard {
 }
 
 pub(crate) fn arm(format: &dyn HookFormat) {
+    arm_answers(format.render_failure(RefusalCause::Crashed), format.render_failure(RefusalCause::TooSlow));
+}
+
+pub(crate) fn arm_exit_two() {
+    let refuse = HookResponse { stdout: String::new(), exit_code: 2 };
+    arm_answers(refuse.clone(), refuse);
+}
+
+fn arm_answers(crashed: HookResponse, too_slow: HookResponse) {
     static CLOCK: Once = Once::new();
     if let Ok(mut slot) = CRASHED.lock() {
-        *slot = Some(format.render_failure(RefusalCause::Crashed));
+        *slot = Some(crashed);
     }
     if let Ok(mut slot) = TOO_SLOW.lock() {
-        *slot = Some(format.render_failure(RefusalCause::TooSlow));
+        *slot = Some(too_slow);
     }
     std::panic::set_hook(Box::new(exit_with_the_failure_deny));
     CLOCK.call_once(start_the_clock);

@@ -73,6 +73,7 @@ pub(super) fn unlisted_lead(outcome: Outcome, path: &str, entries: &[String]) ->
         Outcome::GoesToHuman => format!("safe-chains has no entry for `{path}`, so it did not auto-approve this."),
         Outcome::Unknown => format!("safe-chains has no entry for `{path}`, so it did not approve it."),
         Outcome::Boundary => format!("safe-chains stopped `{path}`, and the command did not run."),
+        Outcome::BoundaryNotStopped => format!("safe-chains did not auto-approve `{path}`."),
     };
     format!("{fact} {}", listed_sentence(entries))
 }

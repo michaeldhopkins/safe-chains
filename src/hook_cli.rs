@@ -84,7 +84,13 @@ pub fn run_hook_for(target_name: &str, opts: HookOptions) -> ! {
     }
     // Armed before format selection so a panic inside `hook_format_for` still refuses.
     // The event's own format replaces this when selection returns.
-    arm_failure_deny(default_format);
+    if target.format_depends_on_event() {
+        // Which event this is is not known yet, and one event's deny body is not another's. Exit 2
+        // with the sentence on stderr refuses either.
+        crate::hook_fail::arm_exit_two();
+    } else {
+        arm_failure_deny(target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format));
+    }
     let buf = match hook_stdin::read_hook_stdin() {
         HookStdin::Empty => {
             let format = target.hook_format_for_mode("", opts.deny_unapproved).unwrap_or(default_format);

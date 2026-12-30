@@ -13,7 +13,7 @@ Two problems, and the second is the dangerous one.
 
 **It reads as a verdict.** "Not on the allowlist" sounds like *the command was assessed and
 rejected*. The natural response to that is to look for a spelling that passes. That is the one
-behaviour we least want, and AGENTS.md already forbids contributors from doing it. The true
+behavior we least want, and AGENTS.md already forbids contributors from doing it. The true
 statement is nearly the opposite: safe-chains only ever GRANTS approvals for commands it has
 researched. Silence about everything else is the default state, not a judgement.
 
@@ -38,10 +38,16 @@ So the copy is selected by the (capability, emission) pair that already drives t
 | `allow` | it runs | (no message) |
 | unknown / no harness (CLI, `--explain`) | we cannot know | see Rule 4 |
 
-Deriving the copy from the emission means it cannot drift from behaviour: if the emission changes
+Deriving the copy from the emission means it cannot drift from behavior: if the emission changes
 for a harness (as Cursor's did when `allow` turned out to be ignored), the copy follows without a
 separate edit. Any implementation that hardcodes "blocked" per target name reintroduces exactly the
 drift `HARNESS-BEHAVIORS.md` exists to prevent.
+
+A boundary, a limit no config lifts, follows the same rule. On a `deny` it says the command did
+not run. Where we ask or abstain it says safe-chains did not auto-approve the command, then that
+the limit is deliberate. It never says the command was stopped, since it may run. The words and
+the decision are chosen together, from the policy, in one function of the hook
+(`hook_cli/gated.rs`), and `tests/hook_words.rs` drives every hook target to hold them to it.
 
 Harness classes as of 2026-08 (see `HARNESS-BEHAVIORS.md`, which is authoritative):
 
@@ -220,7 +226,7 @@ is not, because the first is a filename whatever `$i` holds and the second could
 
 The read/write versus run distinction is the whole point, so state it as two facts rather than one
 sentence with "even though" in the middle. Do NOT mention the session scratchpad unless a session id
-was actually supplied. Claiming a scratchpad is recognised when none was reported sends the reader
+was actually supplied. Claiming a scratchpad is recognized when none was reported sends the reader
 looking for something that is not there.
 
 ```
@@ -383,7 +389,7 @@ pass while `ReachReason` still says "blocked". Enumerate the producers, not the 
 
 ## Testing
 
-The point of Rule 1 is that copy and behaviour cannot diverge, so the guard asserts the PAIRING:
+The point of Rule 1 is that copy and behavior cannot diverge, so the guard asserts the PAIRING:
 
 1. For every target, for a command we abstain on, the message must not claim the command was
    blocked; for a command we emit `deny` on, it must not claim a human will be asked. Enumerate over
