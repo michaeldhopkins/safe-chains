@@ -13,7 +13,11 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let tmp = tempfile::Builder::new().prefix("oc-edit").tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("tempdir");
+        Self::new_in(env!("CARGO_TARGET_TMPDIR"))
+    }
+
+    fn new_in(parent: &str) -> Self {
+        let tmp = tempfile::Builder::new().prefix("oc-edit").tempdir_in(parent).expect("tempdir");
         let home = tmp.path().canonicalize().expect("canonicalize").join("home");
         let project = home.join("projects/app");
         std::fs::create_dir_all(&project).expect("mkdir project");
@@ -745,4 +749,24 @@ fn a_hard_deny_stops_the_edit_and_an_ask_does_not_say_to_confirm() {
     assert!(broken_msg.starts_with("safe-chains stopped this edit:"), "{broken_msg}");
     assert!(broken_msg.contains("it had invalid or missing paths."), "{broken_msg}");
     assert!(!broken_msg.contains("confirm before running"), "{broken_msg}");
+}
+
+/// A harness reports the folder as `getcwd` does, which on macOS spells `/tmp` as `/private/tmp`.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_linked_opencode_file_asks_in_a_project_spelled_under_private() {
+    let fixture = Fixture::new_in("/private/tmp");
+    let dotfiles = fixture.project.join("dotfiles");
+    let tools = fixture.project.join("tools");
+    for d in [&dotfiles, &tools, &fixture.project.join(".opencode")] {
+        std::fs::create_dir_all(d).expect("mkdir");
+    }
+    std::fs::write(dotfiles.join("oc.json"), "{}").expect("write config");
+    std::os::unix::fs::symlink(dotfiles.join("oc.json"), fixture.home.join(".config/opencode/opencode.json")).expect("link config");
+    std::os::unix::fs::symlink(&tools, fixture.project.join(".opencode/plugins")).expect("link plugins");
+    assert!(fixture.project.starts_with("/private/tmp"), "{}", fixture.project.display());
+    for command in ["echo x > dotfiles/oc.json", "rm -rf dotfiles", "touch tools/x.js"] {
+        assert_eq!(fixture.shell(&[], command), "ask", "`{command}` must ask");
+    }
+    assert_eq!(fixture.shell(&[], "touch notes.txt"), "allow");
 }
