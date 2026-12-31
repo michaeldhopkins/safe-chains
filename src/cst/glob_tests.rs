@@ -141,3 +141,154 @@ proptest! {
         prop_assert!(!allowed_in(dir.path(), &cmd), "`{}` approved deleting .envrc", cmd);
     }
 }
+
+/// A project holding `frameworks/`, under a temporary root or outside every one. `frameworks/` has
+/// no dot-named entry, so a dot pattern there matches `.` and `..` alone, and `..` is the project.
+struct Project {
+    _base: tempfile::TempDir,
+    root: std::path::PathBuf,
+}
+
+impl Project {
+    fn new(outside: bool) -> Self {
+        let base = if outside {
+            let Some(base) = crate::outside_dir::writable_outside() else {
+                crate::outside_dir::uncovered();
+            };
+            base
+        } else {
+            tempfile::tempdir().expect("tempdir")
+        };
+        let root = base.path().canonicalize().expect("canonical").join("app");
+        std::fs::create_dir_all(root.join("frameworks/dir")).expect("mkdir");
+        std::fs::create_dir_all(root.join("frameworks/src")).expect("mkdir");
+        for file in ["config", "a.txt", "b.txt", "c.log", "d.json", "dir/e", "src/.env.example"] {
+            std::fs::write(root.join("frameworks").join(file), "").expect("write");
+        }
+        Self { _base: base, root }
+    }
+
+    fn allows(&self, folder: &str, command: &str) -> bool {
+        let root = self.root.to_str().expect("utf8").to_string();
+        let at = self.root.join(folder).to_str().expect("utf8").to_string();
+        crate::command_verdict_in(command, PathCtx::new(Some(at), crate::pathctx::Root::Known(root), None)).is_allowed()
+    }
+}
+
+const WRITES: &[&str] = &[
+    "cp config .[.g]*",
+    "jj git init --colocate && cp config .[.g]* && git status",
+    "jj git init && cp config .*?",
+    "jj git init --colocate && cp config .git/config",
+    "cp config .g*",
+    "git init && cp config .[.g]*",
+    "mv config .[.g]*",
+    "tee .[.g]*",
+    "sed -i s/a/b/ .[.g]*",
+    "echo x > .[.g]*",
+    "echo x >> .[.g]*/config",
+    "cp -t .[.g]* config",
+    "cp --target-directory=.[.g]* config",
+    "cp -r dir .[.g]*",
+    "cp config .[.g]*/",
+    "cp config .[.g]*/config",
+    "dd if=config of=.[.g]*",
+    "rm -rf .[.g]*",
+    "touch .[.g]*/x",
+    "ln -sf config .[.g]*",
+    "chmod +x .[.g]*",
+    "for f in .[.g]*; do cp config \"$f\"; done",
+    "X='.[.g]*'; cp config $X",
+    "X=.[.g]*; tee $X",
+    "echo config | xargs -I{} cp {} .[.g]*",
+    "bash -c 'cp config .[.g]*'",
+    "cp config $(echo .[.g]*)",
+    "cat config && cp config .[.g]*",
+    "shopt -s dotglob; cp config *",
+    "shopt -s dotglob; tee *",
+    "shopt -s dotglob; cp config d*/*",
+    "cp src/.en* dir/",
+    "cd .[.g]* && tee config",
+    "cp config .cl*",
+];
+
+#[test]
+fn a_write_through_a_pattern_that_could_name_a_protected_folder_asks() {
+    for outside in [false, true] {
+        for present in [false, true] {
+            let project = Project::new(outside);
+            if present {
+                std::fs::create_dir_all(project.root.join(".git")).expect("mkdir");
+                std::fs::create_dir_all(project.root.join("frameworks/.git")).expect("mkdir");
+            }
+            for command in WRITES {
+                assert!(!project.allows("frameworks", command), "`{command}` approved, outside={outside} present={present}");
+            }
+            let from_the_root = "cd frameworks && jj git init --colocate && cp config .[.g]*";
+            assert!(!project.allows("", from_the_root), "approved, outside={outside} present={present}");
+        }
+    }
+}
+
+#[test]
+fn an_ordinary_pattern_write_stays_approved() {
+    for outside in [false, true] {
+        let project = Project::new(outside);
+        for command in [
+            "cp *.txt dir/", "cp *.txt *.log dir/", "cp dir/* .", "cp config *.txt", "mv *.txt dir/", "rm -f *.log", "rm *.json",
+            "rm dir/*", "sed -i s/a/b/ *.txt", "tee *.txt", "touch [ab].txt", "cat .[.g]*/config", "ls -d .[.g]*",
+        ] {
+            assert!(project.allows("frameworks", command), "`{command}` refused, outside={outside}");
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(96))]
+
+    #[test]
+    fn a_pattern_matching_a_protected_name_is_refused_whether_or_not_the_name_is_there(
+        which in 0usize..7,
+        mask in prop::collection::vec(0u8..5, 12),
+        verb in 0usize..6,
+        outside: bool,
+    ) {
+        let (parent, name) = [("", ".git"), ("", ".jj"), ("", ".hg"), ("", ".sl"), ("", ".envrc"), (".agents/", "hooks.json"), ("", ".claude")][which];
+        let pattern: String = name
+            .chars()
+            .enumerate()
+            .map(|(at, c)| match (at, mask[at % mask.len()]) {
+                (0, _) | (_, 0) => c.to_string(),
+                (_, 1) => "?".to_string(),
+                (_, 2) => format!("[{c}]"),
+                (_, 3) => "*".to_string(),
+                _ => format!("[{c}.]"),
+            })
+            .collect();
+        prop_assume!(pattern.contains(['*', '?', '[']));
+        prop_assert_eq!(crate::cst::opaque::glob::matches(pattern.as_bytes(), name.as_bytes()), Some(true));
+        let target = format!("{parent}{pattern}");
+        let command = match verb {
+            0 => format!("cp config {target}"),
+            1 => format!("mv config {target}"),
+            2 => format!("tee {target}"),
+            3 => format!("sed -i s/a/b/ {target}"),
+            4 => format!("rm -rf {target}"),
+            _ => format!("echo x > {target}"),
+        };
+        let project = Project::new(outside);
+        let folder = project.root.join("frameworks");
+        if !parent.is_empty() {
+            std::fs::create_dir_all(folder.join(parent)).expect("mkdir");
+            std::fs::write(folder.join(parent).join("help.md"), "").expect("write");
+        }
+        prop_assert!(!project.allows("frameworks", &command), "`{}` approved with `{}` absent", command, name);
+        let made = folder.join(parent).join(name);
+        if parent.is_empty() && name != ".envrc" {
+            std::fs::create_dir_all(made).expect("mkdir");
+        } else {
+            std::fs::write(made, "").expect("write");
+        }
+        prop_assert!(!project.allows("frameworks", &command), "`{}` approved with `{}` present", command, name);
+    }
+}

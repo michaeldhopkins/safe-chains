@@ -71,7 +71,9 @@ coarse and may over-deny common safe cases. No clean answer yet.
 like a flag (`-delete`), so it is unknown unless the hook knows the working directory. When it does,
 the folder is listed at decision time and the matches classify as the words the command receives,
 provided none begins with `-` or holds a newline. A file created between the decision and the shell
-expanding the glob is not seen; that window is accepted. Shell options that change matching
+expanding the glob is not seen; that window is accepted, except where the pattern could name a
+protected path (`.git`, `.envrc`, a hooks config): the line is then also judged on the pattern as
+typed, so a write asks whether or not the name is there yet. Shell options that change matching
 (`dotglob`, `nocaseglob`, `GLOBIGNORE`, `nullglob`) set earlier in the session are not seen either:
 bash's defaults are assumed (`src/cst/opaque/glob.rs`).
 *Accepted (links on disk):* when the hook knows the working directory and root, a path is followed

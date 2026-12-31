@@ -168,7 +168,7 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
     let extended_words = collect_extended_globs(cmd, words);
     let _extended = glob::enter_extended_globs(extended_words);
     let _rails_env = crate::pathctx::rails_env::enter_cmd_env(&cmd.env);
-    let (tokens, expanded, harvest) = shell_tokens(cmd, words);
+    let (tokens, expanded, patterns, harvest) = shell_tokens(cmd, words);
     let _expanded = glob::replace_expanded(expanded);
     let mut verdict = classify(&tokens);
     if !verdict.is_allowed() {
@@ -182,6 +182,12 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
         let raw = classify(&original);
         if !raw.is_allowed() {
             return raw;
+        }
+    }
+    if !patterns.is_empty() {
+        verdict = verdict.combine(as_written(words, patterns, &classify));
+        if !verdict.is_allowed() {
+            return verdict;
         }
     }
     let shapes: Vec<Option<Shape>> = cmd
@@ -218,6 +224,18 @@ pub(crate) fn probed_verdict(cmd: &SimpleCmd, words: &[Vec<Token>], classify: im
         }
     }
     verdict
+}
+
+/// The line judged on its patterns as typed, as when nothing matches them. A pattern that could name
+/// a protected path is never judged on today's matches alone: an earlier command, or another program,
+/// can make that name before a write runs.
+fn as_written(words: &[Vec<Token>], patterns: Vec<String>, classify: &impl Fn(&[Token]) -> Verdict) -> Verdict {
+    let original: Vec<Token> = words.iter().flatten().cloned().collect();
+    if !super::check::charge_classify_work(u32::try_from(original.len()).unwrap_or(u32::MAX)) {
+        return Verdict::Denied;
+    }
+    let _patterns = glob::replace_expanded(patterns);
+    classify(&original)
 }
 
 fn has_group_command(words: &[Vec<Token>]) -> bool {
@@ -269,8 +287,9 @@ fn collect_extended_globs(cmd: &SimpleCmd, words: &[Vec<Token>]) -> Vec<String> 
 
 /// Tokens the shell actually passes, and the matches an unquoted glob was replaced by. A result
 /// that is only the original spelling is bash leaving an unmatched pattern in place, not a match.
-fn shell_tokens(cmd: &SimpleCmd, words: &[Vec<Token>]) -> (Vec<Token>, Vec<String>, bool) {
+fn shell_tokens(cmd: &SimpleCmd, words: &[Vec<Token>]) -> (Vec<Token>, Vec<String>, Vec<String>, bool) {
     let mut expanded = Vec::new();
+    let mut patterns = Vec::new();
     let mut harvest = false;
     let tokens = cmd
         .words
@@ -287,6 +306,9 @@ fn shell_tokens(cmd: &SimpleCmd, words: &[Vec<Token>]) -> (Vec<Token>, Vec<Strin
                     if !(names.len() == 1 && names[0] == pattern) {
                         harvest |= pattern.contains(['*', '?']);
                         expanded.extend(names.iter().cloned());
+                        if crate::engine::resolve::regions::metadata::pattern_may_name_protected(&pattern) {
+                            patterns.push(pattern);
+                        }
                     }
                     names.into_iter().map(Token::from_raw).collect()
                 }
@@ -294,7 +316,7 @@ fn shell_tokens(cmd: &SimpleCmd, words: &[Vec<Token>]) -> (Vec<Token>, Vec<Strin
             }
         })
         .collect();
-    (tokens, expanded, harvest)
+    (tokens, expanded, patterns, harvest)
 }
 
 /// Whether `tokens[idx]` is the probe standing as the value of the valued flag before it, by the

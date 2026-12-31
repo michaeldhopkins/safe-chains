@@ -106,6 +106,19 @@ pub(crate) fn glob_names_protected(pattern: &str, protected: &str) -> bool {
     pattern.contains(['*', '?', '[']) && glob_may_match(pattern, protected)
 }
 
+/// Whether a shell pattern could expand onto a path that a write must ask about, whatever is there
+/// now: a write-frozen folder, an agent hooks config or an OpenCode config.
+pub(crate) fn pattern_may_name_protected(pattern: &str) -> bool {
+    let fold = current_os() == "macos";
+    pattern.split('/').any(|component| {
+        crate::engine::resolve::frozen_reach::is_protected_child(component)
+            || is_hooks_root_component(component)
+            || [".opencode", "opencode.json", "opencode.jsonc"]
+                .iter()
+                .any(|name| component_may_name(component, name, fold) || glob_names_protected(component, name))
+    }) || matches_hooks_config(pattern, fold)
+}
+
 /// [`component_may_name`] for a folder name that may itself be outside ASCII, so either side can be
 /// the folded spelling of the other.
 pub(crate) fn could_be_the_component(spelled: &str, protected: &str, fold: bool) -> bool {
@@ -128,7 +141,7 @@ fn non_ascii_has_ascii_stem(pattern: &str) -> bool {
 }
 
 pub(crate) fn glob_may_match(pattern: &str, name: &str) -> bool {
-    if name.starts_with('.') && !pattern.starts_with('.') {
+    if name.starts_with('.') && !pattern.starts_with('.') && !crate::cst::opaque::glob::dot_names_matched() {
         return false;
     }
     let pattern = collapse_brackets(&pattern.to_ascii_lowercase());
