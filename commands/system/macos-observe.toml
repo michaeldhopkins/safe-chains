@@ -82,7 +82,7 @@ researched_version = "macOS 14 (system binary; surface frozen)"
 level = "Inert"
 bare = false
 standalone = ["-e", "-l"]
-valued = ["-E", "-c", "-s"]
+valued = ["-c", "-s"]
 
 [[command]]
 name = "timerfires"

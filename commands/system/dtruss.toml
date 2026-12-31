@@ -3,19 +3,22 @@ name = "dtruss"
 description = "DTrace-based syscall tracer (the macOS analog of Solaris truss). Two modes: attach to an existing PID (`-p <pid>`), or run a fresh command. Requires root because it loads DTrace probes. Read-only — observes syscalls and prints PID/LWPID, relative timestamps, elapsed/on-CPU times, and the syscall name with arguments. macOS ship; surface frozen (v0.80, June 2005)."
 url = "https://keith.github.io/xcode-man-pages/dtruss.1m.html"
 researched_version = "macOS 14 (surface frozen)"
-level = "Inert"
-bare = false
-tolerate_unknown_short = true
+examples_safe = ["dtruss -p 123", "dtruss -n name", "dtruss ls", "dtruss -f git status"]
+examples_denied = ["dtruss rm -rf ~", "dtruss sh -c 'rm -rf ~'", "dtruss -f git push --force", "dtruss -p 123 rm -rf ~"]
+
+[command.wrapper]
+bare_ok = true
 standalone = ["-L", "-a", "-c", "-d", "-e", "-f", "-h", "-l", "-o", "-s"]
 valued = ["-W", "-b", "-n", "-p", "-t"]
 
 [[command]]
 name = "plockstat"
-description = "DTrace front-end that prints statistics about POSIX user-space mutexes and read/write locks held by a process — contention events with `-C`, hold events with `-H`, both with `-A`. Requires root because it loads DTrace probes. macOS ship; surface frozen since 2007."
+description = "DTrace front-end that prints statistics about POSIX user-space mutexes and read/write locks held by a process — contention events with `-C`, hold events with `-H`, both with `-A`. Requires root because it loads DTrace probes. Given a command instead of `-p`, it runs that command and reports on it. macOS ship; surface frozen since 2007."
 url = "https://keith.github.io/xcode-man-pages/plockstat.1.html"
 researched_version = "macOS 14 (surface frozen)"
-level = "Inert"
-bare = false
+
+[command.wrapper]
+bare_ok = true
 standalone = ["-A", "-C", "-H", "-V", "-v"]
 valued = ["-e", "-n", "-p", "-s", "-x"]
 

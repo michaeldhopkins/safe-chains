@@ -873,3 +873,8 @@ fn a_link_is_met_when_the_workspace_path_uses_the_private_firmlink_spelling() {
         }
     });
 }
+
+#[test]
+fn a_command_that_two_grants_together_approve_is_not_a_boundary() {
+    assert_eq!(kind("rsync -a /opt/sc/a/ /srv/sc/b/"), GateKind::Opaque);
+}

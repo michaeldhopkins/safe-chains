@@ -12,9 +12,9 @@ const FORBIDDEN_EVAL_KEYS: &[&str] = &["eval_safe", "eval_safe_flags", "eval_saf
 
 const COMMAND_KEYS: &[&str] = &[
     "name", "description", "candidate", "aliases", "url", "level", "bare", "max_positional", "env_assignment_positionals",
-    "flag_value_shapes", "ghc_rts", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long", "numeric_dash",
-    "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "optional_word", "bare_flags", "sub",
-    "doc_body", "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued",
+    "refused_first_word", "flag_value_shapes", "ghc_rts", "positional_style", "tolerate_unknown_short", "tolerate_unknown_long",
+    "numeric_dash", "single_dash_words", "reads_commands_from", "standalone", "valued", "optional_valued", "optional_word", "bare_flags",
+    "sub", "doc_body", "require_any", "first_arg", "first_arg_standalone", "first_arg_valued", "first_arg_loopback_valued",
     "credential_first_arg", "flag", "flag_valued", "wrapper", "write_flags", "path_gate", "researched_version", "examples_safe",
     "examples_denied", "deny", "verb_chain", "behavior", "writes_cwd", "output_dirs", "values",
 ];

@@ -5488,13 +5488,13 @@ dsymutil -v	safe-write
 dsymutil -y	safe-write
 dsymutil -z	safe-write
 dsymutil x	safe-write
-dtruss	denied
+dtruss	inert
 dtruss --help	denied
 dtruss --version	denied
 dtruss -L	inert
 dtruss -L -W x	inert
 dtruss -L -a	inert
-dtruss -L x	inert
+dtruss -L x	denied
 dtruss -W x	inert
 dtruss -a	inert
 dtruss -b x	inert
@@ -5502,14 +5502,22 @@ dtruss -c	inert
 dtruss -d	inert
 dtruss -e	inert
 dtruss -f	inert
+dtruss -f git push --force	denied
+dtruss -f git status	inert
 dtruss -h	inert
 dtruss -l	inert
+dtruss -n name	inert
 dtruss -n x	inert
 dtruss -o	inert
+dtruss -p 123	inert
+dtruss -p 123 rm -rf ~	denied
 dtruss -p x	inert
 dtruss -s	inert
 dtruss -t x	inert
-dtruss x	inert
+dtruss ls	inert
+dtruss rm -rf ~	denied
+dtruss sh -c 'rm -rf ~'	denied
+dtruss x	denied
 du	inert
 du --all	inert
 du --all --apparent-size	inert

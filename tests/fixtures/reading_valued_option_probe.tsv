@@ -3307,11 +3307,6 @@ dsmemberutil getuuid	-g	both
 dsmemberutil getuuid	-s	both
 dsmemberutil getuuid	-u	both
 dsmemberutil getuuid	-x	both
-dtruss	-W	both
-dtruss	-b	both
-dtruss	-n	both
-dtruss	-p	both
-dtruss	-t	both
 du	--block-size	both
 du	--exclude	both
 du	--files0-from	both
@@ -9049,11 +9044,6 @@ platform workers	-e	both
 platform workers	-p	both
 please list	--format	both
 please support:details	--only	both
-plockstat	-e	both
-plockstat	-n	both
-plockstat	-p	both
-plockstat	-s	both
-plockstat	-x	both
 pnpm audit	--filter	both
 pnpm list	--depth	both
 pnpm list	--filter	both
@@ -10050,7 +10040,6 @@ say	--voice	both
 say	-f	both
 say	-r	both
 say	-v	both
-sc_usage	-E	both
 sc_usage	-c	both
 sc_usage	-s	both
 scalingo addons	--addon	both

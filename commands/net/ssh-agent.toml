@@ -1,10 +1,11 @@
 [[command]]
 name = "ssh-agent"
-description = "Starts an SSH authentication agent in the background. Prints shell-eval output describing the socket and PID so the user can `eval $(ssh-agent)`. The agent is a long-running daemon. Carve-out: --help / --version / -k (kill) / -s/-c (output format) only."
+description = "Starts an SSH authentication agent in the background. Prints shell-eval output describing the socket and PID so the user can `eval $(ssh-agent)`. The agent is a long-running daemon. Given `<command> [args]`, it runs that command as its child; that form is refused. Carve-out: --help / --version / -k (kill) / -s/-c (output format) only."
 url = "https://man.openbsd.org/ssh-agent"
 researched_version = "OpenBSD-current 2026-05-27"
 level = "SafeRead"
 bare = true
+max_positional = 0
 eval_safe = true
 eval_safe_flags = ["-c", "-k", "-s"]
 examples_safe = [

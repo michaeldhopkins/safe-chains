@@ -223,12 +223,14 @@ pub(in crate::registry) struct LineChecks {
     /// The whole line is scanned, inner commands included: a false refusal there only asks, where
     /// stopping early could miss the flag.
     pub flag_value_shapes: Vec<(String, crate::policy::PositionalShape)>,
+    pub refused_first_word: Vec<String>,
 }
 
 impl LineChecks {
     pub(in crate::registry) fn lower(
         command: &str,
         flag_value_shapes: &std::collections::BTreeMap<String, String>,
+        refused_first_word: &[String],
     ) -> Result<Self, String> {
         let mut shapes = Vec::new();
         for (flag, name) in flag_value_shapes {
@@ -240,11 +242,12 @@ impl LineChecks {
             }
             shapes.push((flag.clone(), shape));
         }
-        Ok(Self { flag_value_shapes: shapes })
+        Ok(Self { flag_value_shapes: shapes, refused_first_word: refused_first_word.to_vec() })
     }
 
     pub(in crate::registry) fn judge(&self, tokens: &[crate::parse::Token], grammar: impl FnOnce() -> Verdict) -> Verdict {
-        if !self.flag_values_match(tokens) {
+        let refused = tokens.get(1).is_some_and(|word| self.refused_first_word.iter().any(|r| word.as_str() == r));
+        if refused || !self.flag_values_match(tokens) {
             return Verdict::Denied;
         }
         grammar()

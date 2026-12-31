@@ -1,10 +1,11 @@
 [[command]]
 name = "kinit"
-description = "Acquire initial Kerberos tickets. Authenticates against the KDC as the given principal (default: current user) and stores the resulting TGT in the local credential cache (typically ~/Library/Caches/krb5cc_* on macOS, /tmp/krb5cc_uid elsewhere, or whatever KRB5CCNAME or -c specifies). Can also read a key from a keytab via -t/--keytab or use the default keytab via -k. The -R/--renew form refreshes an existing renewable ticket. Network operations are local to the realm's KDC; ticket data is written only to the local cache. Heimdal's surface has not changed in many years."
+description = "Acquire initial Kerberos tickets. Authenticates against the KDC as the given principal (default: current user) and stores the resulting TGT in the local credential cache (typically ~/Library/Caches/krb5cc_* on macOS, /tmp/krb5cc_uid elsewhere, or whatever KRB5CCNAME or -c specifies). Can also read a key from a keytab via -t/--keytab or use the default keytab via -k. The -R/--renew form refreshes an existing renewable ticket. Network operations are local to the realm's KDC; ticket data is written only to the local cache. `kinit <principal> <command>` runs a command with the new credentials; only the principal is accepted. Heimdal's surface has not changed in many years."
 url = "https://www.h5l.org/manual/HEAD/info/heimdal/kinit-_002d-acquire-initial-tickets.html"
 researched_version = "Heimdal (macOS bundled); surface stable since 2006"
 level = "SafeWrite"
 bare = true
+max_positional = 1
 standalone = [
     "--afslog", "--anonymous", "--canonicalize", "--enterprise",
     "--forwardable", "--help", "--no-addresses", "--no-forwardable",

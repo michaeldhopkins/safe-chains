@@ -5014,9 +5014,14 @@ Aliases: `neato`, `twopi`, `circo`, `fdp`, `sfdp`, `patchwork`, `osage`, `nop`
 ### `dtruss`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/dtruss.1m.html">https://keith.github.io/xcode-man-pages/dtruss.1m.html</a></p>
 
-- Allowed standalone flags: -L, -a, -c, -d, -e, -f, -h, -l, -o, -s
-- Allowed valued flags: -W, -b, -n, -p, -t
-- Hyphen-prefixed positional arguments accepted
+- Recursively validates the inner command.
+
+**Examples:**
+
+- `dtruss -p 123`
+- `dtruss -n name`
+- `dtruss ls`
+- `dtruss -f git status`
 
 ### `du`
 <p class="cmd-url"><a href="https://www.gnu.org/software/coreutils/manual/coreutils.html#du-invocation">https://www.gnu.org/software/coreutils/manual/coreutils.html#du-invocation</a></p>
@@ -12982,8 +12987,7 @@ Aliases: `upsun`
 ### `plockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/plockstat.1.html">https://keith.github.io/xcode-man-pages/plockstat.1.html</a></p>
 
-- Allowed standalone flags: -A, -C, -H, -V, -v
-- Allowed valued flags: -e, -n, -p, -s, -x
+- Recursively validates the inner command.
 
 ### `plop`
 <p class="cmd-url"><a href="https://plopjs.com/documentation/">https://plopjs.com/documentation/</a></p>
@@ -13227,9 +13231,8 @@ Aliases: `upsun`
 ### `pp`
 <p class="cmd-url"><a href="https://metacpan.org/pod/pp">https://metacpan.org/pod/pp</a></p>
 
-- Allowed standalone flags: --addlist, --bundle, --clean, --compile, --compress, --dependent, --evalfeature, --execute, --force, --gui, --help, --lib, --multiarch, --noscan, --par, --perlscript, --reusable, --run, --save, --sign, --verbose, --version, --warning, -B, -C, -S, -T, -V, -X, -c, -d, -g, -h, -n, -p, -r, -s, -u, -v, -x, -z
+- Allowed standalone flags: --addlist, --bundle, --clean, --compress, --dependent, --evalfeature, --force, --gui, --help, --lib, --multiarch, --noscan, --par, --perlscript, --reusable, --save, --sign, --verbose, --version, --warning, -B, -C, -S, -T, -V, -X, -d, -g, -h, -n, -p, -s, -u, -v, -z
 - Allowed valued flags: --addfile, --cachedeps, --cipher, --eval, --filter, --icon, --info, --link, --log, --manifest, --modfilter, --module, --output, --tempcache, --xargs, -A, -E, -F, -I, -L, -M, -N, -a, -cd, -e, -f, -i, -l, -m, -o
-- Hyphen-prefixed positional arguments accepted
 
 ### `ppm2tiff`
 <p class="cmd-url"><a href="https://libtiff.gitlab.io/libtiff/tools/ppm2tiff.html">https://libtiff.gitlab.io/libtiff/tools/ppm2tiff.html</a></p>
@@ -14714,7 +14717,7 @@ Aliases: `salt-call`, `salt-master`, `salt-key`, `salt-run`, `salt-cloud`, `salt
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/sc_usage.1.html">https://keith.github.io/xcode-man-pages/sc_usage.1.html</a></p>
 
 - Allowed standalone flags: -e, -l
-- Allowed valued flags: -E, -c, -s
+- Allowed valued flags: -c, -s
 
 ### `scala`
 <p class="cmd-url"><a href="https://docs.scala-lang.org/scala3/reference/cli/cli.html">https://docs.scala-lang.org/scala3/reference/cli/cli.html</a></p>

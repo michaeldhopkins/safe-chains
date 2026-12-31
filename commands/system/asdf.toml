@@ -47,6 +47,8 @@ standalone = ["--help", "-h"]
 [[command.sub]]
 name = "env"
 bare = false
+# `asdf env <command> [util]` runs `util`, so only the shim name is accepted.
+max_positional = 1
 standalone = ["--help", "-h"]
 
 [[command.sub]]

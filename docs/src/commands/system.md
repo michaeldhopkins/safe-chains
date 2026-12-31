@@ -635,9 +635,14 @@
 ### `dtruss`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/dtruss.1m.html">https://keith.github.io/xcode-man-pages/dtruss.1m.html</a></p>
 
-- Allowed standalone flags: -L, -a, -c, -d, -e, -f, -h, -l, -o, -s
-- Allowed valued flags: -W, -b, -n, -p, -t
-- Hyphen-prefixed positional arguments accepted
+- Recursively validates the inner command.
+
+**Examples:**
+
+- `dtruss -p 123`
+- `dtruss -n name`
+- `dtruss ls`
+- `dtruss -f git status`
 
 ### `eslogger`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/eslogger.1.html">https://keith.github.io/xcode-man-pages/eslogger.1.html</a></p>
@@ -1607,8 +1612,7 @@ Aliases: `upsun`
 ### `plockstat`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/plockstat.1.html">https://keith.github.io/xcode-man-pages/plockstat.1.html</a></p>
 
-- Allowed standalone flags: -A, -C, -H, -V, -v
-- Allowed valued flags: -e, -n, -p, -s, -x
+- Recursively validates the inner command.
 
 ### `pmset`
 <p class="cmd-url"><a href="https://ss64.com/mac/pmset.html">https://ss64.com/mac/pmset.html</a></p>
@@ -1805,7 +1809,7 @@ Aliases: `upsun`
 <p class="cmd-url"><a href="https://keith.github.io/xcode-man-pages/sc_usage.1.html">https://keith.github.io/xcode-man-pages/sc_usage.1.html</a></p>
 
 - Allowed standalone flags: -e, -l
-- Allowed valued flags: -E, -c, -s
+- Allowed valued flags: -c, -s
 
 ### `scalingo`
 <p class="cmd-url"><a href="https://doc.scalingo.com/platform/cli/start">https://doc.scalingo.com/platform/cli/start</a></p>

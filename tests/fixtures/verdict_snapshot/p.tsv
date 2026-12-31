@@ -600,12 +600,12 @@ papermill x	denied
 par.pl	denied
 par.pl --help	denied
 par.pl --version	denied
-par.pl -A app.par MAIN	safe-write
+par.pl -A app.par MAIN	denied
 par.pl -A x	safe-write
 par.pl -B	safe-write
 par.pl -B -A x	safe-write
 par.pl -B -b	safe-write
-par.pl -B x	safe-write
+par.pl -B x	denied
 par.pl -I x	safe-write
 par.pl -M x	safe-write
 par.pl -O x	safe-write
@@ -613,7 +613,7 @@ par.pl -b	safe-write
 par.pl -h	safe-write
 par.pl -i cpan://Module	denied
 par.pl -p	safe-write
-par.pl x	safe-write
+par.pl x	denied
 parallel	denied
 parallel --help	inert
 parallel --help --version	inert
@@ -851,19 +851,19 @@ parcel x	denied
 parl	denied
 parl --help	denied
 parl --version	denied
-parl -A app.par MAIN	safe-write
+parl -A app.par MAIN	denied
 parl -A x	safe-write
 parl -B	safe-write
 parl -B -A x	safe-write
 parl -B -b	safe-write
-parl -B x	safe-write
+parl -B x	denied
 parl -I x	safe-write
 parl -M x	safe-write
 parl -O x	safe-write
 parl -b	safe-write
 parl -h	safe-write
 parl -p	safe-write
-parl x	safe-write
+parl x	denied
 pass	denied
 pass --help	inert
 pass --help --version	denied
@@ -7624,13 +7624,13 @@ plocate -n x	inert
 plocate -q	inert
 plocate -w	inert
 plocate x	inert
-plockstat	denied
+plockstat	inert
 plockstat --help	denied
 plockstat --version	denied
 plockstat -A	inert
 plockstat -A -C	inert
 plockstat -A -e x	inert
-plockstat -A x	inert
+plockstat -A x	denied
 plockstat -C	inert
 plockstat -H	inert
 plockstat -V	inert
@@ -7640,7 +7640,7 @@ plockstat -p x	inert
 plockstat -s x	inert
 plockstat -v	inert
 plockstat -x x	inert
-plockstat x	inert
+plockstat x	denied
 plop	denied
 plop --help	inert
 plop --help --version	inert
@@ -9207,12 +9207,10 @@ pp --bundle	safe-write
 pp --cachedeps x	safe-write
 pp --cipher x	safe-write
 pp --clean	safe-write
-pp --compile	safe-write
 pp --compress	safe-write
 pp --dependent	safe-write
 pp --eval x	safe-write
 pp --evalfeature	safe-write
-pp --execute	safe-write
 pp --filter x	safe-write
 pp --force	safe-write
 pp --gui	safe-write
@@ -9231,7 +9229,6 @@ pp --output x	safe-write
 pp --par	safe-write
 pp --perlscript	safe-write
 pp --reusable	safe-write
-pp --run	safe-write
 pp --save	safe-write
 pp --sign	safe-write
 pp --tempcache x	safe-write
@@ -9253,7 +9250,6 @@ pp -T	safe-write
 pp -V	safe-write
 pp -X	safe-write
 pp -a x	safe-write
-pp -c	safe-write
 pp -cd x	safe-write
 pp -d	safe-write
 pp -e x	safe-write
@@ -9267,11 +9263,9 @@ pp -n	safe-write
 pp -o myapp script.pl	safe-write
 pp -o x	safe-write
 pp -p	safe-write
-pp -r	safe-write
 pp -s	safe-write
 pp -u	safe-write
 pp -v	safe-write
-pp -x	safe-write
 pp -z	safe-write
 pp x	safe-write
 ppm2tiff	denied

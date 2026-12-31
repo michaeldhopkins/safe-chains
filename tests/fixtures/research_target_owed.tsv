@@ -332,7 +332,7 @@ drutil	description,examples,profiled
 dscacheutil	description,examples
 dsmemberutil	examples,profiled
 dsymutil	examples
-dtruss	description,examples,no-tolerance
+dtruss	description
 du	examples,version
 dub	description,examples,no-tolerance,profiled
 duckdb	description,examples
@@ -1047,7 +1047,7 @@ podman	examples,version
 poetry	examples,version
 polkadot	description,examples,profiled
 porter	profiled
-pp	description,examples,no-tolerance
+pp	description,examples
 ppm2tiff	description,examples
 pr	description,examples,no-tolerance
 pre-commit	description,examples,no-tolerance,profiled

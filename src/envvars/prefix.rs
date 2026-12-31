@@ -5,10 +5,10 @@ use crate::parse::Token;
 use crate::verdict::{SafetyLevel, Verdict};
 
 const PATH_SEARCH_COMMANDS: &[&str] = &[
-    "bash", "sh", "zsh", "dash", "ksh", "env", "xargs", "timeout", "nice", "ionice", "nohup", "time", "hyperfine", "dotenv",
-    "command", "git", "jj", "make", "just", "cargo", "rustup", "mise", "bundle", "rake", "rails", "rspec",
-    "parallel_test", "cucumber", "npm", "npx", "pnpm", "yarn", "corepack", "bun", "go", "swift", "xcodebuild", "xcrun", "python",
-    "python3", "ruby", "node", "perl", "php", "pytest", "kubectl", "helm", "gh", "glab", "pip", "uv", "composer", "brew",
+    "bash", "sh", "zsh", "dash", "ksh", "env", "xargs", "timeout", "nice", "ionice", "nohup", "time", "hyperfine", "dotenv", "command",
+    "git", "jj", "make", "just", "cargo", "rustup", "mise", "bundle", "rake", "rails", "rspec", "parallel_test", "cucumber", "npm", "npx",
+    "pnpm", "yarn", "corepack", "bun", "go", "swift", "xcodebuild", "xcrun", "python", "python3", "ruby", "node", "perl", "php", "pytest",
+    "kubectl", "helm", "gh", "glab", "pip", "uv", "composer", "brew",
 ];
 
 thread_local! {

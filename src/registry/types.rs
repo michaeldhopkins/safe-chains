@@ -59,6 +59,9 @@ pub(super) struct TomlCommand {
     /// `envvars.toml` as the `VAR=value cmd` prefix form is (`exported_assignments_verdict`).
     #[serde(default)]
     pub env_assignment_positionals: Option<bool>,
+    /// A first argument the program reads as a subcommand that runs what follows it (`stackprof run`).
+    #[serde(default)]
+    pub refused_first_word: Vec<String>,
     /// Lowered into [`LineChecks::flag_value_shapes`].
     #[serde(default)]
     pub flag_value_shapes: std::collections::BTreeMap<String, String>,

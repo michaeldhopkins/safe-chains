@@ -475,10 +475,9 @@ sbt x	denied
 sc_usage	denied
 sc_usage --help	denied
 sc_usage --version	denied
-sc_usage -E x	inert
 sc_usage -c x	inert
 sc_usage -e	inert
-sc_usage -e -E x	inert
+sc_usage -e -c x	inert
 sc_usage -e -l	inert
 sc_usage -e x	inert
 sc_usage -l	inert
@@ -6354,7 +6353,7 @@ ssh-agent	safe-read
 ssh-agent --help	safe-read
 ssh-agent --help -?	safe-read
 ssh-agent --help -E x	safe-read
-ssh-agent --help x	safe-read
+ssh-agent --help x	denied
 ssh-agent --version	denied
 ssh-agent -?	safe-read
 ssh-agent -D	safe-read
@@ -6370,7 +6369,7 @@ ssh-agent -q	safe-read
 ssh-agent -s	safe-read
 ssh-agent -t x	safe-read
 ssh-agent -v	safe-read
-ssh-agent x	safe-read
+ssh-agent x	denied
 ssh-copy-id	denied
 ssh-copy-id --help	safe-write
 ssh-copy-id --help -f	safe-write

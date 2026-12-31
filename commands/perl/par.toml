@@ -5,15 +5,14 @@ url = "https://metacpan.org/pod/pp"
 researched_version = "PAR-Packer 1.060"
 level = "SafeWrite"
 bare = false
-tolerate_unknown_short = true
 standalone = [
-    "--addlist", "--bundle", "--clean", "--compile", "--compress",
-    "--dependent", "--evalfeature", "--execute", "--force", "--gui",
+    "--addlist", "--bundle", "--clean", "--compress",
+    "--dependent", "--evalfeature", "--force", "--gui",
     "--help", "--lib", "--multiarch", "--noscan", "--par", "--perlscript",
-    "--reusable", "--run", "--save", "--sign", "--verbose", "--version",
+    "--reusable", "--save", "--sign", "--verbose", "--version",
     "--warning",
-    "-B", "-C", "-S", "-T", "-V", "-X", "-c", "-d", "-g", "-h",
-    "-n", "-p", "-r", "-s", "-u", "-v", "-x", "-z",
+    "-B", "-C", "-S", "-T", "-V", "-X", "-d", "-g", "-h",
+    "-n", "-p", "-s", "-u", "-v", "-z",
 ]
 valued = [
     "--addfile", "--cachedeps", "--cipher", "--eval", "--filter",
@@ -25,20 +24,22 @@ valued = [
 
 [[command]]
 name = "par.pl"
-description = "PAR archive runner and packer (Perl implementation). Runs scripts inside a .par archive (-A foo.par MYSCRIPT), pre-loads .par files into @INC (-I), packs a CPAN dist into a PAR distribution (-p), or makes a self-contained Perl script from a .par (-O FILE). The -i / -s / -v / -u forms install / sign / verify / uninstall PAR distributions and accept URLs or `cpan://` references — those are network operations and are excluded here. The local pack/run forms are SafeWrite (they create files in the working tree). PAR distribution releases ~yearly."
+description = "PAR archive runner and packer (Perl implementation). Runs scripts inside a .par archive (-A foo.par MYSCRIPT), pre-loads .par files into @INC (-I), packs a CPAN dist into a PAR distribution (-p), or makes a self-contained Perl script from a .par (-O FILE). The -i / -s / -v / -u forms install / sign / verify / uninstall PAR distributions and accept URLs or `cpan://` references — those are network operations and are excluded here. The local pack/run forms are SafeWrite (they create files in the working tree). A first operand that is a script or .par file runs a given program, so free words are refused. PAR distribution releases ~yearly."
 url = "https://metacpan.org/pod/par.pl"
 researched_version = "PAR 1.020"
 level = "SafeWrite"
 bare = false
+max_positional = 0
 standalone = ["-B", "-b", "-h", "-p"]
 valued = ["-A", "-I", "-M", "-O"]
 
 [[command]]
 name = "parl"
-description = "Compiled-C variant of par.pl with the same surface. Runs scripts inside .par archives (-A), pre-loads .par files (-I), packs a CPAN dist (-p), or builds a stand-alone binary from a .par (-O FILE). The install / sign / verify / uninstall forms (-i, -s, -v, -u) accept URLs and `cpan://` references and are excluded here. Local pack/run forms are SafeWrite. Distributed with PAR-Packer."
+description = "Compiled-C variant of par.pl with the same surface. Runs scripts inside .par archives (-A), pre-loads .par files (-I), packs a CPAN dist (-p), or builds a stand-alone binary from a .par (-O FILE). The install / sign / verify / uninstall forms (-i, -s, -v, -u) accept URLs and `cpan://` references and are excluded here. Local pack/run forms are SafeWrite. A first operand that is a script or .par file runs a given program, so free words are refused. Distributed with PAR-Packer."
 url = "https://metacpan.org/pod/parl"
 researched_version = "PAR-Packer 1.060"
 level = "SafeWrite"
 bare = false
+max_positional = 0
 standalone = ["-B", "-b", "-h", "-p"]
 valued = ["-A", "-I", "-M", "-O"]
