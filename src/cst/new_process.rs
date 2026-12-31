@@ -143,9 +143,18 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    #[test]
+    fn a_secret_named_value_handed_on_stays_refused() {
+        let _bound = crate::pathctx::enter_var("SC_KEY".into(), "./file".into());
+        let word = "touch \"$SC_KEY\"";
+        assert!(!command_verdict(word).is_allowed(), "{word}");
+        assert!(!argv_verdict(word).is_allowed(), "{word}");
+    }
+
     proptest! {
         #[test]
         fn a_child_script_never_reads_an_unexported_value(name in "SC_[A-Z]{1,6}", file in "[a-z]{1,8}") {
+            prop_assume!(!crate::cst::secret_vars::looks_like_secret(&name));
             let line = format!("{name}=./{file}; bash -c 'touch \"${name}/etc/x\"'");
             prop_assert!(!command_verdict(&line).is_allowed(), "{}", line);
             let _bound = crate::pathctx::enter_var(name.clone(), format!("./{file}"));
