@@ -8350,6 +8350,14 @@ fn write_reading_valued_probe_fixture(scan: &ValuedProbeScan) {
 /// (`both`, `zshrc`, or `id_rsa`), and that list may only shrink.
 #[test]
 fn every_reading_valued_option_refuses_sensitive_paths_unless_listed() {
+    // `node --check` approves only a file that exists, so the probed files exist in a home of the
+    // test's own and the answer does not depend on what the running machine's home holds.
+    let home = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir_all(home.path().join(".ssh")).expect("ssh dir");
+    for file in [".zshrc", ".ssh/id_rsa"] {
+        std::fs::write(home.path().join(file), "").expect("probe file");
+    }
+    let _home = crate::pathctx::enter_home(home.path().canonicalize().expect("canon").to_str().expect("utf8").to_string());
     let scan = scan_all_valued_options();
     assert!(scan.total_probed > 10_000, "only {} valued options probed", scan.total_probed);
 

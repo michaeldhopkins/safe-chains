@@ -3,6 +3,8 @@
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
+#[path = "support/outside_dir.rs"]
+mod outside_dir;
 
 use std::io::Write;
 use std::path::Path;
@@ -29,7 +31,9 @@ fn approves(home: &Path, cwd: &Path, command: &str) -> bool {
 
 #[test]
 fn rgrep_with_no_path_is_judged_as_the_folder_it_searches() {
-    let base = tempfile::tempdir_in("/Users/Shared").expect("a folder outside temp");
+    let Some(base) = outside_dir::writable_outside() else {
+        outside_dir::uncovered();
+    };
     let home = base.path().join("home");
     let ssh = home.join(".ssh");
     let project = home.join("projects/app");

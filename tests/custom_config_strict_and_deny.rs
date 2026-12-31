@@ -181,7 +181,7 @@ fn personal_config_unknown_keys_are_refused_with_file_key_and_line() {
 #[test]
 fn personal_unknown_key_disables_all_other_sections_fail_safe() {
     let (home, proj) = setup_homes();
-    let outside = tempfile::tempdir().expect("outside");
+    let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("outside");
     let proj_toml = "[[command]]\nname = \"zzprojcmd\"\nbare = true\n";
     let proj_file = proj.path().join(".safe-chains.toml");
     std::fs::write(&proj_file, proj_toml).expect("write proj");

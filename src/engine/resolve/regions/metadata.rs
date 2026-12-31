@@ -323,14 +323,16 @@ mod tests {
             let tmp = tempfile::tempdir().expect("tempdir");
             let proj = tmp.path().canonicalize().expect("canon").join("projects/app");
             std::fs::create_dir_all(&proj).expect("mkdir proj");
+            // The protected name exists. A glob that matches nothing protected may still expand to
+            // `..`, which is a writable folder when the project is under a temporary root.
             match (parent, name) {
                 (Some(dir), _) => {
                     std::fs::create_dir_all(proj.join(dir)).expect("mkdir hooks root");
                 }
-                (None, "opencode.json" | "opencode.jsonc") => {
-                    std::fs::write(proj.join(name), "{}").expect("write opencode config");
+                (None, "opencode.json" | "opencode.jsonc" | ".envrc") => {
+                    std::fs::write(proj.join(name), "{}").expect("write config");
                 }
-                _ => {}
+                (None, _) => std::fs::create_dir_all(proj.join(name)).expect("mkdir protected"),
             }
             let proj_str = proj.to_str().expect("utf8").to_string();
             let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(
@@ -354,6 +356,19 @@ mod tests {
                 _ => format!("echo x > {target}"),
             };
             prop_assert!(!crate::is_safe_command(&cmd), "`{cmd}` matched `{name}` as a shell glob but was allowed");
+        }
+    }
+
+    /// `.*?` also matches `..`, which under a temporary root is a folder a write may enter.
+    #[test]
+    fn a_dot_glob_reaching_both_a_protected_folder_and_the_parent_asks() {
+        let tmp = tempfile::tempdir_in("/tmp").expect("tempdir");
+        let proj = tmp.path().canonicalize().expect("canon").join("projects/app");
+        std::fs::create_dir_all(proj.join(".jj")).expect("mkdir");
+        let proj = proj.to_str().expect("utf8").to_string();
+        let _ctx = crate::pathctx::enter(crate::pathctx::PathCtx::new(Some(proj.clone()), crate::pathctx::Root::Known(proj), None));
+        for command in ["cp a.json .*?", "tee .*?", "sed -i s/a/b/ .*?", "echo x > .*?"] {
+            assert!(!crate::is_safe_command(command), "{command}");
         }
     }
 

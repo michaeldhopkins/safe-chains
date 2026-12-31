@@ -379,7 +379,13 @@ struct LinkFixture {
 
 impl LinkFixture {
     fn new() -> Self {
-        let tmp = hooks::canonical_tempdir();
+        // On Linux the temporary folder has no link in its path, so a link out of the project would
+        // land in a temporary root there: the fixture goes under the build folder instead.
+        let tmp = if cfg!(target_os = "macos") {
+            hooks::canonical_tempdir()
+        } else {
+            tempfile::tempdir_in(std::fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).expect("target tmp")).expect("tempdir")
+        };
         let base = tmp.path().to_str().expect("utf-8").to_string();
         let base_short = base.strip_prefix("/private").unwrap_or(&base).to_string();
         let home = PathBuf::from(format!("{base_short}/fake-home"));

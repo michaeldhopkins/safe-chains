@@ -65,7 +65,7 @@ const LISTED: &[(&str, usize, usize, usize, &str)] = &[
     ("handlers/cargo_runs_this.rs", 0, 1, 0, "whether a manifest pattern is absolute"),
     ("handlers/followed_read.rs", 0, 1, 0, "a verdict of the tree, not a path"),
     ("handlers/followed_read/ackrc.rs", 1, 1, 0, "a variable's name"),
-    ("handlers/interpreter.rs", 1, 1, 0, "builds a path, which is judged afterwards"),
+    ("handlers/interpreter.rs", 1, 0, 0, "builds a path, which is judged afterwards"),
     ("hook_cli.rs", 0, 1, 0, "an enum value"),
     ("main.rs", 1, 0, 0, "setup finds the settings folders"),
     ("mcp/tools.rs", 1, 1, 0, "`~` expansion before the binary judges the folder"),

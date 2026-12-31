@@ -177,6 +177,8 @@ We are not ready for major bumps yet.
 
 Fold the bump into the final feat/fix/refactor commit of the stack — do not create a separate `chore: bump version` commit. Run `cargo check` after bumping so `Cargo.lock` matches before pushing — CI uses `--locked`.
 
+Before pushing a release also run `scripts/test-linux.sh`, the suite on Linux in Docker. macOS alone does not show what differs there.
+
 ## Development
 
 - Most commands are defined as TOML in `commands/*.toml`. See `commands/SAMPLE.toml` for the complete field reference — it documents every field type, when to use each one, and how they compose. Always check SAMPLE.toml before adding a new field type to ensure you aren't duplicating what existing fields already cover.

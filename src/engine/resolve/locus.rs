@@ -650,6 +650,8 @@ mod tests {
     proptest! {
         #[test]
         fn a_dollar_anywhere_forces_machine(s in ".{0,30}") {
+            // An absolute glob lists real folders such as `/home`, which the unit-test guard refuses.
+            prop_assume!(!(s.starts_with('/') && s.contains(['*', '?', '['])));
             let path = format!("{s}$");
             prop_assert!(read_locus(&path) >= LocalLocus::Machine);
             prop_assert!(write_locus(&path) >= LocalLocus::Machine);

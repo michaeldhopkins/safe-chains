@@ -144,9 +144,9 @@ fn names_regular_file(path: &str) -> bool {
     let on_disk = if path.starts_with('/') {
         path.to_string()
     } else if let Some(below) = path.strip_prefix("~/") {
-        match std::env::var("HOME") {
-            Ok(home) if home.starts_with('/') => format!("{home}/{below}"),
-            _ => return false,
+        match crate::pathctx::home_dir() {
+            Some(home) => format!("{home}/{below}"),
+            None => return false,
         }
     } else {
         match crate::pathctx::folder_on_disk().filter(|folder| folder.starts_with('/') && folder != crate::pathctx::UNRESOLVED_CWD) {
