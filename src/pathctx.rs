@@ -79,6 +79,10 @@ impl PathCtx {
             } else if let Some(plain) = lexical::plain_data_volume_session_dir(&c) {
                 cwd_from_data_volume = true;
                 plain
+            } else if c.starts_with('/') && lexical::has_dotdot_after_component(&c) {
+                // A folder reported with `..` under the root reads as inside it wherever it leads,
+                // so it is placed as `cd` places its target.
+                join_cwd(None, &c).unwrap_or_else(|| UNRESOLVED_CWD.to_string())
             } else {
                 c
             }

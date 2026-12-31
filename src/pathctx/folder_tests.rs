@@ -280,6 +280,35 @@ fn implicit_folder_writers_and_code_runners_refuse_protected_and_escaped_cwds_wi
     }
 }
 
+/// A reported folder spelled with `..` is judged as the folder it names, not as text under the root.
+/// The temporary folder is canonical, so no link on the way to it resolves the `..` by itself.
+#[cfg(unix)]
+#[test]
+fn a_reported_folder_with_parent_steps_is_judged_where_it_lands() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let base = tmp.path().canonicalize().expect("canon");
+    let root = base.join("projects/app");
+    for dir in [root.join("sub"), base.join("projects/outside"), base.join("outside/deep")] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    std::os::unix::fs::symlink(base.join("outside/deep"), root.join("link_out")).expect("symlink");
+    let root_str = root.to_str().expect("utf8").to_string();
+
+    let check = |cwd: &str, command: &str| -> bool {
+        let _ctx = crate::pathctx::enter(PathCtx::new(Some(cwd.to_string()), crate::pathctx::Root::Known(root_str.clone()), None));
+        crate::cst::command_verdict(command).is_allowed()
+    };
+
+    for spelled in ["/..", "/sub/../..", "/sub/../../outside", "/link_out/.."] {
+        let cwd = format!("{root_str}{spelled}");
+        for command in ["cargo fmt", "cargo test", "npm test"] {
+            assert!(!check(&cwd, command), "`{command}` in {cwd} must be refused");
+        }
+    }
+    let back_inside = format!("{root_str}/sub/..");
+    assert!(check(&back_inside, "cargo fmt"), "`cargo fmt` in {back_inside} must stay allowed");
+}
+
 #[test]
 fn trust_root_session_keeps_only_its_starting_folder_and_refuses_moves_or_protected_subtrees() {
     let tmp = tempfile::tempdir().expect("tempdir");
