@@ -127,7 +127,8 @@ export SAFE_CHAINS_REQUIRE_OUTSIDE=1
 # An explicit --output outranks CARGO_MUTANTS_OUTPUT, the config's `output`, --dir and
 # --manifest-path, any of which would otherwise leave this script reading an empty folder and
 # passing what was missed.
-cargo mutants --output . "$@" &
+# Mutants share one build folder, so a failing input proptest saves for one would fail the next.
+PROPTEST_DISABLE_FAILURE_PERSISTENCE=1 cargo mutants --output . "$@" &
 miner=$!
 (
   trap - EXIT INT TERM
