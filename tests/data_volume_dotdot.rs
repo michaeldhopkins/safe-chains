@@ -4,6 +4,8 @@
 
 #[path = "support/isolate_home.rs"]
 mod isolate_home;
+#[path = "support/outside_dir.rs"]
+mod outside_dir;
 
 #[path = "support/hooks.rs"]
 mod hooks;
@@ -379,12 +381,12 @@ struct LinkFixture {
 
 impl LinkFixture {
     fn new() -> Self {
-        // On Linux the temporary folder has no link in its path, so a link out of the project would
-        // land in a temporary root there: the fixture goes under the build folder instead.
+        // On Linux a link out of the project would land in a temporary root, and the build folder can be
+        // inside the real home, which is another user's beside this fixture's made-up one.
         let tmp = if cfg!(target_os = "macos") {
             hooks::canonical_tempdir()
         } else {
-            tempfile::tempdir_in(std::fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).expect("target tmp")).expect("tempdir")
+            outside_dir::writable_outside().unwrap_or_else(|| outside_dir::uncovered())
         };
         let base = tmp.path().to_str().expect("utf-8").to_string();
         let base_short = base.strip_prefix("/private").unwrap_or(&base).to_string();
