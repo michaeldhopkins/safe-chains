@@ -11,7 +11,7 @@ fuzz_min_targets = 8
 "src/engine/resolve/locus.rs" = 408
 "src/engine/resolve/regions.rs" = 770
 "src/engine/resolve.rs" = 1329
-"src/registry/build.rs" = 761
+"src/registry/build.rs" = 755
 "src/registry/mod.rs" = 607
 
 [pinned_thresholds]

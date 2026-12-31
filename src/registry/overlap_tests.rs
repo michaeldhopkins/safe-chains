@@ -221,7 +221,7 @@ proptest! {
         valued in proptest::collection::vec(long_flag(), 0..6),
         optional in proptest::collection::vec(long_flag(), 0..6),
     ) {
-        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None);
+        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None).finish_without_rules();
         let both: BTreeSet<String> = p.standalone.iter().filter(|f| p.valued.contains(f)).cloned().collect();
         let mut expected = raw_overlap(&standalone, &valued);
         expected.extend(optional.iter().cloned());
@@ -245,7 +245,7 @@ proptest! {
                 _ => optional.push(flag.clone()),
             }
         }
-        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None);
+        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None).finish_without_rules();
         let (s, v) = (p.standalone.as_slice(), p.valued.as_slice());
         for f in &standalone {
             prop_assert_eq!(count_positionals(&tokens(&["cmd", f, "w"]), s, v, STRICT), Some(1));
@@ -278,7 +278,7 @@ proptest! {
                 _ => optional.push(format!("-{letter}")),
             }
         }
-        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None);
+        let p = build_policy(standalone.clone(), valued.clone(), optional.clone(), None, None, None, None, None).finish_without_rules();
         let (s, v) = (p.standalone.as_slice(), p.valued.as_slice());
         for f in standalone.iter().chain(&optional) {
             prop_assert_eq!(count_positionals(&tokens(&["cmd", f, "w"]), s, v, STRICT), Some(1));

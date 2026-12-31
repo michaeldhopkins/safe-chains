@@ -40,10 +40,10 @@ mod validate;
 pub(crate) use archetype_flags::ArchetypeFlags;
 use lower::{build_matrix, lower_behavior, lower_output};
 use sub::build_subs;
-use validate::read_values_by;
+use validate::{UnfinishedPolicy, build_handler_policy, read_values_by};
 
-/// Compiles `optional_valued` into both flag lists. `optional_word::remember` does the same
-/// for the next-word form. That module is the only description of either optional form.
+/// `UnfinishedPolicy` compiles `optional_valued` into both flag lists. `optional_word::remember`
+/// does the same for the next-word form, and is the only description of either optional form.
 pub(super) fn build_policy(
     standalone: Vec<String>,
     valued: Vec<String>,
@@ -53,35 +53,25 @@ pub(super) fn build_policy(
     tolerate_unknown_short: Option<bool>,
     tolerate_unknown_long: Option<bool>,
     numeric_dash: Option<bool>,
-) -> OwnedPolicy {
-    let (mut standalone, mut valued) = (standalone, valued);
-    let values = validate::record_optional_valued(&mut standalone, &mut valued, optional_valued);
+) -> UnfinishedPolicy {
     let unknown = match (tolerate_unknown_short.unwrap_or(false), tolerate_unknown_long.unwrap_or(false)) {
         (false, false) => UnknownTolerance::Strict,
         (true, false) => UnknownTolerance::Short,
         (false, true) => UnknownTolerance::Long,
         (true, true) => UnknownTolerance::Both,
     };
-    OwnedPolicy {
+    let policy = OwnedPolicy {
         standalone,
         valued,
         optional_word: Vec::new(),
         bare: bare.unwrap_or(true),
         max_positional,
         min_positional: None,
-        tolerance: FlagTolerance { unknown, numeric_dash: numeric_dash.unwrap_or(false), values, ..FlagTolerance::strict() },
+        tolerance: FlagTolerance { unknown, numeric_dash: numeric_dash.unwrap_or(false), ..FlagTolerance::strict() },
         passthrough: None,
         toolchain_selector: false,
-    }
-}
-
-fn build_handler_policy(toml: types::TomlHandlerPolicy) -> OwnedPolicy {
-    let mut policy = build_policy(
-        toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
-        toml.tolerate_unknown_long, toml.numeric_dash,
-    );
-    super::optional_word::remember(&mut policy, toml.optional_word);
-    policy
+    };
+    UnfinishedPolicy::new(policy, optional_valued)
 }
 
 fn build_verb_chain(toml: types::TomlVerbChain) -> types::VerbChainSpec {
@@ -99,7 +89,8 @@ fn build_fallback(parent: &str, toml: types::TomlFallback) -> Result<types::Fall
     let mut policy = build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
-    );
+    )
+    .finish_without_rules();
     super::optional_word::remember(&mut policy, toml.optional_word);
     let positional_shape = crate::policy::PositionalShape::from_toml(toml.positional_shape.as_deref(), &format!("{parent} fallback"))?;
     let executor = match toml.executor.as_deref() {
@@ -284,6 +275,7 @@ fn build_policy_sub_kind(
     handler_policies: &std::collections::HashMap<String, OwnedPolicy>,
 ) -> Result<DispatchKind, String> {
     let shape = types::sub_shape(parent, &toml)?;
+    let owner = format!("{parent} {}", toml.name);
     let mut policy = if let Some(key) = &toml.policy {
         if !toml.standalone.is_empty() || !toml.valued.is_empty() {
             fail!(
@@ -295,7 +287,7 @@ fn build_policy_sub_kind(
                 key,
             );
         }
-        match handler_policies.get(key).cloned() {
+        let mut referenced = match handler_policies.get(key).cloned() {
             Some(p) => p,
             None => fail!(
                 "command '{parent}' sub `{}` references handler_policy \
@@ -303,14 +295,16 @@ fn build_policy_sub_kind(
                  [command.handler_policy.{key}] block or fix the typo.",
                 toml.name,
             ),
-        }
+        };
+        read_values_by(&mut referenced, &owner, toml.values)?;
+        referenced
     } else {
         build_policy(
             toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
             toml.tolerate_unknown_long, toml.numeric_dash,
         )
+        .finish(&owner, toml.values)?
     };
-    read_values_by(&mut policy, &format!("{parent} {}", toml.name), toml.values)?;
     super::optional_word::remember(&mut policy, toml.optional_word);
     policy.min_positional = toml.min_positional;
     policy.passthrough = toml.passthrough.map(super::policy::build_passthrough);
@@ -611,7 +605,8 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
     let mut policy = build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
-    );
+    )
+    .finish(&toml.name, toml.values)?;
     policy.tolerance.single_dash_words = toml.single_dash_words.unwrap_or(false);
     policy.toolchain_selector = flat_toolchain;
     if flat_toolchain && (!toml.first_arg.is_empty() || !toml.write_flags.is_empty() || !toml.require_any.is_empty()) {
@@ -621,7 +616,6 @@ pub(super) fn build_command(toml: TomlCommand, category: &str) -> Result<Command
         );
     }
     super::policy::reads_commands_from(&mut policy.tolerance, &toml.name, &toml.reads_commands_from)?;
-    read_values_by(&mut policy, &toml.name, toml.values)?;
     super::optional_word::remember(&mut policy, toml.optional_word);
 
     let level = toml.level.unwrap_or(TomlLevel::Inert).into();
@@ -893,7 +887,8 @@ mod tests {
                 tolerate_unknown_short,
                 tolerate_unknown_long,
                 numeric_dash,
-            );
+            )
+            .finish_without_rules();
             // The set of unique `optional_valued` entries — covers the union of every flag
             // appended in this test, including any duplicates the generator happened to
             // produce (which the function faithfully copies through).
@@ -950,7 +945,8 @@ mod tests {
                 Some(short),
                 Some(long),
                 None,
-            );
+            )
+            .finish_without_rules();
             let expected = match (short, long) {
                 (false, false) => UnknownTolerance::Strict,
                 (true, false) => UnknownTolerance::Short,

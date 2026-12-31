@@ -269,7 +269,8 @@ pub(super) fn build_passthrough(toml: TomlPassthrough) -> Box<PassthroughSpec> {
     let mut policy = super::build::build_policy(
         toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
         toml.tolerate_unknown_long, toml.numeric_dash,
-    );
+    )
+    .finish_without_rules();
     super::optional_word::remember(&mut policy, toml.optional_word);
     let mut require_any = toml.require_any;
     if let Some(guard) = toml.guard {

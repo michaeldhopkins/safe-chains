@@ -1,18 +1,61 @@
-use super::super::types::{OwnedPolicy, TomlCommand, TomlMatrixAction};
+use super::super::types::{OwnedPolicy, TomlCommand, TomlHandlerPolicy, TomlMatrixAction};
 
-pub(super) fn record_optional_valued(
-    standalone: &mut Vec<String>,
-    valued: &mut Vec<String>,
+#[cfg(test)]
+thread_local! {
+    static TABLES_KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The one place a value table is made permanent, so that a test can count them.
+fn keep_for_good(rules: crate::value_rules::ValueRules) -> &'static crate::value_rules::ValueRules {
+    #[cfg(test)]
+    TABLES_KEPT.set(TABLES_KEPT.get() + 1);
+    Box::leak(Box::new(rules))
+}
+
+/// A policy whose value table is not made yet. The table is permanent, so it is made only once
+/// everything that goes into it is known.
+#[must_use]
+pub(in crate::registry) struct UnfinishedPolicy {
+    policy: OwnedPolicy,
     optional_valued: Vec<String>,
-) -> Option<&'static crate::value_rules::ValueRules> {
-    if optional_valued.is_empty() {
-        return None;
+}
+
+impl UnfinishedPolicy {
+    /// Compiles `optional_valued` into both flag lists.
+    pub(super) fn new(mut policy: OwnedPolicy, optional_valued: Vec<String>) -> Self {
+        for flag in &optional_valued {
+            policy.standalone.push(flag.clone());
+            policy.valued.push(flag.clone());
+        }
+        Self { policy, optional_valued }
     }
-    for flag in &optional_valued {
-        standalone.push(flag.clone());
-        valued.push(flag.clone());
+
+    pub(super) fn finish(self, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<OwnedPolicy, String> {
+        let Some(mut rules) = rules else { return Ok(self.finish_without_rules()) };
+        rules.optional_valued = self.optional_valued;
+        let mut policy = self.policy;
+        read_values_by(&mut policy, owner, Some(rules))?;
+        Ok(policy)
     }
-    Some(Box::leak(Box::new(crate::value_rules::ValueRules { optional_valued, ..crate::value_rules::ValueRules::default() })))
+
+    pub(in crate::registry) fn finish_without_rules(self) -> OwnedPolicy {
+        let Self { mut policy, optional_valued } = self;
+        if !optional_valued.is_empty() {
+            let rules = crate::value_rules::ValueRules { optional_valued, ..crate::value_rules::ValueRules::default() };
+            policy.tolerance.values = Some(keep_for_good(rules));
+        }
+        policy
+    }
+}
+
+pub(super) fn build_handler_policy(toml: TomlHandlerPolicy) -> OwnedPolicy {
+    let mut policy = super::build_policy(
+        toml.standalone, toml.valued, toml.optional_valued, toml.bare, toml.max_positional, toml.tolerate_unknown_short,
+        toml.tolerate_unknown_long, toml.numeric_dash,
+    )
+    .finish_without_rules();
+    crate::registry::optional_word::remember(&mut policy, toml.optional_word);
+    policy
 }
 
 pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Option<crate::value_rules::ValueRules>) -> Result<(), String> {
@@ -55,7 +98,7 @@ pub(super) fn read_values_by(policy: &mut OwnedPolicy, owner: &str, rules: Optio
     if let Some(existing) = policy.tolerance.values {
         rules.optional_valued.extend(existing.optional_valued.iter().cloned());
     }
-    policy.tolerance.values = Some(Box::leak(Box::new(rules)));
+    policy.tolerance.values = Some(keep_for_good(rules));
     Ok(())
 }
 
@@ -151,6 +194,31 @@ pub(super) fn assert_fallback_requires_handler(toml: &TomlCommand) -> Result<(),
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+
+    /// A table that is replaced after it was made permanent can never be freed or reached, which
+    /// the leak checker on Linux reports.
+    #[test]
+    fn each_command_makes_at_most_one_permanent_value_table() {
+        let flat_rules = "[command.values]\nnumber = [\"-n\"]\n";
+        let cases = [
+            ("flat, neither", "valued = [\"-n\"]\n".to_string(), 0),
+            ("flat, optional only", "optional_valued = [\"--color\"]\n".to_string(), 1),
+            ("flat, rules only", format!("valued = [\"-n\"]\n{flat_rules}"), 1),
+            ("flat, both", format!("valued = [\"-n\"]\noptional_valued = [\"--color\"]\n{flat_rules}"), 1),
+            (
+                "sub, both",
+                "[[command.sub]]\nname = \"ls\"\nvalued = [\"-n\"]\noptional_valued = [\"--color\"]\n\
+                 [command.sub.values]\nnumber = [\"-n\"]\n"
+                    .to_string(),
+                1,
+            ),
+        ];
+        for (case, body, expected) in cases {
+            let before = super::TABLES_KEPT.get();
+            crate::registry::load_toml(&format!("[[command]]\nname = \"tc\"\n{body}"), "test").expect(case);
+            assert_eq!(super::TABLES_KEPT.get() - before, expected, "{case}");
+        }
+    }
 
     proptest! {
         #[test]
