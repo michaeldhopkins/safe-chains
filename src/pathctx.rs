@@ -91,7 +91,14 @@ impl PathCtx {
             Root::Known(r)
                 if !r.is_empty() && !folder::is_unknown(&r) && !r.contains("__SAFE_CHAINS_") && !lexical::names_data_volume_dotdot(&r) =>
             {
-                without_dot_names(lexical::plain_data_volume_session_dir(&r).unwrap_or(r))
+                let r = lexical::plain_data_volume_session_dir(&r).unwrap_or(r);
+                if r.starts_with('/') && lexical::has_dotdot_after_component(&r) {
+                    join_cwd(None, &r)
+                        .filter(|placed| placed.starts_with('/') && placed != UNRESOLVED_CWD)
+                        .map_or_else(|| crate::targets::UNKNOWN_WORKDIR.to_string(), without_dot_names)
+                } else {
+                    without_dot_names(r)
+                }
             }
             Root::Known(_) | Root::Unknown => crate::targets::UNKNOWN_WORKDIR.to_string(),
         };
@@ -116,8 +123,8 @@ thread_local! {
 }
 
 /// A root without `.` names, doubled or trailing slashes. The rules that read its names
-/// (which folder is its parent) must not answer differently for one; `..` can follow a link, so it
-/// stays.
+/// (which folder is its parent) must not answer differently for one. An absolute root with `..` is
+/// placed before it gets here, since `..` can follow a link.
 fn without_dot_names(root: String) -> String {
     let names: Vec<&str> = root.split('/').filter(|name| !matches!(*name, "" | ".")).collect();
     if root.starts_with('/') {

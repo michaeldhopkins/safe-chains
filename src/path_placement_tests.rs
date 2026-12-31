@@ -324,3 +324,37 @@ fn an_in_place_backup_is_judged_where_it_lands() {
         assert!(command_verdict_in(command, workspace()).is_allowed(), "{command}");
     }
 }
+
+/// A harness that names no root leaves the raw folder as the root, so both arrive with the same
+/// `..` in them, and the project has to read as inside itself.
+#[test]
+fn a_root_spelled_with_dotdot_is_the_folder_it_leads_to() {
+    for outside in [false, true] {
+        let base = if outside {
+            let Some(base) = crate::outside_dir::writable_outside() else {
+                crate::outside_dir::uncovered();
+            };
+            base
+        } else {
+            tempfile::tempdir().expect("tempdir")
+        };
+        let base_path = base.path().canonicalize().expect("canonical");
+        std::fs::create_dir_all(base_path.join("app")).expect("mkdir");
+        std::fs::create_dir_all(base_path.join("other")).expect("mkdir");
+        std::fs::write(base_path.join("other/package.json"), r#"{"scripts":{"test":"jest"}}"#).expect("write");
+        let base_text = base_path.to_str().expect("utf8");
+        let plain = format!("{base_text}/other");
+        for spelled in [format!("{base_text}/app/../other"), format!("{base_text}/app/./..//other/")] {
+            for root in [spelled.clone(), plain.clone()] {
+                for command in ["cargo --version", "npm test"] {
+                    let ctx = PathCtx::new(Some(spelled.clone()), crate::pathctx::Root::Known(root.clone()), None);
+                    assert!(command_verdict_in(command, ctx).is_allowed(), "`{command}` refused, root {root}, outside={outside}");
+                }
+            }
+        }
+        std::os::unix::fs::symlink("/usr/share", base_path.join("link")).expect("link");
+        let through_a_link = format!("{base_text}/link/../other");
+        let ctx = PathCtx::new(Some(plain.clone()), crate::pathctx::Root::Known(through_a_link), None);
+        assert!(!command_verdict_in("npm test", ctx).is_allowed(), "a root that cannot be placed is unknown, outside={outside}");
+    }
+}
