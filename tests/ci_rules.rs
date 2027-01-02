@@ -106,6 +106,13 @@ fn every_workflow_is_bounded_and_read_only_by_default() {
 }
 
 #[test]
+fn secret_scan_first_push_excludes_only_the_current_remote_branch() {
+    let text = workflows().into_iter().find(|(name, _)| name == "secret-scan.yml").expect("secret-scan.yml").1;
+    assert!(text.contains("else range=\"$HEAD_SHA --not --exclude=origin/$BRANCH --remotes=origin\"; fi"));
+    assert!(!text.contains("else range=\"$HEAD_SHA --not --exclude=refs/remotes/origin/$BRANCH --remotes=origin\"; fi"));
+}
+
+#[test]
 fn a_job_without_a_timeout_is_found() {
     let text = "on:\n  push:\njobs:\n  a:\n    runs-on: x\n    timeout-minutes: 5\n    steps:\n      - run: y\n  b:\n    runs-on: x\n    steps:\n      - name: timeout-minutes: 3\n";
     assert_eq!(jobs_without_timeout(text), ["b"]);
