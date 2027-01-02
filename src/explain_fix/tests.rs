@@ -47,6 +47,20 @@ fn a_write_outside_the_project_is_fixed_by_a_grant_on_its_folder() {
 }
 
 #[test]
+fn repository_grants_name_only_the_workspace() {
+    for root in ["projects/fixprobe", "workspace"] {
+        let project = format!("{}/{root}", home());
+        let _ctx = enter(PathCtx::new(Some(project.clone()), crate::pathctx::Root::Known(project), None));
+        for prefix in ["git -C", "jj -R", "jj --repository"] {
+            let sub = if prefix == "git -C" { "status" } else { "log" };
+            let command = format!("{prefix} {}/worktrees/other.v2 {sub}", home());
+            let advice = fix_for(&command, &|c| crate::is_safe_command(c), false);
+            assert_eq!(advice, Fix::Grant { path: "~/worktrees/other.v2".into(), access: Access::Write }, "{command}");
+        }
+    }
+}
+
+#[test]
 fn protected_paths_have_no_config_fix() {
     for (command, expected) in [
         (format!("cat {}/.ssh/id_rsa", home()), ReachReason::Credential),

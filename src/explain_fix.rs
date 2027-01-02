@@ -118,9 +118,10 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
     };
     let reason = reason.settled(command, approved);
     match reason {
-        ReachReason::OutsideWorkspace | ReachReason::UnknownProject | ReachReason::ForeignTemp => {
+        ReachReason::OutsideWorkspace | ReachReason::UnknownProject | ReachReason::ForeignTemp | ReachReason::RepositoryFolder => {
             let resolved = crate::pathctx::place(&path, None).into_judged();
-            let candidates = [folder_of(&resolved), Some(resolved.clone())];
+            let parent = if reason == ReachReason::RepositoryFolder { None } else { folder_of(&resolved) };
+            let candidates = [parent, Some(resolved.clone())];
             let grantable: Vec<String> = candidates
                 .into_iter()
                 .flatten()
@@ -142,7 +143,13 @@ pub fn fix_for(command: &str, approved: &dyn Fn(&str) -> bool, approved_by_defau
                 .unwrap_or(Fix::Nothing(Because::BuiltInRule { names }))
         }
         ReachReason::Unconfined => Fix::Nothing(Because::Unconfined { path }),
-        reason => Fix::Nothing(Because::ProtectedPath { path, reason }),
+        ReachReason::Credential
+        | ReachReason::OtherUsersHome
+        | ReachReason::RawDevice
+        | ReachReason::RepositorySnapshot
+        | ReachReason::FrozenTrustFile
+        | ReachReason::FrozenTrustRoot
+        | ReachReason::FrozenSystemIntegrity => Fix::Nothing(Because::ProtectedPath { path, reason }),
     }
 }
 
@@ -284,7 +291,14 @@ impl Because {
                          A read grant you write into ~/.config/safe-chains.toml by hand would allow reading it. That is the user's decision, not an agent's."
                     ),
                     ReachReason::RepositorySnapshot => format!("add --ignore-working-copy after `jj`. No grant covers `{shown}`."),
-                    _ => format!("A built-in rule protects `{shown}`, and no grant can cover it."),
+                    ReachReason::FrozenTrustFile | ReachReason::FrozenTrustRoot | ReachReason::FrozenSystemIntegrity => {
+                        format!("A built-in rule protects `{shown}`, and no grant can cover it.")
+                    }
+                    ReachReason::OutsideWorkspace
+                    | ReachReason::UnknownProject
+                    | ReachReason::ForeignTemp
+                    | ReachReason::RepositoryFolder
+                    | ReachReason::Unconfined => reason.message(path),
                 }
             }
             Because::Unconfined { path } => format!(
