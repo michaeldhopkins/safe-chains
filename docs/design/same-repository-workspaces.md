@@ -77,6 +77,12 @@ Only commands that already count as reads of a repository: `log`, `diff`, `statu
 and the like, with the same flags that are approved in the project. Options that bring settings
 (`-c`, `--config`, `--config-file`) and ones that name a program keep their own rules.
 
+**jj needs one more condition.** Every plain jj command, `jj log` included, first saves a snapshot of the
+working folder, which writes to that workspace's `.jj` and adds an operation to the shared repository.
+In another workspace that records files someone else may be halfway through changing. So a proven jj
+workspace is approved for reads only with `--ignore-working-copy`. Without it the command is not approved,
+and the note names that flag as the fix.
+
 It does not allow writes, commits, fetches, builds or deletes in the other workspace, does not make
 it a root, and does not change how its files are judged. Another agent may be working there.
 
@@ -109,7 +115,12 @@ tool and folder. A test counts file reads: none for a command inside the project
 
 ## 8. Build order
 
-1. The wrong advice for these folders: it says no grant can cover them, and one can. Ships alone.
+1. Two wrong messages, which ship alone:
+   - The advice for these folders says no grant can cover them. One can.
+   - From a session folder that is not beside other projects, a plain
+     `jj -R <workspace> log` is called a boundary that nothing can lift, and the reader is told to stop.
+     A read and write grant on the folder approves it. The snapshot's write to `.jj` is judged as a write
+     to a protected place, and the boundary check then misses the grant.
 2. The git proof, with every row of the table in section 2 as a test that fails first.
 3. The jj proof, with a small bounded reader for the list and a fuzz target for it.
 4. Two independent security reviews of 2 and 3, then a release.
